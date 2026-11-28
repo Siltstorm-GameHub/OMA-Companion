@@ -19,7 +19,7 @@ export type PollConfig = {
  * die Konfiguration, aber keine echte Umfrage, auf die User abstimmen könnten. */
 export async function createPollsForEvent(
   eventId: string,
-  eventStartAt: Date,
+  anchor: Date,
   pollsConfigJson: PollConfig[] | null | undefined,
 ) {
   if (!pollsConfigJson || pollsConfigJson.length === 0) return;
@@ -31,8 +31,14 @@ export async function createPollsForEvent(
   );
   for (const cfg of pollsConfigJson) {
     if (existingLabels.has(cfg.label)) continue;
-    const startAt = new Date(eventStartAt.getTime() + cfg.startOffsetHours * 3600_000);
-    const endAt   = new Date(eventStartAt.getTime() + cfg.endOffsetHours   * 3600_000);
+    // Umfragen starten immer sofort mit dem Anker (= Abschluss der Spielphase bzw. Widget-Start).
+    // Ein Startversatz aus älteren Einstellungen (startOffsetHours > 0, heute nicht mehr einstellbar)
+    // würde den Start sonst um Stunden verschieben — er zählt nur noch für die Dauer (end − start).
+    // Eine Minute Puffer nach vorn, damit Geräte mit leicht nachgehender Uhr nicht erst einen
+    // Countdown zeigen (useNow aktualisiert nur alle 30 s).
+    const durationMs = Math.max(1, (cfg.endOffsetHours ?? 0) - (cfg.startOffsetHours ?? 0)) * 3600_000;
+    const startAt = new Date(anchor.getTime() - 60_000);
+    const endAt   = new Date(anchor.getTime() + durationMs);
     await prisma.eventPoll.create({
       data: {
         eventId,
