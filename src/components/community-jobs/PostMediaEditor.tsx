@@ -2,7 +2,7 @@
 import FileDropZone from "@/components/FileDropZone";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Images, Loader2, Upload, Wand2, X } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
@@ -51,7 +51,7 @@ export function ClipUploadField({ onUploaded }: { onUploaded: (url: string) => v
     setProgress(0);
     try {
       const ext = CLIP_EXTENSION_BY_MIME[file.type as (typeof CLIP_ALLOWED_TYPES)[number]];
-      const blob = await upload(`${CLIP_UPLOAD_PREFIX}${crypto.randomUUID()}.${ext}`, file, {
+      const blob = await uploadPresigned(`${CLIP_UPLOAD_PREFIX}${crypto.randomUUID()}.${ext}`, file, {
         access: "public",
         handleUploadUrl: "/api/community-jobs/media/clip-upload",
         contentType: file.type,
@@ -59,7 +59,9 @@ export function ClipUploadField({ onUploaded }: { onUploaded: (url: string) => v
       });
       onUploaded(blob.url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload fehlgeschlagen");
+      const msg = err instanceof Error ? err.message : "";
+      // Der SDK verschluckt die Antwort unserer Route — die genaue Ursache steht im Server-Log ([clip-upload])
+      toast.error(/presigned URL/i.test(msg) ? "Upload-Freigabe fehlgeschlagen. Bitte später erneut versuchen." : msg || "Upload fehlgeschlagen");
     } finally {
       setUploading(false);
     }
