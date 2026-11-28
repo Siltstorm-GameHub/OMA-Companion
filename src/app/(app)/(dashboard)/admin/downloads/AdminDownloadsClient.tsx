@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
@@ -8,13 +8,17 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
-import { ArrowDown, ArrowUp, Download, Eye, EyeOff, FileText, Pencil, Trash2, Upload, X, Check } from "@/components/icons";
+import { ArrowDown, ArrowUp, Download, Eye, EyeOff, ImagePlus, Pencil, Trash2, Upload, X, Check } from "@/components/icons";
+import FileIcon from "@/components/hub/FileIcon";
+import { extractExeIcon, isPeFileName, readImageSize } from "@/lib/exe-icon";
 import {
   HUB_DOWNLOAD_CATEGORIES,
   HUB_DOWNLOAD_MAX_BYTES,
   HUB_DOWNLOAD_PREFIX,
   formatBytes,
+  imageFormatLabel,
   isImageMime,
+  optimizedImageUrl,
   sanitizeFileName,
   type HubDownloadCategory,
   type HubDownloadDTO,
@@ -24,6 +28,17 @@ type Item = HubDownloadDTO;
 
 function toItem(raw: Item & { createdAt: string | Date }): Item {
   return { ...raw, createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date(raw.createdAt).toISOString() };
+}
+
+/** Datei oder Icon in den Hub-Ordner hochladen (vorab signierte URL, siehe /api/admin/hub-downloads/upload). */
+async function uploadToHub(body: Blob, fileName: string, contentType: string, onProgress?: (p: number) => void) {
+  return uploadPresigned(`${HUB_DOWNLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(fileName)}`, body, {
+    access: "public",
+    handleUploadUrl: "/api/admin/hub-downloads/upload",
+    contentType,
+    multipart: body.size > 20 * 1024 * 1024,
+    onUploadProgress: onProgress ? (p) => onProgress(p.percentage) : undefined,
+  });
 }
 
 function titleFromFileName(name: string) {
@@ -42,6 +57,39 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
   const [version, setVersion] = useState("");
   const [published, setPublished] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
+  /** Icon für den neuen Eintrag: automatisch aus der .exe gelesen oder selbst gewählt */
+  const [icon, setIcon] = useState<{ blob: Blob; url: string; auto: boolean } | null>(null);
+  const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
+  const iconInputRef = useRef<HTMLInputElement>(null);
+  const editIconInputRef = useRef<HTMLInputElement>(null);
+  const [iconBusyId, setIconBusyId] = useState<string | null>(null);
+
+  // Vorschau-URL des Icons wieder freigeben
+  useEffect(() => () => { if (icon) URL.revokeObjectURL(icon.url); }, [icon]);
+
+  // Ältere Hintergrundbilder ohne Maße: einmalig im Browser auslesen und nachtragen
+  // (fürs Abzeichen "3840 × 2160 · Desktop" auf der Downloads-Seite)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      for (const item of initial) {
+        if (!alive) return;
+        if (!isImageMime(item.mimeType) || item.imageWidth) continue;
+        const size = await readImageSize(item.fileUrl);
+        if (!size || !alive) continue;
+        const res = await fetch(`/api/admin/hub-downloads/${item.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageWidth: size.width, imageHeight: size.height }),
+        });
+        if (res.ok && alive) {
+          const updated = toItem(await res.json());
+          setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+        }
+      }
+    })();
+    return () => { alive = false; };
+  }, [initial]);
 
   // Bearbeiten / Löschen
   const [editId, setEditId] = useState<string | null>(null);
@@ -49,8 +97,14 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
   const [deleteItem, setDeleteItem] = useState<Item | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  function pickFile(f: File | null) {
+  function setIconBlob(blob: Blob | null, auto: boolean) {
+    setIcon(blob ? { blob, url: URL.createObjectURL(blob), auto } : null);
+  }
+
+  async function pickFile(f: File | null) {
     setFile(f);
+    setIconBlob(null, true);
+    setImageSize(null);
     if (!f) return;
     if (f.size > HUB_DOWNLOAD_MAX_BYTES) {
       toast.error(`Datei ist zu groß (max. ${formatBytes(HUB_DOWNLOAD_MAX_BYTES)})`);
@@ -59,6 +113,32 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
     }
     if (!title) setTitle(titleFromFileName(f.name));
     setCategory(f.type.startsWith("image/") ? "wallpaper" : /\.(exe|msi|dmg|apk|zip|7z|rar)$/i.test(f.name) ? "setup" : "other");
+    if (f.type.startsWith("image/")) {
+      setImageSize(await readImageSize(f));
+    } else if (isPeFileName(f.name)) {
+      const extracted = await extractExeIcon(f);
+      if (extracted) setIconBlob(extracted, true);
+    }
+  }
+
+  function pickIconImage(f: File | null | undefined): File | null {
+    if (!f) return null;
+    if (!f.type.startsWith("image/")) { toast.error("Bitte ein Bild als Icon wählen"); return null; }
+    if (f.size > 2 * 1024 * 1024) { toast.error("Icon ist zu groß (max. 2 MB)"); return null; }
+    return f;
+  }
+
+  /** Icon eines bestehenden Eintrags ersetzen (null = entfernen). */
+  async function changeIcon(item: Item, f: File | null) {
+    setIconBusyId(item.id);
+    try {
+      const iconUrl = f ? (await uploadToHub(f, `icon-${f.name}`, f.type)).url : null;
+      await patch(item.id, { iconUrl });
+    } catch {
+      toast.error("Icon konnte nicht gespeichert werden");
+    } finally {
+      setIconBusyId(null);
+    }
   }
 
   async function handleUpload(e: React.FormEvent) {
@@ -67,13 +147,8 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
     const contentType = file.type || "application/octet-stream";
     setProgress(0);
     try {
-      const blob = await uploadPresigned(`${HUB_DOWNLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(file.name)}`, file, {
-        access: "public",
-        handleUploadUrl: "/api/admin/hub-downloads/upload",
-        contentType,
-        multipart: file.size > 20 * 1024 * 1024,
-        onUploadProgress: (p) => setProgress(p.percentage),
-      });
+      const iconUrl = icon && !isImageMime(contentType) ? (await uploadToHub(icon.blob, "icon.png", "image/png")).url : null;
+      const blob = await uploadToHub(file, file.name, contentType, setProgress);
       const res = await fetch("/api/admin/hub-downloads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -86,6 +161,9 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
           fileName: file.name,
           fileSize: file.size,
           mimeType: contentType,
+          imageWidth: imageSize?.width ?? null,
+          imageHeight: imageSize?.height ?? null,
+          iconUrl,
           published,
         }),
       });
@@ -94,6 +172,7 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
       setItems((prev) => [created, ...prev]);
       toast.success("Download hinzugefügt");
       setFile(null); setTitle(""); setDescription(""); setVersion("");
+      setIconBlob(null, true); setImageSize(null);
       if (fileRef.current) fileRef.current.value = "";
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
@@ -191,6 +270,33 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
             </label>
           </div>
 
+          {file && !file.type.startsWith("image/") && (
+            <div className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface-2 p-3">
+              <FileIcon iconUrl={icon?.url ?? null} fileName={file.name} size={48} />
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold text-fg">Icon</p>
+                <p className="text-xs text-subtle">
+                  {icon ? (icon.auto ? "Automatisch aus der Datei gelesen" : "Eigenes Icon") : "Kein Icon gefunden, es wird die Dateiendung angezeigt"}
+                </p>
+              </div>
+              <Button type="button" size="sm" variant="outline" icon={<ImagePlus className="size-4" />} onClick={() => iconInputRef.current?.click()}>
+                Eigenes Icon
+              </Button>
+              {icon && (
+                <Button type="button" size="sm" variant="ghost" aria-label="Icon entfernen" onClick={() => setIconBlob(null, false)}>
+                  <X className="size-4" />
+                </Button>
+              )}
+              <input ref={iconInputRef} type="file" accept="image/*" className="sr-only"
+                onChange={(e) => { const f = pickIconImage(e.target.files?.[0]); if (f) setIconBlob(f, false); e.target.value = ""; }} />
+            </div>
+          )}
+          {file && imageSize && (
+            <p className="text-xs text-subtle">
+              Bild: {imageFormatLabel(imageSize.width, imageSize.height)?.size} · {imageFormatLabel(imageSize.width, imageSize.height)?.device}
+            </p>
+          )}
+
           {uploading && (
             <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} />
@@ -217,14 +323,32 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
                 {list.map((item, idx) => (
                   <li key={item.id}>
                     <Card padded={false} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
-                      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-control bg-surface-2">
-                        {isImageMime(item.mimeType) ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.fileUrl} alt="" className="size-full object-cover" loading="lazy" />
-                        ) : (
-                          <FileText className="size-6 text-muted" />
-                        )}
-                      </div>
+                      {isImageMime(item.mimeType) ? (
+                        <div className="size-16 shrink-0 overflow-hidden rounded-control bg-surface-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- verkleinerte Vorschau über den Bildoptimierer */}
+                          <img src={optimizedImageUrl(item.fileUrl, 640)} alt="" className="size-full object-cover" loading="lazy" />
+                        </div>
+                      ) : (
+                        <div className="relative shrink-0">
+                          <FileIcon iconUrl={item.iconUrl} fileName={item.fileName} size={64} />
+                          {editId === item.id && (
+                            <div className="mt-1 flex gap-1">
+                              <button type="button" disabled={iconBusyId === item.id} onClick={() => editIconInputRef.current?.click()}
+                                className="text-[11px] font-semibold text-primary hover:underline disabled:opacity-50">
+                                {iconBusyId === item.id ? "Lädt …" : "Ändern"}
+                              </button>
+                              {item.iconUrl && (
+                                <button type="button" disabled={iconBusyId === item.id} onClick={() => changeIcon(item, null)}
+                                  className="text-[11px] font-semibold text-danger hover:underline disabled:opacity-50">
+                                  Entfernen
+                                </button>
+                              )}
+                              <input ref={editIconInputRef} type="file" accept="image/*" className="sr-only"
+                                onChange={(e) => { const f = pickIconImage(e.target.files?.[0]); if (f) changeIcon(item, f); e.target.value = ""; }} />
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {editId === item.id ? (
                         <div className="grid flex-1 gap-2 sm:grid-cols-2">
@@ -243,7 +367,9 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
                             {!item.published && <Badge tone="warning">Versteckt</Badge>}
                           </div>
                           <p className="truncate text-xs text-subtle">
-                            {item.fileName} · {formatBytes(item.fileSize)} · {item.downloadCount}× heruntergeladen
+                            {item.fileName} · {formatBytes(item.fileSize)}
+                            {item.imageWidth && item.imageHeight ? ` · ${item.imageWidth} × ${item.imageHeight}` : ""}
+                            {` · ${item.downloadCount}× heruntergeladen`}
                           </p>
                           {item.description && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{item.description}</p>}
                         </div>

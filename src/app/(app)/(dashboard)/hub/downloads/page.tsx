@@ -4,8 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyStateBox } from "@/components/hub/EmptyStateBox";
-import { ChevronRight, Download, FileText, Wand2 } from "@/components/icons";
-import { HUB_DOWNLOAD_CATEGORIES, formatBytes, isImageMime } from "@/lib/hub-downloads";
+import FileIcon from "@/components/hub/FileIcon";
+import WallpaperGallery from "@/components/hub/WallpaperGallery";
+import { ChevronRight, Download, Wand2 } from "@/components/icons";
+import { HUB_DOWNLOAD_CATEGORIES, formatBytes, isImageMime, isNewDownload } from "@/lib/hub-downloads";
+import { formatBerlinDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Downloads | OMA Hub" };
 
@@ -52,46 +55,43 @@ export default async function HubDownloadsPage() {
           <h2 className="text-lg font-bold text-fg">{s.label}</h2>
 
           {s.key === "wallpaper" ? (
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {s.items.map((i) => (
-                <li key={i.id}>
-                  <Card padded={false} className="overflow-hidden">
-                    <div className="aspect-video bg-surface-2">
-                      {isImageMime(i.mimeType) ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={i.fileUrl} alt={i.title} loading="lazy" className="size-full object-cover" />
-                      ) : (
-                        <div className="grid size-full place-items-center"><FileText className="size-8 text-muted" /></div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 p-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-fg">{i.title}</p>
-                        <p className="text-xs text-subtle">{formatBytes(i.fileSize)}</p>
-                      </div>
-                      <DownloadButton id={i.id} label={`${i.title} herunterladen`} />
-                    </div>
-                  </Card>
-                </li>
-              ))}
-            </ul>
-          ) : (
+            <WallpaperGallery
+              items={s.items.filter((i) => isImageMime(i.mimeType)).map((i) => ({
+                id: i.id, title: i.title, description: i.description, fileUrl: i.fileUrl, fileSize: i.fileSize,
+                imageWidth: i.imageWidth, imageHeight: i.imageHeight, downloadCount: i.downloadCount,
+                createdAt: i.createdAt.toISOString(),
+              }))}
+            />
+          ) : null}
+
+          {/* Dateien (auch Nicht-Bilder, die als Hintergrund einsortiert sind) als Liste */}
+          {(s.key === "wallpaper" ? s.items.filter((i) => !isImageMime(i.mimeType)) : s.items).length > 0 && (
             <ul className="space-y-2">
-              {s.items.map((i) => (
+              {(s.key === "wallpaper" ? s.items.filter((i) => !isImageMime(i.mimeType)) : s.items).map((i) => (
                 <li key={i.id}>
-                  <Card padded={false} className="flex items-center gap-3 p-3 sm:p-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface-2 text-primary">
-                      <FileText className="size-5" />
-                    </span>
+                  <Card padded={false} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
+                    <FileIcon iconUrl={i.iconUrl} fileName={i.fileName} size={52} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-fg">{i.title}</p>
                         {i.version && <Badge tone="primary">v{i.version}</Badge>}
+                        {isNewDownload(i.createdAt) && <Badge tone="success">Neu</Badge>}
                       </div>
                       {i.description && <p className="text-sm text-muted">{i.description}</p>}
-                      <p className="text-xs text-subtle">{i.fileName} · {formatBytes(i.fileSize)}</p>
+                      <p className="text-xs text-subtle">
+                        {i.fileName} · {formatBytes(i.fileSize)} · {formatBerlinDate(i.updatedAt, { day: "2-digit", month: "2-digit", year: "numeric" })}
+                        {i.downloadCount > 0 ? ` · ${i.downloadCount}× geladen` : ""}
+                      </p>
                     </div>
-                    <DownloadButton id={i.id} label={`${i.title} herunterladen`} withText />
+                    <a
+                      href={`/api/hub/downloads/${i.id}`}
+                      aria-label={`${i.title} herunterladen`}
+                      rel="nofollow"
+                      className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control bg-primary px-3 text-sm font-bold text-primary-ink hover:bg-primary-hover"
+                    >
+                      <Download className="size-4" />
+                      <span className="hidden sm:inline">Herunterladen</span>
+                    </a>
                   </Card>
                 </li>
               ))}
@@ -100,19 +100,5 @@ export default async function HubDownloadsPage() {
         </section>
       ))}
     </div>
-  );
-}
-
-function DownloadButton({ id, label, withText }: { id: string; label: string; withText?: boolean }) {
-  return (
-    <a
-      href={`/api/hub/downloads/${id}`}
-      aria-label={label}
-      rel="nofollow"
-      className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control bg-primary px-3 text-sm font-bold text-primary-ink hover:bg-primary-hover"
-    >
-      <Download className="size-4" />
-      {withText && <span className="hidden sm:inline">Herunterladen</span>}
-    </a>
   );
 }

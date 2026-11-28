@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/roles";
-import WallpaperStudio from "@/components/hub/WallpaperStudio";
+import WallpaperStudio, { type StudioScene } from "@/components/hub/WallpaperStudio";
+import { prisma } from "@/lib/prisma";
+import { imageFormatLabel, optimizedImageUrl } from "@/lib/hub-downloads";
 import { Wand2 } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Wallpaper-Studio | OMA Hub" };
@@ -21,8 +23,28 @@ function avatarProxy(url: string | null | undefined): string | null {
   }
 }
 
-export default async function HubWallpaperPage() {
-  const user = await getSessionUser();
+export default async function HubWallpaperPage({ searchParams }: { searchParams: Promise<{ bg?: string }> }) {
+  const [user, { bg }, wallpapers] = await Promise.all([
+    getSessionUser(),
+    searchParams,
+    // Veröffentlichte Hintergrundbilder aus OMA Hub → Downloads als zusätzliche Hintergründe
+    prisma.hubDownload.findMany({
+      where: { published: true, category: "wallpaper", mimeType: { startsWith: "image/" } },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      select: { id: true, title: true, fileUrl: true, imageWidth: true, imageHeight: true },
+    }),
+  ]);
+
+  // Über den Bildoptimierer (same-origin), sonst blockiert das Canvas den PNG-Export
+  const extraScenes: StudioScene[] = wallpapers.map((w) => ({
+    key: `dl:${w.id}`,
+    label: w.title,
+    hint: imageFormatLabel(w.imageWidth, w.imageHeight)?.size ?? "Download",
+    image: optimizedImageUrl(w.fileUrl, 3840),
+    thumb: optimizedImageUrl(w.fileUrl, 640),
+    lowRes: !!w.imageWidth && w.imageWidth < 2560,
+  }));
+  const initialSceneKey = bg && extraScenes.some((s) => s.key === `dl:${bg}`) ? `dl:${bg}` : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -37,7 +59,12 @@ export default async function HubWallpaperPage() {
         </p>
       </header>
 
-      <WallpaperStudio userName={user?.name ?? user?.username ?? "OMA Member"} avatarSrc={avatarProxy(user?.image)} />
+      <WallpaperStudio
+        userName={user?.name ?? user?.username ?? "OMA Member"}
+        avatarSrc={avatarProxy(user?.image)}
+        extraScenes={extraScenes}
+        initialSceneKey={initialSceneKey}
+      />
     </div>
   );
 }

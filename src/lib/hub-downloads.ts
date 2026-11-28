@@ -52,6 +52,20 @@ export const HUB_DOWNLOAD_ALLOWED_TYPES = [
   "application/octet-stream",
 ];
 
+/** Nur Dateien aus unserem Blob-Ordner zulassen, sonst ließe sich jede beliebige URL als Download/Icon eintragen. */
+export function isOwnHubBlobUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      u.hostname.endsWith(".public.blob.vercel-storage.com") &&
+      u.pathname.startsWith(`/${HUB_DOWNLOAD_PREFIX}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Dateiname für den Blob-Pfad: nur harmlose Zeichen, Endung bleibt erhalten. */
 export function sanitizeFileName(name: string): string {
   const cleaned = name
@@ -76,6 +90,38 @@ export function isImageMime(mime: string): boolean {
   return mime.startsWith("image/");
 }
 
+/** "3840 × 2160 · Desktop" — Gerät aus dem Seitenverhältnis (breiter als 2:1 = Ultrawide). */
+export function imageFormatLabel(w: number | null, h: number | null): { size: string; device: string } | null {
+  if (!w || !h) return null;
+  const device = h > w ? "Handy" : w / h > 2.1 ? "Ultrawide" : "Desktop";
+  return { size: `${w} × ${h}`, device };
+}
+
+/** Wie lange ein Eintrag als "Neu" markiert wird. */
+export const HUB_DOWNLOAD_NEW_DAYS = 14;
+
+export function isNewDownload(createdAt: string | Date, now = Date.now()): boolean {
+  return now - new Date(createdAt).getTime() < HUB_DOWNLOAD_NEW_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** Dateiendung als Abzeichen für Dateien ohne eigenes Icon (Farbe je Dateiart). */
+export function fileTypeBadge(fileName: string): { ext: string; color: string } {
+  const ext = (fileName.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? "datei").toUpperCase();
+  const color =
+    /^(EXE|MSI|DMG|APK|APPX|MSIX)$/.test(ext) ? "#3B82F6" :
+    /^(ZIP|7Z|RAR|TAR|GZ)$/.test(ext) ? "#F59E0B" :
+    /^(PDF)$/.test(ext) ? "#EF4444" :
+    /^(PNG|JPE?G|WEBP|GIF)$/.test(ext) ? "#14B8A6" :
+    /^(MP4|WEBM|MOV|MP3|WAV|OGG)$/.test(ext) ? "#8B5CF6" :
+    "#64748B";
+  return { ext, color };
+}
+
+/** Same-origin-Variante einer Blob-Bild-URL über den Next-Bildoptimierer (Canvas-tauglich, verkleinert). */
+export function optimizedImageUrl(url: string, width: 640 | 1080 | 1920 | 3840): string {
+  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
 export type HubDownloadDTO = {
   id: string;
   title: string;
@@ -86,6 +132,9 @@ export type HubDownloadDTO = {
   fileName: string;
   fileSize: number;
   mimeType: string;
+  imageWidth: number | null;
+  imageHeight: number | null;
+  iconUrl: string | null;
   published: boolean;
   sortOrder: number;
   downloadCount: number;

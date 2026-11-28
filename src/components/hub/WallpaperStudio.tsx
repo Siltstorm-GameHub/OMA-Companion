@@ -16,8 +16,15 @@ import {
 } from "@/lib/wallpaper-render";
 import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBackgrounds";
 
-/** Die Pausen-Hintergründe des Stream-Overlays (nur die mit Bild) als Szenen für das Wallpaper. */
-const SCENES = PAUSE_BACKGROUNDS.filter((b): b is typeof b & { image: string } => !!b.image);
+/** Ein wählbarer Hintergrund im Studio. `image`/`thumb` müssen same-origin sein (sonst blockiert das Canvas den Export). */
+export type StudioScene = { key: string; label: string; hint: string; image: string; thumb: string; lowRes?: boolean };
+
+const NO_SCENES: StudioScene[] = [];
+
+/** Die Pausen-Hintergründe des Stream-Overlays (nur die mit Bild, 1920×1080) als Szenen für das Wallpaper. */
+const OVERLAY_SCENES: StudioScene[] = PAUSE_BACKGROUNDS
+  .filter((b): b is typeof b & { image: string } => !!b.image)
+  .map((b) => ({ key: b.key, label: b.label, hint: b.hint, image: b.image, thumb: pauseThumbnail(b) ?? b.image, lowRes: true }));
 
 const PREVIEW_MAX = 1280;
 const LOGO_SRC = "/brand/logo-512.png";
@@ -43,7 +50,16 @@ async function resolveFont(): Promise<string> {
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "wallpaper";
 
-export default function WallpaperStudio({ userName, avatarSrc }: { userName: string; avatarSrc: string | null }) {
+export default function WallpaperStudio({
+  userName, avatarSrc, extraScenes = NO_SCENES, initialSceneKey = null,
+}: {
+  userName: string;
+  avatarSrc: string | null;
+  /** Hintergrundbilder aus OMA Hub → Downloads */
+  extraScenes?: StudioScene[];
+  /** Vorausgewählter Hintergrund (z. B. "Im Studio verwenden" auf der Downloads-Seite) */
+  initialSceneKey?: string | null;
+}) {
   const previewRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -53,10 +69,12 @@ export default function WallpaperStudio({ userName, avatarSrc }: { userName: str
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   const [fontFamily, setFontFamily] = useState<string | null>(null);
 
-  const [sceneKey, setSceneKey] = useState<string | null>(null);
+  const [sceneKey, setSceneKey] = useState<string | null>(initialSceneKey);
   const [loadedScene, setLoadedScene] = useState<{ key: string; img: HTMLImageElement } | null>(null);
   // Nur die geladene Szene zeigen, die auch gerade gewählt ist (OMA-Standard = null)
   const scene = sceneKey && loadedScene?.key === sceneKey ? loadedScene.img : null;
+  const allScenes = useMemo(() => [...extraScenes, ...OVERLAY_SCENES], [extraScenes]);
+  const activeScene = allScenes.find((s) => s.key === sceneKey) ?? null;
   const [template, setTemplate] = useState<WallpaperTemplate>("emblem");
   const [formatKey, setFormatKey] = useState<WallpaperFormatKey>("fhd");
   const [accent, setAccent] = useState<string>(WALLPAPER_ACCENTS[0].hex);
@@ -88,14 +106,14 @@ export default function WallpaperStudio({ userName, avatarSrc }: { userName: str
 
   // Szene in voller Größe erst laden, wenn sie gewählt wird (die Auswahl zeigt nur Vorschaubilder)
   useEffect(() => {
-    const src = SCENES.find((s) => s.key === sceneKey)?.image;
+    const src = allScenes.find((s) => s.key === sceneKey)?.image;
     if (!src || !sceneKey) return;
     let alive = true;
     loadImage(src)
       .then((img) => { if (alive) setLoadedScene({ key: sceneKey, img }); })
       .catch(() => { if (alive) toast.error("Hintergrund konnte nicht geladen werden"); });
     return () => { alive = false; };
-  }, [sceneKey]);
+  }, [sceneKey, allScenes]);
 
   useEffect(() => () => { if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current); }, []);
 
@@ -276,24 +294,37 @@ export default function WallpaperStudio({ userName, avatarSrc }: { userName: str
         <Card className="space-y-3">
           <div>
             <h2 className="font-bold text-fg">3 · Hintergrund</h2>
-            <p className="text-xs text-subtle">Die Szenen aus unserem Stream-Overlay — oder der OMA-Standard.</p>
+            <p className="text-xs text-subtle">Unsere Hintergrundbilder, die Szenen aus dem Stream-Overlay — oder der OMA-Standard.</p>
           </div>
-          <div className="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto pr-1">
-            <button type="button" onClick={() => setSceneKey(null)} aria-pressed={sceneKey === null} title="OMA-Standard"
-              className={`group relative aspect-video overflow-hidden rounded-control border-2 ${sceneKey === null ? "border-primary" : "border-transparent hover:border-line-strong"}`}
-              style={{ background: `radial-gradient(circle at 25% 25%, ${accent}66, transparent 60%), linear-gradient(135deg, #0E1628, #05080F)` }}>
-              <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] font-semibold text-white">OMA-Standard</span>
-            </button>
-            {SCENES.map((s) => (
-              <button key={s.key} type="button" onClick={() => setSceneKey(s.key)} aria-pressed={sceneKey === s.key} title={`${s.label} · ${s.hint}`}
-                className={`relative aspect-video overflow-hidden rounded-control border-2 ${sceneKey === s.key ? "border-primary" : "border-transparent hover:border-line-strong"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={pauseThumbnail(s) ?? s.image} alt="" loading="lazy" className="size-full object-cover" />
-                <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 py-0.5 text-[10px] font-semibold text-white">{s.label}</span>
-              </button>
+          <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
+            {[
+              { title: null as string | null, scenes: [] as StudioScene[], withDefault: true },
+              { title: "Aus den Downloads", scenes: extraScenes, withDefault: false },
+              { title: "Stream-Overlay", scenes: OVERLAY_SCENES, withDefault: false },
+            ].filter((g) => g.withDefault || g.scenes.length > 0).map((g) => (
+              <div key={g.title ?? "default"} className="space-y-1.5">
+                {g.title && <p className="text-xs font-semibold uppercase tracking-wider text-subtle">{g.title}</p>}
+                <div className="grid grid-cols-3 gap-2">
+                  {g.withDefault && (
+                    <button type="button" onClick={() => setSceneKey(null)} aria-pressed={sceneKey === null} title="OMA-Standard"
+                      className={`group relative aspect-video overflow-hidden rounded-control border-2 ${sceneKey === null ? "border-primary" : "border-transparent hover:border-line-strong"}`}
+                      style={{ background: `radial-gradient(circle at 25% 25%, ${accent}66, transparent 60%), linear-gradient(135deg, #0E1628, #05080F)` }}>
+                      <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] font-semibold text-white">OMA-Standard</span>
+                    </button>
+                  )}
+                  {g.scenes.map((s) => (
+                    <button key={s.key} type="button" onClick={() => setSceneKey(s.key)} aria-pressed={sceneKey === s.key} title={`${s.label} · ${s.hint}`}
+                      className={`relative aspect-video overflow-hidden rounded-control border-2 ${sceneKey === s.key ? "border-primary" : "border-transparent hover:border-line-strong"}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={s.thumb} alt="" loading="lazy" className="size-full object-cover" />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 py-0.5 text-[10px] font-semibold text-white">{s.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
-          {sceneKey && (formatKey === "uhd" || formatKey === "uw" || formatKey === "qhd" || formatKey === "tablet") && (
+          {activeScene?.lowRes && (formatKey === "uhd" || formatKey === "uw" || formatKey === "qhd" || formatKey === "tablet") && (
             <p className="text-xs text-subtle">Die Szenen liegen in Full HD vor — in größeren Formaten wirkt der Hintergrund etwas weicher.</p>
           )}
         </Card>

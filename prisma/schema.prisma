@@ -2729,6 +2729,11 @@ model HubDownload {
   fileName      String
   fileSize      Int
   mimeType      String
+  /// Pixelmaße bei Bildern (vom Admin-Browser beim Upload ausgelesen) — für "3840 × 2160 · Desktop"
+  imageWidth    Int?
+  imageHeight   Int?
+  /// Datei-Icon (PNG in hub-downloads/): bei .exe automatisch aus der Datei gelesen, sonst optional hochgeladen
+  iconUrl       String?
   published     Boolean  @default(true)
   sortOrder     Int      @default(0)
   downloadCount Int      @default(0)
