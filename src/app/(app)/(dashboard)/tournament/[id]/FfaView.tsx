@@ -343,7 +343,7 @@ export default function FfaView({
             <p className="text-xs text-muted">Tipp: Auf eine Spaltenüberschrift tippen sortiert danach, nochmal tippen zurück zur Platzierung.</p>
           </>)}
 
-          {/* Handy: eine Karte je Spieler, Details zum Aufklappen */}
+          {/* Handy: eine Karte je Spieler — alle Stats direkt sichtbar (bei Stat-Events entscheiden sie), Top 3 je Stat farbig */}
           <ol className="md:hidden space-y-2">
             {shownRanked.map((r, i) => {
               const isMe = r.userId === userId;
@@ -352,8 +352,8 @@ export default function FfaView({
               const table = ligaPunkteByUser[r.userId] ?? 0;
               return (
                 <li key={r.userId}>
-                  <details className={`group rounded-card border bg-surface shadow-card ${isMe ? "border-primary/40" : "border-line"}`}>
-                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
+                  <div className={`rounded-card border bg-surface shadow-card ${isMe ? "border-primary/40" : "border-line"}`}>
+                    <div className="flex min-h-14 items-center gap-3 px-3 py-2">
                       <span className="w-6 shrink-0 text-center">
                         {!sortKey && place <= 3 ? <span className="text-base">{MEDAL[place - 1]}</span> : <span className="text-sm font-bold text-subtle tabular-nums">{place}</span>}
                       </span>
@@ -366,20 +366,27 @@ export default function FfaView({
                         <span className="block text-base font-extrabold tabular-nums text-fg">{main.value}</span>
                         <span className="block text-[11px] text-subtle">{main.label}</span>
                       </span>
-                      <ChevronDown className="size-4 shrink-0 text-subtle transition-transform group-open:rotate-180" />
-                    </summary>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-xs">
-                      {statFields.map(f => (
-                        <div key={f} className="flex justify-between gap-2">
-                          <dt className="text-subtle">{isAvg ? `Ø ${f}` : f}</dt>
-                          <dd className="font-semibold tabular-nums text-fg">{isAvg ? fmtAvg(avgTotals.get(r.userId)?.fieldAvgs[f]) : (r.stats[f] ? fmtUpTo2(r.stats[f]) : "–")}</dd>
-                        </div>
-                      ))}
-                      {trackMatchWin && <div className="flex justify-between gap-2"><dt className="text-subtle">Match Wins</dt><dd className="font-semibold tabular-nums text-success">{r.stats["Match Win"] ?? 0}</dd></div>}
-                      {hasTurnierpunkte && <div className="flex justify-between gap-2"><dt className="text-subtle">Eventpunkte</dt><dd className="font-bold tabular-nums text-coin">{fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0)}</dd></div>}
-                      <div className="flex justify-between gap-2"><dt className="text-subtle">Matches</dt><dd className="font-semibold tabular-nums text-fg">{r.matchCount}</dd></div>
+                    </div>
+                    <dl className={`grid ${statFields.length === 4 ? "grid-cols-4" : "grid-cols-3"} gap-x-3 gap-y-2 border-t border-line px-3 py-2.5 text-xs`}>
+                      {statFields.map(f => {
+                        const v = r.stats[f] ?? 0;
+                        const pts = !isAvg && statPointsPer[f] ? v * statPointsPer[f] : 0;
+                        return (
+                          <div key={f} className="min-w-0">
+                            <dt className="truncate text-subtle" title={f}>{isAvg ? `Ø ${f}` : f}</dt>
+                            <dd className={`text-sm font-bold tabular-nums ${isAvg
+                              ? avgRankCls(avgTotals.get(r.userId)?.fieldAvgs[f], uid => avgTotals.get(uid)?.fieldAvgs[f])
+                              : statRankCls(f, v)}`}>
+                              {isAvg ? fmtAvg(avgTotals.get(r.userId)?.fieldAvgs[f]) : (v ? fmtUpTo2(v) : "–")}
+                              {pts > 0 && <span className="ml-1 text-[10px] font-semibold text-success">+{fmtUpTo2(pts)}</span>}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                      {trackMatchWin && <div className="min-w-0"><dt className="truncate text-subtle">Match Wins</dt><dd className="text-sm font-bold tabular-nums text-success">{r.stats["Match Win"] ?? 0}</dd></div>}
+                      {hasTurnierpunkte && main.label !== "Eventpunkte" && <div className="min-w-0"><dt className="truncate text-subtle">Eventpunkte</dt><dd className="text-sm font-bold tabular-nums text-coin">{fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0)}</dd></div>}
                     </dl>
-                  </details>
+                  </div>
                 </li>
               );
             })}

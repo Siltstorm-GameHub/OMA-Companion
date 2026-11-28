@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -67,7 +67,7 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
     const contentType = file.type || "application/octet-stream";
     setProgress(0);
     try {
-      const blob = await upload(`${HUB_DOWNLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(file.name)}`, file, {
+      const blob = await uploadPresigned(`${HUB_DOWNLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(file.name)}`, file, {
         access: "public",
         handleUploadUrl: "/api/admin/hub-downloads/upload",
         contentType,
@@ -96,7 +96,17 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
       setFile(null); setTitle(""); setDescription(""); setVersion("");
       if (fileRef.current) fileRef.current.value = "";
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload fehlgeschlagen");
+      const msg = err instanceof Error ? err.message : "";
+      // Der SDK verschluckt die Antwort unserer Route — die genaue Ursache steht im Server-Log
+      toast.error(
+        /presigned URL/i.test(msg)
+          ? "Upload-Freigabe fehlgeschlagen. Details stehen im Server-Log ([hub-downloads upload])."
+          : /too large|size/i.test(msg)
+            ? `Datei ist zu groß (max. ${formatBytes(HUB_DOWNLOAD_MAX_BYTES)})`
+            : /content type/i.test(msg)
+              ? "Dieser Dateityp ist nicht erlaubt"
+              : msg || "Upload fehlgeschlagen",
+      );
     } finally {
       setProgress(null);
     }

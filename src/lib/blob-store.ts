@@ -23,3 +23,20 @@ export function resolveStoreId(): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Öffentlicher Webhook-Schlüssel des Blob-Stores — gleiches Präfix-Problem wie bei der Store-ID:
+ * der SDK liest nur `BLOB_WEBHOOK_PUBLIC_KEY`, Vercel legt ihn hier als
+ * `BLOB_READ_WRITE_TOKEN_WEBHOOK_PUBLIC_KEY` an. handleUploadPresigned verlangt ihn
+ * (zum Prüfen von Upload-Callbacks), auch wenn wir keine Callbacks nutzen.
+ */
+export function resolveWebhookPublicKey(): string | undefined {
+  const direct = process.env.BLOB_WEBHOOK_PUBLIC_KEY?.trim();
+  if (direct) return direct;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.endsWith("_WEBHOOK_PUBLIC_KEY") && key.includes("BLOB") && value?.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
