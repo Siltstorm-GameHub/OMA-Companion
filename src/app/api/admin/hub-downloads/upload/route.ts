@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned, type HandleUploadPresignedBody } from "@vercel/blob/client";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
-import { resolveStoreId, resolveWebhookPublicKey } from "@/lib/blob-store";
+import { isStaleClientRequest, resolveStoreId, resolveWebhookPublicKey } from "@/lib/blob-store";
 import { HUB_DOWNLOAD_ALLOWED_TYPES, HUB_DOWNLOAD_MAX_BYTES, HUB_DOWNLOAD_PREFIX } from "@/lib/hub-downloads";
 
 /**
@@ -26,6 +26,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const body = (await req.json().catch(() => null)) as HandleUploadPresignedBody | null;
   if (!body) return NextResponse.json({ error: "Ungültiger Request-Body" }, { status: 400 });
+  if (isStaleClientRequest(body)) {
+    console.warn("[hub-downloads upload] Alte Seitenversion im Browser (generate-client-token) — Seite neu laden");
+    return NextResponse.json({ error: "Veraltete Seitenversion — bitte die Seite neu laden (Strg+F5)" }, { status: 409 });
+  }
 
   const storeId = resolveStoreId();
   try {

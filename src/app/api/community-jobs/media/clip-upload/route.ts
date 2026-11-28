@@ -3,7 +3,7 @@ import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned, type HandleUploadPresignedBody } from "@vercel/blob/client";
 import { getSessionUser } from "@/lib/roles";
 import { canWorkCommunityJobs } from "@/lib/community-job-access";
-import { resolveStoreId, resolveWebhookPublicKey } from "@/lib/blob-store";
+import { isStaleClientRequest, resolveStoreId, resolveWebhookPublicKey } from "@/lib/blob-store";
 import { CLIP_MAX_BYTES, CLIP_ALLOWED_TYPES, CLIP_UPLOAD_PREFIX } from "@/lib/upload-limits";
 
 /**
@@ -24,6 +24,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const body = (await req.json().catch(() => null)) as HandleUploadPresignedBody | null;
   if (!body) return NextResponse.json({ error: "Ungültiger Request-Body" }, { status: 400 });
+  if (isStaleClientRequest(body)) {
+    console.warn("[clip-upload] Alte Seitenversion im Browser (generate-client-token) — Seite neu laden");
+    return NextResponse.json({ error: "Veraltete Seitenversion — bitte die Seite neu laden (Strg+F5)" }, { status: 409 });
+  }
 
   const storeId = resolveStoreId();
   const allowedContentTypes = [...CLIP_ALLOWED_TYPES];

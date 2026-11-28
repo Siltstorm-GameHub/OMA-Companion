@@ -25,6 +25,15 @@ export function resolveStoreId(): string | undefined {
 }
 
 /**
+ * Erkennt Upload-Anfragen einer veralteten Seitenversion: bis 2026-11-28 nutzten die Uploads
+ * upload()/handleUpload (Event "blob.generate-client-token"). Ein vor dem Deploy geöffneter Tab
+ * schickt das noch — der Server antwortet dann mit einem klaren Hinweis statt "Invalid event type".
+ */
+export function isStaleClientRequest(body: unknown): boolean {
+  return typeof body === "object" && body !== null && (body as { type?: unknown }).type === "blob.generate-client-token";
+}
+
+/**
  * Öffentlicher Webhook-Schlüssel des Blob-Stores — gleiches Präfix-Problem wie bei der Store-ID:
  * der SDK liest nur `BLOB_WEBHOOK_PUBLIC_KEY`, Vercel legt ihn hier als
  * `BLOB_READ_WRITE_TOKEN_WEBHOOK_PUBLIC_KEY` an. handleUploadPresigned verlangt ihn
