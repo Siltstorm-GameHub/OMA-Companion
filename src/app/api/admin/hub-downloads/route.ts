@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { checkVariantParent } from "@/lib/hub-downloads-server";
 import { HUB_DOWNLOAD_CATEGORIES, HUB_DOWNLOAD_MAX_BYTES, isOwnHubBlobUrl } from "@/lib/hub-downloads";
 
 const categoryKeys = HUB_DOWNLOAD_CATEGORIES.map((c) => c.key) as [string, ...string[]];
@@ -18,6 +19,8 @@ const createSchema = z.object({
   imageWidth: z.number().int().positive().max(100_000).nullish(),
   imageHeight: z.number().int().positive().max(100_000).nullish(),
   iconUrl: z.string().url().nullish(),
+  /** Weiteres Format eines bestehenden Motivs */
+  variantOfId: z.string().min(1).max(64).nullish(),
   published: z.boolean().optional(),
 });
 
@@ -43,11 +46,20 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   if (!isOwnHubBlobUrl(d.fileUrl) || (d.iconUrl && !isOwnHubBlobUrl(d.iconUrl))) return NextResponse.json({ error: "Ungültige Datei-URL" }, { status: 400 });
 
+  let category = d.category;
+  if (d.variantOfId) {
+    if (!d.mimeType.startsWith("image/")) return NextResponse.json({ error: "Formate gibt es nur für Bilder" }, { status: 400 });
+    const parent = await checkVariantParent(d.variantOfId);
+    if ("error" in parent) return NextResponse.json({ error: parent.error }, { status: 400 });
+    category = parent.category;
+  }
+
   const item = await prisma.hubDownload.create({
     data: {
       title: d.title,
       description: d.description || null,
-      category: d.category,
+      category,
+      variantOfId: d.variantOfId || null,
       version: d.version || null,
       fileUrl: d.fileUrl,
       fileName: d.fileName,

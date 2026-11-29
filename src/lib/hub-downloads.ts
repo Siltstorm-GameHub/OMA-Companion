@@ -97,6 +97,60 @@ export function imageFormatLabel(w: number | null, h: number | null): { size: st
   return { size: `${w} × ${h}`, device };
 }
 
+/** Kurzname eines Bildformats für die Formatwahl: "4K", "QHD", "Full HD", "Ultrawide", "Handy". */
+export function formatChipLabel(w: number | null, h: number | null): string {
+  const f = imageFormatLabel(w, h);
+  if (!f || !w) return "Bild";
+  if (f.device !== "Desktop") return f.device;
+  return w >= 3840 ? "4K" : w >= 2560 ? "QHD" : w >= 1920 ? "Full HD" : "Desktop";
+}
+
+/** Reihenfolge der Formate eines Motivs: Desktop (größtes zuerst), dann Ultrawide, dann Handy. */
+export function formatRank(w: number | null, h: number | null): number {
+  const device = imageFormatLabel(w, h)?.device;
+  const group = device === "Desktop" ? 0 : device === "Ultrawide" ? 1 : device === "Handy" ? 2 : 3;
+  return group * 1_000_000 - (w ?? 0);
+}
+
+type VariantLike = { id: string; variantOfId: string | null; imageWidth: number | null; imageHeight: number | null };
+
+/**
+ * Hintergrundbilder zu Motiven bündeln: Haupteintrag + seine weiteren Formate, sortiert
+ * (Desktop → Ultrawide → Handy). Die Reihenfolge der Motive folgt der Eingabe.
+ * Formate, deren Haupteintrag fehlt (z. B. versteckt), fallen weg.
+ */
+export function groupWallpaperMotifs<T extends VariantLike>(items: T[]): { main: T; formats: T[] }[] {
+  const byParent = new Map<string, T[]>();
+  for (const i of items) {
+    if (!i.variantOfId) continue;
+    const list = byParent.get(i.variantOfId) ?? [];
+    list.push(i);
+    byParent.set(i.variantOfId, list);
+  }
+  return items
+    .filter((i) => !i.variantOfId)
+    .map((main) => ({
+      main,
+      formats: [main, ...(byParent.get(main.id) ?? [])].sort((a, b) => formatRank(a.imageWidth, a.imageHeight) - formatRank(b.imageWidth, b.imageHeight)),
+    }));
+}
+
+/** Format des Motivs fürs Wallpaper-Studio: am liebsten Desktop, sonst das erste. */
+export function studioFormat<T extends VariantLike>(formats: T[]): T {
+  return formats.find((f) => imageFormatLabel(f.imageWidth, f.imageHeight)?.device === "Desktop") ?? formats[0];
+}
+
+/**
+ * Mehrfach-Upload: Dateien eines Motivs am Namen erkennen ("OMA-ring-4k.png", "OMA-ring-phone.png" → "OMA-ring").
+ * Gibt den Motiv-Schlüssel zurück (Name ohne Endung und ohne Format-Zusatz).
+ */
+export function motifKeyFromFileName(name: string): string {
+  return name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_ ](4k|uhd|qhd|fhd|1080p?|1440p?|2160p?|desktop|ultrawide|uw|phone|handy|mobile|smartphone|tablet|\d{3,4}x\d{3,4})$/i, "")
+    .trim();
+}
+
 /** Wie lange ein Eintrag als "Neu" markiert wird. */
 export const HUB_DOWNLOAD_NEW_DAYS = 14;
 
@@ -135,6 +189,7 @@ export type HubDownloadDTO = {
   imageWidth: number | null;
   imageHeight: number | null;
   iconUrl: string | null;
+  variantOfId: string | null;
   published: boolean;
   sortOrder: number;
   downloadCount: number;

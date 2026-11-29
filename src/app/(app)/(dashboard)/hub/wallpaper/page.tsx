@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/roles";
 import WallpaperStudio, { type StudioScene } from "@/components/hub/WallpaperStudio";
 import { prisma } from "@/lib/prisma";
-import { imageFormatLabel, optimizedImageUrl } from "@/lib/hub-downloads";
+import { groupWallpaperMotifs, imageFormatLabel, optimizedImageUrl, studioFormat } from "@/lib/hub-downloads";
 import { Wand2 } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Wallpaper-Studio | OMA Hub" };
@@ -31,12 +31,14 @@ export default async function HubWallpaperPage({ searchParams }: { searchParams:
     prisma.hubDownload.findMany({
       where: { published: true, category: "wallpaper", mimeType: { startsWith: "image/" } },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-      select: { id: true, title: true, fileUrl: true, imageWidth: true, imageHeight: true },
+      select: { id: true, title: true, fileUrl: true, imageWidth: true, imageHeight: true, variantOfId: true },
     }),
   ]);
 
-  // Über den Bildoptimierer (same-origin), sonst blockiert das Canvas den PNG-Export
-  const extraScenes: StudioScene[] = wallpapers.map((w) => ({
+  // Je Motiv ein Hintergrund (am liebsten das Desktop-Format), nicht jedes Format einzeln.
+  // Über den Bildoptimierer (same-origin), sonst blockiert das Canvas den PNG-Export.
+  const motifs = groupWallpaperMotifs(wallpapers);
+  const extraScenes: StudioScene[] = motifs.map(({ main, formats }) => ({ ...studioFormat(formats), title: main.title })).map((w) => ({
     key: `dl:${w.id}`,
     label: w.title,
     hint: imageFormatLabel(w.imageWidth, w.imageHeight)?.size ?? "Download",
@@ -44,7 +46,9 @@ export default async function HubWallpaperPage({ searchParams }: { searchParams:
     thumb: optimizedImageUrl(w.fileUrl, 640),
     lowRes: !!w.imageWidth && w.imageWidth < 2560,
   }));
-  const initialSceneKey = bg && extraScenes.some((s) => s.key === `dl:${bg}`) ? `dl:${bg}` : null;
+  // ?bg= darf auf jedes Format eines Motivs zeigen — gewählt wird dessen Studio-Hintergrund
+  const bgMotif = bg ? motifs.find((m) => m.formats.some((f) => f.id === bg)) : null;
+  const initialSceneKey = bgMotif ? `dl:${studioFormat(bgMotif.formats).id}` : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

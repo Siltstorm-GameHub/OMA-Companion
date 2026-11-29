@@ -7,7 +7,7 @@ import { EmptyStateBox } from "@/components/hub/EmptyStateBox";
 import FileIcon from "@/components/hub/FileIcon";
 import WallpaperGallery from "@/components/hub/WallpaperGallery";
 import { ChevronRight, Download, Wand2 } from "@/components/icons";
-import { HUB_DOWNLOAD_CATEGORIES, formatBytes, isImageMime, isNewDownload } from "@/lib/hub-downloads";
+import { HUB_DOWNLOAD_CATEGORIES, formatBytes, groupWallpaperMotifs, isImageMime, isNewDownload, studioFormat } from "@/lib/hub-downloads";
 import { formatBerlinDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Downloads | OMA Hub" };
@@ -56,10 +56,13 @@ export default async function HubDownloadsPage() {
 
           {s.key === "wallpaper" ? (
             <WallpaperGallery
-              items={s.items.filter((i) => isImageMime(i.mimeType)).map((i) => ({
-                id: i.id, title: i.title, description: i.description, fileUrl: i.fileUrl, fileSize: i.fileSize,
-                imageWidth: i.imageWidth, imageHeight: i.imageHeight, downloadCount: i.downloadCount,
-                createdAt: i.createdAt.toISOString(),
+              motifs={groupWallpaperMotifs(s.items.filter((i) => isImageMime(i.mimeType))).map(({ main, formats }) => ({
+                id: main.id, title: main.title, description: main.description,
+                // "Neu", sobald ein Format neu dazukommt
+                createdAt: new Date(Math.max(...formats.map((f) => f.createdAt.getTime()))).toISOString(),
+                downloadCount: formats.reduce((n, f) => n + f.downloadCount, 0),
+                formats: formats.map((f) => ({ id: f.id, fileUrl: f.fileUrl, fileSize: f.fileSize, imageWidth: f.imageWidth, imageHeight: f.imageHeight })),
+                studioId: studioFormat(formats).id,
               }))}
             />
           ) : null}
