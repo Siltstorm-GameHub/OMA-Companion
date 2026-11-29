@@ -2729,6 +2729,9 @@ model HubDownload {
   fileName      String
   fileSize      Int
   mimeType      String
+  /// SHA-256 der Datei (hex) — wird für OMA-Hub-Studio-Setups beim ersten Abruf von /api/hub/studio berechnet;
+  /// die Desktop-App prüft damit den Download vor dem Start
+  sha256        String?
   /// Pixelmaße bei Bildern (vom Admin-Browser beim Upload ausgelesen) — für "3840 × 2160 · Desktop"
   imageWidth    Int?
   imageHeight   Int?
