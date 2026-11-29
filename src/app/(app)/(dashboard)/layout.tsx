@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { isLinkPreviewBot } from "@/lib/link-preview-bots";
 import { prisma } from "@/lib/prisma";
 import { allocatePool } from "@/lib/donation-pool";
+import { getBerlinDateParts } from "@/lib/time";
 import DashboardChrome from "./DashboardChrome";
 import PartnerFooter from "@/components/PartnerFooter";
 import { GUEST_ALLOWED_PATHS } from "@/lib/guest-access";
@@ -26,7 +27,7 @@ const getSupportProgress = unstable_cache(
       prisma.poolExpense.aggregate({ _sum: { amount: true } }),
       prisma.poolIdea.findMany({ orderBy: { createdAt: "asc" } }),
       prisma.poolFixedCost.findMany({ where: { active: true }, orderBy: { nextDueAt: "asc" } }),
-      prisma.donation.groupBy({ by: ["userId"], where: { month: now.getMonth() + 1, year: now.getFullYear() } }),
+      prisma.donation.groupBy({ by: ["userId"], where: { month: getBerlinDateParts(now).month, year: getBerlinDateParts(now).year } }),
       prisma.roadmapItem.findFirst({ where: { status: "DONE", doneAt: { gte: since } }, orderBy: { doneAt: "desc" }, select: { id: true, title: true, doneAt: true } }),
       prisma.communityIdea.findFirst({
         where: { lifecycle: "DONE", hiddenByAdminAt: null, lifecycleAt: { gte: since } },
@@ -82,10 +83,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Früher lag hier das News-Laufband mit eigenen Abfragen. Seine Inhalte stehen jetzt auf der
   // Übersicht (Bühne, Community-Ziel, Quests, Rangliste mit Wanderpokal) und in der Kopfzeile (Münzen).
   const userId = (session?.user as { id?: string } | undefined)?.id;
+  const { year, month } = getBerlinDateParts();
   const [global, donor] = await Promise.all([
     getSupportProgress().catch((): SupportGlobal => ({ progress: null, supportersThisMonth: 0, latestDone: null })),
-    // Hat die angemeldete Person schon gespendet? → Dank statt Aufforderung in der Support-Karte
-    userId ? prisma.donation.count({ where: { userId } }).then(n => n > 0).catch(() => false) : Promise.resolve(false),
+    // Hat die angemeldete Person im aktuellen Monat gespendet? → Dank statt Aufforderung in der Support-Karte
+    userId ? prisma.donation.count({ where: { userId, year, month } }).then(n => n > 0).catch(() => false) : Promise.resolve(false),
   ]);
   const support = { ...global, donor };
 

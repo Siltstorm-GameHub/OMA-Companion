@@ -33,11 +33,23 @@ import { getEventPollWinners } from "@/lib/event-polls";
 const FRAME_COUNT = 6;
 const FRAME_DELAY_MS = 380;
 
+/** Wie das Treppchen in der App (components/ui/Podium.tsx, "Spotlight"): Platz 1 satt in Münz-Gold
+ *  mit Krone, Platz 2/3 dezent in Silber/Bronze getönt mit farbiger Ziffer. */
 const PLACE_COLORS = {
-  1: { block: "#f59e0b", ring: "#fde68a" }, // Gold
-  2: { block: "#9ca3af", ring: "#e5e7eb" }, // Silber
-  3: { block: "#a06a3c", ring: "#e7c8a4" }, // Bronze
+  1: { block: "#fbbf24", digit: "#1a1206", ring: "#fbbf24", edge: "#fbbf24" },                 // Gold (coin)
+  2: { block: "rgba(209,213,219,0.15)", digit: "#d1d5db", ring: "#d1d5db", edge: "rgba(209,213,219,0.35)" }, // Silber
+  3: { block: "rgba(180,83,9,0.28)", digit: "#d97706", ring: "#b45309", edge: "rgba(217,119,6,0.45)" },       // Bronze
 } as const;
+
+/** Krone über dem Sieger — als SVG, damit sie ohne Emoji-Font rendert */
+function Crown({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size * 0.8} viewBox="0 0 24 19" style={{ marginBottom: 6 }}>
+      <path d="M2 5l5 5 5-8 5 8 5-5-2 12H4L2 5z" fill="#fbbf24" />
+      <rect x="4" y="17" width="16" height="2" rx="1" fill="#fbbf24" />
+    </svg>
+  );
+}
 
 const PODIUM_HEIGHTS = { 1: 210, 2: 150, 3: 110 } as const;
 
@@ -82,6 +94,7 @@ function PodiumBlock({ entry }: { entry: PodiumEntry }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 220 }}>
+      {entry.place === 1 && <Crown size={40} />}
       {entry.avatar ? (
         // eslint-disable-next-line @next/next/no-img-element -- Satori rendert kein next/image
         <img
@@ -113,13 +126,12 @@ function PodiumBlock({ entry }: { entry: PodiumEntry }) {
       </div>
       <div
         style={{
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end",
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start",
           width: 200, height: h, borderRadius: "12px 12px 0 0",
-          background: `linear-gradient(180deg, ${cfg.block}, ${cfg.block}cc)`,
-          border: `1px solid ${cfg.ring}55`, paddingBottom: 14,
+          background: cfg.block, borderTop: `3px solid ${cfg.edge}`, paddingTop: 10,
         }}
       >
-        <div style={{ display: "flex", fontSize: 40, fontWeight: 800, color: "#1a1206" }}>{entry.place}</div>
+        <div style={{ display: "flex", fontSize: entry.place === 1 ? 64 : 48, fontWeight: 800, lineHeight: 1, color: cfg.digit }}>{entry.place}</div>
       </div>
     </div>
   );

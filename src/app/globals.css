@@ -544,3 +544,11 @@ a.card-hover:active { transform: scale(0.985); }
 [data-ev-layout="tiles"] .ev-row { display: none; }
 [data-ev-layout="list"] .ev-tile { display: none; }
 [data-ev-layout="list"] .ev-grid { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+
+/* ── Siegertreppchen: Sockel wachsen von unten (Platz 3 → 2 → 1), Spieler erscheinen darauf ──
+ * Ausdrücklich gewünschte Ausnahme von "keine Deko-Animationen" (siehe oben). Reduzierte
+ * Bewegung schaltet das über die globale prefers-reduced-motion-Regel ab. */
+@keyframes podium-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes podium-pop  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.podium-stand { transform-origin: bottom; animation: podium-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--podium-delay, 0ms); }
+.podium-person { animation: podium-pop 0.4s ease-out both; animation-delay: calc(var(--podium-delay, 0ms) + 300ms); }
