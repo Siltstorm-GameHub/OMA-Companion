@@ -5,12 +5,18 @@ import { adoptCandidate, buildSwipeDeck, findListGame, markSwipeSeen } from "@/l
 import { setSwipeStatus } from "@/lib/games/service";
 import { afterSwipe } from "@/lib/games/swipe-effects";
 import { isSwipeStatus, type SwipeStatus } from "@/lib/games/swipe";
+import { isSwipeTheme } from "@/lib/games/swipe-themes";
 
-/** GET /api/games/swipe — die nächsten Karten des GameSwipe-Stapels (siehe lib/games/deck.ts). */
-export async function GET() {
+/**
+ * GET /api/games/swipe[?theme=coop] — die nächsten Karten des GameSwipe-Stapels (siehe lib/games/deck.ts),
+ * optional nur ein Themen-Stapel (lib/games/swipe-themes.ts).
+ */
+export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Nicht eingeloggt" }, { status: 401 });
-  const deck = await buildSwipeDeck(user.id, 20);
+  const themeParam = req.nextUrl.searchParams.get("theme");
+  const theme = isSwipeTheme(themeParam) ? themeParam : null;
+  const deck = await buildSwipeDeck(user.id, 20, theme);
   await markSwipeSeen(user.id);
   return NextResponse.json(deck);
 }

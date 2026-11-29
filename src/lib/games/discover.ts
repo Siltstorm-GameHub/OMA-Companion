@@ -21,6 +21,7 @@ import { gameNameKey } from "./slug";
 import { fetchCombinedDraft } from "./sources";
 import { fetchSteamGameDraft, fetchSteamPrices, searchSteamGames } from "./steam";
 import { getSteamTrends } from "./steam-trends";
+import { getPoolItems } from "./discover-pool";
 
 const FEED_KEY = {
   free: "games_discover_free",
@@ -61,10 +62,11 @@ async function writeFeed(name: FeedName, items: DiscoverItem[]) {
   await writeJson(FEED_KEY[name], { updatedAt: new Date().toISOString(), items });
 }
 
-/** Alle Entdecken-Karten aller Quellen (inkl. Steam-Trends), Reihenfolge innerhalb einer Quelle = Priorität. */
+/** Alle Entdecken-Karten aller Quellen (inkl. Steam-Trends und Pool), Reihenfolge innerhalb einer Quelle = Priorität. */
 export async function getDiscoverItems(): Promise<DiscoverItem[]> {
-  const [free, upcoming, subscription, trends] = await Promise.all([
+  const [free, upcoming, subscription, trends, pool] = await Promise.all([
     readFeed("free"), readFeed("upcoming"), readFeed("subscription"), getSteamTrends(),
+    getPoolItems().catch(err => { console.error("[games] Entdecken-Pool", err); return [] as DiscoverItem[]; }),
   ]);
   const steam: DiscoverItem[] = trends.map(t => {
     const { steamAppId, trend, firstSeenAt, ...rest } = t;
@@ -74,7 +76,7 @@ export async function getDiscoverItems(): Promise<DiscoverItem[]> {
       addedAt: firstSeenAt ?? new Date(0).toISOString(),
     };
   });
-  return [...free, ...subscription, ...upcoming, ...steam];
+  return [...free, ...subscription, ...upcoming, ...steam, ...pool];
 }
 
 // ── Hilfen ───────────────────────────────────────────────────────────────────────

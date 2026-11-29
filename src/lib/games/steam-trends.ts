@@ -7,7 +7,9 @@
  * Soundtracks, Demos, Hardware und Programme fallen raus) und noch nicht in der Spieleliste steht; steht ein
  * Spiel in mehreren Listen, zählt die erste (Reihenfolge TREND_KINDS). Steam drosselt Detailabfragen, deshalb
  * baut ein täglicher Cron (cron/game-trends) die Liste und legt sie in BotConfig ab; der Stapel liest nur
- * diesen Stand.
+ * diesen Stand. Wer aus den Listen fällt, bleibt noch KEEP_DAYS Tage (gemerkt seit firstSeenAt) — so
+ * wächst der Stapel, statt jeden Tag nur die gerade aktuellen Spiele zu zeigen. Details werden nur für
+ * Spiele geladen, die noch nicht im letzten Stand waren.
  */
 
 import { prisma } from "@/lib/prisma";
@@ -18,7 +20,10 @@ import { fetchSteamGameDraft } from "./steam";
 const KEY = "games_steam_trends";
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
 /** Höchstens so viele Kandidaten je Quelle (Detailabfragen pro Lauf begrenzt) */
-const PER_SOURCE = 15;
+const PER_SOURCE = 40;
+/** So lange bleibt ein Spiel im Stand, nachdem es zuerst in einer Liste stand */
+export const KEEP_DAYS = 30;
+const DAY = 86_400_000;
 /** Gleichzeitige Detailabfragen — Steam drosselt bei zu vielen */
 const CONCURRENCY = 6;
 
@@ -83,12 +88,21 @@ export async function refreshSteamTrends(): Promise<Record<SteamTrendKind, numbe
     }
   });
 
-  const previous = new Map((await getSteamTrends()).map(t => [t.steamAppId, t.firstSeenAt]));
+  const previousItems = await getSteamTrends();
+  const previous = new Map(previousItems.map(t => [t.steamAppId, t.firstSeenAt]));
+  const previousById = new Map(previousItems.map(t => [t.steamAppId, t]));
   const nowIso = new Date().toISOString();
   const items: SteamTrend[] = [];
+  // Schon bekannt: Details vom letzten Stand übernehmen (nur die Liste kann sich ändern)
+  const toFetch = candidates.filter(c => {
+    const prev = previousById.get(c.id);
+    if (!prev) return true;
+    items.push({ ...prev, trend: c.trend });
+    return false;
+  });
   // In kleinen Gruppen abfragen — Steam drosselt sonst
-  for (let i = 0; i < candidates.length; i += CONCURRENCY) {
-    const batch = candidates.slice(i, i + CONCURRENCY);
+  for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
+    const batch = toFetch.slice(i, i + CONCURRENCY);
     const drafts = await Promise.all(batch.map(c => fetchSteamGameDraft(c.id, { excludeSoftware: true }).catch(() => null)));
     drafts.forEach((d, k) => {
       if (!d || !d.steamAppId) return;
@@ -102,12 +116,23 @@ export async function refreshSteamTrends(): Promise<Record<SteamTrendKind, numbe
       });
     });
   }
+  // Aus den Listen gefallen, aber jünger als KEEP_DAYS und noch nicht in der Spieleliste: behalten
+  const stillListed = new Set(items.map(t => t.steamAppId));
+  if (items.length > 0) items.push(...keptTrends(previousItems, stillListed, known, new Date()));
   if (items.length > 0) {
     const value = JSON.stringify({ updatedAt: new Date().toISOString(), items });
     await prisma.botConfig.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
   }
   const found = Object.fromEntries(TREND_KINDS.map((k, i) => [k, lists[i].length])) as Record<SteamTrendKind, number>;
   return { ...found, kept: items.length };
+}
+
+/** Ältere Einträge, die bleiben dürfen (rein, siehe Tests): nicht mehr gelistet, nicht in der Spieleliste,
+ *  zuerst gesehen vor höchstens KEEP_DAYS Tagen. */
+export function keptTrends(previous: SteamTrend[], stillListed: Set<number>, known: Set<number>, now: Date): SteamTrend[] {
+  return previous.filter(t =>
+    !stillListed.has(t.steamAppId) && !known.has(t.steamAppId)
+    && !!t.firstSeenAt && now.getTime() - new Date(t.firstSeenAt).getTime() <= KEEP_DAYS * DAY);
 }
 
 /** Aktuelle Trendliste (leer, solange der Cron noch nicht gelaufen ist). */

@@ -8,7 +8,8 @@
 // Erneutes Antippen der Rückseite (außerhalb von Knöpfen/Links) dreht sie zurück.
 // Rückgängig holt die letzte Karte zurück. Daten: GET/POST /api/games/swipe (lib/games/deck.ts).
 // Oben der "Drop der Woche" (drop.ts); Entdecken-Karten sind Spiele, die noch nicht in der Liste stehen
-// (Gratis-Aktionen, neu im Abo, erscheint bald, Steam-Trends — discover.ts).
+// (Gratis-Aktionen, neu im Abo, erscheint bald, Steam-Trends, Mehrspieler-Pool — discover.ts, discover-pool.ts).
+// Über dem Stapel: Themen-Stapel (swipe-themes.ts) — filtern den ganzen Stapel, z.B. nur Koop.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +18,8 @@ import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
 import { CalendarPlus, Check, ChevronRight, ExternalLink, Flame, Heart, Info, Pencil, RotateCcw, Users, X } from "@/components/icons";
-import type { DeckCard, DropInfo, SwipeDeckData } from "@/lib/games/deck";
+import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
+import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
 import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
@@ -60,7 +62,9 @@ function subLabel(subs: string[]): string {
 
 function reasonLabel(c: DeckCard): string {
   if (c.kind === "discover") {
+    if (c.because && c.source !== "free" && c.source !== "subscription" && c.source !== "upcoming") return `Weil du ${c.because} am Start hast`;
     switch (c.source) {
+      case "pool": return "Steam · Mehrspieler-Topseller";
       case "free": return freeLabel(c.store, c.freeUntil);
       case "subscription": return subLabel(c.subscriptions);
       case "upcoming": return c.releaseDate ? `Erscheint am ${fmtDay(c.releaseDate)}` : "Erscheint bald";
@@ -118,7 +122,26 @@ function offerServerInterest(slug: string, name: string) {
   });
 }
 
-const daysLeftLabel =(days: number) => (days <= 1 ? "endet heute" : `noch ${days} Tage`);
+function ThemeChip({ active, onClick, disabled, title, children }: {
+  active: boolean; onClick: () => void; disabled?: boolean; title?: string; children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      title={title}
+      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 min-h-8 text-xs font-semibold transition-colors disabled:opacity-60 ${
+        active ? "bg-primary/15 border-primary/50 text-primary-fg" : "border-line-strong text-fg/80 hover:border-primary/40"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const daysLeftLabel = (days: number) => (days <= 1 ? "endet heute" : `noch ${days} Tage`);
 
 export default function SwipeDeck({
   initial, onShowList,
@@ -130,6 +153,10 @@ export default function SwipeDeck({
   const [cards, setCards] = useState<DeckCard[]>(initial.cards);
   const [remaining, setRemaining] = useState(initial.remaining);
   const [drop, setDrop] = useState<DropInfo | null>(initial.drop);
+  const [theme, setTheme] = useState<SwipeTheme | null>(initial.theme ?? null);
+  const [themes, setThemes] = useState<ThemeInfo[]>(initial.themes ?? []);
+  const [switching, setSwitching] = useState(false);
+  const themeRef = useRef<SwipeTheme | null>(initial.theme ?? null);
   const [history, setHistory] = useState<Done[]>([]);
   const [flipped, setFlipped] = useState(false);
   const [drag, setDrag] = useState({ dx: 0, dy: 0 });
@@ -144,9 +171,12 @@ export default function SwipeDeck({
     if (fetching.current) return;
     fetching.current = true;
     try {
-      const res = await fetch("/api/games/swipe", { cache: "no-store" });
+      const t = themeRef.current;
+      const res = await fetch(`/api/games/swipe${t ? `?theme=${t}` : ""}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Stapel konnte nicht geladen werden");
+      if (themeRef.current !== t) return; // inzwischen anderes Thema gewählt
+      if (Array.isArray(data.themes)) setThemes(data.themes);
       setCards(cur => {
         const have = new Set(cur.map(keyOf));
         return [...cur, ...(data.cards as DeckCard[]).filter(c => !have.has(keyOf(c)))];
@@ -159,6 +189,29 @@ export default function SwipeDeck({
       fetching.current = false;
     }
   }, []);
+
+  /** Themen-Stapel wählen (null = ganzer Stapel): Karten neu laden, Rückgängig-Verlauf bleibt */
+  const chooseTheme = useCallback(async (next: SwipeTheme | null) => {
+    if (next === themeRef.current || fly) return;
+    themeRef.current = next;
+    setTheme(next);
+    setSwitching(true);
+    setFlipped(false);
+    try {
+      const res = await fetch(`/api/games/swipe${next ? `?theme=${next}` : ""}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error ?? "Stapel konnte nicht geladen werden");
+      if (themeRef.current !== next) return;
+      setCards(data.cards as DeckCard[]);
+      setRemaining(data.remaining);
+      setDrop(data.drop ?? null);
+      if (Array.isArray(data.themes)) setThemes(data.themes);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Stapel konnte nicht geladen werden");
+    } finally {
+      setSwitching(false);
+    }
+  }, [fly]);
 
   const top = cards[0] ?? null;
 
@@ -302,8 +355,18 @@ export default function SwipeDeck({
           {drop.open === 0 && <Check className="w-5 h-5 text-success shrink-0" />}
         </div>
       )}
+      {themes.length > 0 && (
+        <div className="max-w-sm mx-auto flex gap-1.5 overflow-x-auto scrollbar-none" role="group" aria-label="Themen-Stapel">
+          <ThemeChip active={theme === null} onClick={() => chooseTheme(null)} disabled={switching}>Alle</ThemeChip>
+          {themes.filter(t => t.count > 0 || t.key === theme).map(t => (
+            <ThemeChip key={t.key} active={theme === t.key} onClick={() => chooseTheme(t.key)} disabled={switching} title={t.hint}>
+              {t.label} <span className="tabular-nums opacity-70">{t.count}</span>
+            </ThemeChip>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 text-xs text-subtle">
-        <span>{remaining > 0 ? `Noch ${remaining} ${remaining === 1 ? "Spiel" : "Spiele"} zu entscheiden` : "Alles entschieden"}</span>
+        <span>{switching ? "Lädt …" : remaining > 0 ? `Noch ${remaining} ${remaining === 1 ? "Spiel" : "Spiele"} zu entscheiden` : "Alles entschieden"}</span>
         <span className="hidden sm:inline">← nicht meins · ↑ würde ich holen · → am Start · I Details · Z rückgängig</span>
       </div>
 
@@ -312,8 +375,17 @@ export default function SwipeDeck({
         {!top && (
           <div className="absolute inset-0 rounded-3xl border border-line bg-surface-2 flex flex-col items-center justify-center text-center p-6 gap-3">
             <span className="text-4xl" aria-hidden>🎉</span>
-            <p className="font-display text-lg font-bold text-fg">Alles durch!</p>
-            <p className="text-xs text-muted">Neue Karten kommen täglich dazu, jeden Montag gibt es den Drop der Woche. Bis dahin: schau, wer bei deinen Spielen am Start ist.</p>
+            <p className="font-display text-lg font-bold text-fg">{theme ? "Thema durch!" : "Alles durch!"}</p>
+            <p className="text-xs text-muted">
+              {theme
+                ? "In diesem Themen-Stapel ist nichts mehr offen. Probier ein anderes Thema oder den ganzen Stapel."
+                : "Neue Karten kommen täglich dazu, jeden Montag gibt es den Drop der Woche. Bis dahin: schau, wer bei deinen Spielen am Start ist."}
+            </p>
+            {theme && (
+              <button type="button" onClick={() => chooseTheme(null)} className="text-sm font-semibold text-primary-fg">
+                Ganzer Stapel →
+              </button>
+            )}
             {onShowList && (
               <button type="button" onClick={onShowList} className="text-sm font-semibold text-primary-fg hover:text-primary-fg">
                 Zur Liste →

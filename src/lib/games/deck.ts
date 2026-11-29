@@ -16,6 +16,8 @@ import { getWeeklyDrop } from "./drop";
 import { matchesGameName } from "./match";
 import { IN_WHERE, createGame, gameFieldsOf, recomputeGameAggregates } from "./service";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
+import { buildTasteProfile, type TasteProfile } from "./swipe-affinity";
+import { SWIPE_THEMES, SWIPE_THEME_KEYS, matchesTheme, type SwipeTheme, type ThemeFields } from "./swipe-themes";
 
 const EVENT_WINDOW_DAYS = 30;
 const PEOPLE_PER_CARD = 6;
@@ -73,6 +75,8 @@ export interface DeckDiscoverCard extends Price {
   storeUrl: string | null;
   subscriptions: string[];
   drop: boolean;
+  /** "Weil du X am Start hast" (persönliche Passung, swipe-affinity.ts) */
+  because: string | null;
 }
 
 export type DeckCard = DeckGameCard | DeckDiscoverCard;
@@ -87,10 +91,16 @@ export interface DropInfo {
   daysLeft: number;
 }
 
+export interface ThemeInfo { key: SwipeTheme; label: string; hint: string; count: number }
+
 export interface SwipeDeckData {
   cards: DeckCard[];
   remaining: number;
   drop: DropInfo | null;
+  /** Gewähltes Thema (null = ganzer Stapel) */
+  theme: SwipeTheme | null;
+  /** Themen-Stapel mit offenen Karten je Thema */
+  themes: ThemeInfo[];
 }
 
 // ── Laden ───────────────────────────────────────────────────────────────────────
@@ -137,8 +147,20 @@ async function loadUserData(userId: string): Promise<DeckUserData & { ratings: M
   };
 }
 
+/** Geschmacksprofil aus den eigenen "Am Start"-Spielen */
+export function tasteOf(ctx: DeckContext, user: DeckUserData): TasteProfile {
+  const byId = new Map(ctx.games.map(g => [g.id, g]));
+  const liked = user.reactions
+    .filter(r => effectiveStatus(r) === "in")
+    .map(r => byId.get(r.gameId))
+    .filter((g): g is NonNullable<typeof g> => !!g)
+    .map(g => ({ name: g.name, genres: g.genres, modes: g.modes }));
+  return buildTasteProfile(liked);
+}
+
 export function planFor(ctx: DeckContext, user: DeckUserData): PlannedCard[] {
   return planDeck({
+    taste: tasteOf(ctx, user),
     now: ctx.now,
     games: ctx.games,
     nextEventAt: new Map([...ctx.eventOf].map(([id, e]) => [id, e.startAt])),
@@ -158,12 +180,40 @@ export function dropInfoOf(drop: WeeklyDrop | null, plan: PlannedCard[], now = n
 
 // ── Stapel ──────────────────────────────────────────────────────────────────────
 
-/** Stapel für ein Mitglied: die nächsten `limit` Karten, wie viele insgesamt offen sind und der Drop. */
-export async function buildSwipeDeck(userId: string, limit = 20): Promise<SwipeDeckData> {
+/** Angaben einer geplanten Karte für die Themen-Filter */
+function themeFieldsOf(c: PlannedCard, gameById: Map<string, DeckContext["games"][number]>): ThemeFields | null {
+  if (c.kind === "game") {
+    const g = gameById.get(c.gameId);
+    if (!g) return null;
+    return {
+      modes: g.modes, genres: g.genres, isFree: g.isFree, priceCents: g.priceCents, maxPlayers: g.maxPlayers,
+      serverCapable: g.serverCapable, freePromo: c.reason === "free",
+    };
+  }
+  const i = c.item;
+  return { modes: i.modes, genres: i.genres, isFree: i.isFree, priceCents: i.priceCents, maxPlayers: i.maxPlayers, freePromo: i.source === "free" };
+}
+
+/** Offene Karten je Thema (rein über den fertigen Plan) */
+export function themeCounts(plan: PlannedCard[], fieldsOf: (c: PlannedCard) => ThemeFields | null): ThemeInfo[] {
+  const fields = plan.map(fieldsOf);
+  return SWIPE_THEME_KEYS.map(key => ({
+    key, ...SWIPE_THEMES[key],
+    count: fields.filter(f => f && matchesTheme(key, f)).length,
+  }));
+}
+
+/**
+ * Stapel für ein Mitglied: die nächsten `limit` Karten, wie viele insgesamt offen sind und der Drop.
+ * Mit Thema nur die passenden Karten (Reihenfolge wie im ganzen Stapel).
+ */
+export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeTheme | null = null): Promise<SwipeDeckData> {
   const [ctx, user] = await Promise.all([loadDeckContext(), loadUserData(userId)]);
-  const plan = planFor(ctx, user);
-  const page = plan.slice(0, limit);
   const gameById = new Map(ctx.games.map(g => [g.id, g]));
+  const fullPlan = planFor(ctx, user);
+  const fieldsOf = (c: PlannedCard) => themeFieldsOf(c, gameById);
+  const plan = theme ? fullPlan.filter(c => { const f = fieldsOf(c); return !!f && matchesTheme(theme, f); }) : fullPlan;
+  const page = plan.slice(0, limit);
   const mine = new Map(user.reactions.map(r => [r.gameId, r]));
 
   // Wer ist bei den Spielen dieser Seite schon am Start?
@@ -205,14 +255,18 @@ export async function buildSwipeDeck(userId: string, limit = 20): Promise<SwipeD
         priceCents: g.priceCents, priceInitialCents: g.priceInitialCents, discountPercent: g.discountPercent, priceCurrency: g.priceCurrency,
       });
     } else {
-      cards.push(discoverCard(c.item, c.drop));
+      cards.push(discoverCard(c.item, c.drop, c.because ?? null));
     }
   }
-  return { cards, remaining: plan.length, drop: dropInfoOf(ctx.drop, plan, ctx.now) };
+  return {
+    cards, remaining: plan.length, drop: dropInfoOf(ctx.drop, fullPlan, ctx.now),
+    theme, themes: themeCounts(fullPlan, fieldsOf),
+  };
 }
 
-function discoverCard(item: DiscoverItem, drop: boolean): DeckDiscoverCard {
+function discoverCard(item: DiscoverItem, drop: boolean, because: string | null = null): DeckDiscoverCard {
   return {
+    because,
     kind: "discover", source: item.source, steamAppId: item.steamAppId, igdbId: item.igdbId, name: item.name, coverUrl: item.coverUrl,
     releaseYear: item.releaseYear, releaseDate: item.releaseDate, freeUntil: item.freeUntil, store: item.store, storeUrl: item.storeUrl,
     subscriptions: item.subscriptions, drop,

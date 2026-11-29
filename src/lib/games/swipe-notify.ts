@@ -16,7 +16,9 @@ import { PREF_KEY } from "@/lib/notifications";
 import { countNewCards, type PlanInput, type WeeklyDrop } from "./deck-plan";
 import { dropInfoOf, loadDeckContext, planFor } from "./deck";
 
-export const NEW_CARDS_MIN = 6;
+// Seit es viel mehr Karten gibt (Steam-Trends 30 Tage, Pool) erst ab einer spürbaren Menge hinweisen.
+// Pool-Karten zählen dabei nie als neu (deck-plan.ts).
+export const NEW_CARDS_MIN = 10;
 export const NOTIFY_GAP_DAYS = 4;
 const DAY = 86_400_000;
 

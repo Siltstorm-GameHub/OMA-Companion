@@ -11,6 +11,7 @@ import { discoverKey, type DiscoverSource } from "@/lib/games/deck-plan";
 const SOURCE_LABEL: Record<DiscoverSource, string> = {
   free: "Gratis-Aktionen", subscription: "Neu im Game Pass", upcoming: "Erscheint bald", steam_soon: "Steam · Bald verfügbar",
   steam_new: "Steam · Beliebte Neuerscheinungen", steam_seller: "Steam · Topseller", steam_top: "Steam · Gerade angesagt",
+  pool: "Mehrspieler-Pool (Steam-Topseller)",
 };
 
 export const dynamic = "force-dynamic";

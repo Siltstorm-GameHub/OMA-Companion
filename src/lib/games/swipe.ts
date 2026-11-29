@@ -29,7 +29,7 @@ export function effectiveStatus(r: { status: string | null; owns?: boolean; want
 
 /** Nach so vielen Tagen fragt der Stapel "Am Start" und "Würde ich holen" erneut ab — Vorlieben ändern
  *  sich. "Nicht meins" kommt nie wieder. */
-export const RECHECK_DAYS = 180;
+export const RECHECK_DAYS = 90;
 
 export function shouldReask(status: SwipeStatus | null, decidedAt: Date | null, now = new Date()): boolean {
   if (status === null) return true;

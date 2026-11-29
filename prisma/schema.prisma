@@ -2680,6 +2680,39 @@ model GameMatch {
   @@index([gameId])
 }
 
+/// GameSwipe-Entdecken-Pool (lib/games/discover-pool.ts): Mehrspieler-Spiele aus der Steam-Suche (Topseller
+/// je Tag), die noch nicht in der Spieleliste stehen. Wächst über Wochen, statt täglich ersetzt zu werden.
+/// status: "pending" (nur Name/ID, Details folgen) | "ready" (wird geswipt) | "rejected" (kein Spiel/Demo).
+model DiscoverPoolGame {
+  steamAppId        Int       @id
+  name              String
+  status            String    @default("pending")
+  // Bester Platz in den Topseller-Listen der Tags (kleiner = beliebter)
+  rank              Int       @default(9999)
+  // Steam-Tag-Schlüssel, über die das Spiel gefunden wurde (DISCOVER_POOL_TAGS)
+  steamTags         String[]  @default([])
+  coverUrl          String?
+  description       String?
+  genres            String[]  @default([])
+  modes             String[]  @default([])
+  platforms         String[]  @default([])
+  crossplay         Boolean   @default(false)
+  isFree            Boolean?
+  minPlayers        Int?
+  maxPlayers        Int?
+  sessionLength     String?
+  releaseYear       Int?
+  priceCents        Int?
+  priceInitialCents Int?
+  discountPercent   Int       @default(0)
+  priceCurrency     String?
+  createdAt         DateTime  @default(now())
+  // Details von Steam geladen (status ready/rejected)
+  checkedAt         DateTime?
+
+  @@index([status, rank])
+}
+
 /// "Ich wäre dabei" für einen möglichen Community-Gameserver (lib/games/server-candidates.ts) — pro User
 /// und Spiel ein Eintrag. level: "casual" (gelegentlich) | "regular" (regelmäßig).
 model GameServerInterest {

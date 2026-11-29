@@ -59,6 +59,10 @@
       "schedule": "40 5 * * *"
     },
     {
+      "path": "/api/cron/game-pool",
+      "schedule": "55 5,17 * * *"
+    },
+    {
       "path": "/api/cron/game-discover",
       "schedule": "10 6 * * *"
     }

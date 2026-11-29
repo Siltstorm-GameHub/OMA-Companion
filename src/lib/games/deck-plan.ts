@@ -18,6 +18,7 @@
 import type { GameFields } from "./draft";
 import { gameNameKey } from "./slug";
 import { effectiveStatus, interleaveDeck, shouldReask, type SwipeStatus } from "./swipe";
+import { becauseOf, personalize, type TasteProfile } from "./swipe-affinity";
 
 /** Ab so viel Rabatt gilt ein Spiel als Angebots-Karte */
 export const SALE_MIN_PERCENT = 20;
@@ -28,9 +29,9 @@ const DAY = 24 * 60 * 60_000;
 
 // ── Entdecken-Karten (Spiele außerhalb der Liste) ───────────────────────────────
 
-export type DiscoverSource = "free" | "subscription" | "upcoming" | "steam_soon" | "steam_new" | "steam_seller" | "steam_top";
+export type DiscoverSource = "free" | "subscription" | "upcoming" | "steam_soon" | "steam_new" | "steam_seller" | "steam_top" | "pool";
 
-export const DISCOVER_SOURCES: DiscoverSource[] = ["free", "subscription", "upcoming", "steam_soon", "steam_new", "steam_seller", "steam_top"];
+export const DISCOVER_SOURCES: DiscoverSource[] = ["free", "subscription", "upcoming", "steam_soon", "steam_new", "steam_seller", "steam_top", "pool"];
 
 export interface DiscoverItem extends Omit<GameFields, "tags"> {
   source: DiscoverSource;
@@ -133,6 +134,8 @@ export interface PlanInput {
   reactions: PlanReaction[];
   steamSwiped: Set<number>;
   igdbSwiped: Set<number>;
+  /** Geschmacksprofil aus den eigenen "Am Start"-Spielen (swipe-affinity.ts) — ohne: keine Personalisierung */
+  taste?: TasteProfile;
 }
 
 export type GameReason = "event" | "free" | "subscription" | "sale" | "popular" | "new" | "recheck";
@@ -149,7 +152,11 @@ export type PlannedCard =
       /** Passende Gratis-Aktion (nur reason "free") */
       promo: DiscoverItem | null;
     }
-  | { kind: "discover"; item: DiscoverItem; since: Date | null; drop: boolean };
+  | {
+      kind: "discover"; item: DiscoverItem; since: Date | null; drop: boolean;
+      /** "Weil du X am Start hast" (nur bei deutlicher Passung) */
+      because?: string | null;
+    };
 
 export function plannedKey(c: PlannedCard): string {
   return c.kind === "game" ? `g:${c.gameId}` : `d:${discoverKey(c.item)}`;
@@ -302,16 +309,25 @@ export function planDeck(input: PlanInput): PlannedCard[] {
   }));
 
   // Entdecken: erst alle Mehrspieler-/unbekannten Karten (gratis zuerst, übrige Quellen reihum), reine
-  // Solospiele erst ganz am Schluss
+  // Solospiele erst ganz am Schluss. Innerhalb jeder Quelle passende Spiele (Geschmacksprofil) weiter vorn.
+  const taste = input.taste;
   const ordered = (items: DiscoverItem[]) => {
-    const bySource = DISCOVER_SOURCES.map(src => multiplayerFirst(items.filter(i => i.source === src), i => i));
+    const bySource = DISCOVER_SOURCES.map(src => {
+      const list = items.filter(i => i.source === src);
+      return multiplayerFirst(taste ? personalize(list, taste, i => i) : list, i => i);
+    });
     return [...bySource[0], ...roundRobin(bySource.slice(1))];
   };
   const discover: PlannedCard[] = [];
   for (const item of [...ordered(input.discover.filter(i => multiplayerRank(i) > 0)), ...ordered(input.discover.filter(i => multiplayerRank(i) === 0))]) {
     if (!openDiscover(item)) continue;
     seenKeys.add(discoverKey(item)!);
-    discover.push({ kind: "discover", item, since: new Date(item.addedAt), drop: false });
+    discover.push({
+      kind: "discover", item, drop: false,
+      // Pool-Karten sind Vorrat, keine Neuigkeit — zählen nicht für "neue Karten"
+      since: item.source === "pool" ? null : new Date(item.addedAt),
+      because: taste ? becauseOf(taste, item) : null,
+    });
   }
 
   return [...out, ...interleaveDeck(own, discover)];

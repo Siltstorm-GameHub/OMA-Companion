@@ -19,7 +19,7 @@ describe("GameSwipe", () => {
     const recent = new Date("2026-10-01T00:00:00Z");
     assert.equal(shouldReask(null, null, now), true);
     assert.equal(shouldReask("out", old, now), false); // Nicht meins: nie wieder
-    assert.equal(shouldReask("in", old, now), true); // nach 6 Monaten erneut
+    assert.equal(shouldReask("in", old, now), true); // nach 90 Tagen erneut
     assert.equal(shouldReask("wish", recent, now), false);
     assert.equal(shouldReask("in", null, now), false); // übernommene Alt-Markierung
   });
