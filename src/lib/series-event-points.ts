@@ -117,6 +117,35 @@ export function hasEventPoints(cfg: { stats?: { field: string; pointsPer: number
     || Object.values(cfg.placementPoints ?? {}).some(p => p > 0);
 }
 
+/** Ob ein Event Eventpunkte berechnet und anzeigt: nur wenn die Konfiguration welche vergibt
+ *  (hasEventPoints) UND die Sieger-Ermittlung nicht auf einen echten Stat gestellt ist. Entscheidet ein
+ *  anderer Stat über den Sieger (abgeschlossen: completionData.winnerStatField, sonst Event-Einstellung
+ *  → Reihe), wären Eventpunkte nur irreführend — dann gibt es keine, sortiert wird nach diesem Stat.
+ *  Nicht gesetzt oder "Eventpunkte" (TURNIERPUNKTE_STAT) → Eventpunkte wie bisher. */
+export function eventPointsActive(
+  cfg: Parameters<typeof hasEventPoints>[0],
+  ctx: {
+    statFields: string[];
+    seriesEventConfigJson?: string | null;
+    seriesCfg?: { winnerStatField?: string; defaultWinnerStatField?: string } | null;
+    completionData?: string | null;
+  },
+): boolean {
+  if (!hasEventPoints(cfg)) return false;
+  const parse = (json: string | null | undefined) => {
+    try { return json ? (JSON.parse(json) as { winnerStatField?: string | null; gamePhaseComplete?: boolean }) : null; }
+    catch { return null; }
+  };
+  const done = parse(ctx.completionData);
+  const chosen = [
+    done?.gamePhaseComplete ? done.winnerStatField ?? undefined : undefined,
+    parse(ctx.seriesEventConfigJson)?.winnerStatField ?? undefined,
+    ctx.seriesCfg?.winnerStatField,
+    ctx.seriesCfg?.defaultWinnerStatField,
+  ].find((f): f is string => !!f && (f === TURNIERPUNKTE_STAT || ctx.statFields.includes(f)));
+  return !chosen || chosen === TURNIERPUNKTE_STAT;
+}
+
 /** Stat-Feld, nach dem ein Event ohne Eventpunkte sortiert wird: Sieger-Stat des Events (Reiter
  *  "Reihe") → Sieger-Ermittlung der Reihe → Altfeld, jeweils nur wenn es ein echtes Stat-Feld des
  *  Events ist; sonst das erste Stat-Feld. */

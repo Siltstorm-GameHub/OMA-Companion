@@ -6,7 +6,7 @@ import type { EventEdit } from "./useEventEdit";
 
 /** Reiter "Spielplan" bei Terminen einer Reihe mit festem Spiel: nur Turnierbaum und Ziel. */
 export default function TabBracket({ ctx }: { ctx: EventEdit }) {
-  const { event, resolvedGoal, tmPointsCfg, tmAvgDirection, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
+  const { event, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
   const notReadyNames = event.checkInEnabled ? bracketRegisteredUsers.filter(u => !ctx.checkedInIds.has(u.id)).map(ctx.userName) : null;
   return (
     <div className="space-y-4">
@@ -24,6 +24,7 @@ export default function TabBracket({ ctx }: { ctx: EventEdit }) {
             singleMatch={event.series?.scheduleMode === "runden"}
             placementPoints={bracketPlacementPoints}
                 pointsCfg={tmPointsCfg}
+                rankStatField={tmRankStatField}
                 goal={resolvedGoal.goal}
                 avgDirection={tmAvgDirection}
                 notReadyNames={notReadyNames}

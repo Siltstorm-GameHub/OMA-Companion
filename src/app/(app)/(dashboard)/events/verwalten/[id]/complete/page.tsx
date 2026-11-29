@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { capParticipationCoins, capPlacements, capValue } from "@/lib/captain-reward-limits";
-import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
 
@@ -199,7 +199,13 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   // sie ohne weitere Änderungen mitbenutzt.
   // Geben alle Stats 0 Punkte, wäre "Eventpunkte" für alle 0 (alle gleichauf) — dann nicht anbieten,
   // die Platzierung kommt direkt aus dem Sieger-Stat (z.B. "Erfolgreiche Schüsse").
-  const hasTurnierpunkteOption = hasEventPoints(turnierpunkteCfg);
+  // Ebenso nicht, wenn laut Sieger-Ermittlung ein anderer Stat entscheidet (eventPointsActive).
+  const hasTurnierpunkteOption = eventPointsActive(turnierpunkteCfg, {
+    statFields: tournamentStatFields,
+    seriesEventConfigJson: event.seriesEventConfigJson,
+    seriesCfg: rawSeriesStatConfig as { winnerStatField?: string; defaultWinnerStatField?: string } | null,
+    completionData: event.completionData,
+  });
   if (hasTurnierpunkteOption) {
     const turnierpunkteByUser = computeTurnierpunkte(event.matches, turnierpunkteCfg, event.format ?? undefined);
     for (const uid of Object.keys(userStats)) {

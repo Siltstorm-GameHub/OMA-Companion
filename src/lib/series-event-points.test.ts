@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   applyEventStatOverride, computeEventPoints, computeLiveLigaPunkte, computeStatStandings, computeTurnierpunkte,
-  extractPlacementPoints, hasEventPoints, mergeStandingRows, resolveRankStatField, type EventCompletionData, type StatConfig,
+  eventPointsActive, extractPlacementPoints, hasEventPoints, mergeStandingRows, resolveRankStatField, type EventCompletionData, type StatConfig,
 } from "./series-event-points";
 
 const baseCfg: StatConfig = {
@@ -236,5 +236,30 @@ describe("computeEventPoints – Aufschlüsselung", () => {
     ]);
     assert.equal(r.pointsByUser.a, 40);
     assert.deepEqual(r.breakdownByUser.b, [{ label: "Teilnahme", points: 10 }]);
+  });
+});
+
+describe("eventPointsActive", () => {
+  const cfg = { stats: [{ field: "Kills", pointsPer: 2 }, { field: "Deaths", pointsPer: -1 }] };
+  const statFields = ["Kills", "Deaths"];
+  test("ohne Sieger-Einstellung oder mit Eventpunkten als Sieger: Eventpunkte", () => {
+    assert.equal(eventPointsActive(cfg, { statFields }), true);
+    assert.equal(eventPointsActive(cfg, { statFields, seriesCfg: { winnerStatField: "Turnierpunkte" } }), true);
+  });
+  test("echter Stat entscheidet (Event oder Reihe): keine Eventpunkte", () => {
+    assert.equal(eventPointsActive(cfg, { statFields, seriesEventConfigJson: JSON.stringify({ winnerStatField: "Kills" }) }), false);
+    assert.equal(eventPointsActive(cfg, { statFields, seriesCfg: { winnerStatField: "Kills" } }), false);
+  });
+  test("Event-Einstellung geht vor Reihe, unbekannte Felder zählen nicht", () => {
+    assert.equal(eventPointsActive(cfg, { statFields, seriesEventConfigJson: JSON.stringify({ winnerStatField: "Turnierpunkte" }), seriesCfg: { winnerStatField: "Kills" } }), true);
+    assert.equal(eventPointsActive(cfg, { statFields, seriesCfg: { winnerStatField: "Gibtsnicht" } }), true);
+  });
+  test("abgeschlossen: der beim Abschluss gewählte Stat zählt", () => {
+    const done = (f: string) => JSON.stringify({ gamePhaseComplete: true, winnerStatField: f });
+    assert.equal(eventPointsActive(cfg, { statFields, seriesCfg: { winnerStatField: "Kills" }, completionData: done("Turnierpunkte") }), true);
+    assert.equal(eventPointsActive(cfg, { statFields, completionData: done("Deaths") }), false);
+  });
+  test("Konfiguration ohne Punkte: nie Eventpunkte", () => {
+    assert.equal(eventPointsActive({ stats: [{ field: "Kills", pointsPer: 0 }] }, { statFields }), false);
   });
 });

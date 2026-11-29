@@ -6,7 +6,7 @@ import { ChevronLeft } from "@/components/icons";
 import SeriesIcon from "@/components/SeriesIcon";
 import TournamentManager from "../../TournamentManager";
 import type { InlineSubmission } from "../../TournamentOverview";
-import { applyEventStatOverride, hasEventPoints } from "@/lib/series-event-points";
+import { applyEventStatOverride, eventPointsActive, resolveRankStatField } from "@/lib/series-event-points";
 import { resolveEventGoal } from "@/lib/event-goal";
 import { resolveAvgDirection } from "@/lib/avg-stats";
 import { loadReviewData } from "@/lib/tournaments/review-data";
@@ -88,7 +88,17 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
     try { return event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : null; } catch { return null; }
   })() as { stats?: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[] } | null;
   const eventPointsCfg = applyEventStatOverride({ ...(rawSeriesCfg ?? {}), stats: rawSeriesCfg?.stats ?? [] }, event.statConfigJson);
-  const pointsCfg = hasEventPoints(eventPointsCfg) ? eventPointsCfg : null;
+  // Entscheidet laut Sieger-Ermittlung ein anderer Stat, keine Eventpunkte (eventPointsActive)
+  const pointsCfg = eventPointsActive(eventPointsCfg, {
+    statFields: event.statFields ? JSON.parse(event.statFields) : [],
+    seriesEventConfigJson: event.seriesEventConfigJson,
+    seriesCfg: rawSeriesCfg as { winnerStatField?: string; defaultWinnerStatField?: string } | null,
+    completionData: event.completionData,
+  }) ? eventPointsCfg : null;
+  const rankStatField = pointsCfg ? null : resolveRankStatField(
+    event.statFields ? JSON.parse(event.statFields) : [], event.seriesEventConfigJson,
+    rawSeriesCfg as { winnerStatField?: string; defaultWinnerStatField?: string } | null,
+  ) ?? null;
   // Community-Ziel (eigenes oder von der Reihe geerbtes) für den Fortschrittsbalken
   const goal = resolveEventGoal({ format: event.format, statConfigJson: event.statConfigJson, series: event.series }).goal;
   const avgDirection = resolveAvgDirection(null, event.statConfigJson);
@@ -135,6 +145,7 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
         pendingSubmissions={pendingSubmissions}
         pendingCount={pendingCount}
         pointsCfg={pointsCfg}
+        rankStatField={rankStatField}
         goal={goal}
         avgDirection={avgDirection}
       />

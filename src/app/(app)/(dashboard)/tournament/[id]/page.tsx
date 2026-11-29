@@ -97,7 +97,7 @@ import { parseScreenshotUrls, isParticipantEditLocked, submissionSubject } from 
 import { getWanderpocalHoldersMap } from "@/lib/get-wanderpocal-holders";
 import { getMinigamesConfig } from "@/lib/minigames-config";
 import { PREDICTION_MIN_WAGER } from "@/lib/predictions";
-import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, hasEventPoints, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
+import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, eventPointsActive, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
 import { bestAvgIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgDirection } from "@/lib/avg-stats";
 import { statRoundLabel, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
@@ -720,11 +720,16 @@ export default async function TournamentDetailPage({
   // während das Event noch läuft (keine Abhängigkeit von completionData).
   // Geben alle Stats 0 Punkte (und keine Rundenplatzierung Punkte), gibt es keine Eventpunkte: keine
   // Spalte, und die Platzierung ergibt sich direkt aus dem Sieger-Stat (rankStatField).
-  const turnierpunkteByUser: Record<string, number> = hasEventPoints(turnierpunkteCfg)
+  // Entscheidet laut Sieger-Ermittlung ein anderer Stat, gibt es ebenfalls keine Eventpunkte (eventPointsActive).
+  const eventStatFieldList: string[] = event.statFields ? JSON.parse(event.statFields) : [];
+  const usesEventPoints = eventPointsActive(turnierpunkteCfg, {
+    statFields: eventStatFieldList, seriesEventConfigJson: event.seriesEventConfigJson,
+    seriesCfg: rawSeriesStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string }, completionData: event.completionData,
+  });
+  const turnierpunkteByUser: Record<string, number> = usesEventPoints
     ? computeTurnierpunkte(event.matches, turnierpunkteCfg, format)
     : {};
-  const eventStatFieldList: string[] = event.statFields ? JSON.parse(event.statFields) : [];
-  const rankStatField = hasEventPoints(turnierpunkteCfg)
+  const rankStatField = usesEventPoints
     ? undefined
     : resolveRankStatField(eventStatFieldList, event.seriesEventConfigJson, rawSeriesStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string });
   // Wer gerade führt (für die Live-Vorschau des Sieger-Bonus): nach Eventpunkten, ohne Eventpunkte

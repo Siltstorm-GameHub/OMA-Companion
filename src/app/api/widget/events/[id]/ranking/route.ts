@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { eventPayout, payoutForPlace } from "@/lib/placement-rewards";
 import { requireWidgetKey } from "@/lib/widgetAuth";
-import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, PLACEMENT_STAT_KEY, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
+import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, PLACEMENT_STAT_KEY, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
 import { compareAvg, computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
 import { GROUP_KNOCKOUT_FORMAT, computeLeagueStandings, groupKnockoutRanking, leagueMemberIds } from "@/lib/tournaments/groupStage";
 
@@ -51,7 +51,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   })() ?? { participationPoints: 0, stats: [] };
   const effectiveStatCfg = applyEventStatOverride(baseStatCfg, event.statConfigJson);
   // Alle Stats 0 Punkte → keine Eventpunkte (wie Eventseite), sortiert wird nach dem Sieger-Stat
-  const hasTurnierpunkteConfig = hasEventPoints(effectiveStatCfg);
+  // Entscheidet laut Sieger-Ermittlung ein anderer Stat, ebenfalls keine Eventpunkte
+  const hasTurnierpunkteConfig = eventPointsActive(effectiveStatCfg, {
+    statFields: event.statFields ? JSON.parse(event.statFields) : [],
+    seriesEventConfigJson: event.seriesEventConfigJson,
+    seriesCfg: baseStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string },
+    completionData: event.completionData,
+  });
   const turnierpunkteByUser = hasTurnierpunkteConfig
     ? computeTurnierpunkte(event.matches, effectiveStatCfg, format)
     : {};

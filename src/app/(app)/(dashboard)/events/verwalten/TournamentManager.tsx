@@ -121,8 +121,10 @@ export function nowForDatetimeLocal(): string {
 export default function TournamentManager({
   event, tournament: initial, allUsers, winnerStatKeys = [], matchWinStatKeys = [], placementPoints, standaloneEvent = false,
   pendingSubmissions = [], pendingCount = 0, pointsCfg = null, goal = null, avgDirection = "high", notReadyNames = null,
-  singleMatch = false,
+  singleMatch = false, rankStatField = null,
 }: {
+  /** Ohne Eventpunkte: Stat, der laut Sieger-Ermittlung entscheidet — die Live-Tabelle sortiert danach */
+  rankStatField?: string | null;
   /** Challenge-Reihe (lib/series-schedule.ts): jede Runde hat genau ein Match, neue Meldungen ersetzen die vorige */
   singleMatch?: boolean;
   /** Check-in an: Namen der angemeldeten Spieler, die noch nicht bereit sind (werden nicht ausgelost). null = kein Check-in */
@@ -1503,7 +1505,11 @@ export default function TournamentManager({
   const statusLine = [statusDe, stage, matchCoins].filter(Boolean).join(" · ");
   const hasEventPoints = !!pointsCfg && (pointsCfg.stats.some(st => st.pointsPer) || Object.keys(pointsCfg.placementPoints ?? {}).length > 0);
   const eventPoints = isFfa && hasEventPoints ? computeTurnierpunkte(statRounds, pointsCfg!, tournament.format) : null;
-  const standings = isFfa ? statStandings(statRounds, visibleStatFields, tournament.format, { points: eventPoints, direction: avgDirection }) : [];
+  // Ohne Eventpunkte sortiert statStandings nach dem ersten Feld — der Sieger-Stat kommt daher nach vorn
+  const standingFields = !eventPoints && rankStatField && visibleStatFields.includes(rankStatField)
+    ? [rankStatField, ...visibleStatFields.filter(f => f !== rankStatField)]
+    : visibleStatFields;
+  const standings = isFfa ? statStandings(statRounds, standingFields, tournament.format, { points: eventPoints, direction: avgDirection }) : [];
   // Stat-Formate: Runden-Stats · Liga/K.O. & Co.: Tore laut Ergebnis (lib/community-goal.ts)
   const goalProgress = goal ? computeCommunityGoalProgress(isFfa ? statRounds : tournament.matches, goal) : null;
   const nameOfUser = (uid: string) => {
@@ -1940,7 +1946,7 @@ export default function TournamentManager({
             ))}
             <span className="ml-auto text-xs text-subtle">
               {statView === "table"
-                ? (hasEventPoints ? "Wertung nach Eventpunkten, wie beim Abschluss" : tournament.format === "avg_stats" ? `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt` : `Wertung nach ${visibleStatFields[0] ?? "erstem Stat"}`)
+                ? (hasEventPoints ? "Wertung nach Eventpunkten, wie beim Abschluss" : tournament.format === "avg_stats" ? `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt` : `Wertung nach ${standingFields[0] ?? "erstem Stat"}`)
                 : "Match aufklappen zum Korrigieren"}
             </span>
           </div>
