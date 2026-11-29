@@ -118,3 +118,24 @@ test("Community: Blocks-Monatsende, Event-Vorschlag, Ideen kurz vor dem Ziel, Ne
     assert.equal(tasks.length, HOME_TASKS_MAX);
   });
 });
+
+describe("Aufgabe: Event-Abstimmung", () => {
+  const now = new Date("2026-11-16T12:00:00Z").getTime();
+  test("eine offene Abstimmung → Kachel mit Event und Frist, direkt nach dem Glücksrad", () => {
+    const tasks = buildHomeTasks({ ...base, now, spunToday: false,
+      pollsOpen: [{ id: "e1", title: "OMA Cup", href: "/tournament/e1#abstimmung", endsAt: new Date(now + 3 * 3_600_000) }] });
+    assert.deepEqual(tasks.map(t => t.key), ["spin", "vote"]);
+    assert.equal(tasks[1].label, "Abstimmen");
+    assert.equal(tasks[1].sub, "OMA Cup · endet in 3 Std");
+    assert.equal(tasks[1].href, "/tournament/e1#abstimmung");
+  });
+  test("mehrere: die zuerst endende führt", () => {
+    const [t] = buildHomeTasks({ ...base, now, pollsOpen: [
+      { id: "a", title: "Später", href: "/a", endsAt: new Date(now + 30 * 3_600_000) },
+      { id: "b", title: "Früher", href: "/b", endsAt: new Date(now + 2 * 3_600_000) },
+    ] });
+    assert.equal(t.label, "2 Abstimmungen offen");
+    assert.equal(t.href, "/b");
+    assert.equal(t.sub, "Früher · endet in 2 Std +1 weitere");
+  });
+});

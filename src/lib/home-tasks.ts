@@ -6,7 +6,7 @@
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "blocks";
+  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "blocks";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -43,6 +43,8 @@ export interface HomeTaskInput {
   /** Höchster Münz-Gewinn am Glücksrad (aus der Shop-Konfiguration) */
   spinMaxCoins?: number;
   swipe: { open: number; drop: { open: number } | null } | null;
+  /** Laufende Event-Abstimmungen, in denen deine Stimme fehlt (wer zuerst endet zuerst) */
+  pollsOpen?: { id: string; title: string; href: string; endsAt: string | Date }[];
   clipVotingOpen: boolean;
   clipVoted: boolean;
   /** Ende des Clip-Votings (für "endet in 2 Tagen") */
@@ -92,6 +94,17 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       key: "spin", label: "Glücksrad drehen", href: "/shop#gluecksrad", tone: "amber",
       sub: max > 0 ? `Täglich gratis · bis ${max} Münzen` : "Täglich gratis",
       ...(max > 0 ? { coins: max } : {}),
+    });
+  }
+
+  // Event-Abstimmung: läuft nur kurz, daher weit vorn. Bei mehreren führt die, die zuerst endet.
+  const polls = [...(input.pollsOpen ?? [])].sort((a, b) => new Date(a.endsAt).getTime() - new Date(b.endsAt).getTime());
+  if (polls[0]) {
+    const p = polls[0];
+    const more = polls.length - 1;
+    tasks.push({
+      key: "vote", label: polls.length === 1 ? "Abstimmen" : `${polls.length} Abstimmungen offen`, href: p.href, tone: "teal",
+      sub: `${p.title} · ${endsIn(p.endsAt, now)}${more > 0 ? ` +${more} weitere` : ""}`,
     });
   }
 

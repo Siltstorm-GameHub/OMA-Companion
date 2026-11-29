@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { DailyPollBanner } from "@/components/DailyPollBanner";
-import { CalendarPlus, Clapperboard, Dices, Gamepad2, Heart, LayoutGrid, Lightbulb, Rocket, Target, Trophy } from "@/components/icons";
+import { CalendarPlus, Clapperboard, Dices, Gamepad2, Heart, LayoutGrid, Lightbulb, Rocket, Target, Trophy, Vote } from "@/components/icons";
 import CoinIcon from "@/components/CoinIcon";
 import HomeTaskDismiss from "@/components/HomeTaskDismiss";
 import { homeTaskCoins, type HomeTask, type HomeTaskTone } from "@/lib/home-tasks";
@@ -9,6 +9,7 @@ import type { DailyPollView } from "@/lib/daily-poll";
 
 const ICON: Record<HomeTask["key"], ComponentType<{ className?: string }>> = {
   spin: Dices,
+  vote: Vote,
   clip: Clapperboard,
   swipe: Gamepad2,
   results: Trophy,

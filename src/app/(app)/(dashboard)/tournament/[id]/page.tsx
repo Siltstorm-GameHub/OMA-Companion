@@ -1277,13 +1277,19 @@ export default async function TournamentDetailPage({
   ) : null;
 
   // ── Abstimmungen: ein Abschnitt für alt (Discord/Legacy) + neu (EventPoll) ──
+  // Stimmberechtigte je Umfrage-Einstellung — für "12 von 18 haben abgestimmt" (bei "all" keine Gesamtzahl)
+  const pollEligibleCounts = {
+    players: event.registrations.filter(r => r.role === "player").length,
+    spectators: event.registrations.filter(r => r.role === "spectator").length,
+    participants: event.registrations.filter(r => r.role === "player" || r.role === "spectator").length,
+  };
   const pollsNode = hasPollStuff ? (
     <section id="abstimmung" aria-label="Abstimmung" className="mb-5 space-y-3 scroll-mt-36">
       {hasPendingPoll && (
-        <div className="rounded-card border border-violet-400/30 bg-surface shadow-card p-4 sm:p-5 space-y-3">
+        <div className="rounded-card border border-primary/25 bg-surface shadow-card p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-violet-400 animate-pulse shrink-0" />
-            <Vote className="w-4 h-4 text-violet-400" />
+            <span className="inline-block size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse" />
+            <Vote className="size-4 text-primary" />
             <h2 className="text-base font-extrabold text-fg">Abstimmung nach dem Event läuft: {pollLabel}</h2>
           </div>
           {((pollBonusCoins ?? 0) > 0 || (pollBonusRankPts ?? 0) > 0) && (
@@ -1294,7 +1300,7 @@ export default async function TournamentDetailPage({
                 </span>
               )}
               {(pollBonusRankPts ?? 0) > 0 && (
-                <span className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-300">
+                <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-primary-soft text-primary-fg">
                   +{pollBonusRankPts} <RankPointsIcon size={13} />
                 </span>
               )}
@@ -1308,8 +1314,8 @@ export default async function TournamentDetailPage({
                 <div key={user.id}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-control bg-surface-2 border border-line ${isMe ? "ring-1 ring-primary/40" : ""}`}>
                   <RankedAvatar userId={user.id} src={user.image} alt={name} size={24} className="w-6 h-6" />
-                  <span className={`text-sm ${isMe ? "text-primary-fg font-medium" : "text-gray-200"}`}>
-                    <StyledUserName userId={user.id} name={name} />{isMe && <span className="text-xs text-gray-500 ml-1.5">(du)</span>}
+                  <span className={`text-sm ${isMe ? "text-primary-fg font-medium" : "text-fg"}`}>
+                    <StyledUserName userId={user.id} name={name} />{isMe && <span className="text-xs text-subtle ml-1.5">(du)</span>}
                   </span>
                 </div>
               );
@@ -1320,11 +1326,12 @@ export default async function TournamentDetailPage({
       {/* Erst abstimmbar, sobald die Spielphase abgeschlossen ist (auch wenn die EventPoll-Datensätze
           technisch schon vorher existieren) — vorher nur ein Hinweis, welche Umfragen danach starten. */}
       {gamePhaseComplete && initialPolls.length > 0 && (
-        <PollsSection eventId={event.id} userId={userId} initialPolls={initialPolls} myRole={myReg?.role ?? null} />
+        <PollsSection eventId={event.id} userId={userId} initialPolls={initialPolls} myRole={myReg?.role ?? null}
+          eligibleCounts={pollEligibleCounts} />
       )}
       {!gamePhaseComplete && initialPolls.length > 0 && (
         <div className="rounded-card border border-line bg-surface shadow-card px-4 py-3 flex items-start gap-2.5">
-          <Vote className="size-4 text-violet-300 mt-0.5 shrink-0" />
+          <Vote className="size-4 text-primary mt-0.5 shrink-0" />
           <div className="text-sm text-muted leading-relaxed">
             <p>Nach Abschluss der Spielphase {initialPolls.length === 1 ? "startet folgende Umfrage" : "starten folgende Umfragen"}:</p>
             <ul className="mt-1 space-y-0.5">

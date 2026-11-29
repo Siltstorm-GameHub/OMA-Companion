@@ -4,6 +4,8 @@
 // Statt alle 6 Sekunden durch Events zu rotieren, zeigt die Kachel genau ein Event — nach dieser
 // Priorität (siehe pickHomeFeature):
 //   1. Ergebnis eines Events, bei dem du in den letzten 24 Std mitgespielt hast
+//   (Abstimmung, in der deine Stimme fehlt und die in den nächsten 6 Std endet — vor allem anderen,
+//    außer einem laufenden Event mit festem Termin, bei dem du gerade selbst spielst)
 //   2. Event, für das du angemeldet bist (laufend vor anstehend)
 //   3. Laufendes Event
 //   4. Abstimmung nach einem Event, in der deine Stimme fehlt
@@ -83,6 +85,8 @@ const HOUR_MS = 60 * 60 * 1000;
 export const PERIOD_NEW_MS = 24 * HOUR_MS;
 /** Endet bald: in den letzten 48 Std */
 export const PERIOD_ENDING_MS = 48 * HOUR_MS;
+/** Abstimmung endet bald: in den nächsten 6 Std — dann rückt sie in der Kachel nach vorn */
+export const POLL_URGENT_MS = 6 * HOUR_MS;
 
 const isRunning = (e: HomeEventCandidate) => e.status === "active";
 const isUpcomingOpen = (e: HomeEventCandidate, now: Date) =>
@@ -118,9 +122,19 @@ export function pickHomeFeature(cands: HomeEventCandidate[], result: HomeResult 
     return h ? { kind, ev, highlight: h } : { kind, ev };
   };
 
+  // Gerade selbst am Spielen (angemeldet, läuft, fester Termin) — schlägt alles
+  const playing = front.find(e => e.isRegistered && isRunning(e) && !isRunningPeriod(e));
+  if (playing) return withHighlight("registered", playing);
+
+  // Abstimmung, die bald endet und in der deine Stimme fehlt: vor anstehenden und laufenden Events
+  const urgentPoll = sorted
+    .filter(e => e.status === "umfrage" && e.pollMissingVote && e.pollEndsAt
+      && e.pollEndsAt.getTime() > now.getTime() && e.pollEndsAt.getTime() - now.getTime() <= POLL_URGENT_MS)
+    .sort((a, b) => a.pollEndsAt!.getTime() - b.pollEndsAt!.getTime())[0];
+  if (urgentPoll) return { kind: "poll", ev: urgentPoll };
+
   // Angemeldet: feste Termine (laufend vor anstehend) vor Zeitraum-Events mit Anlass
-  const mine = front.find(e => e.isRegistered && isRunning(e) && !isRunningPeriod(e))
-    ?? front.find(e => e.isRegistered && isUpcomingOpen(e, now))
+  const mine = front.find(e => e.isRegistered && isUpcomingOpen(e, now))
     ?? front.filter(e => e.isRegistered && isRunningPeriod(e)).sort(byEnd)[0];
   if (mine) return withHighlight("registered", mine);
 

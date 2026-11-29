@@ -106,3 +106,24 @@ describe("Zeitraum-Events (Woche/Monat) als Hintergrund", () => {
     assert.equal(periodHighlight(a, NOW), null);
   });
 });
+
+describe("Startseiten-Event: bald endende Abstimmung", () => {
+  const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+  test("endet in < 6 Std: vor angemeldetem und laufendem Event", () => {
+    const poll = ev({ status: "umfrage", pollMissingVote: true, pollEndsAt: hours(2), startAt: day(-1) });
+    const later = ev({ isRegistered: true, startAt: day(1) });
+    const live = ev({ status: "active", startAt: day(0, 10) });
+    const f = pickHomeFeature([later, live, poll], null, NOW);
+    assert.ok(f.kind === "poll" && f.ev.id === poll.id);
+  });
+  test("selbst gerade am Spielen schlägt die Abstimmung", () => {
+    const poll = ev({ status: "umfrage", pollMissingVote: true, pollEndsAt: hours(1), startAt: day(-1) });
+    const playing = ev({ isRegistered: true, status: "active", startAt: day(0, 10) });
+    assert.equal(pickHomeFeature([poll, playing], null, NOW).kind, "registered");
+  });
+  test("endet später oder Stimme schon abgegeben: normale Reihenfolge", () => {
+    const later = ev({ isRegistered: true, startAt: day(1) });
+    assert.equal(pickHomeFeature([later, ev({ status: "umfrage", pollMissingVote: true, pollEndsAt: hours(10), startAt: day(-1) })], null, NOW).kind, "registered");
+    assert.equal(pickHomeFeature([later, ev({ status: "umfrage", pollMissingVote: false, pollEndsAt: hours(1), startAt: day(-1) })], null, NOW).kind, "registered");
+  });
+});

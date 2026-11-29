@@ -561,8 +561,10 @@ export default async function DashboardPage() {
     const restrictedSquadId = ev.squadId ?? ev.series?.squadId ?? null;
     const squadOk = restrictedSquadId ? viewer.mySquadIds.has(restrictedSquadId) : true;
     const others = friendsFirst(players.map(p => p.user).filter(u => u.id !== userId), viewer.friendIds);
-    // Abstimmung: "all" darf jeder, sonst nur wer angemeldet war (Spieler/Zuschauer)
-    const openPoll = ev.polls.find(p => p.voterEligibility === "all" || isRegistered);
+    // Abstimmung: "all" darf jeder, sonst nur wer angemeldet war (Spieler/Zuschauer). Fehlt die
+    // Stimme in irgendeiner laufenden Umfrage, zählt die, die zuerst endet (polls sind nach endAt sortiert)
+    const votable = ev.polls.filter(p => p.voterEligibility === "all" || isRegistered);
+    const openPoll = votable.find(p => p.votes.length === 0) ?? votable[0];
     return {
       id: ev.id,
       title: ev.title,
@@ -590,6 +592,10 @@ export default async function DashboardPage() {
   });
   const homeFeature = pickHomeFeature(homeCandidates, homeResult, now);
   const homeFeatureId = homeFeature.kind === "result" ? homeFeature.result.id : homeFeature.kind === "none" ? null : homeFeature.ev.id;
+  // Offene Abstimmungen für "Heute für dich" — ohne die, die schon groß in der Event-Kachel steht
+  const pollsOpen = homeCandidates
+    .filter(e => e.status === "umfrage" && e.pollMissingVote && e.pollEndsAt && !(homeFeature.kind === "poll" && homeFeature.ev.id === e.id))
+    .map(e => ({ id: e.id, title: e.title, href: `/tournament/${e.id}#abstimmung`, endsAt: e.pollEndsAt! }));
   // Laufende Wochen-/Monats-Events teilen sich eine Zeile → dann nur noch ein fester Termin darunter
   const homePeriodEvents = runningPeriodEvents(homeCandidates, homeFeatureId);
   const homeEventRowsShown = homeRows(homeCandidates, homeFeatureId, now).slice(0, homePeriodEvents.length > 0 ? 1 : 2);
@@ -623,6 +629,7 @@ export default async function DashboardPage() {
     spunToday,
     spinMaxCoins,
     swipe,
+    pollsOpen,
     clipVotingOpen: !!activeClipContest,
     clipVoted: !!myClipVote,
     clipVotingEndsAt: activeClipContest?.votingEndsAt ?? null,
