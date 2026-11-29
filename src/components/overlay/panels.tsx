@@ -386,7 +386,7 @@ function buildFfaRanking(
         primary = "";
         statLines.push(...nonCoopStatFields.map(f => `${t.stats[f] ?? 0} ${f}`));
       } else {
-        primary = isCoop ? "" : `${t.matchCount} Runden`;
+        primary = isCoop ? "" : `${t.matchCount} Matches`;
       }
       const ligaPunkte = ligaPunkteByUser[p.userId];
       return {

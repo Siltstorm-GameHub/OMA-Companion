@@ -13,7 +13,7 @@ export const EVENT_EDITOR_OPTIONS: EditorElementOption<ElementKey>[] = [
   { key: "liveinfo",     label: "Live / Event / Spiel", icon: Tv2 },
   { key: "ticker",       label: "Aktuelles Match",      icon: Swords },
   { key: "bracket",      label: "Turnierbaum",          icon: LayoutGrid, hint: "nur K.-o.-Turniere" },
-  { key: "table",        label: "Tabelle",              icon: Table2,     hint: "Liga, Runden, FFA" },
+  { key: "table",        label: "Tabelle",              icon: Table2,     hint: "Liga, Matches, FFA" },
   { key: "seriesTable",  label: "Reihentabelle",        icon: Trophy,     hint: "nur Eventreihen" },
   { key: "participants", label: "Teilnehmer",           icon: Users },
 ];

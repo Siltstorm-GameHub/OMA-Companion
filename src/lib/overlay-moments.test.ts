@@ -35,7 +35,7 @@ describe("Overlay-Momente: Ergebnis erkannt", () => {
     const draw = buildResultView(after.matches[1], after);
     assert.equal(draw?.kind, "duel");
     assert.equal(draw?.kind === "duel" && draw.winnerId, null);
-    assert.equal(draw?.label, "Runde 1");
+    assert.equal(draw?.label, "Match 1");
   });
 
   test("Freilos erzeugt kein Banner", () => {
@@ -64,11 +64,11 @@ describe("Overlay-Momente: Ergebnis erkannt", () => {
   });
 
   test("FFA: Platzierungen bestimmen die Reihenfolge", () => {
-    const m = round("f", 2, [{ userId: "a", placement: 3 }, { userId: "b", placement: 1 }, { userId: "c", placement: 2 }, { userId: "d", placement: 4 }], { playedAt: played });
+    const m = round("f", 1, [{ userId: "a", placement: 3 }, { userId: "b", placement: 1 }, { userId: "c", placement: 2 }, { userId: "d", placement: 4 }], { playedAt: played, position: 2, title: "Server A" });
     const view = buildResultView(m, st("ffa", [m]));
     assert.ok(view && view.kind === "field");
     assert.deepEqual(view.rows.map(r => [r.userId, r.place]), [["b", 1], ["c", 2], ["a", 3]]);
-    assert.equal(view.label, "Runde 2");
+    assert.equal(view.label, "Match 2 · Server A", "Nummer aus position, wie auf der Website");
   });
 
   test("FFA ohne Platzierung: nach erstem Stat-Feld, Gleichstand teilt den Platz", () => {
@@ -97,7 +97,7 @@ describe("Overlay-Momente: Ergebnis erkannt", () => {
     assert.deepEqual(view.rows.map(r => [r.userId, r.text]), [["b", "Ø 20"], ["a", "Ø 30"]]);
   });
 
-  test("Runde ohne Ergebnis gilt nicht als fertig", () => {
+  test("Match ohne Ergebnis gilt nicht als fertig", () => {
     assert.equal(isMatchDone(round("x", 1, [{ userId: "a" }])), false);
     assert.equal(isMatchDone(duel("y", 1, "a", "b", { score1: 1, score2: 0 })), false, "Zwischenstand ist kein Ergebnis");
   });
@@ -168,8 +168,8 @@ describe("Overlay-Momente: Mein Turnier", () => {
     assert.notEqual(buildMyStatus(s, "me", names, null).headline, "Ausgeschieden");
   });
 
-  test("FFA: nächste Runde statt Gegner", () => {
-    const s = st("ffa", [round("r3", 3, [{ userId: "me" }, { userId: "b" }])]);
-    assert.equal(buildMyStatus(s, "me", names, { position: 1, of: 2, group: null }).detail, "Als Nächstes: Runde 3");
+  test("FFA: nächstes Match statt Gegner", () => {
+    const s = st("ffa", [round("r3", 1, [{ userId: "me" }, { userId: "b" }], { position: 3 })]);
+    assert.equal(buildMyStatus(s, "me", names, { position: 1, of: 2, group: null }).detail, "Als Nächstes: Match 3");
   });
 });

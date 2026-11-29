@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
 import { singleMatchViolation } from "@/lib/series-schedule-server";
+import { isStatFormat } from "@/lib/tournaments/stat-rounds";
 
 type UserLite = { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number };
 
@@ -19,11 +20,14 @@ function userSummary(u: UserLite | undefined | null) {
 
 /**
  * POST /api/widget/events/[id]/matches
- * Body: { round?: number, player1Id?: string, player2Id?: string, entries?: { userId: string }[] }
+ * Body: { position?: number, round?: number, player1Id?: string, player2Id?: string, entries?: { userId: string }[] }
  *
  * Legt ein neues Match an — identische Semantik zu POST /api/tournaments/[id]/matches
- * (src/app/api/tournaments/[id]/matches/route.ts): `position` wird automatisch als
- * `count(existing matches in this round) + 1` vergeben, sofern nicht explizit übergeben.
+ * (src/app/api/tournaments/[id]/matches/route.ts):
+ *   - Stat-Formate (ffa, coop_stats, avg_stats): Match-Nummer = `position`, `round` bleibt 1
+ *     (siehe lib/tournaments/stat-rounds.ts). Ältere Widgets schicken die Nummer in `round` — sie
+ *     wird dann als Nummer übernommen. Ohne Angabe: höchste vergebene Nummer + 1.
+ *   - Übrige Formate: `round` wie angegeben, `position` = count(Matches dieser Runde) + 1.
  * `player1Id`/`player2Id` für 1v1-Formate, `entries` für ffa/coop_stats/avg_stats.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -31,13 +35,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (unauthorized) return unauthorized;
 
   const { id: eventId } = await params;
-  const { round, player1Id, player2Id, entries } = await req.json();
+  const { round, position, player1Id, player2Id, entries } = await req.json();
+  const event = await prisma.event.findUnique({ where: { id: eventId }, select: { format: true } });
+  if (!event) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
   const single = await singleMatchViolation(eventId);
   if (single) return NextResponse.json({ error: single }, { status: 409 });
 
-  const resolvedRound = round ?? 1;
-  const count = await prisma.match.count({ where: { eventId, round: resolvedRound } });
-  const resolvedPosition = count + 1;
+  const validNumber = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) <= 9999;
+  const statFormat = isStatFormat(event.format);
+  const resolvedRound = statFormat ? 1 : (validNumber(round) ? round : 1);
+  let resolvedPosition = validNumber(position) ? position : statFormat && validNumber(round) ? round : null;
+  if (!resolvedPosition) {
+    if (statFormat) {
+      const max = await prisma.match.aggregate({ where: { eventId }, _max: { position: true } });
+      resolvedPosition = (max._max.position ?? 0) + 1;
+    } else {
+      resolvedPosition = (await prisma.match.count({ where: { eventId, round: resolvedRound } })) + 1;
+    }
+  }
 
   const match = await prisma.match.create({
     data: {

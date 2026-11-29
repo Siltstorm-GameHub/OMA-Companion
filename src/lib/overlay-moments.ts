@@ -9,6 +9,7 @@
  */
 import { GROUP_KNOCKOUT_FORMAT, groupLabel, knockoutRoundLabel } from "@/lib/tournaments/groupStage";
 import { compareAvg, entryAvg, type AvgDirection } from "@/lib/avg-stats";
+import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
 
 /** Ausschnitt aus EventOverlayState — so klein gehalten, dass Tests ihn leicht bauen können. */
 export type MomentEntry = { id: string; userId: string | null; placement: number | null; score: number | null; statsJson: string | null };
@@ -49,7 +50,9 @@ export function matchLabel(m: MomentMatch, state: MomentState): string {
     const label = knockoutRoundLabel(m.round, totalKnockoutRounds(state));
     return m.leg === 1 ? `${label} · Hinspiel` : m.leg === 2 ? `${label} · Rückspiel` : label;
   }
-  return m.title?.trim() || `Runde ${m.round}`;
+  // Stat-Formate: Nummer steht in position (wie auf der Website, "Match 3 · Server A")
+  if (isStatFormat(state.format)) return statRoundLabel(m);
+  return m.title?.trim() || `Match ${m.position}`;
 }
 
 function totalKnockoutRounds(state: MomentState): number {
