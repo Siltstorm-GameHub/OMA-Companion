@@ -53,3 +53,6 @@ next-env.d.ts
 
 # graphify (lokal generiert via `graphify update .`)
 graphify-out/
+
+# Erzeugte Wallpaper (werden über /admin/downloads hochgeladen)
+/wallpapers/
