@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { getSessionUser } from "@/lib/roles";
 import sharp from "sharp";
 import { resolveStoreId } from "@/lib/blob-store";
+import { getStudioUser } from "@/lib/studio/auth";
 
 /**
  * Bild-Upload nach Vercel Blob.
@@ -79,13 +80,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: credentials.reason }, { status: 503 });
   }
 
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
+  const sessionUser = await getSessionUser();
 
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Ungültiger Request-Body" }, { status: 400 });
 
   const kind = String(form.get("kind") ?? "");
+  // Die verbundene Desktop-App (Geräte-Schlüssel) darf nur Nachweis-Screenshots für Match-Meldungen hochladen
+  const user = sessionUser ?? (kind === "match-proof" ? await getStudioUser(req) : null);
+  if (!user) return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
   if (!(kind in KINDS)) {
     return NextResponse.json({ error: "Unbekannter Upload-Typ" }, { status: 400 });
   }

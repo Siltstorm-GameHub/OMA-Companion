@@ -2785,3 +2785,32 @@ model HubDownload {
   @@index([published, category, sortOrder])
   @@index([variantOfId])
 }
+
+/// Kopplung der Desktop-App "OMA Hub Studio" mit einem Konto (siehe lib/studio/auth.ts):
+/// Die App fordert einen Code an und zeigt ihn an, der User bestätigt ihn eingeloggt unter /hub/studio,
+/// die App holt sich danach mit ihrem Geheimnis einmalig den Geräte-Schlüssel ab.
+model StudioPairing {
+  id         String   @id @default(cuid())
+  code       String   @unique // 8 Zeichen ohne Verwechsler, angezeigt als "ABCD-EFGH"
+  secretHash String // SHA-256 des Abhol-Geheimnisses, das nur die App kennt
+  deviceName String
+  userId     String? // gesetzt beim Bestätigen
+  status     String   @default("pending") // pending | approved | denied | claimed
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+/// Mit einem Konto verbundene Desktop-App. Der Schlüssel selbst wird nie gespeichert, nur sein SHA-256.
+/// Erlaubt nur: eigene Events/Matches lesen, Ergebnisse melden, Nachweis-Screenshots hochladen.
+model StudioDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}

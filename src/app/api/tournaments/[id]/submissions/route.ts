@@ -19,6 +19,7 @@ import {
 } from "@/lib/tournaments/matchSubmissions";
 import { notifyManagersOfSubmission } from "@/lib/tournaments/submissionNotifications";
 import { isChallengeSeriesEvent } from "@/lib/series-schedule-server";
+import { getStudioUser } from "@/lib/studio/auth";
 
 function fail(err: unknown) {
   if (err instanceof ApplyMatchResultError) {
@@ -34,7 +35,8 @@ function fail(err: unknown) {
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: eventId } = await params;
-  const user = await getSessionUser();
+  // Auch aus der verbundenen Desktop-App (Geräte-Schlüssel, siehe lib/studio/auth.ts) — gleiche Regeln wie im Browser
+  const user = (await getSessionUser()) ?? (await getStudioUser(req));
   if (!user) return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
 
   const body = await req.json().catch(() => null);
