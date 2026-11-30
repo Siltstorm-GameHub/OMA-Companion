@@ -2,7 +2,8 @@
 import { formatDecimal, formatFixed } from "@/lib/format-number";
 import PlaceMedal from "@/components/PlaceMedal";
 import React, { Fragment, useState } from "react";
-import { POINTS_GLOSSARY, useScoringInfo } from "./ScoringInfo";
+import { useScoringInfo } from "./ScoringInfo";
+import type { EventScoringSummary, ScoringRow } from "@/lib/event-scoring-summary";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { Trophy, Clock, Vote, Eye, CheckCircle2, StickyNote, Flame, Camera } from "@/components/icons";
@@ -63,7 +64,10 @@ export default function FfaView({
   excludedUserIds = [],
   avgWinnerDirection = "high",
   proofsByEntry = {},
+  scoringSummary,
 }: {
+  /** Tatsächlich eingestellte Wertung für "Wie wird gewertet?" (lib/event-scoring-summary.ts) */
+  scoringSummary?: EventScoringSummary;
   /** Bestätigte Nachweis-Screenshots je Runde und Spieler (Schlüssel "matchId:userId") — nur für
    *  angemeldete Teilnehmer bzw. Verwalter gefüllt, siehe tournament/[id]/page.tsx */
   proofsByEntry?: Record<string, string[]>;
@@ -335,11 +339,11 @@ export default function FfaView({
             <p>
               {isAvg
                 ? <>Es zählt der Durchschnitt über alle eingetragenen Matches ({avgWinnerDirection === "low" ? "niedriger ist besser" : "höher ist besser"}). Nicht eingetragene Werte zählen nicht als 0.</>
-                : hasTurnierpunkte
-                  ? <>Jeder Wert bringt Eventpunkte (Wert × Punkte pro Wert{placementPoints ? ", dazu Punkte für die Platzierung im Match" : ""}). Die meisten Eventpunkte gewinnen.</>
+                : hasTurnierpunkte || (scoringSummary && (scoringSummary.eventStats.length > 0 || scoringSummary.roundPlacement.length > 0))
+                  ? <>Die meisten <b>Eventpunkte</b> gewinnen.</>
                   : <>Sortiert nach <b>{sortFields[0]}</b>{sortFields.length > 1 && <>, bei Gleichstand nach {sortFields.slice(1).join(", ")}</>}.</>}
             </p>
-            {POINTS_GLOSSARY}
+            {scoringSummary && <ScoringSummaryList summary={scoringSummary} avg={isAvg} />}
             <p className="text-xs text-muted">Tipp: Auf eine Spaltenüberschrift tippen sortiert danach, nochmal tippen zurück zur Platzierung.</p>
           </>)}
 
@@ -785,6 +789,52 @@ export default function FfaView({
       {matches.length === 0 && (
         <div className="glass rounded-2xl p-10 text-center text-subtle text-sm">
           Noch keine Matches angelegt.
+        </div>
+      )}
+    </div>
+  );
+}
+
+const fmtPts = (n: number) => `${n > 0 ? "+" : ""}${formatDecimal(n, 2)}`;
+
+function ScoringRows({ title, note, rows, unit }: { title: string; note?: string; rows: ScoringRow[]; unit: string }) {
+  if (rows.length === 0) return null;
+  return (
+    <div>
+      <p className="text-xs font-bold text-fg">{title}{note && <span className="font-normal text-muted"> · {note}</span>}</p>
+      <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
+        {rows.map(r => (
+          <li key={r.label} className="contents">
+            <span className="text-muted">{r.label}</span>
+            <span className="text-right font-semibold tabular-nums text-fg">{fmtPts(r.value)} {unit}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Konkrete Werte der Wertung: Eventpunkte, Tabellenpunkte der Reihe, Belohnungen */
+function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; avg: boolean }) {
+  const { eventStats, roundPlacement, table, rewards } = summary;
+  return (
+    <div className="space-y-2.5 pt-1">
+      <ScoringRows title="Eventpunkte je Wert" note={avg ? "auf den Durchschnitt" : "entscheiden die Platzierung"} rows={eventStats} unit="Pkt." />
+      <ScoringRows title="Eventpunkte je Platz in einer Runde" rows={roundPlacement} unit="Pkt." />
+      {table && <ScoringRows title="Tabellenpunkte" note="für die Tabelle der Eventreihe" rows={table} unit="TP" />}
+      {rewards.length > 0 && (
+        <div>
+          <p className="text-xs font-bold text-fg">Belohnungen</p>
+          <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
+            {rewards.map(r => (
+              <li key={r.label} className="contents">
+                <span className="text-muted">{r.label}</span>
+                <span className="text-right font-semibold tabular-nums text-fg">
+                  {[r.coins > 0 ? `${r.coins} Münzen` : null, r.rankPoints > 0 ? `${r.rankPoints} Rang-Punkte` : null].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

@@ -40,12 +40,3 @@ export function useScoringInfo() {
     panel: (children: ReactNode) => (open ? <ScoringInfoPanel onClose={() => setOpen(false)}>{children}</ScoringInfoPanel> : null),
   };
 }
-
-/** Begriffe der Punkte — gleiche Erklärung überall */
-export const POINTS_GLOSSARY = (
-  <ul className="mt-1 space-y-0.5 text-xs text-muted">
-    <li><b className="text-fg">Eventpunkte</b>: entscheiden die Platzierung in diesem Event.</li>
-    <li><b className="text-fg">Tabellenpunkte</b>: zählen für die Tabelle der Eventreihe (nur bei Reihen-Terminen).</li>
-    <li><b className="text-fg">Rang-Punkte</b>: gibt es für gute Platzierungen, sie zählen für die Rangliste.</li>
-  </ul>
-);

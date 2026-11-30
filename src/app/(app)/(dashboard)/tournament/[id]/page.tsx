@@ -85,6 +85,7 @@ import LigaView from "./LigaView";
 import GroupKnockoutView from "./GroupKnockoutView";
 import BlocksEventSection from "@/components/blocks/BlocksEventSection";
 import { eventPayout } from "@/lib/placement-rewards";
+import { buildEventScoringSummary } from "@/lib/event-scoring-summary";
 import { DEFAULT_ADVANCE_PER_GROUP, GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeLeagueStandings, groupLetter, groupMembers, knockoutRoundLabel, leagueMemberIds, parseGroupStageConfig, resolveGroupCount } from "@/lib/tournaments/groupStage";
 import NextMatches, { type UpcomingMatch } from "./NextMatches";
 import MyMatchCard from "./MyMatchCard";
@@ -729,6 +730,15 @@ export default async function TournamentDetailPage({
   const turnierpunkteByUser: Record<string, number> = usesEventPoints
     ? computeTurnierpunkte(event.matches, turnierpunkteCfg, format)
     : {};
+  // Tatsächliche Wertung für "Wie wird gewertet?" — abgeschlossene Events mit der beim Abschluss
+  // eingefrorenen Reihen-Konfiguration, wie computeEventPoints
+  const frozenSeriesCfg = (() => {
+    try { return event.completionData ? (JSON.parse(event.completionData as string) as { frozenStatConfig?: StatConfig | null }).frozenStatConfig ?? null : null; }
+    catch { return null; }
+  })();
+  const scoringSummary = buildEventScoringSummary(
+    turnierpunkteCfg, event.series ? (frozenSeriesCfg ?? rawSeriesStatCfg) : null, payout, usesEventPoints,
+  );
   const rankStatField = usesEventPoints
     ? undefined
     : resolveRankStatField(eventStatFieldList, event.seriesEventConfigJson, rawSeriesStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string });
@@ -1581,6 +1591,7 @@ export default async function TournamentDetailPage({
             turnierpunkteByUser={turnierpunkteByUser}
             rankStatField={rankStatField}
             placementPoints={turnierpunkteCfg.placementPoints}
+            scoringSummary={scoringSummary}
             isLigaPunkteLive={isLigaPunkteLive}
             projectedWinnerIds={liveLigaPunkte?.projectedWinnerIds ?? []}
             projectedWinnerBonusByUser={liveLigaPunkte?.projectedWinnerBonusByUser ?? {}}
