@@ -6,7 +6,7 @@
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "blocks";
+  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -64,7 +64,6 @@ export interface HomeTaskInput {
   proposalOpen?: { id: string; title: string; interested: number } | null;
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
-  blocks?: { place: number; daysLeft: number } | null;
 }
 
 /** Höchstens so viele Kacheln — sonst wird die Leiste unübersichtlich (Reihenfolge = Wichtigkeit) */
@@ -157,14 +156,6 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       sub: `${near.title} ${near.current}/${near.target}${near.reward ? ` · +${near.reward}` : ""}`,
       progress: Math.min(1, near.current / near.target),
       ...(near.reward ? { coins: near.reward } : {}),
-    });
-  }
-
-  if (input.blocks) {
-    const { place, daysLeft } = input.blocks;
-    tasks.push({
-      key: "blocks", label: `Blocks: Platz ${place}`, href: "/games/blocks", tone: "violet",
-      sub: daysLeft <= 1 ? "Monatswertung endet heute" : `Monatswertung endet in ${daysLeft} Tagen`,
     });
   }
 

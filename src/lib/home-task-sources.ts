@@ -3,20 +3,16 @@
  *  - Ideen kurz vor dem Ziel (1–2 Unterstützer fehlen, du hast noch nicht unterstützt)
  *  - Event-Vorschlag sucht jemanden, der organisiert (mit Interessierten, nicht dein eigener)
  *  - Neu umgesetzt auf der Roadmap (letzte 3 Tage, wegklickbar)
- *  - OMA Blocks: dein Monatsplatz in den letzten Tagen der Monatswertung
  * Nur Server; jede Quelle scheitert für sich (dann fehlt nur die Kachel).
  */
 
 import { prisma } from "./prisma";
 import { countSupporters, IDEA_SUPPORT_THRESHOLD, SUPPORT_KINDS } from "./idea-lifecycle";
-import { getBlocksPlace } from "./blocks/scores";
-import { seasonDaysLeft, seasonKey } from "./month-season";
 
 export interface CommunityTaskInputs {
   ideasNearGoal: { count: number; href: string } | null;
   proposalOpen: { id: string; title: string; interested: number } | null;
   roadmapNew: { key: string; title: string; href: string } | null;
-  blocks: { place: number; daysLeft: number } | null;
 }
 
 const DAY = 86_400_000;
@@ -62,20 +58,12 @@ async function roadmapNew(now: Date): Promise<CommunityTaskInputs["roadmapNew"]>
   return { key: `rm-idea-${idea!.id}`, title: idea!.title, href: `/community-board/idea/${idea!.id}` };
 }
 
-async function blocksPlace(userId: string): Promise<CommunityTaskInputs["blocks"]> {
-  const daysLeft = seasonDaysLeft();
-  if (daysLeft > 3) return null;
-  const place = await getBlocksPlace(userId, seasonKey());
-  return place ? { place: place.place, daysLeft } : null;
-}
-
 export async function loadCommunityTaskInputs(userId: string | undefined, now: Date): Promise<CommunityTaskInputs> {
-  if (!userId) return { ideasNearGoal: null, proposalOpen: null, roadmapNew: null, blocks: null };
-  const [a, b, c, d] = await Promise.all([
+  if (!userId) return { ideasNearGoal: null, proposalOpen: null, roadmapNew: null };
+  const [a, b, c] = await Promise.all([
     ideasNearGoal(userId, now).catch(() => null),
     proposalOpen(userId, now).catch(() => null),
     roadmapNew(now).catch(() => null),
-    blocksPlace(userId).catch(() => null),
   ]);
-  return { ideasNearGoal: a, proposalOpen: b, roadmapNew: c, blocks: d };
+  return { ideasNearGoal: a, proposalOpen: b, roadmapNew: c };
 }
