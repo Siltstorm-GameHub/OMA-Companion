@@ -21,7 +21,7 @@ const TOP_POOL = 150;
 
 /**
  * Community-Board: gemeinsamer Feed aus Beiträgen (Text, Bilder/Clips, Werbung, Berichte), Ideen und Anleitungen.
- * Einträge bleiben dauerhaft sicht- und bewertbar.
+ * Beiträge (Berichte, Bilder, Clips) löscht /api/cron/content-cleanup 60 Tage nach Veröffentlichung.
  *
  * Parameter:
  *  - limit (max. 50, Standard 20)

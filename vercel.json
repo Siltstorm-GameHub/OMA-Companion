@@ -11,6 +11,10 @@
       "schedule": "30 3 * * *"
     },
     {
+      "path": "/api/cron/content-cleanup",
+      "schedule": "45 3 * * *"
+    },
+    {
       "path": "/api/cron/birthdays",
       "schedule": "0 7 * * *"
     },
