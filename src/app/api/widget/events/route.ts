@@ -14,6 +14,10 @@ import { requireWidgetKey } from "@/lib/widgetAuth";
  * (das naechste anstehende Event zuerst). Anders als bei Standalone-Events soll man innerhalb
  * einer Reihe bewusst auch auf vergangene Events zugreifen können (z.B. um ein älteres
  * Ergebnis zu korrigieren) — die stehen entsprechend weiter unten in der Liste.
+ *
+ * Jede Reihe trägt ihre Art (`kind`): "challenge" = Challenge-Reihe (Ablaufart "runden", lückenlose
+ * Zeiträume, also praktisch immer eine Runde live), sonst "series" = Eventreihe mit festen Terminen.
+ * Events tragen zusätzlich ihr Ende (`endAt`, null = offen).
  */
 const RELEVANT_STATUSES = ["open", "active", "umfrage"];
 const FINISHED_STATUSES = ["finished", "closed"];
@@ -37,6 +41,7 @@ const eventSelect = {
   format: true,
   tournamentStatus: true,
   startAt: true,
+  endAt: true,
   category: true,
   genre: true,
   _count: { select: { participants: true } },
@@ -49,6 +54,7 @@ function toWidgetEvent(e: {
   format: string | null;
   tournamentStatus: string | null;
   startAt: Date;
+  endAt: Date | null;
   category: string;
   genre: string | null;
   _count: { participants: number };
@@ -60,6 +66,7 @@ function toWidgetEvent(e: {
     format: e.format,
     tournamentStatus: e.tournamentStatus,
     date: e.startAt,
+    endAt: e.endAt,
     category: e.category,
     genre: e.genre,
     participantCount: e._count.participants,
@@ -82,6 +89,7 @@ export async function GET(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        scheduleMode: true,
         events: {
           select: eventSelect,
         },
@@ -96,6 +104,7 @@ export async function GET(req: NextRequest) {
       .map((s) => ({
         id: s.id,
         name: s.name,
+        kind: s.scheduleMode === "runden" ? "challenge" : "series",
         eventCount: s.events.length,
         events: sortSeriesEvents(s.events).map(toWidgetEvent),
       })),
