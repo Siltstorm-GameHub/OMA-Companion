@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/games/options";
  *  („Würde ich holen“; Preise täglich abgeglichen). Eigene Wunschspiele zuerst, eigene „Am Start“-Spiele fehlen. Ohne Angebote wird nichts angezeigt.
  *  Daten: listGamesOnSale (lädt die Seite, die auch die Zahlen für den Angebots-Knopf in GameSwipe braucht). */
 export default function GameSalesStrip({ sale }: { sale: Awaited<ReturnType<typeof listGamesOnSale>> }) {
-  const { total, games } = sale;
+  const { games } = sale;
   if (games.length === 0) return null;
 
   return (
