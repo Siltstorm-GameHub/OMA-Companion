@@ -6,6 +6,7 @@ import { setSwipeStatus } from "@/lib/games/service";
 import { afterSwipe } from "@/lib/games/swipe-effects";
 import { isSwipeStatus, type SwipeStatus } from "@/lib/games/swipe";
 import { isSwipeTheme } from "@/lib/games/swipe-themes";
+import { rewardSwipe } from "@/lib/games/swipe-rewards";
 
 /**
  * GET /api/games/swipe[?theme=coop] — die nächsten Karten des GameSwipe-Stapels (siehe lib/games/deck.ts),
@@ -27,12 +28,14 @@ const positiveInt = (v: unknown) => (typeof v === "number" && Number.isInteger(v
  * POST /api/games/swipe — Entscheidung zu einer Karte.
  * { gameId: string, status: "in" | "wish" | "out" | null }    Spiel aus der Liste (null = zurücknehmen)
  * { steamAppId?: number, igdbId?: number, status: … }          Entdecken-Karte: "in" nimmt das Spiel auf
+ * Optional drop: true — die Karte gehörte zum Drop der Woche (löst die Prüfung der Drop-Belohnung aus).
+ * Antwort enthält streak (Swipe-Serie) und rewards (gerade verdiente Münzen, swipe-rewards.ts).
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Nicht eingeloggt" }, { status: 401 });
 
-  const body = await req.json().catch(() => null) as { gameId?: unknown; steamAppId?: unknown; igdbId?: unknown; status?: unknown } | null;
+  const body = await req.json().catch(() => null) as { gameId?: unknown; steamAppId?: unknown; igdbId?: unknown; status?: unknown; drop?: unknown } | null;
   if (!body || !("status" in body) || (body.status !== null && !isSwipeStatus(body.status))) {
     return NextResponse.json({ error: "Unbekannter Status" }, { status: 400 });
   }
@@ -56,7 +59,8 @@ export async function POST(req: NextRequest) {
     } else {
       // Wunschliste / Nicht meins zu einem Spiel, das (noch) nicht in der Liste steht — nur merken
       await rememberCandidateSwipe(user.id, ids, status);
-      return NextResponse.json({ status, match: null });
+      const reward = status !== null ? await rewardSwipe(user.id, body.drop === true) : null;
+      return NextResponse.json({ status, match: null, streak: reward?.streak ?? null, rewards: reward?.rewards ?? [] });
     }
   }
   if (!gameId) return NextResponse.json({ error: "Spiel fehlt" }, { status: 400 });
@@ -64,7 +68,11 @@ export async function POST(req: NextRequest) {
   const result = await setSwipeStatus(user.id, gameId, status);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   const match = await afterSwipe(user.id, gameId, result.status, result.firstDecision);
-  return NextResponse.json({ status: result.status, inCount: result.inCount, wishCount: result.wishCount, gameId, slug, match });
+  const reward = status !== null ? await rewardSwipe(user.id, body.drop === true) : null;
+  return NextResponse.json({
+    status: result.status, inCount: result.inCount, wishCount: result.wishCount, gameId, slug, match,
+    streak: reward?.streak ?? null, rewards: reward?.rewards ?? [],
+  });
 }
 
 /** Steam-ID vor IGDB-ID — wie der Schlüssel der Karte (discoverKey). */

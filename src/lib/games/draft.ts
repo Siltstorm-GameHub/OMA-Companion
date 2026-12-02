@@ -219,3 +219,23 @@ export function parseFieldSources(json: unknown): FieldSources {
   }
   return out;
 }
+
+// ── Unklarer Mehrspieler: Modi von IGDB übernehmen (mode-refine.ts) ─────────────
+
+type ModeFields = Pick<GameFields, "modes" | "minPlayers" | "maxPlayers">;
+
+/**
+ * Steam sagt nur "Mehrspieler" (kein Koop/PvP) — IGDB kennt oft die Art. Übernimmt IGDBs Koop/PvP zu den
+ * vorhandenen Modi und, wenn IGDB eine Höchstzahl kennt, dessen Spielerzahlen. null = IGDB weiß auch nichts.
+ */
+export function mergeIgdbModes(
+  current: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }, igdb: ModeFields | null,
+): ModeFields | null {
+  if (!igdb || !igdb.modes.some(m => m === "coop" || m === "pvp")) return null;
+  const has = new Set([...current.modes, ...igdb.modes]);
+  const modes = (Object.keys(GAME_MODES) as GameFields["modes"]).filter(m => has.has(m));
+  const players = igdb.maxPlayers !== null
+    ? { minPlayers: igdb.minPlayers ?? current.minPlayers, maxPlayers: igdb.maxPlayers }
+    : { minPlayers: current.minPlayers, maxPlayers: current.maxPlayers };
+  return { modes, ...players };
+}

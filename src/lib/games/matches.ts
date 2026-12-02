@@ -71,3 +71,45 @@ export async function userMatchFor(userId: string, gameId: string, notify = fals
   }
   return info;
 }
+
+// ── Übersicht "Deine Matches" (GameSwipe-Kopfzeile, GET /api/games/matches) ──────
+
+export interface UserMatch {
+  slug: string;
+  name: string;
+  coverUrl: string | null;
+  /** Wie viele insgesamt am Start sind (mit einem selbst) */
+  count: number;
+  /** Zuletzt dazugekommene andere (höchstens 4) */
+  others: { id: string; name: string; image: string | null }[];
+  /** Wann zuletzt jemand dazukam — sortiert die Liste */
+  latestAt: string;
+}
+
+/** Alle Spiele, bei denen man "Am Start" ist und mindestens ein anderer auch — Neueste zuerst. */
+export async function listUserMatches(userId: string, limit = 40): Promise<UserMatch[]> {
+  const mine = await prisma.gameReaction.findMany({
+    where: { userId, ...IN_WHERE, game: { status: "APPROVED" } },
+    select: { gameId: true, game: { select: { slug: true, name: true, coverUrl: true } } },
+  });
+  if (mine.length === 0) return [];
+  const others = await prisma.gameReaction.findMany({
+    where: { gameId: { in: mine.map(m => m.gameId) }, ...IN_WHERE, userId: { not: userId }, user: { deletedAt: null } },
+    orderBy: { updatedAt: "desc" },
+    select: { gameId: true, updatedAt: true, userId: true, user: { select: { name: true, username: true, image: true } } },
+  });
+  const byGame = new Map<string, typeof others>();
+  for (const o of others) byGame.set(o.gameId, [...(byGame.get(o.gameId) ?? []), o]);
+  return mine
+    .filter(m => byGame.has(m.gameId))
+    .map(m => {
+      const rows = byGame.get(m.gameId)!;
+      return {
+        slug: m.game.slug, name: m.game.name, coverUrl: m.game.coverUrl, count: rows.length + 1,
+        others: rows.slice(0, 4).map(r => ({ id: r.userId, name: displayName(r.user), image: r.user.image })),
+        latestAt: rows[0].updatedAt.toISOString(),
+      };
+    })
+    .sort((a, b) => b.latestAt.localeCompare(a.latestAt))
+    .slice(0, limit);
+}

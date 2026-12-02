@@ -21,7 +21,11 @@ import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
 import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
-import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras } from "@/lib/games/card-extras-parse";
+import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
+import type { UserMatch } from "@/lib/games/matches";
+import {
+  BottomSheet, CoachMarks, HAPTIC, MatchesList, ProgressRing, ScreenshotGallery, SheetHeader, useCoachMarks, vibrate,
+} from "@/components/games/swipe-ui";
 import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
@@ -32,12 +36,28 @@ import { SWIPE_LABELS, othersLabel, planRoundUrl, type SwipeStatus } from "@/lib
 const THRESHOLD = 100;
 const FLY_MS = 220;
 
-/** Steam-/IGDB-ID einer Karte für die Zusatzinfos (null = keine Quelle bekannt) */
+/** Steam-/IGDB-ID einer Karte für die Zusatzinfos als "steam:igdb" (null = keine Quelle bekannt) */
 function extrasQuery(c: DeckCard): string | null {
-  const q = new URLSearchParams();
-  if (c.steamAppId) q.set("steam", String(c.steamAppId));
-  if (c.igdbId) q.set("igdb", String(c.igdbId));
-  return q.size > 0 ? q.toString() : null;
+  return c.steamAppId || c.igdbId ? `${c.steamAppId ?? ""}:${c.igdbId ?? ""}` : null;
+}
+
+/** Eigene Matches (Kopfzeile) — null bei Fehler, dann bleibt der Knopf weg */
+async function fetchMatches(): Promise<UserMatch[] | null> {
+  try {
+    const res = await fetch("/api/games/matches", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as { matches: UserMatch[] }).matches : null;
+  } catch {
+    return null;
+  }
+}
+
+/** So viele Karten im Voraus: Zusatzinfos (eine Anfrage) und Bilder */
+const PRELOAD_CARDS = 5;
+
+function preloadImage(url: string | null | undefined) {
+  if (!url || !url.startsWith("https://") || typeof Image === "undefined") return;
+  const img = new Image();
+  img.src = url;
 }
 
 const keyOf = (c: DeckCard) => (c.kind === "game" ? `g:${c.id}` : c.steamAppId ? `s:${c.steamAppId}` : `i:${c.igdbId}`);
@@ -76,14 +96,14 @@ function reasonLabel(c: DeckCard): string {
   if (c.kind === "discover") {
     if (c.because && c.source !== "free" && c.source !== "subscription" && c.source !== "upcoming") return `Weil du ${c.because} am Start hast`;
     switch (c.source) {
-      case "pool": return "Steam · Mehrspieler-Topseller";
+      case "pool": return "🔥 Beliebt im Mehrspieler";
       case "free": return freeLabel(c.store, c.freeUntil);
       case "subscription": return subLabel(c.subscriptions);
       case "upcoming": return c.releaseDate ? `Erscheint am ${fmtDay(c.releaseDate)}` : "Erscheint bald";
-      case "steam_new": return "Steam · Beliebte Neuerscheinung";
-      case "steam_seller": return "Steam · Topseller";
-      case "steam_soon": return "Steam · Bald verfügbar";
-      default: return "Steam · Gerade angesagt";
+      case "steam_new": return "✨ Neu & beliebt";
+      case "steam_seller": return "📈 Verkauft sich gerade gut";
+      case "steam_soon": return "⏳ Bald erhältlich";
+      default: return "🔥 Gerade angesagt";
     }
   }
   switch (c.reason) {
@@ -91,9 +111,24 @@ function reasonLabel(c: DeckCard): string {
     case "free": return freeLabel(c.promo?.store ?? null, c.promo?.freeUntil ?? null);
     case "subscription": return subLabel(c.subscriptions);
     case "sale": return c.myStatus === "wish" ? `Auf deiner Wunschliste · −${c.discountPercent} %` : `Im Angebot · −${c.discountPercent} %`;
-    case "popular": return "Beliebt in der Community";
-    case "recheck": return "Noch aktuell?";
-    default: return "Neu in der Spieleliste";
+    case "popular": return "👥 Beliebt bei uns";
+    case "recheck": return "Spielst du's noch?";
+    default: return "🆕 Neu in unserer Liste";
+  }
+}
+
+/** Woher die Karte kommt — ausführlich, für die Rückseite */
+function sourceDetail(c: DeckCard): string {
+  if (c.kind === "game") return c.reason === "recheck" ? "Aus unserer Spieleliste — du hast es vor einer Weile entschieden" : "Aus unserer Spieleliste";
+  switch (c.source) {
+    case "pool": return "Steam-Topseller mit Mehrspieler (Koop, PvP oder Lokal)";
+    case "free": return "Aktuelle Gratis-Aktion";
+    case "subscription": return "Neu in einem Abo";
+    case "upcoming": return "Bald erscheinendes Mehrspieler-Spiel (IGDB)";
+    case "steam_new": return "Beliebte Neuerscheinung auf Steam";
+    case "steam_seller": return "Steam-Topseller";
+    case "steam_soon": return "Bald auf Steam verfügbar";
+    default: return "Gerade angesagt auf Steam";
   }
 }
 
@@ -133,6 +168,33 @@ function offerServerInterest(slug: string, name: string) {
       },
     },
   });
+}
+
+/** Waagerechte Leiste, die am Rand weich ausblendet, solange es in diese Richtung weitergeht */
+function FadeScroller({ className, label, children }: { className?: string; label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  }, []);
+  useEffect(() => {
+    update();
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update, children]);
+  const mask = `linear-gradient(to right, ${edges.left ? "transparent" : "black"}, black 1.5rem, black calc(100% - 2.5rem), ${edges.right ? "transparent" : "black"})`;
+  return (
+    <div ref={ref} onScroll={update} role="group" aria-label={label}
+      className={`flex gap-1.5 overflow-x-auto scrollbar-none ${className ?? ""}`}
+      style={{ maskImage: mask, WebkitMaskImage: mask }}>
+      {children}
+    </div>
+  );
 }
 
 function ThemeChip({ active, onClick, disabled, title, children }: {
@@ -200,6 +262,15 @@ export default function SwipeDeck({
   const [extras, setExtras] = useState<Record<string, CardExtras>>({});
   const extrasRequested = useRef(new Set<string>());
   const [salesOpen, setSalesOpen] = useState(false);
+  const [matchesOpen, setMatchesOpen] = useState(false);
+  const [matches, setMatches] = useState<UserMatch[] | null>(null);
+  const [decided, setDecided] = useState(initial.decided ?? 0);
+  const [streak, setStreak] = useState(initial.streak ?? 0);
+  const [gallery, setGallery] = useState<{ shots: CardScreenshot[]; start: number; title: string } | null>(null);
+  /** Rückseite direkt mit "Angaben korrigieren" öffnen ("Stimmt was nicht?" auf der Vorderseite) */
+  const [correctOnFlip, setCorrectOnFlip] = useState(false);
+  const [coach, coachDone] = useCoachMarks();
+  const undoRef = useRef<() => void>(() => {});
   const stackRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -257,9 +328,10 @@ export default function SwipeDeck({
   const top = cards[0] ?? null;
 
   const send = useCallback(async (card: DeckCard, status: SwipeStatus | null, gameId?: string) => {
-    const body = card.kind === "game" || gameId
-      ? { gameId: gameId ?? (card as { id: string }).id, status }
-      : card.steamAppId ? { steamAppId: card.steamAppId, status } : { igdbId: card.igdbId, status };
+    const ids = card.kind === "game" || gameId
+      ? { gameId: gameId ?? (card as { id: string }).id }
+      : card.steamAppId ? { steamAppId: card.steamAppId } : { igdbId: card.igdbId };
+    const body = { ...ids, status, drop: card.drop };
     const res = await fetch("/api/games/swipe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -267,13 +339,27 @@ export default function SwipeDeck({
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error ?? "Speichern fehlgeschlagen");
-    return data as { status: SwipeStatus | null; gameId?: string; slug?: string | null; match?: GameMatchInfo | null };
+    return data as {
+      status: SwipeStatus | null; gameId?: string; slug?: string | null; match?: GameMatchInfo | null;
+      streak?: number | null; rewards?: { coins: number; label: string }[];
+    };
+  }, []);
+
+  const loadMatches = useCallback(() => {
+    fetchMatches().then(m => { if (m) setMatches(m); });
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    fetchMatches().then(m => { if (alive && m) setMatches(m); });
+    return () => { alive = false; };
   }, []);
 
   const decide = useCallback((status: SwipeStatus) => {
     const card = cards[0];
     if (!card || fly) return;
     setFly(status);
+    vibrate(HAPTIC.decide);
+    if (coach) coachDone();
     // Nachladen, bevor der Stapel leer ist (der Server lässt Entschiedenes weg)
     const refill = cards.length - 1 < 5 && remaining - 1 > cards.length - 1;
     setTimeout(async () => {
@@ -288,10 +374,23 @@ export default function SwipeDeck({
         const data = await send(card, status);
         const adopted = card.kind === "discover" && data.gameId && data.slug ? { gameId: data.gameId, slug: data.slug } : null;
         setHistory(h => [...h.slice(-19), { card, before, adopted }]);
+        if (before === null) setDecided(d => d + 1);
+        if (typeof data.streak === "number") setStreak(data.streak);
+        // Rückgängig direkt im Hinweis (nur der jeweils letzte Swipe — gleiche Toast-ID ersetzt den vorigen)
+        toast(`${SWIPE_LABELS[status]}: ${card.name}`, {
+          id: "swipe-undo", duration: 4000,
+          action: { label: "Rückgängig", onClick: () => undoRef.current() },
+        });
+        for (const r of data.rewards ?? []) {
+          vibrate(HAPTIC.reward);
+          toast.success(`+${r.coins} Münzen`, { description: r.label, duration: 6000 });
+        }
         const hit = data.match;
         if (hit?.isNew) {
           const slug = card.kind === "game" ? card.slug : adopted?.slug ?? "";
           setMatch({ ...hit, gameName: card.name, gameSlug: slug });
+          vibrate(HAPTIC.match);
+          loadMatches();
         }
         if (adopted) toast.success(`${card.name} ist jetzt in der Spieleliste`);
         // Server-taugliches Spiel: gleich fragen, ob man auf einem OMA-Server mitspielen würde
@@ -306,7 +405,7 @@ export default function SwipeDeck({
         if (card.drop) setDrop(d => (d ? { ...d, open: d.open + 1 } : d));
       }
     }, FLY_MS);
-  }, [cards, fly, send, remaining, load]);
+  }, [cards, fly, send, remaining, load, coach, coachDone, loadMatches]);
 
   const undo = useCallback(async () => {
     const last = history[history.length - 1];
@@ -314,6 +413,9 @@ export default function SwipeDeck({
     setHistory(h => h.slice(0, -1));
     setCards(cur => [last.card, ...cur.filter(c => keyOf(c) !== keyOf(last.card))]);
     setRemaining(r => r + 1);
+    if (last.before === null) setDecided(d => Math.max(0, d - 1));
+    vibrate(HAPTIC.undo);
+    toast.dismiss("swipe-undo");
     if (last.card.drop) setDrop(d => (d ? { ...d, open: d.open + 1 } : d));
     setFlipped(false);
     try {
@@ -322,19 +424,26 @@ export default function SwipeDeck({
       toast.error(err instanceof Error ? err.message : "Rückgängig fehlgeschlagen");
     }
   }, [history, fly, send]);
+  useEffect(() => { undoRef.current = undo; }, [undo]);
 
-  // Zusatzinfos der obersten Karten nachladen (der Stapel selbst bleibt schnell; Karten dahinter laden vor)
+  // Zusatzinfos der nächsten Karten in EINER Anfrage nachladen (der Stapel selbst bleibt schnell) und
+  // Cover/Screenshots vorladen, damit nach dem Wischen nichts nachploppt
   useEffect(() => {
-    for (const c of cards.slice(0, 3)) {
-      const k = keyOf(c);
-      const query = extrasQuery(c);
-      if (!query || extrasRequested.current.has(k)) continue;
-      extrasRequested.current.add(k);
-      fetch(`/api/games/swipe/extras?${query}`)
-        .then(res => (res.ok ? (res.json() as Promise<CardExtras>) : EMPTY_EXTRAS))
-        .catch(() => EMPTY_EXTRAS)
-        .then(x => setExtras(m => ({ ...m, [k]: x })));
-    }
+    const todo = cards.slice(0, PRELOAD_CARDS).filter(c => extrasQuery(c) && !extrasRequested.current.has(keyOf(c)));
+    for (const c of cards.slice(0, PRELOAD_CARDS)) preloadImage(c.coverUrl);
+    if (todo.length === 0) return;
+    for (const c of todo) extrasRequested.current.add(keyOf(c));
+    fetch(`/api/games/swipe/extras?items=${todo.map(extrasQuery).join(",")}`)
+      .then(res => (res.ok ? (res.json() as Promise<{ items: CardExtras[] }>) : { items: [] as CardExtras[] }))
+      .catch(() => ({ items: [] as CardExtras[] }))
+      .then(({ items }) => {
+        for (const x of items) for (const s of x.screenshots) preloadImage(s.thumb);
+        setExtras(m => {
+          const next = { ...m };
+          todo.forEach((c, i) => { next[keyOf(c)] = items[i] ?? EMPTY_EXTRAS; });
+          return next;
+        });
+      });
   }, [cards]);
 
   // Kartenhöhe beobachten: auf kleinen Handys ohne Screenshots
@@ -357,7 +466,7 @@ export default function SwipeDeck({
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (match || salesOpen) return;
+      if (match || salesOpen || matchesOpen || gallery) return;
       if (e.key === "ArrowRight") { e.preventDefault(); decide("in"); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); decide("out"); }
       else if (e.key === "ArrowUp") { e.preventDefault(); decide("wish"); }
@@ -366,7 +475,7 @@ export default function SwipeDeck({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [decide, undo, match, salesOpen]);
+  }, [decide, undo, match, salesOpen, matchesOpen, gallery]);
 
   // Ziehen (Maus und Touch)
   function onPointerDown(e: React.PointerEvent) {
@@ -400,7 +509,9 @@ export default function SwipeDeck({
 
   function onCardClick() {
     if (flipped || fly || moved.current) return;
+    setCorrectOnFlip(false);
     setFlipped(true);
+    if (coach) coachDone();
   }
 
   const hint: SwipeStatus | null =
@@ -421,9 +532,27 @@ export default function SwipeDeck({
             <List className="w-4 h-4" /> Liste
           </button>
         )}
-        <span className="flex-1 min-w-0 text-center text-xs text-subtle truncate">
-          {switching ? "Lädt …" : remaining > 0 ? `Noch ${remaining} ${remaining === 1 ? "Spiel" : "Spiele"}` : "Alles entschieden"}
+        {/* Fortschritt (entschieden / alle) mit offenen Karten in der Mitte, daneben die Swipe-Serie */}
+        <span className="flex-1 min-w-0 flex items-center justify-center gap-2">
+          <ProgressRing value={decided + remaining > 0 ? decided / (decided + remaining) : 1}
+            label={switching ? "Lädt" : `${decided} entschieden, noch ${remaining} offen`}>
+            {switching ? "…" : remaining > 99 ? "99+" : remaining}
+          </ProgressRing>
+          {streak > 0 && (
+            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-orange-300 tabular-nums"
+              title={`${streak} ${streak === 1 ? "Tag" : "Tage"} in Folge gewischt — Münzen bei 3, 7, 14 und 30 Tagen`}
+              aria-label={`Swipe-Serie: ${streak} ${streak === 1 ? "Tag" : "Tage"}`}>
+              <Flame className="w-4 h-4" /> {streak}
+            </span>
+          )}
         </span>
+        {matches && matches.length > 0 && (
+          <button type="button" onClick={() => setMatchesOpen(true)} aria-label={`Deine Matches: ${matches.length}`}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-success/40 bg-success-soft px-3 min-h-9 text-xs font-semibold text-success hover:border-success/70">
+            <Users className="w-3.5 h-3.5" /> {matches.length}
+            <span className="max-[399px]:hidden">Matches</span>
+          </button>
+        )}
         {hasSales && (
           <button type="button" onClick={() => setSalesOpen(true)}
             aria-label={`Gerade im Angebot: ${saleCounts!.total}${saleCounts!.wish > 0 ? `, davon ${saleCounts!.wish} Wunschspiele` : ""}`}
@@ -432,7 +561,7 @@ export default function SwipeDeck({
             }`}>
             <Tag className="w-3.5 h-3.5" />
             {saleCounts!.wish > 0 ? <><Heart className="w-3 h-3" /> {saleCounts!.wish}</> : saleCounts!.total}
-            <span className="max-[359px]:hidden">{saleCounts!.wish > 0 ? (saleCounts!.wish === 1 ? "Wunschspiel" : "Wunschspiele") : "Angebote"}</span>
+            <span className="max-[419px]:hidden">{saleCounts!.wish > 0 ? (saleCounts!.wish === 1 ? "Wunschspiel" : "Wunschspiele") : "Angebote"}</span>
             {saleCounts!.wish > 0 && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-canvas" aria-hidden />}
           </button>
         )}
@@ -449,14 +578,14 @@ export default function SwipeDeck({
         </div>
       )}
       {themes.length > 0 && (
-        <div className="shrink-0 max-w-sm w-full mx-auto flex gap-1.5 overflow-x-auto scrollbar-none" role="group" aria-label="Themen-Stapel">
+        <FadeScroller className="shrink-0 max-w-sm w-full mx-auto" label="Themen-Stapel">
           <ThemeChip active={theme === null} onClick={() => chooseTheme(null)} disabled={switching}>Alle</ThemeChip>
           {themes.filter(t => t.count > 0 || t.key === theme).map(t => (
             <ThemeChip key={t.key} active={theme === t.key} onClick={() => chooseTheme(t.key)} disabled={switching} title={t.hint}>
               {t.key === "sale" && <Tag className="w-3 h-3" />}{t.label} <span className="tabular-nums opacity-70">{t.count}</span>
             </ThemeChip>
           ))}
-        </div>
+        </FadeScroller>
       )}
 
       {/* Stapel */}
@@ -483,6 +612,7 @@ export default function SwipeDeck({
             {hasSales && <div className="w-full pt-3 text-left">{sales}</div>}
           </div>
         )}
+        {coach && top && !flipped && <CoachMarks onDone={coachDone} />}
         {cards.slice(0, 3).reverse().map((c, i, arr) => {
           const depth = arr.length - 1 - i; // 0 = oberste Karte
           const isTop = depth === 0;
@@ -504,11 +634,14 @@ export default function SwipeDeck({
               onPointerCancel={isTop ? () => { start.current = null; setDragging(false); setDrag({ dx: 0, dy: 0 }); } : undefined}
             >
               {isTop && flipped ? (
-                <CardBack card={c} onClose={() => setFlipped(false)} onRated={rating => setCards(cur => cur.map((x, k) => (k === 0 && x.kind === "game" ? { ...x, myRating: rating } : x)))} />
+                <CardBack card={c} startCorrecting={correctOnFlip} onClose={() => { setFlipped(false); setCorrectOnFlip(false); }}
+                  onRated={rating => setCards(cur => cur.map((x, k) => (k === 0 && x.kind === "game" ? { ...x, myRating: rating } : x)))} />
               ) : (
                 <CardFront
                   card={c} hint={isTop ? hint : null} compact={compact}
                   extras={extras[keyOf(c)] ?? null} extrasLoading={!!extrasQuery(c) && !(keyOf(c) in extras)}
+                  onGallery={isTop ? (shots, startAt) => setGallery({ shots, start: startAt, title: c.name }) : undefined}
+                  onCorrect={isTop && c.kind === "game" ? () => { setCorrectOnFlip(true); setFlipped(true); } : undefined}
                 />
               )}
             </div>
@@ -537,31 +670,32 @@ export default function SwipeDeck({
 
       {/* Angebote: Fenster von unten */}
       {salesOpen && hasSales && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 animate-fade-in" onClick={() => setSalesOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Gerade im Angebot"
-            className="w-full max-w-lg rounded-t-3xl border border-line-strong border-b-0 bg-surface p-4 pb-[max(env(safe-area-inset-bottom),1rem)] max-h-[80dvh] overflow-y-auto space-y-3"
-            onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">
-                {saleCounts!.wish > 0
-                  ? `${saleCounts!.wish} ${saleCounts!.wish === 1 ? "deiner Wunschspiele ist" : "deiner Wunschspiele sind"} gerade reduziert.`
-                  : "Spiele aus unserer Liste, die gerade reduziert sind."}
-              </p>
-              <button type="button" onClick={() => setSalesOpen(false)} aria-label="Schließen"
-                className="shrink-0 grid size-9 place-items-center rounded-full text-muted hover:bg-line hover:text-fg">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {sales}
-            {theme !== "sale" && themes.some(t => t.key === "sale" && t.count > 0) && (
-              <button type="button" onClick={() => { setSalesOpen(false); chooseTheme("sale"); }}
-                className="w-full rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-fg hover:border-primary/40">
-                Angebote durchswipen
-              </button>
-            )}
-          </div>
-        </div>
+        <BottomSheet label="Gerade im Angebot" onClose={() => setSalesOpen(false)}>
+          <SheetHeader onClose={() => setSalesOpen(false)} title={saleCounts!.wish > 0
+            ? `${saleCounts!.wish} ${saleCounts!.wish === 1 ? "deiner Wunschspiele ist" : "deiner Wunschspiele sind"} gerade reduziert.`
+            : "Spiele aus unserer Liste, die gerade reduziert sind."} />
+          {sales}
+          {theme !== "sale" && themes.some(t => t.key === "sale" && t.count > 0) && (
+            <button type="button" onClick={() => { setSalesOpen(false); chooseTheme("sale"); }}
+              className="w-full rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-fg hover:border-primary/40">
+              Angebote durchswipen
+            </button>
+          )}
+        </BottomSheet>
       )}
+
+      {/* Deine Matches */}
+      {matchesOpen && matches && (
+        <BottomSheet label="Deine Matches" onClose={() => setMatchesOpen(false)}>
+          <SheetHeader onClose={() => setMatchesOpen(false)} title={
+            <span className="font-display text-base font-bold text-fg">Deine Matches <span className="text-success tabular-nums">{matches.length}</span></span>
+          } />
+          <p className="text-xs text-muted">Spiele, bei denen du und andere am Start seid — plant eine Runde!</p>
+          <MatchesList matches={matches} />
+        </BottomSheet>
+      )}
+
+      {gallery && <ScreenshotGallery shots={gallery.shots} start={gallery.start} title={gallery.title} onClose={() => setGallery(null)} />}
 
       {/* Match */}
       {match && (
@@ -627,10 +761,40 @@ const STAMP: Record<SwipeStatus, { text: string; cls: string }> = {
 /** Farbe der Steam-Bewertung: positiv grün, ausgeglichen gelb, negativ rot */
 const reviewTone = (score: number) => (score >= 7 ? "text-success" : score >= 5 ? "text-amber-300" : "text-rose-300");
 
-function CardFront({ card, hint, extras, extrasLoading, compact }: {
+/** Klick auf ein Bedienelement der Vorderseite: weder umdrehen noch ziehen */
+const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onClick: (e: React.MouseEvent) => e.stopPropagation() };
+
+function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCorrect }: {
   card: DeckCard; hint: SwipeStatus | null; extras: CardExtras | null; extrasLoading: boolean; compact: boolean;
+  /** Screenshot antippen → Galerie (nur oberste Karte) */
+  onGallery?: (shots: CardScreenshot[], start: number) => void;
+  /** "Stimmt was nicht?" → Rückseite mit Korrektur (nur oberste Listen-Karte) */
+  onCorrect?: () => void;
 }) {
   const deal = wishDeal(card);
+  // Beschreibung abgeschnitten? Dann "mehr" — öffnet den ganzen Text über der Karte
+  const descRef = useRef<HTMLParagraphElement>(null);
+  const [descCut, setDescCut] = useState(false);
+  const [descOpen, setDescOpen] = useState(false);
+  useEffect(() => {
+    const el = descRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setDescCut(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [card.fields.description]);
+  // Offener Text: Esc schließt, Pfeiltasten wischen solange nicht die Karte weg (Capture vor dem Stapel-Handler)
+  useEffect(() => {
+    if (!descOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopImmediatePropagation(); setDescOpen(false); }
+      else if (e.key.startsWith("Arrow")) e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [descOpen]);
   const f = card.fields;
   const players = formatPlayers(f.minPlayers, f.maxPlayers);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
@@ -658,7 +822,7 @@ function CardFront({ card, hint, extras, extrasLoading, compact }: {
   if (event) facts.push({ icon: <CalendarPlus className="w-3.5 h-3.5" />, text: `Event am ${fmtDate(event.startAt)}` });
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="relative h-full flex flex-col">
       {/* Cover höchstens gut ein Drittel der Karte — auf niedrigen Bildschirmen bleibt Platz für die Infos */}
       <div className="relative shrink-0 max-h-[38%] overflow-hidden">
         <GameCover game={card.name} coverUrl={card.coverUrl} className="w-full aspect-[16/9]" rounded="rounded-none" fallbackVariant="plain" />
@@ -759,19 +923,42 @@ function CardFront({ card, hint, extras, extrasLoading, compact }: {
         )}
         {/* Beschreibung füllt den freien Platz und blendet am Ende aus, wenn sie nicht ganz passt */}
         {f.description && (
-          <p className="flex-1 min-h-0 overflow-hidden text-xs leading-relaxed text-muted"
-            style={{ maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" }}>
-            {f.description}
-          </p>
+          <div className="relative flex-1 min-h-0">
+            <p ref={descRef} className="h-full overflow-hidden text-xs leading-relaxed text-muted"
+              style={descCut ? { maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" } : undefined}>
+              {f.description}
+            </p>
+            {descCut && (
+              <button type="button" {...stop} onClick={e => { e.stopPropagation(); setDescOpen(true); }}
+                className="absolute bottom-0 right-0 rounded-full bg-surface-2 border border-line-strong px-2 py-0.5 text-[11px] font-semibold text-primary-fg">
+                mehr
+              </button>
+            )}
+          </div>
+        )}
+        {descOpen && f.description && (
+          <div className="absolute inset-0 z-20 flex flex-col bg-[#141418]/97 backdrop-blur-sm p-4 animate-fade-in" {...stop}>
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <p className="font-display text-base font-bold text-fg truncate">{card.name}</p>
+              <button type="button" onClick={e => { e.stopPropagation(); setDescOpen(false); }} aria-label="Beschreibung schließen"
+                className="shrink-0 grid size-9 place-items-center rounded-full text-muted hover:bg-line hover:text-fg">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="flex-1 overflow-y-auto overscroll-contain text-sm leading-relaxed text-fg/85" style={{ touchAction: "pan-y" }}>{f.description}</p>
+          </div>
         )}
 
         {/* Screenshots */}
         {screenshots.length > 0 ? (
           <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`}>
-            {screenshots.map(s => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={s.thumb} src={s.thumb} alt="" loading="lazy" draggable={false}
-                className="pointer-events-none w-full aspect-video rounded-md object-cover bg-line" />
+            {screenshots.map((s, i) => (
+              <button key={s.thumb} type="button" disabled={!onGallery} aria-label={`Screenshot ${i + 1} vergrößern`}
+                {...stop} onClick={e => { e.stopPropagation(); onGallery?.(screenshots, i); }}
+                className="block rounded-md overflow-hidden bg-line focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.thumb} alt="" loading="lazy" draggable={false} className="pointer-events-none w-full aspect-video object-cover" />
+              </button>
             ))}
           </div>
         ) : extrasLoading && !compact && (
@@ -782,7 +969,7 @@ function CardFront({ card, hint, extras, extrasLoading, compact }: {
 
         {link && (card.kind === "game" || card.source === "free") && (
           <a href={link.href} target="_blank" rel="noreferrer"
-            onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
+            {...stop}
             className={`shrink-0 self-start inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold max-lg:min-h-10 ${
               deal ? "bg-rose-600 hover:bg-rose-500 text-fg" : "bg-line hover:bg-line text-primary-fg"
             }`}>
@@ -797,17 +984,25 @@ function CardFront({ card, hint, extras, extrasLoading, compact }: {
                   <PersonAvatar key={p.id} name={p.name} image={p.image} />
                 ))}
               </span>
-              <span className="text-xs text-success">{card.inCount} am Start</span>
-              {card.wishCount > 0 && <span className="text-xs text-rose-300/90">· {card.wishCount} {card.wishCount === 1 ? "will" : "wollen"} es holen</span>}
+              <span className="min-w-0 truncate text-xs">
+                <span className="text-success">{card.inCount} am Start</span>
+                {card.wishCount > 0 && <span className="text-rose-300/90"> · {card.wishCount} {card.wishCount === 1 ? "will" : "wollen"} es holen</span>}
+              </span>
             </>
           ) : (
-            <span className="text-xs text-subtle">
+            <span className="min-w-0 text-xs text-subtle">
               {card.kind !== "discover"
                 ? "Noch niemand am Start"
                 : card.source === "steam_soon" || card.source === "upcoming"
                   ? "Erscheint bald — „Am Start“ heißt: du holst es dir zum Release"
                   : "Neu für uns — „Am Start“ nimmt es in die Liste auf"}
             </span>
+          )}
+          {onCorrect && (
+            <button type="button" {...stop} onClick={e => { e.stopPropagation(); onCorrect(); }}
+              className="ml-auto shrink-0 inline-flex items-center gap-1 text-[11px] text-subtle hover:text-fg">
+              <Pencil className="w-3 h-3" /> Stimmt was nicht?
+            </button>
           )}
         </div>
       </div>
@@ -826,8 +1021,12 @@ function PersonAvatar({ name, image }: { name: string; image: string | null }) {
   );
 }
 
-function CardBack({ card, onClose, onRated }: { card: DeckCard; onClose: () => void; onRated: (rating: number | null) => void }) {
-  const [correcting, setCorrecting] = useState(false);
+function CardBack({ card, onClose, onRated, startCorrecting = false }: {
+  card: DeckCard; onClose: () => void; onRated: (rating: number | null) => void;
+  /** Direkt mit "Angaben korrigieren" öffnen */
+  startCorrecting?: boolean;
+}) {
+  const [correcting, setCorrecting] = useState(startCorrecting && card.kind === "game");
   const [fields, setFields] = useState(card.fields);
   const [rating, setRating] = useState(card.kind === "game" ? card.myRating : null);
   const [saving, setSaving] = useState(false);
@@ -887,6 +1086,7 @@ function CardBack({ card, onClose, onRated }: { card: DeckCard; onClose: () => v
               </Fact>
               <Fact label="Spielmodus">{modeLabels(fields).join(", ") || "unbekannt"}</Fact>
             </dl>
+            <p className="text-subtle">Herkunft: {sourceDetail(card)}</p>
 
             {card.kind === "game" && card.nextEvent && (
               <Link href={`/tournament/${card.nextEvent.id}`} className="flex items-center gap-2 rounded-control bg-warning-soft border border-warning/30 px-3 py-2 text-warning">

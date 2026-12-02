@@ -2497,6 +2497,7 @@ model Game {
   subscriptionsAddedAt DateTime? // zuletzt ein Abo dazugekommen — GameSwipe zeigt "Neu im Abo"
   fieldSources         Json? // { feld: "steam" | "user" }
   enrichedAt           DateTime? // letzter Steam-Abgleich (auch erfolglos) — verhindert Endlos-Wiederholungen
+  modesCheckedAt       DateTime? // unklarer Mehrspieler (nur "Mehrspieler", kein Koop/PvP) bei IGDB nachgeschlagen (mode-refine.ts)
   status               String    @default("APPROVED") // APPROVED | PENDING | HIDDEN
   ratingSum            Int       @default(0)
   ratingCount          Int       @default(0)
@@ -2661,6 +2662,11 @@ model GameSwipeState {
   seenAt           DateTime?
   notifiedAt       DateTime?
   dropNotifiedWeek String?
+  // Belohnungen (lib/games/swipe-rewards.ts): Swipe-Serie (Tage in Folge mit mindestens einer Entscheidung,
+  // Tag = Berliner Datum "YYYY-MM-DD") und für welche Drop-Woche die Coins schon vergeben sind
+  streakDays       Int       @default(0)
+  streakDay        String?
+  dropRewardWeek   String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -2709,6 +2715,8 @@ model DiscoverPoolGame {
   createdAt         DateTime  @default(now())
   // Details von Steam geladen (status ready/rejected)
   checkedAt         DateTime?
+  // Modi bei IGDB nachgeschlagen (nur Spiele, bei denen Steam bloß "Mehrspieler" ohne Koop/PvP angibt)
+  igdbCheckedAt     DateTime?
 
   @@index([status, rank])
 }

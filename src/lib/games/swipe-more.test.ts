@@ -78,3 +78,29 @@ describe("GameSwipe: mehr Karten", () => {
     assert.equal(matchesTheme("sale", f({ discountPercent: 0, priceCents: 999 })), false);
   });
 });
+
+describe("GameSwipe-Serie", () => {
+  test("Tages-Schlüssel in Berliner Zeit, Vortag über Monats-/Jahresgrenzen und Zeitumstellung", async () => {
+    const { berlinDayKey, previousDayKey } = await import("./swipe-streak");
+    assert.equal(berlinDayKey(new Date("2026-12-02T23:30:00Z")), "2026-12-03"); // 00:30 in Berlin
+    assert.equal(previousDayKey("2026-03-01"), "2026-02-28");
+    assert.equal(previousDayKey("2027-01-01"), "2026-12-31");
+    assert.equal(previousDayKey("2026-03-30"), "2026-03-29"); // Tag nach der Sommerzeit-Umstellung
+  });
+
+  test("Serie: gestern → +1, Lücke → 1, heute schon → unverändert", async () => {
+    const { nextStreak } = await import("./swipe-streak");
+    assert.equal(nextStreak("2026-12-01", 4, "2026-12-02"), 5);
+    assert.equal(nextStreak("2026-11-29", 4, "2026-12-02"), 1);
+    assert.equal(nextStreak(null, 0, "2026-12-02"), 1);
+    assert.equal(nextStreak("2026-12-02", 5, "2026-12-02"), 5);
+  });
+
+  test("Meilensteine: 3, 7, 14, 30 und danach alle 30 Tage", async () => {
+    const { streakRule } = await import("./swipe-streak");
+    assert.deepEqual([1, 2, 3, 4, 7, 14, 15, 30, 31, 60, 90].map(streakRule), [
+      null, null, "GAMESWIPE_STREAK_3", null, "GAMESWIPE_STREAK_7", "GAMESWIPE_STREAK_14", null,
+      "GAMESWIPE_STREAK_30", null, "GAMESWIPE_STREAK_30", "GAMESWIPE_STREAK_30",
+    ]);
+  });
+});

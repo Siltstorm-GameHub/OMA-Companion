@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
 import { poolModes, steamSearchAppIds } from "./discover-parse";
 import { fetchSteamGameDraft } from "./steam";
+import { refinePoolModes } from "./mode-refine";
 
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
 const CURSOR_KEY = "games_pool_cursor";
@@ -193,11 +194,13 @@ export async function refreshDiscoverPool() {
   const crawl = await crawlPool().catch(err => ({ error: String(err) }));
   const details = await fillPoolDetails().catch(err => ({ error: String(err) }));
   const removed = await dropListedFromPool().catch(err => ({ error: String(err) }));
+  // Unklare Mehrspieler-Angaben ("Mehrspieler" ohne Koop/PvP) bei IGDB nachschlagen
+  const modes = await refinePoolModes().catch(err => ({ error: String(err) }));
   const [readyTotal, pendingTotal] = await Promise.all([
     prisma.discoverPoolGame.count({ where: { status: "ready" } }),
     prisma.discoverPoolGame.count({ where: { status: "pending" } }),
   ]);
-  return { crawl, details, removed, readyTotal, pendingTotal };
+  return { crawl, details, removed, modes, readyTotal, pendingTotal };
 }
 
 // ── Lesen ───────────────────────────────────────────────────────────────────────

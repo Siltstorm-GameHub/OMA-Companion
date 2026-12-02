@@ -17,6 +17,7 @@ import { matchesGameName } from "./match";
 import { IN_WHERE, createGame, gameFieldsOf, recomputeGameAggregates } from "./service";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
 import { buildTasteProfile, type TasteProfile } from "./swipe-affinity";
+import { berlinDayKey, previousDayKey } from "./swipe-streak";
 import { SWIPE_THEMES, SWIPE_THEME_KEYS, matchesTheme, type SwipeTheme, type ThemeFields } from "./swipe-themes";
 
 const EVENT_WINDOW_DAYS = 30;
@@ -105,6 +106,10 @@ export interface SwipeDeckData {
   theme: SwipeTheme | null;
   /** Themen-Stapel mit offenen Karten je Thema */
   themes: ThemeInfo[];
+  /** Schon entschiedene Spiele (Liste + Entdecken) — mit remaining der Fortschrittsring */
+  decided: number;
+  /** Swipe-Serie in Tagen (swipe-rewards.ts; 0 = gestern und heute nicht gewischt) */
+  streak: number;
 }
 
 // ── Laden ───────────────────────────────────────────────────────────────────────
@@ -263,9 +268,13 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
       cards.push(discoverCard(c.item, c.drop, c.because ?? null));
     }
   }
+  const st = await prisma.gameSwipeState.findUnique({ where: { userId }, select: { streakDay: true, streakDays: true } });
+  const today = berlinDayKey(ctx.now);
+  const streak = st?.streakDay && (st.streakDay === today || st.streakDay === previousDayKey(today)) ? st.streakDays : 0;
+  const decided = user.reactions.filter(r => effectiveStatus(r) !== null).length + user.steamSwiped.size + user.igdbSwiped.size;
   return {
     cards, remaining: plan.length, drop: dropInfoOf(ctx.drop, fullPlan, ctx.now),
-    theme, themes: themeCounts(fullPlan, fieldsOf),
+    theme, themes: themeCounts(fullPlan, fieldsOf), decided, streak,
   };
 }
 

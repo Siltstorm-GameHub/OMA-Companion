@@ -474,3 +474,16 @@ describe("Mehrspieler ohne Koop/PvP-Angabe (Steam-Kategorie \"Mehrspieler\")", (
     assert.deepEqual(poolModes([], []), []);
   });
 });
+
+describe("IGDB ergänzt unklare Mehrspieler-Angaben", () => {
+  test("Koop/PvP von IGDB werden übernommen, Spielerzahl nur mit IGDB-Höchstzahl", async () => {
+    const { mergeIgdbModes } = await import("./draft");
+    const steam = { modes: ["solo"], minPlayers: 1, maxPlayers: null };
+    assert.deepEqual(mergeIgdbModes(steam, { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: 4 }),
+      { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: 4 });
+    assert.deepEqual(mergeIgdbModes(steam, { modes: ["pvp"], minPlayers: null, maxPlayers: null }),
+      { modes: ["solo", "pvp"], minPlayers: 1, maxPlayers: null });
+    assert.equal(mergeIgdbModes(steam, { modes: ["solo"], minPlayers: 1, maxPlayers: 1 }), null, "IGDB weiß auch nichts");
+    assert.equal(mergeIgdbModes(steam, null), null);
+  });
+});
