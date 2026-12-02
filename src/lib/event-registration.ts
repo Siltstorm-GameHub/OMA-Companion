@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
-import { isPeriodEvent } from "@/lib/event-period";
+import { isPeriodEvent, lateJoinOpen } from "@/lib/event-period";
 import { isEventHidden } from "@/lib/event-visibility";
 import { promoteFromWaitlist } from "@/lib/event-waitlist";
 import { dispatchNotification } from "@/lib/notify-dispatch";
@@ -33,7 +33,8 @@ type EventForRegistration = {
   squadId: string | null;
   maxPlayers: number | null;
   spectatorMode: boolean;
-  series: { registrationLocked: boolean; squadId: string | null; hidden: boolean } | null;
+  series: { registrationLocked: boolean; squadId: string | null; hidden: boolean; scheduleMode?: string | null } | null;
+  completionData?: string | null;
   /** Turnier schon ausgelost (Spielplan steht) — neue Spieler kämen nicht mehr in den Baum */
   drawn?: boolean;
 };
@@ -41,8 +42,8 @@ type EventForRegistration = {
 const REGISTRATION_SELECT = {
   status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true, registrationLocked: true,
   registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true, format: true, title: true,
-  createdById: true, checkInEnabled: true,
-  series: { select: { registrationLocked: true, squadId: true, hidden: true } },
+  createdById: true, checkInEnabled: true, completionData: true,
+  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true } },
 } as const;
 
 /** Gemeinsame Sperren für Spieler und Zuschauer: beendet, unsichtbar/abgelehnt, gesperrt, Anmeldeschluss, Start. */
@@ -57,8 +58,9 @@ function commonBlock(event: EventForRegistration, now: Date): RegistrationBlock 
   if (event.registrationClosesAt && now >= event.registrationClosesAt) {
     return { status: 403, error: "Der Anmeldeschluss ist vorbei", reason: "deadline" };
   }
-  // Zeitraum-Events (> 24 h mit Ende, lib/event-period.ts): Einstieg bis zum Ende möglich
-  const lateJoinAllowed = isPeriodEvent(event) && !!event.endAt && event.endAt > now;
+  // Zeitraum-Events (> 24 h mit Ende, lib/event-period.ts): Einstieg bis zum Ende möglich; Runden einer
+  // Challenge-Reihe bis zum Abschluss (Ergebnisse dürfen nachgereicht werden)
+  const lateJoinAllowed = lateJoinOpen(event, event.series?.scheduleMode === "runden", now);
   if (event.startAt <= now && !lateJoinAllowed) {
     return { status: 403, error: "Das Event läuft schon, die Anmeldung ist geschlossen", reason: "closed" };
   }

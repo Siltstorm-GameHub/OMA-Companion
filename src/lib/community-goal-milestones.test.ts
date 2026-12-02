@@ -82,6 +82,9 @@ describe("Ø-Ziele: Abrechnung", () => {
     assert.equal(avgGoalDue({ endAt: "2026-11-18T11:00:00Z", completionData: null }, now), true);
     assert.equal(avgGoalDue({ endAt: null, completionData: JSON.stringify({ gamePhaseComplete: true }) }, now), true);
     assert.equal(avgGoalDue({ endAt: null, completionData: "{kaputt" }, now), false);
+    // Challenge-Runde: erst mit dem Abschluss, nachgereichte Ergebnisse zählen noch
+    assert.equal(avgGoalDue({ endAt: "2026-11-18T11:00:00Z", completionData: null }, now, true), false);
+    assert.equal(avgGoalDue({ endAt: "2026-11-18T11:00:00Z", completionData: JSON.stringify({ gamePhaseComplete: true }) }, now, true), true);
   });
 
   test("parseGoalState liest die Abrechnung", () => {

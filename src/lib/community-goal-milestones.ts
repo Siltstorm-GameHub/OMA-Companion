@@ -13,7 +13,8 @@
 //   - Ausgezahlte Beträge stehen in goalStateJson.paid: "Neu auswerten" (reevaluateGoal) und das Löschen
 //     eines Events buchen genau diese zurück (revertGoalRewards).
 //
-// Ende des Zeitraums (Event.endAt vorbei oder Spielphase abgeschlossen): einmalige Abrechnung
+// Ende des Zeitraums (Event.endAt vorbei oder Spielphase abgeschlossen; Runden einer Challenge-Reihe erst
+// mit dem Abschluss, damit nachgereichte Ergebnisse noch zählen): einmalige Abrechnung
 // (settledAt/settledReached). Ausgelöst vom Cron event-reminders (settleEndedGoals) und vom Abschluss.
 //   - Ø-Ziele (goal.mode "avg") können wieder fallen — sie melden keine Zwischenstufen und werden erst
 //     hier "erreicht" (Meldung + Münzen) oder "verfehlt"
@@ -90,9 +91,13 @@ export function evaluateGoal(
   };
 }
 
-/** Ist der Zeitraum eines Ziels vorbei? Ende (endAt) erreicht oder Spielphase abgeschlossen. */
-export function goalDue(ev: { endAt: Date | string | null; completionData: string | null }, now = Date.now()): boolean {
-  if (ev.endAt && new Date(ev.endAt).getTime() <= now) return true;
+/**
+ * Ist der Zeitraum eines Ziels vorbei? Ende (endAt) erreicht oder Spielphase abgeschlossen. Runden einer
+ * Challenge-Reihe (challenge = true) erst mit dem Abschluss — dort dürfen Ergebnisse nach dem Ende des
+ * Zeitraums nachgereicht werden und sollen noch zählen.
+ */
+export function goalDue(ev: { endAt: Date | string | null; completionData: string | null }, now = Date.now(), challenge = false): boolean {
+  if (!challenge && ev.endAt && new Date(ev.endAt).getTime() <= now) return true;
   if (!ev.completionData) return false;
   try { return (JSON.parse(ev.completionData) as { gamePhaseComplete?: boolean }).gamePhaseComplete === true; }
   catch { return false; }
@@ -131,13 +136,13 @@ export async function checkCommunityGoal(eventId: string, opts: { silent?: boole
       where: { id: eventId },
       select: {
         format: true, statConfigJson: true, status: true, endAt: true, completionData: true, goalStateJson: true,
-        series: { select: { tournamentTemplateJson: true } },
+        series: { select: { tournamentTemplateJson: true, scheduleMode: true } },
       },
     });
     // Eigenes oder von der Reihe geerbtes Ziel (lib/event-goal.ts)
     const peekGoal = peek ? resolveEventGoal(peek).goal : null;
     if (!peek || !peekGoal) return;
-    const due = goalDue(peek);
+    const due = goalDue(peek, Date.now(), peek.series?.scheduleMode === "runden");
     // Ø-Ziel: live nur anzeigen, abgerechnet wird am Ende des Zeitraums
     if (isAvgGoal(peekGoal) && !due) return;
     // Beendete Events: nur noch die einmalige Abrechnung
@@ -281,10 +286,12 @@ export async function settleEndedGoals(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const candidates = await prisma.event.findMany({
     where: { endAt: { lte: now, gte: since }, ...mayHaveGoalWhere },
-    select: { id: true, format: true, statConfigJson: true, goalStateJson: true, series: { select: { tournamentTemplateJson: true } } },
+    select: { id: true, format: true, statConfigJson: true, goalStateJson: true, series: { select: { tournamentTemplateJson: true, scheduleMode: true } } },
   });
   let settled = 0;
   for (const ev of candidates) {
+    // Challenge-Runden rechnet erst der Abschluss ab (Ergebnisse dürfen nachgereicht werden)
+    if (ev.series?.scheduleMode === "runden") continue;
     if (!resolveEventGoal(ev).goal || parseGoalState(ev.goalStateJson).settledAt) continue;
     await checkCommunityGoal(ev.id);
     settled++;

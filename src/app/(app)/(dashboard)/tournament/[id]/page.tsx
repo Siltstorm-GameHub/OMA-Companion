@@ -16,7 +16,7 @@ import Link from "next/link";
 import { Users, ChevronDown, CalendarPlus, Lock, Gamepad2, MessageCircle } from "@/components/icons";
 import { GateButton } from "@/components/GuestGate";
 import { ArrowLeft, Swords, Vote, EyeOff, Clapperboard, Settings, ExternalLink } from "@/components/icons";
-import { isPeriodEvent, periodInfo } from "@/lib/event-period";
+import { isLateReportPhase, isPeriodEvent, lateJoinOpen, periodInfo } from "@/lib/event-period";
 import { waitlistPosition } from "@/lib/event-waitlist";
 import RulesSection from "@/components/RulesSection";
 import RankedAvatar from "@/components/RankedAvatar";
@@ -161,7 +161,7 @@ export default async function TournamentDetailPage({
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      series: { select: { id: true, name: true, icon: true, hidden: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true } },
+      series: { select: { id: true, name: true, icon: true, hidden: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true } },
       streamingPartners: { include: { partner: { include: { user: { select: { id: true } } } } } },
       blocksTournament: { select: { stage: true } },
       blocksChallenge: { select: { id: true } },
@@ -302,12 +302,15 @@ export default async function TournamentDetailPage({
   // geht nach Start, Auslosung oder Abschluss nicht mehr (gleiche Regeln wie lib/event-registration.ts)
   const regNow = new Date();
   const regStarted = event.startAt <= regNow;
-  const regPeriodOpen = isPeriodEvent(event) && !!event.endAt && event.endAt > regNow;
+  // Challenge-Reihe: Runde nimmt bis zum Abschluss durch die Verwalter Einsteiger und Ergebnisse an
+  const isChallengeRound = event.series?.scheduleMode === "runden";
+  const regPeriodOpen = lateJoinOpen(event, isChallengeRound, regNow);
+  const lateReportPhase = isLateReportPhase(event, isChallengeRound, regNow);
   const deadlinePassed = !!event.registrationClosesAt && event.registrationClosesAt <= regNow;
   // Ausgelost (1-gegen-1-Spielplan steht): neue Spieler kämen nicht mehr in den Spielplan
   const isDrawn = isDrawFormat(event.format) && event.matches.length > 0;
   const joinClosed = (regStarted && !regPeriodOpen) || deadlinePassed || isDrawn;
-  const canUnregister = !(regStarted && !regPeriodOpen) && event.matches.length === 0 && !event.completionData;
+  const canUnregister = !(regStarted && !regPeriodOpen) && !lateReportPhase && event.matches.length === 0 && !event.completionData;
   // Warteliste: eigener Platz, falls voll und noch nicht dabei
   const myWaitlistPos = userId && isFullEvent && !isRegistered ? await waitlistPosition(userId, event.id) : null;
   const discordEventUrl = event.discordEventId && GUILD_ID
@@ -1024,7 +1027,7 @@ export default async function TournamentDetailPage({
         dock: true,
         node: (
           <RegisterButton eventId={event.id} isRegistered={false} isFull={isFullEvent} discordEventUrl={discordEventUrl}
-            joinLabel={regPeriodOpen && regStarted ? "Jetzt einsteigen" : "Anmelden"} coins={participationCoins}
+            joinLabel={lateReportPhase ? "Nachträglich einsteigen" : regPeriodOpen && regStarted ? "Jetzt einsteigen" : "Anmelden"} coins={participationCoins}
             waitlist={{ position: myWaitlistPos }} checkIn={event.checkInEnabled} />
         ),
       };
@@ -1767,6 +1770,17 @@ export default async function TournamentDetailPage({
           Mitglieder-Event von <span className="font-semibold text-fg">@{communityBy}</span>
           {awaitingApproval && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">wartet auf Freigabe durch einen Mod</span>}
         </p>
+      )}
+
+      {/* ── Challenge-Runde vorbei, noch nicht abgeschlossen: Ergebnisse nachreichen ── */}
+      {lateReportPhase && !isCancelled && (
+        <div className="rounded-card px-4 py-3 mb-5 border border-primary/30 bg-primary-soft">
+          <p className="text-sm text-fg">
+            <span className="font-semibold text-primary-fg">Der Zeitraum dieser Runde ist vorbei.</span>{" "}
+            Ergebnisse kannst du noch nachreichen, bis die Runde abgeschlossen wird.
+            {!isRegistered && " Dafür einfach nachträglich einsteigen."}
+          </p>
+        </div>
       )}
 
       {/* ── Abgesagt ── */}

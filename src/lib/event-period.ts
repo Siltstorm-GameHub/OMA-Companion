@@ -55,3 +55,33 @@ export function endsSoonLabel(remainingMs: number): string {
   if (remainingMs >= DAY_MS) return "Endet morgen";
   return "Endet heute";
 }
+
+/** Spielphase vom Admin abgeschlossen? (completionData.gamePhaseComplete) */
+function gamePhaseDone(completionData: string | null | undefined): boolean {
+  if (!completionData) return false;
+  try { return (JSON.parse(completionData) as { gamePhaseComplete?: boolean }).gamePhaseComplete === true; }
+  catch { return false; }
+}
+
+/**
+ * Kann man nach dem Start noch einsteigen (anmelden, Ergebnis melden)? Zeitraum-Events bis zum Ende.
+ * Runden einer Challenge-Reihe (lib/series-schedule.ts) bis die Verwalter die Runde abschließen —
+ * Ergebnisse dürfen dort auch nach dem Ende des Zeitraums nachgereicht werden.
+ */
+export function lateJoinOpen(
+  ev: { startAt: DateLike; endAt?: DateLike | null; completionData?: string | null },
+  challenge: boolean,
+  now: DateLike = Date.now(),
+): boolean {
+  if (challenge) return !gamePhaseDone(ev.completionData);
+  return isPeriodEvent(ev) && !!ev.endAt && toMs(ev.endAt) > toMs(now);
+}
+
+/** Challenge-Runde vorbei, aber noch nicht abgeschlossen: Ergebnisse werden noch nachgereicht. */
+export function isLateReportPhase(
+  ev: { endAt?: DateLike | null; completionData?: string | null },
+  challenge: boolean,
+  now: DateLike = Date.now(),
+): boolean {
+  return challenge && !!ev.endAt && toMs(ev.endAt) <= toMs(now) && !gamePhaseDone(ev.completionData);
+}
