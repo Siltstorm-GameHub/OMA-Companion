@@ -218,3 +218,23 @@ export async function fetchUpcomingMultiplayer(days = 90, limit = 15): Promise<(
     .map(r => ({ ...parseIgdbGame(r), releaseDate: new Date(r.first_release_date! * 1000).toISOString() }))
     .filter(d => (d.modes.includes("coop") || d.modes.includes("pvp")) && d.platforms.some(p => p !== "mobile"));
 }
+
+// ── Zusatzinfos für GameSwipe-Karten (card-extras.ts) ────────────────────────
+
+/** Nur die IGDB-ID zu einer Steam-App-ID (wie findIgdbGameBySteamId, aber schlank). null = unbekannt. */
+export async function findIgdbIdBySteamId(steamAppId: number): Promise<number | null> {
+  if (!igdbConfigured() || !Number.isInteger(steamAppId) || steamAppId <= 0) return null;
+  const rows = await igdbQuery<{ id: number; websites?: { url?: string }[] }[]>("games",
+    `fields websites.url; where websites.url ~ *"steampowered.com/app/${steamAppId}"*; limit 5;`);
+  return rows.find(r => steamAppIdFromUrls((r.websites ?? []).map(w => w.url)) === steamAppId)?.id ?? null;
+}
+
+/** Rohdaten für die Karten-Zusatzinfos: Screenshots und Spieldauer (game_time_to_beats). Wirft bei IGDB-Fehlern. */
+export async function fetchIgdbCardRaw(igdbId: number): Promise<{ screenshots: unknown; timeToBeat: unknown }> {
+  if (!igdbConfigured() || !Number.isInteger(igdbId) || igdbId <= 0) return { screenshots: null, timeToBeat: null };
+  const [games, times] = await Promise.all([
+    igdbQuery<{ screenshots?: unknown }[]>("games", `fields screenshots.image_id; where id = ${igdbId}; limit 1;`),
+    igdbQuery<unknown[]>("game_time_to_beats", `fields hastily,normally,completely; where game_id = ${igdbId}; limit 1;`),
+  ]);
+  return { screenshots: games[0]?.screenshots ?? null, timeToBeat: times };
+}

@@ -17,16 +17,25 @@ import { toast } from "sonner";
 import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
-import { CalendarPlus, Check, ChevronRight, ExternalLink, Flame, Heart, Info, Pencil, RotateCcw, Users, X } from "@/components/icons";
+import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, Monitor, Pencil, RotateCcw, ThumbsUp, Timer, Users, X } from "@/components/icons";
+import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras } from "@/lib/games/card-extras-parse";
 import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
-import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
+import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
 import { SWIPE_LABELS, othersLabel, planRoundUrl, type SwipeStatus } from "@/lib/games/swipe";
 
 const THRESHOLD = 100;
 const FLY_MS = 220;
+
+/** Steam-/IGDB-ID einer Karte für die Zusatzinfos (null = keine Quelle bekannt) */
+function extrasQuery(c: DeckCard): string | null {
+  const q = new URLSearchParams();
+  if (c.steamAppId) q.set("steam", String(c.steamAppId));
+  if (c.igdbId) q.set("igdb", String(c.igdbId));
+  return q.size > 0 ? q.toString() : null;
+}
 
 const keyOf = (c: DeckCard) => (c.kind === "game" ? `g:${c.id}` : c.steamAppId ? `s:${c.steamAppId}` : `i:${c.igdbId}`);
 
@@ -163,6 +172,9 @@ export default function SwipeDeck({
   const [dragging, setDragging] = useState(false);
   const [fly, setFly] = useState<SwipeStatus | null>(null);
   const [match, setMatch] = useState<MatchHit | null>(null);
+  /** Zusatzinfos je Karte (Screenshots, Steam-Bewertung, Deck, Spieldauer) — fehlt der Eintrag, lädt er noch */
+  const [extras, setExtras] = useState<Record<string, CardExtras>>({});
+  const extrasRequested = useRef(new Set<string>());
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const fetching = useRef(false);
@@ -281,6 +293,20 @@ export default function SwipeDeck({
       toast.error(err instanceof Error ? err.message : "Rückgängig fehlgeschlagen");
     }
   }, [history, fly, send]);
+
+  // Zusatzinfos der obersten Karten nachladen (der Stapel selbst bleibt schnell; Karten dahinter laden vor)
+  useEffect(() => {
+    for (const c of cards.slice(0, 3)) {
+      const k = keyOf(c);
+      const query = extrasQuery(c);
+      if (!query || extrasRequested.current.has(k)) continue;
+      extrasRequested.current.add(k);
+      fetch(`/api/games/swipe/extras?${query}`)
+        .then(res => (res.ok ? (res.json() as Promise<CardExtras>) : EMPTY_EXTRAS))
+        .catch(() => EMPTY_EXTRAS)
+        .then(x => setExtras(m => ({ ...m, [k]: x })));
+    }
+  }, [cards]);
 
   // Tastatur: ← Nicht meins, → Am Start, ↑ Würde ich holen, Z/Rücktaste Rückgängig, I/Leertaste umdrehen
   useEffect(() => {
@@ -416,7 +442,10 @@ export default function SwipeDeck({
               {isTop && flipped ? (
                 <CardBack card={c} onClose={() => setFlipped(false)} onRated={rating => setCards(cur => cur.map((x, k) => (k === 0 && x.kind === "game" ? { ...x, myRating: rating } : x)))} />
               ) : (
-                <CardFront card={c} hint={isTop ? hint : null} />
+                <CardFront
+                  card={c} hint={isTop ? hint : null}
+                  extras={extras[keyOf(c)] ?? null} extrasLoading={!!extrasQuery(c) && !(keyOf(c) in extras)}
+                />
               )}
             </div>
           );
@@ -503,15 +532,41 @@ const STAMP: Record<SwipeStatus, { text: string; cls: string }> = {
   wish: { text: "WÜRDE ICH HOLEN", cls: "text-rose-300 border-rose-300 left-1/2 -translate-x-1/2" },
 };
 
-function CardFront({ card, hint }: { card: DeckCard; hint: SwipeStatus | null }) {
+/** Farbe der Steam-Bewertung: positiv grün, ausgeglichen gelb, negativ rot */
+const reviewTone = (score: number) => (score >= 7 ? "text-success" : score >= 5 ? "text-amber-300" : "text-rose-300");
+
+function CardFront({ card, hint, extras, extrasLoading }: {
+  card: DeckCard; hint: SwipeStatus | null; extras: CardExtras | null; extrasLoading: boolean;
+}) {
   const f = card.fields;
   const players = formatPlayers(f.minPlayers, f.maxPlayers);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
   const price = formatPrice(card.priceCents, card.priceCurrency);
+  const oldPrice = card.discountPercent > 0 && card.priceInitialCents !== null && card.priceCents !== null && card.priceInitialCents > card.priceCents
+    ? formatPrice(card.priceInitialCents, card.priceCurrency)
+    : null;
   const link = storeLink(card);
+  const platforms = f.platforms.map(p => GAME_PLATFORMS[p]).join(" · ");
+  const session = labelOf(SESSION_LENGTHS, f.sessionLength);
+  const time = formatTimeToBeat(extras?.timeToBeat ?? null);
+  const event = card.kind === "game" && card.nextEvent && card.reason !== "event" ? card.nextEvent : null;
+  const subs = subscriptionBadges(card.subscriptions);
+  const reviews = extras?.reviews ?? null;
+  const deck = extras?.deck ?? null;
+  const screenshots = extras?.screenshots ?? [];
+
+  // Steckbrief: nur, was bekannt ist
+  const facts: { icon: React.ReactNode; text: string }[] = [];
+  if (players) facts.push({ icon: <Users className="w-3.5 h-3.5" />, text: players });
+  if (platforms) facts.push({ icon: <Monitor className="w-3.5 h-3.5" />, text: f.crossplay ? `${platforms} · Crossplay` : platforms });
+  if (session) facts.push({ icon: <Clock className="w-3.5 h-3.5" />, text: session });
+  if (card.releaseYear) facts.push({ icon: <Calendar className="w-3.5 h-3.5" />, text: `Release ${card.releaseYear}` });
+  if (time) facts.push({ icon: <Timer className="w-3.5 h-3.5" />, text: time });
+  if (event) facts.push({ icon: <CalendarPlus className="w-3.5 h-3.5" />, text: `Event am ${fmtDate(event.startAt)}` });
+
   return (
     <div className="h-full flex flex-col">
-      <div className="relative">
+      <div className="relative shrink-0">
         <GameCover game={card.name} coverUrl={card.coverUrl} className="w-full aspect-[16/9]" rounded="rounded-none" fallbackVariant="plain" />
         <span className="absolute top-3 left-3 flex flex-col items-start gap-1">
           {card.drop && (
@@ -532,35 +587,103 @@ function CardFront({ card, hint }: { card: DeckCard; hint: SwipeStatus | null })
           </span>
         )}
       </div>
-      <div className="flex-1 p-4 flex flex-col gap-2.5 min-h-0">
-        <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-fg leading-tight line-clamp-2">{card.name}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {f.genres.slice(0, 3).map(g => (
+      <div className="flex-1 p-4 pb-3 flex flex-col gap-2 min-h-0 overflow-hidden">
+        <div className="shrink-0 flex items-start gap-3">
+          <p className="flex-1 min-w-0 text-xl sm:text-2xl font-extrabold tracking-tight text-fg leading-tight line-clamp-2">{card.name}</p>
+          {(f.isFree === true || price) && (
+            <span className="shrink-0 flex flex-col items-end pt-0.5 leading-tight">
+              {f.isFree === true ? (
+                <span className="text-sm font-bold text-success">Kostenlos</span>
+              ) : (
+                <>
+                  <span className={`text-sm font-bold ${oldPrice ? "text-rose-300" : "text-fg/90"}`}>{price}</span>
+                  {oldPrice && <span className="text-[11px] text-subtle line-through">{oldPrice}</span>}
+                </>
+              )}
+            </span>
+          )}
+        </div>
+        <div className="shrink-0 flex flex-wrap gap-1.5">
+          {f.genres.slice(0, 2).map(g => (
             <span key={g} className="text-xs px-2 py-0.5 rounded-full bg-line text-fg/85">{GAME_GENRES[g]}</span>
           ))}
           {f.modes.map(m => (
             <span key={m} className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary-fg">{GAME_MODES[m]}</span>
           ))}
+          {f.tags.slice(0, 2).map(t => (
+            <span key={t} className="text-xs px-2 py-0.5 rounded-full border border-line-strong text-fg/75">{GAME_TAGS[t]}</span>
+          ))}
+          {subs.map(b => (
+            <span key={b} className="text-xs px-2 py-0.5 rounded-full bg-success-soft text-success">{b}</span>
+          ))}
         </div>
-        <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
-          {players && <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" /> {players}</span>}
-          {avg !== null && <span className="flex items-center gap-1"><StarDisplay value={avg} className="w-3 h-3" /> {formatRating(avg)}</span>}
-          {f.isFree === true ? <span>Kostenlos</span> : price && <span>{price}</span>}
-        </div>
+
+        {/* Steckbrief */}
+        {facts.length > 0 && (
+          <ul className="shrink-0 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-fg/80">
+            {facts.map(x => (
+              <li key={x.text} className="flex items-center gap-1.5 min-w-0" title={x.text}>
+                <span className="text-subtle shrink-0">{x.icon}</span>
+                <span className="truncate">{x.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Bewertungen */}
+        {(reviews || avg !== null || deck || extrasLoading) && <div className="shrink-0 flex items-center gap-x-3 gap-y-1 text-xs flex-wrap">
+          {reviews && (
+            <span className={`flex items-center gap-1 font-semibold ${reviewTone(reviews.score)}`}
+              title={`Steam: ${reviews.positivePercent} % von ${formatCount(reviews.total)} Reviews positiv`}>
+              <ThumbsUp className="w-3.5 h-3.5" /> {reviews.label}
+              <span className="font-normal text-muted">{reviews.positivePercent} % · {formatCount(reviews.total)}</span>
+            </span>
+          )}
+          {avg !== null && <span className="flex items-center gap-1 text-muted"><StarDisplay value={avg} className="w-3 h-3" /> {formatRating(avg)}</span>}
+          {deck && (
+            <span className={`rounded px-1.5 py-0.5 font-semibold ${deck === "unsupported" ? "bg-line text-muted" : "bg-sky-500/15 text-sky-300"}`}>
+              {DECK_LABELS[deck]}
+            </span>
+          )}
+          {extrasLoading && !reviews && <span className="h-3.5 w-32 rounded bg-line animate-pulse" aria-hidden />}
+        </div>}
+
         {card.kind === "game" && card.tip && (
-          <p className="text-xs text-orange-100/90 rounded-lg bg-orange-500/10 border border-orange-400/20 px-2.5 py-1.5 line-clamp-2">
+          <p className="shrink-0 text-xs text-orange-100/90 rounded-lg bg-orange-500/10 border border-orange-400/20 px-2.5 py-1.5 line-clamp-2">
             💬 Empfohlen{card.tip.by ? ` von ${card.tip.by}` : ""}{card.tip.note ? `: „${card.tip.note}“` : ""}
           </p>
         )}
-        {f.description && <p className={`text-xs text-muted ${card.kind === "game" && card.tip ? "line-clamp-2" : "line-clamp-3"}`}>{f.description}</p>}
+        {/* Beschreibung füllt den freien Platz und blendet am Ende aus, wenn sie nicht ganz passt */}
+        {f.description && (
+          <p className="flex-1 min-h-[1.25rem] overflow-hidden text-xs leading-relaxed text-muted"
+            style={{ maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" }}>
+            {f.description}
+          </p>
+        )}
+
+        {/* Screenshots */}
+        {screenshots.length > 0 ? (
+          <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`}>
+            {screenshots.map(s => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={s.thumb} src={s.thumb} alt="" loading="lazy" draggable={false}
+                className="pointer-events-none w-full aspect-video rounded-md object-cover bg-line" />
+            ))}
+          </div>
+        ) : extrasLoading && (
+          <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`} aria-hidden>
+            {[0, 1, 2].map(i => <span key={i} className="w-full aspect-video rounded-md bg-line animate-pulse" />)}
+          </div>
+        )}
+
         {link && (card.kind === "game" || card.source === "free") && (
           <a href={link.href} target="_blank" rel="noreferrer"
             onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
-            className="self-start inline-flex items-center gap-1 rounded-lg bg-line hover:bg-line px-2.5 py-1 text-xs font-semibold text-primary-fg max-lg:min-h-10">
+            className="shrink-0 self-start inline-flex items-center gap-1 rounded-lg bg-line hover:bg-line px-2.5 py-1 text-xs font-semibold text-primary-fg max-lg:min-h-10">
             {link.label} <ExternalLink className="w-3 h-3" />
           </a>
         )}
-        <div className="mt-auto flex items-center gap-2 min-h-[28px]">
+        <div className="shrink-0 mt-auto flex items-center gap-2 min-h-[28px]">
           {card.kind === "game" && card.inPeople.length > 0 ? (
             <>
               <span className="flex -space-x-2">
@@ -569,6 +692,7 @@ function CardFront({ card, hint }: { card: DeckCard; hint: SwipeStatus | null })
                 ))}
               </span>
               <span className="text-xs text-success">{card.inCount} am Start</span>
+              {card.wishCount > 0 && <span className="text-xs text-rose-300/90">· {card.wishCount} {card.wishCount === 1 ? "will" : "wollen"} es holen</span>}
             </>
           ) : (
             <span className="text-xs text-subtle">
@@ -576,7 +700,7 @@ function CardFront({ card, hint }: { card: DeckCard; hint: SwipeStatus | null })
                 ? "Noch niemand am Start"
                 : card.source === "steam_soon" || card.source === "upcoming"
                   ? "Erscheint bald — „Am Start“ heißt: du holst es dir zum Release"
-                  : "Noch nicht in unserer Liste — sag „Am Start“, dann kommt es rein"}
+                  : "Neu für uns — „Am Start“ nimmt es in die Liste auf"}
             </span>
           )}
         </div>

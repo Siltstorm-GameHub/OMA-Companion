@@ -35,6 +35,10 @@ export interface DeckGameCard extends Price {
   slug: string;
   name: string;
   coverUrl: string | null;
+  /** Für die Zusatzinfos der Karte (card-extras.ts) */
+  steamAppId: number | null;
+  igdbId: number | null;
+  releaseYear: number | null;
   fields: GameFields;
   ratingSum: number;
   ratingCount: number;
@@ -246,6 +250,7 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
       cards.push({
         kind: "game",
         id: g.id, slug: g.slug, name: g.name, coverUrl: g.coverUrl, fields: gameFieldsOf(g),
+        steamAppId: g.steamAppId, igdbId: g.igdbId, releaseYear: g.releaseYear,
         ratingSum: g.ratingSum, ratingCount: g.ratingCount, inCount: g.inCount, wishCount: g.wishCount,
         myRating: user.ratings.get(g.id) ?? null, myStatus: effectiveStatus(mine.get(g.id)), inPeople: peopleOf(g.id),
         nextEvent: ev ? { id: ev.id, title: ev.title, startAt: ev.startAt.toISOString() } : null,
