@@ -772,10 +772,9 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
   onCorrect?: () => void;
 }) {
   const deal = wishDeal(card);
-  // Beschreibung abgeschnitten? Dann "mehr" — öffnet den ganzen Text über der Karte
+  // Beschreibung abgeschnitten? Dann blendet sie am Ende aus
   const descRef = useRef<HTMLParagraphElement>(null);
   const [descCut, setDescCut] = useState(false);
-  const [descOpen, setDescOpen] = useState(false);
   useEffect(() => {
     const el = descRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -785,16 +784,6 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
     ro.observe(el);
     return () => ro.disconnect();
   }, [card.fields.description]);
-  // Offener Text: Esc schließt, Pfeiltasten wischen solange nicht die Karte weg (Capture vor dem Stapel-Handler)
-  useEffect(() => {
-    if (!descOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.stopImmediatePropagation(); setDescOpen(false); }
-      else if (e.key.startsWith("Arrow")) e.stopImmediatePropagation();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [descOpen]);
   const f = card.fields;
   const players = formatPlayers(f.minPlayers, f.maxPlayers);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
@@ -923,29 +912,11 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
         )}
         {/* Beschreibung füllt den freien Platz und blendet am Ende aus, wenn sie nicht ganz passt */}
         {f.description && (
-          <div className="relative flex-1 min-h-0">
+          <div className="flex-1 min-h-0">
             <p ref={descRef} className="h-full overflow-hidden text-xs leading-relaxed text-muted"
               style={descCut ? { maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" } : undefined}>
               {f.description}
             </p>
-            {descCut && (
-              <button type="button" {...stop} onClick={e => { e.stopPropagation(); setDescOpen(true); }}
-                className="absolute bottom-0 right-0 rounded-full bg-surface-2 border border-line-strong px-2 py-0.5 text-[11px] font-semibold text-primary-fg">
-                mehr
-              </button>
-            )}
-          </div>
-        )}
-        {descOpen && f.description && (
-          <div className="absolute inset-0 z-20 flex flex-col bg-[#141418]/97 backdrop-blur-sm p-4 animate-fade-in" {...stop}>
-            <div className="flex items-center justify-between gap-2 pb-2">
-              <p className="font-display text-base font-bold text-fg truncate">{card.name}</p>
-              <button type="button" onClick={e => { e.stopPropagation(); setDescOpen(false); }} aria-label="Beschreibung schließen"
-                className="shrink-0 grid size-9 place-items-center rounded-full text-muted hover:bg-line hover:text-fg">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="flex-1 overflow-y-auto overscroll-contain text-sm leading-relaxed text-fg/85" style={{ touchAction: "pan-y" }}>{f.description}</p>
           </div>
         )}
 
