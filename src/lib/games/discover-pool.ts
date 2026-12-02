@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
-import { steamSearchAppIds } from "./discover-parse";
+import { poolModes, steamSearchAppIds } from "./discover-parse";
 import { fetchSteamGameDraft } from "./steam";
 
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
@@ -215,7 +215,8 @@ export async function getPoolItems(): Promise<DiscoverItem[]> {
     releaseDate: null,
     description: r.description,
     genres: r.genres as DiscoverItem["genres"],
-    modes: r.modes as DiscoverItem["modes"],
+    // Steam-Kategorien plus die Mehrspieler-Tags, unter denen das Spiel gefunden wurde (Kategorien sind oft unvollständig)
+    modes: poolModes(r.modes, r.steamTags),
     platforms: r.platforms as DiscoverItem["platforms"],
     crossplay: r.crossplay,
     isFree: r.isFree,

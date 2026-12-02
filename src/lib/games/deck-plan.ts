@@ -18,6 +18,7 @@
  */
 
 import type { GameFields } from "./draft";
+import { unspecifiedMultiplayer } from "./options";
 import { gameNameKey } from "./slug";
 import { effectiveStatus, interleaveDeck, shouldReask, type SwipeStatus } from "./swipe";
 import { becauseOf, personalize, type TasteProfile } from "./swipe-affinity";
@@ -106,7 +107,7 @@ export interface PlanGame {
 
 /** 2 = Mehrspieler (Koop/PvP oder ab 2 Spielern), 1 = unbekannt, 0 = reines Solospiel. */
 export function multiplayerRank(g: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }): 0 | 1 | 2 {
-  if (g.modes.includes("coop") || g.modes.includes("pvp") || (g.maxPlayers ?? 0) >= 2 || (g.minPlayers ?? 0) >= 2) return 2;
+  if (g.modes.includes("coop") || g.modes.includes("pvp") || unspecifiedMultiplayer(g)) return 2;
   if (g.modes.includes("solo") || g.maxPlayers === 1) return 0;
   return 1;
 }

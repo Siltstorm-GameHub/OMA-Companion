@@ -14,7 +14,9 @@ import { formatPrice, subscriptionBadges, type GameSubscription } from "./option
 import { igdbString, parseIgdbGame, steamAppIdFromUrls } from "./igdb";
 import { cleanSteamText, parseSteamAppData } from "./steam";
 import { EMPTY_FILTERS, filterGames, fitsPlayerCount, sortGames, type GameListItem } from "./filter";
-import { formatPlayers } from "./options";
+import { formatPlayers, modeLabels, unspecifiedMultiplayer } from "./options";
+import { poolModes } from "./discover-parse";
+import { multiplayerRank } from "./deck-plan";
 
 describe("slug", () => {
   test("nameKey erkennt Schreibvarianten als dasselbe Spiel", () => {
@@ -439,5 +441,36 @@ describe("Event aus Spiel", () => {
     assert.equal(eventGenreForGame(["action", "racing", "sport"]), "racing");
     assert.equal(eventGenreForGame(["fighting"]), "beat_em_up");
     assert.equal(eventGenreForGame(["rpg", "adventure"]), null);
+  });
+});
+
+describe("Mehrspieler ohne Koop/PvP-Angabe (Steam-Kategorie \"Mehrspieler\")", () => {
+  test("Steam: Einzelspieler + allgemein Mehrspieler → nur Solo, aber als Mehrspieler erkennbar", () => {
+    // So kam "Shadowgrounds Survivor" an: Kategorien 2 (Einzelspieler) und 1 (Mehrspieler), sonst nichts
+    const d = parseSteamAppData(1, { name: "X", categories: [{ id: 2 }, { id: 1 }] });
+    assert.deepEqual(d.modes, ["solo"]);
+    assert.equal(formatPlayers(d.minPlayers, d.maxPlayers), "ab 1 Spieler");
+    assert.equal(unspecifiedMultiplayer(d), true);
+    assert.deepEqual(modeLabels(d), ["Solo", "Mehrspieler"]);
+    assert.equal(multiplayerRank(d), 2, "zählt als Mehrspieler, nicht als Solospiel");
+  });
+
+  test("reine Solospiele und eindeutige Modi bleiben unverändert", () => {
+    const solo = parseSteamAppData(1, { name: "X", categories: [{ id: 2 }] });
+    assert.equal(unspecifiedMultiplayer(solo), false);
+    assert.deepEqual(modeLabels(solo), ["Solo"]);
+    assert.equal(multiplayerRank(solo), 0);
+    const coop = parseSteamAppData(1, { name: "X", categories: [{ id: 2 }, { id: 1 }, { id: 38 }] });
+    assert.equal(unspecifiedMultiplayer(coop), false);
+    assert.deepEqual(modeLabels(coop), ["Solo", "Koop"]);
+    assert.equal(unspecifiedMultiplayer({ modes: [], minPlayers: null, maxPlayers: null }), false);
+  });
+
+  test("Pool: Tags der Topseller-Listen ergänzen die Modi", () => {
+    assert.deepEqual(poolModes(["solo"], ["local_coop", "multiplayer"]), ["solo", "coop"]);
+    assert.deepEqual(poolModes(["solo"], ["online_coop", "pvp"]), ["solo", "coop", "pvp"]);
+    assert.deepEqual(poolModes(["pvp"], ["coop"]), ["coop", "pvp"]);
+    assert.deepEqual(poolModes(["solo"], ["multiplayer"]), ["solo"], "nur \"Mehrspieler\" sagt nichts über Koop/PvP");
+    assert.deepEqual(poolModes([], []), []);
   });
 });

@@ -25,7 +25,7 @@ import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtr
 import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
-import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
+import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, modeLabels, unspecifiedMultiplayer, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
 import { SWIPE_LABELS, othersLabel, planRoundUrl, type SwipeStatus } from "@/lib/games/swipe";
 
@@ -711,6 +711,9 @@ function CardFront({ card, hint, extras, extrasLoading, compact }: {
           {f.modes.map(m => (
             <span key={m} className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary-fg">{GAME_MODES[m]}</span>
           ))}
+          {unspecifiedMultiplayer(f) && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary-fg" title="Laut Steam mehrspielerfähig — ob Koop oder gegeneinander, ist nicht angegeben">Mehrspieler</span>
+          )}
           {f.tags.slice(0, 2).map(t => (
             <span key={t} className="text-xs px-2 py-0.5 rounded-full border border-line-strong text-fg/75">{GAME_TAGS[t]}</span>
           ))}
@@ -882,7 +885,7 @@ function CardBack({ card, onClose, onRated }: { card: DeckCard; onClose: () => v
                 {fields.platforms.map(p => GAME_PLATFORMS[p]).join(", ") || "unbekannt"}
                 {fields.crossplay && <span className="text-primary-fg"> · Crossplay</span>}
               </Fact>
-              <Fact label="Spielmodus">{fields.modes.map(m => GAME_MODES[m]).join(", ") || "unbekannt"}</Fact>
+              <Fact label="Spielmodus">{modeLabels(fields).join(", ") || "unbekannt"}</Fact>
             </dl>
 
             {card.kind === "game" && card.nextEvent && (

@@ -92,6 +92,24 @@ export function formatPlayers(min: number | null | undefined, max: number | null
   return `bis ${fmtHi(hi!)} Spieler`;
 }
 
+/**
+ * Mehrspieler bekannt, aber weder Koop noch PvP: Steam setzt oft nur die allgemeine Kategorie
+ * "Mehrspieler" (ID 1). parseSteamAppData macht daraus "ab 1 Spieler" (bzw. "ab 2") ohne Höchstzahl und
+ * ohne Koop/PvP — ohne diese Erkennung sähe so ein Spiel wie ein reines Solospiel aus.
+ */
+export function unspecifiedMultiplayer(f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }): boolean {
+  if (f.modes.includes("coop") || f.modes.includes("pvp")) return false;
+  if ((f.maxPlayers ?? 0) >= 2 || (f.minPlayers ?? 0) >= 2) return true;
+  return f.minPlayers === 1 && f.maxPlayers === null;
+}
+
+/** Beschriftung der Spielmodi, bei unklarem Mehrspieler (unspecifiedMultiplayer) ergänzt um "Mehrspieler" */
+export function modeLabels(f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }): string[] {
+  const out: string[] = f.modes.filter((m): m is GameMode => m in GAME_MODES).map(m => GAME_MODES[m]);
+  if (unspecifiedMultiplayer(f)) out.push("Mehrspieler");
+  return out;
+}
+
 /** Abos, in denen ein Spiel enthalten sein kann. Game Pass wird täglich automatisch abgeglichen. */
 export const GAME_SUBSCRIPTIONS = {
   gamepass_pc:   "PC Game Pass",

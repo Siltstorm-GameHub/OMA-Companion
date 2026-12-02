@@ -20,7 +20,7 @@ import { othersLabel, planRoundUrl } from "@/lib/games/swipe";
 import { missingFields } from "@/lib/games/edits";
 import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, ExternalLink, Pencil, Server, Users } from "@/components/icons";
 import {
-  GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_SUBSCRIPTIONS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf,
+  GAME_GENRES, GAME_PLATFORMS, GAME_SUBSCRIPTIONS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, modeLabels,
 } from "@/lib/games/options";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +56,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
   if (game.status !== "APPROVED" && !isModerator && !(isAdder && game.status === "PENDING")) notFound();
 
   const players = formatPlayers(fields.minPlayers, fields.maxPlayers);
-  const modes = fields.modes.map(m => GAME_MODES[m]).join(", ");
+  const modes = modeLabels(fields).join(", ");
   const platforms = fields.platforms.map(p => GAME_PLATFORMS[p]).join(", ");
   const session = labelOf(SESSION_LENGTHS, fields.sessionLength);
   const chips = [...fields.genres.map(g => GAME_GENRES[g]), ...fields.tags.map(t => GAME_TAGS[t])];

@@ -3,14 +3,14 @@ import GameCover from "@/components/GameCover";
 import { StarDisplay } from "./StarRating";
 import { Check, Heart, Users } from "@/components/icons";
 import type { GameListItem } from "@/lib/games/filter";
-import { GAME_MODES, formatPlayers, subscriptionBadges } from "@/lib/games/options";
+import { formatPlayers, modeLabels, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
 
 export default function GameCard({ game }: { game: GameListItem }) {
   const avg = averageRating(game.ratingSum, game.ratingCount);
   const players = formatPlayers(game.minPlayers, game.maxPlayers);
   const facts = [
-    game.modes.map(m => GAME_MODES[m]).join(" · ") || null,
+    modeLabels(game).join(" · ") || null,
     players,
   ].filter(Boolean);
 

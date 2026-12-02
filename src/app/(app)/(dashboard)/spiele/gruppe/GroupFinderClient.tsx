@@ -9,7 +9,7 @@ import { Chip } from "@/components/games/GameFieldsForm";
 import { ArrowLeft, Check, Dices, Heart, Loader2, Plus, Search, Users, X } from "@/components/icons";
 import type { GameListItem } from "@/lib/games/filter";
 import { rankForGroup, type GroupGameInfo, type GroupMatch } from "@/lib/games/group";
-import { GAME_MODES, formatPlayers, type GameMode } from "@/lib/games/options";
+import { GAME_MODES, formatPlayers, modeLabels, type GameMode } from "@/lib/games/options";
 
 interface Member { id: string; name: string; image: string | null }
 
@@ -17,7 +17,7 @@ const MAX_MEMBERS = 16;
 
 function MatchRow({ match, names }: { match: GroupMatch; names: Map<string, string> }) {
   const g = match.game;
-  const facts = [g.modes.map(m => GAME_MODES[m]).join(" · ") || null, formatPlayers(g.minPlayers, g.maxPlayers)].filter(Boolean);
+  const facts = [modeLabels(g).join(" · ") || null, formatPlayers(g.minPlayers, g.maxPlayers)].filter(Boolean);
   return (
     <Link href={`/spiele/${g.slug}`} className="flex items-center gap-3 p-2.5 rounded-control hover:bg-line transition-colors group">
       <GameCover game={g.name} coverUrl={g.coverUrl} className="w-24 h-11 sm:w-28 sm:h-13" rounded="rounded-md" fallbackVariant="plain" />

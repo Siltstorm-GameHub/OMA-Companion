@@ -102,3 +102,22 @@ export function berlinWeek(now = new Date()): { key: string; startsAt: Date; end
   const endsAt = berlinMidnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
   return { key: `${thursday.getUTCFullYear()}-W${String(week).padStart(2, "0")}`, startsAt, endsAt };
 }
+
+// ── Mehrspieler-Pool: Steam-Tags → Modi ─────────────────────────────────────────
+
+/** Pool-Tags (discover-pool.ts DISCOVER_POOL_TAGS), die Koop bzw. Gegeneinander bedeuten */
+const COOP_POOL_TAGS = new Set(["coop", "online_coop", "local_coop"]);
+const PVP_POOL_TAGS = new Set(["pvp"]);
+
+/**
+ * Modi einer Pool-Karte: Steams Kategorien (appdetails) plus die Topseller-Listen, in denen das Spiel
+ * gefunden wurde. Viele Spiele tragen bei Steam nur die allgemeine Kategorie "Mehrspieler" — ohne die
+ * Tags bliebe dann nur "Solo" übrig, obwohl das Spiel z. B. unter "Koop" gelistet ist.
+ * Reihenfolge wie GAME_MODES (solo, coop, pvp).
+ */
+export function poolModes(modes: readonly string[], steamTags: readonly string[]): ("solo" | "coop" | "pvp")[] {
+  const has = new Set(modes);
+  if (steamTags.some(t => COOP_POOL_TAGS.has(t))) has.add("coop");
+  if (steamTags.some(t => PVP_POOL_TAGS.has(t))) has.add("pvp");
+  return (["solo", "coop", "pvp"] as const).filter(m => has.has(m));
+}
