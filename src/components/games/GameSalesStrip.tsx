@@ -4,8 +4,8 @@ import { ChevronRight, Heart, Tag } from "@/components/icons";
 import type { listGamesOnSale } from "@/lib/games/service";
 import { formatPrice } from "@/lib/games/options";
 
-/** „Gerade im Angebot“: Spiele der Spieleliste, die bei Steam reduziert sind (Preise täglich abgeglichen).
- *  Eigene Wunschspiele („Würde ich holen“) zuerst. Ohne Angebote wird nichts angezeigt.
+/** „Gerade im Angebot“: Spiele der Spieleliste, die bei Steam reduziert sind und die jemand holen würde
+ *  („Würde ich holen“; Preise täglich abgeglichen). Eigene Wunschspiele zuerst, eigene „Am Start“-Spiele fehlen. Ohne Angebote wird nichts angezeigt.
  *  Daten: listGamesOnSale (lädt die Seite, die auch die Zahlen für den Angebots-Knopf in GameSwipe braucht). */
 export default function GameSalesStrip({ sale }: { sale: Awaited<ReturnType<typeof listGamesOnSale>> }) {
   const { total, games } = sale;
@@ -18,7 +18,7 @@ export default function GameSalesStrip({ sale }: { sale: Awaited<ReturnType<type
           <Tag className="w-4 h-4 text-rose-300" /> Gerade im Angebot
         </h2>
         <Link href="/spiele?sort=sale" className="flex items-center gap-0.5 text-xs font-semibold text-primary-fg hover:text-primary-fg shrink-0">
-          {total > games.length ? `Alle ${total}` : "Alle Spiele"} <ChevronRight className="w-3.5 h-3.5" />
+          Alle Spiele nach Rabatt <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>
       <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0 snap-x">
@@ -50,10 +50,8 @@ export default function GameSalesStrip({ sale }: { sale: Awaited<ReturnType<type
                 <p className={`flex items-center gap-1 text-xs ${g.onMyList ? "text-rose-300" : "text-subtle"}`}>
                   <Heart className="w-2.5 h-2.5 shrink-0" />
                   {g.onMyList
-                    ? "Auf deiner Wunschliste"
-                    : g.inCount > 0
-                      ? `${g.inCount} am Start`
-                      : "Noch niemand am Start"}
+                    ? g.wishCount > 1 ? `Wunschliste · mit ${g.wishCount - 1} weiteren` : "Auf deiner Wunschliste"
+                    : `${g.wishCount} ${g.wishCount === 1 ? "würde" : "würden"} es holen`}
                 </p>
               </div>
             </Link>

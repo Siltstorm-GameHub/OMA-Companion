@@ -738,24 +738,29 @@ export interface GameOnSale {
   priceCents: number | null;
   priceInitialCents: number | null;
   priceCurrency: string | null;
-  inCount: number;
+  /** Wie viele es holen würden ("Würde ich holen") */
+  wishCount: number;
   /** Der angemeldete Nutzer hat es auf der Wunschliste ("Würde ich holen") */
   onMyList: boolean;
 }
 
-/** Spiele der Liste, die gerade bei Steam reduziert sind (täglich abgeglichen, siehe store-sync.ts) —
- *  eigene Wunschspiele zuerst, dann die beliebtesten, dann der größte Rabatt. */
+/** Spiele der Liste, die gerade bei Steam reduziert sind (täglich abgeglichen, siehe store-sync.ts) — nur solche,
+ *  die jemand holen würde ("Würde ich holen"). Spiele, bei denen man selbst "Am Start" ist (hat man schon), fehlen.
+ *  Eigene Wunschspiele zuerst, dann die meistgewünschten, dann der größte Rabatt. */
 export async function listGamesOnSale(userId: string | undefined, take = 8): Promise<{ total: number; wishTotal: number; games: GameOnSale[] }> {
-  const where = { status: "APPROVED", discountPercent: { gt: 0 } } as const;
+  const where: Prisma.GameWhereInput = {
+    status: "APPROVED", discountPercent: { gt: 0 }, wishCount: { gt: 0 },
+    ...(userId ? { reactions: { none: { userId, ...IN_WHERE } } } : {}),
+  };
   const [total, rows, mine] = await Promise.all([
     prisma.game.count({ where }),
     prisma.game.findMany({
       where,
-      orderBy: [{ wishCount: "desc" }, { inCount: "desc" }, { discountPercent: "desc" }, { name: "asc" }],
+      orderBy: [{ wishCount: "desc" }, { discountPercent: "desc" }, { name: "asc" }],
       take: 40,
       select: {
         id: true, slug: true, name: true, coverUrl: true, discountPercent: true,
-        priceCents: true, priceInitialCents: true, priceCurrency: true, inCount: true,
+        priceCents: true, priceInitialCents: true, priceCurrency: true, wishCount: true,
       },
     }),
     userId
