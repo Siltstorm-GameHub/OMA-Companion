@@ -99,6 +99,26 @@ describe("GameSwipe-Planung", () => {
     assert.deepEqual(keys.filter(k => k.startsWith("d:")), ["d:s:13", "d:i:11", "d:s:8"]);
   });
 
+  test("Wunschspiel im Angebot steht ganz vorn — noch vor Event-Karten und dem Drop", () => {
+    const drop: WeeklyDrop = {
+      week: "2026-W47", startsAt: ago(2).toISOString(), endsAt: new Date(NOW.getTime() + 5 * DAY).toISOString(),
+      items: [{ kind: "game", gameId: "dropspiel", tip: null }],
+    };
+    const plan = planDeck(input({
+      games: [
+        game("dropspiel"), game("event"), game("fremdangebot", { discountPercent: 50, saleStartedAt: ago(2), inCount: 9 }),
+        game("wunsch", { discountPercent: 50, saleStartedAt: ago(2) }),
+      ],
+      nextEventAt: new Map([["event", new Date(NOW.getTime() + DAY)]]),
+      reactions: [{ gameId: "wunsch", status: "wish", decidedAt: ago(10) }],
+      drop,
+    }));
+    const keys = plan.map(plannedKey);
+    assert.equal(keys[0], "g:wunsch");
+    assert.deepEqual(keys.slice(1, 3), ["g:dropspiel", "g:event"]);
+    assert.ok(keys.includes("g:fremdangebot"));
+  });
+
   test("Gratis-Aktion zu einem Listen-Spiel wird zur Hinweis-Karte (über den Namen)", () => {
     const plan = planDeck(input({
       games: [game("rocketleague")],

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import GameCover from "@/components/GameCover";
 import { ChevronRight, Heart, Tag } from "@/components/icons";
-import { listGamesOnSale } from "@/lib/games/service";
+import type { listGamesOnSale } from "@/lib/games/service";
 import { formatPrice } from "@/lib/games/options";
 
 /** „Gerade im Angebot“: Spiele der Spieleliste, die bei Steam reduziert sind (Preise täglich abgeglichen).
- *  Eigene Wunschspiele („Würde ich holen“) zuerst. Ohne Angebote wird nichts angezeigt. */
-export default async function GameSalesStrip({ userId }: { userId: string }) {
-  const { total, games } = await listGamesOnSale(userId, 8);
+ *  Eigene Wunschspiele („Würde ich holen“) zuerst. Ohne Angebote wird nichts angezeigt.
+ *  Daten: listGamesOnSale (lädt die Seite, die auch die Zahlen für den Angebots-Knopf in GameSwipe braucht). */
+export default function GameSalesStrip({ sale }: { sale: Awaited<ReturnType<typeof listGamesOnSale>> }) {
+  const { total, games } = sale;
   if (games.length === 0) return null;
 
   return (

@@ -745,7 +745,7 @@ export interface GameOnSale {
 
 /** Spiele der Liste, die gerade bei Steam reduziert sind (täglich abgeglichen, siehe store-sync.ts) —
  *  eigene Wunschspiele zuerst, dann die beliebtesten, dann der größte Rabatt. */
-export async function listGamesOnSale(userId: string | undefined, take = 8): Promise<{ total: number; games: GameOnSale[] }> {
+export async function listGamesOnSale(userId: string | undefined, take = 8): Promise<{ total: number; wishTotal: number; games: GameOnSale[] }> {
   const where = { status: "APPROVED", discountPercent: { gt: 0 } } as const;
   const [total, rows, mine] = await Promise.all([
     prisma.game.count({ where }),
@@ -767,7 +767,7 @@ export async function listGamesOnSale(userId: string | undefined, take = 8): Pro
     .map(({ id, ...g }) => ({ ...g, onMyList: wanted.has(id) }))
     .sort((a, b) => Number(b.onMyList) - Number(a.onMyList))
     .slice(0, take);
-  return { total, games };
+  return { total, wishTotal: wanted.size, games };
 }
 
 export interface GameListInfo {

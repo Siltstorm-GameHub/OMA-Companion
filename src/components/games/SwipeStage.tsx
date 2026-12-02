@@ -1,0 +1,61 @@
+"use client";
+
+// ============================================
+// SwipeStage: GameSwipe im Vollbild
+// ============================================
+// Füllt den Platz vom eigenen oberen Rand bis über die untere Navigation (bzw. den Fensterrand am Desktop)
+// und sperrt solange das Scrollen der Seite — kein Runter-/Hochscrollen, kein Nachfedern beim Wischen.
+// Ist das Fenster zu niedrig (MIN_HEIGHT), bleibt die Seite scrollbar und die Bühne behält die Mindesthöhe.
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+const MIN_HEIGHT = 360;
+/** Am Desktop nicht beliebig hoch — die Karte bleibt handlich */
+const MAX_HEIGHT = 860;
+/** Luft zur unteren Navigation bzw. zum Fensterrand */
+const GAP = 12;
+
+function bottomNavHeight(): number {
+  const nav = document.querySelector<HTMLElement>('nav[aria-label="Hauptnavigation"]');
+  if (!nav || getComputedStyle(nav).display === "none") return 0;
+  return nav.getBoundingClientRect().height;
+}
+
+export default function SwipeStage({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    window.scrollTo(0, 0);
+    const root = document.documentElement;
+    const prev = { overflow: root.style.overflow, overscroll: root.style.overscrollBehavior };
+
+    const measure = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      const available = Math.floor(viewport - top - bottomNavHeight() - GAP);
+      const fits = available >= MIN_HEIGHT;
+      setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, available)));
+      root.style.overflow = fits ? "hidden" : prev.overflow;
+      root.style.overscrollBehavior = fits ? "none" : prev.overscroll;
+      if (fits) window.scrollTo(0, 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      root.style.overflow = prev.overflow;
+      root.style.overscrollBehavior = prev.overscroll;
+    };
+  }, []);
+
+  return (
+    <div ref={ref} style={{ height: height ?? MIN_HEIGHT }} className="min-h-0">
+      {children}
+    </div>
+  );
+}

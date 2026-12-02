@@ -10,14 +10,17 @@
 // Oben der "Drop der Woche" (drop.ts); Entdecken-Karten sind Spiele, die noch nicht in der Liste stehen
 // (Gratis-Aktionen, neu im Abo, erscheint bald, Steam-Trends, Mehrspieler-Pool — discover.ts, discover-pool.ts).
 // Über dem Stapel: Themen-Stapel (swipe-themes.ts) — filtern den ganzen Stapel, z.B. nur Koop.
+// Läuft im Vollbild (SwipeStage gibt die Höhe vor): Kopfzeile mit Liste · Zähler · Angebots-Knopf, die Karte
+// füllt den Rest. Der Angebots-Knopf öffnet "Gerade im Angebot" (GameSalesStrip) als Fenster von unten;
+// Wunschspiele im Angebot stehen außerdem ganz vorn im Stapel (deck-plan.ts) und sind hervorgehoben.
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
-import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, Monitor, Pencil, RotateCcw, ThumbsUp, Timer, Users, X } from "@/components/icons";
+import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
 import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras } from "@/lib/games/card-extras-parse";
 import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
@@ -98,6 +101,7 @@ function reasonLabel(c: DeckCard): string {
 function storeLink(c: DeckCard): { href: string; label: string } | null {
   if (c.kind === "game") {
     if (c.promo?.storeUrl) return { href: c.promo.storeUrl, label: c.promo.store ? `Bei ${STORE_NAME[c.promo.store]} holen` : "Gratis holen" };
+    if (c.reason === "sale" && c.steamAppId) return { href: `https://store.steampowered.com/app/${c.steamAppId}/`, label: "Bei Steam holen" };
     return null;
   }
   if (c.source === "free" && c.storeUrl) return { href: c.storeUrl, label: c.store ? `Bei ${STORE_NAME[c.store]} holen` : "Gratis holen" };
@@ -152,12 +156,32 @@ function ThemeChip({ active, onClick, disabled, title, children }: {
 
 const daysLeftLabel = (days: number) => (days <= 1 ? "endet heute" : `noch ${days} Tage`);
 
+/** Wunschspiel mit Anlass (reduziert, gratis, neu im Abo) — wird auf der Karte hervorgehoben */
+function wishDeal(c: DeckCard): string | null {
+  if (c.kind !== "game" || c.myStatus !== "wish") return null;
+  switch (c.reason) {
+    case "sale": return `Dein Wunschspiel ist reduziert · −${c.discountPercent} %`;
+    case "free": return "Dein Wunschspiel ist gerade gratis";
+    case "subscription": return "Dein Wunschspiel ist jetzt im Abo";
+    default: return null;
+  }
+}
+
+/** Unter dieser Kartenhöhe lässt die Vorderseite die Screenshots weg (kleine Handys) */
+const COMPACT_CARD_PX = 500;
+/** Unter dieser Gesamthöhe entfällt das Drop-Banner (die Drop-Karten bleiben markiert) */
+const SHORT_STAGE_PX = 560;
+
 export default function SwipeDeck({
-  initial, onShowList,
+  initial, onShowList, sales, saleCounts,
 }: {
   /** Erster Stapel, serverseitig geladen (buildSwipeDeck) */
   initial: SwipeDeckData;
   onShowList?: () => void;
+  /** "Gerade im Angebot" (serverseitig gerendert) — im Angebots-Fenster und wenn der Stapel leer ist */
+  sales?: ReactNode;
+  /** Angebote gesamt / davon eigene Wunschspiele (Angebots-Knopf) */
+  saleCounts?: { total: number; wish: number } | null;
 }) {
   const [cards, setCards] = useState<DeckCard[]>(initial.cards);
   const [remaining, setRemaining] = useState(initial.remaining);
@@ -175,6 +199,11 @@ export default function SwipeDeck({
   /** Zusatzinfos je Karte (Screenshots, Steam-Bewertung, Deck, Spieldauer) — fehlt der Eintrag, lädt er noch */
   const [extras, setExtras] = useState<Record<string, CardExtras>>({});
   const extrasRequested = useRef(new Set<string>());
+  const [salesOpen, setSalesOpen] = useState(false);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [short, setShort] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const fetching = useRef(false);
@@ -308,12 +337,27 @@ export default function SwipeDeck({
     }
   }, [cards]);
 
+  // Kartenhöhe beobachten: auf kleinen Handys ohne Screenshots
+  useEffect(() => {
+    const el = stackRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(entries => {
+      for (const e of entries) {
+        if (e.target === el) setCompact(e.contentRect.height < COMPACT_CARD_PX);
+        else setShort(e.contentRect.height < SHORT_STAGE_PX);
+      }
+    });
+    ro.observe(el);
+    if (rootRef.current) ro.observe(rootRef.current);
+    return () => ro.disconnect();
+  }, []);
+
   // Tastatur: ← Nicht meins, → Am Start, ↑ Würde ich holen, Z/Rücktaste Rückgängig, I/Leertaste umdrehen
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (match) return;
+      if (match || salesOpen) return;
       if (e.key === "ArrowRight") { e.preventDefault(); decide("in"); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); decide("out"); }
       else if (e.key === "ArrowUp") { e.preventDefault(); decide("wish"); }
@@ -322,7 +366,7 @@ export default function SwipeDeck({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [decide, undo, match]);
+  }, [decide, undo, match, salesOpen]);
 
   // Ziehen (Maus und Touch)
   function onPointerDown(e: React.PointerEvent) {
@@ -365,41 +409,60 @@ export default function SwipeDeck({
     ? fly === "in" ? "translate(140%, 0) rotate(18deg)" : fly === "out" ? "translate(-140%, 0) rotate(-18deg)" : "translate(0, -140%)"
     : `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dx / 18}deg)`;
 
+  const hasSales = !!sales && !!saleCounts && saleCounts.total > 0;
+
   return (
-    <div className="space-y-4">
-      {drop && (
-        <div className="max-w-sm mx-auto flex items-center gap-3 rounded-card border border-orange-400/30 px-4 py-2.5"
+    <div ref={rootRef} className="h-full flex flex-col gap-2.5">
+      {/* Kopfzeile: Liste · Zähler · Angebote */}
+      <div className="shrink-0 max-w-sm w-full mx-auto flex items-center gap-2">
+        {onShowList && (
+          <button type="button" onClick={onShowList} aria-label="Alle Spiele (Liste mit Suche)" title="Alle Spiele"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 min-h-9 text-xs font-semibold text-fg/85 hover:border-primary/40">
+            <List className="w-4 h-4" /> Liste
+          </button>
+        )}
+        <span className="flex-1 min-w-0 text-center text-xs text-subtle truncate">
+          {switching ? "Lädt …" : remaining > 0 ? `Noch ${remaining} ${remaining === 1 ? "Spiel" : "Spiele"}` : "Alles entschieden"}
+        </span>
+        {hasSales && (
+          <button type="button" onClick={() => setSalesOpen(true)}
+            aria-label={`Gerade im Angebot: ${saleCounts!.total}${saleCounts!.wish > 0 ? `, davon ${saleCounts!.wish} Wunschspiele` : ""}`}
+            className={`relative shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 min-h-9 text-xs font-semibold transition-colors ${
+              saleCounts!.wish > 0 ? "border-rose-400/50 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20" : "border-line-strong text-fg/85 hover:border-primary/40"
+            }`}>
+            <Tag className="w-3.5 h-3.5" />
+            {saleCounts!.wish > 0 ? <><Heart className="w-3 h-3" /> {saleCounts!.wish}</> : saleCounts!.total}
+            <span className="max-[359px]:hidden">{saleCounts!.wish > 0 ? (saleCounts!.wish === 1 ? "Wunschspiel" : "Wunschspiele") : "Angebote"}</span>
+            {saleCounts!.wish > 0 && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-canvas" aria-hidden />}
+          </button>
+        )}
+      </div>
+      {drop && !short && (
+        <div className="shrink-0 max-w-sm w-full mx-auto flex items-center gap-2 rounded-full border border-orange-400/30 px-3 py-1.5 text-xs"
           style={{ background: "linear-gradient(110deg, rgba(249,115,22,0.16), transparent 75%)" }}>
-          <Flame className="w-5 h-5 text-orange-300 shrink-0" />
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm font-bold text-fg">Drop der Woche</span>
-            <span className="block text-xs text-muted">
-              {drop.open > 0 ? `${drop.open} von ${drop.total} Karten offen` : `Alle ${drop.total} Karten entschieden`} ·{" "}
-              {daysLeftLabel(drop.daysLeft)}
-            </span>
+          <Flame className="w-4 h-4 text-orange-300 shrink-0" />
+          <span className="flex-1 min-w-0 truncate">
+            <span className="font-bold text-fg">Drop der Woche</span>
+            <span className="text-muted"> · {drop.open > 0 ? `${drop.open}/${drop.total} offen` : "alle entschieden"} · {daysLeftLabel(drop.daysLeft)}</span>
           </span>
-          {drop.open === 0 && <Check className="w-5 h-5 text-success shrink-0" />}
+          {drop.open === 0 && <Check className="w-4 h-4 text-success shrink-0" />}
         </div>
       )}
       {themes.length > 0 && (
-        <div className="max-w-sm mx-auto flex gap-1.5 overflow-x-auto scrollbar-none" role="group" aria-label="Themen-Stapel">
+        <div className="shrink-0 max-w-sm w-full mx-auto flex gap-1.5 overflow-x-auto scrollbar-none" role="group" aria-label="Themen-Stapel">
           <ThemeChip active={theme === null} onClick={() => chooseTheme(null)} disabled={switching}>Alle</ThemeChip>
           {themes.filter(t => t.count > 0 || t.key === theme).map(t => (
             <ThemeChip key={t.key} active={theme === t.key} onClick={() => chooseTheme(t.key)} disabled={switching} title={t.hint}>
-              {t.label} <span className="tabular-nums opacity-70">{t.count}</span>
+              {t.key === "sale" && <Tag className="w-3 h-3" />}{t.label} <span className="tabular-nums opacity-70">{t.count}</span>
             </ThemeChip>
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 text-xs text-subtle">
-        <span>{switching ? "Lädt …" : remaining > 0 ? `Noch ${remaining} ${remaining === 1 ? "Spiel" : "Spiele"} zu entscheiden` : "Alles entschieden"}</span>
-        <span className="hidden sm:inline">← nicht meins · ↑ würde ich holen · → am Start · I Details · Z rückgängig</span>
-      </div>
 
       {/* Stapel */}
-      <div className="relative h-[520px] max-w-sm mx-auto select-none">
+      <div ref={stackRef} className="relative flex-1 min-h-0 w-full max-w-sm mx-auto select-none">
         {!top && (
-          <div className="absolute inset-0 rounded-3xl border border-line bg-surface-2 flex flex-col items-center justify-center text-center p-6 gap-3">
+          <div className="absolute inset-0 rounded-3xl border border-line bg-surface-2 flex flex-col items-center justify-center text-center p-6 gap-3 overflow-y-auto">
             <span className="text-4xl" aria-hidden>🎉</span>
             <p className="font-display text-lg font-bold text-fg">{theme ? "Thema durch!" : "Alles durch!"}</p>
             <p className="text-xs text-muted">
@@ -417,6 +480,7 @@ export default function SwipeDeck({
                 Zur Liste →
               </button>
             )}
+            {hasSales && <div className="w-full pt-3 text-left">{sales}</div>}
           </div>
         )}
         {cards.slice(0, 3).reverse().map((c, i, arr) => {
@@ -425,7 +489,7 @@ export default function SwipeDeck({
           return (
             <div
               key={keyOf(c)}
-              className="absolute inset-0 rounded-3xl overflow-hidden border border-line-strong bg-[#141418] shadow-2xl"
+              className={`absolute inset-0 rounded-3xl overflow-hidden border bg-[#141418] shadow-2xl ${wishDeal(c) ? "border-rose-400/70 ring-1 ring-rose-400/40" : "border-line-strong"}`}
               style={{
                 transform: isTop ? transform : `translateY(${depth * 10}px) scale(${1 - depth * 0.04})`,
                 transition: isTop && !dragging ? `transform ${FLY_MS}ms ease-out` : undefined,
@@ -443,7 +507,7 @@ export default function SwipeDeck({
                 <CardBack card={c} onClose={() => setFlipped(false)} onRated={rating => setCards(cur => cur.map((x, k) => (k === 0 && x.kind === "game" ? { ...x, myRating: rating } : x)))} />
               ) : (
                 <CardFront
-                  card={c} hint={isTop ? hint : null}
+                  card={c} hint={isTop ? hint : null} compact={compact}
                   extras={extras[keyOf(c)] ?? null} extrasLoading={!!extrasQuery(c) && !(keyOf(c) in extras)}
                 />
               )}
@@ -453,7 +517,7 @@ export default function SwipeDeck({
       </div>
 
       {/* Knöpfe */}
-      <div className="flex items-center justify-center gap-3">
+      <div className="shrink-0 flex items-center justify-center gap-3" title="Tastatur: ← nicht meins · ↑ würde ich holen · → am Start · I Details · Z rückgängig">
         <RoundButton label="Rückgängig" onClick={undo} disabled={history.length === 0} small>
           <RotateCcw className="w-4 h-4" />
         </RoundButton>
@@ -470,6 +534,34 @@ export default function SwipeDeck({
           <Info className="w-4 h-4" />
         </RoundButton>
       </div>
+
+      {/* Angebote: Fenster von unten */}
+      {salesOpen && hasSales && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 animate-fade-in" onClick={() => setSalesOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Gerade im Angebot"
+            className="w-full max-w-lg rounded-t-3xl border border-line-strong border-b-0 bg-surface p-4 pb-[max(env(safe-area-inset-bottom),1rem)] max-h-[80dvh] overflow-y-auto space-y-3"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted">
+                {saleCounts!.wish > 0
+                  ? `${saleCounts!.wish} ${saleCounts!.wish === 1 ? "deiner Wunschspiele ist" : "deiner Wunschspiele sind"} gerade reduziert.`
+                  : "Spiele aus unserer Liste, die gerade reduziert sind."}
+              </p>
+              <button type="button" onClick={() => setSalesOpen(false)} aria-label="Schließen"
+                className="shrink-0 grid size-9 place-items-center rounded-full text-muted hover:bg-line hover:text-fg">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {sales}
+            {theme !== "sale" && themes.some(t => t.key === "sale" && t.count > 0) && (
+              <button type="button" onClick={() => { setSalesOpen(false); chooseTheme("sale"); }}
+                className="w-full rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-fg hover:border-primary/40">
+                Angebote durchswipen
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Match */}
       {match && (
@@ -535,9 +627,10 @@ const STAMP: Record<SwipeStatus, { text: string; cls: string }> = {
 /** Farbe der Steam-Bewertung: positiv grün, ausgeglichen gelb, negativ rot */
 const reviewTone = (score: number) => (score >= 7 ? "text-success" : score >= 5 ? "text-amber-300" : "text-rose-300");
 
-function CardFront({ card, hint, extras, extrasLoading }: {
-  card: DeckCard; hint: SwipeStatus | null; extras: CardExtras | null; extrasLoading: boolean;
+function CardFront({ card, hint, extras, extrasLoading, compact }: {
+  card: DeckCard; hint: SwipeStatus | null; extras: CardExtras | null; extrasLoading: boolean; compact: boolean;
 }) {
+  const deal = wishDeal(card);
   const f = card.fields;
   const players = formatPlayers(f.minPlayers, f.maxPlayers);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
@@ -553,7 +646,7 @@ function CardFront({ card, hint, extras, extrasLoading }: {
   const subs = subscriptionBadges(card.subscriptions);
   const reviews = extras?.reviews ?? null;
   const deck = extras?.deck ?? null;
-  const screenshots = extras?.screenshots ?? [];
+  const screenshots = compact ? [] : extras?.screenshots ?? [];
 
   // Steckbrief: nur, was bekannt ist
   const facts: { icon: React.ReactNode; text: string }[] = [];
@@ -566,7 +659,8 @@ function CardFront({ card, hint, extras, extrasLoading }: {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="relative shrink-0">
+      {/* Cover höchstens gut ein Drittel der Karte — auf niedrigen Bildschirmen bleibt Platz für die Infos */}
+      <div className="relative shrink-0 max-h-[38%] overflow-hidden">
         <GameCover game={card.name} coverUrl={card.coverUrl} className="w-full aspect-[16/9]" rounded="rounded-none" fallbackVariant="plain" />
         <span className="absolute top-3 left-3 flex flex-col items-start gap-1">
           {card.drop && (
@@ -574,12 +668,19 @@ function CardFront({ card, hint, extras, extrasLoading }: {
               <Flame className="w-3 h-3" /> Drop der Woche
             </span>
           )}
-          <span className="rounded-full bg-black/70 border border-line-strong px-2.5 py-1 text-xs font-semibold text-fg">
-            {reasonLabel(card)}
-          </span>
+          {!deal && (
+            <span className="rounded-full bg-black/70 border border-line-strong px-2.5 py-1 text-xs font-semibold text-fg">
+              {reasonLabel(card)}
+            </span>
+          )}
         </span>
         {card.discountPercent > 0 && (
           <span className="absolute top-3 right-3 rounded-md bg-rose-600 px-1.5 py-0.5 text-xs font-extrabold text-fg">−{card.discountPercent} %</span>
+        )}
+        {deal && (
+          <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-rose-600/90 px-3 py-1.5 text-xs font-bold text-fg">
+            <Heart className="w-3.5 h-3.5 shrink-0" /> {deal}
+          </span>
         )}
         {hint && (
           <span className={`absolute top-1/2 -translate-y-1/2 border-4 rounded-control px-3 py-1 font-display text-2xl font-extrabold tracking-wider bg-black/40 ${STAMP[hint].cls}`}>
@@ -655,7 +756,7 @@ function CardFront({ card, hint, extras, extrasLoading }: {
         )}
         {/* Beschreibung füllt den freien Platz und blendet am Ende aus, wenn sie nicht ganz passt */}
         {f.description && (
-          <p className="flex-1 min-h-[1.25rem] overflow-hidden text-xs leading-relaxed text-muted"
+          <p className="flex-1 min-h-0 overflow-hidden text-xs leading-relaxed text-muted"
             style={{ maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" }}>
             {f.description}
           </p>
@@ -670,7 +771,7 @@ function CardFront({ card, hint, extras, extrasLoading }: {
                 className="pointer-events-none w-full aspect-video rounded-md object-cover bg-line" />
             ))}
           </div>
-        ) : extrasLoading && (
+        ) : extrasLoading && !compact && (
           <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`} aria-hidden>
             {[0, 1, 2].map(i => <span key={i} className="w-full aspect-video rounded-md bg-line animate-pulse" />)}
           </div>
@@ -679,7 +780,9 @@ function CardFront({ card, hint, extras, extrasLoading }: {
         {link && (card.kind === "game" || card.source === "free") && (
           <a href={link.href} target="_blank" rel="noreferrer"
             onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
-            className="shrink-0 self-start inline-flex items-center gap-1 rounded-lg bg-line hover:bg-line px-2.5 py-1 text-xs font-semibold text-primary-fg max-lg:min-h-10">
+            className={`shrink-0 self-start inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold max-lg:min-h-10 ${
+              deal ? "bg-rose-600 hover:bg-rose-500 text-fg" : "bg-line hover:bg-line text-primary-fg"
+            }`}>
             {link.label} <ExternalLink className="w-3 h-3" />
           </a>
         )}

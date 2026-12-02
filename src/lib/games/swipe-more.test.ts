@@ -73,5 +73,8 @@ describe("GameSwipe: mehr Karten", () => {
     assert.equal(matchesTheme("survival", f({ serverCapable: true })), true);
     assert.equal(matchesTheme("big", f({ maxPlayers: 16 })), true);
     assert.equal(matchesTheme("big", f({ maxPlayers: null })), false);
+    assert.equal(matchesTheme("sale", f({ discountPercent: 40 })), true);
+    assert.equal(matchesTheme("sale", f({ freePromo: true })), true);
+    assert.equal(matchesTheme("sale", f({ discountPercent: 0, priceCents: 999 })), false);
   });
 });

@@ -191,11 +191,11 @@ function themeFieldsOf(c: PlannedCard, gameById: Map<string, DeckContext["games"
     if (!g) return null;
     return {
       modes: g.modes, genres: g.genres, isFree: g.isFree, priceCents: g.priceCents, maxPlayers: g.maxPlayers,
-      serverCapable: g.serverCapable, freePromo: c.reason === "free",
+      serverCapable: g.serverCapable, freePromo: c.reason === "free", discountPercent: g.discountPercent,
     };
   }
   const i = c.item;
-  return { modes: i.modes, genres: i.genres, isFree: i.isFree, priceCents: i.priceCents, maxPlayers: i.maxPlayers, freePromo: i.source === "free" };
+  return { modes: i.modes, genres: i.genres, isFree: i.isFree, priceCents: i.priceCents, maxPlayers: i.maxPlayers, freePromo: i.source === "free", discountPercent: i.discountPercent };
 }
 
 /** Offene Karten je Thema (rein über den fertigen Plan) */

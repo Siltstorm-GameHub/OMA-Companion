@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import GameCard from "@/components/games/GameCard";
 import SwipeDeck from "@/components/games/SwipeDeck";
+import SwipeStage from "@/components/games/SwipeStage";
 import OmaWordmark from "@/components/OmaWordmark";
 import type { SwipeDeckData } from "@/lib/games/deck";
 import AddGameModal from "@/components/games/AddGameModal";
@@ -29,7 +30,7 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 export default function GameListClient({
-  games, initialQuery, initialSort = "popular", openAdd, pendingCount, isModerator, tabs, sales, swipe, initialView = "list",
+  games, initialQuery, initialSort = "popular", openAdd, pendingCount, isModerator, tabs, sales, saleCounts, swipe, initialView = "list",
 }: {
   games: GameListItem[];
   initialQuery: string;
@@ -39,8 +40,10 @@ export default function GameListClient({
   isModerator: boolean;
   /** Reiter des Games-Bereichs (serverseitig gerendert, siehe GamesSectionTabs) */
   tabs?: ReactNode;
-  /** "Gerade im Angebot" (serverseitig gerendert, siehe GameSalesStrip) — in beiden Ansichten */
+  /** "Gerade im Angebot" (serverseitig gerendert, siehe GameSalesStrip) — Liste: als Leiste, GameSwipe: im Angebots-Fenster */
   sales?: ReactNode;
+  /** Angebote gesamt / davon eigene Wunschspiele (Angebots-Knopf in GameSwipe) */
+  saleCounts?: { total: number; wish: number } | null;
   /** Erster Swipe-Stapel (nur für angemeldete Mitglieder) */
   swipe?: SwipeDeckData | null;
   /** Startansicht: Swipen (Standard für Mitglieder) oder Liste (Suche, Sortierung, ?ansicht=liste) */
@@ -63,6 +66,18 @@ export default function GameListClient({
     if (visible.length === 0) return;
     router.push(`/spiele/${visible[Math.floor(Math.random() * visible.length)].slug}`);
   };
+
+  // GameSwipe im Vollbild: nur die Bereichs-Reiter und der Stapel, die Seite scrollt nicht (SwipeStage)
+  if (view === "swipe" && swipe) {
+    return (
+      <div className="px-5 pt-0 sm:px-6 sm:pt-4 max-w-5xl mx-auto w-full min-w-0 space-y-3 animate-fade-in">
+        {tabs}
+        <SwipeStage>
+          <SwipeDeck initial={swipe} onShowList={() => setView("list")} sales={sales} saleCounts={saleCounts ?? null} />
+        </SwipeStage>
+      </div>
+    );
+  }
 
   return (
     <div className="px-5 pt-0 sm:p-6 max-w-5xl mx-auto w-full min-w-0 space-y-5 animate-fade-in pb-28 sm:pb-6">
@@ -100,15 +115,9 @@ export default function GameListClient({
         </div>
       )}
 
-      {/* "Gerade im Angebot" in beiden Ansichten (schmale Leiste) */}
+      {/* "Gerade im Angebot" (schmale Leiste) */}
       {sales}
 
-      {view === "swipe" && swipe ? (
-        <div className="space-y-3">
-          <p className="text-xs text-subtle">Am Start, würde ich holen oder nicht meins — deine Wahl hilft, Mitspieler und Gruppen-Games zu finden.</p>
-          <SwipeDeck initial={swipe} onShowList={() => setView("list")} />
-        </div>
-      ) : (
       <>
       {/* Suche + Sortierung */}
       <div className="flex gap-2">
@@ -263,15 +272,12 @@ export default function GameListClient({
         </>
       )}
       </>
-      )}
 
-      {/* Mobil: schwebender Button über der Navigation — nur in der Liste (im Stapel stört er die Wisch-Knöpfe) */}
-      {view === "list" && (
-        <button type="button" onClick={() => setAddOpen(true)} aria-label="Spiel hinzufügen"
-          className="sm:hidden fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-full bg-primary text-primary-ink shadow-pop transition-transform hover:bg-primary-hover active:scale-95">
-          <Plus className="size-6" />
-        </button>
-      )}
+      {/* Mobil: schwebender Button über der Navigation (nur in der Liste — GameSwipe hat ein eigenes Layout) */}
+      <button type="button" onClick={() => setAddOpen(true)} aria-label="Spiel hinzufügen"
+        className="sm:hidden fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-full bg-primary text-primary-ink shadow-pop transition-transform hover:bg-primary-hover active:scale-95">
+        <Plus className="size-6" />
+      </button>
 
       <AddGameModal open={addOpen} onClose={() => setAddOpen(false)} initialQuery={filters.q.trim()} />
     </div>

@@ -4,6 +4,7 @@
  */
 
 export const SWIPE_THEMES = {
+  sale:     { label: "Angebote",            hint: "Gerade reduziert oder gratis — Wunschspiele zuerst" },
   coop:     { label: "Koop-Abend",          hint: "Gemeinsam statt gegeneinander" },
   pvp:      { label: "Gegeneinander",       hint: "PvP und Wettkampf" },
   free:     { label: "Kostenlos",           hint: "Free-to-Play und Gratis-Aktionen" },
@@ -27,6 +28,8 @@ export interface ThemeFields {
   maxPlayers: number | null;
   /** Nur Listen-Spiele (server-candidates.ts) */
   serverCapable?: boolean | null;
+  /** Steam-Rabatt in Prozent (0 = kein Angebot) */
+  discountPercent?: number;
   /** Laufende Gratis-Aktion (Entdecken-Karte "free" bzw. Listen-Spiel mit Hinweis "free") */
   freePromo?: boolean;
 }
@@ -35,6 +38,7 @@ const CHEAP_MAX_CENTS = 1000;
 
 export function matchesTheme(theme: SwipeTheme, f: ThemeFields): boolean {
   switch (theme) {
+    case "sale": return (f.discountPercent ?? 0) > 0 || !!f.freePromo;
     case "coop": return f.modes.includes("coop");
     case "pvp": return f.modes.includes("pvp");
     case "free": return f.isFree === true || !!f.freePromo;

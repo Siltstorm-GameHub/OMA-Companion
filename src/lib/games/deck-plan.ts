@@ -8,6 +8,8 @@
  *  2. Eigene Karten: Event in den nächsten 30 Tagen → Hinweise (gratis, neu im Abo, im Angebot) →
  *     beliebt → neu in der Liste → erneut fragen. Dazwischen jede STEAM_EVERY-te Karte eine
  *     Entdecken-Karte (Spiel, das noch nicht in der Liste steht).
+ *  Ausnahme: Wunschspiele ("Würde ich holen") mit Hinweis (gratis, neu im Abo, im Angebot) stehen ganz
+ *  vorn, noch vor dem Drop — die Gelegenheit ist zeitlich begrenzt.
  *  Mehrspieler-Spiele werden bevorzugt (multiplayerRank): innerhalb jeder Gruppe zuerst, reine
  *  Solo-Entdecken-Karten erst nach allen anderen Entdecken-Karten.
  *
@@ -330,8 +332,14 @@ export function planDeck(input: PlanInput): PlannedCard[] {
     });
   }
 
-  return [...out, ...interleaveDeck(own, discover)];
+  // Wunschspiel-Hinweise ganz nach vorn (Reihenfolge untereinander bleibt)
+  const all = [...out, ...interleaveDeck(own, discover)];
+  const wishHint = (c: PlannedCard) =>
+    c.kind === "game" && HINT_REASONS.has(c.reason) && effectiveStatus(mine.get(c.gameId)) === "wish";
+  return [...all.filter(wishHint), ...all.filter(c => !wishHint(c))];
 }
+
+const HINT_REASONS = new Set<GameReason>(["free", "subscription", "sale"]);
 
 const ORDER: Record<GameReason, number> = { event: 0, free: 1, subscription: 2, sale: 3, popular: 4, new: 5, recheck: 6 };
 
