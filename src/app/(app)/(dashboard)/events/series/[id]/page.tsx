@@ -1,4 +1,5 @@
 import React from "react";
+import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { isOmaOriginalSeries } from "@/lib/oma-original";
 import { OmaTitlePrefix } from "@/components/OmaOriginalMark";
@@ -487,10 +488,12 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   if (statCfg.defaultWinnerTargetField) {
     punkteItems.push({ emoji: "🏆", label: "Event-Sieger", pts: "+1", who: `→ ${statCfg.defaultWinnerTargetField}` });
   }
+  // Abstimmen gibt es einmal pro Termin, egal bei wie vielen Umfragen (siehe lib/poll-vote-reward.ts)
+  const votePts = eventVoteReward(pollConfigs).participationSeriesPoints;
+  if (votePts > 0) {
+    punkteItems.push({ emoji: "🗳️", label: "Abstimmen", pts: `+${votePts}`, who: "Einmal pro Termin, egal bei wie vielen Umfragen" });
+  }
   for (const p of pollConfigs) {
-    if (p.participationSeriesPoints > 0) {
-      punkteItems.push({ emoji: "🗳️", label: `${p.label} — Teilnahme`, pts: `+${p.participationSeriesPoints}`, who: "Bei Abstimmung" });
-    }
     if (p.winnerRankPoints > 0) {
       punkteItems.push({ emoji: "👑", label: `${p.label} — Sieg`, pts: `+${p.winnerRankPoints}`, who: "Gewinner der Umfrage" });
     }

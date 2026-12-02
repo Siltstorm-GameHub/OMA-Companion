@@ -313,7 +313,7 @@ export default function LivePollsPanel({ eventId, isAdmin, isMod, readOnly = fal
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-subtle">
                   {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0) && (
                     <span>
-                      Teilnahme:{" "}
+                      Fürs Abstimmen (einmal pro Event, nicht je Umfrage):{" "}
                       {poll.participationCoins > 0 && <span className="text-amber-400 font-medium">{poll.participationCoins} Münzen</span>}
                       {poll.participationCoins > 0 && poll.participationSeriesPoints > 0 && " + "}
                       {poll.participationSeriesPoints > 0 && <span className="text-primary font-medium">{poll.participationSeriesPoints} Tabellenpunkte</span>}

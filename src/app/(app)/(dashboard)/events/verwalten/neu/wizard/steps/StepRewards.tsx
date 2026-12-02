@@ -8,6 +8,7 @@ import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
 import StatFieldEditor from "@/components/StatFieldEditor";
+import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 
 // ── Step 3: Belohnungen (shared, with stat config for series tournament) ──────
 export default function StepRewards({ w }: { w: EventWizard }) {
@@ -211,6 +212,10 @@ export default function StepRewards({ w }: { w: EventWizard }) {
         </div>
         {polls.length === 0 && <p className="text-xs text-subtle">Keine Umfragen konfiguriert.</p>}
         <div className="space-y-3">
+          <PollVoteRewardFields polls={polls} inputCls={inputCls} inputStyle={inputStyle} coinLimit={lim?.pollParticipationCoins}
+            showSeriesPoints={isSeriesMode || belongsToSeries}
+            onChange={patch => polls.forEach((_, i) => updatePoll(i, patch))}
+            limitHint={(value, max) => <LimitHint value={value} max={max} />} />
           {polls.map((poll, i) => (
             <div key={i} className="rounded-control p-4 border border-violet-500/20 bg-violet-500/5 space-y-3">
               <div className="flex items-center justify-between">
@@ -269,25 +274,9 @@ export default function StepRewards({ w }: { w: EventWizard }) {
                   onChange={e => updatePoll(i, { startOffsetHours: 0, endOffsetHours: Math.max(1, Number(e.target.value)) })}
                   className={inputCls} style={inputStyle} />
                 <p className="text-xs text-subtle mt-1">
-                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Die Teilnahme-Belohnung gibt es
-                  einmal pro Event: den höchsten Betrag aller Umfragen, bei denen man abstimmt. Bei Gleichstand bekommen alle
+                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Bei Gleichstand bekommen alle
                   Gleichplatzierten die volle Sieger-Belohnung.
                 </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className={labelCls}>Belohnung Abstimmung — Münzen</label>
-                  <NumberInput min="0" value={poll.participationCoins}
-                    onChange={e => updatePoll(i, { participationCoins: Number(e.target.value) })}
-                    className={inputCls} style={inputStyle} />
-                  <LimitHint value={poll.participationCoins} max={lim?.pollParticipationCoins} />
-                </div>
-                <div>
-                  <label className={labelCls}>Belohnung Abstimmung — Tabellenpunkte</label>
-                  <NumberInput min="0" value={poll.participationSeriesPoints}
-                    onChange={e => updatePoll(i, { participationSeriesPoints: Number(e.target.value) })}
-                    className={inputCls} style={inputStyle} />
-                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>

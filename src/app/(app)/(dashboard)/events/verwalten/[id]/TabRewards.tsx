@@ -6,6 +6,7 @@ import RankPointsIcon from "@/components/RankPointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { PollConfig, inputCls, numCls, labelCls } from "./edit-shared";
 import { LimitHint } from "../neu/wizard/shared";
+import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import type { EventEdit } from "./useEventEdit";
 
 /** Reiter "Belohnungen": Teilnahme, Platzierungen, Zuschauer, Umfragen. */
@@ -111,6 +112,10 @@ export default function TabRewards({ ctx }: { ctx: EventEdit }) {
               )}
             </div>
             {polls.length === 0 && <p className="text-xs text-subtle">Keine Umfragen konfiguriert.</p>}
+            <PollVoteRewardFields polls={polls} inputCls={inputCls} coinLimit={lim?.pollParticipationCoins}
+              showSeriesPoints={!!event.series}
+              onChange={patch => polls.forEach((_, i) => updatePoll(i, patch))}
+              limitHint={(value, max) => <LimitHint value={value} max={max} />} />
             {polls.map((poll, i) => (
               <div key={i} className="rounded-control border border-violet-500/20 bg-violet-500/5 p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -182,23 +187,9 @@ export default function TabRewards({ ctx }: { ctx: EventEdit }) {
                   <NumberInput min={1} value={Math.max(1, poll.endOffsetHours - poll.startOffsetHours)}
                     onChange={e => updatePoll(i, { startOffsetHours: 0, endOffsetHours: Math.max(1, Number(e.target.value)) })} className={inputCls} />
                   <p className="text-xs text-subtle mt-1">
-                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Die Teilnahme-Belohnung gibt es
-                  einmal pro Event: den höchsten Betrag aller Umfragen, bei denen man abstimmt. Bei Gleichstand bekommen alle
+                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Bei Gleichstand bekommen alle
                   Gleichplatzierten die volle Sieger-Belohnung.
                 </p>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className={labelCls}>Belohnung Abstimmung — Münzen</label>
-                    <NumberInput min={0} value={poll.participationCoins}
-                      onChange={e => updatePoll(i, { participationCoins: Number(e.target.value) })} className={inputCls} />
-                    <LimitHint value={poll.participationCoins} max={lim?.pollParticipationCoins} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Belohnung Abstimmung — Tabellenpunkte</label>
-                    <NumberInput min={0} value={poll.participationSeriesPoints}
-                      onChange={e => updatePoll(i, { participationSeriesPoints: Number(e.target.value) })} className={inputCls} />
-                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>

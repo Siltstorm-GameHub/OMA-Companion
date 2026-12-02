@@ -6,6 +6,8 @@ import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, PollConfig, DEFAULT_POLL_ITEM, Section } from "./series-shared";
 import { LimitHint } from "../../neu/wizard/shared";
 import type { SeriesDetail } from "./useSeriesDetail";
+import PollVoteRewardFields from "@/components/PollVoteRewardFields";
+import { eventVoteReward, withVoteReward } from "@/lib/poll-vote-reward";
 
 /** Reiter "Umfragen" der Reihe. */
 export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
@@ -17,6 +19,9 @@ export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
           {/* Poll-Konfiguration */}
           <Section title="Umfragen">
             <div className="space-y-2">
+              <PollVoteRewardFields polls={polls} inputCls={inputCls} coinLimit={rewardLimits?.pollParticipationCoins}
+                onChange={patch => setPolls(prev => withVoteReward(prev, patch))}
+                limitHint={(value, max) => <LimitHint value={value} max={max} />} />
               {polls.map((p, i) => (
                 <div key={i} className="rounded-control border border-line bg-surface-2 overflow-hidden">
                   {/* Header */}
@@ -101,25 +106,9 @@ export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
                           onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, startOffsetHours: 0, endOffsetHours: Math.max(1, Number(e.target.value)) } : x))}
                           className={inputCls} />
                         <p className="text-xs text-subtle mt-1">
-                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Die Teilnahme-Belohnung gibt es
-                  einmal pro Event: den höchsten Betrag aller Umfragen, bei denen man abstimmt. Bei Gleichstand bekommen alle
-                  Gleichplatzierten die volle Sieger-Belohnung.
-                </p>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs text-subtle mb-1 flex items-center gap-1"><Coins className="w-3 h-3 text-amber-400" /> Teilnahme-Münzen</label>
-                          <NumberInput min={0} value={p.participationCoins}
-                            onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, participationCoins: Number(e.target.value) } : x))}
-                            className={inputCls} />
-                          <LimitHint value={p.participationCoins} max={rewardLimits?.pollParticipationCoins} />
-                        </div>
-                        <div>
-                          <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={12} /> Teilnahme-Tabellenpunkte</label>
-                          <NumberInput min={0} value={p.participationSeriesPoints}
-                            onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, participationSeriesPoints: Number(e.target.value) } : x))}
-                            className={inputCls} />
-                        </div>
+                          Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Bei Gleichstand bekommen alle
+                          Gleichplatzierten die volle Sieger-Belohnung.
+                        </p>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -142,7 +131,7 @@ export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
               ))}
               {polls.length < 5 && (
                 <button type="button"
-                  onClick={() => { setPolls(prev => [...prev, { ...DEFAULT_POLL_ITEM }]); setExpandedPoll(polls.length); }}
+                  onClick={() => { setPolls(prev => [...prev, { ...DEFAULT_POLL_ITEM, ...(prev.length > 0 ? eventVoteReward(prev) : {}) }]); setExpandedPoll(polls.length); }}
                   className="flex items-center gap-1 text-xs text-primary hover:text-primary-fg transition-colors">
                   <Plus className="w-3 h-3" /> Umfrage hinzufügen
                 </button>

@@ -1,5 +1,6 @@
 "use client";
 import { normalizeCategory } from "@/lib/event-category";
+import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -289,8 +290,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
       customAnswers: [],
       startOffsetHours: 0,
       endOffsetHours: 24,
-      participationCoins: 0,
-      participationSeriesPoints: 0,
+      // Belohnung fürs Abstimmen gilt event-weit (einmal pro Event) — neue Umfragen übernehmen sie
+      ...(p.length > 0 ? eventVoteReward(p) : { participationCoins: 0, participationSeriesPoints: 0 }),
       winnerCoins: 50,
       winnerRankPoints: 0,
     }]);

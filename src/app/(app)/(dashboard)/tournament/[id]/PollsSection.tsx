@@ -9,6 +9,7 @@ import { usePollCountdown } from "@/components/PollCountdown";
 import RankedAvatar from "@/components/RankedAvatar";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
+import { eventVoteReward, VOTE_REWARD_ONCE_HINT } from "@/lib/poll-vote-reward";
 
 type PollAnswer = {
   id: string;
@@ -193,23 +194,15 @@ function PollCard({
 
           {isUpcoming && <CountdownBadge startAt={poll.startAt} />}
 
-          {/* Belohnungen als Chips */}
-          {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0 || poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
+          {/* Sieger-Belohnung je Umfrage. Die Belohnung fürs Abstimmen steht einmal oben in der Sektion
+              (gilt event-weit, nicht je Umfrage). */}
+          {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
             <div className="flex flex-wrap gap-1.5 text-xs">
-              {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0) && (
-                <span className="flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-muted">
-                  Fürs Abstimmen
-                  {poll.participationCoins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin">+{poll.participationCoins} <CoinIcon size={12} /></span>}
-                  {poll.participationSeriesPoints > 0 && <span className="font-bold text-primary-fg">+{poll.participationSeriesPoints} Tabellenpunkte</span>}
-                </span>
-              )}
-              {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
-                <span className="flex items-center gap-1.5 rounded-full bg-coin-soft px-2.5 py-1 text-coin">
-                  <Trophy className="size-3" /> Gewinner
-                  {poll.winnerCoins > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerCoins} <CoinIcon size={12} /></span>}
-                  {poll.winnerRankPoints > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerRankPoints} <RankPointsIcon size={12} /></span>}
-                </span>
-              )}
+              <span className="flex items-center gap-1.5 rounded-full bg-coin-soft px-2.5 py-1 text-coin">
+                <Trophy className="size-3" /> Gewinner
+                {poll.winnerCoins > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerCoins} <CoinIcon size={12} /></span>}
+                {poll.winnerRankPoints > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerRankPoints} <RankPointsIcon size={12} /></span>}
+              </span>
             </div>
           )}
 
@@ -328,6 +321,8 @@ export default function PollsSection({ eventId, userId, initialPolls, myRole = n
   const pastPolls     = polls.filter(p => now > new Date(p.endAt).getTime());
 
   if (polls.length === 0) return null;
+  const voteReward = eventVoteReward(polls);
+  const hasVoted = polls.some(p => !!p.myVote);
   const card = (p: Poll) => (
     <PollCard key={p.id} poll={p} userId={userId} eventId={eventId} onVoted={handleVoted} myRole={myRole}
       eligible={eligibleCounts[p.voterEligibility] ?? null} />
@@ -344,6 +339,15 @@ export default function PollsSection({ eventId, userId, initialPolls, myRole = n
           </span>
         )}
       </div>
+
+      {(voteReward.participationCoins > 0 || voteReward.participationSeriesPoints > 0) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-surface-2 px-3 py-2 text-xs text-muted">
+          <span className="font-semibold text-fg">Fürs Abstimmen</span>
+          {voteReward.participationCoins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin">+{voteReward.participationCoins} <CoinIcon size={12} /></span>}
+          {voteReward.participationSeriesPoints > 0 && <span className="font-bold text-primary-fg">+{voteReward.participationSeriesPoints} Tabellenpunkte</span>}
+          <span>· {hasVoted ? "Hast du dir schon gesichert. Weitere Umfragen bringen keine zusätzliche Belohnung." : VOTE_REWARD_ONCE_HINT}</span>
+        </div>
+      )}
 
       {activePolls.length > 0 && (
         <div className="space-y-2">
