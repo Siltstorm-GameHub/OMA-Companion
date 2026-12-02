@@ -57,3 +57,12 @@ describe("GameSwipe-Karten: Zusatzinfos", () => {
     assert.equal(formatTimeToBeat(null), null);
   });
 });
+
+describe("Steam-Bewertung aus dem Vorrat", () => {
+  test("gespeicherte Werte ergeben dieselbe Anzeige, Nullzeile = keine Bewertung", async () => {
+    const { toReviews } = await import("./steam-reviews");
+    assert.deepEqual(toReviews({ score: 4, positivePercent: 38, total: 12345 }),
+      { score: 4, label: "Größtenteils negativ", positivePercent: 38, total: 12345 });
+    assert.equal(toReviews({ score: 0, positivePercent: 0, total: 0 }), null);
+  });
+});

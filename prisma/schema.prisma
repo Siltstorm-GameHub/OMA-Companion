@@ -2689,6 +2689,16 @@ model GameMatch {
 /// GameSwipe-Entdecken-Pool (lib/games/discover-pool.ts): Mehrspieler-Spiele aus der Steam-Suche (Topseller
 /// je Tag), die noch nicht in der Spieleliste stehen. Wächst über Wochen, statt täglich ersetzt zu werden.
 /// status: "pending" (nur Name/ID, Details folgen) | "ready" (wird geswipt) | "rejected" (kein Spiel/Demo).
+// Steam-Bewertung je App (GameSwipe-Karten): Vorrat für den Fall, dass Steam die Live-Abfrage gerade ablehnt.
+// Wird bei jeder erfolgreichen Abfrage und von den Crons (Pool, Spieleliste) aufgefüllt — steam-reviews.ts.
+model SteamReviewCache {
+  steamAppId      Int      @id
+  score           Int
+  positivePercent Int
+  total           Int
+  fetchedAt       DateTime @updatedAt
+}
+
 model DiscoverPoolGame {
   steamAppId        Int       @id
   name              String

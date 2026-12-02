@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
 import { poolModes, steamSearchAppIds } from "./discover-parse";
 import { fetchSteamGameDraft } from "./steam";
+import { fillSteamReviews } from "./steam-reviews";
 import { refinePoolModes } from "./mode-refine";
 
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
@@ -194,13 +195,18 @@ export async function refreshDiscoverPool() {
   const crawl = await crawlPool().catch(err => ({ error: String(err) }));
   const details = await fillPoolDetails().catch(err => ({ error: String(err) }));
   const removed = await dropListedFromPool().catch(err => ({ error: String(err) }));
-  // Unklare Mehrspieler-Angaben ("Mehrspieler" ohne Koop/PvP) bei IGDB nachschlagen
+  // Unklare Mehrspieler-Angaben (kein Koop/PvP) oder fehlende Höchstzahl bei IGDB nachschlagen
   const modes = await refinePoolModes().catch(err => ({ error: String(err) }));
+  // Steam-Bewertungen der beliebtesten Karten vorab speichern (Steam lehnt Live-Abfragen manchmal ab)
+  const reviews = await prisma.discoverPoolGame
+    .findMany({ where: { status: "ready" }, orderBy: { rank: "asc" }, take: 200, select: { steamAppId: true } })
+    .then(rows => fillSteamReviews(rows.map(r => r.steamAppId), 15))
+    .catch(err => ({ error: String(err) }));
   const [readyTotal, pendingTotal] = await Promise.all([
     prisma.discoverPoolGame.count({ where: { status: "ready" } }),
     prisma.discoverPoolGame.count({ where: { status: "pending" } }),
   ]);
-  return { crawl, details, removed, modes, readyTotal, pendingTotal };
+  return { crawl, details, removed, modes, reviews, readyTotal, pendingTotal };
 }
 
 // ── Lesen ───────────────────────────────────────────────────────────────────────

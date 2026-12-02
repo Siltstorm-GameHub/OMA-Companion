@@ -3,6 +3,8 @@ import { enrichPendingGames, importCommunityGames } from "@/lib/games/service";
 import { syncStores } from "@/lib/games/store-sync";
 import { applyServerAutoDetection } from "@/lib/games/server-candidates-server";
 import { refineListModes } from "@/lib/games/mode-refine";
+import { fillSteamReviews } from "@/lib/games/steam-reviews";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +18,7 @@ function isAuthorized(req: NextRequest): boolean {
 // Ideen übernehmen, einen Schwung Einträge mit Steam/IGDB ergänzen, Steam-Preise/Rabatte und den
 // Game-Pass-Katalog abgleichen (neue Angebote → Hinweis an alle mit dem Spiel auf der Wunschliste) und
 // bekannte Server-Spiele als OMA-Server-tauglich markieren (nur, wo noch nichts eingetragen ist), und
-// Einträge mit unklarem Mehrspieler (nur "Mehrspieler", kein Koop/PvP) einmalig bei IGDB nachschlagen.
+// Einträge mit unklarem Mehrspieler bzw. ohne Höchstzahl einmalig bei IGDB nachschlagen und Steam-Bewertungen vorhalten.
 // Wird täglich um 05:20 UTC von Vercel Cron aufgerufen.
 export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
@@ -26,7 +28,12 @@ export async function GET(req: NextRequest) {
   const enriched = await enrichPendingGames(10);
   const stores = await syncStores();
   const servers = await applyServerAutoDetection().catch(err => ({ error: String(err) }));
-  // Bereinigung: Einträge, bei denen Steam nur "Mehrspieler" ohne Koop/PvP angibt, bei IGDB nachschlagen
+  // Bereinigung: unklarer Mehrspieler (kein Koop/PvP) oder keine Höchstzahl → bei IGDB nachschlagen
   const modes = await refineListModes().catch(err => ({ error: String(err) }));
-  return NextResponse.json({ imported, enriched, stores, servers, modes });
+  // Steam-Bewertungen der Liste vorab speichern (Steam lehnt Live-Abfragen manchmal ab)
+  const reviews = await prisma.game
+    .findMany({ where: { status: "APPROVED", steamAppId: { not: null } }, orderBy: { inCount: "desc" }, take: 300, select: { steamAppId: true } })
+    .then(rows => fillSteamReviews(rows.map(r => r.steamAppId!), 10))
+    .catch(err => ({ error: String(err) }));
+  return NextResponse.json({ imported, enriched, stores, servers, modes, reviews });
 }

@@ -197,7 +197,7 @@ describe("formatPlayers", () => {
     assert.equal(formatPlayers(2, 8), "2–8 Spieler");
     assert.equal(formatPlayers(1, 1), "1 Spieler");
     assert.equal(formatPlayers(2, null), "ab 2 Spielern");
-    assert.equal(formatPlayers(1, null), "ab 1 Spieler");
+    assert.equal(formatPlayers(1, null), null, "ab 1 Spieler sagt nichts");
     assert.equal(formatPlayers(null, 100), "bis 100+ Spieler");
   });
 });
@@ -449,7 +449,7 @@ describe("Mehrspieler ohne Koop/PvP-Angabe (Steam-Kategorie \"Mehrspieler\")", (
     // So kam "Shadowgrounds Survivor" an: Kategorien 2 (Einzelspieler) und 1 (Mehrspieler), sonst nichts
     const d = parseSteamAppData(1, { name: "X", categories: [{ id: 2 }, { id: 1 }] });
     assert.deepEqual(d.modes, ["solo"]);
-    assert.equal(formatPlayers(d.minPlayers, d.maxPlayers), "ab 1 Spieler");
+    assert.equal(formatPlayers(d.minPlayers, d.maxPlayers), null);
     assert.equal(unspecifiedMultiplayer(d), true);
     assert.deepEqual(modeLabels(d), ["Solo", "Mehrspieler"]);
     assert.equal(multiplayerRank(d), 2, "zählt als Mehrspieler, nicht als Solospiel");
@@ -485,5 +485,25 @@ describe("IGDB ergänzt unklare Mehrspieler-Angaben", () => {
       { modes: ["solo", "pvp"], minPlayers: 1, maxPlayers: null });
     assert.equal(mergeIgdbModes(steam, { modes: ["solo"], minPlayers: 1, maxPlayers: 1 }), null, "IGDB weiß auch nichts");
     assert.equal(mergeIgdbModes(steam, null), null);
+  });
+
+  test("Koop bekannt, Höchstzahl fehlt (Heroes III): Spielerzahl von IGDB", async () => {
+    const { mergeIgdbModes } = await import("./draft");
+    const coop = { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: null };
+    assert.deepEqual(mergeIgdbModes(coop, { modes: ["solo", "coop", "pvp"], minPlayers: 1, maxPlayers: 8 }),
+      { modes: ["solo", "coop", "pvp"], minPlayers: 1, maxPlayers: 8 });
+    assert.deepEqual(mergeIgdbModes(coop, { modes: ["coop"], minPlayers: 1, maxPlayers: 4 }),
+      { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: 4 });
+    assert.equal(mergeIgdbModes(coop, { modes: ["coop"], minPlayers: 1, maxPlayers: null }), null, "IGDB kennt auch keine Zahl");
+    assert.equal(mergeIgdbModes({ modes: ["coop"], minPlayers: 1, maxPlayers: 4 }, { modes: ["coop"], minPlayers: 1, maxPlayers: 8 }),
+      null, "vorhandene Höchstzahl bleibt");
+  });
+
+  test("Wer wird bei IGDB nachgeschlagen?", async () => {
+    const { needsIgdbModes } = await import("./options");
+    assert.equal(needsIgdbModes({ modes: ["solo"], minPlayers: 1, maxPlayers: null }), true, "nur Mehrspieler");
+    assert.equal(needsIgdbModes({ modes: ["solo", "coop"], minPlayers: 1, maxPlayers: null }), true, "Koop ohne Höchstzahl");
+    assert.equal(needsIgdbModes({ modes: ["coop"], minPlayers: 1, maxPlayers: 4 }), false);
+    assert.equal(needsIgdbModes({ modes: ["solo"], minPlayers: 1, maxPlayers: 1 }), false, "Solospiel");
   });
 });

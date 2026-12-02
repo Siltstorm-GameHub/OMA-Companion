@@ -88,7 +88,8 @@ export function formatPlayers(min: number | null | undefined, max: number | null
     if (lo === hi) return `${fmtHi(lo)} Spieler`;
     return `${lo}–${fmtHi(hi)} Spieler`;
   }
-  if (lo !== null) return `ab ${lo} Spieler${lo === 1 ? "" : "n"}`;
+  // "ab 1 Spieler" sagt nichts (Steam kennt keine Höchstzahl) → lieber keine Angabe
+  if (lo !== null) return lo === 1 ? null : `ab ${lo} Spielern`;
   return `bis ${fmtHi(hi!)} Spieler`;
 }
 
@@ -101,6 +102,15 @@ export function unspecifiedMultiplayer(f: { modes: readonly string[]; minPlayers
   if (f.modes.includes("coop") || f.modes.includes("pvp")) return false;
   if ((f.maxPlayers ?? 0) >= 2 || (f.minPlayers ?? 0) >= 2) return true;
   return f.minPlayers === 1 && f.maxPlayers === null;
+}
+
+/**
+ * Bei IGDB nachschlagen? Unklarer Mehrspieler (s.o.) oder Koop/PvP ohne bekannte Höchstzahl — Steam liefert
+ * keine Spielerzahlen, IGDB oft schon (mode-refine.ts).
+ */
+export function needsIgdbModes(f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }): boolean {
+  if (unspecifiedMultiplayer(f)) return true;
+  return (f.modes.includes("coop") || f.modes.includes("pvp")) && f.maxPlayers === null;
 }
 
 /** Beschriftung der Spielmodi, bei unklarem Mehrspieler (unspecifiedMultiplayer) ergänzt um "Mehrspieler" */

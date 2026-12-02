@@ -229,8 +229,9 @@ function wishDeal(c: DeckCard): string | null {
   }
 }
 
-/** Unter dieser Kartenhöhe lässt die Vorderseite die Screenshots weg (kleine Handys) */
-const COMPACT_CARD_PX = 500;
+/** Unter dieser Kartenhöhe lässt die Vorderseite die Screenshots weg (nur sehr kleine Handys wie das iPhone SE —
+ *  normale Handys haben mit App-Kopf, Tabs und Navigation nur ~450–500 px für die Karte) */
+const COMPACT_CARD_PX = 420;
 /** Unter dieser Gesamthöhe entfällt das Drop-Banner (die Drop-Karten bleiben markiert) */
 const SHORT_STAGE_PX = 560;
 

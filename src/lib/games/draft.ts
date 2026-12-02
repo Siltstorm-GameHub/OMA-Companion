@@ -225,16 +225,20 @@ export function parseFieldSources(json: unknown): FieldSources {
 type ModeFields = Pick<GameFields, "modes" | "minPlayers" | "maxPlayers">;
 
 /**
- * Steam sagt nur "Mehrspieler" (kein Koop/PvP) — IGDB kennt oft die Art. Übernimmt IGDBs Koop/PvP zu den
- * vorhandenen Modi und, wenn IGDB eine Höchstzahl kennt, dessen Spielerzahlen. null = IGDB weiß auch nichts.
+ * IGDB ergänzt, was Steam nicht weiß: Koop/PvP (wenn Steam nur "Mehrspieler" sagt) und die Spielerzahl (Steam kennt
+ * keine Höchstzahl). IGDBs Spielerzahl wird übernommen, wenn bisher keine Höchstzahl bekannt war oder IGDB den
+ * Mehrspieler-Modus erst liefert. null = IGDB weiß nichts Neues.
  */
 export function mergeIgdbModes(
   current: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }, igdb: ModeFields | null,
 ): ModeFields | null {
-  if (!igdb || !igdb.modes.some(m => m === "coop" || m === "pvp")) return null;
-  const has = new Set([...current.modes, ...igdb.modes]);
+  if (!igdb) return null;
+  const added = igdb.modes.filter(m => (m === "coop" || m === "pvp") && !current.modes.includes(m));
+  const has = new Set([...current.modes, ...added]);
   const modes = (Object.keys(GAME_MODES) as GameFields["modes"]).filter(m => has.has(m));
-  const players = igdb.maxPlayers !== null
+  const takePlayers = igdb.maxPlayers !== null && igdb.maxPlayers > 1 && (current.maxPlayers === null || added.length > 0);
+  if (added.length === 0 && !takePlayers) return null;
+  const players = takePlayers
     ? { minPlayers: igdb.minPlayers ?? current.minPlayers, maxPlayers: igdb.maxPlayers }
     : { minPlayers: current.minPlayers, maxPlayers: current.maxPlayers };
   return { modes, ...players };

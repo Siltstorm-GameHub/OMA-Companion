@@ -9,20 +9,13 @@
 
 import { unstable_cache } from "next/cache";
 import {
-  EMPTY_EXTRAS, parseDeckStatus, parseIgdbScreenshots, parseSteamReviews, parseSteamScreenshots, parseTimeToBeat,
+  EMPTY_EXTRAS, parseDeckStatus, parseIgdbScreenshots, parseSteamScreenshots, parseTimeToBeat,
   type CardExtras, type CardReviews, type CardScreenshot, type CardTimeToBeat, type DeckStatus,
 } from "./card-extras-parse";
 import { fetchIgdbCardRaw, findIgdbIdBySteamId, igdbConfigured } from "./igdb";
+import { fetchSteamJson as steamJson, fetchSteamReviews, storeSteamReviews, storedSteamReviews } from "./steam-reviews";
 
-const UA = { "User-Agent": "OMA-Companion/1.0" };
 const DAY = 86_400;
-const TIMEOUT_MS = 6000;
-
-async function steamJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
-  if (!res.ok) throw new Error(`Steam ${res.status}`);
-  return res.json();
-}
 
 const steamScreenshots = unstable_cache(async (appId: number): Promise<CardScreenshot[]> => {
   const json = await steamJson(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=german&cc=DE`) as
@@ -30,12 +23,23 @@ const steamScreenshots = unstable_cache(async (appId: number): Promise<CardScree
   return parseSteamScreenshots(json?.[String(appId)]?.data?.screenshots);
 }, ["games-card-extras-steam-screenshots"], { revalidate: DAY });
 
+// Erfolgreiche Abfragen landen zusätzlich im Vorrat (steam-reviews.ts) — für Zeiten, in denen Steam ablehnt
 const steamReviews = unstable_cache(async (appId: number): Promise<CardReviews | null> => {
-  const json = await steamJson(
-    `https://store.steampowered.com/appreviews/${appId}?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary`,
-  );
-  return parseSteamReviews(json);
+  const r = await fetchSteamReviews(appId);
+  await storeSteamReviews(appId, r).catch(err => console.error("[games] Steam-Bewertung speichern", err));
+  return r;
 }, ["games-card-extras-steam-reviews"], { revalidate: DAY });
+
+/** Live-Bewertung; lehnt Steam ab, die gespeicherte */
+async function reviewsOf(appId: number): Promise<CardReviews | null> {
+  try {
+    return await steamReviews(appId);
+  } catch (err) {
+    const stored = await storedSteamReviews(appId).catch(() => null);
+    if (!stored) console.error("[games] Karten-Infos (Bewertung)", err);
+    return stored;
+  }
+}
 
 const steamDeck = unstable_cache(async (appId: number): Promise<DeckStatus | null> => {
   const json = await steamJson(`https://store.steampowered.com/saleaction/ajaxgetdeckappcompatibilityreport?nAppID=${appId}`);
@@ -77,7 +81,7 @@ export async function getCardExtras(ids: { steamAppId: number | null; igdbId: nu
 
   const [screens, reviews, deck, igdb] = await Promise.all([
     steamAppId ? safe("Screenshots", steamScreenshots(steamAppId), []) : Promise.resolve([] as CardScreenshot[]),
-    steamAppId ? safe("Bewertung", steamReviews(steamAppId), null) : Promise.resolve(null),
+    steamAppId ? reviewsOf(steamAppId) : Promise.resolve(null),
     steamAppId ? safe("Steam Deck", steamDeck(steamAppId), null) : Promise.resolve(null),
     igdbP,
   ]);

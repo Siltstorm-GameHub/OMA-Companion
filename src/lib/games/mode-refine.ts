@@ -2,8 +2,8 @@
  * Unklare Mehrspieler-Spiele bei IGDB nachschlagen — nur serverseitig.
  *
  * Steam setzt bei vielen Spielen nur die Kategorie "Mehrspieler" ohne Koop/PvP (siehe unspecifiedMultiplayer
- * in options.ts). IGDB kennt die Art des Mehrspielers oft. Abgeglichen werden:
- * - Pool-Karten (discover-pool.ts), deren Steam-Kategorien und Pool-Tags nichts Genaueres sagen
+ * in options.ts) und kennt nie eine Höchstzahl an Spielern. IGDB weiß beides oft (needsIgdbModes). Abgeglichen werden:
+ * - Pool-Karten (discover-pool.ts), deren Steam-Kategorien und Pool-Tags nichts Genaueres sagen bzw. ohne Höchstzahl
  * - Spiele der Spieleliste — außer, ein Mitglied hat die Modi selbst eingetragen (fieldSources "user")
  * Jedes Spiel wird höchstens einmal nachgeschlagen (igdbCheckedAt bzw. modesCheckedAt), IGDB-Aufrufe je Lauf
  * sind gedeckelt (IGDB erlaubt ~4 Anfragen/Sekunde).
@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { mergeIgdbModes, parseFieldSources, type GameFields } from "./draft";
 import { poolModes } from "./discover-parse";
 import { fetchIgdbGameDraft, findIgdbGameBySteamId, igdbConfigured } from "./igdb";
-import { unspecifiedMultiplayer } from "./options";
+import { needsIgdbModes } from "./options";
 
 type ModeFields = Pick<GameFields, "modes" | "minPlayers" | "maxPlayers">;
 
@@ -23,17 +23,20 @@ async function igdbModes(ids: { steamAppId: number | null; igdbId: number | null
   return d ? { modes: d.modes, minPlayers: d.minPlayers, maxPlayers: d.maxPlayers } : null;
 }
 
-/** Pool-Karten mit unklarem Mehrspieler: Modi und Spielerzahl von IGDB ergänzen. */
-export async function refinePoolModes(limit = 15): Promise<{ checked: number; refined: number }> {
+/** Mehrspieler ohne Koop/PvP oder ohne Höchstzahl — grobe Vorauswahl in der DB, genau prüft needsIgdbModes */
+const CANDIDATES = { OR: [{ maxPlayers: null }, { NOT: { modes: { hasSome: ["coop", "pvp"] } } }] };
+
+/** Pool-Karten mit unklarem Mehrspieler oder ohne Höchstzahl: Modi und Spielerzahl von IGDB ergänzen. */
+export async function refinePoolModes(limit = 20): Promise<{ checked: number; refined: number }> {
   if (!igdbConfigured()) return { checked: 0, refined: 0 };
   const rows = await prisma.discoverPoolGame.findMany({
-    where: { status: "ready", igdbCheckedAt: null, NOT: { modes: { hasSome: ["coop", "pvp"] } } },
+    where: { status: "ready", igdbCheckedAt: null, ...CANDIDATES },
     orderBy: { rank: "asc" },
-    take: limit * 4,
+    take: limit * 6,
     select: { steamAppId: true, modes: true, steamTags: true, minPlayers: true, maxPlayers: true },
   });
   const todo = rows
-    .filter(r => unspecifiedMultiplayer({ modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers }))
+    .filter(r => needsIgdbModes({ modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers }))
     .slice(0, limit);
   let refined = 0;
   for (const r of todo) {
@@ -42,7 +45,7 @@ export async function refinePoolModes(limit = 15): Promise<{ checked: number; re
       return undefined;
     });
     if (igdb === undefined) break; // IGDB gestört → nächster Lauf
-    const merged = mergeIgdbModes(r, igdb);
+    const merged = mergeIgdbModes({ ...r, modes: poolModes(r.modes, r.steamTags) }, igdb);
     await prisma.discoverPoolGame.update({
       where: { steamAppId: r.steamAppId },
       data: { igdbCheckedAt: new Date(), ...(merged ?? {}) },
@@ -52,20 +55,20 @@ export async function refinePoolModes(limit = 15): Promise<{ checked: number; re
   return { checked: todo.length, refined };
 }
 
-/** Spieleliste: unklare Mehrspieler-Einträge einmalig bei IGDB nachschlagen (Bereinigung, läuft im täglichen Cron). */
-export async function refineListModes(limit = 15): Promise<{ checked: number; refined: number }> {
+/** Spieleliste: unklare Mehrspieler-Einträge bzw. ohne Höchstzahl einmalig bei IGDB nachschlagen (Bereinigung, täglicher Cron). */
+export async function refineListModes(limit = 20): Promise<{ checked: number; refined: number }> {
   if (!igdbConfigured()) return { checked: 0, refined: 0 };
   const rows = await prisma.game.findMany({
     where: {
       status: "APPROVED", modesCheckedAt: null,
-      OR: [{ steamAppId: { not: null } }, { igdbId: { not: null } }],
-      NOT: { modes: { hasSome: ["coop", "pvp"] } },
+      AND: [{ OR: [{ steamAppId: { not: null } }, { igdbId: { not: null } }] }, CANDIDATES],
     },
     orderBy: { inCount: "desc" },
-    take: limit * 4,
+    take: limit * 6,
     select: { id: true, steamAppId: true, igdbId: true, modes: true, minPlayers: true, maxPlayers: true, fieldSources: true },
   });
-  const todo = rows.filter(r => unspecifiedMultiplayer(r) && parseFieldSources(r.fieldSources).modes !== "user").slice(0, limit);
+  // Modi von Hand eingetragen → Mitglied weiß es besser; Spielerzahl von Hand → wird unten nicht angefasst
+  const todo = rows.filter(r => needsIgdbModes(r) && parseFieldSources(r.fieldSources).modes !== "user").slice(0, limit);
   let refined = 0;
   for (const r of todo) {
     const igdb = await igdbModes(r).catch(err => {
@@ -77,7 +80,7 @@ export async function refineListModes(limit = 15): Promise<{ checked: number; re
     const sources = parseFieldSources(r.fieldSources);
     const playersFromUser = sources.minPlayers === "user" || sources.maxPlayers === "user";
     if (merged) {
-      sources.modes = "igdb";
+      if (merged.modes.length !== r.modes.length) sources.modes = "igdb";
       if (!playersFromUser && merged.maxPlayers !== r.maxPlayers) { sources.minPlayers = "igdb"; sources.maxPlayers = "igdb"; }
     }
     await prisma.game.update({
