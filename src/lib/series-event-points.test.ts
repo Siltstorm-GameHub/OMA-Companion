@@ -74,23 +74,55 @@ describe("computeTurnierpunkte – Punkte je Match", () => {
   test("Teilnahme je Match + Match Win (Einzelevent ohne ⚔️-Stat)", () => {
     const cfg = applyEventStatOverride({ participationPoints: 0, stats: [] } as StatConfig,
       JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 2 }));
-    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 2, b: 2 + 2, c: 1 });
+    // c steht in Runde 2 ohne Werte: Runde ist gespielt, also trotzdem Teilnahme
+    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 2, b: 2 + 2, c: 2 });
     assert.equal(hasEventPoints(cfg), true);
   });
 
   test("Match-Win-Punkte des Events werden mit ⚔️-Stat der Reihe nicht doppelt gezählt", () => {
     const series: StatConfig = { participationPoints: 0, stats: [{ field: "Siege", pointsPer: 3 }], matchWinStatKeys: ["Siege"] };
     const cfg = applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 5 }));
-    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 3, b: 2 + 3, c: 1 });
+    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 3, b: 2 + 3, c: 2 });
   });
 
   test("Standard der Reihe gilt, Event kann ihn ersetzen oder mit 0 abschalten", () => {
     const series: StatConfig = { participationPoints: 0, stats: [], matchParticipationPoints: 1 };
-    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, null)), { a: 2, b: 2, c: 1 });
-    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 2 }))), { a: 4, b: 4, c: 2 });
+    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, null)), { a: 2, b: 2, c: 2 });
+    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 2 }))), { a: 4, b: 4, c: 4 });
     const off = applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 0 }));
     assert.deepEqual(computeTurnierpunkte(matches, off), {});
     assert.equal(hasEventPoints(off), false);
+  });
+
+  test("Team A gegen B und alle zusammen, so wie TournamentManager speichert", () => {
+    const cfg = applyEventStatOverride({ participationPoints: 0, stats: [] } as StatConfig,
+      JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 2 }));
+    const rounds = [
+      // Team A (a, b) schlägt Team B (c, d)
+      { entries: [entry("a", { _team: "A" as unknown as number, "Match Win": 1 }), entry("b", { _team: "A" as unknown as number, "Match Win": 1 }),
+                  entry("c", { _team: "B" as unknown as number, "Match Win": 0 }), entry("d", { _team: "B" as unknown as number, "Match Win": 0 })] },
+      // Alle zusammen verloren
+      { entries: [entry("a", { "Match Win": 0 }), entry("b", { "Match Win": 0 }), entry("c", { "Match Win": 0 }), entry("d", { "Match Win": 0 })] },
+      // Alle zusammen gewonnen
+      { entries: [entry("a", { "Match Win": 1 }), entry("b", { "Match Win": 1 }), entry("c", { "Match Win": 1 }), entry("d", { "Match Win": 1 })] },
+    ];
+    assert.deepEqual(computeTurnierpunkte(rounds, cfg), { a: 3 + 1 + 3, b: 3 + 1 + 3, c: 1 + 1 + 3, d: 1 + 1 + 3 });
+  });
+
+  test("avg_stats: Match Win als Siegquote wie ein ⚔️-Stat, Teilnahme je Runde additiv", () => {
+    const cfg = applyEventStatOverride({ participationPoints: 0, stats: [] } as StatConfig,
+      JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 2 }));
+    // a: 1 von 2 gewonnen (Quote 0,5), b: 1 von 2, c: 0 von 1 (+ Teilnahme in beiden Runden)
+    assert.deepEqual(computeTurnierpunkte(matches, cfg, "avg_stats"), { a: 0.5 * 2 + 2, b: 0.5 * 2 + 2, c: 2 });
+  });
+
+  test("Teilnahme: lauter Nullen oder leer zählt, nie gespielte Runde nicht", () => {
+    const cfg = { participationPoints: 0, stats: [{ field: "Kills", pointsPer: 1 }], matchParticipationPoints: 1 };
+    const rounds = [
+      { entries: [entry("a", { Kills: 0 }), { userId: "b", statsJson: null }, entry("c", { Kills: 3 })] },
+      { entries: [{ userId: "a", statsJson: null }, { userId: "b", statsJson: "{}" }] }, // nur angelegt
+    ];
+    assert.deepEqual(computeTurnierpunkte(rounds, cfg), { a: 1, b: 1, c: 3 + 1 });
   });
 
   test("Nur Teilnahme reicht für Eventpunkte", () => {

@@ -225,16 +225,30 @@ export function computeTurnierpunkte(
   const perMatch = setNum(cfg.matchParticipationPoints) ? cfg.matchParticipationPoints : 0;
   const perMatchWin = setNum(cfg.matchWinPoints) && matchWinStatSet.size === 0 ? cfg.matchWinPoints : 0;
   const isAvg = format === "avg_stats";
+  // avg_stats: Match Win zählt wie ein ⚔️-Stat im Durchschnitt (Siegquote × Punkte), nicht als Summe
+  const statList = isAvg && perMatchWin ? [...cfg.stats, { field: "Match Win", pointsPer: perMatchWin }] : cfg.stats;
   const rawTotals: Record<string, number> = {};
   // Nur avg_stats: Anzahl Runden je User+Feld, in denen das Feld eingetragen wurde
   const counts: Record<string, number> = {};
   const placementTotals: Record<string, number> = {};
+  const hasValues = (json: string | null) => {
+    if (!json) return false;
+    try { const o = JSON.parse(json); return !!o && typeof o === "object" && Object.keys(o).length > 0; } catch { return false; }
+  };
   for (const match of matches) {
+    // Teilnahme je Match: Gespielt ist eine Runde, sobald für irgendeinen Spieler etwas gespeichert ist.
+    // Dann zählt JEDER in der Runde eingetragene Spieler, auch mit leeren Werten oder lauter Nullen.
+    // Noch nicht gespielte (nur angelegte) Runden bringen keine Punkte.
+    if (perMatch && match.entries.some(e => hasValues(e.statsJson))) {
+      for (const uid of new Set(match.entries.map(e => e.userId).filter((u): u is string => !!u))) {
+        placementTotals[uid] = (placementTotals[uid] ?? 0) + perMatch;
+      }
+    }
     for (const entry of match.entries) {
       if (!entry.userId || !entry.statsJson) continue;
       let s: Record<string, number> = {};
       try { s = JSON.parse(entry.statsJson); } catch { continue; }
-      for (const { field, pointsPer } of cfg.stats) {
+      for (const { field, pointsPer } of statList) {
         if (winnerStatSet.has(field)) continue;
         const sourceKey = matchWinStatSet.has(field) ? "Match Win" : field;
         if (isAvg) {
@@ -250,18 +264,16 @@ export function computeTurnierpunkte(
       }
       const placementPts = extractPlacementPoints(s, cfg.placementPoints);
       if (placementPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + placementPts;
-      // Gespielt = in dieser Runde wurde für den Spieler etwas eingetragen. Bei Match-Win-Formaten setzt
-      // das Speichern "Match Win" immer auf 0/1, also auch für die Verlierer.
-      let matchPts = 0;
-      if (perMatch && Object.keys(s).length > 0) matchPts += perMatch;
-      if (perMatchWin) matchPts += (Number(s["Match Win"]) || 0) * perMatchWin;
-      if (matchPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + matchPts;
+      if (perMatchWin && !isAvg) {
+        const winPts = (Number(s["Match Win"]) || 0) * perMatchWin;
+        if (winPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + winPts;
+      }
     }
   }
 
   const totals: Record<string, number> = {};
   if (isAvg) {
-    const statFields = cfg.stats.filter(s => !winnerStatSet.has(s.field));
+    const statFields = statList.filter(s => !winnerStatSet.has(s.field));
     const userIds = new Set(Object.keys(counts).map(k => k.slice(0, k.indexOf("\u0000"))));
     for (const userId of userIds) {
       let sum = 0;

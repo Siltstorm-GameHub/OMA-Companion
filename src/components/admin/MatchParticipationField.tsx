@@ -22,7 +22,7 @@ export default function MatchParticipationField({ value, onChange, className, st
         </div>
       </div>
       <p className="text-xs text-subtle">
-        Jeder Spieler, der in einer Runde mitspielt, bekommt diese Eventpunkte, auch wenn er verliert. Das gilt
+        Jeder in einer gespeicherten Runde eingetragene Spieler bekommt diese Eventpunkte, auch wenn er verliert oder überall 0 steht. Das gilt
         für jedes Event der Reihe; im einzelnen Event kannst du den Wert im Reiter „Spielplan“ ändern oder auf 0
         setzen. Zählt nur für die Eventpunkte, nicht für die Reihentabelle. 0 = aus.
       </p>

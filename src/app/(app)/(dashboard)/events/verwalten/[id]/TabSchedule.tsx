@@ -212,7 +212,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                   </div>
                 ))}
                 <p className="text-xs text-subtle">
-                  Jeder Spieler mit einem Eintrag in der Runde bekommt die Teilnahme-Punkte, auch wenn er verloren hat.
+                  Jeder in der Runde eingetragene Spieler bekommt die Teilnahme-Punkte, sobald die Runde gespeichert ist, auch wenn er verloren hat oder überall 0 steht.
                   {supportsMatchWin(tmtFormat) && " Die Sieger bekommen die Punkte für den Match Win noch dazu. Beispiel: 1 für die Teilnahme und 2 für den Sieg ergibt 3 Punkte für den Sieger und 1 Punkt für den Verlierer."}
                   {" "}0 = aus.
                 </p>
