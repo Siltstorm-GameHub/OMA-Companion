@@ -69,6 +69,8 @@ export type SeasonPrefill = {
   spectatorRankPts: number;
   statParticipationPts: number;
   statSpectatorParticipationPts: number;
+  /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
+  statMatchParticipationPts?: number;
   statPtsToGlobalRanking: boolean;
   statRows: StatRow[];
   eventStatFields: string[];

@@ -145,6 +145,8 @@ export function useEventWizard({
   const [createFirstEvent, setCreateFirstEvent] = useState(true);
   const [statParticipationPts, setStatParticipationPts] = useState(seasonPrefill?.statParticipationPts ?? 5);
   const [statSpectatorParticipationPts, setStatSpectatorParticipationPts] = useState(seasonPrefill?.statSpectatorParticipationPts ?? 3);
+  // Eventpunkte je gespieltem Match (Standard für jedes Event der Reihe, siehe computeTurnierpunkte)
+  const [statMatchParticipationPts, setStatMatchParticipationPts] = useState(seasonPrefill?.statMatchParticipationPts ?? 0);
   const [statPtsToGlobalRanking, setStatPtsToGlobalRanking] = useState(seasonPrefill?.statPtsToGlobalRanking ?? false);
   // Statistiken der Reihe: EINE Liste. Was je Event erfasst wird (eventStatFields), wird daraus
   // abgeleitet — vorher eine zweite, von Hand gleichnamig zu pflegende Liste. Event-only-Felder einer
@@ -264,6 +266,7 @@ export function useEventWizard({
     createFirstEvent,
     statParticipationPts,
     statSpectatorParticipationPts,
+    statMatchParticipationPts,
     statPtsToGlobalRanking,
     statRows,
     seriesHidden,
@@ -332,6 +335,7 @@ export function useEventWizard({
     createFirstEvent: setCreateFirstEvent,
     statParticipationPts: setStatParticipationPts,
     statSpectatorParticipationPts: setStatSpectatorParticipationPts,
+    statMatchParticipationPts: setStatMatchParticipationPts,
     statPtsToGlobalRanking: setStatPtsToGlobalRanking,
     statRows: setStatRows,
     seriesHidden: setSeriesHidden,
@@ -554,7 +558,7 @@ export function useEventWizard({
     if (!seriesName.trim()) return;
     setLoading(true);
 
-    const hasStandingsConfig = eventType === "tournament" && (statParticipationPts > 0 || statRows.length > 0);
+    const hasStandingsConfig = eventType === "tournament" && (statParticipationPts > 0 || statRows.length > 0 || statMatchParticipationPts !== 0);
     const hasEventConfig = eventStatFields.length > 0;
     const hasParticipationConfig = statParticipationPts > 0 || participationCoins > 0;
     const hasSpectatorConfig = spectatorMode && (statSpectatorParticipationPts > 0 || spectatorCoins > 0);
@@ -565,6 +569,7 @@ export function useEventWizard({
           participationPoints: statParticipationPts,
           participationCoins,
           spectatorParticipationPoints: spectatorMode ? statSpectatorParticipationPts : 0,
+          ...(eventType === "tournament" && statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),
           spectatorParticipationCoins: spectatorMode ? spectatorCoins : 0,
           transferToGlobalRanking: statPtsToGlobalRanking,
           stats: statRows.filter(r => r.field.trim()).map(r => ({ ...r, field: r.field.trim() })),
@@ -736,7 +741,9 @@ export function useEventWizard({
     statParticipationPts,
     setStatParticipationPts,
     statSpectatorParticipationPts,
+    statMatchParticipationPts,
     setStatSpectatorParticipationPts,
+    setStatMatchParticipationPts,
     statPtsToGlobalRanking,
     setStatPtsToGlobalRanking,
     statRows,

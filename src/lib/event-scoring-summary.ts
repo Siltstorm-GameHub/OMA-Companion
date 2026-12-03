@@ -42,6 +42,11 @@ export function buildEventScoringSummary(
         .filter(s => s.field && s.pointsPer && !winnerKeys.has(s.field))
         .map(s => ({ label: matchWinKeys.has(s.field) ? "Gewonnenes Match" : s.field, value: s.pointsPer }))
     : [];
+  // Event-eigene Punkte je Match (siehe computeTurnierpunkte): Teilnahme immer, Match Win nur ohne ⚔️-Stat der Reihe
+  if (usesEventPoints) {
+    if (eventCfg.matchParticipationPoints) eventStats.unshift({ label: "Gespieltes Match", value: eventCfg.matchParticipationPoints });
+    if (eventCfg.matchWinPoints && matchWinKeys.size === 0) eventStats.push({ label: "Gewonnenes Match", value: eventCfg.matchWinPoints });
+  }
   const roundPlacement: ScoringRow[] = usesEventPoints
     ? Object.entries(eventCfg.placementPoints ?? {})
         .filter(([, v]) => Number(v) > 0).sort(byPlace)

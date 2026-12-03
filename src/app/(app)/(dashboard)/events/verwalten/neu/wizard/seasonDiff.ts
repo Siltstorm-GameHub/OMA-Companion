@@ -16,6 +16,8 @@ export type SeasonState = {
   spectatorMode: boolean;
   statParticipationPts: number;
   statSpectatorParticipationPts: number;
+  /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
+  statMatchParticipationPts?: number;
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
@@ -64,6 +66,7 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   // Punkte der Reihentabelle
   changed("Tabellenpunkte je Teilnahme", prev.statParticipationPts, cur.statParticipationPts);
   if (cur.spectatorMode) changed("Tabellenpunkte je Zuschauer-Teilnahme", prev.statSpectatorParticipationPts, cur.statSpectatorParticipationPts);
+  if (cur.eventType === "tournament") changed("Eventpunkte je gespieltem Match", prev.statMatchParticipationPts ?? 0, cur.statMatchParticipationPts ?? 0);
   const prevStats = new Map(prev.statRows.filter(r => r.field).map(r => [r.field, r]));
   const curStats = new Map(cur.statRows.filter(r => r.field).map(r => [r.field, r]));
   for (const [field, r] of curStats) {

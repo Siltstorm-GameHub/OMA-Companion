@@ -106,9 +106,16 @@ export type EventStatConfigForm = {
   placementPoints: PlacementPointRow[];
   /** Nur avg_stats: höchster oder niedrigster Ø gewinnt — gilt schon live, nicht erst beim Abschluss */
   avgDirection: AvgDirection;
+  /** Eventpunkte je gespieltem Match (Runde), auch bei Niederlage. null = Standard der Reihe (ohne
+   *  Reihe: aus), 0 = für dieses Event aus */
+  matchParticipationPoints: number | null;
+  /** Eventpunkte je Match Win. Nur wirksam ohne ⚔️-Stat der Reihe (siehe computeTurnierpunkte). 0 = aus */
+  matchWinPoints: number;
 };
 export const EMPTY_EVENT_STAT_CONFIG: EventStatConfigForm = {
   pointsByField: {},
+  matchParticipationPoints: null,
+  matchWinPoints: 0,
   placementEnabled: false,
   placementPoints: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }],
   avgDirection: "high",
@@ -122,6 +129,8 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
       stats?: { field: string; pointsPer: number }[];
       placementPoints?: Record<string, number>;
       avgDirection?: unknown;
+      matchParticipationPoints?: unknown;
+      matchWinPoints?: unknown;
     };
     const pointsByField: Record<string, number> = {};
     for (const s of cfg.stats ?? []) pointsByField[s.field] = s.pointsPer;
@@ -132,7 +141,11 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
           .map(([place, points]) => ({ place: Number(place), points }))
           .sort((a, b) => a.place - b.place)
       : EMPTY_EVENT_STAT_CONFIG.placementPoints;
-    return { pointsByField, placementEnabled, placementPoints, avgDirection: parseAvgDirection(cfg.avgDirection) ?? "high" };
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+    return {
+      pointsByField, placementEnabled, placementPoints, avgDirection: parseAvgDirection(cfg.avgDirection) ?? "high",
+      matchParticipationPoints: num(cfg.matchParticipationPoints), matchWinPoints: num(cfg.matchWinPoints) ?? 0,
+    };
   } catch { return EMPTY_EVENT_STAT_CONFIG; }
 }
 /** Baut statConfigJson (siehe schema.prisma) aus der Bearbeitungsform. Gibt null zurück, wenn weder
@@ -142,6 +155,8 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   stats: { field: string; pointsPer: number }[];
   placementPoints: Record<string, number>;
   avgDirection?: AvgDirection;
+  matchParticipationPoints?: number;
+  matchWinPoints?: number;
   goal?: CommunityGoal;
 } | null {
   const stats = fields
@@ -154,8 +169,16 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
     }
   }
   const avgDirection = isAvg ? form.avgDirection : undefined;
-  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && avgDirection !== "low" && !goal) return null;
-  return { stats, placementPoints, ...(avgDirection && { avgDirection }), ...(goal && { goal }) };
+  // null = Standard der Reihe übernehmen (nicht speichern); eine 0 wird gespeichert und schaltet ihn ab
+  const matchParticipationPoints = form.matchParticipationPoints;
+  const matchWinPoints = form.matchWinPoints || 0;
+  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && avgDirection !== "low" && !goal
+    && matchParticipationPoints === null && !matchWinPoints) return null;
+  return {
+    stats, placementPoints, ...(avgDirection && { avgDirection }),
+    ...(matchParticipationPoints !== null ? { matchParticipationPoints } : {}), ...(matchWinPoints ? { matchWinPoints } : {}),
+    ...(goal && { goal }),
+  };
 }
 // Von Hand nur vor dem Abschluss: "Umfragephase"/"Beendet" setzt ausschließlich der Abschluss
 export const STATUS_OPTIONS = ["open", "active"];

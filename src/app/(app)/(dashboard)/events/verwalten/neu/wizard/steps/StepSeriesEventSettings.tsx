@@ -1,6 +1,7 @@
 "use client";
 import { Check } from "@/components/icons";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
+import MatchParticipationField from "@/components/admin/MatchParticipationField";
 import TournamentTemplateEditor from "@/components/TournamentTemplateEditor";
 import SeriesGoalEditor from "@/components/SeriesGoalEditor";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
@@ -13,7 +14,7 @@ import { NumberInput } from "@/components/ui/NumberInput";
 // den Punkten für den Skill-Index im Event und — gleich oder mit ⇄ abweichend — für die
 // Reihentabelle. Einzelne Events können im Reiter "Turnier" eigene Zusatz-Stats ergänzen.
 export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
-  const { eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints } = w;
+  const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints } = w;
   const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
   const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
   return (
@@ -55,6 +56,10 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
           inputClassName={inputCls}
           inputStyle={inputStyle}
         />
+        {eventType === "tournament" && (
+          <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts}
+            className={inputCls} style={inputStyle} />
+        )}
       </div>
 
       {eventStatFields.length > 0 && (

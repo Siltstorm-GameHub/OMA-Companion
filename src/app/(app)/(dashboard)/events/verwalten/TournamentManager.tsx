@@ -133,7 +133,7 @@ export default function TournamentManager({
   pendingSubmissions?: InlineSubmission[];
   pendingCount?: number;
   /** Eventpunkte-Konfiguration (wie beim Abschluss) — für die Live-Tabelle der Stat-Formate */
-  pointsCfg?: { stats: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[] } | null;
+  pointsCfg?: { stats: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[]; matchParticipationPoints?: number; matchWinPoints?: number } | null;
   /** Community-Ziel (Punktewertung) — Fortschrittsbalken über der Tabelle */
   goal?: CommunityGoal | null;
   /** Durchschnittswerte: höchster oder niedrigster Ø gewinnt */
@@ -293,7 +293,8 @@ export default function TournamentManager({
   // Match Win/Team-Zuordnung in einer Reihe nur anzeigen und erfassen, wenn die Reihe tatsächlich einen
   // Stat darauf aufbaut (⚔️ in der Reihentabellen-Konfiguration) — sonst unnötig. Ohne Reihe immer
   // erfassbar; die Turnierseite zeigt es erst, sobald eine Runde gewonnen wurde.
-  const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent);
+  // Event-eigene Punkte je Match Win (Reiter "Spielplan") schalten die Erfassung ebenfalls ein.
+  const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent || !!pointsCfg?.matchWinPoints);
   // Platzierungs-Spalte pro Runde nur anzeigen, wenn für dieses Event Punkte je Platz konfiguriert
   // sind (Reiter "Turnier" → Format Kooperativ (Stats), siehe EventEditClient) — sonst unnötig.
   const trackPlacement = isCoop && !!placementPoints && Object.keys(placementPoints).length > 0;
@@ -1503,7 +1504,8 @@ export default function TournamentManager({
   // Liga mit Sieg/Unentschieden-Münzen: Münzen je Match (stand früher im alten Kopf)
   const matchCoins = supportsDraw ? `Sieg ${getCoinsVal("win")} · Unentschieden ${getCoinsVal("draw")} Münzen pro Match` : "";
   const statusLine = [statusDe, stage, matchCoins].filter(Boolean).join(" · ");
-  const hasEventPoints = !!pointsCfg && (pointsCfg.stats.some(st => st.pointsPer) || Object.keys(pointsCfg.placementPoints ?? {}).length > 0);
+  const hasEventPoints = !!pointsCfg && (pointsCfg.stats.some(st => st.pointsPer) || Object.keys(pointsCfg.placementPoints ?? {}).length > 0
+    || !!pointsCfg.matchParticipationPoints || (!!pointsCfg.matchWinPoints && !pointsCfg.matchWinStatKeys?.length));
   const eventPoints = isFfa && hasEventPoints ? computeTurnierpunkte(statRounds, pointsCfg!, tournament.format) : null;
   // Ohne Eventpunkte sortiert statStandings nach dem ersten Feld — der Sieger-Stat kommt daher nach vorn
   const standingFields = !eventPoints && rankStatField && visibleStatFields.includes(rankStatField)

@@ -64,6 +64,41 @@ describe("computeTurnierpunkte", () => {
   });
 });
 
+describe("computeTurnierpunkte – Punkte je Match", () => {
+  // Zwei Runden: a gewinnt Runde 1, b gewinnt Runde 2, c spielt nur Runde 1 (verliert)
+  const matches = [
+    { entries: [entry("a", { "Match Win": 1 }), entry("b", { "Match Win": 0 }), entry("c", { "Match Win": 0 })] },
+    { entries: [entry("a", { "Match Win": 0 }), entry("b", { "Match Win": 1 }), { userId: "c", statsJson: null }] },
+  ];
+
+  test("Teilnahme je Match + Match Win (Einzelevent ohne ⚔️-Stat)", () => {
+    const cfg = applyEventStatOverride({ participationPoints: 0, stats: [] } as StatConfig,
+      JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 2 }));
+    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 2, b: 2 + 2, c: 1 });
+    assert.equal(hasEventPoints(cfg), true);
+  });
+
+  test("Match-Win-Punkte des Events werden mit ⚔️-Stat der Reihe nicht doppelt gezählt", () => {
+    const series: StatConfig = { participationPoints: 0, stats: [{ field: "Siege", pointsPer: 3 }], matchWinStatKeys: ["Siege"] };
+    const cfg = applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 1, matchWinPoints: 5 }));
+    assert.deepEqual(computeTurnierpunkte(matches, cfg), { a: 2 + 3, b: 2 + 3, c: 1 });
+  });
+
+  test("Standard der Reihe gilt, Event kann ihn ersetzen oder mit 0 abschalten", () => {
+    const series: StatConfig = { participationPoints: 0, stats: [], matchParticipationPoints: 1 };
+    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, null)), { a: 2, b: 2, c: 1 });
+    assert.deepEqual(computeTurnierpunkte(matches, applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 2 }))), { a: 4, b: 4, c: 2 });
+    const off = applyEventStatOverride(series, JSON.stringify({ matchParticipationPoints: 0 }));
+    assert.deepEqual(computeTurnierpunkte(matches, off), {});
+    assert.equal(hasEventPoints(off), false);
+  });
+
+  test("Nur Teilnahme reicht für Eventpunkte", () => {
+    assert.equal(hasEventPoints({ stats: [], matchParticipationPoints: 1 }), true);
+    assert.equal(hasEventPoints({ stats: [], matchWinPoints: 2, matchWinStatKeys: ["Siege"] }), false);
+  });
+});
+
 describe("computeEventPoints", () => {
   const ev = {
     registrations: [{ userId: "a" }, { userId: "b" }, { userId: "c", role: "spectator" }],

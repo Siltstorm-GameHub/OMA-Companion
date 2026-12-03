@@ -1602,7 +1602,7 @@ export default async function TournamentDetailPage({
             dominionThreshold={rawSeriesStatCfg.dominionBonus?.threshold}
             userId={userId}
             format={format}
-            trackMatchWin={(rawSeriesStatCfg.matchWinStatKeys ?? []).length > 0 || standaloneMatchWinUsed}
+            trackMatchWin={(rawSeriesStatCfg.matchWinStatKeys ?? []).length > 0 || standaloneMatchWinUsed || (supportsMatchWin(format) && !!turnierpunkteCfg.matchWinPoints)}
             finalRankingGroups={rankingGroups}
             excludedUserIds={[...excludedUserIds]}
             avgWinnerDirection={avgDirection}

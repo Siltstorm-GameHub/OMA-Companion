@@ -27,6 +27,7 @@ type PollConfig = {
 type StatConfig = {
   participationPoints?: number;
   spectatorParticipationPoints?: number;
+  matchParticipationPoints?: number;
   participationCoins?: number;
   spectatorParticipationCoins?: number;
   transferToGlobalRanking?: boolean;
@@ -141,6 +142,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     spectatorRankPts: spectatorReward.rankPoints ?? 0,
     statParticipationPts: statCfg.participationPoints ?? 5,
     statSpectatorParticipationPts: statCfg.spectatorParticipationPoints ?? 3,
+    statMatchParticipationPts: statCfg.matchParticipationPoints ?? 0,
     statPtsToGlobalRanking: statCfg.transferToGlobalRanking ?? false,
     statRows,
     eventStatFields: statCfg.eventStatFields ?? [],

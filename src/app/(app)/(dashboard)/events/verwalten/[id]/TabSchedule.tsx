@@ -7,6 +7,7 @@ import TournamentManager from "../TournamentManager";
 import GoalSummaryLink from "./GoalSummaryLink";
 import CheckInPanel from "./CheckInPanel";
 import { supportsCommunityGoal } from "@/lib/community-goal";
+import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { TMT_FORMATS, inputCls, labelCls } from "./edit-shared";
 import type { EventEdit } from "./useEventEdit";
@@ -14,7 +15,14 @@ import type { EventEdit } from "./useEventEdit";
 /** Reiter "Spielplan" (Einzel-Event): Check-in, Format, Wertung und Turnierbaum. */
 export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
   const { event, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, hasTournament, hasStat, isRoundRobinFamily, usesMatchResultPoints, saveTmtSettings, startTournament, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
-  const notReadyNames = event.checkInEnabled ? bracketRegisteredUsers.filter(u => !ctx.checkedInIds.has(u.id)).map(ctx.userName) : null;
+  // Standardwert der Reihe für Eventpunkte je gespieltem Match (null = Reihe gibt keinen vor)
+  const seriesMatchParticipationPoints: number | null = (() => {
+    try {
+      const v = event.series?.seriesStatConfig ? (JSON.parse(event.series.seriesStatConfig) as { matchParticipationPoints?: unknown }).matchParticipationPoints : undefined;
+      return typeof v === "number" && v !== 0 ? v : null;
+    } catch { return null; }
+  })();
+  const notReadyNames =event.checkInEnabled ? bracketRegisteredUsers.filter(u => !ctx.checkedInIds.has(u.id)).map(ctx.userName) : null;
   return (
     <div className="space-y-4">
           <p className="text-xs text-subtle">
@@ -168,6 +176,47 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 />
               </div>
               )}
+
+              {/* Punkte je Match: Teilnahme (jeder Spieler der Runde, auch bei Niederlage) und Match Win */}
+              <div className="pt-2 border-t border-line space-y-2">
+                <p className="text-xs text-subtle uppercase tracking-wide">Punkte pro Match</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-fg/90 flex-1">Je gespieltem Match (Teilnahme)</span>
+                  <div className="w-24 shrink-0">
+                    {/* Leer = Standard der Reihe übernehmen; deshalb String-Wert (NumberInput reicht ihn durch) */}
+                    <NumberInput step="0.1" value={tmtStatConfig.matchParticipationPoints ?? ""}
+                      placeholder={seriesMatchParticipationPoints !== null ? String(seriesMatchParticipationPoints) : "0"}
+                      onChange={e => setTmtStatConfig(c => ({ ...c, matchParticipationPoints: e.target.value === "" ? null : Number(e.target.value) || 0 }))}
+                      className={`${inputCls} text-center`} />
+                  </div>
+                </div>
+                {seriesMatchParticipationPoints !== null && (
+                  <p className="text-xs text-subtle">
+                    {tmtStatConfig.matchParticipationPoints === null
+                      ? `Leer: Es gilt der Wert der Reihe (${seriesMatchParticipationPoints}).`
+                      : `Eigener Wert für dieses Event. Die Reihe gibt ${seriesMatchParticipationPoints} vor. Leere das Feld, um den Wert der Reihe zu übernehmen.`}
+                  </p>
+                )}
+                {supportsMatchWin(tmtFormat) && (bracketMatchWinStatKeys.length > 0 ? (
+                  <p className="text-xs text-subtle">
+                    ⚔️ Match Win: Die Punkte dafür kommen aus der Eventreihe ({bracketMatchWinStatKeys.join(", ")}).
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-fg/90 flex-1">⚔️ Je Match Win</span>
+                    <div className="w-24 shrink-0">
+                      <NumberInput step="0.1" value={tmtStatConfig.matchWinPoints}
+                        onChange={e => setTmtStatConfig(c => ({ ...c, matchWinPoints: Number(e.target.value) || 0 }))}
+                        className={`${inputCls} text-center`} />
+                    </div>
+                  </div>
+                ))}
+                <p className="text-xs text-subtle">
+                  Jeder Spieler mit einem Eintrag in der Runde bekommt die Teilnahme-Punkte, auch wenn er verloren hat.
+                  {supportsMatchWin(tmtFormat) && " Die Sieger bekommen die Punkte für den Match Win noch dazu. Beispiel: 1 für die Teilnahme und 2 für den Sieg ergibt 3 Punkte für den Sieger und 1 Punkt für den Verlierer."}
+                  {" "}0 = aus.
+                </p>
+              </div>
 
               <div className="pt-2 border-t border-line space-y-3">
                 <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">

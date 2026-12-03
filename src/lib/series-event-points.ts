@@ -21,6 +21,12 @@ export type StatConfig = {
   winnerStatKeys?: string[];
   winnerSeriesStatKey?: string;
   matchWinStatKeys?: string[];
+  /** Eventpunkte je gespieltem Match (Runde): jeder Spieler mit Eintrag in der Runde, auch bei
+   *  Niederlage. Standard der Reihe (seriesStatConfig), ein Event kann ihn per statConfigJson ersetzen (auch durch 0). */
+  matchParticipationPoints?: number;
+  /** Eventpunkte je Match Win: nur Event-eigen und nur wirksam, wenn die Reihe keinen ⚔️-Stat
+   *  (matchWinStatKeys) hat. Sonst bringen die ⚔️-Stats ihre Punkte aus der Reihe mit. */
+  matchWinPoints?: number;
   /** Punkte je Endplatzierung (Platz → Punkte), siehe EventCompletionData.placements. Frei
    *  konfigurierbar (nicht auf 1./2./3. beschränkt) — kann seriesweit ODER pro Event (statConfigJson)
    *  gesetzt sein, siehe applyEventStatOverride. */
@@ -43,7 +49,14 @@ export type EventStatOverride = {
   placementPoints?: Record<string, number>;
   /** Nur avg_stats: ob der höchste oder niedrigste Ø gewinnt, siehe resolveAvgDirection (avg-stats.ts) */
   avgDirection?: "high" | "low";
+  /** Eventpunkte je gespieltem Match, siehe StatConfig.matchParticipationPoints */
+  matchParticipationPoints?: number;
+  /** Eventpunkte je Match Win, siehe StatConfig.matchWinPoints */
+  matchWinPoints?: number;
 };
+
+/** Ob ein Wert eine endliche Zahl ≠ 0 ist (gesetzte Match-Punkte) */
+const setNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v !== 0;
 
 /** Führt die seriesweite stats-Liste mit der Event-eigenen Überschreibung zusammen: Felder, die die
  *  Überschreibung nennt, werden ersetzt (neuer pointsPer für dieses Event) bzw. neu hinzugefügt —
@@ -63,7 +76,7 @@ function mergeStatsByField(
  *  Nötig für Reihen ohne festes Format/Spiel (coop_stats), wo sich Stat-Felder und Platzierungspunkte
  *  von Event zu Event unterscheiden können — nur gesetzte, nicht-leere Werte überschreiben die
  *  Reihen-weiten Werte, alles andere (participationPoints, mvpStatField, …) bleibt seriesweit fix. */
-export function applyEventStatOverride<T extends { stats?: { field: string; pointsPer: number; eventPointsPer?: number }[]; placementPoints?: Record<string, number> }>(
+export function applyEventStatOverride<T extends { stats?: { field: string; pointsPer: number; eventPointsPer?: number }[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number }>(
   seriesCfg: T,
   overrideJson: string | null | undefined,
 ): T {
@@ -76,11 +89,16 @@ export function applyEventStatOverride<T extends { stats?: { field: string; poin
   let override: EventStatOverride;
   try { override = JSON.parse(overrideJson); } catch { return cfg; }
   const hasPlacementPoints = override.placementPoints && Object.keys(override.placementPoints).length > 0;
-  if (!override.stats?.length && !hasPlacementPoints) return cfg;
+  // Teilnahme je Match: auch eine 0 zählt (schaltet den Reihen-Standardwert für dieses Event ab)
+  const ownMatchPart = typeof override.matchParticipationPoints === "number" && Number.isFinite(override.matchParticipationPoints);
+  const hasMatchPoints = ownMatchPart || setNum(override.matchWinPoints);
+  if (!override.stats?.length && !hasPlacementPoints && !hasMatchPoints) return cfg;
   return {
     ...cfg,
     ...(override.stats?.length ? { stats: mergeStatsByField(cfg.stats ?? [], override.stats) } : {}),
     ...(hasPlacementPoints ? { placementPoints: override.placementPoints } : {}),
+    ...(ownMatchPart ? { matchParticipationPoints: override.matchParticipationPoints } : {}),
+    ...(setNum(override.matchWinPoints) ? { matchWinPoints: override.matchWinPoints } : {}),
   };
 }
 
@@ -111,10 +129,12 @@ export function extractPlacementPoints(stats: Record<string, unknown>, placement
  *  direkt aus dem Sieger-Stat (siehe resolveRankStatField). 🏆 Sieger-Stats (winnerStatKeys) zählen
  *  nicht: sie entstehen erst durch die Sieger-Wahl und fließen nie in die Eventpunkte ein (siehe
  *  computeTurnierpunkte) — sonst gäbe es eine Eventpunkte-Spalte voller Nullen, nach der sortiert wird. */
-export function hasEventPoints(cfg: { stats?: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[] }): boolean {
+export function hasEventPoints(cfg: { stats?: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchParticipationPoints?: number; matchWinPoints?: number; matchWinStatKeys?: string[] }): boolean {
   const winnerStatSet = new Set(cfg.winnerStatKeys ?? []);
   return (cfg.stats ?? []).some(s => s.pointsPer !== 0 && !winnerStatSet.has(s.field))
-    || Object.values(cfg.placementPoints ?? {}).some(p => p > 0);
+    || Object.values(cfg.placementPoints ?? {}).some(p => p > 0)
+    || setNum(cfg.matchParticipationPoints)
+    || (setNum(cfg.matchWinPoints) && !cfg.matchWinStatKeys?.length);
 }
 
 /** Ob ein Event Eventpunkte berechnet und anzeigt: nur wenn die Konfiguration welche vergibt
@@ -195,11 +215,15 @@ export function statDisplayName(field: string): string {
  *  unverändert additiv. */
 export function computeTurnierpunkte(
   matches: { entries: { userId: string | null; statsJson: string | null }[] }[],
-  cfg: { stats: { field: string; pointsPer: number }[]; matchWinStatKeys?: string[]; winnerStatKeys?: string[]; placementPoints?: Record<string, number> },
+  cfg: { stats: { field: string; pointsPer: number }[]; matchWinStatKeys?: string[]; winnerStatKeys?: string[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number },
   format?: string,
 ): Record<string, number> {
   const winnerStatSet = new Set(cfg.winnerStatKeys ?? []);
   const matchWinStatSet = new Set(cfg.matchWinStatKeys ?? []);
+  // Eventpunkte je gespieltem Match / je Match Win (Event-eigen). Match-Win-Punkte nur ohne ⚔️-Stat der
+  // Reihe, sonst zählt der Sieg schon über matchWinStatKeys und würde doppelt gewertet.
+  const perMatch = setNum(cfg.matchParticipationPoints) ? cfg.matchParticipationPoints : 0;
+  const perMatchWin = setNum(cfg.matchWinPoints) && matchWinStatSet.size === 0 ? cfg.matchWinPoints : 0;
   const isAvg = format === "avg_stats";
   const rawTotals: Record<string, number> = {};
   // Nur avg_stats: Anzahl Runden je User+Feld, in denen das Feld eingetragen wurde
@@ -226,6 +250,12 @@ export function computeTurnierpunkte(
       }
       const placementPts = extractPlacementPoints(s, cfg.placementPoints);
       if (placementPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + placementPts;
+      // Gespielt = in dieser Runde wurde für den Spieler etwas eingetragen. Bei Match-Win-Formaten setzt
+      // das Speichern "Match Win" immer auf 0/1, also auch für die Verlierer.
+      let matchPts = 0;
+      if (perMatch && Object.keys(s).length > 0) matchPts += perMatch;
+      if (perMatchWin) matchPts += (Number(s["Match Win"]) || 0) * perMatchWin;
+      if (matchPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + matchPts;
     }
   }
 

@@ -3,6 +3,7 @@ import SeriesTabLegacy from "./SeriesTabLegacy";
 import { Coins, Vote, Flame } from "@/components/icons";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
+import MatchParticipationField from "@/components/admin/MatchParticipationField";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { NumberInput } from "@/components/ui/NumberInput";
@@ -12,7 +13,7 @@ import type { SeriesDetail } from "./useSeriesDetail";
 
 /** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { isModerator, rewardLimits, isArchived, statRows, setStatRows, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, lockedNotice, aliasSection } = ctx;
+  const { isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, lockedNotice, aliasSection } = ctx;
   return (
     <>
           {lockedNotice}
@@ -34,6 +35,7 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               showLeagueOverride
               showLatestToggle
             />
+            <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts} className={inputCls} />
           </Section>
 
           {eventStatFields.length > 0 && (

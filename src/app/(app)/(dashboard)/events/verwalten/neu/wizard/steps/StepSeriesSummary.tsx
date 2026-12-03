@@ -10,7 +10,7 @@ import { seasonChanges } from "../seasonDiff";
 
 // ── Step 4 (Series): Zusammenfassung ──────────────────────────────────────────
 export default function StepSeriesSummary({ w }: { w: EventWizard }) {
-  const { seasonPrefill, variousGames, statParticipationPts, statSpectatorParticipationPts, dominionEnabled, dominionTriggerStats, dominionThreshold, dominionCoins, dominionSeriesPoints, tournamentTemplate, squads, category, eventType, spectatorMode, seriesName, fixedGame, fixedGenre, seriesDiscordId, seriesFormat, schedule, createFirstEvent, statRows, seriesHidden, seriesRegistrationLocked, seriesSquadId, eventStatFields, winnerStatField, participationCoins, participationRankPts, placements, spectatorCoins, spectatorRankPts, polls, isSeriesMode } = w;
+  const { seasonPrefill, variousGames, statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, dominionEnabled, dominionTriggerStats, dominionThreshold, dominionCoins, dominionSeriesPoints, tournamentTemplate, squads, category, eventType, spectatorMode, seriesName, fixedGame, fixedGenre, seriesDiscordId, seriesFormat, schedule, createFirstEvent, statRows, seriesHidden, seriesRegistrationLocked, seriesSquadId, eventStatFields, winnerStatField, participationCoins, participationRankPts, placements, spectatorCoins, spectatorRankPts, polls, isSeriesMode } = w;
   const catCfg   = CATEGORIES.find(c => c.value === category);
   const genreCfg = fixedGenre ? GENRES.find(g => g.value === fixedGenre) : null;
   const term = TERM_LABEL[schedule.mode];
@@ -18,7 +18,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
   // Neue Saison: was ist anders als in der Vorsaison?
   const changes = seasonPrefill ? seasonChanges(seasonPrefill, {
     name: seriesName, category, eventType, variousGames, fixedGame, seriesFormat, schedule, spectatorMode,
-    statParticipationPts, statSpectatorParticipationPts, statRows, eventStatFields, winnerStatField,
+    statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, statRows, eventStatFields, winnerStatField,
     participationCoins, placements, polls,
     dominion: { enabled: dominionEnabled, triggerStats: dominionTriggerStats, threshold: dominionThreshold, coins: dominionCoins, seriesPoints: dominionSeriesPoints },
     seriesHidden, seriesRegistrationLocked, seriesSquadId, tournamentTemplate,

@@ -133,9 +133,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
   let placementPoints: Record<string, number> | null = null;
+  let matchWinPoints = 0;
   if (event.statConfigJson) {
     try {
-      const cfg = JSON.parse(event.statConfigJson) as { placementPoints?: Record<string, number> };
+      const cfg = JSON.parse(event.statConfigJson) as { placementPoints?: Record<string, number>; matchWinPoints?: number };
+      if (typeof cfg.matchWinPoints === "number") matchWinPoints = cfg.matchWinPoints;
       if (cfg.placementPoints && Object.keys(cfg.placementPoints).length > 0) placementPoints = cfg.placementPoints;
     } catch {
       // ignore malformed config
@@ -143,7 +145,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const isCoop = event.format === "coop_stats";
   const coopConfig = {
-    trackMatchWin: supportsMatchWin(event.format) && matchWinStatKeys.length > 0,
+    // Event-eigene Punkte je Match Win (Reiter "Spielplan") machen den Match Win ebenfalls erfassbar
+    trackMatchWin: supportsMatchWin(event.format) && (matchWinStatKeys.length > 0 || matchWinPoints !== 0),
     trackPlacement: isCoop && !!placementPoints,
     placementPoints,
   };
