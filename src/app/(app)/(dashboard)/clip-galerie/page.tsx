@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { Images, Trophy } from "@/components/icons";
+import { Images, Monitor, Trophy } from "@/components/icons";
+import TwitchClipEmbed from "@/components/TwitchClipEmbed";
 import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
 import { clipYearOf } from "@/lib/clip-order";
@@ -26,9 +27,14 @@ type Nomination = {
 export default async function ClipGaleriePage() {
   const embedParent = ((await headers()).get("host") ?? "localhost").split(":")[0];
 
-  const [finishedYearly, finishedMonthly] = await Promise.all([
+  const [finishedYearly, finishedMonthly, studioClips] = await Promise.all([
     prisma.yearlyClipContest.findMany({ where: { status: "finished" }, orderBy: { year: "desc" } }),
     prisma.monthlyClipContest.findMany({ where: { status: "finished" }, orderBy: [{ year: "desc" }, { month: "desc" }] }),
+    // freigegebene Clips aus der App "OMA Hub Studio"
+    prisma.studioClip.findMany({
+      where: { status: "approved" }, orderBy: { createdAt: "desc" }, take: 24,
+      select: { id: true, videoUrl: true, thumbnailUrl: true, title: true, game: true, createdAt: true, user: { select: { name: true, username: true } } },
+    }),
   ]);
 
   const allWinnerIds = [...new Set([...finishedYearly, ...finishedMonthly].flatMap((c) => c.winnerNominationIds))];
@@ -55,7 +61,32 @@ export default async function ClipGaleriePage() {
     <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
       <ClipsNav active="galerie" />
 
-      {sortedYears.length === 0 && (
+      {studioClips.length > 0 && (
+        <section aria-label="Community-Clips" className="space-y-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-300">
+            <Monitor className="w-4 h-4 text-primary-fg" /> Neu aus der Community
+            <span className="font-normal text-gray-500">· eingereicht mit OMA Hub Studio</span>
+            <span className="h-px flex-1 bg-line" />
+          </h2>
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {studioClips.map((c) => (
+              <div key={c.id} className="rounded-2xl overflow-hidden border border-line bg-surface-2/40">
+                <TwitchClipEmbed clipUrl={c.videoUrl} thumbnailUrl={c.thumbnailUrl} title={c.title} parent={embedParent} />
+                <div className="px-4 py-3 border-t border-line">
+                  <p className="text-white font-semibold truncate">{c.title}</p>
+                  <p className="text-sm text-gray-400 mt-0.5 truncate">
+                    von <span className="text-primary-fg">{c.user.name ?? c.user.username ?? "Unbekannt"}</span>
+                    {c.game && <> · {c.game}</>}
+                    {" · "}{c.createdAt.toLocaleDateString("de-DE", { day: "numeric", month: "short" })}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {sortedYears.length === 0 && studioClips.length === 0 && (
         <div className="glass rounded-2xl p-8 text-center text-gray-400">
           <Images className="w-10 h-10 mx-auto mb-3 opacity-30" />
           <p>Noch keine Sieger-Clips.</p>

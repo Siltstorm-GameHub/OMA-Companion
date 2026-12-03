@@ -4,11 +4,11 @@
 export type AdminRole = "user" | "moderator" | "admin";
 
 /** Schlüssel der offenen Aufgaben, die als Zähler an Menüpunkten hängen */
-export type AdminCountKey = "eventActions" | "eventApprovals" | "serverApplications" | "gameSuggestions" | "jobDisputes";
+export type AdminCountKey = "eventActions" | "eventApprovals" | "serverApplications" | "gameSuggestions" | "jobDisputes" | "studioClips";
 export type AdminCounts = Record<AdminCountKey, number>;
 
 export const EMPTY_COUNTS: AdminCounts = {
-  eventActions: 0, eventApprovals: 0, serverApplications: 0, gameSuggestions: 0, jobDisputes: 0,
+  eventActions: 0, eventApprovals: 0, serverApplications: 0, gameSuggestions: 0, jobDisputes: 0, studioClips: 0,
 };
 
 export type AdminNavChild = { href: string; label: string };
@@ -44,7 +44,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "start", label: null, items: [
       { key: "overview", href: "/admin", label: "Übersicht", icon: "LayoutDashboard", minRole: "moderator", exact: true,
-        counts: ["eventActions", "eventApprovals", "serverApplications", "gameSuggestions", "jobDisputes"], keywords: ["dashboard", "aufgaben"] },
+        counts: ["eventActions", "eventApprovals", "serverApplications", "gameSuggestions", "jobDisputes", "studioClips"], keywords: ["dashboard", "aufgaben"] },
       { key: "events", href: "/events/verwalten", label: "Events verwalten", icon: "CalendarDays", minRole: "moderator",
         counts: ["eventActions", "eventApprovals"], keywords: ["turnier", "freigabe", "abschluss", "eventreihe", "saison"] },
     ],
@@ -53,6 +53,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "twitch", label: "Twitch & Clips", items: [
       { key: "votes", href: "/admin/highlight-clips", label: "Abstimmungen", icon: "Clapperboard", minRole: "moderator",
         keywords: ["highlight", "clip des monats", "clip des jahres"] },
+      { key: "studio-clips", href: "/admin/studio-clips", label: "Clips aus der App", icon: "Clapperboard", minRole: "moderator", counts: ["studioClips"],
+        keywords: ["oma hub studio", "freigabe", "galerie", "upload"] },
       { key: "overlay", href: "/admin/overlay-clips", label: "Overlay-Clips", icon: "Tv2", minRole: "moderator", keywords: ["stream"] },
       { key: "partners", href: "/admin/partners", label: "Partner", icon: "Handshake", minRole: "moderator", keywords: ["twitch", "kanal"] },
     ],

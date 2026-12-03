@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarClock, ChevronRight, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } from "@/components/icons";
+import { CalendarClock, Clapperboard, ChevronRight, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } from "@/components/icons";
 import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
 import { berlinDayDiff } from "@/lib/event-display";
 import { sinceLabel, NOTABLE_LABELS, type NotableTx, type PulseValue } from "@/lib/admin-overview";
@@ -10,7 +10,7 @@ import AdminInboxRow from "./AdminInboxRow";
 /* Bausteine der Admin-Übersicht (admin/page.tsx) — ohne eigene Datenabfragen, damit sie sich
  * auch mit Beispieldaten ansehen lassen. */
 
-const ICONS = { CalendarClock, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } as const;
+const ICONS = { CalendarClock, Clapperboard, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } as const;
 const TONES: Record<InboxTone, string> = {
   amber: "text-amber-300 bg-amber-500/10 border-amber-500/20",
   teal: "text-primary-fg bg-primary/10 border-primary/20",

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Play, Clapperboard } from "@/components/icons";
 import { extractTwitchClipSlug } from "@/lib/clip-display";
+import { isDirectVideoUrl } from "@/lib/studio/clips";
 
 interface Props {
   clipUrl: string;
@@ -13,7 +14,17 @@ interface Props {
 
 export default function TwitchClipEmbed({ clipUrl, thumbnailUrl, title, parent, overlay }: Props) {
   const [playing, setPlaying] = useState(false);
-  const slug = extractTwitchClipSlug(clipUrl);
+  const direct = isDirectVideoUrl(clipUrl);
+  const slug = direct ? null : extractTwitchClipSlug(clipUrl);
+
+  // Clip aus der App (MP4 in unserem Blob-Store): direkt abspielen
+  if (playing && direct) {
+    return (
+      <div className="relative aspect-video w-full bg-black">
+        <video src={clipUrl} poster={thumbnailUrl ?? undefined} controls autoPlay playsInline className="absolute inset-0 w-full h-full" />
+      </div>
+    );
+  }
 
   if (playing && slug) {
     return (
@@ -31,7 +42,7 @@ export default function TwitchClipEmbed({ clipUrl, thumbnailUrl, title, parent, 
   return (
     <button
       type="button"
-      onClick={() => slug ? setPlaying(true) : window.open(clipUrl, "_blank", "noopener,noreferrer")}
+      onClick={() => slug || direct ? setPlaying(true) : window.open(clipUrl, "_blank", "noopener,noreferrer")}
       className="relative aspect-video w-full block group bg-surface-2"
     >
       {thumbnailUrl ? (

@@ -180,6 +180,7 @@ model User {
   serverInterests             GameServerInterest[]
   gamesAdded                  Game[]                       @relation("GameAddedBy")
   gameEdits                   GameEdit[]
+  studioClips                 StudioClip[]                 @relation("StudioClipUser")
 }
 
 // ── Pokale ───────────────────────────────────────────────────────────────────
@@ -2784,11 +2785,11 @@ model GameEdit {
 /// OMA Hub → Downloads: vom Team hochgeladene digitale Assets (Hintergrundbilder, Setup-Dateien …).
 /// Die Datei liegt in Vercel Blob (Ordner hub-downloads/), siehe src/lib/hub-downloads.ts.
 model HubDownload {
-  id            String   @id @default(cuid())
+  id            String        @id @default(cuid())
   title         String
   description   String?
   /// "wallpaper" | "setup" | "other" (HUB_DOWNLOAD_CATEGORIES)
-  category      String   @default("other")
+  category      String        @default("other")
   /// Optionale Versionsangabe, v. a. für Setup-Dateien (z. B. "1.2.0")
   version       String?
   fileUrl       String
@@ -2808,12 +2809,12 @@ model HubDownload {
   variantOfId   String?
   variantOf     HubDownload?  @relation("HubDownloadVariants", fields: [variantOfId], references: [id], onDelete: Cascade)
   variants      HubDownload[] @relation("HubDownloadVariants")
-  published     Boolean  @default(true)
-  sortOrder     Int      @default(0)
-  downloadCount Int      @default(0)
+  published     Boolean       @default(true)
+  sortOrder     Int           @default(0)
+  downloadCount Int           @default(0)
   createdById   String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([published, category, sortOrder])
   @@index([variantOfId])
@@ -2846,4 +2847,28 @@ model StudioDevice {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+/// Clip aus der Desktop-App "OMA Hub Studio" für die Galerie und den Clip des Monats (siehe lib/studio/clips.ts).
+/// Die App lädt Video und Vorschaubild direkt in den Blob-Store (vorab signierte URL), danach legt sie den Eintrag an.
+/// Sichtbar wird der Clip erst nach Freigabe durch einen Moderator (status "approved").
+model StudioClip {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation("StudioClipUser", fields: [userId], references: [id], onDelete: Cascade)
+  videoUrl     String
+  thumbnailUrl String?
+  title        String
+  game         String?
+  durationSec  Int
+  sizeBytes    Int
+  forContest   Boolean   @default(true) // darf in den Clip des Monats
+  status       String    @default("pending") // pending | approved | rejected
+  rejectReason String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }

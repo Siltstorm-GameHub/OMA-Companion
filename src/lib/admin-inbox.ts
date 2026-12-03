@@ -31,7 +31,7 @@ function overdueWhere(now: Date) {
 const tournamentWhere = { tournamentStatus: { in: ["pending", "active"] }, status: { notIn: [...NOT_ACTIVE, "umfrage"] } };
 
 export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCounts> {
-  const [tournaments, polls, overdue, pendingEvents, pendingSeries, servers, games, d1, d2, d3] = await Promise.all([
+  const [tournaments, polls, overdue, pendingEvents, pendingSeries, servers, games, d1, d2, d3, studioClips] = await Promise.all([
     prisma.event.count({ where: tournamentWhere }),
     prisma.event.count({ where: { status: "umfrage" } }),
     prisma.event.count({ where: overdueWhere(now) }),
@@ -42,6 +42,7 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
     prisma.jobReportVote.count({ where: DISPUTED }),
     prisma.jobReportContributionVote.count({ where: DISPUTED }),
     prisma.coachRating.count({ where: DISPUTED }),
+    prisma.studioClip.count({ where: { status: "pending" } }),
   ]);
   return {
     eventActions: tournaments + polls + overdue,
@@ -49,6 +50,7 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
     serverApplications: servers,
     gameSuggestions: games,
     jobDisputes: d1 + d2 + d3,
+    studioClips,
   };
 }
 
@@ -225,6 +227,14 @@ export async function loadAdminInbox(now: Date = new Date()) {
     review.push({
       key: "disputes", tone: "red", icon: "Flag", href: "/admin/community-jobs", since: oldest, action: "Prüfen",
       title: plural(counts.jobDisputes, "Einspruch bei Community-Jobs", "Einsprüche bei Community-Jobs"), hint: "Bewertungen, gegen die Einspruch erhoben wurde",
+    });
+  }
+
+  if (counts.studioClips > 0) {
+    const oldestClip = await prisma.studioClip.findFirst({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+    review.push({
+      key: "studio-clips", tone: "teal", icon: "Clapperboard", href: "/admin/studio-clips", since: oldestClip?.createdAt ?? null, action: "Prüfen",
+      title: plural(counts.studioClips, "Clip aus der App", "Clips aus der App"), hint: "Für Galerie und Clip des Monats freigeben",
     });
   }
 

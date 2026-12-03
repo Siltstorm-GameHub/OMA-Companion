@@ -8,6 +8,7 @@ import {
   recordPendingClipReward,
   rememberTwitchLink,
 } from "@/lib/clip-rewards";
+import { studioClipNominations } from "@/lib/studio/clips";
 
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -23,17 +24,24 @@ type PartnerNomination = {
 type CommunityNomination = {
   clipUrl: string;
   submittedByUserId: string;
+  thumbnailUrl?: string | null;
+  clipTitle?: string | null;
 };
 
 export async function collectNominations(periodStart: Date, periodEnd: Date, twitchLogins: string[]) {
   const uniqueLogins = [...new Set(twitchLogins.map((l) => l.trim().toLowerCase()).filter(Boolean))];
 
-  const [eventClips, twitchUsers] = await Promise.all([
+  const [eventClips, twitchUsers, studioClips] = await Promise.all([
     prisma.eventClipSubmission.findMany({
       where: { event: { startAt: { gte: periodStart, lt: periodEnd } } },
       select: { clipUrl: true, userId: true },
     }),
     getTwitchUsers(uniqueLogins),
+    // Clips aus der App "OMA Hub Studio": nur freigegebene, nur wenn das Mitglied mitmachen will
+    prisma.studioClip.findMany({
+      where: { status: "approved", forContest: true, createdAt: { gte: periodStart, lt: periodEnd } },
+      select: { videoUrl: true, thumbnailUrl: true, title: true, userId: true },
+    }),
   ]);
 
   const resolvedLogins = new Set(twitchUsers.map((u) => u.login.toLowerCase()));
@@ -71,10 +79,13 @@ export async function collectNominations(periodStart: Date, periodEnd: Date, twi
     partnerTwitchLogin: partnerLogin,
   }));
 
-  const communityNominations: CommunityNomination[] = eventClips.map((c) => ({
-    clipUrl: c.clipUrl,
-    submittedByUserId: c.userId,
-  }));
+  const communityNominations: CommunityNomination[] = [
+    ...eventClips.map((c) => ({
+      clipUrl: c.clipUrl,
+      submittedByUserId: c.userId,
+    })),
+    ...studioClipNominations(studioClips),
+  ];
 
   return {
     nominations: [...communityNominations, ...partnerNominations],
