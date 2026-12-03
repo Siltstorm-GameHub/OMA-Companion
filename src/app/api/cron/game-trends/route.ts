@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { refreshSteamTrends } from "@/lib/games/steam-trends";
+import { getSteamTrends, refreshSteamTrends } from "@/lib/games/steam-trends";
+import { refineTrendModes } from "@/lib/games/mode-refine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,5 +16,10 @@ export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(await refreshSteamTrends());
+  const trends = await refreshSteamTrends();
+  // Neue Trend-Spiele gleich bei IGDB abgleichen — vorher erscheinen sie nicht in GameSwipe (discover.ts)
+  const modes = await getSteamTrends()
+    .then(items => refineTrendModes(items, 20_000))
+    .catch(err => ({ error: String(err) }));
+  return NextResponse.json({ ...trends, modes });
 }

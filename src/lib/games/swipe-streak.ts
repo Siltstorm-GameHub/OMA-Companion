@@ -34,3 +34,18 @@ export function streakRule(days: number): PointRule | null {
   if (days >= 30 && days % 30 === 0) return "GAMESWIPE_STREAK_30";
   return null;
 }
+
+// ── Tagesbonus ─────────────────────────────────────────────────────────────────
+
+/** So viele verschiedene Spiele muss man an einem (Berliner) Tag entscheiden für den Tagesbonus */
+export const DAILY_GOAL = 15;
+
+/**
+ * Heute entschiedene Spiele fortschreiben: neuer Tag → von vorn; dasselbe Spiel zählt nur einmal;
+ * Rückgängig (add=false) nimmt es wieder heraus.
+ */
+export function nextDayGames(lastDay: string | null, games: readonly string[], today: string, key: string, add: boolean): string[] {
+  const cur = lastDay === today ? games : [];
+  if (add) return cur.includes(key) ? [...cur] : [...cur, key];
+  return cur.filter(k => k !== key);
+}

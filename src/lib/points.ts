@@ -31,7 +31,7 @@ export const POINT_RULES = {
   // Bewertungs-Anreiz für Community-Jobs — kleine Sofort-Belohnung, per DAILY_CAPS gegen Farming gedeckelt
   COMMUNITY_JOB_VOTE:      { amount:    5, reason: "Community-Job-Beitrag bewertet",  category: "community" },
   // GameSwipe (lib/games/swipe-rewards.ts): Drop der Woche komplett entschieden (je Woche einmal) und Swipe-Serien
-  GAMESWIPE_DROP:          { amount:   50, reason: "GameSwipe: Drop der Woche abgeschlossen", category: "community" },
+  GAMESWIPE_DAILY:         { amount:   10, reason: "GameSwipe: 15 Spiele an einem Tag", category: "community" },
   GAMESWIPE_STREAK_3:      { amount:   15, reason: "GameSwipe: 3 Tage in Folge",       category: "community" },
   GAMESWIPE_STREAK_7:      { amount:   40, reason: "GameSwipe: 7 Tage in Folge",       category: "community" },
   GAMESWIPE_STREAK_14:     { amount:   80, reason: "GameSwipe: 14 Tage in Folge",      category: "community" },

@@ -12,6 +12,8 @@
 import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
 import { poolModes, steamSearchAppIds } from "./discover-parse";
+import { igdbConfigured } from "./igdb";
+import { igdbReady } from "./options";
 import { fetchSteamGameDraft } from "./steam";
 import { fillSteamReviews } from "./steam-reviews";
 import { refinePoolModes } from "./mode-refine";
@@ -214,7 +216,13 @@ export async function refreshDiscoverPool() {
 /** Fertige Pool-Karten, beliebteste zuerst. addedAt = Zeitpunkt der Details (für die Anzeige, nicht "neu"). */
 export async function getPoolItems(): Promise<DiscoverItem[]> {
   const rows = await prisma.discoverPoolGame.findMany({ where: { status: "ready" }, orderBy: { rank: "asc" } });
-  return rows.map(r => ({
+  const igdbOn = igdbConfigured();
+  // Erst nach dem IGDB-Abgleich in den Stapel (Spielerzahl, Koop/PvP) — siehe igdbReady
+  const ready = rows.filter(r => igdbReady(
+    { modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers },
+    !!r.igdbCheckedAt, r.checkedAt ?? r.createdAt, igdbOn,
+  ));
+  return ready.map(r => ({
     source: "pool" as const,
     steamAppId: r.steamAppId,
     igdbId: null,

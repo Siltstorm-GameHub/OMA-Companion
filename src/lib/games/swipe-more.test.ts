@@ -104,3 +104,30 @@ describe("GameSwipe-Serie", () => {
     ]);
   });
 });
+
+describe("GameSwipe-Tagesbonus", () => {
+  test("verschiedene Spiele zählen, gleiches Spiel einmal, Rückgängig zieht ab, neuer Tag von vorn", async () => {
+    const { nextDayGames, DAILY_GOAL } = await import("./swipe-streak");
+    assert.equal(DAILY_GOAL, 15);
+    let g = nextDayGames(null, [], "2026-12-03", "a", true);
+    g = nextDayGames("2026-12-03", g, "2026-12-03", "b", true);
+    g = nextDayGames("2026-12-03", g, "2026-12-03", "a", true);
+    assert.deepEqual(g, ["a", "b"]);
+    assert.deepEqual(nextDayGames("2026-12-03", g, "2026-12-03", "a", false), ["b"]);
+    assert.deepEqual(nextDayGames("2026-12-02", g, "2026-12-03", "c", true), ["c"]);
+  });
+});
+
+describe("Karten erst nach dem IGDB-Abgleich", () => {
+  test("igdbReady: wartet nur, wenn Abgleich nötig, IGDB an und noch keine 3 Tage um", async () => {
+    const { igdbReady } = await import("./options");
+    const coop = { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: null };
+    const now = new Date("2026-12-04T12:00:00Z");
+    assert.equal(igdbReady(coop, false, "2026-12-04T08:00:00Z", true, now), false, "neu, ungeprüft → wartet");
+    assert.equal(igdbReady(coop, true, "2026-12-04T08:00:00Z", true, now), true, "geprüft");
+    assert.equal(igdbReady(coop, false, "2026-12-04T08:00:00Z", false, now), true, "IGDB nicht eingerichtet");
+    assert.equal(igdbReady({ modes: ["coop"], minPlayers: 1, maxPlayers: 4 }, false, null, true, now), true, "braucht nichts");
+    assert.equal(igdbReady(coop, false, "2025-01-01T00:00:00Z", true, now), false, "alter Rückstand wartet ab Einführung");
+    assert.equal(igdbReady(coop, false, "2026-12-04T08:00:00Z", true, new Date("2026-12-08T12:00:00Z")), true, "nach 3 Tagen trotzdem");
+  });
+});

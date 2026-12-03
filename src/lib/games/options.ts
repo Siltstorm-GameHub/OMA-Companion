@@ -113,6 +113,24 @@ export function needsIgdbModes(f: { modes: readonly string[]; minPlayers: number
   return (f.modes.includes("coop") || f.modes.includes("pvp")) && f.maxPlayers === null;
 }
 
+/** So lange darf eine Karte auf den IGDB-Abgleich warten — danach kommt sie trotzdem (IGDB gestört o.ä.) */
+export const IGDB_WAIT_DAYS = 3;
+/** Seit hier gilt die Wartepflicht — ältere, noch ungeprüfte Karten warten ab diesem Tag (nicht ab ihrem Alter) */
+const IGDB_GATE_SINCE = Date.parse("2026-12-03T00:00:00Z");
+
+/**
+ * Darf die Karte schon in den Stapel? Ja, wenn sie keinen Abgleich braucht, schon abgeglichen ist, IGDB nicht
+ * eingerichtet ist oder sie länger als IGDB_WAIT_DAYS wartet.
+ */
+export function igdbReady(
+  f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null },
+  checked: boolean, since: Date | string | null, igdbOn: boolean, now = new Date(),
+): boolean {
+  if (checked || !igdbOn || !needsIgdbModes(f)) return true;
+  const t = Math.max(since ? new Date(since).getTime() || 0 : 0, IGDB_GATE_SINCE);
+  return now.getTime() - t > IGDB_WAIT_DAYS * 86_400_000;
+}
+
 /** Beschriftung der Spielmodi, bei unklarem Mehrspieler (unspecifiedMultiplayer) ergänzt um "Mehrspieler" */
 export function modeLabels(f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }): string[] {
   const out: string[] = f.modes.filter((m): m is GameMode => m in GAME_MODES).map(m => GAME_MODES[m]);

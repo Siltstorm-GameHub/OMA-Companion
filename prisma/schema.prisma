@@ -2663,10 +2663,14 @@ model GameSwipeState {
   notifiedAt       DateTime?
   dropNotifiedWeek String?
   // Belohnungen (lib/games/swipe-rewards.ts): Swipe-Serie (Tage in Folge mit mindestens einer Entscheidung,
-  // Tag = Berliner Datum "YYYY-MM-DD") und für welche Drop-Woche die Coins schon vergeben sind
+  // Tag = Berliner Datum "YYYY-MM-DD") und für welche Drop-Woche die Coins schon vergeben sind (alt, ungenutzt)
   streakDays       Int       @default(0)
   streakDay        String?
   dropRewardWeek   String?
+  // Tagesbonus: an welchem Tag welche Spiele (Karten-Schlüssel) entschieden wurden, und wann der Bonus kam
+  dayKey           String?
+  dayGames         String[]  @default([])
+  dayRewardDay     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -2689,6 +2693,17 @@ model GameMatch {
 /// GameSwipe-Entdecken-Pool (lib/games/discover-pool.ts): Mehrspieler-Spiele aus der Steam-Suche (Topseller
 /// je Tag), die noch nicht in der Spieleliste stehen. Wächst über Wochen, statt täglich ersetzt zu werden.
 /// status: "pending" (nur Name/ID, Details folgen) | "ready" (wird geswipt) | "rejected" (kein Spiel/Demo).
+// IGDB-Abgleich (Modi, Spielerzahl) je Steam-App für Steam-Trend-Karten in GameSwipe (mode-refine.ts). Karten, die
+// den Abgleich brauchen, erscheinen erst, wenn hier eine Zeile steht. found=false: IGDB kennt das Spiel nicht.
+model IgdbModeCheck {
+  steamAppId Int      @id
+  found      Boolean  @default(false)
+  modes      String[] @default([])
+  minPlayers Int?
+  maxPlayers Int?
+  checkedAt  DateTime @default(now())
+}
+
 // Steam-Bewertung je App (GameSwipe-Karten): Vorrat für den Fall, dass Steam die Live-Abfrage gerade ablehnt.
 // Wird bei jeder erfolgreichen Abfrage und von den Crons (Pool, Spieleliste) aufgefüllt — steam-reviews.ts.
 model SteamReviewCache {

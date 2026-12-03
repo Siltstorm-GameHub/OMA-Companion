@@ -21,6 +21,7 @@ import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
 import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
+import { DAILY_GOAL } from "@/lib/games/swipe-streak";
 import { EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
 import type { UserMatch } from "@/lib/games/matches";
 import {
@@ -265,8 +266,8 @@ export default function SwipeDeck({
   const [salesOpen, setSalesOpen] = useState(false);
   const [matchesOpen, setMatchesOpen] = useState(false);
   const [matches, setMatches] = useState<UserMatch[] | null>(null);
-  const [decided, setDecided] = useState(initial.decided ?? 0);
   const [streak, setStreak] = useState(initial.streak ?? 0);
+  const [today, setToday] = useState(initial.today ?? 0);
   const [gallery, setGallery] = useState<{ shots: CardScreenshot[]; start: number; title: string } | null>(null);
   /** Rückseite direkt mit "Angaben korrigieren" öffnen ("Stimmt was nicht?" auf der Vorderseite) */
   const [correctOnFlip, setCorrectOnFlip] = useState(false);
@@ -328,11 +329,11 @@ export default function SwipeDeck({
 
   const top = cards[0] ?? null;
 
-  const send = useCallback(async (card: DeckCard, status: SwipeStatus | null, gameId?: string) => {
+  const send = useCallback(async (card: DeckCard, status: SwipeStatus | null, gameId?: string, undo = false) => {
     const ids = card.kind === "game" || gameId
       ? { gameId: gameId ?? (card as { id: string }).id }
       : card.steamAppId ? { steamAppId: card.steamAppId } : { igdbId: card.igdbId };
-    const body = { ...ids, status, drop: card.drop };
+    const body = { ...ids, status, ...(undo ? { undo: true } : {}) };
     const res = await fetch("/api/games/swipe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -342,7 +343,7 @@ export default function SwipeDeck({
     if (!res.ok) throw new Error(data?.error ?? "Speichern fehlgeschlagen");
     return data as {
       status: SwipeStatus | null; gameId?: string; slug?: string | null; match?: GameMatchInfo | null;
-      streak?: number | null; rewards?: { coins: number; label: string }[];
+      streak?: number | null; today?: number | null; rewards?: { coins: number; label: string }[];
     };
   }, []);
 
@@ -375,8 +376,8 @@ export default function SwipeDeck({
         const data = await send(card, status);
         const adopted = card.kind === "discover" && data.gameId && data.slug ? { gameId: data.gameId, slug: data.slug } : null;
         setHistory(h => [...h.slice(-19), { card, before, adopted }]);
-        if (before === null) setDecided(d => d + 1);
         if (typeof data.streak === "number") setStreak(data.streak);
+        if (typeof data.today === "number") setToday(data.today);
         // Rückgängig direkt im Hinweis (nur der jeweils letzte Swipe — gleiche Toast-ID ersetzt den vorigen)
         toast(`${SWIPE_LABELS[status]}: ${card.name}`, {
           id: "swipe-undo", duration: 4000,
@@ -414,13 +415,13 @@ export default function SwipeDeck({
     setHistory(h => h.slice(0, -1));
     setCards(cur => [last.card, ...cur.filter(c => keyOf(c) !== keyOf(last.card))]);
     setRemaining(r => r + 1);
-    if (last.before === null) setDecided(d => Math.max(0, d - 1));
     vibrate(HAPTIC.undo);
     toast.dismiss("swipe-undo");
     if (last.card.drop) setDrop(d => (d ? { ...d, open: d.open + 1 } : d));
     setFlipped(false);
     try {
-      await send(last.card, last.before, last.adopted?.gameId);
+      const data = await send(last.card, last.before, last.adopted?.gameId, true);
+      if (typeof data.today === "number") setToday(data.today);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Rückgängig fehlgeschlagen");
     }
@@ -533,11 +534,13 @@ export default function SwipeDeck({
             <List className="w-4 h-4" /> Liste
           </button>
         )}
-        {/* Fortschritt (entschieden / alle) mit offenen Karten in der Mitte, daneben die Swipe-Serie */}
+        {/* Tagesziel (DAILY_GOAL Spiele → Münzen) als Ring mit dem heutigen Stand, daneben die Swipe-Serie */}
         <span className="flex-1 min-w-0 flex items-center justify-center gap-2">
-          <ProgressRing value={decided + remaining > 0 ? decided / (decided + remaining) : 1}
-            label={switching ? "Lädt" : `${decided} entschieden, noch ${remaining} offen`}>
-            {switching ? "…" : remaining > 99 ? "99+" : remaining}
+          <ProgressRing value={Math.min(1, today / DAILY_GOAL)}
+            label={today >= DAILY_GOAL
+              ? `Tagesbonus geholt — heute ${today} Spiele gewischt`
+              : `Heute ${today} von ${DAILY_GOAL} Spielen gewischt — danach gibt's Münzen (noch ${remaining} Karten offen)`}>
+            {today >= DAILY_GOAL ? <Check className="w-3.5 h-3.5 text-success" /> : `${today}/${DAILY_GOAL}`}
           </ProgressRing>
           {streak > 0 && (
             <span className="inline-flex items-center gap-0.5 text-xs font-bold text-orange-300 tabular-nums"

@@ -110,6 +110,8 @@ export interface SwipeDeckData {
   decided: number;
   /** Swipe-Serie in Tagen (swipe-rewards.ts; 0 = gestern und heute nicht gewischt) */
   streak: number;
+  /** Heute entschiedene Spiele (Tagesbonus ab DAILY_GOAL, swipe-rewards.ts) */
+  today: number;
 }
 
 // ── Laden ───────────────────────────────────────────────────────────────────────
@@ -268,13 +270,14 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
       cards.push(discoverCard(c.item, c.drop, c.because ?? null));
     }
   }
-  const st = await prisma.gameSwipeState.findUnique({ where: { userId }, select: { streakDay: true, streakDays: true } });
+  const st = await prisma.gameSwipeState.findUnique({ where: { userId }, select: { streakDay: true, streakDays: true, dayKey: true, dayGames: true } });
   const today = berlinDayKey(ctx.now);
   const streak = st?.streakDay && (st.streakDay === today || st.streakDay === previousDayKey(today)) ? st.streakDays : 0;
   const decided = user.reactions.filter(r => effectiveStatus(r) !== null).length + user.steamSwiped.size + user.igdbSwiped.size;
   return {
     cards, remaining: plan.length, drop: dropInfoOf(ctx.drop, fullPlan, ctx.now),
     theme, themes: themeCounts(fullPlan, fieldsOf), decided, streak,
+    today: st?.dayKey === today ? st.dayGames.length : 0,
   };
 }
 

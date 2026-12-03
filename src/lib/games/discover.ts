@@ -17,6 +17,8 @@ import { discoverKey, SUBSCRIPTION_NEW_DAYS, type DiscoverItem, type DiscoverSou
 import { parseEpicFreeGames, steamSearchAppIds } from "./discover-parse";
 import { buildSubscriptionIndex, subscriptionsForName, type GamePassCatalog, type SubscriptionIndex } from "./gamepass";
 import { fetchUpcomingMultiplayer, igdbConfigured, searchIgdbGames } from "./igdb";
+import { mergeIgdbModes } from "./draft";
+import { igdbReady } from "./options";
 import { gameNameKey } from "./slug";
 import { fetchCombinedDraft } from "./sources";
 import { fetchSteamGameDraft, fetchSteamPrices, searchSteamGames } from "./steam";
@@ -70,10 +72,17 @@ export async function getDiscoverItems(): Promise<DiscoverItem[]> {
     readFeed("free"), readFeed("upcoming"), readFeed("subscription"), getSteamTrends(),
     getPoolItems().catch(err => { console.error("[games] Entdecken-Pool", err); return [] as DiscoverItem[]; }),
   ]);
-  const steam: DiscoverItem[] = trends.map(t => {
+  // Steam-Trends: IGDB-Abgleich anwenden; Karten, die ihn brauchen und noch nicht haben, warten (igdbReady)
+  const checks = new Map((await prisma.igdbModeCheck.findMany({
+    where: { steamAppId: { in: trends.map(t => t.steamAppId) } },
+  }).catch(() => [])).map(c => [c.steamAppId, c]));
+  const igdbOn = igdbConfigured();
+  const steam: DiscoverItem[] = trends.filter(t => igdbReady(t, checks.has(t.steamAppId), t.firstSeenAt ?? null, igdbOn)).map(t => {
     const { steamAppId, trend, firstSeenAt, ...rest } = t;
+    const c = checks.get(steamAppId);
+    const merged = c?.found ? mergeIgdbModes(rest, { modes: c.modes as DiscoverItem["modes"], minPlayers: c.minPlayers, maxPlayers: c.maxPlayers }) : null;
     return {
-      ...rest, source: `steam_${trend}` as const, steamAppId, igdbId: null, releaseDate: null,
+      ...rest, ...(merged ?? {}), source: `steam_${trend}` as const, steamAppId, igdbId: null, releaseDate: null,
       freeUntil: null, store: "steam", storeUrl: `https://store.steampowered.com/app/${steamAppId}/`, subscriptions: [],
       addedAt: firstSeenAt ?? new Date(0).toISOString(),
     };

@@ -18,7 +18,7 @@ import { needsIgdbModes } from "./options";
 
 type ModeFields = Pick<GameFields, "modes" | "minPlayers" | "maxPlayers">;
 
-async function igdbModes(ids: { steamAppId: number | null; igdbId: number | null }): Promise<ModeFields | null> {
+export async function igdbModes(ids: { steamAppId: number | null; igdbId: number | null }): Promise<ModeFields | null> {
   const d = ids.igdbId ? await fetchIgdbGameDraft(ids.igdbId) : ids.steamAppId ? await findIgdbGameBySteamId(ids.steamAppId) : null;
   return d ? { modes: d.modes, minPlayers: d.minPlayers, maxPlayers: d.maxPlayers } : null;
 }
@@ -26,8 +26,11 @@ async function igdbModes(ids: { steamAppId: number | null; igdbId: number | null
 /** Mehrspieler ohne Koop/PvP oder ohne Höchstzahl — grobe Vorauswahl in der DB, genau prüft needsIgdbModes */
 const CANDIDATES = { OR: [{ maxPlayers: null }, { NOT: { modes: { hasSome: ["coop", "pvp"] } } }] };
 
-/** Pool-Karten mit unklarem Mehrspieler oder ohne Höchstzahl: Modi und Spielerzahl von IGDB ergänzen. */
-export async function refinePoolModes(limit = 20): Promise<{ checked: number; refined: number }> {
+/** Pool-Karten mit unklarem Mehrspieler oder ohne Höchstzahl: Modi und Spielerzahl von IGDB ergänzen.
+ *  Solche Karten erscheinen erst danach im Stapel (getPoolItems) — deshalb läuft das direkt nach dem Laden
+ *  der Steam-Details, mit Zeitbudget statt fester Kleinstmenge. */
+export async function refinePoolModes(limit = 80, budgetMs = 20_000): Promise<{ checked: number; refined: number }> {
+  const until = Date.now() + budgetMs;
   if (!igdbConfigured()) return { checked: 0, refined: 0 };
   const rows = await prisma.discoverPoolGame.findMany({
     where: { status: "ready", igdbCheckedAt: null, ...CANDIDATES },
@@ -38,8 +41,10 @@ export async function refinePoolModes(limit = 20): Promise<{ checked: number; re
   const todo = rows
     .filter(r => needsIgdbModes({ modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers }))
     .slice(0, limit);
-  let refined = 0;
+  let refined = 0, checked = 0;
   for (const r of todo) {
+    if (Date.now() > until) break;
+    checked++;
     const igdb = await igdbModes({ steamAppId: r.steamAppId, igdbId: null }).catch(err => {
       console.error("[games] IGDB-Modi (Pool)", err);
       return undefined;
@@ -52,7 +57,38 @@ export async function refinePoolModes(limit = 20): Promise<{ checked: number; re
     });
     if (merged) refined++;
   }
-  return { checked: todo.length, refined };
+  return { checked, refined };
+}
+
+/**
+ * Steam-Trend-Karten (steam-trends.ts): neue Einträge, die den Abgleich brauchen, bei IGDB nachschlagen und
+ * das Ergebnis in IgdbModeCheck merken. Läuft direkt nach dem Aktualisieren der Trends.
+ */
+export async function refineTrendModes(
+  items: { steamAppId: number; modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null }[],
+  budgetMs = 25_000,
+): Promise<{ checked: number; found: number }> {
+  if (!igdbConfigured()) return { checked: 0, found: 0 };
+  const until = Date.now() + budgetMs;
+  const need = items.filter(needsIgdbModes);
+  const done = await prisma.igdbModeCheck.findMany({ where: { steamAppId: { in: need.map(i => i.steamAppId) } }, select: { steamAppId: true } });
+  const have = new Set(done.map(d => d.steamAppId));
+  let checked = 0, found = 0;
+  for (const it of need) {
+    if (have.has(it.steamAppId)) continue;
+    if (Date.now() > until) break;
+    const igdb = await igdbModes({ steamAppId: it.steamAppId, igdbId: null }).catch(err => {
+      console.error("[games] IGDB-Modi (Trends)", err);
+      return undefined;
+    });
+    if (igdb === undefined) break;
+    checked++;
+    if (igdb) found++;
+    const data = { found: !!igdb, modes: igdb?.modes ?? [], minPlayers: igdb?.minPlayers ?? null, maxPlayers: igdb?.maxPlayers ?? null, checkedAt: new Date() };
+    await prisma.igdbModeCheck.upsert({ where: { steamAppId: it.steamAppId }, create: { steamAppId: it.steamAppId, ...data }, update: data });
+    have.add(it.steamAppId);
+  }
+  return { checked, found };
 }
 
 /** Spieleliste: unklare Mehrspieler-Einträge bzw. ohne Höchstzahl einmalig bei IGDB nachschlagen (Bereinigung, täglicher Cron). */
