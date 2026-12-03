@@ -11,6 +11,8 @@ export type SeasonState = {
   eventType: "community" | "tournament";
   variousGames: boolean;
   fixedGame: string;
+  /** Spiel per Abstimmung (lib/game-vote) */
+  gameVote?: boolean;
   seriesFormat: string;
   schedule: SeriesSchedule | null;
   spectatorMode: boolean;
@@ -58,7 +60,8 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
 
   changed("Kategorie", prev.category, cur.category);
   if (prev.eventType !== cur.eventType) out.push(`Reihentyp: ${prev.eventType === "tournament" ? "Turnier" : "Freies Spiel"} → ${cur.eventType === "tournament" ? "Turnier" : "Freies Spiel"}`);
-  changed("Spiel", prev.variousGames ? "verschiedene" : prev.fixedGame, cur.variousGames ? "verschiedene" : cur.fixedGame);
+  const gameLabel = (various: boolean, game: string, vote: boolean) => (various ? (vote ? "per Abstimmung" : "verschiedene") : game);
+  changed("Spiel", gameLabel(prev.variousGames, prev.fixedGame, !!prev.gameVote?.enabled), gameLabel(cur.variousGames, cur.fixedGame, !!cur.gameVote));
   if (cur.eventType === "tournament") changed("Format", prev.seriesFormat, cur.seriesFormat);
   changed("Termine", scheduleLabel(prev.schedule), scheduleLabel(cur.schedule));
   if (prev.spectatorMode !== cur.spectatorMode) out.push(`Zuschauer-Modus: ${yesNo(prev.spectatorMode)} → ${yesNo(cur.spectatorMode)}`);

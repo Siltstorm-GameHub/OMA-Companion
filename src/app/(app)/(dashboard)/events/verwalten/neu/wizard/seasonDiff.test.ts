@@ -28,6 +28,11 @@ const same = (): SeasonState => ({
 });
 
 describe("seasonChanges", () => {
+  test("Wechsel auf Spielwahl per Abstimmung wird genannt", () => {
+    const cur = same();
+    cur.variousGames = true; cur.fixedGame = ""; cur.gameVote = true;
+    assert.ok(seasonChanges(prev, cur).includes("Spiel: Rocket League → per Abstimmung"));
+  });
   test("unverändert übernommen → keine Änderungen", () => {
     assert.deepEqual(seasonChanges(prev, same()), []);
   });

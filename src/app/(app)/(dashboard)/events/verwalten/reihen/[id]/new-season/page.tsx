@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import EventSetupWizard from "../../../neu/EventSetupWizard";
 import type { EventCategory, EventGenre } from "@prisma/client";
 import { parseTournamentTemplate } from "@/lib/series-seasons";
+import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { MAX_END_COUNT, nextSeasonSchedule, parseSchedule, planUpcoming, suggestSchedule } from "@/lib/series-schedule";
 
 type StatRow = { field: string; pointsPer: number; eventPointsPer?: number; isWinnerStat?: boolean; isMatchWinStat?: boolean };
@@ -149,6 +150,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     platforms: series.platform ? series.platform.split(",").map(p => p.trim()).filter(Boolean) : [],
     variousGames: !series.fixedGame,
     fixedGame: series.fixedGame ?? "",
+    gameVote: parseGameVoteConfig(series.gameVoteJson),
     seriesFormat: series.fixedFormat ?? "single_elimination",
     seriesDiscordId: series.discordChannelId ?? "",
     schedule,

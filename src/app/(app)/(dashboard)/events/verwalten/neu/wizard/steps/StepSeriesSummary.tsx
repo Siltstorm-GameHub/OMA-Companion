@@ -17,7 +17,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
   const firstCreated = !!schedule.rhythm || createFirstEvent;
   // Neue Saison: was ist anders als in der Vorsaison?
   const changes = seasonPrefill ? seasonChanges(seasonPrefill, {
-    name: seriesName, category, eventType, variousGames, fixedGame, seriesFormat, schedule, spectatorMode,
+    name: seriesName, category, eventType, variousGames, fixedGame, gameVote: variousGames && w.gameVoteEnabled, seriesFormat, schedule, spectatorMode,
     statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, statRows, eventStatFields, winnerStatField,
     participationCoins, placements, polls,
     dominion: { enabled: dominionEnabled, triggerStats: dominionTriggerStats, threshold: dominionThreshold, coins: dominionCoins, seriesPoints: dominionSeriesPoints },
@@ -50,6 +50,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
         </div>
         <div className="space-y-1 text-sm text-fg/90">
           {fixedGame && <p>🎮 {fixedGame}{genreCfg ? ` · ${genreCfg.label}` : ""}</p>}
+          {variousGames && w.gameVoteEnabled && !w.isCommunity && <p>🗳️ Spiel jedes Termins per Abstimmung</p>}
           {eventType === "tournament" && <p>⚔️ Format: {FORMATS.find(f => f.value === seriesFormat)?.label}</p>}
           <p>🔄 {describeSchedule(schedule)}</p>
           {firstCreated && <p>📅 {schedule.mode === "runden" ? "Erste Runde" : "Erster Termin"}: {formatBerlinDateTime(schedule.anchorAt, { dateStyle: "medium", timeStyle: "short" })}</p>}

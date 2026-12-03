@@ -14,6 +14,8 @@ import { sanitizeTermTemplate } from "@/lib/series-term-template";
 import { publishEvent } from "@/lib/event-publish";
 import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { parseGameVoteConfig, sanitizeGameVoteConfig } from "@/lib/game-vote/rules";
+import { createGameVote } from "@/lib/game-vote/service";
 
 export async function GET() {
   const series = await prisma.eventSeries.findMany({
@@ -89,6 +91,10 @@ export async function POST(req: NextRequest) {
   // Folgesaison vorbereiten (status "planned", lib/series-planned-season.ts): während die laufende Saison
   // noch läuft. Startet automatisch mit dem Abschluss der laufenden Saison — bis dahin keine Termine.
   const planned = rawBody.planned === true;
+  // Spielwahl: Mitglieder stimmen über das Spiel jedes Termins ab (nur Mods, nur ohne festes Spiel)
+  const gameVoteJson = isModerator && rawBody.gameVote && typeof rawBody.gameVote === "object"
+    ? JSON.stringify(sanitizeGameVoteConfig({ ...rawBody.gameVote, enabled: rawBody.gameVote.enabled === true && !fixedGame?.trim() }))
+    : null;
   if (planned && !groupId) return NextResponse.json({ error: "Eine Saison lässt sich nur für eine bestehende Reihe vorbereiten" }, { status: 400 });
   if (planned && !isModerator) return NextResponse.json({ error: "Die nächste Saison bereitet ein Mod vor" }, { status: 403 });
 
@@ -98,12 +104,12 @@ export async function POST(req: NextRequest) {
     // Vorgängersaison). Die Advisory-Lock serialisiert gleichzeitige Anlagen (Doppelklick, zwei Tabs).
     let movedEvents = 0;
     const series = await prisma.$transaction(async (tx) => {
-      let season: { groupId: string; seasonNumber: number; icon: string | null; coverImageUrl: string | null; rules: string | null; statAliasesJson: string | null; createdById: string | null; approved: boolean } | null = null;
+      let season: { groupId: string; seasonNumber: number; icon: string | null; coverImageUrl: string | null; rules: string | null; statAliasesJson: string | null; gameVoteJson: string | null; gameRulesJson: string | null; createdById: string | null; approved: boolean } | null = null;
       if (groupId) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${String(groupId)}))`;
         const groupSeasons = await tx.eventSeries.findMany({
           where: { groupId: String(groupId) },
-          select: { id: true, status: true, seasonNumber: true, icon: true, coverImageUrl: true, rules: true, squadId: true, createdById: true, approvalStatus: true, statAliasesJson: true },
+          select: { id: true, status: true, seasonNumber: true, icon: true, coverImageUrl: true, rules: true, squadId: true, createdById: true, approvalStatus: true, statAliasesJson: true, gameVoteJson: true, gameRulesJson: true },
           orderBy: { seasonNumber: { sort: "desc", nulls: "last" } },
         });
         if (groupSeasons.length === 0) throw new SeasonError("Saison-Gruppe nicht gefunden", 404);
@@ -127,6 +133,8 @@ export async function POST(req: NextRequest) {
           // Aussehen und Regelwerk der letzten Saison übernehmen (der Assistent fragt sie nicht ab)
           icon: latest.icon, coverImageUrl: latest.coverImageUrl, rules: latest.rules,
           statAliasesJson: latest.statAliasesJson,
+          // Spielwahl und die je Spiel gemerkten Regeln gehen mit in die neue Saison
+          gameVoteJson: latest.gameVoteJson, gameRulesJson: latest.gameRulesJson,
           // Community-Reihe: Ersteller bleibt über alle Saisons derselbe (auch wenn ein Mod die neue
           // Saison anlegt); einmal freigegeben bleibt freigegeben
           createdById: latest.createdById,
@@ -167,6 +175,9 @@ export async function POST(req: NextRequest) {
           // Eigenes Reihen-Bild aus dem Wizard (Vorlage, Upload oder URL) — sonst das der Vorsaison
           ...(coverUrl && { coverImageUrl: coverUrl }),
           tournamentTemplateJson: templateJson,
+          // Spielwahl (lib/game-vote) legen nur Mods fest — sonst wie in der Vorsaison
+          gameVoteJson: gameVoteJson ?? season?.gameVoteJson ?? null,
+          gameRulesJson: season?.gameRulesJson ?? null,
           // Vorbereitete Saison: Art der Termine und "ersten Termin anlegen" für den späteren Start merken
           ...(planned && {
             status: SEASON_PLANNED,
@@ -187,6 +198,8 @@ export async function POST(req: NextRequest) {
     // des ersten. Wurden offene Termine aus der Vorsaison übernommen, werden diese den Plätzen der neuen
     // Regel zugeordnet statt eines neuen ersten Termins.
     let eventsCreated = 0;
+    // Spielwahl wie gespeichert (aus dem Assistenten oder von der Vorsaison übernommen)
+    const gameVoteOn = parseGameVoteConfig(series.gameVoteJson).enabled;
     if (schedule) {
       if (movedEvents > 0) {
         await assignMovedEvents(series.id, schedule);
@@ -204,7 +217,8 @@ export async function POST(req: NextRequest) {
             hidden: series.hidden,
             category: seriesCategory,
             genre: seriesGenre,
-            game: fixedGame?.trim() || null,
+            // Spielwahl: Platzhalter ohne Spiel, die Abstimmung entsteht direkt danach
+            game: gameVoteOn ? null : fixedGame?.trim() || null,
             format: fixedFormat || null,
             discordChannelId: discordChannelId?.trim() || null,
             type: body.eventType ?? "community",
@@ -217,6 +231,11 @@ export async function POST(req: NextRequest) {
           },
         });
         eventsCreated = 1;
+        // Spielwahl vor der Ankündigung anlegen, damit Discord "Wird per Abstimmung gewählt" zeigt
+        if (gameVoteOn) {
+          const vote = await createGameVote(firstEvent.id);
+          if (!vote.ok) console.error("[POST /api/events/series] Spielwahl für den ersten Termin:", vote.error);
+        }
         // Ankündigung (Discord, Push) — publishEvent überspringt ausgeblendete und wartende Termine
         after(() => publishEvent(firstEvent.id));
       }

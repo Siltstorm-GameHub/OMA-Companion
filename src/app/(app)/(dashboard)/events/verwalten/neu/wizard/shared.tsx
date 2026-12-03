@@ -59,6 +59,8 @@ export type SeasonPrefill = {
   platforms: string[];
   variousGames: boolean;
   fixedGame: string;
+  /** Spielwahl der Vorsaison (lib/game-vote) — wird mit allen Einstellungen übernommen */
+  gameVote?: import("@/lib/game-vote/rules").GameVoteConfig;
   seriesFormat: string;
   seriesDiscordId: string;
   /** Terminplanung der Vorsaison, erster Termin auf den nächsten regulären Platz gelegt (null = keine Planung) */

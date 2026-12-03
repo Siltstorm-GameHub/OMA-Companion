@@ -134,6 +134,9 @@ export function useEventWizard({
   const [seriesCoverUrl, setSeriesCoverUrl] = useState("");
   const [variousGames, setVariousGames] = useState(seasonPrefill?.variousGames ?? false);
   const [fixedGame, setFixedGame]       = useState(seasonPrefill?.fixedGame ?? "");
+  // Spielwahl (lib/game-vote): Mitglieder stimmen über das Spiel jedes Termins ab — nur Mods, nur bei
+  // verschiedenen Spielen. Feineinstellungen (Zeitfenster, Kandidaten …) in der Reihen-Verwaltung.
+  const [gameVoteEnabled, setGameVoteEnabled] = useState(!!seasonPrefill?.gameVote?.enabled);
   const [fixedGenre, setFixedGenre]     = useState<EventGenre | null>(seasonPrefill?.fixedGenre ?? null);
   const [fixedPlatforms, setFixedPlatforms] = useState<string[]>(seasonPrefill?.platforms ?? []);
   const [seriesDiscordId, setSeriesDiscordId] = useState(seasonPrefill?.seriesDiscordId ?? "");
@@ -617,6 +620,7 @@ export function useEventWizard({
         spectatorMode,
         spectatorRewardJson: spectatorMode ? { coins: spectatorCoins, rankPoints: spectatorRankPts } : null,
         groupId: seasonPrefill?.groupId,
+        ...(!isCommunity && { gameVote: { ...(seasonPrefill?.gameVote ?? {}), enabled: variousGames && gameVoteEnabled } }),
         ...(seasonPrefill?.prepare && { planned: true }),
         tournamentTemplateJson: eventType === "tournament" ? tournamentTemplate
           : tournamentTemplate.communityGoal ? { communityGoal: tournamentTemplate.communityGoal } : null,
@@ -661,6 +665,7 @@ export function useEventWizard({
     initialSquadId,
     initialMode,
     seasonPrefill,
+    gameVoteEnabled, setGameVoteEnabled,
     tournamentTemplate, setTournamentTemplate,
     router,
     wizardMode,

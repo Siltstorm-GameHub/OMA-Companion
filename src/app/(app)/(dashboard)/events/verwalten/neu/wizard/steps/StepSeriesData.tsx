@@ -39,26 +39,40 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
 
       <div>
         <label className={labelCls}>Spiel</label>
-        <div className="flex gap-2 mb-2">
-          {([false, true] as const).map(v => (
-            <button key={String(v)} type="button"
-              onClick={() => { setVariousGames(v); if (v) { setFixedGame(""); setFixedGenre(null); } }}
-              className={`flex-1 rounded-control px-3 py-2 text-xs font-medium border transition-all ${
-                variousGames === v
-                  ? "border-primary/60 bg-primary/10 text-primary-fg"
-                  : "border-line-strong bg-line text-muted hover:border-line-strong"
-              }`}>
-              {v ? "🎲 Verschiedene Spiele" : "🎮 Festes Spiel"}
-            </button>
-          ))}
+        <div className="flex gap-2 mb-2 flex-wrap">
+          {(["fixed", "various", ...(w.isCommunity ? [] : ["vote"])] as ("fixed" | "various" | "vote")[]).map(v => {
+            const active = v === "fixed" ? !variousGames : v === "vote" ? variousGames && w.gameVoteEnabled : variousGames && (w.isCommunity || !w.gameVoteEnabled);
+            return (
+              <button key={v} type="button"
+                onClick={() => {
+                  setVariousGames(v !== "fixed");
+                  w.setGameVoteEnabled(v === "vote");
+                  if (v !== "fixed") { setFixedGame(""); setFixedGenre(null); }
+                }}
+                className={`flex-1 rounded-control px-3 py-2 text-xs font-medium border transition-all ${
+                  active
+                    ? "border-primary/60 bg-primary/10 text-primary-fg"
+                    : "border-line-strong bg-line text-muted hover:border-line-strong"
+                }`}>
+                {v === "fixed" ? "🎮 Festes Spiel" : v === "various" ? "🎲 Verschiedene Spiele" : "🗳️ Per Abstimmung"}
+              </button>
+            );
+          })}
         </div>
         {!variousGames && (
           <GameNameInput value={fixedGame} onChange={setFixedGame}
             placeholder="z.B. Rocket League" className={inputCls} style={inputStyle} />
         )}
-        {variousGames && (
+        {variousGames && (w.isCommunity || !w.gameVoteEnabled) && (
           <p className="text-xs text-subtle px-1">
             Jedes Event kann ein eigenes Spiel und Format haben. Format-Vorlage für die Reihe entfällt.
+          </p>
+        )}
+        {variousGames && w.gameVoteEnabled && !w.isCommunity && (
+          <p className="text-xs text-subtle px-1">
+            Mitglieder wählen das Spiel jedes Termins: Jeder neue Termin startet ohne Spiel mit einer Abstimmung über Kandidaten aus
+            der Spieleliste. Wer abstimmt, ist automatisch angemeldet. Zeitfenster, Anzahl Kandidaten und Münzen fürs Abstimmen
+            stellst du danach in der Reihen-Verwaltung ein (Reiter „Allgemein“ → Spielwahl).
           </p>
         )}
       </div>
