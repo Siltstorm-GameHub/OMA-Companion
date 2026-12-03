@@ -109,14 +109,24 @@ export function berlinWeek(now = new Date()): { key: string; startsAt: Date; end
 const COOP_POOL_TAGS = new Set(["coop", "online_coop", "local_coop"]);
 const PVP_POOL_TAGS = new Set(["pvp"]);
 
+/** Steams Kategorien sagen "nur Einzelspieler" (Kategorie Einzelspieler, keine Mehrspieler-Kategorie → 1/1) */
+export function steamSoloOnly(f: { modes: readonly string[]; maxPlayers: number | null }): boolean {
+  return f.maxPlayers === 1 && !f.modes.includes("coop") && !f.modes.includes("pvp");
+}
+
 /**
  * Modi einer Pool-Karte: Steams Kategorien (appdetails) plus die Topseller-Listen, in denen das Spiel
  * gefunden wurde. Viele Spiele tragen bei Steam nur die allgemeine Kategorie "Mehrspieler" — ohne die
  * Tags bliebe dann nur "Solo" übrig, obwohl das Spiel z. B. unter "Koop" gelistet ist.
+ * Die Tags vergeben Steam-Nutzer, die Kategorien der Entwickler: Sagen die Kategorien "nur Einzelspieler",
+ * zählen die Tags nicht (sonst stünde bei reinen Solospielen "Koop").
  * Reihenfolge wie GAME_MODES (solo, coop, pvp).
  */
-export function poolModes(modes: readonly string[], steamTags: readonly string[]): ("solo" | "coop" | "pvp")[] {
+export function poolModes(
+  modes: readonly string[], steamTags: readonly string[], maxPlayers: number | null = null,
+): ("solo" | "coop" | "pvp")[] {
   const has = new Set(modes);
+  if (steamSoloOnly({ modes, maxPlayers })) return (["solo", "coop", "pvp"] as const).filter(m => has.has(m));
   if (steamTags.some(t => COOP_POOL_TAGS.has(t))) has.add("coop");
   if (steamTags.some(t => PVP_POOL_TAGS.has(t))) has.add("pvp");
   return (["solo", "coop", "pvp"] as const).filter(m => has.has(m));

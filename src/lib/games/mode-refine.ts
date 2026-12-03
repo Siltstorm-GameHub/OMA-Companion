@@ -39,7 +39,7 @@ export async function refinePoolModes(limit = 80, budgetMs = 20_000): Promise<{ 
     select: { steamAppId: true, modes: true, steamTags: true, minPlayers: true, maxPlayers: true },
   });
   const todo = rows
-    .filter(r => needsIgdbModes({ modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers }))
+    .filter(r => needsIgdbModes({ modes: poolModes(r.modes, r.steamTags, r.maxPlayers), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers }))
     .slice(0, limit);
   let refined = 0, checked = 0;
   for (const r of todo) {
@@ -50,7 +50,8 @@ export async function refinePoolModes(limit = 80, budgetMs = 20_000): Promise<{ 
       return undefined;
     });
     if (igdb === undefined) break; // IGDB gestört → nächster Lauf
-    const merged = mergeIgdbModes({ ...r, modes: poolModes(r.modes, r.steamTags) }, igdb);
+    // Gespeichert werden nur Steam- und IGDB-Modi; die Tag-Modi rechnet poolModes beim Lesen dazu
+    const merged = mergeIgdbModes(r, igdb);
     await prisma.discoverPoolGame.update({
       where: { steamAppId: r.steamAppId },
       data: { igdbCheckedAt: new Date(), ...(merged ?? {}) },
