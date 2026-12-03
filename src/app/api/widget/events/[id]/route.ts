@@ -1,4 +1,4 @@
-import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
+import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
@@ -118,26 +118,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     statFields = [];
   }
 
-  // Coop-Konfiguration: matchWinStatKeys kommt aus der Reihen-weiten seriesStatConfig,
+  // Coop-Konfiguration: winnerStatKeys kommt aus der Reihen-weiten seriesStatConfig,
   // placementPoints bewusst aus der Event-eigenen statConfigJson — siehe EventEditClient.tsx
-  // bracketWinnerStatKeys/bracketMatchWinStatKeys/bracketPlacementPoints (Zeilen 658-683).
-  let matchWinStatKeys: string[] = [];
+  // bracketWinnerStatKeys/bracketPlacementPoints. Ob Match Win erfasst wird: tracksMatchWin.
   let winnerStatKeys: string[] = [];
   if (event.series?.seriesStatConfig) {
     try {
-      const cfg = JSON.parse(event.series.seriesStatConfig) as { matchWinStatKeys?: string[]; winnerStatKeys?: string[] };
-      matchWinStatKeys = cfg.matchWinStatKeys ?? [];
+      const cfg = JSON.parse(event.series.seriesStatConfig) as { winnerStatKeys?: string[] };
       winnerStatKeys = cfg.winnerStatKeys ?? [];
     } catch {
       // ignore malformed config
     }
   }
   let placementPoints: Record<string, number> | null = null;
-  let matchWinPoints = 0;
   if (event.statConfigJson) {
     try {
-      const cfg = JSON.parse(event.statConfigJson) as { placementPoints?: Record<string, number>; matchWinPoints?: number };
-      if (typeof cfg.matchWinPoints === "number") matchWinPoints = cfg.matchWinPoints;
+      const cfg = JSON.parse(event.statConfigJson) as { placementPoints?: Record<string, number> };
       if (cfg.placementPoints && Object.keys(cfg.placementPoints).length > 0) placementPoints = cfg.placementPoints;
     } catch {
       // ignore malformed config
@@ -145,8 +141,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const isCoop = event.format === "coop_stats";
   const coopConfig = {
-    // Event-eigene Punkte je Match Win (Reiter "Spielplan") machen den Match Win ebenfalls erfassbar
-    trackMatchWin: supportsMatchWin(event.format) && (matchWinStatKeys.length > 0 || matchWinPoints !== 0),
+    // Dieselbe Regel wie die Turnierverwaltung der Website (u.a. eigenständige Events immer)
+    trackMatchWin: tracksMatchWin({ ...event, seriesStatConfig: event.series?.seriesStatConfig ?? null }),
     trackPlacement: isCoop && !!placementPoints,
     placementPoints,
   };
