@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
-import { poolModes, steamSearchAppIds } from "./discover-parse";
+import { poolModes, steamSearchAppIds, steamSoloOnly } from "./discover-parse";
 import { igdbConfigured } from "./igdb";
 import { igdbReady } from "./options";
 import { fetchSteamGameDraft } from "./steam";
@@ -162,7 +162,8 @@ export async function fillPoolDetails(limit = DETAILS_PER_RUN): Promise<{ ready:
       const r = results[k];
       if (!r.ok) { failed++; continue; } // Steam nicht erreichbar → nächster Lauf
       const d = r.d;
-      if (!d) {
+      // Reine Solospiele gehören nicht in den Mehrspieler-Pool (Steam-Tags sind dort oft zu großzügig)
+      if (!d || steamSoloOnly(d)) {
         rejected++;
         await prisma.discoverPoolGame.update({ where: { steamAppId }, data: { status: "rejected", checkedAt: now } });
         continue;
@@ -218,8 +219,8 @@ export async function getPoolItems(): Promise<DiscoverItem[]> {
   const rows = await prisma.discoverPoolGame.findMany({ where: { status: "ready" }, orderBy: { rank: "asc" } });
   const igdbOn = igdbConfigured();
   // Erst nach dem IGDB-Abgleich in den Stapel (Spielerzahl, Koop/PvP) — siehe igdbReady
-  const ready = rows.filter(r => igdbReady(
-    { modes: poolModes(r.modes, r.steamTags), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers },
+  const ready = rows.filter(r => !steamSoloOnly(r) && igdbReady(
+    { modes: poolModes(r.modes, r.steamTags, r.maxPlayers), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers },
     !!r.igdbCheckedAt, r.checkedAt ?? r.createdAt, igdbOn,
   ));
   return ready.map(r => ({
@@ -233,7 +234,7 @@ export async function getPoolItems(): Promise<DiscoverItem[]> {
     description: r.description,
     genres: r.genres as DiscoverItem["genres"],
     // Steam-Kategorien plus die Mehrspieler-Tags, unter denen das Spiel gefunden wurde (Kategorien sind oft unvollständig)
-    modes: poolModes(r.modes, r.steamTags),
+    modes: poolModes(r.modes, r.steamTags, r.maxPlayers),
     platforms: r.platforms as DiscoverItem["platforms"],
     crossplay: r.crossplay,
     isFree: r.isFree,

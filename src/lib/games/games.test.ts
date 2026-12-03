@@ -472,6 +472,9 @@ describe("Mehrspieler ohne Koop/PvP-Angabe (Steam-Kategorie \"Mehrspieler\")", (
     assert.deepEqual(poolModes(["pvp"], ["coop"]), ["coop", "pvp"]);
     assert.deepEqual(poolModes(["solo"], ["multiplayer"]), ["solo"], "nur \"Mehrspieler\" sagt nichts über Koop/PvP");
     assert.deepEqual(poolModes([], []), []);
+    // Human Host: Steam-Kategorien nur Einzelspieler (1/1), aber unter "Koop" gelistet → bleibt Solo
+    assert.deepEqual(poolModes(["solo"], ["coop", "online_coop"], 1), ["solo"]);
+    assert.deepEqual(poolModes(["solo"], ["coop"], null), ["solo", "coop"], "Mehrspieler ohne Angabe → Tag zählt");
   });
 });
 
@@ -537,5 +540,14 @@ describe("Spielerzahl aus IGDB für die Karte", () => {
       { minPlayers: 1, maxPlayers: 2 });
     assert.equal(igdbPlayers({ game_modes: [1, 3], multiplayer_modes: [] }), null);
     assert.equal(igdbPlayers({ game_modes: [1] }), null, "Solospiel");
+  });
+});
+
+describe("Reine Solospiele im Mehrspieler-Pool", () => {
+  test("steamSoloOnly: Einzelspieler-Kategorie ohne Mehrspieler", async () => {
+    const { steamSoloOnly } = await import("./discover-parse");
+    assert.equal(steamSoloOnly({ modes: ["solo"], maxPlayers: 1 }), true);
+    assert.equal(steamSoloOnly({ modes: ["solo"], maxPlayers: null }), false, "allgemeiner Mehrspieler");
+    assert.equal(steamSoloOnly({ modes: ["solo", "coop"], maxPlayers: 1 }), false);
   });
 });
