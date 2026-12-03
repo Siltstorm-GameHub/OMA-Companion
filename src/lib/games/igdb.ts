@@ -229,12 +229,22 @@ export async function findIgdbIdBySteamId(steamAppId: number): Promise<number | 
   return rows.find(r => steamAppIdFromUrls((r.websites ?? []).map(w => w.url)) === steamAppId)?.id ?? null;
 }
 
-/** Rohdaten für die Karten-Zusatzinfos: Screenshots und Spieldauer (game_time_to_beats). Wirft bei IGDB-Fehlern. */
-export async function fetchIgdbCardRaw(igdbId: number): Promise<{ screenshots: unknown; timeToBeat: unknown }> {
-  if (!igdbConfigured() || !Number.isInteger(igdbId) || igdbId <= 0) return { screenshots: null, timeToBeat: null };
+/** Spielerzahl aus IGDB-Spieldaten (game_modes, multiplayer_modes); null = IGDB kennt keine Höchstzahl. */
+export function igdbPlayers(data: Pick<IgdbGameData, "game_modes" | "multiplayer_modes">): { minPlayers: number | null; maxPlayers: number } | null {
+  const d = parseIgdbGame({ id: 0, ...data } as IgdbGameData);
+  return d.maxPlayers !== null && d.maxPlayers > 1 ? { minPlayers: d.minPlayers, maxPlayers: d.maxPlayers } : null;
+}
+
+const PLAYER_FIELDS = "game_modes,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax,multiplayer_modes.offlinemax," +
+  "multiplayer_modes.offlinecoopmax,multiplayer_modes.lancoop,multiplayer_modes.onlinecoop,multiplayer_modes.offlinecoop";
+
+/** Rohdaten für die Karten-Zusatzinfos: Screenshots, Spieldauer (game_time_to_beats) und Spielerzahl. Wirft bei IGDB-Fehlern. */
+export async function fetchIgdbCardRaw(igdbId: number): Promise<{ screenshots: unknown; timeToBeat: unknown; players: ReturnType<typeof igdbPlayers> }> {
+  if (!igdbConfigured() || !Number.isInteger(igdbId) || igdbId <= 0) return { screenshots: null, timeToBeat: null, players: null };
   const [games, times] = await Promise.all([
-    igdbQuery<{ screenshots?: unknown }[]>("games", `fields screenshots.image_id; where id = ${igdbId}; limit 1;`),
+    igdbQuery<({ screenshots?: unknown } & Pick<IgdbGameData, "game_modes" | "multiplayer_modes">)[]>("games",
+      `fields screenshots.image_id,${PLAYER_FIELDS}; where id = ${igdbId}; limit 1;`),
     igdbQuery<unknown[]>("game_time_to_beats", `fields hastily,normally,completely; where game_id = ${igdbId}; limit 1;`),
   ]);
-  return { screenshots: games[0]?.screenshots ?? null, timeToBeat: times };
+  return { screenshots: games[0]?.screenshots ?? null, timeToBeat: times, players: games[0] ? igdbPlayers(games[0]) : null };
 }

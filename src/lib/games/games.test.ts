@@ -529,3 +529,13 @@ describe("Game Pass für Entdecken-Karten", () => {
     assert.deepEqual(idx.alt, ["gamepass_xbox"], "aus dem PC-Katalog verschwunden, Xbox unbekannt → bleibt");
   });
 });
+
+describe("Spielerzahl aus IGDB für die Karte", () => {
+  test("Solo + Online-Koop bis 2 → 1–2, ohne Höchstzahl → null", async () => {
+    const { igdbPlayers } = await import("./igdb");
+    assert.deepEqual(igdbPlayers({ game_modes: [1, 3], multiplayer_modes: [{ onlinecoopmax: 2, onlinecoop: true }] }),
+      { minPlayers: 1, maxPlayers: 2 });
+    assert.equal(igdbPlayers({ game_modes: [1, 3], multiplayer_modes: [] }), null);
+    assert.equal(igdbPlayers({ game_modes: [1] }), null, "Solospiel");
+  });
+});

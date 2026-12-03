@@ -32,9 +32,11 @@ export interface CardExtras {
   screenshots: CardScreenshot[];
   reviews: CardReviews | null;
   timeToBeat: CardTimeToBeat | null;
+  /** Spielerzahl laut IGDB — die Karte nutzt sie, wenn sie selbst keine Höchstzahl kennt (Steam liefert keine) */
+  players: { minPlayers: number | null; maxPlayers: number } | null;
 }
 
-export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null };
+export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null, players: null };
 
 export const MAX_SCREENSHOTS = 3;
 

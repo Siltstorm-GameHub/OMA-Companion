@@ -786,7 +786,11 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
     return () => ro.disconnect();
   }, [card.fields.description]);
   const f = card.fields;
-  const players = formatPlayers(f.minPlayers, f.maxPlayers);
+  // Steam kennt keine Höchstzahl → die von IGDB nehmen (lädt mit den Zusatzinfos nach)
+  const igdbPlayers = f.maxPlayers === null ? extras?.players ?? null : null;
+  const players = igdbPlayers
+    ? formatPlayers(f.minPlayers ?? igdbPlayers.minPlayers, igdbPlayers.maxPlayers)
+    : formatPlayers(f.minPlayers, f.maxPlayers);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
   const price = formatPrice(card.priceCents, card.priceCurrency);
   const oldPrice = card.discountPercent > 0 && card.priceInitialCents !== null && card.priceCents !== null && card.priceInitialCents > card.priceCents

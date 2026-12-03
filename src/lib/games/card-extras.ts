@@ -46,10 +46,10 @@ const igdbIdOfSteam = unstable_cache(
   ["games-card-extras-igdb-id"], { revalidate: 7 * DAY },
 );
 
-const igdbExtras = unstable_cache(async (igdbId: number): Promise<{ screenshots: CardScreenshot[]; timeToBeat: CardTimeToBeat | null }> => {
+const igdbExtras = unstable_cache(async (igdbId: number): Promise<{ screenshots: CardScreenshot[]; timeToBeat: CardTimeToBeat | null; players: CardExtras["players"] }> => {
   const raw = await fetchIgdbCardRaw(igdbId);
-  return { screenshots: parseIgdbScreenshots(raw.screenshots), timeToBeat: parseTimeToBeat(raw.timeToBeat) };
-}, ["games-card-extras-igdb"], { revalidate: DAY });
+  return { screenshots: parseIgdbScreenshots(raw.screenshots), timeToBeat: parseTimeToBeat(raw.timeToBeat), players: raw.players };
+}, ["games-card-extras-igdb-v2"], { revalidate: DAY });
 
 /** Fehler einer Quelle protokollieren und mit `fallback` weitermachen */
 async function safe<T>(label: string, p: Promise<T>, fallback: T): Promise<T> {
@@ -84,5 +84,6 @@ export async function getCardExtras(ids: { steamAppId: number | null; igdbId: nu
     screenshots: screens.length > 0 ? screens : igdb?.screenshots ?? [],
     reviews,
     timeToBeat: igdb?.timeToBeat ?? null,
+    players: igdb?.players ?? null,
   };
 }
