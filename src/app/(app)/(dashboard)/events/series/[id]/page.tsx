@@ -175,6 +175,8 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
 
   if (!series) notFound();
   if (series.hidden && !isMod) notFound();
+  // Vorbereitete Folgesaison ist noch nicht öffentlich (lib/series-planned-season.ts)
+  if (series.status === "planned") notFound();
 
   const seriesColor = resolveSeriesColor(series.icon);
 
@@ -526,7 +528,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   // Grundlage für All-Time-Tabelle, Saison-Umschalter, Archiv und Titelverteidiger-Abzeichen
   const groupSeasons = series.groupId
     ? await prisma.eventSeries.findMany({
-        where: { groupId: series.groupId },
+        where: { groupId: series.groupId, status: { not: "planned" } },
         select: {
           id: true, name: true, status: true, seasonNumber: true, archivedAt: true, createdAt: true,
           seriesStatConfig: true, legacyStandings: true, seriesCompletionData: true,

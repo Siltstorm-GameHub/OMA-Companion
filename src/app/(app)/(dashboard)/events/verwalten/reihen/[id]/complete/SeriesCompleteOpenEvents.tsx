@@ -5,7 +5,7 @@ import type { SeriesComplete } from "./useSeriesComplete";
 
 /** Kommende offene Termine: verschieben, löschen oder lassen. */
 export default function SeriesCompleteOpenEvents({ ctx }: { ctx: SeriesComplete }) {
-  const { openEvents, startNewSeason, setOpenEventsAction, effectiveOpenEventsAction } = ctx;
+  const { openEvents, startNewSeason, setOpenEventsAction, effectiveOpenEventsAction, plannedSeason } = ctx;
   return (
     <div className="rounded-control p-4 space-y-3" style={{ background: "rgba(245,158,11,0.05)", border: "1px solid rgba(245,158,11,0.2)" }}>
               <div className="flex items-center gap-2">
@@ -27,7 +27,9 @@ export default function SeriesCompleteOpenEvents({ ctx }: { ctx: SeriesComplete 
               </ul>
               <div className="space-y-1.5">
                 {([
-                  ["move", "In die neue Saison verschieben", startNewSeason
+                  ["move", "In die neue Saison verschieben", plannedSeason
+                    ? `Die Termine wandern mit allen Anmeldungen direkt in „${plannedSeason.name}“.`
+                    : startNewSeason
                     ? "Die Termine wandern mit allen Anmeldungen in die neue Saison, sobald du sie im Saison-Assistenten anlegst."
                     : "Nur mit „Neue Saison starten“ möglich — sonst bleiben die Termine in dieser Saison."],
                   ["delete", "Löschen", "Die Termine werden samt Anmeldungen und Discord-Ankündigung entfernt."],

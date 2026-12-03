@@ -7,7 +7,7 @@ import { OpenEventsAction, computeGroups, computePlacementMap , type Props } fro
 /** Zustand, abgeleitete Werte und Aktionen von SeriesCompleteClient (aufgeteilt in Hook + Reiter-Komponenten). */
 export function useSeriesComplete({
   seriesId, seriesName, seriesIcon, statFields, participants, userStats, rewardsConfig,
-  isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents = [], isTournamentSeries,
+  isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents = [], isTournamentSeries, plannedSeason = null,
 }: Props) {
   const router = useRouter();
 
@@ -56,7 +56,9 @@ export function useSeriesComplete({
   });
 
   /* ── Neue Saison ── */
-  const [startNewSeason, setStartNewSeason] = useState(!isReEdit);
+  const [startNewSeasonChoice, setStartNewSeason] = useState(!isReEdit);
+  // Ist die nächste Saison schon vorbereitet, startet sie mit dem Abschluss — keine Wahl nötig
+  const startNewSeason = !isReEdit && (!!plannedSeason || startNewSeasonChoice);
 
   /* ── Offene Termine ── */
   const [openEventsAction, setOpenEventsAction] = useState<OpenEventsAction>("move");
@@ -183,7 +185,7 @@ export function useSeriesComplete({
         setConfirmPollOnly(null);
         return;
       }
-      const data = await res.json() as { startNewSeason?: boolean };
+      const data = await res.json() as { startNewSeason?: boolean; startedSeason?: { id: string; name: string; eventsCreated: number; movedEvents: number } | null };
       if (pollOnly) {
         toast.success("Saison abgeschlossen – Abstimmung kann später nachgetragen werden");
       } else if (isPollOnly) {
@@ -191,8 +193,18 @@ export function useSeriesComplete({
       } else {
         toast.success(isReEdit ? `„${seriesName}" aktualisiert` : `„${seriesName}" erfolgreich abgeschlossen`);
       }
+      const started = data.startedSeason;
+      if (started) {
+        toast.success(
+          `Saison „${started.name}" gestartet` +
+          (started.movedEvents > 0 ? ` – ${started.movedEvents} offene Termine übernommen` : started.eventsCreated > 0 ? ` – ${started.eventsCreated} Termin${started.eventsCreated === 1 ? "" : "e"} angelegt` : ""),
+        );
+      } else if (plannedSeason && !isReEdit) {
+        toast.error(`Die vorbereitete Saison „${plannedSeason.name}" konnte nicht automatisch starten – bitte dort prüfen.`);
+      }
       router.push(
-        !pollOnly && data.startNewSeason
+        started ? `/events/verwalten/reihen/${started.id}`
+        : !pollOnly && data.startNewSeason
           ? `/events/verwalten/reihen/${seriesId}/new-season`
           : `/events/verwalten/reihen/${seriesId}`
       );
@@ -201,7 +213,7 @@ export function useSeriesComplete({
     }
   }
 
-  return { seriesId, seriesName, seriesIcon, statFields, participants, userStats, rewardsConfig, isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents, isTournamentSeries, router, isPollOnly, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, pollEnabled, setPollEnabled, pollQuestion, setPollQuestion, pollCoins, setPollCoins, pollRankPts, setPollRankPts, pollExcluded, setPollExcluded, pollVotes, setPollVotes, startNewSeason, setStartNewSeason, openEventsAction, setOpenEventsAction, confirmPollOnly, setConfirmPollOnly, loading, setLoading, rankingGroups, placementMap, pollEligible, pollWinners, payoutPreview, autoSort, toggleTied, moveUp, moveDown, onDragStart, onDragOver, effectiveOpenEventsAction, handleConfirm };
+  return { plannedSeason, seriesId, seriesName, seriesIcon, statFields, participants, userStats, rewardsConfig, isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents, isTournamentSeries, router, isPollOnly, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, pollEnabled, setPollEnabled, pollQuestion, setPollQuestion, pollCoins, setPollCoins, pollRankPts, setPollRankPts, pollExcluded, setPollExcluded, pollVotes, setPollVotes, startNewSeason, setStartNewSeason, openEventsAction, setOpenEventsAction, confirmPollOnly, setConfirmPollOnly, loading, setLoading, rankingGroups, placementMap, pollEligible, pollWinners, payoutPreview, autoSort, toggleTied, moveUp, moveDown, onDragStart, onDragOver, effectiveOpenEventsAction, handleConfirm };
 }
 
 export type SeriesComplete = ReturnType<typeof useSeriesComplete>;

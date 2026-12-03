@@ -22,8 +22,9 @@ export type SeriesTerm = { startAt: Date; endAt: Date | null; slotIndex: number 
  * Sieger-Ermittlung vom letzten Termin der Reihe, Spiel/Format/Kategorie/Umfragen/Turniervorlage von
  * der Reihe. Das Community-Ziel erbt der Termin live von der Reihe (lib/event-goal.ts).
  * publish: false = nicht ankündigen (Aufrufer kümmert sich selbst darum)
+ * overrides.type: Art des Termins, wenn die Reihe noch keinen hat (Start einer vorbereiteten Saison)
  */
-export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publish = true): Promise<GenerateResult> {
+export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publish = true, overrides: { type?: string } = {}): Promise<GenerateResult> {
   const series = await prisma.eventSeries.findUnique({
     where: { id: seriesId },
     include: {
@@ -42,6 +43,9 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
   if (!series) return { ok: false, status: 404, error: "Eventreihe nicht gefunden" };
   if (series.status === "archived") {
     return { ok: false, status: 409, error: "Diese Saison ist abgeschlossen — neue Termine gehören in die aktuelle Saison." };
+  }
+  if (series.status === "planned") {
+    return { ok: false, status: 409, error: "Diese Saison ist noch in Vorbereitung — ihre Termine entstehen, sobald sie startet." };
   }
   if (isNaN(term.startAt.getTime())) return { ok: false, status: 400, error: "Ungültiges Datum" };
   if (term.endAt && term.endAt <= term.startAt) return { ok: false, status: 400, error: "Das Ende muss nach dem Start liegen" };
@@ -87,7 +91,7 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         slotIndex: term.slotIndex,
         maxPlayers:  tplFields.maxPlayers,
         pointReward: lastEvent?.pointReward ?? 0,
-        type:        lastEvent?.type        ?? "community",
+        type:        lastEvent?.type        ?? overrides.type ?? "community",
         discordChannelId,
         seriesId,
         // Community-Reihe: Ersteller und Freigabe-Stand der Reihe; ausgeblendete Reihe → Termin ausgeblendet

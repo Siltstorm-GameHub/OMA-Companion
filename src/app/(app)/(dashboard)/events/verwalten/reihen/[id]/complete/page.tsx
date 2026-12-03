@@ -1,7 +1,7 @@
 import { requireRole } from "@/lib/roles";
 import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import SeriesCompleteClient from "./SeriesCompleteClient";
 import { computeStatStandings, type LegacyStandingRow, type StatConfig } from "@/lib/series-event-points";
 import { isOpenSeasonEvent } from "@/lib/series-seasons";
@@ -39,6 +39,8 @@ export default async function SeriesCompletePage({ params }: { params: Promise<{
   });
 
   if (!series) notFound();
+  // Vorbereitete Saison hat noch nicht begonnen — nichts abzuschließen
+  if (series.status === "planned") redirect(`/events/verwalten/reihen/${id}`);
 
   const statCfg: StatConfig = (() => {
     try { return series.seriesStatConfig ? JSON.parse(series.seriesStatConfig) : null; } catch { return null; }
@@ -91,6 +93,10 @@ export default async function SeriesCompletePage({ params }: { params: Promise<{
   const openEvents = isReEdit ? [] : series.events.filter(e => isOpenSeasonEvent(e) && e.startAt > nowTs).map(toOpen);
   const playedOpenEvents = isReEdit ? [] : series.events.filter(e => isOpenSeasonEvent(e) && e.startAt <= nowTs).map(toOpen);
   const isTournamentSeries = series.events[0]?.type === "tournament";
+  // Schon vorbereitete Folgesaison: startet automatisch mit diesem Abschluss (lib/series-planned-season.ts)
+  const plannedSeason = !isReEdit && series.groupId
+    ? await prisma.eventSeries.findFirst({ where: { groupId: series.groupId, status: "planned" }, select: { id: true, name: true } })
+    : null;
 
   return (
     <SeriesCompleteClient
@@ -107,6 +113,7 @@ export default async function SeriesCompletePage({ params }: { params: Promise<{
       openEvents={openEvents}
       playedOpenEvents={playedOpenEvents}
       isTournamentSeries={isTournamentSeries}
+      plannedSeason={plannedSeason}
     />
   );
 }

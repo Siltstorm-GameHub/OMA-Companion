@@ -11,7 +11,7 @@ import { parseSchedule, addWallMinutes } from "@/lib/series-schedule";
 import { parseTermTemplate, templateFromEvent, type TermTemplate } from "@/lib/series-term-template";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { toDatetimeLocalBerlin, fromDatetimeLocalBerlin, formatBerlinDate } from "@/lib/time";
-import { parseStatAliases, parseTournamentTemplate, type StatAliases, type TournamentTemplate } from "@/lib/series-seasons";
+import { parsePlannedStart, parseStatAliases, parseTournamentTemplate, type StatAliases, type TournamentTemplate } from "@/lib/series-seasons";
 import { upcomingGoalOverrides } from "@/lib/event-goal";
 import { SeriesEvent, SettingsTabKey, PlacementReward, PollConfig, parseRewards, parsePollConfigs, Section, type SeriesDetailProps } from "./series-shared";
 
@@ -24,7 +24,9 @@ export function useSeriesDetail({
   const router = useRouter();
   // Abgeschlossene Saison: Punkteregeln, Belohnungen, Umfragen, Legacy, Spiel und Format sind gesperrt
   const isArchived = series.status === "archived";
-  const isTournamentSeries = (series.events as { type?: string }[]).some(e => e.type === "tournament");
+  // Vorbereitete Saison hat noch keine Termine — dann zählt die im Assistenten gewählte Art
+  const isTournamentSeries = (series.events as { type?: string }[]).some(e => e.type === "tournament")
+    || (series.status === "planned" && parsePlannedStart(series.seriesCompletionData).eventType === "tournament");
   const { confirm, ConfirmDialogElement } = useConfirm();
   const [tournamentTemplate, setTournamentTemplate] = useState<TournamentTemplate>(() => parseTournamentTemplate(series.tournamentTemplateJson));
   const [statAliases, setStatAliases] = useState<StatAliases>(() => parseStatAliases(series.statAliasesJson));
@@ -293,7 +295,7 @@ export function useSeriesDetail({
     if (res.ok) {
       setSavedSettings(settingsSnapshot);
       setApplyTermTemplate(false);
-      toast.success(isArchived ? "Saison gespeichert" : "Reihe gespeichert – geänderte Einstellungen gelten auch für die offenen Termine");
+      toast.success(isArchived || series.status === "planned" ? "Saison gespeichert" : "Reihe gespeichert – geänderte Einstellungen gelten auch für die offenen Termine");
       router.refresh();
     } else {
       toast.error((await res.json().catch(() => null))?.error ?? "Fehler beim Speichern");

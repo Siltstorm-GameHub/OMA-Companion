@@ -8,6 +8,7 @@ import { deleteEventRecord } from "@/lib/delete-event";
 import { computeStatStandings } from "@/lib/series-event-points";
 import { isOpenSeasonEvent, parseLegacyStandings, parseSeriesCompletion, parseStatConfig, type SeasonSnapshot } from "@/lib/series-seasons";
 import { revalidateTag } from "next/cache";
+import { SEASON_PLANNED, activatePlannedSeason } from "@/lib/series-planned-season";
 
 type PlacementReward = { place: number; coins: number; rankPoints: number };
 type RewardsConfig = { participationCoins: number; placements: PlacementReward[] };
@@ -50,6 +51,9 @@ export async function POST(
     where: { id: seriesId },
   });
   if (!series) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
+  if (series.status === SEASON_PLANNED) {
+    return NextResponse.json({ error: "Diese Saison ist erst vorbereitet und hat noch nicht begonnen." }, { status: 400 });
+  }
 
   const isReEdit = series.status === "archived";
   const oldCompletion: Record<string, unknown> = (() => {
@@ -223,6 +227,9 @@ export async function POST(
 
   // Die neue Saison wird nicht hier angelegt, sondern über den Saison-Setup-Assistenten unter
   // /events/verwalten/reihen/[id]/new-season, wo der Admin alle Einstellungen vor dem Erstellen anpassen kann.
+  // Wurde sie dort schon vorbereitet (status "planned"), startet sie jetzt: offene, zum Verschieben
+  // vorgemerkte Termine wandern hinein, sonst entsteht ihr erster Termin (lib/series-planned-season.ts).
+  const startedSeason = !isReEdit ? await activatePlannedSeason(groupId) : null;
 
   revalidateTag("dashboard-global", { expire: 0 });
 
@@ -237,7 +244,8 @@ export async function POST(
 
   return NextResponse.json({
     ok: true,
-    startNewSeason: !isReEdit && !!body.startNewSeason,
+    startNewSeason: !isReEdit && !startedSeason && !!body.startNewSeason,
+    startedSeason,
     groupId,
     seasonNumber: (series.seasonNumber ?? 1) + 1,
   });

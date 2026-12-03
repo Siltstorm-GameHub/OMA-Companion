@@ -19,7 +19,7 @@ import SeriesCompleteWinnerPreview from "./SeriesCompleteWinnerPreview";
  *  Aktionen in ./useSeriesComplete.tsx, Abschnitte in ./SeriesComplete*.tsx, Bausteine in ./series-complete-shared.tsx. */
 export default function SeriesCompleteClient(props: Props) {
   const ctx = useSeriesComplete(props);
-  const { seriesId, seriesName, seriesIcon, participants, isReEdit, openEvents, playedOpenEvents, isTournamentSeries, isPollOnly, rankingOrder, pollEnabled, startNewSeason, confirmPollOnly, setConfirmPollOnly, loading, rankingGroups, pollWinners, payoutPreview, effectiveOpenEventsAction, handleConfirm } = ctx;
+  const { plannedSeason, seriesId, seriesName, seriesIcon, participants, isReEdit, openEvents, playedOpenEvents, isTournamentSeries, isPollOnly, rankingOrder, pollEnabled, startNewSeason, confirmPollOnly, setConfirmPollOnly, loading, rankingGroups, pollWinners, payoutPreview, effectiveOpenEventsAction, handleConfirm } = ctx;
 
   return (
     <div className="space-y-4 p-5 sm:p-6 max-w-4xl mx-auto">
@@ -168,7 +168,7 @@ export default function SeriesCompleteClient(props: Props) {
                   {!isReEdit && (
                     <p className="text-xs text-subtle">
                       Danach ist die Saison gesperrt: keine neuen Termine und keine Änderungen an Punkteregeln oder Belohnungen mehr.
-                      {startNewSeason ? " Anschließend richtest du die neue Saison ein." : ""}
+                      {plannedSeason ? ` Danach startet „${plannedSeason.name}“.` : startNewSeason ? " Anschließend richtest du die neue Saison ein." : ""}
                     </p>
                   )}
 
@@ -188,7 +188,7 @@ export default function SeriesCompleteClient(props: Props) {
           })()}
 
           {/* Hinweis neue Saison */}
-          {!isReEdit && startNewSeason && (
+          {!isReEdit && startNewSeason && !plannedSeason && (
             <div className="rounded-control px-3 py-2 bg-surface-2 border border-line">
               <p className="text-xs text-subtle flex items-start gap-1.5">
                 <Plus className="w-3 h-3 shrink-0 mt-0.5 text-primary" />

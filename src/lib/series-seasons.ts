@@ -41,6 +41,30 @@ export function parseSeriesCompletion(json: string | null | undefined): SeriesCo
   } catch { return {}; }
 }
 
+// ── Vorbereitete Folgesaison (status "planned", lib/series-planned-season.ts) ──
+
+/** Was der Assistent beim Vorbereiten festgelegt hat, aber nicht an der Reihe selbst steht.
+ *  Gespeichert in seriesCompletionData der vorbereiteten Saison (dort sonst leer), beim Start gelöscht. */
+export type PlannedStart = {
+  /** Art der Termine: Community-Event oder Turnier */
+  eventType: "community" | "tournament";
+  /** Nur ohne feste Regel: beim Start gleich einen ersten Termin anlegen */
+  createFirstEvent: boolean;
+};
+
+export function serializePlannedStart(p: PlannedStart): string {
+  return JSON.stringify({ plannedStart: p });
+}
+
+export function parsePlannedStart(json: string | null | undefined): PlannedStart {
+  let raw: Partial<PlannedStart> = {};
+  try { raw = (json ? (JSON.parse(json) as { plannedStart?: Partial<PlannedStart> }).plannedStart : null) ?? {}; } catch { /* Standard */ }
+  return {
+    eventType: raw.eventType === "tournament" ? "tournament" : "community",
+    createFirstEvent: raw.createFirstEvent !== false,
+  };
+}
+
 export function parseStatConfig(json: string | null | undefined): StatConfig {
   try {
     const cfg = json ? JSON.parse(json) as StatConfig | null : null;

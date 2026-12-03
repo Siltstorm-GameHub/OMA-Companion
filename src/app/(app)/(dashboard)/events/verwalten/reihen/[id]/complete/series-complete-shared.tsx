@@ -19,6 +19,8 @@ export interface Props {
   initialData: Record<string, unknown> | null;
   /** Noch offene Termine der Saison (nur beim ersten Abschluss) */
   openEvents: { id: string; title: string; startAt: string; registrations: number }[];
+  /** Bereits vorbereitete Folgesaison — startet automatisch mit dem Abschluss */
+  plannedSeason?: { id: string; name: string } | null;
   /** Gespielt, aber nicht abgeschlossen — bleiben in der Saison, sollten vorher abgeschlossen werden */
   playedOpenEvents?: { id: string; title: string; startAt: string; registrations: number }[];
   /** Turnier-Reihe: der Gesamtsieger bekommt einen Eventreihen-Pokal */

@@ -5,9 +5,10 @@ import { getSessionUser, requireModeratorOrSquadCaptain, hasMinRole } from "@/li
 import { getCommunityLimits, seriesConfigLimits } from "@/lib/community-event-limits";
 import { assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
 import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson } from "@/lib/captain-reward-limits";
-import { isOpenSeasonEvent, parseSeriesCompletion, parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
+import { parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
+import { SEASON_PLANNED, assignMovedEvents, serializePlannedStart, takeOverPendingMoves } from "@/lib/series-planned-season";
 import { prisma } from "@/lib/prisma";
-import { assignSlots, previewTerms, sanitizeSchedule, scheduleProblem, serializeSchedule } from "@/lib/series-schedule";
+import { previewTerms, sanitizeSchedule, scheduleProblem, serializeSchedule } from "@/lib/series-schedule";
 import { ensureSeriesSchedule } from "@/lib/series-schedule-server";
 import { sanitizeTermTemplate } from "@/lib/series-term-template";
 import { publishEvent } from "@/lib/event-publish";
@@ -16,7 +17,7 @@ import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
 
 export async function GET() {
   const series = await prisma.eventSeries.findMany({
-    where: { hidden: false },
+    where: { hidden: false, status: { not: "planned" } },
     orderBy: { name: "asc" },
     include: { _count: { select: { events: true } } },
   });
@@ -85,28 +86,39 @@ export async function POST(req: NextRequest) {
     ? templateEventFields(template, fixedFormat, seriesEventStatFieldsFromConfig(typeof seriesStatConfig === "string" ? seriesStatConfig : seriesStatConfig ? JSON.stringify(seriesStatConfig) : null))
     : {};
 
+  // Folgesaison vorbereiten (status "planned", lib/series-planned-season.ts): während die laufende Saison
+  // noch läuft. Startet automatisch mit dem Abschluss der laufenden Saison — bis dahin keine Termine.
+  const planned = rawBody.planned === true;
+  if (planned && !groupId) return NextResponse.json({ error: "Eine Saison lässt sich nur für eine bestehende Reihe vorbereiten" }, { status: 400 });
+  if (planned && !isModerator) return NextResponse.json({ error: "Die nächste Saison bereitet ein Mod vor" }, { status: 403 });
+
   try {
-    // Neue Saison einer bestehenden Saison-Gruppe: höchstens EINE aktive Saison je Gruppe, Saisonnummer
-    // = höchste Nummer der Gruppe + 1 (nicht die der zufällig gewählten Vorgängersaison). Die Advisory-
-    // Lock serialisiert gleichzeitige Anlagen (Doppelklick, zwei Tabs) für dieselbe Gruppe.
+    // Neue Saison einer bestehenden Saison-Gruppe: höchstens EINE aktive und EINE vorbereitete Saison je
+    // Gruppe, Saisonnummer = höchste Nummer der Gruppe + 1 (nicht die der zufällig gewählten
+    // Vorgängersaison). Die Advisory-Lock serialisiert gleichzeitige Anlagen (Doppelklick, zwei Tabs).
     let movedEvents = 0;
     const series = await prisma.$transaction(async (tx) => {
       let season: { groupId: string; seasonNumber: number; icon: string | null; coverImageUrl: string | null; rules: string | null; statAliasesJson: string | null; createdById: string | null; approved: boolean } | null = null;
-      // Beim Abschluss der Vorsaison zum Verschieben vorgemerkte offene Termine
-      const moves: { fromSeriesId: string; completion: string; eventIds: string[] }[] = [];
       if (groupId) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${String(groupId)}))`;
         const groupSeasons = await tx.eventSeries.findMany({
           where: { groupId: String(groupId) },
-          select: { id: true, status: true, seasonNumber: true, icon: true, coverImageUrl: true, rules: true, squadId: true, createdById: true, approvalStatus: true, statAliasesJson: true, seriesCompletionData: true },
+          select: { id: true, status: true, seasonNumber: true, icon: true, coverImageUrl: true, rules: true, squadId: true, createdById: true, approvalStatus: true, statAliasesJson: true },
           orderBy: { seasonNumber: { sort: "desc", nulls: "last" } },
         });
         if (groupSeasons.length === 0) throw new SeasonError("Saison-Gruppe nicht gefunden", 404);
         if (!isModerator && !groupSeasons.some(g => (g.squadId && g.squadId === squadId) || g.createdById === currentUser.id)) {
           throw new SeasonError("Keine Berechtigung für diese Saison-Gruppe", 403);
         }
-        if (groupSeasons.some(g => g.status === "active")) {
-          throw new SeasonError("Für diese Reihe läuft bereits eine aktive Saison — erst abschließen, dann eine neue starten.", 409);
+        if (groupSeasons.some(g => g.status === SEASON_PLANNED)) {
+          throw new SeasonError("Für diese Reihe ist bereits eine nächste Saison vorbereitet — bearbeite diese.", 409);
+        }
+        const hasActive = groupSeasons.some(g => g.status === "active");
+        if (!planned && hasActive) {
+          throw new SeasonError("Für diese Reihe läuft bereits eine aktive Saison — erst abschließen oder die nächste Saison vorbereiten.", 409);
+        }
+        if (planned && !hasActive) {
+          throw new SeasonError("Es läuft keine Saison mehr — starte die neue Saison direkt.", 409);
         }
         const latest = groupSeasons[0];
         season = {
@@ -120,10 +132,6 @@ export async function POST(req: NextRequest) {
           createdById: latest.createdById,
           approved: groupSeasons.some(g => g.approvalStatus === "approved"),
         };
-        for (const g of groupSeasons) {
-          const ids = parseSeriesCompletion(g.seriesCompletionData).pendingMoveEventIds ?? [];
-          if (ids.length > 0 && g.seriesCompletionData) moves.push({ fromSeriesId: g.id, completion: g.seriesCompletionData, eventIds: ids });
-        }
       }
       const created = await tx.eventSeries.create({
         data: {
@@ -159,28 +167,20 @@ export async function POST(req: NextRequest) {
           // Eigenes Reihen-Bild aus dem Wizard (Vorlage, Upload oder URL) — sonst das der Vorsaison
           ...(coverUrl && { coverImageUrl: coverUrl }),
           tournamentTemplateJson: templateJson,
+          // Vorbereitete Saison: Art der Termine und "ersten Termin anlegen" für den späteren Start merken
+          ...(planned && {
+            status: SEASON_PLANNED,
+            seriesCompletionData: serializePlannedStart({ eventType: body.eventType === "tournament" ? "tournament" : "community", createFirstEvent: createFirst }),
+          }),
         },
       });
-      // Vorgemerkte Termine in die neue Saison übernehmen — nur solche, die noch offen sind
-      for (const m of moves) {
-        const candidates = await tx.event.findMany({
-          where: { id: { in: m.eventIds }, seriesId: m.fromSeriesId },
-          select: { id: true, status: true, completionData: true },
-        });
-        const movable = candidates.filter(isOpenSeasonEvent).map(e => e.id);
-        if (movable.length > 0) {
-          // Soll-Plätze der Vorsaison gelten nicht mehr — unten nach der neuen Regel zugeordnet
-          await tx.event.updateMany({ where: { id: { in: movable } }, data: { seriesId: created.id, slotIndex: null } });
-          movedEvents += movable.length;
-        }
-        const completion = parseSeriesCompletion(m.completion);
-        await tx.eventSeries.update({
-          where: { id: m.fromSeriesId },
-          data: { seriesCompletionData: JSON.stringify({ ...completion, pendingMoveEventIds: null }) },
-        });
-      }
+      // Beim Abschluss der Vorsaison zum Verschieben vorgemerkte offene Termine übernehmen
+      if (season && !planned) movedEvents = await takeOverPendingMoves(tx, season.groupId, created.id);
       return created;
     });
+
+    // Vorbereitete Saison: keine Termine, keine Ankündigung — das passiert beim Start
+    if (planned) return NextResponse.json({ ...series, eventsCreated: 0, movedEvents: 0, planned: true });
 
     // Termine: der erste Termin entsteht mit allen Einstellungen aus dem Assistenten, die weiteren legt
     // die Terminplanung im Vorlauf an (lib/series-schedule-server.ts) — sie übernehmen die Einstellungen
@@ -188,13 +188,8 @@ export async function POST(req: NextRequest) {
     // Regel zugeordnet statt eines neuen ersten Termins.
     let eventsCreated = 0;
     if (schedule) {
-      const moved = movedEvents > 0
-        ? await prisma.event.findMany({ where: { seriesId: series.id }, select: { id: true, startAt: true, endAt: true, status: true } })
-        : [];
-      if (moved.length > 0) {
-        for (const a of assignSlots(schedule, moved)) {
-          if (a.slotIndex != null) await prisma.event.update({ where: { id: a.eventId }, data: { slotIndex: a.slotIndex } });
-        }
+      if (movedEvents > 0) {
+        await assignMovedEvents(series.id, schedule);
       } else if (createFirst) {
         const first = previewTerms(schedule, 1)[0];
         const firstEvent = await prisma.event.create({

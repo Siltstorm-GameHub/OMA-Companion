@@ -25,6 +25,8 @@ export type ManageSeriesDTO = {
   archived: boolean;
   /** Mods: Saison kürzlich abgeschlossen, an neue Saison erinnern */
   newSeasonDue: boolean;
+  /** Laufende Saison: die nächste ist schon vorbereitet (startet mit dem Abschluss) */
+  nextSeasonPlanned?: boolean;
 };
 /** Freigabe-Eintrag; `facts` = das Wichtigste auf einen Blick (Termin, Art, Anmeldungen, Belohnungen) */
 export type ManageApproval = { kind: "events" | "series"; id: string; title: string; by: string; since: string; facts: string[]; href: string };
@@ -469,8 +471,9 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                               : s.next ? ` · nächster ${formatBerlinDate(s.next, { weekday: "short", day: "numeric", month: "numeric" })}`
                               : s.total > 0 ? " · kein Termin geplant" : ""}
                           </span>
-                          {(s.awaitingApproval || s.rejected || s.hidden) && (
+                          {(s.awaitingApproval || s.rejected || s.hidden || s.nextSeasonPlanned) && (
                             <span className="mt-1 flex flex-wrap gap-1">
+                              {s.nextSeasonPlanned && <Tag tone="teal">Nächste Saison vorbereitet</Tag>}
                               {s.awaitingApproval && <Tag tone="amber">Freigabe offen</Tag>}
                               {s.rejected && <Tag tone="rose">Abgelehnt</Tag>}
                               {s.hidden && !s.rejected && <Tag tone="rose">Ausgeblendet</Tag>}

@@ -77,6 +77,9 @@ export async function PATCH(req: NextRequest) {
       if (target?.status === "archived") {
         return NextResponse.json({ error: "Diese Saison ist abgeschlossen — Termine können nicht mehr hinzugefügt werden." }, { status: 409 });
       }
+      if (target?.status === "planned") {
+        return NextResponse.json({ error: "Diese Saison ist noch in Vorbereitung — Termine können erst nach ihrem Start hinzugefügt werden." }, { status: 409 });
+      }
       if (target?.scheduleMode === "runden") {
         return NextResponse.json({ error: "In eine Challenge-Reihe lassen sich keine Termine verschieben — ihre Runden entstehen automatisch." }, { status: 409 });
       }

@@ -16,7 +16,8 @@ import { ensureSeriesSchedule } from "@/lib/series-schedule-server";
  *                                                            die Regel ändert (Termine neu zuordnen)
  *   fixes?: { eventId, startAt?, endAt? }[]                 — Korrekturen aus dem Zuordnungs-Dialog
  * }
- * Die Ablaufart lässt sich nach dem ersten Festlegen nur noch mit einer neuen Saison wechseln.
+ * Die Ablaufart lässt sich nach dem ersten Festlegen nur noch mit einer neuen Saison wechseln (auch in
+ * einer vorbereiteten Saison, solange sie nicht gestartet ist).
  * Danach werden fehlende kommende Termine sofort angelegt und angekündigt.
  */
 export async function POST(req: NextRequest) {
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
   if (!schedule) return NextResponse.json({ error: "Ablaufart und erster Termin fehlen" }, { status: 400 });
   const problem = scheduleProblem(schedule);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-  if (series.scheduleMode && schedule.mode !== series.scheduleMode) {
+  // Vorbereitete Saison (noch ohne Termine): Ablaufart frei wählbar, Termine entstehen erst beim Start
+  if (series.status !== "planned" && series.scheduleMode && schedule.mode !== series.scheduleMode) {
     return NextResponse.json({ error: "Die Ablaufart lässt sich nur mit einer neuen Saison wechseln." }, { status: 400 });
   }
 

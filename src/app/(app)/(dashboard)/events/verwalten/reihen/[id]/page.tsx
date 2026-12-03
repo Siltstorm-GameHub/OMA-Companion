@@ -8,6 +8,7 @@ import ApprovalBanner from "../../ApprovalBanner";
 import { APPROVAL_PENDING, APPROVAL_REJECTED } from "@/lib/community-events";
 import { parseSeriesCompletion, parseStatConfig, seasonStandings } from "@/lib/series-seasons";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
+import { MAX_END_COUNT, parseSchedule, planUpcoming } from "@/lib/series-schedule";
 
 export default async function AdminSeriesDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
@@ -53,15 +54,35 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   const groupSeasons = series.groupId
     ? await prisma.eventSeries.findMany({
         where: { groupId: series.groupId },
-        select: { id: true, status: true, seasonNumber: true, seriesStatConfig: true, seriesCompletionData: true },
+        select: { id: true, name: true, status: true, seasonNumber: true, seriesStatConfig: true, seriesCompletionData: true },
       })
     : [];
+  // Saisonwechsel: vorbereitete Folgesaison bzw. die laufende Saison, mit deren Abschluss sie startet
+  const pick = (status: string) => {
+    const g = groupSeasons.find(x => x.id !== series.id && x.status === status);
+    return g ? { id: g.id, name: g.name } : null;
+  };
+  const seasonLink = {
+    planned: series.status === "active" ? pick("planned") : null,
+    running: series.status === "planned" ? pick("active") : null,
+  };
+  // Laufende Saison mit festem Ende: letzter (geplanter) Termin — für den Hinweis "nächste Saison vorbereiten"
+  const ownSchedule = series.status === "active" ? parseSchedule(series.scheduleJson) : null;
+  const remainingTerms = ownSchedule && ownSchedule.end.type !== "none"
+    ? planUpcoming({ ...ownSchedule, aheadCount: MAX_END_COUNT }, series.events)
+    : [];
+  const seasonEndsAt = ownSchedule && ownSchedule.end.type !== "none"
+    ? [...series.events, ...remainingTerms].reduce<Date | null>((max, e) => {
+        const t = e.endAt ?? e.startAt;
+        return !max || t > max ? t : max;
+      }, null)?.toISOString() ?? null
+    : null;
   const hasActiveSibling = series.status === "archived" && series.groupId
     ? groupSeasons.some(g => g.status === "active")
     : true;
   // Abschluss rückgängig machen: nur ohne spätere Saison (siehe DELETE /api/admin/series/[id]/complete)
   const canUndoCompletion = series.status === "archived" && !groupSeasons.some(g =>
-    g.id !== series.id && (g.status === "active" || (g.seasonNumber ?? 1) > (series.seasonNumber ?? 1)));
+    g.id !== series.id && (g.status === "active" || g.status === "planned" || (g.seasonNumber ?? 1) > (series.seasonNumber ?? 1)));
 
   // Spielwahl: kommende Termine ohne Abstimmung (noch nicht ausgelost) — nur für Mods
   const upcomingWithoutVote = isModerator
@@ -125,6 +146,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
         seasonCount={groupSeasons.length} groupStatFields={groupStatFields}
         goalLimits={goalLimits} rewardLimits={rewardLimits} top3={top3}
         initialTab={initialTab}
+        seasonLink={seasonLink} seasonEndsAt={seasonEndsAt}
         gameVote={isModerator && series.status !== "archived" ? {
           initial: parseGameVoteConfig(series.gameVoteJson),
           upcoming: upcomingWithoutVote.map(e => ({ ...e, startAt: e.startAt.toISOString() })),

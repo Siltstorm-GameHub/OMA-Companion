@@ -617,6 +617,7 @@ export function useEventWizard({
         spectatorMode,
         spectatorRewardJson: spectatorMode ? { coins: spectatorCoins, rankPoints: spectatorRankPts } : null,
         groupId: seasonPrefill?.groupId,
+        ...(seasonPrefill?.prepare && { planned: true }),
         tournamentTemplateJson: eventType === "tournament" ? tournamentTemplate
           : tournamentTemplate.communityGoal ? { communityGoal: tournamentTemplate.communityGoal } : null,
       }),
@@ -631,6 +632,11 @@ export function useEventWizard({
     const created = await res.json();
     draftDone.current = true;
     clearDraft();
+    if (created.planned) {
+      toast.success(`Saison „${seriesName}" vorbereitet – sie startet automatisch, sobald „${seasonPrefill?.oldSeriesName ?? "die laufende Saison"}" abgeschlossen ist.`);
+      router.push(`/events/verwalten/reihen/${created.id}`);
+      return;
+    }
     toast.success(
       (seasonPrefill ? `Saison „${seriesName}" gestartet` : `Eventreihe „${seriesName}" erstellt`) +
       (created.eventsCreated > 0 ? ` – ${created.eventsCreated} ${created.eventsCreated === 1 ? TERM_LABEL[schedule.mode].one : TERM_LABEL[schedule.mode].many} angelegt` : "") +

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { CalendarPlus } from "@/components/icons";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Repeat } from "@/components/icons";
-import { RefreshCw, Save, Coins, ExternalLink, Archive, Vote, Trash2, EyeOff, Clock, Lock } from "@/components/icons";
+import { RefreshCw, Save, Coins, ExternalLink, Archive, Vote, Trash2, EyeOff, Clock, Lock, CalendarClock } from "@/components/icons";
+import { toast } from "sonner";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import SeriesIcon from "@/components/SeriesIcon";
 import { formatBerlinDate } from "@/lib/time";
@@ -32,6 +33,25 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())[0] ?? null;
   const attentionCount = evs.filter(e => needsAttention(e)).length;
   const top3 = props.top3 ?? [];
+  const isPlanned = series.status === "planned";
+  const { seasonLink, seasonEndsAt } = props;
+  // Saisonende in Sicht (letzter Termin in ≤ 30 Tagen oder schon vorbei): Vorbereiten hervorheben
+  const seasonEndingSoon = !!seasonEndsAt && new Date(seasonEndsAt).getTime() - nowMs < 30 * 24 * 60 * 60 * 1000;
+  const [starting, setStarting] = useState(false);
+  async function startPlannedNow() {
+    if (!(await confirm({
+      title: "Saison jetzt starten",
+      description: `„${series.name}“ wird zur laufenden Saison: Ihre Termine entstehen und werden angekündigt (Discord, Push).`,
+      confirmLabel: "Jetzt starten",
+    }))) return;
+    setStarting(true);
+    const res = await fetch(`/api/admin/series/${series.id}/start`, { method: "POST" });
+    setStarting(false);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast.error(data.error ?? "Start fehlgeschlagen"); return; }
+    toast.success(`Saison gestartet${data.eventsCreated > 0 ? ` – ${data.eventsCreated} Termin${data.eventsCreated === 1 ? "" : "e"} angelegt` : ""}`);
+    ctx.router.refresh();
+  }
   const memberCanDelete = !isModerator && series.status === "active"
     && !(series.events as { status: string }[]).some(e => e.status === "finished" || e.status === "umfrage");
 
@@ -65,8 +85,50 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         </div>
       )}
 
+      {/* Vorbereitete Folgesaison (lib/series-planned-season.ts): startet mit dem Abschluss der laufenden */}
+      {isPlanned && (
+        <div className="flex items-center gap-3 rounded-control px-4 py-3 border border-primary/30 bg-primary/[0.06] flex-wrap">
+          <CalendarClock className="w-4 h-4 text-primary shrink-0" />
+          <p className="flex-1 min-w-[14rem] text-sm text-primary-fg">
+            {seasonLink?.running ? (
+              <>Diese Saison ist vorbereitet und startet automatisch, sobald du „{seasonLink.running.name}“ abschließt.
+              Bis dahin hat sie keine Termine und ist nicht öffentlich sichtbar — alle Einstellungen, auch die Terminplanung, kannst du hier noch ändern.</>
+            ) : (
+              <>Diese Saison ist vorbereitet, aber es läuft keine Saison mehr, mit deren Abschluss sie starten könnte.</>
+            )}
+          </p>
+          {seasonLink?.running ? (
+            <Link href={`/events/verwalten/reihen/${seasonLink.running.id}`}
+              className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-primary-fg border border-primary/30 hover:border-primary/50 rounded-control px-3 py-1.5 transition-all max-lg:min-h-10">
+              Zur laufenden Saison <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          ) : isModerator && (
+            <button type="button" onClick={startPlannedNow} disabled={starting}
+              className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-control bg-primary hover:bg-primary-hover text-primary-ink disabled:opacity-50 max-lg:min-h-10">
+              {starting ? "Startet…" : "Jetzt starten"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Laufende Saison: nächste Saison vorbereiten bzw. zur vorbereiteten */}
+      {series.status === "active" && isModerator && (seasonLink?.planned || seasonEndingSoon) && (
+        <div className="flex items-center gap-3 rounded-control px-4 py-3 border border-primary/20 bg-primary/[0.06] flex-wrap">
+          <Repeat className="w-4 h-4 text-primary shrink-0" />
+          <p className="flex-1 min-w-[14rem] text-sm text-primary-fg">
+            {seasonLink?.planned
+              ? <>Die nächste Saison „{seasonLink.planned.name}“ ist vorbereitet und startet mit dem Abschluss dieser Saison.</>
+              : <>Das Ende dieser Saison naht{seasonEndsAt ? ` (letzter Termin am ${formatBerlinDate(seasonEndsAt, { day: "2-digit", month: "2-digit", year: "numeric" })})` : ""}. Bereite die nächste Saison schon jetzt vor — sie startet automatisch mit dem Abschluss.</>}
+          </p>
+          <Link href={seasonLink?.planned ? `/events/verwalten/reihen/${seasonLink.planned.id}` : `/events/verwalten/reihen/${series.id}/new-season`}
+            className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-primary-fg border border-primary/30 hover:border-primary/50 rounded-control px-3 py-1.5 transition-all max-lg:min-h-10">
+            {seasonLink?.planned ? "Vorbereitete Saison bearbeiten" : "Nächste Saison vorbereiten"} <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Alte Planung: Ablaufart noch nicht festgelegt — bis dahin keine automatischen Termine */}
-      {series.status === "active" && !scheduleMode && (
+      {(series.status === "active" || isPlanned) && !scheduleMode && (
         <div className="flex items-center gap-3 rounded-control px-4 py-3 border border-warning/40 bg-warning-soft">
           <Clock className="w-4 h-4 text-warning shrink-0" />
           <p className="flex-1 text-sm text-fg/90">
@@ -93,20 +155,31 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
             <h1 className="text-2xl font-bold break-words" style={{ color: seriesColor }}>{name || series.name}</h1>
             {description && <p className="text-sm text-subtle">{description}</p>}
             <p className="text-xs text-subtle">
-              {hidden ? "Ausgeblendet" : "Sichtbar"} · {registrationLocked ? "Anmeldung gesperrt" : "Anmeldung offen"}
+              {isPlanned ? "Vorbereitet · noch nicht gestartet" : <>{hidden ? "Ausgeblendet" : "Sichtbar"} · {registrationLocked ? "Anmeldung gesperrt" : "Anmeldung offen"}</>}
             </p>
           </div>
         </div>
         {/* Sichtbarkeit, Anmeldung und Squad: Reiter "Allgemein" (wirken sofort) */}
         <div className="flex items-center gap-2 flex-wrap">
+          {!isPlanned && (
           <Link
             href={`/events/series/${series.id}`}
             className="flex items-center gap-1.5 text-xs text-subtle hover:text-fg/90 border border-line hover:border-line-strong rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
           >
             <ExternalLink className="w-3.5 h-3.5" /> Öffentlich ansehen
           </Link>
+          )}
+          {/* Nächste Saison vorbereiten — jederzeit während der laufenden Saison (Mods) */}
+          {isModerator && series.status === "active" && !seasonLink?.planned && !seasonEndingSoon && (
+            <Link
+              href={`/events/verwalten/reihen/${series.id}/new-season`}
+              className="flex items-center gap-1.5 text-xs text-subtle hover:text-fg/90 border border-line hover:border-line-strong rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
+            >
+              <Repeat className="w-3.5 h-3.5" /> Nächste Saison vorbereiten
+            </Link>
+          )}
           {/* Saisonabschluss (Endwertung, Auszahlung) machen nur Mods */}
-          {!isModerator ? null : series.status === "archived" ? (
+          {!isModerator || isPlanned ? null : series.status === "archived" ? (
             <Link
               href={`/events/verwalten/reihen/${series.id}/complete`}
               className="flex items-center gap-1.5 text-xs text-primary-fg hover:text-primary-fg border border-primary/35 hover:border-primary/35 rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
@@ -210,6 +283,8 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
               <span className="flex items-center gap-1.5 text-xs text-subtle">
                 <Lock className="w-3 h-3" /> Saison abgeschlossen — keine neuen Termine
               </span>
+            ) : isPlanned ? (
+              <span className="text-xs text-subtle">Termine entstehen beim Saisonstart</span>
             ) : scheduleMode === "runden" ? (
               <span className="text-xs text-subtle">Runden entstehen automatisch</span>
             ) : (
@@ -225,7 +300,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
 
           {series.events.length === 0 ? (
             <div className="text-center py-8 text-subtle text-sm border border-line rounded-control">
-              Noch keine Events in dieser Reihe
+              {isPlanned ? "Die Termine entstehen, sobald die Saison startet" : "Noch keine Events in dieser Reihe"}
             </div>
           ) : (
             <div className="rounded-control overflow-hidden border border-line">

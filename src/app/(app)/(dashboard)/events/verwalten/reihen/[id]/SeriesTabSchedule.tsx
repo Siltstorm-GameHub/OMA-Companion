@@ -26,6 +26,8 @@ const fmtRange = (start: Date | string, end?: Date | string | null) => end ? `${
  */
 export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
   const { series, isArchived, router, confirm } = ctx;
+  // Vorbereitete Saison: Ablaufart noch frei, beim Speichern entstehen keine Termine (erst beim Start)
+  const isPlanned = series.status === "planned";
   const events = series.events as Ev[];
   const mode: "termine" | "runden" | null = series.scheduleMode ?? null;
   const current = parseSchedule(series.scheduleJson ?? null);
@@ -56,7 +58,7 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
 
   // Vorschau: was beim Speichern neu entsteht (mit Zuordnung und Korrekturen)
   const willCreate = (() => {
-    if (!draft || scheduleProblem(draft)) return [];
+    if (!draft || isPlanned || scheduleProblem(draft)) return [];
     const slotOf = new Map(needsAssign ? assignments.map(a => [a.eventId, a.slotIndex]) : events.map(e => [e.id, e.slotIndex ?? null]));
     const fixed = evs.map(e => {
       const f = fixes.find(x => x.eventId === e.id);
@@ -154,6 +156,12 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
         )}
         {isArchived && !mode && <p className="text-sm text-subtle">Abgeschlossene Saison ohne Terminplanung.</p>}
 
+        {isPlanned && mode && current && (
+          <p className="text-xs text-subtle">
+            Vorbereitete Saison: Ablaufart und Regel kannst du bis zum Start frei ändern. Der erste {term.one} ist der erste reguläre Platz,
+            der beim Start noch nicht vorbei ist.
+          </p>
+        )}
         {mode === "termine" && !isArchived && upcoming.length > 0 && (
           <Section title="Kommende Termine" instant>
             <ul className="divide-y divide-line">
@@ -193,7 +201,7 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
   return (
     <Section title={mode ? "Planung bearbeiten" : "Ablaufart festlegen"} instant>
       <div className="space-y-5">
-        <ScheduleEditor value={draft} onChange={setDraft} lockMode={!!mode} previewCount={3} />
+        <ScheduleEditor value={draft} onChange={setDraft} lockMode={!!mode && !isPlanned} previewCount={3} />
 
         {needsAssign && events.length > 0 && (
           <div className="space-y-2">
@@ -244,7 +252,9 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
         {!scheduleProblem(draft) && (
           <div className="rounded-control border border-line bg-surface-2 p-3">
             <p className="text-sm font-medium text-fg mb-1">Beim Speichern</p>
-            {willCreate.length === 0 ? (
+            {isPlanned ? (
+              <p className="text-xs text-subtle">Die Saison ist erst vorbereitet — ihre {term.many} entstehen, sobald sie startet.</p>
+            ) : willCreate.length === 0 ? (
               <p className="text-xs text-subtle">Es entstehen keine neuen {term.many} — genug sind schon angelegt.</p>
             ) : (
               <ul className="space-y-0.5">

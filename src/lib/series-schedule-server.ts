@@ -44,7 +44,8 @@ export async function ensureSeriesSchedule(seriesId: string, now: Date = new Dat
       where: { id: seriesId },
       select: { status: true, scheduleMode: true, scheduleJson: true, events: { select: { slotIndex: true, startAt: true, endAt: true, status: true } } },
     });
-    if (!series || series.status === "archived" || !series.scheduleMode) return 0;
+    // Nur die laufende Saison: abgeschlossene nicht mehr, vorbereitete ("planned") erst ab ihrem Start
+    if (!series || series.status !== "active" || !series.scheduleMode) return 0;
     const schedule = parseSchedule(series.scheduleJson);
     if (!schedule) return 0;
     let created = 0;

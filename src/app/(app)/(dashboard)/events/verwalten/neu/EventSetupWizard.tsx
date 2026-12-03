@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Repeat, Check, CalendarDays, Copy, Eye } from "@/components/icons";
 import EventPreviewCard from "./wizard/steps/EventPreviewCard";
-import { formatBerlinDateTime } from "@/lib/time";
+import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
 import { useEventWizard, type EventWizardProps } from "./wizard/useEventWizard";
 import StepIndicator from "./wizard/steps/StepIndicator";
 import StepCategory from "./wizard/steps/StepCategory";
@@ -163,7 +163,7 @@ export default function EventSetupWizard(props: EventWizardProps) {
             : <CalendarDays className="w-4 h-4 text-primary" />}
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-fg">
             {seasonPrefill
-              ? `Saison ${seasonPrefill.seasonNumber} einrichten`
+              ? `Saison ${seasonPrefill.seasonNumber} ${seasonPrefill.prepare ? "vorbereiten" : "einrichten"}`
               : isSeriesMode ? "Neue Eventreihe" : quick ? "Event schnell anlegen" : "Neues Event"}
           </h1>
         </div>
@@ -198,6 +198,13 @@ export default function EventSetupWizard(props: EventWizardProps) {
       {seasonPrefill && (
         <p className="text-xs text-subtle -mt-3 mb-6">
           Vorausgefüllt aus „{seasonPrefill.oldSeriesName}“. Alles ist editierbar — Start- und Enddatum bitte prüfen.
+          {seasonPrefill.prepare && (
+            <span className="block mt-1 text-fg/90">
+              „{seasonPrefill.oldSeriesName}“ läuft noch{seasonPrefill.currentSeasonEndsAt ? ` (letzter Termin am ${formatBerlinDate(seasonPrefill.currentSeasonEndsAt, { day: "2-digit", month: "2-digit", year: "numeric" })})` : ""}.
+              Die neue Saison wird nur vorbereitet: Sie bekommt noch keine Termine und ist nicht öffentlich sichtbar. Sie startet
+              automatisch, sobald du die laufende Saison abschließt — bis dahin kannst du alle Einstellungen in der Reihen-Verwaltung ändern.
+            </span>
+          )}
         </p>
       )}
 
@@ -268,7 +275,7 @@ export default function EventSetupWizard(props: EventWizardProps) {
           {loading
             ? "Wird erstellt…"
             : isLastStep
-            ? (<><Check className="w-4 h-4" /> {seasonPrefill ? "Saison erstellen" : isSeriesMode ? "Eventreihe erstellen" : "Event erstellen"}</>)
+            ? (<><Check className="w-4 h-4" /> {seasonPrefill ? (seasonPrefill.prepare ? "Saison vorbereiten" : "Saison erstellen") : isSeriesMode ? "Eventreihe erstellen" : "Event erstellen"}</>)
             : (<>Weiter <ChevronRight className="w-4 h-4" /></>)}
         </button>
         </div>

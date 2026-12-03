@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyStatAliases, buildAllTimeStandings, isOpenSeasonEvent, parseStatAliases, parseTournamentTemplate,
   previousSeasonBadges, resolveStatAlias, seasonPlacements, seasonStandings, serializeTournamentTemplate,
-  templateEventFields,
+  templateEventFields, parsePlannedStart, serializePlannedStart,
 } from "./series-seasons";
 import type { SeriesStandingRow } from "./series-event-points";
 
@@ -136,5 +136,17 @@ describe("Turniervorlage", () => {
     assert.equal("statConfigJson" in templateEventFields(t, "coop_stats", ["Schritte"]), false);
     // Unvollständiges Ziel wird beim Einlesen verworfen
     assert.equal(parseTournamentTemplate(JSON.stringify({ communityGoal: { fields: [], target: 5 } })).communityGoal, undefined);
+  });
+});
+
+describe("parsePlannedStart (vorbereitete Folgesaison)", () => {
+  test("liest gespeicherte Start-Daten zurück", () => {
+    const json = serializePlannedStart({ eventType: "tournament", createFirstEvent: false });
+    assert.deepEqual(parsePlannedStart(json), { eventType: "tournament", createFirstEvent: false });
+  });
+  test("fällt bei fehlenden oder kaputten Daten auf Community + ersten Termin zurück", () => {
+    assert.deepEqual(parsePlannedStart(null), { eventType: "community", createFirstEvent: true });
+    assert.deepEqual(parsePlannedStart("kaputt"), { eventType: "community", createFirstEvent: true });
+    assert.deepEqual(parsePlannedStart(JSON.stringify({ finalRanking: [] })), { eventType: "community", createFirstEvent: true });
   });
 });

@@ -6,7 +6,7 @@ import { randomUUID } from "crypto";
 import EventSetupWizard from "../../../neu/EventSetupWizard";
 import type { EventCategory, EventGenre } from "@prisma/client";
 import { parseTournamentTemplate } from "@/lib/series-seasons";
-import { nextSeasonSchedule, parseSchedule, suggestSchedule } from "@/lib/series-schedule";
+import { MAX_END_COUNT, nextSeasonSchedule, parseSchedule, planUpcoming, suggestSchedule } from "@/lib/series-schedule";
 
 type StatRow = { field: string; pointsPer: number; eventPointsPer?: number; isWinnerStat?: boolean; isMatchWinStat?: boolean };
 type PlacementReward = { place: number; coins: number; rankPoints: number };
@@ -65,26 +65,38 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
   const series = await prisma.eventSeries.findUnique({ where: { id } });
   if (!series) notFound();
 
-  // Die alte Saison muss bereits abgeschlossen sein, bevor die neue eingerichtet werden kann.
-  if (series.status !== "archived") {
-    redirect(`/events/verwalten/reihen/${id}/complete`);
-  }
-
-  // Pro Saison-Gruppe darf nur eine Saison aktiv sein — läuft schon eine (z.B. nach Doppelklick oder
-  // beim Aufruf aus einer älteren Saison), direkt dorthin statt eine zweite anzulegen.
+  // Pro Saison-Gruppe höchstens eine aktive und eine vorbereitete Saison. Läuft die Saison noch, wird
+  // die nächste nur vorbereitet (status "planned") und startet mit ihrem Abschluss
+  // (lib/series-planned-season.ts). Gibt es schon eine vorbereitete, dorthin statt eine zweite anzulegen.
+  if (series.status === "planned") redirect(`/events/verwalten/reihen/${id}`);
   const groupSeasons = series.groupId
     ? await prisma.eventSeries.findMany({ where: { groupId: series.groupId }, select: { id: true, status: true, seasonNumber: true } })
     : [];
-  const activeSeason = groupSeasons.find(s => s.status === "active");
-  if (activeSeason) redirect(`/events/verwalten/reihen/${activeSeason.id}`);
+  const plannedSeason = groupSeasons.find(s => s.status === "planned");
+  if (plannedSeason) redirect(`/events/verwalten/reihen/${plannedSeason.id}`);
+  const activeSeason = series.status === "active" ? series : groupSeasons.find(s => s.status === "active");
+  // Aus einer älteren, abgeschlossenen Saison aufgerufen, während eine andere läuft → zur laufenden
+  if (activeSeason && activeSeason.id !== series.id) redirect(`/events/verwalten/reihen/${activeSeason.id}/new-season`);
+  const prepare = series.status === "active";
   const nextSeasonNumber = Math.max(series.seasonNumber ?? 1, ...groupSeasons.map(s => s.seasonNumber ?? 1)) + 1;
 
   // Terminplanung der neuen Saison: Regel der Vorsaison (alte Reihen: Vorschlag aus der alten Planung),
   // erster Termin = nächster regulärer Platz nach dem letzten Termin. Ablaufart ist hier änderbar.
-  const seasonEvents = await prisma.event.findMany({ where: { seriesId: id }, select: { startAt: true, endAt: true } });
-  const baseSchedule = parseSchedule(series.scheduleJson)
+  // Läuft die Saison noch und hat ein festes Ende, zählen auch ihre noch kommenden Termine mit.
+  const seasonEvents = await prisma.event.findMany({ where: { seriesId: id }, select: { startAt: true, endAt: true, slotIndex: true, status: true } });
+  const ownSchedule = parseSchedule(series.scheduleJson);
+  const baseSchedule = ownSchedule
     ?? (seasonEvents.length > 0 ? suggestSchedule(series, seasonEvents) : null);
-  const schedule = baseSchedule ? nextSeasonSchedule(baseSchedule, seasonEvents) : null;
+  const remainingTerms = prepare && ownSchedule && ownSchedule.end.type !== "none"
+    ? planUpcoming({ ...ownSchedule, aheadCount: MAX_END_COUNT }, seasonEvents)
+    : [];
+  const schedule = baseSchedule ? nextSeasonSchedule(baseSchedule, [...seasonEvents, ...remainingTerms]) : null;
+
+  // Bis wann läuft die aktuelle Saison voraussichtlich (Hinweis im Assistenten)
+  const lastTerm = [...seasonEvents, ...remainingTerms].reduce<Date | null>((max, e) => {
+    const t = e.endAt ?? e.startAt;
+    return !max || t > max ? t : max;
+  }, null);
 
   // Repräsentatives Event der alten Saison, um Zuschauer-Modus & Event-Typ (Community/Turnier) abzuleiten —
   // diese Werte werden nicht direkt auf der EventSeries gespeichert.
@@ -114,12 +126,19 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     isMatchWinStat: matchWinStatKeySet.has(s.field),
   }));
 
-  // groupId sollte beim Abschluss der alten Saison immer gesetzt worden sein.
-  const groupId = series.groupId ?? randomUUID();
+  // groupId sollte beim Abschluss der alten Saison immer gesetzt worden sein. Eine laufende Saison ohne
+  // Gruppe (erste Saison) bekommt sie hier, damit die vorbereitete Saison dazugehört.
+  let groupId = series.groupId;
+  if (!groupId) {
+    groupId = randomUUID();
+    await prisma.eventSeries.update({ where: { id }, data: { groupId, seasonNumber: series.seasonNumber ?? 1 } });
+  }
 
   const prefill = {
     oldSeriesId: series.id,
     oldSeriesName: series.name,
+    prepare,
+    currentSeasonEndsAt: prepare && lastTerm ? lastTerm.toISOString() : null,
     groupId,
     seasonNumber: nextSeasonNumber,
     name: suggestNextSeasonName(series.name, nextSeasonNumber - 1),

@@ -45,6 +45,10 @@ export type StatRow = { field: string; pointsPer: number; eventPointsPer?: numbe
 export type SeasonPrefill = {
   oldSeriesId: string;
   oldSeriesName: string;
+  /** Die alte Saison läuft noch: die neue wird nur vorbereitet und startet mit dem Abschluss der alten */
+  prepare?: boolean;
+  /** Nur mit prepare: letzter (geplanter) Termin der laufenden Saison, ISO */
+  currentSeasonEndsAt?: string | null;
   groupId: string;
   seasonNumber: number;
   name: string;

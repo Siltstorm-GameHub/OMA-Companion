@@ -217,6 +217,11 @@ export type SeriesDetailProps = {
   gameVote?: { initial: import("@/lib/game-vote/rules").GameVoteConfig; upcoming: { id: string; title: string; startAt: string; game: string | null }[]; squadName: string | null } | null;
   /** Übersicht: die ersten drei der Reihentabelle */
   top3?: { id: string; name: string; image: string | null; points: number }[];
+  /** Saisonwechsel (lib/series-planned-season.ts): laufende Saison → schon vorbereitete Folgesaison,
+   *  vorbereitete Saison → die laufende, mit deren Abschluss sie startet */
+  seasonLink?: { planned: { id: string; name: string } | null; running: { id: string; name: string } | null };
+  /** Laufende Saison: letzter (geplanter) Termin, ISO — null = offenes Ende */
+  seasonEndsAt?: string | null;
 };
 
 /** Farbpunkt je Termin in der Terminliste: offen, läuft, braucht dich, fertig */

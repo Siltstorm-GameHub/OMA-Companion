@@ -75,7 +75,7 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
       where: { status: "active", ...seriesWhere },
       orderBy: { name: "asc" },
       select: {
-        id: true, name: true, icon: true, seasonNumber: true, hidden: true, approvalStatus: true, seriesCompletionData: true, scheduleMode: true,
+        id: true, name: true, icon: true, seasonNumber: true, groupId: true, hidden: true, approvalStatus: true, seriesCompletionData: true, scheduleMode: true,
         createdBy: { select: { name: true, username: true } },
         events: { orderBy: { startAt: "asc" }, select: { id: true, startAt: true, endAt: true, status: true } },
       },
@@ -138,6 +138,11 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
   });
 
   const now = new Date();
+  // Laufende Saisons, deren nächste Saison schon vorbereitet ist (lib/series-planned-season.ts)
+  const activeGroupIds = series.map(s => s.groupId).filter((g): g is string => !!g);
+  const plannedGroups = new Set(activeGroupIds.length > 0
+    ? (await prisma.eventSeries.findMany({ where: { groupId: { in: activeGroupIds }, status: "planned" }, select: { groupId: true } })).map(g => g.groupId)
+    : []);
   const seriesDTO: ManageSeriesDTO[] = series.map((s) => {
     const p = seriesProgress(s.events, !!s.seriesCompletionData, now);
     return {
@@ -147,6 +152,7 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
       next: p.next?.toISOString() ?? null, seasonDone: p.seasonDone,
       createdBy: isStaff && s.approvalStatus ? who(s.createdBy) : null,
       archived: false, newSeasonDue: false,
+      nextSeasonPlanned: !!s.groupId && plannedGroups.has(s.groupId),
     };
   });
 

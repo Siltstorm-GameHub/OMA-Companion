@@ -58,6 +58,9 @@ export async function POST(req: NextRequest) {
   if (series?.status === "archived") {
     return NextResponse.json({ error: "Diese Saison ist abgeschlossen — neue Termine gehören in die aktuelle Saison." }, { status: 409 });
   }
+  if (series?.status === "planned") {
+    return NextResponse.json({ error: "Diese Saison ist noch in Vorbereitung — ihre Termine entstehen, sobald sie startet." }, { status: 409 });
+  }
   // Challenge-Reihe: Runden entstehen nur automatisch als lückenlose Kette (lib/series-schedule.ts)
   if (series?.scheduleMode === "runden") {
     return NextResponse.json({ error: "Einer Challenge-Reihe lassen sich keine Termine von Hand hinzufügen — ihre Runden entstehen automatisch." }, { status: 409 });

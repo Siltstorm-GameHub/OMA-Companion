@@ -25,7 +25,8 @@ export default function StepSchedule({ w }: { w: EventWizard }) {
 
       {seasonPrefill && (
         <p className="text-xs text-subtle">
-          Regel und Einstellungen stammen aus „{seasonPrefill.oldSeriesName}“. Der erste Termin ist der nächste reguläre Platz — passe ihn bei Bedarf an.
+          Regel und Einstellungen stammen aus „{seasonPrefill.oldSeriesName}“. Der erste Termin ist der nächste reguläre Platz{seasonPrefill.prepare ? " nach dem letzten Termin der laufenden Saison" : ""} — passe ihn bei Bedarf an.
+          {seasonPrefill.prepare && " Endet die laufende Saison später, beginnt die neue mit dem ersten regulären Platz nach ihrem Abschluss."}
           Die Ablaufart lässt sich nur hier, beim Start einer neuen Saison, wechseln.
         </p>
       )}
