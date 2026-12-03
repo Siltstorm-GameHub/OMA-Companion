@@ -118,3 +118,33 @@ export async function fetchGamePassCatalog(): Promise<GamePassCatalog> {
   }
   return { byKey, loaded, titles: titleMap };
 }
+
+// ── Abo-Index für Entdecken-Karten ─────────────────────────────────────────────
+
+/** Normalisierter Name → Game-Pass-Varianten; gespeichert vom täglichen Abgleich (discover.ts) */
+export type SubscriptionIndex = Record<string, GameSubscription[]>;
+
+/** Abo-Varianten zu einem Spielnamen (Name wie bei Steam, auch mit Editions-Anhängseln). */
+export function subscriptionsForName(name: string, index: SubscriptionIndex): GameSubscription[] {
+  const found = new Set<GameSubscription>();
+  for (const variant of new Set([name, cleanStoreTitle(name)])) {
+    const key = gameNameKey(variant);
+    for (const s of (key && index[key]) || []) found.add(s);
+  }
+  return [...found];
+}
+
+/**
+ * Index aus einem frischen Katalog. Varianten, deren Katalog diesmal nicht geladen werden konnte, bleiben
+ * wie im alten Index (ein Ausfall soll nicht alle Kennzeichnungen löschen).
+ */
+export function buildSubscriptionIndex(catalog: GamePassCatalog, previous: SubscriptionIndex | null): SubscriptionIndex {
+  const out: SubscriptionIndex = {};
+  const add = (key: string, s: GameSubscription) => {
+    const list = (out[key] ??= []);
+    if (!list.includes(s)) list.push(s);
+  };
+  for (const [key, subs] of Object.entries(previous ?? {})) for (const s of subs) if (!catalog.loaded.has(s)) add(key, s);
+  for (const [key, subs] of catalog.byKey) for (const s of subs) add(key, s);
+  return out;
+}

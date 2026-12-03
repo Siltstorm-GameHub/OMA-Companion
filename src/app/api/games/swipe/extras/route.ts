@@ -11,7 +11,7 @@ const idOf = (v: string | undefined) => {
 
 /**
  * GET /api/games/swipe/extras?items=123:,:456,789:1011 — Zusatzinfos für die Vorderseiten mehrerer GameSwipe-Karten
- * auf einmal (Screenshots, Steam-Bewertung, Steam-Deck-Status, Spieldauer; siehe lib/games/card-extras.ts).
+ * auf einmal (Screenshots, Steam-Bewertung, Spieldauer; siehe lib/games/card-extras.ts).
  * Jedes Element ist "steamAppId:igdbId" (eine Seite darf leer sein). Antwort: { items: CardExtras[] } in derselben
  * Reihenfolge. Getrennt vom Stapel, damit der schnell bleibt — die Karten laden die Infos nach.
  */

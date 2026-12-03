@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { notifyGameUsers } from "./notify";
 import { parseFieldSources, type SteamPrice } from "./draft";
-import { recordSubscriptionCatalog } from "./discover";
+import { recordSubscriptionCatalog, saveSubscriptionIndex } from "./discover";
 import { fetchGamePassCatalog } from "./gamepass";
 import { gameKeys } from "./match";
 import { AUTO_SUBSCRIPTIONS, GAME_SUBSCRIPTIONS, formatPrice, type GameSubscription } from "./options";
@@ -138,6 +138,8 @@ export async function syncGamePass(): Promise<{ loaded: string[]; matched: numbe
     console.error("[games] Game-Pass-Neuzugänge", err);
     return { fresh: 0 };
   });
+  // Kompletter Katalog für die Entdecken-Karten (die nicht in der Spieleliste stehen)
+  await saveSubscriptionIndex(catalog).catch(err => console.error("[games] Game-Pass-Index", err));
   return { loaded: [...catalog.loaded], matched, changed, freshTitles: fresh };
 }
 

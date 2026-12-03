@@ -4,7 +4,6 @@
  *
  * - Screenshots:   Steam appdetails (screenshots) bzw. IGDB (screenshots.image_id)
  * - Bewertung:     Steam appreviews (query_summary)
- * - Steam Deck:    Steam-Kompatibilitätsbericht (resolved_category)
  * - Spieldauer:    IGDB game_time_to_beats (Sekunden)
  */
 
@@ -22,8 +21,6 @@ export interface CardReviews {
   total: number;
 }
 
-export type DeckStatus = "verified" | "playable" | "unsupported";
-
 export interface CardTimeToBeat {
   /** Stunden, gerundet (null = unbekannt) */
   hastily: number | null;
@@ -34,11 +31,10 @@ export interface CardTimeToBeat {
 export interface CardExtras {
   screenshots: CardScreenshot[];
   reviews: CardReviews | null;
-  deck: DeckStatus | null;
   timeToBeat: CardTimeToBeat | null;
 }
 
-export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, deck: null, timeToBeat: null };
+export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null };
 
 export const MAX_SCREENSHOTS = 3;
 
@@ -101,25 +97,6 @@ export function parseSteamReviews(raw: unknown): CardReviews | null {
   if (!REVIEW_LABELS[score] || total < MIN_STEAM_REVIEWS) return null;
   return { score, label: REVIEW_LABELS[score], positivePercent: Math.min(100, Math.round((positive / total) * 100)), total };
 }
-
-// ── Steam Deck ───────────────────────────────────────────────────────────────
-
-/** Steam-Kompatibilitätsbericht → Deck-Status (0 = unbekannt → null) */
-export function parseDeckStatus(raw: unknown): DeckStatus | null {
-  const cat = (raw as { results?: { resolved_category?: unknown } } | null)?.results?.resolved_category;
-  switch (cat) {
-    case 3: return "verified";
-    case 2: return "playable";
-    case 1: return "unsupported";
-    default: return null;
-  }
-}
-
-export const DECK_LABELS: Record<DeckStatus, string> = {
-  verified: "Deck verifiziert",
-  playable: "Deck spielbar",
-  unsupported: "Nicht fürs Deck",
-};
 
 // ── Spieldauer ───────────────────────────────────────────────────────────────
 

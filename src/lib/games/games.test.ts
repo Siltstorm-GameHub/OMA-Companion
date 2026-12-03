@@ -507,3 +507,25 @@ describe("IGDB ergänzt unklare Mehrspieler-Angaben", () => {
     assert.equal(needsIgdbModes({ modes: ["solo"], minPlayers: 1, maxPlayers: 1 }), false, "Solospiel");
   });
 });
+
+describe("Game Pass für Entdecken-Karten", () => {
+  test("Name (auch mit Editions-Anhängsel) findet die Abo-Varianten", async () => {
+    const { subscriptionsForName } = await import("./gamepass");
+    const index = { outbound: ["gamepass_pc", "gamepass_xbox"] as ("gamepass_pc" | "gamepass_xbox")[] };
+    assert.deepEqual(subscriptionsForName("Outbound", index), ["gamepass_pc", "gamepass_xbox"]);
+    assert.deepEqual(subscriptionsForName("Outbound – Deluxe Edition", index), ["gamepass_pc", "gamepass_xbox"]);
+    assert.deepEqual(subscriptionsForName("Outbound Two", index), []);
+  });
+
+  test("Index: nicht geladene Kataloge bleiben wie vorher", async () => {
+    const { buildSubscriptionIndex } = await import("./gamepass");
+    const catalog = {
+      byKey: new Map([["outbound", new Set(["gamepass_pc" as const])]]),
+      loaded: new Set(["gamepass_pc" as const]),
+      titles: new Map(),
+    };
+    const idx = buildSubscriptionIndex(catalog, { outbound: ["gamepass_xbox"], alt: ["gamepass_pc", "gamepass_xbox"] });
+    assert.deepEqual(idx.outbound.sort(), ["gamepass_pc", "gamepass_xbox"]);
+    assert.deepEqual(idx.alt, ["gamepass_xbox"], "aus dem PC-Katalog verschwunden, Xbox unbekannt → bleibt");
+  });
+});

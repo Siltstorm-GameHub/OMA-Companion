@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MAX_SCREENSHOTS, formatTimeToBeat, parseDeckStatus, parseIgdbScreenshots, parseSteamReviews, parseSteamScreenshots, parseTimeToBeat,
+  MAX_SCREENSHOTS, formatTimeToBeat, parseIgdbScreenshots, parseSteamReviews, parseSteamScreenshots, parseTimeToBeat,
 } from "./card-extras-parse";
 
 describe("GameSwipe-Karten: Zusatzinfos", () => {
@@ -36,15 +36,6 @@ describe("GameSwipe-Karten: Zusatzinfos", () => {
     assert.equal(parseSteamReviews({ query_summary: { review_score: 9, total_positive: 5, total_reviews: 5 } }), null);
     assert.equal(parseSteamReviews({}), null);
     assert.equal(parseSteamReviews(null), null);
-  });
-
-  test("Steam Deck: Kategorien 3/2/1, sonst unbekannt", () => {
-    assert.equal(parseDeckStatus({ success: 1, results: { resolved_category: 3 } }), "verified");
-    assert.equal(parseDeckStatus({ results: { resolved_category: 2 } }), "playable");
-    assert.equal(parseDeckStatus({ results: { resolved_category: 1 } }), "unsupported");
-    assert.equal(parseDeckStatus({ results: { resolved_category: 0 } }), null);
-    assert.equal(parseDeckStatus({ success: 1, results: [] }), null);
-    assert.equal(parseDeckStatus(null), null);
   });
 
   test("Spieldauer: Sekunden → Stunden, Anzeige bevorzugt normal", () => {

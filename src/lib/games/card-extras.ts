@@ -9,8 +9,8 @@
 
 import { unstable_cache } from "next/cache";
 import {
-  EMPTY_EXTRAS, parseDeckStatus, parseIgdbScreenshots, parseSteamScreenshots, parseTimeToBeat,
-  type CardExtras, type CardReviews, type CardScreenshot, type CardTimeToBeat, type DeckStatus,
+  EMPTY_EXTRAS, parseIgdbScreenshots, parseSteamScreenshots, parseTimeToBeat,
+  type CardExtras, type CardReviews, type CardScreenshot, type CardTimeToBeat,
 } from "./card-extras-parse";
 import { fetchIgdbCardRaw, findIgdbIdBySteamId, igdbConfigured } from "./igdb";
 import { fetchSteamJson as steamJson, fetchSteamReviews, storeSteamReviews, storedSteamReviews } from "./steam-reviews";
@@ -41,11 +41,6 @@ async function reviewsOf(appId: number): Promise<CardReviews | null> {
   }
 }
 
-const steamDeck = unstable_cache(async (appId: number): Promise<DeckStatus | null> => {
-  const json = await steamJson(`https://store.steampowered.com/saleaction/ajaxgetdeckappcompatibilityreport?nAppID=${appId}`);
-  return parseDeckStatus(json);
-}, ["games-card-extras-steam-deck"], { revalidate: DAY });
-
 const igdbIdOfSteam = unstable_cache(
   async (appId: number): Promise<number | null> => findIgdbIdBySteamId(appId),
   ["games-card-extras-igdb-id"], { revalidate: 7 * DAY },
@@ -67,7 +62,7 @@ async function safe<T>(label: string, p: Promise<T>, fallback: T): Promise<T> {
 }
 
 /**
- * Zusatzinfos zu einer Karte. Steam liefert Screenshots, Bewertung und Deck-Status, IGDB die Spieldauer
+ * Zusatzinfos zu einer Karte. Steam liefert Screenshots und Bewertung, IGDB die Spieldauer
  * (und Screenshots, wenn es das Spiel nicht auf Steam gibt).
  */
 export async function getCardExtras(ids: { steamAppId: number | null; igdbId: number | null }): Promise<CardExtras> {
@@ -79,17 +74,15 @@ export async function getCardExtras(ids: { steamAppId: number | null; igdbId: nu
     : steamAppId && igdbConfigured() ? safe("IGDB-ID", igdbIdOfSteam(steamAppId), null) : Promise.resolve(null);
   const igdbP = igdbIdP.then(id => (id ? safe("IGDB", igdbExtras(id), null) : null));
 
-  const [screens, reviews, deck, igdb] = await Promise.all([
+  const [screens, reviews, igdb] = await Promise.all([
     steamAppId ? safe("Screenshots", steamScreenshots(steamAppId), []) : Promise.resolve([] as CardScreenshot[]),
     steamAppId ? reviewsOf(steamAppId) : Promise.resolve(null),
-    steamAppId ? safe("Steam Deck", steamDeck(steamAppId), null) : Promise.resolve(null),
     igdbP,
   ]);
 
   return {
     screenshots: screens.length > 0 ? screens : igdb?.screenshots ?? [],
     reviews,
-    deck,
     timeToBeat: igdb?.timeToBeat ?? null,
   };
 }

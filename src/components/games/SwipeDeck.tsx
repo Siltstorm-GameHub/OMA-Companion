@@ -21,7 +21,7 @@ import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
 import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
-import { DECK_LABELS, EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
+import { EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
 import type { UserMatch } from "@/lib/games/matches";
 import {
   BottomSheet, CoachMarks, HAPTIC, MatchesList, ProgressRing, ScreenshotGallery, SheetHeader, useCoachMarks, vibrate,
@@ -799,7 +799,6 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
   const event = card.kind === "game" && card.nextEvent && card.reason !== "event" ? card.nextEvent : null;
   const subs = subscriptionBadges(card.subscriptions);
   const reviews = extras?.reviews ?? null;
-  const deck = extras?.deck ?? null;
   const screenshots = compact ? [] : extras?.screenshots ?? [];
 
   // Steckbrief: nur, was bekannt ist
@@ -889,7 +888,7 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
         )}
 
         {/* Bewertungen */}
-        {(reviews || avg !== null || deck || extrasLoading) && <div className="shrink-0 flex items-center gap-x-3 gap-y-1 text-xs flex-wrap">
+        {(reviews || avg !== null || extrasLoading) && <div className="shrink-0 flex items-center gap-x-3 gap-y-1 text-xs flex-wrap">
           {reviews && (
             <span className={`flex items-center gap-1 font-semibold ${reviewTone(reviews.score)}`}
               title={`Steam: ${reviews.positivePercent} % von ${formatCount(reviews.total)} Reviews positiv`}>
@@ -898,11 +897,6 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
             </span>
           )}
           {avg !== null && <span className="flex items-center gap-1 text-muted"><StarDisplay value={avg} className="w-3 h-3" /> {formatRating(avg)}</span>}
-          {deck && (
-            <span className={`rounded px-1.5 py-0.5 font-semibold ${deck === "unsupported" ? "bg-line text-muted" : "bg-sky-500/15 text-sky-300"}`}>
-              {DECK_LABELS[deck]}
-            </span>
-          )}
           {extrasLoading && !reviews && <span className="h-3.5 w-32 rounded bg-line animate-pulse" aria-hidden />}
         </div>}
 

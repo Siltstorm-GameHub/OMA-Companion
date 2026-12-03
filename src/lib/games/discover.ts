@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import type { GameDraft } from "./draft";
 import { discoverKey, SUBSCRIPTION_NEW_DAYS, type DiscoverItem, type DiscoverSource } from "./deck-plan";
 import { parseEpicFreeGames, steamSearchAppIds } from "./discover-parse";
-import type { GamePassCatalog } from "./gamepass";
+import { buildSubscriptionIndex, subscriptionsForName, type GamePassCatalog, type SubscriptionIndex } from "./gamepass";
 import { fetchUpcomingMultiplayer, igdbConfigured, searchIgdbGames } from "./igdb";
 import { gameNameKey } from "./slug";
 import { fetchCombinedDraft } from "./sources";
@@ -31,6 +31,8 @@ const FEED_KEY = {
 type FeedName = keyof typeof FEED_KEY;
 const SUB_SEEN_KEY = "games_gamepass_seen";
 const SUB_PENDING_KEY = "games_gamepass_pending";
+/** Kompletter Game-Pass-Katalog (Name → Varianten), damit auch Entdecken-Karten "Game Pass" zeigen */
+const SUB_INDEX_KEY = "games_gamepass_index";
 
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
 const EPIC_URL = "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=de&country=DE&allowCountries=DE";
@@ -76,7 +78,22 @@ export async function getDiscoverItems(): Promise<DiscoverItem[]> {
       addedAt: firstSeenAt ?? new Date(0).toISOString(),
     };
   });
-  return [...free, ...subscription, ...upcoming, ...steam, ...pool];
+  // Game Pass auch für Karten außerhalb der Spieleliste (Steam-Trends, Pool, Gratis …) — über den Namen
+  const index = await readJson<SubscriptionIndex>(SUB_INDEX_KEY).catch(() => null);
+  const all = [...free, ...subscription, ...upcoming, ...steam, ...pool];
+  if (!index) return all;
+  return all.map(i => {
+    const subs = subscriptionsForName(i.name, index);
+    const merged = [...new Set([...i.subscriptions, ...subs])];
+    return merged.length === i.subscriptions.length ? i : { ...i, subscriptions: merged };
+  });
+}
+
+/** Nach dem täglichen Game-Pass-Abgleich (store-sync.ts): kompletten Katalog als Index speichern. */
+export async function saveSubscriptionIndex(catalog: GamePassCatalog): Promise<{ titles: number }> {
+  const index = buildSubscriptionIndex(catalog, await readJson<SubscriptionIndex>(SUB_INDEX_KEY));
+  await writeJson(SUB_INDEX_KEY, index);
+  return { titles: Object.keys(index).length };
 }
 
 // ── Hilfen ───────────────────────────────────────────────────────────────────────
