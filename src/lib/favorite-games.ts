@@ -67,3 +67,8 @@ export function parseFavoriteGames(json: string | null | undefined): FavoriteGam
     return [];
   }
 }
+
+/** Spielname für die Anzeige: ohne ™/®/© und doppelte Leerzeichen (gespeichert bleibt der Originalname) */
+export function displayGameName(name: string): string {
+  return name.replace(/[™®©]/g, "").replace(/\s+/g, " ").trim();
+}

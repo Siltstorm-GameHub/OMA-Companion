@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Pencil, X, Check, Plus, Loader2, Gamepad2, Search, Users } from "@/components/icons";
 import GameCover from "@/components/GameCover";
 import PollGameSuggestInput from "@/components/PollGameSuggestInput";
-import { MAX_FAVORITE_GAMES, steamCoverUrl, type FavoriteGame } from "@/lib/favorite-games";
+import { Modal } from "@/components/ui/Modal";
+import { MAX_FAVORITE_GAMES, displayGameName, steamCoverUrl, type FavoriteGame } from "@/lib/favorite-games";
 import type { ProfileGameRef } from "@/lib/profile-data";
 
 type InGame = ProfileGameRef & { id: string };
@@ -29,13 +30,15 @@ type Suggestion = { name: string; coverUrl: string | null };
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** So viele "Am Start"-Spiele stehen als Chips da, der Rest als "+N" */
-const CHIPS_SHOWN = 18;
+/** So viele "Am Start"-Spiele stehen als Cover da (Handy: 9 = 3×3), der Rest steckt hinter "Alle anzeigen" */
+const COVERS_SHOWN = 12;
+const COVERS_SHOWN_MOBILE = 9;
 
 /**
- * Profil → "Spiele": oben "Zockt gerade" (bis zu 5 selbst gewählte Spiele, groß mit Cover), darunter
- * GameSwipe "Am Start" als kompakte Chips — ohne die Spiele, die schon oben stehen. Auf fremden
- * Profilen stehen gemeinsame Spiele vorn und sind markiert.
+ * Profil → "Spiele": oben "Zockt gerade" (bis zu 5 selbst gewählte Spiele, groß mit Cover; auf dem
+ * Handy als Wisch-Reihe), darunter GameSwipe "Am Start" als kleine Cover — ohne die Spiele, die schon
+ * oben stehen. Die komplette Liste öffnet "Alle anzeigen" (mit Suche). Auf fremden Profilen stehen
+ * gemeinsame Spiele vorn und sind markiert.
  *
  * "Zockt gerade" wird aus der Spieleliste gewählt (Schnellauswahl = eigene "Am Start"-Spiele, dazu
  * Suche); nur für Spiele, die noch nicht in der Liste stehen, gibt es die Steam-Suche. Gespeichert wird
@@ -50,6 +53,8 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [steamOpen, setSteamOpen] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
+  const [allQuery, setAllQuery] = useState("");
 
   // Erlaubt der "Profil vervollständigen"-Checkliste, diese Sektion von außen zu öffnen.
   useEffect(() => {
@@ -123,8 +128,17 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
   const restInGames = inGames
     .filter(g => !current.some(c => sameName(c.name, g.name)))
     .sort((a, b) => Number(shared.has(b.id)) - Number(shared.has(a.id)));
-  const chips = restInGames.slice(0, CHIPS_SHOWN);
+  const covers = restInGames.slice(0, COVERS_SHOWN);
+  // "Alle anzeigen" nur, wenn wirklich etwas fehlt (Handy zeigt weniger Cover als der Desktop)
+  const hiddenOnDesktop = inGames.length > covers.length;
+  const hiddenOnMobile = inGames.length > Math.min(covers.length, COVERS_SHOWN_MOBILE);
   const sharedCount = inGames.filter(g => shared.has(g.id)).length;
+
+  // Komplette "Am Start"-Liste fürs "Alle anzeigen"-Fenster (gemeinsame zuerst, mit Suche)
+  const allQ = allQuery.trim().toLowerCase();
+  const allGames = [...inGames]
+    .sort((a, b) => Number(shared.has(b.id)) - Number(shared.has(a.id)))
+    .filter(g => !allQ || displayGameName(g.name).toLowerCase().includes(allQ));
 
   if (readOnly && current.length === 0 && inGames.length === 0) return null;
 
@@ -166,7 +180,9 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
             </button>
           )
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <div className={editing
+            ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"
+            : "max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:-mx-3 max-sm:px-3 scrollbar-none sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5"}>
             {tiles.map(t => {
               const cover = (
                 <>
@@ -174,11 +190,12 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
                     imgClassName="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" fallbackVariant="plain" />
                   <div className="absolute inset-x-0 bottom-0 px-2 pt-6 pb-1.5 pointer-events-none"
                     style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88), transparent)" }}>
-                    <p className="text-xs font-medium text-white truncate">{t.name}</p>
+                    <p className="text-xs font-medium text-white line-clamp-2 leading-snug">{displayGameName(t.name)}</p>
                   </div>
                 </>
               );
-              const cls = "relative block rounded-xl overflow-hidden border border-line bg-surface-2 group";
+              const cls = `relative block rounded-xl overflow-hidden border border-line bg-surface-2 group${
+                editing ? "" : " max-sm:w-[62%] max-sm:shrink-0 max-sm:snap-start"}`;
               if (editing) {
                 return (
                   <div key={t.key} className={cls}>
@@ -192,7 +209,7 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
                 );
               }
               return t.slug
-                ? <Link key={t.key} href={`/spiele/${t.slug}`} className={`${cls} hover:border-primary/40`} title={`${t.name}: wer spielt es noch?`}>{cover}</Link>
+                ? <Link key={t.key} href={`/spiele/${t.slug}`} className={`${cls} hover:border-primary/40`} title={`${displayGameName(t.name)}: wer spielt es noch?`}>{cover}</Link>
                 : <div key={t.key} className={cls}>{cover}</div>;
             })}
             {editing && Array.from({ length: MAX_FAVORITE_GAMES - draft.length }).map((_, i) => (
@@ -217,7 +234,7 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
                         className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                           picked ? "border-primary/50 bg-primary/15 text-primary-fg" : "border-line-strong text-gray-300 hover:border-white/[0.25] disabled:opacity-40"
                         }`}>
-                        {picked ? "✓ " : "+ "}{g.name}
+                        {picked ? "✓ " : "+ "}{displayGameName(g.name)}
                       </button>
                     );
                   })}
@@ -240,7 +257,7 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
                     <button key={s.name} type="button" disabled={inDraft(s.name)} onClick={() => add({ name: s.name, appId: null })}
                       className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-line disabled:opacity-40 max-lg:min-h-10">
                       <GameCover game={s.name} coverUrl={s.coverUrl} className="w-12 h-7 shrink-0" rounded="rounded" fallbackVariant="plain" />
-                      <span className="text-sm text-gray-200 truncate">{s.name}</span>
+                      <span className="text-sm text-gray-200 truncate">{displayGameName(s.name)}</span>
                       {inDraft(s.name) && <Check className="w-3.5 h-3.5 text-primary ml-auto" />}
                     </button>
                   ))}
@@ -289,30 +306,79 @@ export default function FavoriteGamesSection({ games, current, inGames, sharedId
               <p className="text-xs text-gray-500">
                 Sag in <Link href="/spiele" className="text-primary hover:text-primary-fg">GameSwipe</Link>, welche Spiele du hast und spielen würdest.
               </p>
-            ) : chips.length === 0 ? (
+            ) : covers.length === 0 ? (
               <p className="text-xs text-gray-600">Alle stehen schon oben unter „Zockt gerade“.</p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {chips.map(g => {
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-x-2 gap-y-2.5">
+                {covers.map((g, i) => {
                   const both = shared.has(g.id);
-                  const cls = `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                    both ? "border-primary/40 bg-primary/10 text-teal-200 hover:border-teal-300/60" : "border-line text-gray-300 hover:border-line-strong hover:text-white"
-                  }`;
-                  const label = <>{both && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="ihr beide" />}{g.name}</>;
+                  const name = displayGameName(g.name);
+                  const cls = `group min-w-0 ${i >= COVERS_SHOWN_MOBILE ? "max-sm:hidden" : ""}`;
+                  const inner = (
+                    <>
+                      <div className={`relative rounded-lg overflow-hidden border bg-surface-2 transition-colors ${
+                        both ? "border-primary/60" : "border-line group-hover:border-line-strong"}`}>
+                        <GameCover game={g.name} coverUrl={g.coverUrl} className="w-full aspect-[16/9]" rounded="rounded-none"
+                          imgClassName="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" fallbackVariant="plain" />
+                        {both && (
+                          <span className="absolute top-1 right-1 flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-ink" aria-label="ihr beide">
+                            <Users className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </div>
+                      <p className={`mt-1 text-[11px] leading-tight line-clamp-2 ${both ? "text-teal-200" : "text-gray-400 group-hover:text-white"}`}>{name}</p>
+                    </>
+                  );
                   return g.slug
-                    ? <Link key={g.id} href={`/spiele/${g.slug}`} className={cls} title={both ? `${g.name}: ihr seid beide am Start` : g.name}>{label}</Link>
-                    : <span key={g.id} className={cls}>{label}</span>;
+                    ? <Link key={g.id} href={`/spiele/${g.slug}`} className={cls} title={both ? `${name}: ihr seid beide am Start` : name}>{inner}</Link>
+                    : <div key={g.id} className={cls}>{inner}</div>;
                 })}
-                {restInGames.length > CHIPS_SHOWN && (
-                  <span className="rounded-full px-2 py-1 text-xs text-gray-500" title={readOnly ? `weitere bei ${displayName ?? "diesem Mitglied"}` : undefined}>
-                    +{restInGames.length - CHIPS_SHOWN} weitere
-                  </span>
-                )}
               </div>
+            )}
+            {hiddenOnMobile && (
+              <button type="button" onClick={() => { setAllQuery(""); setAllOpen(true); }}
+                className={`mt-3 w-full rounded-lg border border-line px-3 py-2 text-xs font-medium text-gray-300 hover:border-line-strong hover:text-white transition-colors max-lg:min-h-10 ${
+                  hiddenOnDesktop ? "" : "sm:hidden"}`}>
+                Alle {inGames.length} {inGames.length === 1 ? "Spiel" : "Spiele"} anzeigen
+              </button>
             )}
           </div>
         )}
       </div>
+
+      <Modal open={allOpen} onClose={() => setAllOpen(false)}
+        title={readOnly ? `Am Start bei ${displayName ?? "diesem Mitglied"} · ${inGames.length}` : `Am Start · ${inGames.length} ${inGames.length === 1 ? "Spiel" : "Spiele"}`}>
+        <div className="relative mb-3">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
+          <input value={allQuery} onChange={e => setAllQuery(e.target.value)} placeholder="Spiel suchen" aria-label="Am-Start-Spiele durchsuchen"
+            className="w-full rounded-control bg-surface-2 border border-line pl-8 pr-3 py-2 text-sm text-fg placeholder:text-subtle focus:outline-none focus:border-primary" />
+        </div>
+        {allGames.length === 0 ? (
+          <p className="text-sm text-gray-500 py-4 text-center">Kein Treffer.</p>
+        ) : (
+          <ul className="divide-y divide-line -mx-1">
+            {allGames.map(g => {
+              const both = shared.has(g.id);
+              const name = displayGameName(g.name);
+              const row = (
+                <>
+                  <GameCover game={g.name} coverUrl={g.coverUrl} className="w-16 h-9 shrink-0" rounded="rounded" fallbackVariant="plain" />
+                  <span className={`text-sm truncate ${both ? "text-teal-200" : "text-gray-200"}`}>{name}</span>
+                  {both && <Users className="w-3.5 h-3.5 text-primary ml-auto shrink-0" aria-label="ihr beide" />}
+                </>
+              );
+              const cls = "flex items-center gap-3 px-1 py-2 rounded-lg min-h-11";
+              return (
+                <li key={g.id}>
+                  {g.slug
+                    ? <Link href={`/spiele/${g.slug}`} onClick={() => setAllOpen(false)} className={`${cls} hover:bg-surface-2`}>{row}</Link>
+                    : <div className={cls}>{row}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Modal>
     </section>
   );
 }
