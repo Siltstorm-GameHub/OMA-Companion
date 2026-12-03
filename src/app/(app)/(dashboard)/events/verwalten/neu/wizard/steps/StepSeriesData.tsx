@@ -7,6 +7,7 @@ import OmaOriginalToggle from "@/components/OmaOriginalToggle";
 import { isBlocksGame } from "@/lib/oma-original";
 import { PLATFORMS, inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
+import GameVoteFields from "@/components/GameVoteFields";
 
 // ── Step 1 (Series): Reihen-Grunddaten ───────────────────────────────────────
 export default function StepSeriesData({ w }: { w: EventWizard }) {
@@ -71,9 +72,14 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
         {variousGames && w.gameVoteEnabled && !w.isCommunity && (
           <p className="text-xs text-subtle px-1">
             Mitglieder wählen das Spiel jedes Termins: Jeder neue Termin startet ohne Spiel mit einer Abstimmung über Kandidaten aus
-            der Spieleliste. Wer abstimmt, ist automatisch angemeldet. Zeitfenster, Anzahl Kandidaten und Münzen fürs Abstimmen
-            stellst du danach in der Reihen-Verwaltung ein (Reiter „Allgemein“ → Spielwahl).
+            der Spieleliste. Wer abstimmt, ist automatisch angemeldet. Nach der Wahl legt ein Mod Regeln und Format fest.
+            Alles hier lässt sich später in der Reihen-Verwaltung ändern (Reiter „Allgemein“ → Spielwahl).
           </p>
+        )}
+        {variousGames && w.gameVoteEnabled && !w.isCommunity && (
+          <div className="mt-3 rounded-control border border-line bg-surface-2 p-3">
+            <GameVoteFields value={w.gameVoteCfg} onChange={w.setGameVoteCfg} />
+          </div>
         )}
       </div>
 

@@ -50,7 +50,9 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
         </div>
         <div className="space-y-1 text-sm text-fg/90">
           {fixedGame && <p>🎮 {fixedGame}{genreCfg ? ` · ${genreCfg.label}` : ""}</p>}
-          {variousGames && w.gameVoteEnabled && !w.isCommunity && <p>🗳️ Spiel jedes Termins per Abstimmung</p>}
+          {variousGames && w.gameVoteEnabled && !w.isCommunity && (
+            <p>🗳️ Spiel per Abstimmung · {w.gameVoteCfg.opensMode === "on_create" ? "ab Anlegen des Termins" : `ab ${w.gameVoteCfg.opensDaysBefore} Tagen vor Start`} bis {w.gameVoteCfg.closesHoursBefore} Std. vor Start</p>
+          )}
           {eventType === "tournament" && <p>⚔️ Format: {FORMATS.find(f => f.value === seriesFormat)?.label}</p>}
           <p>🔄 {describeSchedule(schedule)}</p>
           {firstCreated && <p>📅 {schedule.mode === "runden" ? "Erste Runde" : "Erster Termin"}: {formatBerlinDateTime(schedule.anchorAt, { dateStyle: "medium", timeStyle: "short" })}</p>}
