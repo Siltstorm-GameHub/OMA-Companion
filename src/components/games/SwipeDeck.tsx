@@ -7,7 +7,7 @@
 // Antippen dreht die Karte um: Beschreibung, Steckbrief, wer am Start ist, Sterne, Angaben korrigieren.
 // Erneutes Antippen der Rückseite (außerhalb von Knöpfen/Links) dreht sie zurück.
 // Rückgängig holt die letzte Karte zurück. Daten: GET/POST /api/games/swipe (lib/games/deck.ts).
-// Oben der "Drop der Woche" (drop.ts); Entdecken-Karten sind Spiele, die noch nicht in der Liste stehen
+// Drop-der-Woche-Karten liegen vorn und sind markiert (drop.ts); Entdecken-Karten sind Spiele, die noch nicht in der Liste stehen
 // (Gratis-Aktionen, neu im Abo, erscheint bald, Steam-Trends, Mehrspieler-Pool — discover.ts, discover-pool.ts).
 // Über dem Stapel: Themen-Stapel (swipe-themes.ts) — filtern den ganzen Stapel, z.B. nur Koop.
 // Läuft im Vollbild (SwipeStage gibt die Höhe vor): Kopfzeile mit Liste · Zähler · Angebots-Knopf, die Karte
@@ -27,7 +27,7 @@ import type { UserMatch } from "@/lib/games/matches";
 import {
   BottomSheet, CoachMarks, HAPTIC, MatchesList, ProgressRing, ScreenshotGallery, SheetHeader, useCoachMarks, vibrate,
 } from "@/components/games/swipe-ui";
-import type { DeckCard, DropInfo, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
+import type { DeckCard, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
 import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, modeLabels, unspecifiedMultiplayer, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
@@ -217,7 +217,6 @@ function ThemeChip({ active, onClick, disabled, title, children }: {
   );
 }
 
-const daysLeftLabel = (days: number) => (days <= 1 ? "endet heute" : `noch ${days} Tage`);
 
 /** Wunschspiel mit Anlass (reduziert, gratis, neu im Abo) — wird auf der Karte hervorgehoben */
 function wishDeal(c: DeckCard): string | null {
@@ -233,8 +232,6 @@ function wishDeal(c: DeckCard): string | null {
 /** Unter dieser Kartenhöhe lässt die Vorderseite die Screenshots weg (nur sehr kleine Handys wie das iPhone SE —
  *  normale Handys haben mit App-Kopf, Tabs und Navigation nur ~450–500 px für die Karte) */
 const COMPACT_CARD_PX = 420;
-/** Unter dieser Gesamthöhe entfällt das Drop-Banner (die Drop-Karten bleiben markiert) */
-const SHORT_STAGE_PX = 560;
 
 export default function SwipeDeck({
   initial, onShowList, sales, saleCounts,
@@ -249,7 +246,6 @@ export default function SwipeDeck({
 }) {
   const [cards, setCards] = useState<DeckCard[]>(initial.cards);
   const [remaining, setRemaining] = useState(initial.remaining);
-  const [drop, setDrop] = useState<DropInfo | null>(initial.drop);
   const [theme, setTheme] = useState<SwipeTheme | null>(initial.theme ?? null);
   const [themes, setThemes] = useState<ThemeInfo[]>(initial.themes ?? []);
   const [switching, setSwitching] = useState(false);
@@ -275,8 +271,6 @@ export default function SwipeDeck({
   const undoRef = useRef<() => void>(() => {});
   const stackRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [short, setShort] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const fetching = useRef(false);
@@ -296,7 +290,6 @@ export default function SwipeDeck({
         return [...cur, ...(data.cards as DeckCard[]).filter(c => !have.has(keyOf(c)))];
       });
       setRemaining(data.remaining);
-      setDrop(data.drop ?? null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Stapel konnte nicht geladen werden");
     } finally {
@@ -318,7 +311,6 @@ export default function SwipeDeck({
       if (themeRef.current !== next) return;
       setCards(data.cards as DeckCard[]);
       setRemaining(data.remaining);
-      setDrop(data.drop ?? null);
       if (Array.isArray(data.themes)) setThemes(data.themes);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Stapel konnte nicht geladen werden");
@@ -367,7 +359,6 @@ export default function SwipeDeck({
     setTimeout(async () => {
       setCards(cur => cur.slice(1));
       setRemaining(r => Math.max(0, r - 1));
-      if (card.drop) setDrop(d => (d ? { ...d, open: Math.max(0, d.open - 1) } : d));
       setFly(null);
       setDrag({ dx: 0, dy: 0 });
       setFlipped(false);
@@ -404,7 +395,6 @@ export default function SwipeDeck({
         toast.error(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
         setCards(cur => [card, ...cur]);
         setRemaining(r => r + 1);
-        if (card.drop) setDrop(d => (d ? { ...d, open: d.open + 1 } : d));
       }
     }, FLY_MS);
   }, [cards, fly, send, remaining, load, coach, coachDone, loadMatches]);
@@ -417,7 +407,6 @@ export default function SwipeDeck({
     setRemaining(r => r + 1);
     vibrate(HAPTIC.undo);
     toast.dismiss("swipe-undo");
-    if (last.card.drop) setDrop(d => (d ? { ...d, open: d.open + 1 } : d));
     setFlipped(false);
     try {
       const data = await send(last.card, last.before, last.adopted?.gameId, true);
@@ -453,13 +442,9 @@ export default function SwipeDeck({
     const el = stackRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(entries => {
-      for (const e of entries) {
-        if (e.target === el) setCompact(e.contentRect.height < COMPACT_CARD_PX);
-        else setShort(e.contentRect.height < SHORT_STAGE_PX);
-      }
+      for (const e of entries) setCompact(e.contentRect.height < COMPACT_CARD_PX);
     });
     ro.observe(el);
-    if (rootRef.current) ro.observe(rootRef.current);
     return () => ro.disconnect();
   }, []);
 
@@ -525,7 +510,7 @@ export default function SwipeDeck({
   const hasSales = !!sales && !!saleCounts && saleCounts.total > 0;
 
   return (
-    <div ref={rootRef} className="h-full flex flex-col gap-2.5">
+    <div className="h-full flex flex-col gap-2.5">
       {/* Kopfzeile: Liste · Zähler · Angebote */}
       <div className="shrink-0 max-w-sm w-full mx-auto flex items-center gap-2">
         {onShowList && (
@@ -570,17 +555,6 @@ export default function SwipeDeck({
           </button>
         )}
       </div>
-      {drop && !short && (
-        <div className="shrink-0 max-w-sm w-full mx-auto flex items-center gap-2 rounded-full border border-orange-400/30 px-3 py-1.5 text-xs"
-          style={{ background: "linear-gradient(110deg, rgba(249,115,22,0.16), transparent 75%)" }}>
-          <Flame className="w-4 h-4 text-orange-300 shrink-0" />
-          <span className="flex-1 min-w-0 truncate">
-            <span className="font-bold text-fg">Drop der Woche</span>
-            <span className="text-muted"> · {drop.open > 0 ? `${drop.open}/${drop.total} offen` : "alle entschieden"} · {daysLeftLabel(drop.daysLeft)}</span>
-          </span>
-          {drop.open === 0 && <Check className="w-4 h-4 text-success shrink-0" />}
-        </div>
-      )}
       {themes.length > 0 && (
         <FadeScroller className="shrink-0 max-w-sm w-full mx-auto" label="Themen-Stapel">
           <ThemeChip active={theme === null} onClick={() => chooseTheme(null)} disabled={switching}>Alle</ThemeChip>
