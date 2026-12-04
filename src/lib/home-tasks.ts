@@ -65,16 +65,17 @@ export interface HomeTaskInput {
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
   /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
-   *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … Die Chance lässt sich je Event
-   *  wegklicken (Cookie wie bei Ergebnissen, Schlüssel wanderpokalDismissKey(eventId)). */
+   *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … Beide Hinweise lassen sich je Event
+   *  wegklicken (Cookie wie bei Ergebnissen, Schlüssel wanderpokalDismissKey(kind, eventId)). */
   wanderpokal?: { kind: "defend" | "chance"; trophyTitle: string; eventTitle: string; href: string; startsIn: string | null; eventId?: string } | null;
   /** Januar: Jahresrückblick des Vorjahres ist da und noch nicht geöffnet (lib/year-review-prompt.ts) */
   yearReview?: number | null;
 }
 
-/** Cookie-Schlüssel, unter dem die weggeklickte Wanderpokal-Chance für ein Event gemerkt wird. */
-export function wanderpokalDismissKey(eventId: string): string {
-  return `wp-${eventId}`;
+/** Cookie-Schlüssel, unter dem ein weggeklickter Wanderpokal-Hinweis für ein Event gemerkt wird —
+ *  getrennt je Art, damit die weggeklickte Chance nicht auch die Titelverteidigung ausblendet. */
+export function wanderpokalDismissKey(kind: "defend" | "chance", eventId: string): string {
+  return kind === "defend" ? `wpd-${eventId}` : `wp-${eventId}`;
 }
 
 /** Wanderpokal-Hinweis nur für Events in diesem Zeitraum */
@@ -158,10 +159,13 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
 
   // Eigener Wanderpokal steht auf dem Spiel: wichtig, daher weit vorn
   const wp = input.wanderpokal;
-  if (wp?.kind === "defend") {
+  const wpKey = wp?.eventId ? wanderpokalDismissKey(wp.kind, wp.eventId) : null;
+  const wpHidden = !!wpKey && (input.hiddenResultIds ?? []).includes(wpKey);
+  if (wp?.kind === "defend" && !wpHidden) {
     tasks.push({
       key: "wanderpokal", label: "Dein Pokal steht auf dem Spiel", href: wp.href, tone: "amber",
       sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,
+      ...(wpKey ? { dismissIds: [wpKey] } : {}),
     });
   }
 
@@ -217,8 +221,7 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     });
   }
 
-  const wpKey = wp?.eventId ? wanderpokalDismissKey(wp.eventId) : null;
-  if (wp?.kind === "chance" && !(wpKey && hidden.has(wpKey))) {
+  if (wp?.kind === "chance" && !wpHidden) {
     tasks.push({
       key: "wanderpokal", label: "Chance auf einen Wanderpokal", href: wp.href, tone: "amber",
       sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,

@@ -170,6 +170,13 @@ describe("Wanderpokal-Hinweis", () => {
     assert.deepEqual(chanceWithId.find(t => t.key === "wanderpokal")?.dismissIds, ["wp-s"]);
     const dismissed = buildHomeTasks({ ...withQuest, hiddenResultIds: ["wp-s"], wanderpokal: { kind: "chance", trophyTitle: "Sportass", eventTitle: "Cup", href: "/tournament/s", startsIn: null, eventId: "s" } });
     assert.deepEqual(dismissed.map(t => t.key), ["quest"]);
+    const defendTask = buildHomeTasks({ ...withQuest, wanderpokal: { kind: "defend", trophyTitle: "Rennlegende", eventTitle: "Cup", href: "/tournament/r", startsIn: "morgen", eventId: "r" } });
+    assert.deepEqual(defendTask.find(t => t.key === "wanderpokal")?.dismissIds, ["wpd-r"]);
+    // Weggeklickte Chance blendet die Titelverteidigung nicht aus
+    const defendAfterChance = buildHomeTasks({ ...withQuest, hiddenResultIds: ["wp-r"], wanderpokal: { kind: "defend", trophyTitle: "Rennlegende", eventTitle: "Cup", href: "/tournament/r", startsIn: "morgen", eventId: "r" } });
+    assert.deepEqual(defendAfterChance.map(t => t.key), ["wanderpokal", "quest"]);
+    const defendDismissed = buildHomeTasks({ ...withQuest, hiddenResultIds: ["wpd-r"], wanderpokal: { kind: "defend", trophyTitle: "Rennlegende", eventTitle: "Cup", href: "/tournament/r", startsIn: "morgen", eventId: "r" } });
+    assert.deepEqual(defendDismissed.map(t => t.key), ["quest"]);
   });
 });
 
