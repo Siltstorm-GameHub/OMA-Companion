@@ -6,7 +6,7 @@
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal";
+  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal" | "year_review";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -67,6 +67,8 @@ export interface HomeTaskInput {
   /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
    *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … */
   wanderpokal?: { kind: "defend" | "chance"; trophyTitle: string; eventTitle: string; href: string; startsIn: string | null } | null;
+  /** Januar: Jahresrückblick des Vorjahres ist da und noch nicht geöffnet (lib/year-review-prompt.ts) */
+  yearReview?: number | null;
 }
 
 /** Wanderpokal-Hinweis nur für Events in diesem Zeitraum */
@@ -137,6 +139,14 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     tasks.push({
       key: "vote", label: polls.length === 1 ? "Abstimmen" : `${polls.length} Abstimmungen offen`, href: p.href, tone: "teal",
       sub: `${p.title} · ${endsIn(p.endsAt, now)}${more > 0 ? ` +${more} weitere` : ""}`,
+    });
+  }
+
+  // Jahresrückblick: nur im Januar und nur bis zum ersten Öffnen — daher weit vorn
+  if (input.yearReview) {
+    tasks.push({
+      key: "year_review", label: `Dein Jahr ${input.yearReview} bei OMA ist da`, href: `/profile/rueckblick?year=${input.yearReview}`, tone: "violet",
+      sub: "Events, Siege, Pokale – und eine Karte zum Teilen",
     });
   }
 

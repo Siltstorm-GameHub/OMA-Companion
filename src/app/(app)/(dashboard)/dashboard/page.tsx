@@ -1,4 +1,5 @@
 ﻿import { prisma } from "@/lib/prisma";
+import { pendingYearReview } from "@/lib/year-review-prompt";
 import CommunityGoalsBanner from "@/components/CommunityGoalsBanner";
 import { isEventRunning } from "@/lib/event-display";
 import { participationRewardOf } from "@/lib/event-placement";
@@ -615,6 +616,11 @@ export default async function DashboardPage() {
     : 0;
   // Wanderpokal: eigener Pokal steht bald auf dem Spiel, sonst die nächste Chance (lib/home-tasks.ts)
   const wpPick = userId ? pickWanderpokalTask(userId, homeWanderpokale.shelf, homeWanderpokale.next, now.getTime()) : null;
+  // Januar: "Dein Jahr … bei OMA ist da", bis der Rückblick geöffnet wurde (lib/year-review-prompt.ts)
+  const reviewUser = userId && getBerlinDateParts(now).month === 1
+    ? await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, yearReviewSeenYear: true } })
+    : null;
+  const yearReview = reviewUser ? pendingYearReview(reviewUser.createdAt, reviewUser.yearReviewSeenYear, now) : null;
   const homeTasks = buildHomeTasks({
     loggedIn: !!userId,
     spunToday,
@@ -633,6 +639,7 @@ export default async function DashboardPage() {
       kind: wpPick.kind, trophyTitle: getScopeTitle("trophy", wpPick.trophy), eventTitle: wpPick.eventTitle,
       href: `/tournament/${wpPick.eventId}`, startsIn: startsInLabel(new Date(wpPick.startAt), now),
     } : null,
+    yearReview,
     ...communityTasks,
   });
   const nextQuests = closestQuests(questRows, 2);

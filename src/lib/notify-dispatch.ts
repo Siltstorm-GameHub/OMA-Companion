@@ -53,6 +53,7 @@ const RULE_TYPE: Record<string, NotificationType> = {
   ...Object.fromEntries(EVENT_PERSONAL_RULES.map(r => [r.key, "event_personal" as NotificationType])),
   event_ended:        "event_result",
   wanderpokal_changed: "event_result",
+  year_review_ready:  "admin",
   quest_completed:    "quest",
   quest_new:          "quest",
   match_ready:        "event_personal",

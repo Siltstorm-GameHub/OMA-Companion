@@ -111,6 +111,12 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
     { key: "{genre}", description: "Genre des Events" },
     { key: "{teilnehmer}", description: "Anzahl in-app angemeldeter Mitspieler" },
   ],
+  year_review_ready: [
+    { key: "{year}", description: "Jahr des Rückblicks (z.B. 2026)" },
+    { key: "{events}", description: "Abgeschlossene Events im Jahr" },
+    { key: "{players}", description: "Verschiedene Mitspielende im Jahr" },
+    { key: "{handovers}", description: "Wanderpokal-Wechsel im Jahr" },
+  ],
   wanderpokal_changed: [
     { key: "{trophy}", description: "Name des Wanderpokals (z.B. Rennlegende)" },
     { key: "{newHolders}", description: "Neue Halter" },
@@ -280,6 +286,7 @@ const SAMPLE_VALUES: Record<string, Record<string, string>> = {
   event_reminder:  { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{date}": "Freitag, 20. Dezember um 20:00", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8", "{registrations}": "8", "{maxPlayers}": "16", "{points}": "50", "{reminderHours}": "24" },
   event_started:   { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
   event_ended:     { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
+  year_review_ready: { "{year}": "2026", "{events}": "148", "{players}": "212", "{handovers}": "37" },
   wanderpokal_changed: { "{trophy}": "Rennlegende", "{newHolders}": "MaxMustermann", "{previousHolders}": "ErikaMuster", "{eventName}": "Mario Kart Cup", "{eventUrl}": "/tournament/beispiel", "{handoverText}": "**MaxMustermann** nimmt **ErikaMuster** den Wanderpokal ab! ErikaMuster hielt ihn 23 Tage und verteidigte ihn 2-mal." },
   event_poll_started: { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
   quest_completed: { "{questTitle}": "5 Matches gewinnen", "{reward}": "50" },
@@ -307,6 +314,7 @@ const DEFAULT_COLORS: Record<string, number> = {
   event_new: DISCORD_COLORS.eventNew,
   event_ended: DISCORD_COLORS.eventResult,
   wanderpokal_changed: DISCORD_COLORS.eventResult,
+  year_review_ready: 0x8b5cf6,
   event_poll_started: DISCORD_COLORS.eventPoll,
   event_tournament_started: 0xf43f5e,
   admin_quests_late: 0xf59e0b,

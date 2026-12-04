@@ -122,6 +122,16 @@ const RULES: RuleSeed[] = [
     urlTemplate: "{eventUrl}",
   },
   {
+    key: "year_review_ready",
+    label: "Jahresrückblicke sind da",
+    description: "Einmal im Jahr in der ersten Januarwoche (Cron /api/cron/year-review): Hinweis im Discord-Kanal, dass die Jahresrückblicke des Vorjahres fertig sind, mit Community-Zahlen als Felder. Platzhalter: {year}, {events}, {players}, {handovers}.",
+    category: "system",
+    pushEnabled: false, inAppEnabled: false, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "🎁 Eure Jahresrückblicke {year} sind da!",
+    bodyTemplate: "Wie viele Events, Siege und Wanderpokale waren es bei dir? Schau in deinen Rückblick und teile deine Karte **„Mein Jahr bei OMA“** – als Instagram-Story, bei WhatsApp oder hier im Discord.\n\nGemeinsam waren es **{events} Events** mit **{players} Mitspielenden** und **{handovers} Wanderpokal-Wechsel**.",
+    urlTemplate: "/profile/rueckblick?year={year}",
+  },
+  {
     key: "quest_completed",
     label: "Quest erfüllt",
     description: "Wenn ein Nutzer eine monatliche Quest abschließt.",

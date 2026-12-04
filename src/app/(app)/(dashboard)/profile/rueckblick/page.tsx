@@ -16,6 +16,9 @@ import { TrendingUp } from "@/components/icons";
 import { Sparkles } from "@/components/icons";
 import { CalendarDays, Swords, Clock, MessageSquare, Gamepad2, Medal, ArrowRight, Target } from "@/components/icons";
 import { getBerlinDateParts } from "@/lib/time";
+import { after } from "next/server";
+import { isFirstYearReviewVisit } from "@/lib/year-review-prompt";
+import YearReviewShareOverlay from "./YearReviewShareOverlay";
 
 const MONTH_NAMES = [
   "Januar", "Februar", "März", "April", "Mai", "Juni",
@@ -32,7 +35,7 @@ export default async function YearReviewPage({
 
   const user = await prisma.user.findUnique({
     where:  { id: me.id },
-    select: { createdAt: true, username: true, name: true },
+    select: { createdAt: true, username: true, name: true, yearReviewSeenYear: true },
   });
   if (!user) redirect("/login");
 
@@ -57,6 +60,13 @@ export default async function YearReviewPage({
   const year = availableYears.includes(requestedYear) ? requestedYear : availableYears[0];
 
   const review = await buildYearReview(me.id, year);
+
+  // Erster Besuch dieses Jahres: Teilen-Overlay zeigen und merken (beendet auch den Januar-Hinweis
+  // bei "Heute für dich", siehe lib/year-review-prompt.ts)
+  const firstVisit = isFirstYearReviewVisit(year, user.yearReviewSeenYear);
+  if (firstVisit) {
+    after(() => prisma.user.update({ where: { id: me.id }, data: { yearReviewSeenYear: year } }).catch(() => null));
+  }
   const displayName = user.username ?? user.name ?? "Unbekannt";
 
   const statTiles: { icon: React.ReactNode; label: string; value: string; sub?: string; accent: string; iconCls: string }[] = [
@@ -70,6 +80,10 @@ export default async function YearReviewPage({
 
   return (
     <div className="p-5 sm:p-6 max-w-6xl mx-auto space-y-5 animate-fade-in">
+
+      {firstVisit && (
+        <YearReviewShareOverlay userId={me.id} year={year} events={review.eventsAttended} wins={review.eventWins} wanderpokale={review.wanderpokale.length} />
+      )}
 
       {/* ── Hero ────────────────────────────────────────────────────── */}
       <div className="glass card-shine relative overflow-hidden rounded-2xl p-6">

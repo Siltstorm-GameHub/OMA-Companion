@@ -168,3 +168,18 @@ describe("Wanderpokal-Hinweis", () => {
     assert.deepEqual(chance.map(t => t.key), ["quest", "wanderpokal"]);
   });
 });
+
+describe("Jahresrückblick-Hinweis", () => {
+  test("erscheint mit Jahr und Link, vor dem Wanderpokal", () => {
+    const tasks = buildHomeTasks({ ...base, yearReview: 2026,
+      wanderpokal: { kind: "defend", trophyTitle: "Rennlegende", eventTitle: "Cup", href: "#", startsIn: "morgen" } });
+    const keys = tasks.map(t => t.key);
+    assert.ok(keys.indexOf("year_review") < keys.indexOf("wanderpokal"));
+    const t = tasks.find(x => x.key === "year_review")!;
+    assert.equal(t.label, "Dein Jahr 2026 bei OMA ist da");
+    assert.equal(t.href, "/profile/rueckblick?year=2026");
+  });
+  test("ohne Jahr kein Hinweis", () => {
+    assert.ok(!buildHomeTasks({ ...base, yearReview: null }).some(t => t.key === "year_review"));
+  });
+});

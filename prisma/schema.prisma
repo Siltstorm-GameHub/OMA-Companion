@@ -63,6 +63,9 @@ model User {
   overlayClipsOptOut Boolean             @default(false)
   // Teilbare Bildkarten (lib/share-card): true = auf Karten, die andere teilen, als "Mitglied" ohne Bild
   shareCardHidden    Boolean             @default(false)
+  // Jahresrückblick: zuletzt geöffnetes Rückblick-Jahr — steuert den Januar-Hinweis "Dein Jahr … ist da"
+  // und das Teilen-Overlay beim ersten Öffnen (lib/year-review-prompt.ts)
+  yearReviewSeenYear Int?
   birthday           DateTime? // Nur Datum relevant (month/day)
   birthdayBoostUntil DateTime? // 2x Punkte bis zu diesem Zeitpunkt
   bio                String? // Kurzer Gruß / Beschreibung (max. 200 Zeichen)
