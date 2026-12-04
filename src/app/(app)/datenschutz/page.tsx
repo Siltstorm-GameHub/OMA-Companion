@@ -88,6 +88,49 @@ export default function DatenschutzPage() {
         Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Community-Angebot, Reichweite).
       </p>
 
+      <h3 id="studio">Desktop-App „OMA Hub Studio“</h3>
+      <p>
+        OMA Hub Studio ist eine Windows-App für Mitglieder zum Aufnehmen von Clips und ganzen Folgen.
+        Aufnahmen, Kamera- und Mikrofonbilder bzw. -ton werden <strong>nur lokal auf deinem PC</strong> verarbeitet
+        und gespeichert; wir erhalten sie nicht. Verbindest du die App mit deinem OMA-Konto, ruft sie über diese
+        Webseite deine Events, Matches, Hintergrundbilder und Community-Infos ab und kann von dir gemeldete
+        Ergebnisse samt Screenshot übermitteln (wie unter „Nutzung der App“ beschrieben).
+      </p>
+
+      <h3 id="youtube">YouTube-Upload in OMA Hub Studio</h3>
+      <p>
+        Freiwillig kannst du dich in OMA Hub Studio mit deinem YouTube-Konto anmelden, um fertige Videos direkt
+        hochzuladen. Die App nutzt dafür die <strong>YouTube API Services</strong> von Google. Die Anmeldung läuft im
+        Browser direkt bei Google; die App erhält dein Passwort nie.
+      </p>
+      <ul>
+        <li>
+          <strong>Welche Daten:</strong> Mit deiner Zustimmung erhält die App einen Zugangsschlüssel (Token) für dein
+          YouTube-Konto sowie Name, ID und Profilbild deines Kanals. Damit lädt sie die von dir gewählten Videos samt
+          Titel, Beschreibung, Tags, Sichtbarkeit, Thumbnail und Untertiteln hoch.
+        </li>
+        <li>
+          <strong>Wo sie bleiben:</strong> Token und Kanalangaben werden nur auf deinem PC gespeichert, verschlüsselt mit
+          deinem Windows-Benutzerkonto. Videos gehen direkt von deinem PC zu YouTube. Nichts davon wird an unsere
+          Server übertragen, mit Dritten geteilt oder für Werbung, Analysen oder KI-Training verwendet.
+        </li>
+        <li>
+          <strong>Widerruf:</strong> In der App unter Einstellungen → Community → YouTube → „Abmelden“ wird der Token
+          gelöscht und bei Google widerrufen. Du kannst den Zugriff auch jederzeit in deinen{" "}
+          <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google-Kontoeinstellungen
+          (Drittanbieter-Verbindungen)</a> entziehen. Deinstallierst du die App, werden die lokalen Daten mit entfernt.
+        </li>
+      </ul>
+      <p>
+        Für die Nutzung von YouTube gelten die{" "}
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Nutzungsbedingungen von YouTube</a> und
+        die <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Datenschutzerklärung von Google</a>.
+        Die Verwendung der von Google-APIs erhaltenen Daten entspricht der{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google
+        API Services User Data Policy</a>, einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited
+        Use“). Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).
+      </p>
+
       <h3>Technisch notwendige Daten</h3>
       <p>
         Beim Aufruf verarbeitet unser Hoster technisch notwendige Daten wie IP-Adresse, Zeitpunkt und
@@ -112,6 +155,10 @@ export default function DatenschutzPage() {
           laufenden Runde verarbeitet, aber nicht dauerhaft gespeichert)
         </li>
         <li><strong>Discord Inc.</strong> (USA) — Login, Server-Anbindung, Benachrichtigungen per Discord</li>
+        <li>
+          <strong>Google LLC / YouTube</strong> (USA) — nur wenn du in OMA Hub Studio den YouTube-Upload nutzt: Anmeldung
+          und Upload laufen direkt zwischen deinem PC und Google (siehe „YouTube-Upload in OMA Hub Studio“)
+        </li>
         <li>
           <strong>Google (Gemini)</strong> — Admins können Event-Berichte automatisch formulieren lassen; dabei
           werden Event-Daten inkl. Benutzernamen und Platzierungen übermittelt

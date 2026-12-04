@@ -12,6 +12,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
           <Link href="/dashboard">← Zur App</Link>
           <Link href="/impressum">Impressum</Link>
           <Link href="/datenschutz">Datenschutz</Link>
+          <Link href="/nutzungsbedingungen">Nutzungsbedingungen</Link>
         </nav>
       </article>
     </main>
