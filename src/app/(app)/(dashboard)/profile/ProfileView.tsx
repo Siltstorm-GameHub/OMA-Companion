@@ -17,6 +17,8 @@ import type { ProfileData, ProfileRelation } from "@/lib/profile-data";
 import { getScopeTitle } from "@/lib/wanderpocal";
 import PointsInfoModal from "./PointsInfoModal";
 import ProfileEditor from "./ProfileEditor";
+import ShareCardPrivacyToggle from "./ShareCardPrivacyToggle";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import ProfileCompletion from "./ProfileCompletion";
 import SquadsSection from "./SquadsSection";
 import FavoriteGamesSection from "./FavoriteGamesSection";
@@ -123,7 +125,13 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
             </Link>
           )}
         </div>
-        {isOwn && <div className="shrink-0"><ProfileEditButton /></div>}
+        <div className="flex shrink-0 items-center gap-2">
+          {(isOwn || !user.shareCardHidden) && (
+            <ShareCardButton kind="profile" id={user.id} iconOnly label={isOwn ? "Mein Profil teilen" : "Profil teilen"} size="sm"
+              text={isOwn ? "Mein Profil in der OMA-Community:" : `${displayName} in der OMA-Community:`} />
+          )}
+          {isOwn && <ProfileEditButton />}
+        </div>
       </div>
 
       <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6 border-t border-line pt-4">
@@ -287,6 +295,10 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         <section id="overlay">
           <h2 className={H2}>Stream-Overlay</h2>
           <ProfileOverlayButton hasTwitch={!!user.twitchLogin} />
+        </section>
+        <section id="teilen">
+          <h2 className={H2}>Teilen</h2>
+          <ShareCardPrivacyToggle hidden={user.shareCardHidden} />
         </section>
         <AccountDataSection />
       </div>

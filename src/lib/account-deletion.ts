@@ -34,6 +34,7 @@ export async function anonymizeUser(userId: string): Promise<void> {
     prisma.pushSubscription.deleteMany({ where: { userId } }),
     prisma.inAppNotification.deleteMany({ where: { userId } }),
     prisma.twitchClipperLink.deleteMany({ where: { userId } }),
+    prisma.shareCardEvent.deleteMany({ where: { userId } }),
     // Event-Absprachen: Lesestand ist rein persönlich (Nachrichten bleiben wie Beiträge erhalten)
     prisma.eventCommentRead.deleteMany({ where: { userId } }),
     // Spieleliste: Bewertungen/"Würde ich zocken" (Schnitte werden unten neu berechnet)
@@ -66,6 +67,7 @@ export async function anonymizeUser(userId: string): Promise<void> {
         overlayControlJson: null,
         overlayClipsOptIn: false,
         overlayClipsOptOut: true,
+        shareCardHidden: true,
         birthday: null,
         birthdayBoostUntil: null,
         bio: null,

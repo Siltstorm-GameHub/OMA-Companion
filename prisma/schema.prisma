@@ -61,6 +61,8 @@ model User {
   // Abmeldung vom Community-Clip-Loop: Clips des eigenen Twitch-Kanals laufen standardmäßig in den
   // Intro-/Clip-/Outro-Szenen anderer Streamer — true = nicht mehr. Siehe src/lib/overlay-clips.ts.
   overlayClipsOptOut Boolean             @default(false)
+  // Teilbare Bildkarten (lib/share-card): true = auf Karten, die andere teilen, als "Mitglied" ohne Bild
+  shareCardHidden    Boolean             @default(false)
   birthday           DateTime? // Nur Datum relevant (month/day)
   birthdayBoostUntil DateTime? // 2x Punkte bis zu diesem Zeitpunkt
   bio                String? // Kurzer Gruß / Beschreibung (max. 200 Zeichen)
@@ -2894,4 +2896,17 @@ model StudioClip {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+/// Teilbare Bildkarten (lib/share-card): wie oft geteilt wird und wie viele über geteilte Links kommen.
+model ShareCardEvent {
+  id        String   @id @default(cuid())
+  kind      String // event | result | wanderpokal | series | year | week | profile
+  targetId  String?
+  userId    String? // wer geteilt hat bzw. wer über den Link kam (falls angemeldet)
+  action    String // share | download | copy | visit
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([action, createdAt])
 }

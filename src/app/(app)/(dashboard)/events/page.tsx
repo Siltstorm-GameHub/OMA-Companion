@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { eventHasPlacement } from "@/lib/event-placement";
@@ -352,6 +353,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             <Plus className="w-4 h-4" /> Neues Event
           </GateLink>
           {isMod && <SyncButton />}
+          {userId && <ShareCardButton kind="week" id="community" label="Diese Woche teilen" text="Das war diese Woche in der OMA-Community:" />}
         </>}
       />
 

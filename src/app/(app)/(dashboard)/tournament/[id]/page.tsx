@@ -36,6 +36,7 @@ import { SECTION_ORDER, isPrePhase, pagePhaseOf, type SectionKey } from "./event
 import { EventTimeline, eventTimeline } from "./EventHowTo";
 import MyEventResult from "./MyEventResult";
 import ActionMoreMenu from "./ActionMoreMenu";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import EventHero from "./EventHero";
 import EventFacts from "./EventFacts";
 import { FACT } from "./event-facts-style";
@@ -1145,6 +1146,14 @@ export default async function TournamentDetailPage({
           <CalendarPlus className="size-4" /> <span className="max-sm:sr-only">In den Kalender</span>
         </a>
       )}
+      {/* Bildkarte zum Teilen: vorher "Ich bin dabei" bzw. Einladung, nach dem Abschluss das Ergebnis */}
+      {!event.hidden && userId && (
+        event.status === "finished"
+          ? <ShareCardButton kind="result" id={event.id} label="Ergebnis teilen" text={`Ergebnis von ${event.title}:`} />
+          : <ShareCardButton kind="event" id={event.id} label={isRegistered ? "Ich bin dabei – teilen" : "Event teilen"}
+              variant={isRegistered && isPrePhase(pagePhase) ? "accent" : "secondary"}
+              text={isRegistered ? `Ich bin bei ${event.title} dabei – du auch?` : `${event.title} – sei dabei:`} />
+      )}
       <span className="flex-1" />
       {((pagePhase !== "after" && !calendarInBar) || discordEventUrl || canStreamRegister) && (
         <ActionMoreMenu>
@@ -1409,7 +1418,7 @@ export default async function TournamentDetailPage({
 
   // Wanderpokal: vorher "Hier geht's um …" mit Titelverteidigung, nach Abschluss "Neuer Halter"/"Titel verteidigt"
   const wanderpokalNode = eventWanderpokal
-    ? <EventWanderpokalCard info={eventWanderpokal} finished={event.status === "finished"} />
+    ? <EventWanderpokalCard info={eventWanderpokal} finished={event.status === "finished"} eventId={event.id} />
     : null;
 
 

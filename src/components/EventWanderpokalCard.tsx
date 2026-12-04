@@ -1,6 +1,7 @@
 import Link from "next/link";
 import RankedAvatar from "@/components/RankedAvatar";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import { getWanderpokal } from "@/lib/wanderpocal";
 import type { EventWanderpokalInfo, WanderpokalPerson } from "@/lib/wanderpokal-event";
 
@@ -44,9 +45,11 @@ function Avatars({ people }: { people: WanderpokalPerson[] }) {
  * Wanderpokal-Karte auf der Event-Seite. Vor dem Abschluss: "Hier geht's um den Wanderpokal …" mit
  * Titelverteidiger. Nach dem Abschluss: "Neuer Halter" bzw. "Titel verteidigt".
  */
-export default function EventWanderpokalCard({ info, finished, series = false }: {
+export default function EventWanderpokalCard({ info, finished, series = false, eventId }: {
   info: EventWanderpokalInfo;
   finished: boolean;
+  /** Für den Teilen-Knopf der Ergebnis-Karte ("Neuer Halter" / "Titel verteidigt"). */
+  eventId?: string;
   /** Reihenseite: jeder Termin zählt einzeln, keine Anmelde-Hinweise. */
   series?: boolean;
 }) {
@@ -77,7 +80,11 @@ export default function EventWanderpokalCard({ info, finished, series = false }:
               <Names people={o.winners} /> {plural ? "verteidigen" : "verteidigt"} den Wanderpokal – {o.defenses === 1 ? "zum ersten Mal" : `schon zum ${o.defenses}. Mal`}.
             </>}
           </p>
-          <div className="flex items-center gap-3"><Avatars people={o.winners} />{vitrine}</div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Avatars people={o.winners} />{vitrine}
+            {eventId && <ShareCardButton kind="wanderpokal" id={def.key} params={{ e: eventId }} size="sm" label="Teilen"
+              text={`${o.winners.map(p => p.name).join(" und ")} – Wanderpokal ${def.title}:`} />}
+          </div>
         </div>
       </section>
     );

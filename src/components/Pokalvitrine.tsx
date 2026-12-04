@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import RankedAvatar from "@/components/RankedAvatar";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import { getWanderpokal } from "@/lib/wanderpocal";
 import type { VitrineTrophy, VitrinePlaque } from "@/lib/wanderpokal-vitrine";
 import type { WanderpokalPerson } from "@/lib/wanderpokal-event";
@@ -126,6 +127,10 @@ export default function Pokalvitrine({ trophies, viewerId, nowMs }: { trophies: 
             {sel.longestReignMs !== null && <p>Längste Amtszeit: <span className="font-semibold text-fg">{daysLabel(sel.longestReignMs)}</span></p>}
             {sel.mostDefenses > 0 && <p>Meiste Verteidigungen: <span className="font-semibold text-fg">{sel.mostDefenses}</span></p>}
           </div>
+          {selCur && (
+            <ShareCardButton kind="wanderpokal" id={sel.key} size="sm" label="Pokal teilen"
+              text={`${names(selCur.holders)} – Wanderpokal ${selDef?.title ?? ""}:`} />
+          )}
         </div>
         <div className="min-w-0 space-y-3">
           {sel.next ? (

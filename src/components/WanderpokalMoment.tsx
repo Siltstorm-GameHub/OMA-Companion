@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import { getWanderpokal } from "@/lib/wanderpocal";
 import type { WanderpokalMomentData } from "@/lib/wanderpokal-moment";
 
@@ -119,6 +120,10 @@ export function MomentCard({ m, more, onClose: close }: { m: WanderpokalMomentDa
       </div>
 
       <div className="relative flex w-full flex-col gap-2">
+        {won && (
+          <ShareCardButton kind="wanderpokal" id={def.key} params={{ e: m.eventId }} variant="accent" className="w-full justify-center"
+            label="Sieg teilen" text={`Ich habe den Wanderpokal ${def.title} geholt!`} />
+        )}
         {!won && (m.revanche ? (
           <Link href={`/tournament/${m.revanche.id}`} onClick={close}
             className="flex items-center gap-3 rounded-xl border border-primary/40 bg-primary-soft/40 px-3 py-2.5 text-left hover:border-primary/70">

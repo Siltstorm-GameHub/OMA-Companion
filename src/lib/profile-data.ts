@@ -30,7 +30,7 @@ export async function loadProfileData(userId: string) {
       where: { id: userId },
       select: {
         id: true, name: true, username: true, image: true, points: true, rankPoints: true, createdAt: true, deletedAt: true,
-        favoriteGamesJson: true, birthday: true, bio: true, twitchLogin: true, voiceMinutesTotal: true, messagesTotal: true,
+        favoriteGamesJson: true, birthday: true, bio: true, twitchLogin: true, voiceMinutesTotal: true, messagesTotal: true, shareCardHidden: true,
         reputationLevel: true, reputationPoints: true, reputationPeakLevel: true, equippedCosmeticsJson: true,
       },
     }),

@@ -47,6 +47,8 @@ export interface WanderpokalMomentData {
   key:      string;
   kind:     "won" | "lost";
   trophy:   string;
+  /** Event, bei dem der Pokal den Halter wechselte (für die Teilen-Karte). */
+  eventId:  string;
   at:       string;
   /** Gewinner:innen ohne die Person selbst (Team-Events). */
   partners: string[];
@@ -87,6 +89,7 @@ export async function loadWanderpokalMoments(userId: string, now = new Date()): 
       key:      `${reign.trophy}:${reign.startEventId}:${kind}`,
       kind,
       trophy:   reign.trophy,
+      eventId:  reign.startEventId,
       at:       reign.startedAt.toISOString(),
       partners: kind === "won" ? names(reign.holderIds) : [],
       others:   kind === "won" ? names(reign.previousHolderIds) : names(reign.holderIds),

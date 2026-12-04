@@ -77,6 +77,17 @@ export default function DatenschutzPage() {
         Event-Stände und Profil-Infos (Name, Bild, Punkte) so, wie sie auch in der App sichtbar sind.
       </p>
 
+      <h3>Teilbare Bildkarten</h3>
+      <p>
+        Über „Teilen“ kannst du Bilder zu Events, Ergebnissen, Eventreihen, Wanderpokalen, deinem Profil oder
+        deinem Jahresrückblick erstellen und selbst in sozialen Netzwerken veröffentlichen. Auf Karten, die
+        andere teilen, können dein Anzeigename und dein Profilbild erscheinen (z. B. auf dem Podium). Das kannst
+        du in deinem Profil unter Einstellungen → Teilen abschalten; dann erscheinst du dort als „Mitglied“.
+        Dein Jahresrückblick lässt sich nur von dir selbst als Karte erstellen. Wir zählen, wie oft geteilt wird
+        und wie viele Besuche über geteilte Links kommen (Art der Karte, Zeitpunkt, bei Login die Konto-ID).
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Community-Angebot, Reichweite).
+      </p>
+
       <h3>Technisch notwendige Daten</h3>
       <p>
         Beim Aufruf verarbeitet unser Hoster technisch notwendige Daten wie IP-Adresse, Zeitpunkt und

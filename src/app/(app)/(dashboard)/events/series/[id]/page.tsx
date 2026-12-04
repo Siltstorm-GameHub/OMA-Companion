@@ -1,4 +1,5 @@
 import React from "react";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { isOmaOriginalSeries } from "@/lib/oma-original";
@@ -895,6 +896,10 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
               <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-canvas/80 text-fg tabular-nums">
                 <Users className="w-3 h-3" /> {participantCount} {participantCount === 1 ? "Teilnehmer" : "Teilnehmende"}
               </span>
+              {!series.hidden && userId && (
+                <ShareCardButton kind="series" id={series.id} size="sm" label="Reihe teilen" className="ml-1"
+                  text={myRank > 0 ? `Ich bin Platz ${myRank} in ${series.name}:` : `${series.name} – spiel mit:`} />
+              )}
             </div>
           </div>
         </div>

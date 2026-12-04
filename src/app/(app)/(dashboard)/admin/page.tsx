@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import Link from "next/link";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +16,11 @@ import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } f
  * gegenüber Vorwoche), was gerade läuft, auffällige Buchungen und Schnellaktionen.
  * Quelle der Aufgaben ist dieselbe wie für die Zähler in der Seitenleiste (lib/admin-inbox.ts).
  */
+const SHARE_KIND_LABEL: Record<string, string> = {
+  event: "Event (Ich bin dabei)", result: "Ergebnis", wanderpokal: "Wanderpokal", series: "Eventreihe",
+  year: "Jahresrückblick", week: "Wochenkarte", profile: "Profil",
+};
+
 export default async function AdminPage() {
   // Die Übersicht ist Mods vorbehalten — Mitglieder/Captains landen in ihrer Event-Verwaltung
   const me = await getSessionUser();
@@ -23,14 +29,19 @@ export default async function AdminPage() {
   const now = new Date();
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-  const [inbox, recentActivity] = await Promise.all([
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const [inbox, recentActivity, shareStats] = await Promise.all([
     loadAdminInbox(now),
     prisma.pointTransaction.findMany({
       where: { createdAt: { gte: sevenDaysAgo } },
       orderBy: { createdAt: "desc" },
       include: { user: { select: { id: true, name: true, username: true } } },
     }),
+    prisma.shareCardEvent.groupBy({ by: ["kind", "action"], where: { createdAt: { gte: thirtyDaysAgo } }, _count: { _all: true } }).catch(() => []),
   ]);
+  const shareCount = (action: string[], kind?: string) =>
+    shareStats.filter(r => action.includes(r.action) && (!kind || r.kind === kind)).reduce((n, r) => n + r._count._all, 0);
+  const shareKinds = [...new Set(shareStats.map(r => r.kind))].sort((a, b) => shareCount(["share", "download", "copy"], b) - shareCount(["share", "download", "copy"], a));
   const { urgent, review, upcoming, running, pulse } = inbox;
   const notable = notableTransactions(recentActivity);
   const openCount = urgent.length + review.filter((r) => !r.key.startsWith("more-")).length;
@@ -82,6 +93,33 @@ export default async function AdminPage() {
           <NotableList items={notable} />
         </Panel>
       </div>
+
+      {/* ── Teilbare Bildkarten (lib/share-card) ── */}
+      <Panel title={<>Geteilte Bildkarten <span className="font-normal text-gray-500">· 30 Tage</span></>}
+        right={<ShareCardButton kind="week" id="community" size="sm" label="Wochenkarte" text="Das war diese Woche in der OMA-Community:" />}>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {[
+            ["Geteilt / gespeichert", shareCount(["share", "download"])],
+            ["Link kopiert", shareCount(["copy"])],
+            ["Besuche über Links", shareCount(["visit"])],
+          ].map(([label, n]) => (
+            <div key={label} className="rounded-xl bg-surface-2 px-2 py-2.5">
+              <p className="text-lg font-extrabold text-fg tabular-nums">{n}</p>
+              <p className="text-[11px] text-gray-500">{label}</p>
+            </div>
+          ))}
+        </div>
+        {shareKinds.length > 0 && (
+          <ul className="mt-3 space-y-1 text-xs text-gray-400">
+            {shareKinds.map(k => (
+              <li key={k} className="flex justify-between gap-2">
+                <span>{SHARE_KIND_LABEL[k] ?? k}</span>
+                <span className="tabular-nums">{shareCount(["share", "download", "copy"], k)} geteilt · {shareCount(["visit"], k)} Besuche</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">

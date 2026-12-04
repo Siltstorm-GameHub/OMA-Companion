@@ -3,6 +3,7 @@ import { SessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemedToaster } from "@/components/ThemedToaster";
 import { ExitAppGuard } from "@/components/ExitAppGuard";
+import ShareVisitTracker from "@/components/share/ShareVisitTracker";
 
 /**
  * App-Oberfläche (alles außer den OBS-Overlays) — siehe Kommentar im Root-Layout.
@@ -25,6 +26,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
         <ThemedToaster />
         <ExitAppGuard />
+        <ShareVisitTracker />
       </ThemeProvider>
     </>
   );

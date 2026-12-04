@@ -1,4 +1,5 @@
 import { HeartColor as Heart } from "@/components/icons-color";
+import ShareCardButton from "@/components/share/ShareCardButton";
 import GiftIcon from "@/components/GiftIcon";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
@@ -83,6 +84,8 @@ export default async function YearReviewPage({
               <h1 className="font-display text-xl font-extrabold text-white tracking-tight">Jahresrückblick {year}</h1>
               <p className="text-xs text-gray-500">{displayName}s Jahr in der Community</p>
             </div>
+            <ShareCardButton kind="year" id={me.id} params={{ y: String(year) }} size="sm" label="Mein Jahr teilen"
+              text={`Mein Jahr ${year} in der OMA-Community:`} />
           </div>
 
           {availableYears.length > 1 && (
