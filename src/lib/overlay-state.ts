@@ -4,7 +4,7 @@ import { resolveAvgDirection } from "@/lib/avg-stats";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { getGameCoverUrl } from "@/lib/game-cover";
 import { getLiveStreamsForLogins } from "@/lib/twitch";
-import { getScopeTitle } from "@/lib/wanderpocal";
+import { getScopeTitle, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
 import { sameGame } from "@/lib/game-match";
 import {
   ELEMENT_KEYS,
@@ -289,8 +289,10 @@ function getCommunityHighlights(): Promise<CommunityItem[]> {
           votes: { select: { optionIds: true } },
         },
       }),
+      // Die drei jüngsten Übergaben — wer hat sich zuletzt einen Pokal geholt?
       prisma.wanderpocalHolder.findMany({
-        orderBy: { winCount: "desc" },
+        where: { scopeType: WANDERPOKAL_SCOPE },
+        orderBy: { heldSince: "desc" },
         take: 3,
         select: { scopeType: true, scopeValue: true, winCount: true, user: { select: { name: true, username: true, image: true } } },
       }),

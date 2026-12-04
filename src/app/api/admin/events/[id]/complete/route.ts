@@ -1538,10 +1538,15 @@ async function completeEvent(req: NextRequest, eventId: string) {
     })().catch(err => console.error("[Discord] Ergebnis-Post fehlgeschlagen:", err));
   }
 
-  // Wanderpokal: Trophäen-Halter neu berechnen (fire-and-forget)
-  recomputeWanderpocalHolders().catch((err) =>
-    console.error("[Wanderpokal] Recompute failed:", err)
-  );
+  // Wanderpokal: Halter neu berechnen (nach der Antwort, aber zu Ende geführt). Hat dieses Event einen
+  // Pokal den Besitzer wechseln lassen, geht die Übergabe-Meldung raus (nicht bei versteckten/
+  // ungeprüften Events; ein erneutes Speichern ohne Wechsel meldet nichts).
+  {
+    const announce = !hasPendingPollPhase && !isEventHidden(event) && !blockedByApproval;
+    const run = () => recomputeWanderpocalHolders({ announceForEventId: announce ? eventId : undefined })
+      .catch((err) => console.error("[Wanderpokal] Neuberechnung fehlgeschlagen:", err));
+    try { after(run); } catch { void run(); }
+  }
 
   // Pokal: digitalen Pokal an die Gewinner eines Standalone-Events vergeben (fire-and-forget,
   // awardEventPokal() prüft selbst, ob das Event Teil einer Eventreihe ist)

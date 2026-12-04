@@ -111,6 +111,13 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
     { key: "{genre}", description: "Genre des Events" },
     { key: "{teilnehmer}", description: "Anzahl in-app angemeldeter Mitspieler" },
   ],
+  wanderpokal_changed: [
+    { key: "{trophy}", description: "Name des Wanderpokals (z.B. Rennlegende)" },
+    { key: "{newHolders}", description: "Neue Halter" },
+    { key: "{previousHolders}", description: "Bisherige Halter (– bei erster Vergabe)" },
+    { key: "{eventName}", description: "Event, das den Pokal entschieden hat" },
+    { key: "{handoverText}", description: "Fertiger Satz: wer wem den Pokal abnimmt, wie lange und wie oft verteidigt" },
+  ],
   event_poll_started: [
     { key: "{eventName}", description: "Name des Events" },
     { key: "{game}", description: "Spielname" },
@@ -273,6 +280,7 @@ const SAMPLE_VALUES: Record<string, Record<string, string>> = {
   event_reminder:  { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{date}": "Freitag, 20. Dezember um 20:00", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8", "{registrations}": "8", "{maxPlayers}": "16", "{points}": "50", "{reminderHours}": "24" },
   event_started:   { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
   event_ended:     { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
+  wanderpokal_changed: { "{trophy}": "Rennlegende", "{newHolders}": "MaxMustermann", "{previousHolders}": "ErikaMuster", "{eventName}": "Mario Kart Cup", "{eventUrl}": "/tournament/beispiel", "{handoverText}": "**MaxMustermann** nimmt **ErikaMuster** den Wanderpokal ab! ErikaMuster hielt ihn 23 Tage und verteidigte ihn 2-mal." },
   event_poll_started: { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
   quest_completed: { "{questTitle}": "5 Matches gewinnen", "{reward}": "50" },
   quest_new:       { "{month}": "Dezember" },
@@ -298,6 +306,7 @@ const SAMPLE_VALUES: Record<string, Record<string, string>> = {
 const DEFAULT_COLORS: Record<string, number> = {
   event_new: DISCORD_COLORS.eventNew,
   event_ended: DISCORD_COLORS.eventResult,
+  wanderpokal_changed: DISCORD_COLORS.eventResult,
   event_poll_started: DISCORD_COLORS.eventPoll,
   event_tournament_started: 0xf43f5e,
   admin_quests_late: 0xf59e0b,

@@ -112,6 +112,16 @@ const RULES: RuleSeed[] = [
     legacyBotConfigKey: "event_ended",
   },
   {
+    key: "wanderpokal_changed",
+    label: "Wanderpokal wechselt den Besitzer",
+    description: "Wenn ein abgeschlossenes Event einen Wanderpokal an neue Halter gibt. Kanal-Post für alle, In-App/Push an neue und bisherige Halter. Platzhalter: {trophy}, {newHolders}, {previousHolders}, {eventName}, {handoverText}.",
+    category: "events",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "🏆 Wanderpokal „{trophy}“ wechselt den Besitzer",
+    bodyTemplate: "{handoverText}\nEntschieden bei **{eventName}**.",
+    urlTemplate: "{eventUrl}",
+  },
+  {
     key: "quest_completed",
     label: "Quest erfüllt",
     description: "Wenn ein Nutzer eine monatliche Quest abschließt.",

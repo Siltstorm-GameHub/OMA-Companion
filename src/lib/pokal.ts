@@ -1,5 +1,4 @@
 import type { EventCategory } from "@prisma/client";
-import { CATEGORY_CONFIG } from "@/lib/wanderpocal";
 
 /** Pfad zum Pokal-Icon (480×480, transparenter Hintergrund) je Event-Kategorie. */
 export const POKAL_CATEGORY_IMAGE: Record<EventCategory, string> = {
@@ -11,7 +10,17 @@ export const POKAL_CATEGORY_IMAGE: Record<EventCategory, string> = {
   special: "/pokale/special.png",
 };
 
-/** Anzeigename der Kategorie (wiederverwendet aus dem Wanderpokal-Konfig, konsistente Titel). */
+/** Titel des Event-Pokals je Kategorie (früher zugleich die Namen der Kategorie-Wanderpokale). */
+const POKAL_CATEGORY_TITLE: Record<EventCategory, string> = {
+  competitive:     "Gladiator",
+  fun:             "Partylöwe",
+  casual:          "Freigeist",
+  training:        "Grinder",
+  community_event: "Community-Held",
+  special:         "Auserwählter",
+};
+
+/** Anzeigename der Kategorie eines Event-Pokals. */
 export function getPokalCategoryLabel(category: EventCategory): string {
-  return CATEGORY_CONFIG[category]?.title ?? category;
+  return POKAL_CATEGORY_TITLE[category] ?? category;
 }

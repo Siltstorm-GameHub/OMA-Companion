@@ -4,6 +4,7 @@ import { revertGoalRewards } from "@/lib/community-goal-milestones";
 import { prisma } from "@/lib/prisma";
 import { deleteDiscordMessage, deleteDiscordScheduledEvent } from "@/lib/discord-events";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
+import { recomputeWanderpocalHolders } from "@/lib/recompute-wanderpocal";
 
 type DeleteEventOptions = {
   // Vergebene Münzen/Rang-Punkte dieses Events zurückbuchen (Best-Effort, siehe revertEventCompletion)
@@ -153,5 +154,10 @@ export async function deleteEventRecord(eventId: string, opts: DeleteEventOption
   // Discord Scheduled Event löschen
   if (event.discordEventId) {
     await deleteDiscordScheduledEvent(event.discordEventId);
+  }
+
+  // Wanderpokale: Ein abgeschlossenes Event fällt aus der Historie — Halter neu aufbauen.
+  if (event.completionData) {
+    await recomputeWanderpocalHolders().catch(err => console.error("[Wanderpokal] Neuberechnung fehlgeschlagen:", err));
   }
 }

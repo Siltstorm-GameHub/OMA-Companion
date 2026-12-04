@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { rollbackResolvedPredictions } from "@/lib/predictions";
 import { recomputeSeriesDominionBonus } from "@/lib/dominion-bonus";
+import { recomputeWanderpocalHolders } from "@/lib/recompute-wanderpocal";
 
 type SeriesStatConfig = {
   participationPoints?: number;
@@ -492,4 +493,7 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
       console.error("[Dominion Bonus] Neuberechnung fehlgeschlagen:", err);
     }
   }
+
+  // Wanderpokale: Der Sieg dieses Events zählt nicht mehr — Halter und Historie neu aufbauen.
+  await recomputeWanderpocalHolders().catch(err => console.error("[Wanderpokal] Neuberechnung fehlgeschlagen:", err));
 }

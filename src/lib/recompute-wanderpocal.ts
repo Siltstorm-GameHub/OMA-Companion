@@ -1,76 +1,97 @@
 import { prisma } from "@/lib/prisma";
-import { EventCategory, EventGenre } from "@prisma/client";
+import { WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
+import { replayWanderpokale, type Reign, type ReplayEvent } from "@/lib/wanderpokal-replay";
+import { announceWanderpokalHandovers } from "@/lib/wanderpokal-announce";
 
-const ALL_CATEGORIES = Object.values(EventCategory);
-const ALL_GENRES = Object.values(EventGenre);
+export interface RecomputeOptions {
+  /**
+   * Gerade abgeschlossenes Event: Hat es einen Wanderpokal den Besitzer wechseln lassen, geht eine
+   * Meldung raus (Regel "wanderpokal_changed"). Ohne Angabe (Neuberechnung von Hand, nach Rücksetzen
+   * oder Löschen) wird nichts gemeldet.
+   */
+  announceForEventId?: string;
+}
 
 /**
- * Queries all finished events, tallies wins per user per category and genre,
- * then atomically replaces WanderpocalHolder and WanderpocalStat tables.
- * Safe to re-run (idempotent). Call after every event completion.
+ * Baut Wanderpokal-Halter, -Siege und -Historie komplett aus allen abgeschlossenen Events neu auf
+ * (Regeln: lib/wanderpokal-replay.ts). Idempotent — nach jedem Abschluss, Rücksetzen oder Löschen
+ * eines Events aufrufen.
  */
-export async function recomputeWanderpocalHolders(): Promise<void> {
-  const events = await prisma.event.findMany({
-    where: { status: "finished", completionData: { not: null } },
-    select: { category: true, genre: true, completionData: true },
-  });
+export async function recomputeWanderpocalHolders(opts: RecomputeOptions = {}): Promise<void> {
+  const [events, previousHolders] = await Promise.all([
+    prisma.event.findMany({
+      where: { status: "finished", completionData: { not: null }, hidden: false },
+      select: {
+        id: true, genre: true, category: true, completedAt: true, endAt: true, startAt: true, completionData: true,
+        series: { select: { genre: true, hidden: true } },
+      },
+    }),
+    prisma.wanderpocalHolder.findMany({
+      where: { scopeType: WANDERPOKAL_SCOPE },
+      select: { userId: true, scopeValue: true },
+    }),
+  ]);
 
-  const catWins: Record<string, Record<string, number>> = {};
-  const genreWins: Record<string, Record<string, number>> = {};
-
+  const replayEvents: ReplayEvent[] = [];
   for (const ev of events) {
-    let parsed: { eventWinnerIds?: string[] } = {};
+    if (ev.series?.hidden) continue;
+    let winnerIds: string[] = [];
     try {
-      parsed = JSON.parse(ev.completionData as string);
+      winnerIds = (JSON.parse(ev.completionData as string) as { eventWinnerIds?: string[] | null }).eventWinnerIds ?? [];
     } catch {
       continue;
     }
-    const winners = parsed.eventWinnerIds;
-    if (!winners?.length) continue;
-
-    for (const uid of winners) {
-      if (!catWins[ev.category]) catWins[ev.category] = {};
-      catWins[ev.category][uid] = (catWins[ev.category][uid] ?? 0) + 1;
-
-      if (ev.genre) {
-        if (!genreWins[ev.genre]) genreWins[ev.genre] = {};
-        genreWins[ev.genre][uid] = (genreWins[ev.genre][uid] ?? 0) + 1;
-      }
-    }
+    replayEvents.push({
+      id:       ev.id,
+      genre:    ev.genre ?? ev.series?.genre ?? null,
+      category: ev.category,
+      winnerIds,
+      at:       ev.completedAt ?? ev.endAt ?? ev.startAt,
+    });
   }
 
-  // Build holder rows (only top winners per scope, ties included)
-  const holderRows: { userId: string; scopeType: string; scopeValue: string; winCount: number }[] = [];
+  const { reigns, current, wins } = replayWanderpokale(replayEvents);
 
-  function addHolders(scopeType: "category" | "genre", scopeValue: string, winsMap: Record<string, number>) {
-    const entries = Object.entries(winsMap);
-    if (!entries.length) return;
-    const maxWins = Math.max(...entries.map(([, c]) => c));
-    for (const [userId, count] of entries) {
-      if (count === maxWins) holderRows.push({ userId, scopeType, scopeValue, winCount: count });
-    }
-  }
+  const holderRows = [...current.values()].flatMap(r => r.holderIds.map(userId => ({
+    userId,
+    scopeType:  WANDERPOKAL_SCOPE,
+    scopeValue: r.trophy,
+    winCount:   wins.get(r.trophy)?.get(userId) ?? 0,
+    heldSince:  r.startedAt,
+    defenses:   r.defenses,
+  })));
+  const statRows = [...wins].flatMap(([trophy, tally]) => [...tally].map(([userId, winCount]) => ({
+    userId, scopeType: WANDERPOKAL_SCOPE, scopeValue: trophy, winCount,
+  })));
 
-  for (const cat of ALL_CATEGORIES) addHolders("category", cat, catWins[cat] ?? {});
-  for (const genre of ALL_GENRES) addHolders("genre", genre, genreWins[genre] ?? {});
-
-  // Build stat rows (all users with at least 1 win in any scope)
-  const statRows: { userId: string; scopeType: string; scopeValue: string; winCount: number }[] = [];
-  for (const [scopeValue, wins] of Object.entries(catWins)) {
-    for (const [userId, winCount] of Object.entries(wins)) {
-      statRows.push({ userId, scopeType: "category", scopeValue, winCount });
-    }
-  }
-  for (const [scopeValue, wins] of Object.entries(genreWins)) {
-    for (const [userId, winCount] of Object.entries(wins)) {
-      statRows.push({ userId, scopeType: "genre", scopeValue, winCount });
-    }
-  }
+  // Gelöschte User würden createMany am Fremdschlüssel scheitern lassen — nur existierende übernehmen.
+  const userIds = [...new Set([...holderRows, ...statRows].map(r => r.userId))];
+  const existing = new Set((await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true } })).map(u => u.id));
 
   await prisma.$transaction([
     prisma.wanderpocalHolder.deleteMany(),
-    prisma.wanderpocalHolder.createMany({ data: holderRows }),
+    prisma.wanderpocalHolder.createMany({ data: holderRows.filter(r => existing.has(r.userId)) }),
     prisma.wanderpocalStat.deleteMany(),
-    prisma.wanderpocalStat.createMany({ data: statRows }),
+    prisma.wanderpocalStat.createMany({ data: statRows.filter(r => existing.has(r.userId)) }),
+    prisma.wanderpokalReign.deleteMany(),
+    prisma.wanderpokalReign.createMany({ data: reigns }),
   ]);
+
+  if (!opts.announceForEventId) return;
+  const eventId = opts.announceForEventId;
+  const before = new Map<string, Set<string>>();
+  for (const h of previousHolders) {
+    if (!before.has(h.scopeValue)) before.set(h.scopeValue, new Set());
+    before.get(h.scopeValue)!.add(h.userId);
+  }
+  // Nur echte Wechsel durch DIESES Event — ein erneutes Speichern desselben Abschlusses meldet nichts.
+  const changed: { reign: Reign; ended: Reign | null }[] = [];
+  for (const reign of current.values()) {
+    if (reign.startEventId !== eventId) continue;
+    const prev = before.get(reign.trophy);
+    if (prev && prev.size === reign.holderIds.length && reign.holderIds.every(id => prev.has(id))) continue;
+    const ended = reigns.find(r => r.trophy === reign.trophy && r.endEventId === eventId) ?? null;
+    changed.push({ reign, ended });
+  }
+  if (changed.length) await announceWanderpokalHandovers(eventId, changed);
 }

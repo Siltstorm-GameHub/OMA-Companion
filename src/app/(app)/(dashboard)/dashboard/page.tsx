@@ -45,7 +45,7 @@ import {
   ModuleHeader, MyMatchModule, QuestsModule, RankingModule, SeriesModule, SquadsModule, UpcomingEventsModule,
   type HomeMatch, type HomeRankRow, type HomeSeriesRow, type HomeSquad, type HomeUpcoming,
 } from "./HomeModules";
-import { getScopeTitle } from "@/lib/wanderpocal";
+import { getScopeTitle, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
 
 /** Kürzlich abgeschlossenes Event mit Ergebnis — Chip "Ergebnisse: …" in der Aufgabenleiste */
 type RecentResultEvent = { id: string; title: string; game: string | null; href: string };
@@ -198,7 +198,7 @@ function getHomeGlobals(month: number, year: number) {
         take: 5,
         select: { id: true, username: true, name: true, image: true, rankPoints: true },
       }),
-      prisma.wanderpocalHolder.findFirst({ orderBy: { heldSince: "desc" }, select: { scopeType: true, scopeValue: true } }),
+      prisma.wanderpocalHolder.findFirst({ where: { scopeType: WANDERPOKAL_SCOPE }, orderBy: { heldSince: "desc" }, select: { scopeType: true, scopeValue: true } }),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand

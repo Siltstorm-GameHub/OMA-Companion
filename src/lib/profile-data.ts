@@ -4,6 +4,7 @@ import { parseFavoriteGames, steamCoverUrl } from "./favorite-games";
 import { IN_WHERE, favoriteMatchesGame } from "./games/service";
 import { gameNameKey } from "./games/slug";
 import { loadWanderpokalStatus } from "./wanderpokal-status";
+import { WANDERPOKAL_SCOPE } from "./wanderpocal";
 import { getAvailableReviewYears } from "./year-review";
 import { WANDERPOKAL_MODELS, WANDERPOKAL_MODEL_DEFAULT, eventPokalModelUrl } from "./trophy-models";
 import { parseEquipped, resolveLook } from "./cosmetics/catalog";
@@ -49,8 +50,8 @@ export async function loadProfileData(userId: string) {
       orderBy: { createdAt: "asc" },
     }),
     prisma.pokal.findMany({ where: { userId }, orderBy: { awardedAt: "desc" } }),
-    prisma.wanderpocalHolder.findMany({ where: { userId } }),
-    prisma.wanderpocalStat.findMany({ where: { userId } }),
+    prisma.wanderpocalHolder.findMany({ where: { userId, scopeType: WANDERPOKAL_SCOPE } }),
+    prisma.wanderpocalStat.findMany({ where: { userId, scopeType: WANDERPOKAL_SCOPE } }),
     prisma.pointTransaction.aggregate({ where: { userId, amount: { gt: 0 } }, _sum: { amount: true } }),
     prisma.pointTransaction.aggregate({ where: { userId, amount: { lt: 0 } }, _sum: { amount: true } }),
     prisma.lulEntry.count({ where: { userId, communityChamp: true } }),
@@ -108,7 +109,10 @@ export async function loadProfileData(userId: string) {
     const holder = wanderpocalHolders[`${w.scopeType}:${w.scopeValue}`];
     return {
       id: `${w.scopeType}:${w.scopeValue}`, title: w.title, modelUrl: cfg.url,
-      meta: `${w.winCount} ${w.winCount === 1 ? "Sieg" : "Siege"}`,
+      meta: [
+        `seit ${formatBerlinDate(new Date(w.heldSince), { day: "2-digit", month: "2-digit", year: "numeric" })}`,
+        w.defenses > 0 ? `${w.defenses}× verteidigt` : null,
+      ].filter(Boolean).join(" · "),
       holderUserId: holder?.holderUserId, holderName: holder?.holderName,
       holderAvatarUrl: holder?.holderAvatarUrl, holderRankPoints: holder?.holderRankPoints,
     };

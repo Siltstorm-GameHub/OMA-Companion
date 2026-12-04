@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  CATEGORY_CONFIG,
-  GENRE_CONFIG,
   getScopeTitle,
+  getWanderpokal,
   type WanderpocalHolder,
   type WanderpocalStat,
 } from "@/lib/wanderpocal";
+import { formatBerlinDate } from "@/lib/time";
 import RankedAvatar from "@/components/RankedAvatar";
 
 export interface WanderpocalHolderInfo {
@@ -39,25 +39,16 @@ function HolderChip({ holder }: { holder: WanderpocalHolderInfo }) {
   );
 }
 
-function ScopeIcon({ scopeType, scopeValue, size = 20 }: { scopeType: string; scopeValue: string; size?: number }) {
-  if (scopeType === "category") {
-    const cfg = CATEGORY_CONFIG[scopeValue];
-    return <span className="text-xl leading-none">{cfg?.emoji ?? "🏆"}</span>;
-  }
-  const cfg = GENRE_CONFIG[scopeValue];
-  if (!cfg) return null;
-  return <Image src={cfg.icon} alt={scopeValue} width={size} height={size} className="object-contain" />;
-}
-
-function ordinalSuffix(n: number): string {
-  return `#${n}`;
+function ScopeIcon({ scopeValue, size = 20 }: { scopeValue: string; size?: number }) {
+  const def = getWanderpokal(scopeValue);
+  if (!def) return <span className="text-xl leading-none">🏆</span>;
+  return <Image src={def.icon} alt={def.title} width={size} height={size} className="object-contain" />;
 }
 
 export default function WanderpocalSection({ trophies, userStats, rankMap, holders }: Props) {
   if (!trophies.length && !userStats.length) return null;
 
-  const categoryStats = userStats.filter((s) => s.scopeType === "category");
-  const genreStats = userStats.filter((s) => s.scopeType === "genre");
+  const rows = [...userStats].sort((a, b) => b.winCount - a.winCount);
 
   return (
     <div className="space-y-4">
@@ -70,16 +61,16 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {trophies.map((t) => {
             const title = getScopeTitle(t.scopeType, t.scopeValue);
-            const typeLabel = t.scopeType === "category" ? "Kategorie" : "Genre";
+            const since = formatBerlinDate(new Date(t.heldSince), { day: "2-digit", month: "2-digit", year: "numeric" });
             return (
               <div
                 key={`${t.scopeType}:${t.scopeValue}`}
                 className="flex flex-col gap-1.5 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-3"
               >
-                <ScopeIcon scopeType={t.scopeType} scopeValue={t.scopeValue} size={22} />
+                <ScopeIcon scopeValue={t.scopeValue} size={22} />
                 <p className="text-xs font-semibold text-amber-300 leading-tight">{title}</p>
                 <p className="text-xs text-gray-500">
-                  {typeLabel} · {t.winCount} {t.winCount === 1 ? "Sieg" : "Siege"}
+                  seit {since}{t.defenses > 0 ? ` · ${t.defenses}× verteidigt` : ""}
                 </p>
               </div>
             );
@@ -90,61 +81,50 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
       {/* Win statistics table */}
       {userStats.length > 0 && (
         <div className="rounded-2xl border border-line bg-surface-2 overflow-hidden">
-          {[
-            { label: "Kategorien", rows: categoryStats },
-            { label: "Genres", rows: genreStats },
-          ]
-            .filter((g) => g.rows.length > 0)
-            .map((group) => (
-              <div key={group.label}>
-                <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wider border-b border-line">
-                  {group.label}
+          <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wider border-b border-line">
+            Siege je Pokal
+          </div>
+          {rows.map((stat, i) => {
+            const title = getScopeTitle(stat.scopeType, stat.scopeValue);
+            const rank = rankMap[`${stat.scopeType}:${stat.scopeValue}`];
+            const isHolder = trophies.some(
+              (t) => t.scopeType === stat.scopeType && t.scopeValue === stat.scopeValue
+            );
+            const holder = holders?.[`${stat.scopeType}:${stat.scopeValue}`];
+            return (
+              <div
+                key={stat.id}
+                className={`flex items-center gap-3 px-3 py-2.5 text-sm ${
+                  i < rows.length - 1 ? "border-b border-line" : ""
+                }`}
+              >
+                <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                  <ScopeIcon scopeValue={stat.scopeValue} size={18} />
                 </div>
-                {group.rows
-                  .sort((a, b) => b.winCount - a.winCount)
-                  .map((stat, i) => {
-                    const title = getScopeTitle(stat.scopeType, stat.scopeValue);
-                    const rank = rankMap[`${stat.scopeType}:${stat.scopeValue}`] ?? "–";
-                    const isHolder = trophies.some(
-                      (t) => t.scopeType === stat.scopeType && t.scopeValue === stat.scopeValue
-                    );
-                    const holder = holders?.[`${stat.scopeType}:${stat.scopeValue}`];
-                    return (
-                      <div
-                        key={stat.id}
-                        className={`flex items-center gap-3 px-3 py-2.5 text-sm ${
-                          i < group.rows.length - 1 ? "border-b border-line" : ""
-                        }`}
-                      >
-                        <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                          <ScopeIcon scopeType={stat.scopeType} scopeValue={stat.scopeValue} size={18} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <span className="text-gray-300 text-xs">
-                            {title}
-                            {isHolder && (
-                              <span className="ml-1.5 text-xs text-amber-400 font-medium">🏆 Pokalhalter</span>
-                            )}
-                          </span>
-                          {holder && !isHolder && (
-                            <div className="mt-1"><HolderChip holder={holder} /></div>
-                          )}
-                        </div>
-                        <span className="text-xs text-gray-400 tabular-nums">
-                          {stat.winCount} {stat.winCount === 1 ? "Sieg" : "Siege"}
-                        </span>
-                        <span
-                          className={`text-xs font-semibold tabular-nums min-w-[28px] text-right ${
-                            rank === 1 ? "text-amber-400" : "text-gray-500"
-                          }`}
-                        >
-                          {ordinalSuffix(rank as number)}
-                        </span>
-                      </div>
-                    );
-                  })}
+                <div className="flex-1 min-w-0">
+                  <span className="text-gray-300 text-xs">
+                    {title}
+                    {isHolder && (
+                      <span className="ml-1.5 text-xs text-amber-400 font-medium">🏆 Pokalhalter</span>
+                    )}
+                  </span>
+                  {holder && !isHolder && (
+                    <div className="mt-1"><HolderChip holder={holder} /></div>
+                  )}
+                </div>
+                <span className="text-xs text-gray-400 tabular-nums">
+                  {stat.winCount} {stat.winCount === 1 ? "Sieg" : "Siege"}
+                </span>
+                <span
+                  className={`text-xs font-semibold tabular-nums min-w-[28px] text-right ${
+                    rank === 1 ? "text-amber-400" : "text-gray-500"
+                  }`}
+                >
+                  {rank ? `#${rank}` : "–"}
+                </span>
               </div>
-            ))}
+            );
+          })}
         </div>
       )}
     </div>

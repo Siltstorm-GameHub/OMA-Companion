@@ -1266,17 +1266,39 @@ model LulPollVote {
 
 // ── Wanderpokal ──────────────────────────────────────────────────────────────
 
+// Seit 2026-12: 7 Wanderpokale nach Spielart (lib/wanderpocal.ts → WANDERPOKALE), scopeType "trophy",
+// scopeValue = Pokal-Schlüssel. Wer das letzte Event der Spielart gewinnt, nimmt den Pokal mit.
+// Alte Zeilen mit scopeType "category"/"genre" verschwinden bei der nächsten Neuberechnung.
+// Alle drei Tabellen werden aus den abgeschlossenen Events neu aufgebaut (lib/recompute-wanderpocal.ts).
+
+/** Aktueller Halter (bei Teamsieg mehrere Zeilen je Pokal). */
 model WanderpocalHolder {
   id         String   @id @default(cuid())
   userId     String
-  scopeType  String // "category" | "genre"
-  scopeValue String // z.B. "competitive", "arcade"
-  winCount   Int
-  heldSince  DateTime @default(now())
+  scopeType  String // "trophy" (Altwerte: "category" | "genre")
+  scopeValue String // Pokal-Schlüssel, z.B. "racing", "strategy"
+  winCount   Int // Siege des Halters mit diesem Pokal insgesamt (wie WanderpocalStat)
+  heldSince  DateTime @default(now()) // Beginn der laufenden Amtszeit (Abschluss des Sieg-Events)
+  defenses   Int      @default(0) // seitdem erfolgreich verteidigt (erneut gewonnen)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([scopeType, scopeValue])
   @@index([userId])
+}
+
+/** Halter-Historie: eine Zeile je Amtszeit eines Wanderpokals (laufende: endedAt = null). */
+model WanderpokalReign {
+  id                String    @id @default(cuid())
+  trophy            String // Pokal-Schlüssel (= WanderpocalHolder.scopeValue)
+  holderIds         String[]
+  previousHolderIds String[]  @default([]) // wem der Pokal abgenommen wurde (leer = erste Vergabe)
+  startedAt         DateTime
+  endedAt           DateTime?
+  startEventId      String
+  endEventId        String? // Event, bei dem der Pokal verloren ging
+  defenses          Int       @default(0)
+
+  @@index([trophy, startedAt])
 }
 
 model WanderpocalStat {
