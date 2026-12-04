@@ -189,7 +189,9 @@ function parseIds(json: string | null | undefined, key?: string): string[] {
   } catch { return []; }
 }
 
-async function resultCard({ id, format, viewerId }: CardContext): Promise<CardResult | null> {
+async function resultCard(ctx: CardContext): Promise<CardResult | null> {
+  if (ctx.params.get("p") === "umfrage") return resultPollCard(ctx);
+  const { id, format, viewerId } = ctx;
   const ev = await prisma.event.findUnique({
     where: { id },
     select: {
@@ -199,7 +201,9 @@ async function resultCard({ id, format, viewerId }: CardContext): Promise<CardRe
       _count: { select: { registrations: { where: { role: "player" } } } },
     },
   });
-  if (!ev || ev.hidden || ev.series?.hidden || ev.status !== "finished") return null;
+  // Auch in der Umfragephase ("umfrage") steht die Platzierung schon fest — nur die Abstimmung läuft noch.
+  if (!ev || ev.hidden || ev.series?.hidden || !RESULT_STATUSES.includes(ev.status)) return null;
+  const voting = ev.status === "umfrage";
 
   let ranking = parseIds(ev.finalRankingJson);
   if (ranking.length === 0) ranking = parseIds(ev.completionData, "eventWinnerIds");
@@ -236,12 +240,13 @@ async function resultCard({ id, format, viewerId }: CardContext): Promise<CardRe
     kicker: myPlace > 0 ? (myPlace === 1 ? "ICH HABE GEWONNEN" : `ICH WURDE ${myPlace}.`) : "ERGEBNIS",
     accent: trophy?.color ?? "#fbbf24",
     backdrop,
-    cta: "Nächstes Mal bist du dabei",
+    cta: voting ? "Stimm mit ab" : "Nächstes Mal bist du dabei",
     link: { kind: "result", id },
     body: (
       <div style={{ display: "flex", flexDirection: "column" }}>
         <Headline text={cut(ev.title, 50)} size={format === "story" ? 80 : 68} />
         <Sub text={`${ev.game && ev.game !== ev.title ? `${ev.game} · ` : ""}${total} Teilnehmende`} />
+        {voting && <Sub text="Die Abstimmung läuft noch – mach mit!" color="#f9a8d4" size={30} />}
         {myPlace > 0 && (
           <div style={{ display: "flex", marginTop: 24 }}>
             <Pill text={myPlace === 1 ? "Ich habe gewonnen!" : `Ich wurde ${myPlace}. von ${total}`} color="#fbbf24" />
@@ -265,6 +270,137 @@ async function resultCard({ id, format, viewerId }: CardContext): Promise<CardRe
           </div>
         )}
         {trophy && <TrophyBox emblem={emblem} title={trophy.title} color={trophy.color} text={trophyText} />}
+      </div>
+    ),
+  };
+}
+
+const RESULT_STATUSES = ["finished", "umfrage"];
+
+function remainingText(ms: number): string {
+  const h = Math.ceil(ms / 3600_000);
+  if (h <= 1) return "Noch weniger als eine Stunde";
+  if (h < 48) return `Noch ${h} Stunden`;
+  return `Noch ${Math.ceil(ms / DAY)} Tage`;
+}
+
+/** Antwort-Bezeichnung einer Umfrage mit eigenen Antworten (gespeichert als ["A", …] oder [{key, label}, …]). */
+function customAnswerLabel(json: string | null, key: string): string {
+  try {
+    const arr = JSON.parse(json ?? "[]") as unknown[];
+    for (const a of arr) {
+      if (typeof a === "string" && a === key) return a;
+      if (a && typeof a === "object" && (a as { key?: unknown }).key === key) return String((a as { label?: unknown }).label ?? key);
+    }
+  } catch { /* ignore */ }
+  return key;
+}
+
+/**
+ * Seite 2 der Ergebniskarte (?p=umfrage): die Umfragen des Events — laufend mit Restzeit, Stimmen und
+ * Belohnung fürs Mitmachen, entschieden mit den Gewählten (z. B. MVP).
+ */
+async function resultPollCard({ id, format, viewerId, now }: CardContext): Promise<CardResult | null> {
+  const ev = await prisma.event.findUnique({
+    where: { id },
+    select: {
+      id: true, title: true, game: true, hidden: true, status: true, coverImageUrl: true,
+      series: { select: { hidden: true, coverImageUrl: true } },
+      polls: {
+        orderBy: { startAt: "asc" },
+        select: {
+          id: true, label: true, question: true, answerType: true, customAnswers: true, endAt: true,
+          participationCoins: true, winnerCoins: true, winnerIds: true, rewardsPaid: true, excludedUserIds: true,
+          votes: { select: { voterId: true, targetId: true, updatedAt: true } },
+        },
+      },
+    },
+  });
+  if (!ev || ev.hidden || ev.series?.hidden || !RESULT_STATUSES.includes(ev.status)) return null;
+
+  // Doppelt angelegte Umfragen (gleiches Label) zusammenführen — wie auf der Eventseite.
+  type Poll = (typeof ev.polls)[number];
+  const byLabel = new Map<string, Poll>();
+  for (const p of ev.polls) {
+    const prev = byLabel.get(p.label.trim());
+    if (!prev) { byLabel.set(p.label.trim(), p); continue; }
+    const votes = new Map(prev.votes.map(v => [v.voterId, v]));
+    for (const v of p.votes) { const e = votes.get(v.voterId); if (!e || v.updatedAt > e.updatedAt) votes.set(v.voterId, v); }
+    byLabel.set(p.label.trim(), {
+      ...prev, votes: [...votes.values()], endAt: p.endAt > prev.endAt ? p.endAt : prev.endAt,
+      rewardsPaid: prev.rewardsPaid || p.rewardsPaid,
+      winnerIds: (prev.rewardsPaid && prev.winnerIds) ? prev.winnerIds : (p.rewardsPaid && p.winnerIds) ? p.winnerIds : null,
+    });
+  }
+
+  const story = format === "story";
+  const polls = [...byLabel.values()].slice(0, story ? 3 : 2).map(p => {
+    const excluded = new Set(parseIds(p.excludedUserIds));
+    const counts = new Map<string, number>();
+    for (const v of p.votes) if (!excluded.has(v.targetId)) counts.set(v.targetId, (counts.get(v.targetId) ?? 0) + 1);
+    let winners = p.rewardsPaid ? parseIds(p.winnerIds) : [];
+    const open = !p.rewardsPaid && p.endAt > now;
+    if (!open && winners.length === 0 && counts.size > 0) {
+      const max = Math.max(...counts.values());
+      winners = [...counts].filter(([, c]) => c === max).map(([k]) => k);
+    }
+    const iVoted = !!viewerId && p.votes.some(v => v.voterId === viewerId);
+    return { ...p, open, winners, iVoted, voteCount: p.votes.length };
+  });
+  const anyOpen = ev.status === "umfrage" && (polls.length === 0 || polls.some(p => p.open));
+
+  const personIds = polls.filter(p => !p.open && p.answerType !== "custom").flatMap(p => p.winners.slice(0, 2));
+  const users = personIds.length ? await prisma.user.findMany({ where: { id: { in: personIds } }, select: personSelect }) : [];
+  const people = new Map((await withAvatars(users.map(u => cardPerson(u, viewerId)))).map(p => [p.id, p]));
+  const backdrop = await coverFor(ev.coverImageUrl, ev.series?.coverImageUrl, ev.game);
+  const pink = "#f472b6";
+
+  return {
+    kicker: anyOpen ? "JETZT ABSTIMMEN" : "UMFRAGE-ERGEBNIS",
+    accent: pink,
+    backdrop,
+    cta: anyOpen ? "Stimm mit ab" : "Nächstes Mal bist du dabei",
+    link: { kind: "result", id },
+    body: (
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <Headline text={cut(ev.title, 50)} size={story ? 72 : 60} />
+        <Sub text={anyOpen ? "Die Spiele sind vorbei – jetzt entscheidet die Community." : "So hat die Community abgestimmt."} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 22, marginTop: 40 }}>
+          {polls.length === 0 && anyOpen && (
+            <div style={{ display: "flex", padding: "28px 32px", borderRadius: 28, fontSize: 34, background: hexA(pink, 0.12), border: `2px solid ${hexA(pink, 0.45)}` }}>
+              Die Umfrage läuft – stimm jetzt ab!
+            </div>
+          )}
+          {polls.map(p => {
+            const winnerPeople = p.answerType === "custom" ? [] : p.winners.slice(0, 2).map(w => people.get(w)).filter((x): x is NonNullable<typeof x> => !!x);
+            const winnerText = p.answerType === "custom" ? join(p.winners.map(w => customAnswerLabel(p.customAnswers, w)))
+              : join(winnerPeople.map(w => w.name));
+            const meta = [
+              `${p.voteCount} ${p.voteCount === 1 ? "Stimme" : "Stimmen"}`,
+              p.open ? remainingText(p.endAt.getTime() - now.getTime()) : null,
+              p.open && p.participationCoins > 0 ? `+${p.participationCoins} Münzen fürs Mitmachen` : null,
+              p.open && p.iVoted ? "Ich habe abgestimmt" : null,
+            ].filter(Boolean).join(" · ");
+            return (
+              <div key={p.id} style={{ display: "flex", flexDirection: "column", padding: "26px 30px", borderRadius: 28,
+                background: p.open ? hexA(pink, 0.10) : "rgba(255,255,255,0.05)", border: `2px solid ${p.open ? hexA(pink, 0.45) : "rgba(255,255,255,0.10)"}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <div style={{ display: "flex", fontSize: 24, fontWeight: 800, letterSpacing: 4, color: p.open ? "#f9a8d4" : "#fcd34d" }}>{cut(p.label.toUpperCase(), 24)}</div>
+                  <div style={{ display: "flex", fontSize: 22, fontWeight: 700, padding: "4px 14px", borderRadius: 999,
+                    color: p.open ? "#1a0610" : BRAND.textDim, background: p.open ? "#f9a8d4" : "rgba(255,255,255,0.08)" }}>{p.open ? "LÄUFT" : "ENTSCHIEDEN"}</div>
+                </div>
+                <div style={{ display: "flex", fontSize: story ? 38 : 34, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>{cut(p.question, 70)}</div>
+                {!p.open && p.winners.length > 0 && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 16 }}>
+                    {winnerPeople.map(w => <Avatar key={w.id} src={w.avatar} name={w.name} size={64} ring="#fbbf24" />)}
+                    <div style={{ display: "flex", fontSize: 34, fontWeight: 800, color: "#fcd34d" }}>{cut(winnerText, 36)}</div>
+                  </div>
+                )}
+                {(p.open || p.winners.length === 0) && <div style={{ display: "flex", fontSize: 28, color: BRAND.textDim, marginTop: 12 }}>{meta}</div>}
+              </div>
+            );
+          })}
+        </div>
       </div>
     ),
   };

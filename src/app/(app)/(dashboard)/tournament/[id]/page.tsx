@@ -1146,10 +1146,14 @@ export default async function TournamentDetailPage({
           <CalendarPlus className="size-4" /> <span className="max-sm:sr-only">In den Kalender</span>
         </a>
       )}
-      {/* Bildkarte zum Teilen: vorher "Ich bin dabei" bzw. Einladung, nach dem Abschluss das Ergebnis */}
+      {/* Bildkarte zum Teilen: vorher "Ich bin dabei" bzw. Einladung, nach dem Abschluss das Ergebnis —
+          schon in der Umfragephase, dann mit Seite 2 "Umfrage" (laufende Abstimmung bzw. Gewählte) */}
       {!event.hidden && userId && (
-        event.status === "finished"
-          ? <ShareCardButton kind="result" id={event.id} label="Ergebnis teilen" text={`Ergebnis von ${event.title}:`} />
+        event.status === "finished" || (event.status === "umfrage" && finalRanking.length > 0)
+          ? <ShareCardButton kind="result" id={event.id} label={event.status === "umfrage" ? "Platzierungen teilen" : "Ergebnis teilen"}
+              text={event.status === "umfrage" ? `Ergebnis von ${event.title} – jetzt wird abgestimmt:` : `Ergebnis von ${event.title}:`}
+              firstPageLabel="Platzierungen"
+              extraPages={event.status === "umfrage" || mergedPolls.length > 0 ? [{ label: "Umfrage", params: { p: "umfrage" } }] : undefined} />
           : <ShareCardButton kind="event" id={event.id} label={isRegistered ? "Ich bin dabei – teilen" : "Event teilen"}
               variant={isRegistered && isPrePhase(pagePhase) ? "accent" : "secondary"}
               text={isRegistered ? `Ich bin bei ${event.title} dabei – du auch?` : `${event.title} – sei dabei:`} />
