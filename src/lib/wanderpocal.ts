@@ -15,19 +15,21 @@ export interface WanderpokalDef {
   key:    string;
   title:  string;
   icon:   string;
+  /** Akzentfarbe des Emblems (Innenfläche). */
+  color:  string;
   /** Event-Genres, deren Siege für diesen Pokal zählen. */
   genres: EventGenre[];
 }
 
 /** Reihenfolge = Anzeige-Reihenfolge. */
 export const WANDERPOKALE: WanderpokalDef[] = [
-  { key: "racing",     title: "Rennlegende",     icon: "/icons/genres/racing.png",     genres: ["racing"] },
-  { key: "beat_em_up", title: "Prügelprofi",     icon: "/icons/genres/beat-em-up.png", genres: ["beat_em_up"] },
-  { key: "shooter",    title: "Scharfschütze",   icon: "/icons/genres/shooter.png",    genres: ["shooter"] },
-  { key: "sport",      title: "Sportass",        icon: "/icons/genres/sport.png",      genres: ["sport"] },
-  { key: "arcade",     title: "Pixelkönig",      icon: "/icons/genres/arcade.png",     genres: ["arcade"] },
-  { key: "community",  title: "Communitystar",   icon: "/icons/genres/community.png",  genres: ["community"] },
-  { key: "strategy",   title: "Meisterstratege", icon: "/icons/genres/strategy.png",   genres: ["strategy", "card_game", "board_game"] },
+  { key: "racing",     title: "Rennlegende",     icon: "/icons/genres/racing.png",     color: "#ef4444", genres: ["racing"] },
+  { key: "beat_em_up", title: "Prügelprofi",     icon: "/icons/genres/beat-em-up.png", color: "#f97316", genres: ["beat_em_up"] },
+  { key: "shooter",    title: "Scharfschütze",   icon: "/icons/genres/shooter.png",    color: "#10b981", genres: ["shooter"] },
+  { key: "sport",      title: "Sportass",        icon: "/icons/genres/sport.png",      color: "#06b6d4", genres: ["sport"] },
+  { key: "arcade",     title: "Pixelkönig",      icon: "/icons/genres/arcade.png",     color: "#a855f7", genres: ["arcade"] },
+  { key: "community",  title: "Communitystar",   icon: "/icons/genres/community.png",  color: "#ec4899", genres: ["community"] },
+  { key: "strategy",   title: "Meisterstratege", icon: "/icons/genres/strategy.png",   color: "#3b82f6", genres: ["strategy", "card_game", "board_game"] },
 ];
 
 const BY_KEY = new Map(WANDERPOKALE.map(w => [w.key, w]));

@@ -3,7 +3,7 @@ import Link from "next/link";
 import GiftIcon from "@/components/GiftIcon";
 import RankedAvatar from "@/components/RankedAvatar";
 import CoinIcon from "@/components/CoinIcon";
-import PokalSection from "@/components/PokalSection";
+import WanderpokalEmblem from "@/components/WanderpokalEmblem";
 import WanderpocalSection from "@/components/WanderpocalSection";
 import Trophy3DViewer from "@/components/Trophy3DViewer";
 import ProfileTopContributions from "@/components/ProfileTopContributions";
@@ -14,6 +14,7 @@ import ProfileOverlayButton from "@/components/ProfileOverlayButton";
 import { ChevronRight, Clock, MessageSquare, Trophy, Gamepad2, Users, Swords, Vote, ScrollText, ShoppingBag, Settings } from "@/components/icons";
 import { POINT_RULES } from "@/lib/points";
 import type { ProfileData, ProfileRelation } from "@/lib/profile-data";
+import { getScopeTitle } from "@/lib/wanderpocal";
 import PointsInfoModal from "./PointsInfoModal";
 import ProfileEditor from "./ProfileEditor";
 import ProfileCompletion from "./ProfileCompletion";
@@ -97,7 +98,6 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
   void viewerId;
   const { user, displayName, look } = data;
   const background = getCosmeticOf(look.background, "background");
-  const pokaleTotal = data.pokale.length + data.wanderpocalTrophies.length;
 
   // ── Kopf: Visitenkarte ──
   const hero = (
@@ -111,6 +111,17 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
           <CosmeticTitle title={look.title} className="mt-0.5" />
           <p className="text-xs text-gray-500 mt-0.5">Mitglied seit {data.memberSince}</p>
           {user.bio && <p className="text-sm text-gray-300 mt-2 leading-relaxed max-w-xl">{user.bio}</p>}
+          {data.wanderpocalTrophies.length > 0 && (
+            <Link href="/leaderboard#pokalvitrine" className="mt-3 inline-flex flex-wrap items-center gap-2" aria-label="Gehaltene Wanderpokale – zur Pokalvitrine">
+              {data.wanderpocalTrophies.map(t => (
+                <span key={t.scopeValue} className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-amber-200 hover:border-amber-400/60">
+                  <WanderpokalEmblem trophy={t.scopeValue} size="sm" />
+                  {getScopeTitle(t.scopeType, t.scopeValue)}
+                  {t.defenses > 0 && <span className="font-normal text-amber-300/70">· {t.defenses}× verteidigt</span>}
+                </span>
+              ))}
+            </Link>
+          )}
         </div>
         {isOwn && <div className="shrink-0"><ProfileEditButton /></div>}
       </div>
@@ -120,7 +131,7 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         <Stat value={data.rankPoints.toLocaleString("de-DE")} label="Punkte" cls={isOwn ? "text-primary-fg" : "text-primary-fg"} />
         <Stat value={data.eventCount} label="Events" />
         <Stat value={data.eventWins} label="Siege" />
-        <Stat value={pokaleTotal} label="Pokale" />
+        <Stat value={data.wanderpocalTrophies.length} label="Wanderpokale" href="/leaderboard#pokalvitrine" />
         <Stat value={<span className="inline-flex items-center gap-1"><CoinIcon size={14} />{data.totalPoints.toLocaleString("de-DE")}</span>}
           label="Münzen" cls="text-amber-400" href={isOwn ? "/shop" : undefined} />
         {isOwn && <div className="ml-auto"><PointsInfoModal /></div>}
@@ -171,13 +182,12 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
 
   // ── Reiter: Erfolge (eine Vitrine statt drei verstreuter Abschnitte) ──
   const hasWanderpokale = data.wanderpokalItems.length > 0 || data.wanderpocalTrophies.length > 0 || data.wanderpocalStats.length > 0;
-  const hasAnyAchievement = data.pokale.length > 0 || hasWanderpokale || data.pollMasterCount > 0 || data.eventWins > 0;
+  const hasAnyAchievement = hasWanderpokale || data.pollMasterCount > 0 || data.eventWins > 0;
   const achievements = (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         {[
           { icon: <Trophy className="w-4 h-4 text-yellow-300" />, value: data.eventWins, label: "Event-Siege" },
-          { icon: <Trophy className="w-4 h-4 text-amber-400" />, value: data.pokale.length, label: "Event-Pokale" },
           { icon: <Trophy className="w-4 h-4 text-primary-fg" />, value: data.wanderpocalTrophies.length, label: "Wanderpokale" },
           { icon: <Vote className="w-4 h-4 text-violet-300" />, value: data.pollMasterCount, label: "Abstimmungen gewonnen", title: "Als MVP gewählt oder Community-Champion" },
         ].map(s => (
@@ -189,10 +199,8 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
       </div>
 
       {!hasAnyAchievement && isOwn && (
-        <EmptyInvite text="Noch keine Erfolge. Gewinn ein Event, hol dir einen Pokal oder werd zum MVP gewählt." href="/events" cta="Zu den Events" />
+        <EmptyInvite text="Noch keine Erfolge. Gewinn ein Event, hol dir einen Wanderpokal oder werd zum MVP gewählt." href="/events" cta="Zu den Events" />
       )}
-
-      <PokalSection pokale={data.pokale} ownerName={displayName} />
 
       {hasWanderpokale && (
         <div className="space-y-3">
@@ -202,12 +210,6 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         </div>
       )}
 
-      {data.eventPokalItems.length > 0 && (
-        <section>
-          <h2 className={H2}><Trophy className="w-3.5 h-3.5 text-amber-400" /> Event-Pokale in 3D</h2>
-          <Trophy3DViewer items={data.eventPokalItems} />
-        </section>
-      )}
     </div>
   );
 

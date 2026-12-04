@@ -3,7 +3,6 @@ import { requireRole } from "@/lib/roles";
 import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
-import { awardSeriesPokal } from "@/lib/award-pokal";
 import { deleteEventRecord } from "@/lib/delete-event";
 import { computeStatStandings } from "@/lib/series-event-points";
 import { isOpenSeasonEvent, parseLegacyStandings, parseSeriesCompletion, parseStatConfig, type SeasonSnapshot } from "@/lib/series-seasons";
@@ -233,15 +232,6 @@ export async function POST(
 
   revalidateTag("dashboard-global", { expire: 0 });
 
-  // Pokal: digitalen (großen) Eventreihen-Pokal an die Gesamtsieger vergeben. Bewusst abgewartet —
-  // ein nicht abgewartetes Promise kann auf Vercel nach der Antwort abgebrochen werden.
-  // awardSeriesPokal ist idempotent; ein Fehler blockiert den bereits gebuchten Abschluss nicht.
-  try {
-    await awardSeriesPokal(seriesId);
-  } catch (err) {
-    console.error("[Pokal] Vergabe fehlgeschlagen:", err);
-  }
-
   return NextResponse.json({
     ok: true,
     startNewSeason: !isReEdit && !startedSeason && !!body.startNewSeason,
@@ -318,12 +308,6 @@ export async function DELETE(
     throw err;
   }
 
-  // Ohne Abschlussdaten entfernt die (idempotente) Vergabe die Eventreihen-Pokale dieser Saison
-  try {
-    await awardSeriesPokal(seriesId);
-  } catch (err) {
-    console.error("[Pokal] Entfernen fehlgeschlagen:", err);
-  }
   revalidateTag("dashboard-global", { expire: 0 });
 
   return NextResponse.json({ ok: true, reverted: bookings.length });

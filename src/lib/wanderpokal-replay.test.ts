@@ -21,6 +21,7 @@ describe("replayWanderpokale", () => {
     const r = replayWanderpokale([ev("sport", ["a"], 1), ev("sport", ["a"], 2), ev("sport", ["a"], 3)]);
     assert.equal(r.reigns.length, 1);
     assert.equal(r.current.get("sport")!.defenses, 2);
+    assert.equal(r.current.get("sport")!.defenseEventIds.length, 2);
     assert.equal(r.wins.get("sport")!.get("a"), 3);
   });
 

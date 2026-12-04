@@ -14,6 +14,8 @@ import BotPreviewShell from "@/components/BotPreviewShell";
 import { GateLink, GuestMoreCta } from "@/components/GuestGate";
 import { GUEST_LEADERBOARD_LIMIT } from "@/lib/guest-access";
 import WanderpocalBadgeServer from "@/components/WanderpocalBadgeServer";
+import Pokalvitrine from "@/components/Pokalvitrine";
+import { loadPokalvitrine } from "@/lib/wanderpokal-vitrine";
 import { getWanderpocalHoldersMap } from "@/lib/get-wanderpocal-holders";
 import { headers } from "next/headers";
 import { isLinkPreviewBot } from "@/lib/link-preview-bots";
@@ -124,7 +126,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const monthStart = fromDatetimeLocalBerlin(`${year}-${String(month).padStart(2, "0")}-01T00:00`);
   const monthName = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "Europe/Berlin" }).format(now);
 
-  const [rankData, eventWinCounts, donationGroups, holdersMap] = await Promise.all([
+  const [rankData, eventWinCounts, donationGroups, holdersMap, vitrine] = await Promise.all([
     getRankData(monthStart.toISOString()),
     getEventWinCounts(),
     prisma.donation.groupBy({
@@ -132,6 +134,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       orderBy: [{ userId: "asc" }, { year: "desc" }, { month: "desc" }],
     }),
     getWanderpocalHoldersMap(),
+    loadPokalvitrine(),
   ]);
 
   const gains = new Map(rankData.gains);
@@ -263,6 +266,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <PointsInfoModal />
         </section>
       )}
+
+      {/* ── Pokalvitrine: alle Wanderpokale, Halter und Gravurplatten ── */}
+      <Pokalvitrine trophies={vitrine} viewerId={userId ?? null} nowMs={now.getTime()} />
 
       {/* ── Zeitraum ── */}
       <nav aria-label="Zeitraum" className="flex items-center gap-1.5">

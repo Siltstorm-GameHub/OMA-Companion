@@ -21,22 +21,50 @@ const VETERAN_DAYS = 365;
 const CLIP_MONTH_PREFIX = `${COIN_PREFIX} Clip des Monats – `;
 const CLIP_YEAR_PREFIX = `${COIN_PREFIX} Clip des Jahres – `;
 
+/** Steht `userId` in der Siegerliste (JSON-Feld `key`) eines der Abschluss-Datensätze? */
+function hasWinnerEntry(rows: { data: string | null }[], key: string, userId: string): boolean {
+  return rows.some(r => {
+    try {
+      const ids = (r.data ? JSON.parse(r.data) : {})[key];
+      return Array.isArray(ids) && ids.includes(userId);
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
  * Welche Belohnungen der User erreicht hat — live aus den Daten abgeleitet (keine eigene Tabelle):
- * Pokale (Turnier/Eventreihe), Gewinner-Buchungen der Clip-Abstimmungen, Kontoalter, Spenden.
+ * Turnier- und Reihensiege, Gewinner-Buchungen der Clip-Abstimmungen, Kontoalter, Spenden.
+ * Turnier-/Reihensieg: früher über die (2026-12 abgeschafften) Event-Pokale — bereits vergebene
+ * Pokale zählen weiter, neue Siege werden direkt aus den Abschlussdaten gelesen.
  */
 export async function getRewardKeys(userId: string): Promise<Set<RewardKey>> {
-  const [user, pokale, seriesPokale, clipMonth, clipYear, donations] = await Promise.all([
+  const [user, pokale, seriesPokale, clipMonth, clipYear, donations, wonEvents, wonSeries] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
     prisma.pokal.count({ where: { userId } }),
     prisma.pokal.count({ where: { userId, isSeries: true } }),
     prisma.pointTransaction.findFirst({ where: { userId, amount: { gt: 0 }, reason: { startsWith: CLIP_MONTH_PREFIX } }, select: { id: true } }),
     prisma.pointTransaction.findFirst({ where: { userId, amount: { gt: 0 }, reason: { startsWith: CLIP_YEAR_PREFIX } }, select: { id: true } }),
     prisma.donation.count({ where: { userId } }),
+    // Vorfilter per Textsuche, die genaue Prüfung macht hasWinnerEntry()
+    prisma.event.findMany({
+      where: { type: "tournament", seriesId: null, status: "finished", completionData: { contains: userId } },
+      select: { completionData: true },
+    }),
+    prisma.eventSeries.findMany({
+      where: { seriesCompletionData: { contains: userId } },
+      select: { seriesCompletionData: true },
+    }),
   ]);
+  const seriesWin = seriesPokale > 0
+    || hasWinnerEntry(wonSeries.map(s => ({ data: s.seriesCompletionData })), "overallWinnerIds", userId);
+  // Wie bisher: Turniersieg = eigenständiges Turnier ODER Eventreihe gewonnen
+  const tournamentWin = pokale > 0 || seriesWin
+    || hasWinnerEntry(wonEvents.map(e => ({ data: e.completionData })), "eventWinnerIds", userId);
   const keys = new Set<RewardKey>();
-  if (pokale > 0) keys.add("tournament_win");
-  if (seriesPokale > 0) keys.add("series_win");
+  if (tournamentWin) keys.add("tournament_win");
+  if (seriesWin) keys.add("series_win");
   if (clipMonth) keys.add("clip_month");
   if (clipYear) keys.add("clip_year");
   if (donations > 0) keys.add("donor");

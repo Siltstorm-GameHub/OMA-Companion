@@ -28,16 +28,16 @@ export const isPrePhase = (p: PagePhase) => p === "before" || p === "drawn";
 
 export type SectionKey =
   | "myMatch" | "myResult" | "howTo" | "description" | "rules" | "stream" | "communityPolls" | "gameVote"
-  | "blocks" | "tournament" | "comments" | "prediction" | "pokal" | "polls" | "posts" | "results"
+  | "blocks" | "tournament" | "comments" | "prediction" | "wanderpokal" | "polls" | "posts" | "results"
   | "summary" | "clip";
 
 export const SECTION_ORDER: Record<PagePhase, SectionKey[]> = {
   // Vor dem Start: Ablauf und Regeln direkt unter der Beschreibung
-  before: ["howTo", "description", "rules", "stream", "communityPolls", "gameVote", "blocks", "tournament", "comments", "prediction", "pokal", "polls", "posts"],
+  before: ["howTo", "description", "rules", "wanderpokal", "stream", "communityPolls", "gameVote", "blocks", "tournament", "comments", "prediction", "polls", "posts"],
   // Ausgelost: dein Match und der Turnierbaum oben, der Ablauf zeigt, was noch kommt
-  drawn: ["myMatch", "howTo", "tournament", "comments", "stream", "description", "rules", "communityPolls", "blocks", "prediction", "polls", "posts", "pokal"],
+  drawn: ["myMatch", "howTo", "tournament", "wanderpokal", "comments", "stream", "description", "rules", "communityPolls", "blocks", "prediction", "polls", "posts"],
   // Live: dein Match → Turnier → Streams → Rest
-  live: ["myMatch", "tournament", "stream", "results", "communityPolls", "blocks", "comments", "polls", "prediction", "description", "rules", "posts", "pokal"],
-  voting: ["polls", "myResult", "communityPolls", "results", "stream", "myMatch", "tournament", "comments", "blocks", "posts", "prediction", "description", "rules", "pokal"],
-  after: ["myResult", "results", "communityPolls", "pokal", "summary", "clip", "posts", "comments", "polls", "tournament", "blocks", "prediction", "description", "rules"],
+  live: ["myMatch", "tournament", "stream", "results", "wanderpokal", "communityPolls", "blocks", "comments", "polls", "prediction", "description", "rules", "posts"],
+  voting: ["polls", "myResult", "communityPolls", "results", "stream", "myMatch", "tournament", "comments", "blocks", "posts", "prediction", "description", "rules", "wanderpokal"],
+  after: ["myResult", "results", "wanderpokal", "communityPolls", "summary", "clip", "posts", "comments", "polls", "tournament", "blocks", "prediction", "description", "rules"],
 };

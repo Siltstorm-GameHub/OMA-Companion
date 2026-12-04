@@ -30,6 +30,7 @@ export interface Reign {
   startEventId:      string;
   endEventId:        string | null;
   defenses:          number;
+  defenseEventIds:   string[];
 }
 
 export interface ReplayResult {
@@ -67,6 +68,7 @@ export function replayWanderpokale(events: ReplayEvent[]): ReplayResult {
     const reign = current.get(trophy);
     if (reign && sameSet(reign.holderIds, winners)) {
       reign.defenses += 1;
+      reign.defenseEventIds.push(ev.id);
       continue;
     }
     if (reign) {
@@ -82,6 +84,7 @@ export function replayWanderpokale(events: ReplayEvent[]): ReplayResult {
       startEventId:      ev.id,
       endEventId:        null,
       defenses:          0,
+      defenseEventIds:   [],
     };
     reigns.push(next);
     current.set(trophy, next);

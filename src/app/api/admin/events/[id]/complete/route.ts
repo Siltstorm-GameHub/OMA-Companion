@@ -10,7 +10,6 @@ import { Prisma } from "@prisma/client";
 import { sendPushForType } from "@/lib/push";
 import { createNotificationForUsers } from "@/lib/notifications";
 import { recomputeWanderpocalHolders } from "@/lib/recompute-wanderpocal";
-import { awardEventPokal } from "@/lib/award-pokal";
 import { resolveEventPredictions } from "@/lib/predictions";
 import { createPollsForEvent, parsePollsConfigJson } from "@/lib/event-polls";
 import { recomputeSeriesDominionBonus } from "@/lib/dominion-bonus";
@@ -1546,14 +1545,6 @@ async function completeEvent(req: NextRequest, eventId: string) {
     const run = () => recomputeWanderpocalHolders({ announceForEventId: announce ? eventId : undefined })
       .catch((err) => console.error("[Wanderpokal] Neuberechnung fehlgeschlagen:", err));
     try { after(run); } catch { void run(); }
-  }
-
-  // Pokal: digitalen Pokal an die Gewinner eines Standalone-Events vergeben (fire-and-forget,
-  // awardEventPokal() prüft selbst, ob das Event Teil einer Eventreihe ist)
-  if (!hasPendingPollPhase) {
-    awardEventPokal(eventId).catch((err) =>
-      console.error("[Pokal] Vergabe fehlgeschlagen:", err)
-    );
   }
 
   return NextResponse.json({ ok: true, completionData, eventWinnerId });

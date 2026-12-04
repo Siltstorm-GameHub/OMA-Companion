@@ -1297,6 +1297,7 @@ model WanderpokalReign {
   startEventId      String
   endEventId        String? // Event, bei dem der Pokal verloren ging
   defenses          Int       @default(0)
+  defenseEventIds   String[]  @default([]) // Events, bei denen der Pokal verteidigt wurde
 
   @@index([trophy, startedAt])
 }

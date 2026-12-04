@@ -19,7 +19,7 @@ export type CosmeticRarity = "common" | "rare" | "epic" | "legendary";
 export type RewardKey = "tournament_win" | "series_win" | "clip_month" | "clip_year" | "veteran" | "donor";
 
 export const REWARD_META: Record<RewardKey, { label: string; requirement: string }> = {
-  tournament_win: { label: "Turniersieg",     requirement: "Gewinne ein Turnier (Event-Pokal oder Eventreihe)." },
+  tournament_win: { label: "Turniersieg",     requirement: "Gewinne ein Turnier oder eine Eventreihe." },
   series_win:     { label: "Eventreihe",      requirement: "Gewinne eine komplette Eventreihe." },
   clip_month:     { label: "Clip des Monats", requirement: "Gewinne die Abstimmung zum Clip des Monats." },
   clip_year:      { label: "Clip des Jahres", requirement: "Gewinne die Abstimmung zum Clip des Jahres." },

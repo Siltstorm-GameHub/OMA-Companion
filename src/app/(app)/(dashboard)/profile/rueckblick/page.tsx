@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/roles";
 import { getAvailableReviewYears, buildYearReview } from "@/lib/year-review";
-import { POKAL_CATEGORY_IMAGE, getPokalCategoryLabel } from "@/lib/pokal";
+import WanderpokalEmblem from "@/components/WanderpokalEmblem";
+import { getScopeTitle } from "@/lib/wanderpocal";
 import { EmptyState } from "@/components/EmptyState";
 import { CountUp } from "@/components/CountUp";
 import CoinIcon from "@/components/CoinIcon";
@@ -174,24 +175,21 @@ export default async function YearReviewPage({
         </div>
       )}
 
-      {/* ── Neue Pokale ──────────────────────────────────────────────── */}
-      {review.newPokale.length > 0 && (
+      {/* ── Geholte Wanderpokale ─────────────────────────────────────── */}
+      {review.wanderpokale.length > 0 && (
         <section>
           <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <Medal className="w-3.5 h-3.5" /> {review.newPokale.length} neue Pokale
+            <Medal className="w-3.5 h-3.5" /> {review.wanderpokale.length === 1 ? "1 Wanderpokal geholt" : `${review.wanderpokale.length}× einen Wanderpokal geholt`}
           </h2>
-          <div className="glass card-shine rounded-2xl p-4 flex flex-wrap gap-2">
-            {review.newPokale.map(p => (
-              <div key={p.id} title={p.title}
-                className="flex flex-col items-center gap-0.5 px-2.5 py-2 rounded-xl border border-line bg-surface-2">
-                {/* eslint-disable-next-line @next/next/no-img-element -- lokales, statisches Icon */}
-                <img
-                  src={POKAL_CATEGORY_IMAGE[p.category as keyof typeof POKAL_CATEGORY_IMAGE]}
-                  alt={getPokalCategoryLabel(p.category as keyof typeof POKAL_CATEGORY_IMAGE)}
-                  className={p.isSeries ? "w-12 h-12 object-contain" : "w-9 h-9 object-contain"}
-                  loading="lazy"
-                />
-                <span className="text-[9px] font-medium text-gray-300">{p.title}</span>
+          <div className="glass card-shine rounded-2xl p-4 flex flex-wrap gap-3">
+            {review.wanderpokale.map(w => (
+              <div key={`${w.trophy}-${w.startedAt}`} className="flex flex-col items-center gap-1 px-2.5 py-2 rounded-xl border border-line bg-surface-2">
+                <WanderpokalEmblem trophy={w.trophy} size="md" />
+                <span className="text-[10px] font-semibold text-gray-300">{getScopeTitle("trophy", w.trophy)}</span>
+                <span className="text-[9px] text-gray-500">
+                  {new Date(w.startedAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" })}
+                  {w.defenses > 0 ? ` · ${w.defenses}× verteidigt` : ""}
+                </span>
               </div>
             ))}
           </div>

@@ -70,8 +70,9 @@ import GameVoteSection from "./GameVoteSection";
 import { addableGames, getGameVoteView } from "@/lib/game-vote/service";
 import EventWinnerPredictionWidget from "./EventWinnerPredictionWidget";
 import EventTippsList from "./EventTippsList";
-import EventPokalWinners from "@/components/EventPokalWinners";
-import PokalPreview from "@/components/PokalPreview";
+import EventWanderpokalCard from "@/components/EventWanderpokalCard";
+import { loadEventWanderpokal } from "@/lib/wanderpokal-event";
+import { getScopeTitle } from "@/lib/wanderpocal";
 import { EventCategory } from "@prisma/client";
 
 import StreamRegisterButton from "@/components/StreamRegisterButton";
@@ -161,7 +162,7 @@ export default async function TournamentDetailPage({
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      series: { select: { id: true, name: true, icon: true, hidden: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true } },
+      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true } },
       streamingPartners: { include: { partner: { include: { user: { select: { id: true } } } } } },
       blocksTournament: { select: { stage: true } },
       blocksChallenge: { select: { id: true } },
@@ -236,7 +237,7 @@ export default async function TournamentDetailPage({
 
   // Globale Werte (Wanderpokal-Halter, Minispiel-Einstellungen) 60 s pro Instanz im Speicher —
   // die Eventseite gehört zu den meistgerenderten Seiten (lib/memory-cache).
-  const [holdersMap, myEventPrediction, minigamesConfig, allEventPredictions, eventPokale, communityPolls] = await Promise.all([
+  const [holdersMap, myEventPrediction, minigamesConfig, allEventPredictions, eventWanderpokal, communityPolls] = await Promise.all([
     cachedInMemory("wanderpocal-holders-map", 60_000, getWanderpocalHoldersMap),
     prisma.eventWinnerPrediction.findUnique({
       where: { userId_eventId: { userId, eventId } },
@@ -255,20 +256,13 @@ export default async function TournamentDetailPage({
       },
       orderBy: { createdAt: "asc" },
     }),
-    // Pokale nur für Standalone-Turniere (seriesId === null, type === "tournament") —
-    // Community-Events haben keinen Gewinner und bekommen keinen Pokal; Events innerhalb
-    // einer Eventreihe zeigen keinen eigenen Pokal, dafür gibt es den Eventreihen-Pokal
-    // auf der Seite der Eventreihe.
-    event.seriesId || event.type !== "tournament"
-      ? Promise.resolve([])
-      : prisma.pokal.findMany({
-          where: { eventId, isSeries: false },
-          include: { user: { select: { name: true, username: true } } },
-        }),
+    // Wanderpokal, um den es bei diesem Event geht (bzw. ging) — lib/wanderpokal-event.ts
+    loadEventWanderpokal(
+      { id: event.id, type: event.type, category: event.category, genre: event.genre, hidden: event.hidden, series: event.series },
+      event.registrations.filter(r => r.role === "player").map(r => r.userId),
+    ),
     loadDailyPolls({ userId, eventId }),
   ]);
-  const showPokalPreview = !event.seriesId && event.type === "tournament"
-    && eventPokale.length === 0 && event.status !== "finished";
   const holdersList = [...holdersMap.values()];
   const isPredictionLocked = event.status === "finished" || event.startAt < new Date();
   const predictionPot = allEventPredictions.reduce((sum, p) => sum + p.wager, 0);
@@ -911,6 +905,9 @@ export default async function TournamentDetailPage({
       statuses={commentStatuses} showStatus={pagePhaseForStatus !== "after"} votedUserIds={votedUserIds}
       readyIds={event.checkInEnabled && !isDrawn && event.status !== "finished" && event.startAt > new Date()
         ? new Set(event.registrations.filter(r => r.role !== "spectator" && r.checkedInAt).map(r => r.userId)) : null}
+      defender={eventWanderpokal && event.status !== "finished" && eventWanderpokal.holders.length > 0
+        ? { trophy: eventWanderpokal.trophy, title: getScopeTitle("trophy", eventWanderpokal.trophy), userIds: new Set(eventWanderpokal.holders.map(h => h.id)) }
+        : null}
     />
   );
 
@@ -1410,18 +1407,11 @@ export default async function TournamentDetailPage({
     />
   ) : null;
 
-  // Pokale gibt es nur für Standalone-Events — Events innerhalb einer Eventreihe
-  // werden stattdessen mit dem Eventreihen-Pokal auf der Reihen-Seite ausgezeichnet.
-  const pokalNode = (
-    <>
-      {!event.seriesId && eventPokale.length > 0 && (
-        <div className="mb-5"><EventPokalWinners pokale={eventPokale} label="Pokal" /></div>
-      )}
-      {showPokalPreview && (
-        <div className="mb-5"><PokalPreview category={event.category} isSeries={false} /></div>
-      )}
-    </>
-  );
+  // Wanderpokal: vorher "Hier geht's um …" mit Titelverteidigung, nach Abschluss "Neuer Halter"/"Titel verteidigt"
+  const wanderpokalNode = eventWanderpokal
+    ? <EventWanderpokalCard info={eventWanderpokal} finished={event.status === "finished"} />
+    : null;
+
 
   // Event-Gesamtsieger-Vorhersage (nur bei Turnieren, Community-Events haben keinen Gewinner)
   // Nur wenn Tipps im Admin-Bereich aktiviert sind — sonst käme erst beim Abgeben ein Fehler
@@ -1725,7 +1715,7 @@ export default async function TournamentDetailPage({
   const sectionNodes: Record<SectionKey, React.ReactNode> = {
     myMatch: myMatchNode, myResult: myResultNode, howTo: howToNode, description: descriptionNode, rules: rulesNode,
     stream: streamNode, communityPolls: communityPollsNode, gameVote: gameVoteNode, blocks: blocksNode,
-    tournament: tournamentNode, comments: commentsNode, prediction: predictionNode, pokal: pokalNode, polls: pollsNode,
+    tournament: tournamentNode, comments: commentsNode, prediction: predictionNode, wanderpokal: wanderpokalNode, polls: pollsNode,
     posts: postsNode, results: resultsNode, summary: summaryNode, clip: clipNode,
   };
 

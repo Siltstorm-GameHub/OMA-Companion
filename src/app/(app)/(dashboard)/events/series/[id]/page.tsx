@@ -42,8 +42,8 @@ import {
   resolveStatAlias, seasonPlacements, seasonStandings,
 } from "@/lib/series-seasons";
 import { getEventEndedAt, isRecentlyFinished } from "@/lib/event-completion";
-import EventPokalWinners from "@/components/EventPokalWinners";
-import PokalPreview from "@/components/PokalPreview";
+import EventWanderpokalCard from "@/components/EventWanderpokalCard";
+import { loadEventWanderpokal } from "@/lib/wanderpokal-event";
 import { FORMAT_LABELS } from "@/lib/tournament-formats";
 import { buttonClasses } from "@/components/ui/button-styles";
 import RankedAvatar from "@/components/RankedAvatar";
@@ -643,18 +643,13 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       })
     : [];
 
-  // Eventreihen-Pokal: nur hier auf der Reihen-Seite, nie auf der Seite eines
-  // einzelnen Events der Reihe (dort nur Pokale für Standalone-Events). Nur Turnier-Reihen
-  // haben einen Gewinner — Community-Reihen bekommen keinen Pokal. EventSeries hat kein
-  // eigenes "type"-Feld, die Reihe wird im Wizard aber einheitlich angelegt, daher reicht
-  // der Typ des ersten Events.
-  const isTournamentSeries = series.events[0]?.type === "tournament";
-  const seriesPokale = isTournamentSeries
-    ? await prisma.pokal.findMany({
-        where: { seriesId: series.id, isSeries: true },
-        include: { user: { select: { name: true, username: true } } },
-      })
-    : [];
+  // Wanderpokal der Spielart: jeder Termin der Reihe zählt einzeln (lib/wanderpokal-replay.ts).
+  // EventSeries hat kein eigenes "type"-Feld — die Reihe wird im Wizard einheitlich angelegt, daher
+  // reicht der Typ des ersten Events. Abgeschlossene Reihen zeigen nichts mehr.
+  const seriesWanderpokal = isArchived ? null : await loadEventWanderpokal(
+    { id: series.id, type: series.events[0]?.type ?? "community", category: series.category, genre: series.genre, hidden: series.hidden },
+    [],
+  );
 
   // ── Kopf: nächster Termin ─────────────────────────────────────────────────
   const nextEventId = (activeEvents.find(e => e.status === "active") ?? openEvents[0])?.id ?? null;
@@ -976,7 +971,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         ...(activePollGroups.length > 0 ? [{ target: "umfrage", label: "Umfrage", badge: { text: "läuft", tone: "alert" as const } }] : []),
         { target: "tabelle", label: "Tabelle", badge: standings.length > 0 ? { text: String(standings.length), tone: "count" as const } : undefined },
         ...(!isArchived ? [{ target: "termine", label: "Termine", badge: upcomingEventIds.length > 0 ? { text: String(upcomingEventIds.length), tone: "count" as const } : undefined }] : []),
-        ...(series.rules || (isTournamentSeries && seriesPokale.length === 0 && !isArchived) ? [{ target: "regeln", label: "Regeln" }] : []),
+        ...(series.rules ? [{ target: "regeln", label: "Regeln" }] : []),
       ]} />
 
       {/* ── Umfragen (nur die aktuell aktive) — direkt hier abstimmbar ───────── */}
@@ -1003,10 +998,8 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       {/* ── Saison-Verlauf ────────────────────────────────────────────────────── */}
       <SeasonTimeline events={timelineEvents} />
 
-      {/* ── Eventreihen-Pokal (vergeben) ──────────────────────────────────────── */}
-      {seriesPokale.length > 0 && (
-        <EventPokalWinners pokale={seriesPokale} label="Eventreihen-Pokal" />
-      )}
+      {/* ── Wanderpokal der Spielart ──────────────────────────────────────────── */}
+      {seriesWanderpokal && <EventWanderpokalCard info={seriesWanderpokal} finished={false} series />}
 
       {/* ── Tabelle (Reiter) | Dein Stand + Termine ───────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
@@ -1030,16 +1023,13 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
-      {/* ── So funktioniert's: Regeln, Punktesystem, Pokal ────────────────────── */}
-      {(series.rules || (isTournamentSeries && seriesPokale.length === 0 && !isArchived)) && (
+      {/* ── So funktioniert's: Regeln, Punktesystem ──────────────────────────── */}
+      {series.rules && (
         <section id="regeln" aria-label="So funktioniert's" className="space-y-3 scroll-mt-36">
           <h2 className="text-base font-extrabold text-fg flex items-center gap-2">
             <Zap className="size-4 text-primary-fg" /> So funktioniert&apos;s
           </h2>
           <RulesSection rules={series.rules} preview={4} />
-          {isTournamentSeries && seriesPokale.length === 0 && !isArchived && (
-            <PokalPreview category={series.category} isSeries={true} />
-          )}
         </section>
       )}
 

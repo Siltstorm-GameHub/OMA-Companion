@@ -31,7 +31,8 @@ export type YearReview = {
   messagesEstimate:   number;
 
 
-  newPokale: { id: string; title: string; category: string; isSeries: boolean }[];
+  /** Im Jahr geholte Wanderpokale (neue Amtszeiten) und Verteidigungen in diesem Jahr. */
+  wanderpokale: { trophy: string; startedAt: string; defenses: number }[];
 
   lul: { spieltage: number; points: number; wins: number } | null;
   predictions: { total: number; correct: number } | null;
@@ -51,7 +52,7 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
     biggestWin, txInYear,
     eventRegs, tournamentParts,
     lulEntries, predictionRows,
-    donationsAgg, pokaleAcquired,
+    donationsAgg, reignsWon,
   ] = await Promise.all([
     prisma.pointTransaction.aggregate({
       where: { userId, amount: { gt: 0 }, reason: { startsWith: "[Münzen]" }, createdAt: { gte: yearStart, lt: yearEnd } },
@@ -97,9 +98,10 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
       where: { userId, year },
       _sum:  { amount: true },
     }),
-    prisma.pokal.findMany({
-      where:  { userId, awardedAt: { gte: yearStart, lt: yearEnd } },
-      select: { id: true, title: true, category: true, isSeries: true },
+    prisma.wanderpokalReign.findMany({
+      where:   { holderIds: { has: userId }, startedAt: { gte: yearStart, lt: yearEnd } },
+      orderBy: { startedAt: "asc" },
+      select:  { trophy: true, startedAt: true, defenses: true },
     }),
   ]);
 
@@ -132,7 +134,7 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
   const busiestEntry = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0];
   const busiestMonth = busiestEntry ? { month: Number(busiestEntry[0]), count: busiestEntry[1] } : null;
 
-  const newPokale = pokaleAcquired;
+  const wanderpokale = reignsWon.map(r => ({ trophy: r.trophy, startedAt: r.startedAt.toISOString(), defenses: r.defenses }));
 
   const lul = lulEntries.length > 0 ? {
     spieltage: lulEntries.length,
@@ -159,7 +161,7 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
     tournamentWins,
     voiceHoursEstimate,
     messagesEstimate,
-    newPokale,
+    wanderpokale,
     lul,
     predictions,
     donationsTotal: donationsAgg._sum.amount ?? 0,

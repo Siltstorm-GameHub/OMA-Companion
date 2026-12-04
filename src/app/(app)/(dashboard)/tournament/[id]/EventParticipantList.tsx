@@ -4,6 +4,7 @@ import { CheckCircle2, Eye, Vote } from "@/components/icons";
 import { statusBadge } from "@/lib/event-comments-shared";
 import type { CommentStatus } from "@/lib/event-comments-shared";
 import ParticipantSearch from "./ParticipantSearch";
+import WanderpokalEmblem from "@/components/WanderpokalEmblem";
 
 type Person = { id: string; name: string | null; username: string | null; image: string | null };
 const nameOf = (u: { name: string | null; username: string | null }) => u.username ?? u.name ?? "Unbekannt";
@@ -14,7 +15,10 @@ const nameOf = (u: { name: string | null; username: string | null }) => u.userna
  */
 export default function EventParticipantList({
   registrations, externalVoters, userId, winsByUser, wonLabelsByUser, excludedUserIds, statuses, showStatus, votedUserIds, readyIds = null,
+  defender = null,
 }: {
+  /** Wanderpokal, um den es geht, und seine Halter — sie bekommen das Emblem hinter dem Namen. */
+  defender?: { trophy: string; title: string; userIds: Set<string> } | null;
   /** Vor der Auslosung mit Bereit-Meldung: wer "Bin bereit" gedrückt hat (null = nicht anzeigen) */
   readyIds?: Set<string> | null;
   /** schon sortiert: Mitspieler zuerst, dann Zuschauer */
@@ -70,6 +74,9 @@ export default function EventParticipantList({
                 <p className={`flex items-center gap-1.5 truncate text-sm font-semibold ${isMe ? "text-primary-fg" : "text-fg"}`}>
                   <span className="truncate"><StyledUserName userId={user.id} name={nameOf(user)} />{isMe && " (du)"}</span>
                   {isSpectatorRow && <Eye className="size-3.5 shrink-0 text-subtle" />}
+                  {defender?.userIds.has(user.id) && (
+                    <WanderpokalEmblem trophy={defender.trophy} size="xs" title={`Hält den Wanderpokal ${defender.title} – verteidigt ihn hier`} />
+                  )}
                   {excludedUserIds.has(user.id) && (
                     <span className="inline-flex items-center rounded-full bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-muted shrink-0">Ungewertet</span>
                   )}
