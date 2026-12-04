@@ -65,10 +65,16 @@ export interface HomeTaskInput {
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
   /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
-   *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … */
-  wanderpokal?: { kind: "defend" | "chance"; trophyTitle: string; eventTitle: string; href: string; startsIn: string | null } | null;
+   *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … Die Chance lässt sich je Event
+   *  wegklicken (Cookie wie bei Ergebnissen, Schlüssel wanderpokalDismissKey(eventId)). */
+  wanderpokal?: { kind: "defend" | "chance"; trophyTitle: string; eventTitle: string; href: string; startsIn: string | null; eventId?: string } | null;
   /** Januar: Jahresrückblick des Vorjahres ist da und noch nicht geöffnet (lib/year-review-prompt.ts) */
   yearReview?: number | null;
+}
+
+/** Cookie-Schlüssel, unter dem die weggeklickte Wanderpokal-Chance für ein Event gemerkt wird. */
+export function wanderpokalDismissKey(eventId: string): string {
+  return `wp-${eventId}`;
 }
 
 /** Wanderpokal-Hinweis nur für Events in diesem Zeitraum */
@@ -211,10 +217,12 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     });
   }
 
-  if (wp?.kind === "chance") {
+  const wpKey = wp?.eventId ? wanderpokalDismissKey(wp.eventId) : null;
+  if (wp?.kind === "chance" && !(wpKey && hidden.has(wpKey))) {
     tasks.push({
       key: "wanderpokal", label: "Chance auf einen Wanderpokal", href: wp.href, tone: "amber",
       sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,
+      ...(wpKey ? { dismissIds: [wpKey] } : {}),
     });
   }
 

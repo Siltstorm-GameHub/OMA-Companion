@@ -7,6 +7,7 @@ import { loadAdminInbox } from "@/lib/admin-inbox";
 import { notableTransactions } from "@/lib/admin-overview";
 import { CalendarPlus, ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
 import ActivityFeed from "./ActivityFeed";
+import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
 import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } from "./AdminOverviewParts";
 
 /**
@@ -120,6 +121,9 @@ export default async function AdminPage() {
           </ul>
         )}
       </Panel>
+
+      {/* ── Wartung: Wanderpokal-Halter neu berechnen (nur Admins, API verlangt "admin") ── */}
+      {isAdmin && <WanderpocalRecomputeButton />}
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">

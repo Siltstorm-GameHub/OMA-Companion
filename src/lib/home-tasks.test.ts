@@ -166,6 +166,10 @@ describe("Wanderpokal-Hinweis", () => {
     assert.equal(defend[0].sub, "Rennlegende · Cup morgen");
     const chance = buildHomeTasks({ ...withQuest, wanderpokal: { kind: "chance", trophyTitle: "Sportass", eventTitle: "Cup", href: "/tournament/s", startsIn: null } });
     assert.deepEqual(chance.map(t => t.key), ["quest", "wanderpokal"]);
+    const chanceWithId = buildHomeTasks({ ...withQuest, wanderpokal: { kind: "chance", trophyTitle: "Sportass", eventTitle: "Cup", href: "/tournament/s", startsIn: null, eventId: "s" } });
+    assert.deepEqual(chanceWithId.find(t => t.key === "wanderpokal")?.dismissIds, ["wp-s"]);
+    const dismissed = buildHomeTasks({ ...withQuest, hiddenResultIds: ["wp-s"], wanderpokal: { kind: "chance", trophyTitle: "Sportass", eventTitle: "Cup", href: "/tournament/s", startsIn: null, eventId: "s" } });
+    assert.deepEqual(dismissed.map(t => t.key), ["quest"]);
   });
 });
 

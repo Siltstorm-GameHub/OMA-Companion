@@ -637,7 +637,7 @@ export default async function DashboardPage() {
     now: now.getTime(),
     wanderpokal: wpPick ? {
       kind: wpPick.kind, trophyTitle: getScopeTitle("trophy", wpPick.trophy), eventTitle: wpPick.eventTitle,
-      href: `/tournament/${wpPick.eventId}`, startsIn: startsInLabel(new Date(wpPick.startAt), now),
+      href: `/tournament/${wpPick.eventId}`, startsIn: startsInLabel(new Date(wpPick.startAt), now), eventId: wpPick.eventId,
     } : null,
     yearReview,
     ...communityTasks,
