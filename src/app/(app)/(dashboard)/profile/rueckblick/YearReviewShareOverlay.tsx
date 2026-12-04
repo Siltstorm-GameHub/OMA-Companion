@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import GiftIcon from "@/components/GiftIcon";
 import ShareCardButton from "@/components/share/ShareCardButton";
 
 /**
- * Erster Besuch eines Jahresrückblicks: kurzes Overlay mit den drei Kernzahlen und "Mein Jahr teilen"
- * als Hauptknopf. Ob es der erste Besuch ist, entscheidet der Server (User.yearReviewSeenYear,
+ * Erster Besuch eines Jahresrückblicks: kurzes Overlay mit den drei Kernzahlen, "Story ansehen"
+ * (profile/rueckblick/story) als Hauptknopf und "Mein Jahr teilen". Ob es der erste Besuch ist, entscheidet der Server (User.yearReviewSeenYear,
  * lib/year-review-prompt.ts) — das Overlay erscheint also je Jahr nur einmal, auf allen Geräten.
  */
 export default function YearReviewShareOverlay({ userId, year, events, wins, wanderpokale }: {
@@ -44,9 +45,13 @@ export default function YearReviewShareOverlay({ userId, year, events, wins, wan
             </div>
           ))}
         </div>
-        <p className="text-sm text-muted">Mach eine Karte daraus und zeig deiner Community, was du erlebt hast – als Instagram-Story, bei WhatsApp oder im Discord.</p>
+        <p className="text-sm text-muted">Schau dir dein Jahr als Story an – Folie für Folie – und teile danach deine Karte bei Instagram, WhatsApp oder im Discord.</p>
         <div className="flex w-full flex-col gap-2">
-          <ShareCardButton kind="year" id={userId} params={{ y: String(year) }} variant="primary" className="w-full justify-center"
+          <Link href={`/profile/rueckblick/story?year=${year}`}
+            className="w-full rounded-control bg-violet-500 px-4 py-2.5 text-center text-sm font-bold text-white hover:bg-violet-400">
+            ▶ Story ansehen
+          </Link>
+          <ShareCardButton kind="year" id={userId} params={{ y: String(year) }} variant="secondary" className="w-full justify-center"
             label="Mein Jahr teilen" text={`Mein Jahr ${year} in der OMA-Community:`} />
           <button type="button" onClick={() => setOpen(false)} autoFocus
             className="rounded-control px-3 py-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg">

@@ -177,7 +177,7 @@ describe("Jahresrückblick-Hinweis", () => {
     assert.ok(keys.indexOf("year_review") < keys.indexOf("wanderpokal"));
     const t = tasks.find(x => x.key === "year_review")!;
     assert.equal(t.label, "Dein Jahr 2026 bei OMA ist da");
-    assert.equal(t.href, "/profile/rueckblick?year=2026");
+    assert.equal(t.href, "/profile/rueckblick/story?year=2026");
   });
   test("ohne Jahr kein Hinweis", () => {
     assert.ok(!buildHomeTasks({ ...base, yearReview: null }).some(t => t.key === "year_review"));

@@ -553,6 +553,12 @@ a.card-hover:active { transform: scale(0.985); }
 .podium-stand { transform-origin: bottom; animation: podium-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--podium-delay, 0ms); }
 .podium-person { animation: podium-pop 0.4s ease-out both; animation-delay: calc(var(--podium-delay, 0ms) + 300ms); }
 
+/* ── Jahresrückblick als Story (profile/rueckblick/story): Folieninhalt blendet gestaffelt ein ── */
+@keyframes story-in  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes story-pop { 0% { opacity: 0; transform: scale(0.7); } 60% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+.story-in  { animation: story-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.story-pop { animation: story-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: left center; }
+
 /* ── Wanderpokal-Übergabe (components/WanderpokalMoment.tsx): Emblem springt auf, Strahlen drehen ──
  * Ebenfalls gewollte Ausnahme; reduzierte Bewegung schaltet das global ab. */
 @keyframes wp-moment-pop {

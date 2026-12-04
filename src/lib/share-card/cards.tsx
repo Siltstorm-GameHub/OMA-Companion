@@ -8,6 +8,7 @@ import { getWanderpokal, wanderpokalForGenre, WANDERPOKAL_SCOPE } from "@/lib/wa
 import { eventWanderpokalKey } from "@/lib/wanderpokal-event";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { buildYearReview } from "@/lib/year-review";
+import { buildStorySlides } from "@/lib/year-story";
 import { cardPerson, emblemDataUri, loadAvatar, loadImage, personSelect, type CardPerson } from "./assets";
 import { Avatar, Pill, RankRow, StatTile, cut, hexA } from "./frame";
 import type { ShareFormat, ShareKind } from "./kinds";
@@ -406,6 +407,48 @@ async function yearCard({ id, params, viewerId, format }: CardContext): Promise<
   if (!user) return null;
   const me = cardPerson(user, viewerId);
   const avatar = await loadAvatar(me.image);
+
+  // Einzelne Folie aus dem Story-Modus (?s=<key>, lib/year-story.ts)
+  const slideKey = params.get("s");
+  const slide = slideKey && slideKey !== "outro"
+    ? buildStorySlides(review, me.name).find(x => x.key === slideKey && x.shareable)
+    : undefined;
+  if (slide) {
+    const emblems = slide.trophies ? await Promise.all(slide.trophies.slice(0, 4).map(t => emblemDataUri(t.key, { size: 170 }))) : [];
+    return {
+      kicker: `MEIN JAHR ${year}`,
+      accent: slide.accent,
+      cta: "Werde Teil der Community",
+      body: (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 50 }}>
+            <Avatar src={avatar} name={me.name} size={90} ring={slide.accent} />
+            <div style={{ display: "flex", fontSize: 38, fontWeight: 700, color: BRAND.textDim }}>{cut(me.name, 22)}</div>
+          </div>
+          <div style={{ display: "flex", fontSize: 30, fontWeight: 700, letterSpacing: 6, color: slide.accent }}>{slide.kicker}</div>
+          {slide.value !== undefined
+            ? <div style={{ display: "flex", fontSize: format === "story" ? 260 : 200, fontWeight: 800, lineHeight: 1, marginTop: 10 }}>{slide.value.toLocaleString("de-DE")}</div>
+            : <div style={{ display: "flex", fontSize: format === "story" ? 110 : 90, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>{cut(slide.big ?? "", 28)}</div>}
+          <div style={{ display: "flex", fontSize: 52, fontWeight: 700, marginTop: 18 }}>{slide.label}</div>
+          {emblems.some(Boolean) && (
+            <div style={{ display: "flex", gap: 20, marginTop: 36 }}>
+              {emblems.map((e, i) => e && (
+                <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 200 }}>
+                  <img src={e} width={170} height={170} alt="" />
+                  <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: "#fcd34d", marginTop: 6 }}>{getWanderpokal(slide.trophies![i].key)?.title ?? ""}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 30 }}>
+            {slide.lines.slice(0, 2).map((l, i) => <div key={i} style={{ display: "flex", fontSize: 38, color: BRAND.textDim, lineHeight: 1.3 }}>{cut(l, 70)}</div>)}
+            {(slide.list ?? []).map((g, i) => <div key={g} style={{ display: "flex", fontSize: 40, fontWeight: 700 }}>{`${i + 2}. ${cut(g, 30)}`}</div>)}
+          </div>
+        </div>
+      ),
+    };
+  }
+
   const months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   const fmt = (n: number) => n.toLocaleString("de-DE");
   const tiles: [string, string][] = [

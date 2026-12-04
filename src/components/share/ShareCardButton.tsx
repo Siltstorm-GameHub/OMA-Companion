@@ -32,6 +32,8 @@ interface Props {
   className?: string;
   /** Nur Symbol (Text als Screenreader-Label). */
   iconOnly?: boolean;
+  /** Meldet Öffnen/Schließen der Vorschau (z. B. damit der Story-Modus pausiert). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -42,8 +44,9 @@ interface Props {
  * Das Bild wird schon beim Öffnen geladen: Safari erlaubt navigator.share nur direkt im Klick —
  * ein fetch dazwischen würde den Klick "verbrauchen".
  */
-export default function ShareCardButton({ kind, id, params, label = "Teilen", text, variant = "secondary", size = "md", className = "", iconOnly = false }: Props) {
-  const [open, setOpen] = useState(false);
+export default function ShareCardButton({ kind, id, params, label = "Teilen", text, variant = "secondary", size = "md", className = "", iconOnly = false, onOpenChange }: Props) {
+  const [open, setOpenState] = useState(false);
+  const setOpen = (v: boolean) => { setOpenState(v); onOpenChange?.(v); };
   const [format, setFormat] = useState<ShareFormat>("story");
   /** Ergebnis je Abruf (Format + Parameter); "lädt" = es gibt noch kein Ergebnis für den aktuellen Abruf. */
   const [result, setResult] = useState<{ key: string; file: File | null; preview: string | null; canShare: boolean } | null>(null);

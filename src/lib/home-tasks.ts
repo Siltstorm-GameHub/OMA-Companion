@@ -145,7 +145,7 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
   // Jahresrückblick: nur im Januar und nur bis zum ersten Öffnen — daher weit vorn
   if (input.yearReview) {
     tasks.push({
-      key: "year_review", label: `Dein Jahr ${input.yearReview} bei OMA ist da`, href: `/profile/rueckblick?year=${input.yearReview}`, tone: "violet",
+      key: "year_review", label: `Dein Jahr ${input.yearReview} bei OMA ist da`, href: `/profile/rueckblick/story?year=${input.yearReview}`, tone: "violet",
       sub: "Events, Siege, Pokale – und eine Karte zum Teilen",
     });
   }

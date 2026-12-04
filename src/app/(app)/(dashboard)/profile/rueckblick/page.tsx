@@ -98,6 +98,10 @@ export default async function YearReviewPage({
               <h1 className="font-display text-xl font-extrabold text-white tracking-tight">Jahresrückblick {year}</h1>
               <p className="text-xs text-gray-500">{displayName}s Jahr in der Community</p>
             </div>
+            <Link href={`/profile/rueckblick/story?year=${year}`}
+              className="inline-flex items-center gap-1.5 rounded-control bg-violet-500 px-3 py-1.5 text-sm font-bold text-white hover:bg-violet-400">
+              ▶ Als Story ansehen
+            </Link>
             <ShareCardButton kind="year" id={me.id} params={{ y: String(year) }} size="sm" label="Mein Jahr teilen"
               text={`Mein Jahr ${year} in der OMA-Community:`} />
           </div>
