@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { unstable_cache } from "next/cache";
@@ -10,6 +11,14 @@ import DashboardChrome from "./DashboardChrome";
 import PartnerFooter from "@/components/PartnerFooter";
 import { GUEST_ALLOWED_PATHS } from "@/lib/guest-access";
 import type { SupportGlobal } from "@/components/shell/Sidebar";
+import WanderpokalMoment from "@/components/WanderpokalMoment";
+import { loadWanderpokalMoments } from "@/lib/wanderpokal-moment";
+
+/** Übergabe-Moment (gewonnener/verlorener Wanderpokal) — lädt neben der Seite, blockiert sie nicht. */
+async function WanderpokalMomentGate({ userId }: { userId: string }) {
+  const moments = await loadWanderpokalMoments(userId).catch(() => []);
+  return moments.length ? <WanderpokalMoment moments={moments} /> : null;
+}
 
 /**
  * Spendenpool für die Support-Karte in der Seitenleiste: worauf das Guthaben gerade hinarbeitet
@@ -99,6 +108,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       support={support}
     >
       {children}
+      {userId && <Suspense fallback={null}><WanderpokalMomentGate userId={userId} /></Suspense>}
     </DashboardChrome>
   );
 }
