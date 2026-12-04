@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { addHiddenResults, buildHomeTasks, closestQuests, endsIn, HOME_TASKS_MAX, homeTaskCoins, parseHiddenResults, type HomeTaskInput } from "./home-tasks";
+import { addHiddenResults, buildHomeTasks, closestQuests, endsIn, HOME_TASKS_MAX, homeTaskCoins, parseHiddenResults, pickWanderpokalTask, type HomeTaskInput } from "./home-tasks";
 
 const base: HomeTaskInput = {
   loggedIn: true, spunToday: true, swipe: null, clipVotingOpen: false, clipVoted: false, recentResults: [], quests: [],
@@ -135,5 +135,36 @@ describe("Aufgabe: Event-Abstimmung", () => {
     assert.equal(t.label, "2 Abstimmungen offen");
     assert.equal(t.href, "/b");
     assert.equal(t.sub, "Früher · endet in 2 Std +1 weitere");
+  });
+});
+
+describe("Wanderpokal-Hinweis", () => {
+  const NOW = Date.UTC(2026, 11, 4, 12);
+  const at = (days: number) => new Date(NOW + days * 864e5).toISOString();
+  const shelf = [
+    { key: "racing", holderIds: ["me"] },
+    { key: "sport", holderIds: ["other"] },
+    { key: "shooter", holderIds: [] },
+  ];
+  const ev = (id: string, days: number) => ({ id, title: `Event ${id}`, startAt: at(days) });
+
+  test("eigener Pokal bald auf dem Spiel → Titelverteidigung, auch wenn eine Chance früher kommt", () => {
+    const t = pickWanderpokalTask("me", shelf, { racing: ev("r", 3), sport: ev("s", 1) }, NOW);
+    assert.deepEqual(t && { kind: t.kind, trophy: t.trophy }, { kind: "defend", trophy: "racing" });
+  });
+  test("sonst die früheste Chance auf einen fremden oder freien Pokal", () => {
+    const t = pickWanderpokalTask("me", shelf, { shooter: ev("x", 2), sport: ev("s", 5), racing: ev("r", 20) }, NOW);
+    assert.deepEqual(t && { kind: t.kind, trophy: t.trophy, eventId: t.eventId }, { kind: "chance", trophy: "shooter", eventId: "x" });
+  });
+  test("nichts in den nächsten 7 Tagen → kein Hinweis", () => {
+    assert.equal(pickWanderpokalTask("me", shelf, { racing: ev("r", 8), sport: ev("s", 9) }, NOW), null);
+  });
+  test("Kachel: Verteidigung weit vorn, Chance hinter der Quest", () => {
+    const withQuest: HomeTaskInput = { ...base, quests: [{ title: "Q", current: 4, target: 5, completed: false }] };
+    const defend = buildHomeTasks({ ...withQuest, wanderpokal: { kind: "defend", trophyTitle: "Rennlegende", eventTitle: "Cup", href: "/tournament/r", startsIn: "morgen" } });
+    assert.deepEqual(defend.map(t => t.key), ["wanderpokal", "quest"]);
+    assert.equal(defend[0].sub, "Rennlegende · Cup morgen");
+    const chance = buildHomeTasks({ ...withQuest, wanderpokal: { kind: "chance", trophyTitle: "Sportass", eventTitle: "Cup", href: "/tournament/s", startsIn: null } });
+    assert.deepEqual(chance.map(t => t.key), ["quest", "wanderpokal"]);
   });
 });

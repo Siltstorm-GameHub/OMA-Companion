@@ -6,7 +6,7 @@
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap";
+  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -64,6 +64,39 @@ export interface HomeTaskInput {
   proposalOpen?: { id: string; title: string; interested: number } | null;
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
+  /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
+   *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … */
+  wanderpokal?: { kind: "defend" | "chance"; trophyTitle: string; eventTitle: string; href: string; startsIn: string | null } | null;
+}
+
+/** Wanderpokal-Hinweis nur für Events in diesem Zeitraum */
+export const WANDERPOKAL_TASK_DAYS = 7;
+
+/**
+ * Welcher Wanderpokal-Hinweis für `viewerId` gilt: Steht ein eigener Pokal in den nächsten Tagen auf
+ * dem Spiel, ist das die Titelverteidigung (das früheste Event). Sonst die nächste Chance auf einen
+ * Pokal, den man noch nicht hält. Ohne passendes Event: null.
+ */
+export function pickWanderpokalTask(
+  viewerId: string,
+  shelf: { key: string; holderIds: string[] }[],
+  next: Record<string, { id: string; title: string; startAt: string }>,
+  now: number,
+): { kind: "defend" | "chance"; trophy: string; eventId: string; eventTitle: string; startAt: string } | null {
+  const limit = now + WANDERPOKAL_TASK_DAYS * 24 * 3600_000;
+  const soon = (key: string) => {
+    const ev = next[key];
+    return ev && new Date(ev.startAt).getTime() <= limit ? ev : null;
+  };
+  const pick = (keys: string[]) => keys
+    .map(key => ({ key, ev: soon(key) }))
+    .filter((x): x is { key: string; ev: NonNullable<ReturnType<typeof soon>> } => !!x.ev)
+    .sort((a, b) => new Date(a.ev.startAt).getTime() - new Date(b.ev.startAt).getTime())[0] ?? null;
+  const mine = shelf.filter(s => s.holderIds.includes(viewerId)).map(s => s.key);
+  const defend = pick(mine);
+  if (defend) return { kind: "defend", trophy: defend.key, eventId: defend.ev.id, eventTitle: defend.ev.title, startAt: defend.ev.startAt };
+  const chance = pick(shelf.filter(s => !s.holderIds.includes(viewerId)).map(s => s.key));
+  return chance ? { kind: "chance", trophy: chance.key, eventId: chance.ev.id, eventTitle: chance.ev.title, startAt: chance.ev.startAt } : null;
 }
 
 /** Höchstens so viele Kacheln — sonst wird die Leiste unübersichtlich (Reihenfolge = Wichtigkeit) */
@@ -104,6 +137,15 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     tasks.push({
       key: "vote", label: polls.length === 1 ? "Abstimmen" : `${polls.length} Abstimmungen offen`, href: p.href, tone: "teal",
       sub: `${p.title} · ${endsIn(p.endsAt, now)}${more > 0 ? ` +${more} weitere` : ""}`,
+    });
+  }
+
+  // Eigener Wanderpokal steht auf dem Spiel: wichtig, daher weit vorn
+  const wp = input.wanderpokal;
+  if (wp?.kind === "defend") {
+    tasks.push({
+      key: "wanderpokal", label: "Dein Pokal steht auf dem Spiel", href: wp.href, tone: "amber",
+      sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,
     });
   }
 
@@ -156,6 +198,13 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       sub: `${near.title} ${near.current}/${near.target}${near.reward ? ` · +${near.reward}` : ""}`,
       progress: Math.min(1, near.current / near.target),
       ...(near.reward ? { coins: near.reward } : {}),
+    });
+  }
+
+  if (wp?.kind === "chance") {
+    tasks.push({
+      key: "wanderpokal", label: "Chance auf einen Wanderpokal", href: wp.href, tone: "amber",
+      sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,
     });
   }
 

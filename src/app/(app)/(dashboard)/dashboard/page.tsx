@@ -20,7 +20,7 @@ import EventsTile from "@/components/EventsTile";
 import { EVENT_CARD_INCLUDE, isUserRegistered, playersOf } from "@/lib/event-card-data";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import { friendsFirst, parseRanking, rankingWithTies, relevanceTags, startsInLabel } from "@/lib/event-display";
-import { buildHomeTasks, closestQuests, parseHiddenResults, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
+import { buildHomeTasks, closestQuests, parseHiddenResults, pickWanderpokalTask, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
 import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
 import { loadWeeklyRecap, RECAP_HIDE_COOKIE } from "@/lib/weekly-recap";
 import WeeklyRecap from "./WeeklyRecap";
@@ -45,7 +45,8 @@ import {
   ModuleHeader, MyMatchModule, QuestsModule, RankingModule, SeriesModule, SquadsModule, UpcomingEventsModule,
   type HomeMatch, type HomeRankRow, type HomeSeriesRow, type HomeSquad, type HomeUpcoming,
 } from "./HomeModules";
-import { getScopeTitle, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
+import { getScopeTitle } from "@/lib/wanderpocal";
+import { loadHomeWanderpokale } from "@/lib/wanderpokal-vitrine";
 
 /** Kürzlich abgeschlossenes Event mit Ergebnis — Chip "Ergebnisse: …" in der Aufgabenleiste */
 type RecentResultEvent = { id: string; title: string; game: string | null; href: string };
@@ -175,7 +176,7 @@ const getGlobalDashboardData = unstable_cache(
 function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
-    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, latestWanderpokal] = await Promise.all([
+    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale] = await Promise.all([
       prisma.quest.findMany({ where: { month, year }, orderBy: { reward: "desc" } }),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
@@ -198,12 +199,13 @@ function getHomeGlobals(month: number, year: number) {
         take: 5,
         select: { id: true, username: true, name: true, image: true, rankPoints: true },
       }),
-      prisma.wanderpocalHolder.findFirst({ where: { scopeType: WANDERPOKAL_SCOPE }, orderBy: { heldSince: "desc" }, select: { scopeType: true, scopeValue: true } }),
+      // Mini-Regal, jüngste Übergabe und nächstes Event je Pokal (lib/wanderpokal-vitrine.ts)
+      loadHomeWanderpokale(now),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand
     const winnerNominationIds = finishedClipContest?.winnerNominationIds ?? [];
-    const [winnerClipsUnordered, clipRankingRows, wanderpokalHolders] = await Promise.all([
+    const [winnerClipsUnordered, clipRankingRows] = await Promise.all([
       winnerNominationIds.length > 0
         ? prisma.clipNomination.findMany({
             where:  { id: { in: winnerNominationIds } },
@@ -218,17 +220,11 @@ function getHomeGlobals(month: number, year: number) {
             select:  { id: true, clipTitle: true, customTitle: true, _count: { select: { votes: true } } },
           })
         : Promise.resolve([]),
-      latestWanderpokal
-        ? prisma.wanderpocalHolder.findMany({
-            where: { scopeType: latestWanderpokal.scopeType, scopeValue: latestWanderpokal.scopeValue },
-            select: { user: { select: { username: true, name: true } } },
-          })
-        : Promise.resolve([]),
     ]);
 
     return {
       monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
-      latestWanderpokal, winnerNominationIds, winnerClipsUnordered, clipRankingRows, wanderpokalHolders,
+      homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows,
     };
   });
 }
@@ -327,7 +323,7 @@ export default async function DashboardPage() {
 
   const {
     monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
-    latestWanderpokal, winnerNominationIds, winnerClipsUnordered, clipRankingRows, wanderpokalHolders,
+    homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows,
   } = homeGlobals;
   // Eigener Fortschritt zu den (gecachten) Quests des Monats
   const progressByQuest = new Map(myQuestProgress.map(p => [p.questId, p]));
@@ -421,13 +417,6 @@ export default async function DashboardPage() {
   const rankTop: HomeRankRow[] = topRankUsers.map(u => ({ id: u.id, name: uName(u), image: u.image, rankPoints: u.rankPoints }));
   // Nur die eigenen Squads — wer in keinem ist, findet sie unter Community (kein Baustein auf der Startseite)
   const homeSquads: HomeSquad[] = mySquadRows.map(m => ({ id: m.squad.id, name: m.squad.name, memberCount: m.squad._count.memberships, mine: true }));
-  const holderNames = wanderpokalHolders.map(h => uName(h.user));
-  const wanderpokal = latestWanderpokal && holderNames.length > 0
-    ? {
-        title: getScopeTitle(latestWanderpokal.scopeType, latestWanderpokal.scopeValue),
-        holders: holderNames.length > 1 ? `${holderNames.slice(0, -1).join(", ")} & ${holderNames[holderNames.length - 1]}` : holderNames[0],
-      }
-    : null;
 
   // Reihenfolge der Gewinner-Nominierungen beibehalten (findMany garantiert das nicht)
   const winnerClips = winnerNominationIds
@@ -624,6 +613,8 @@ export default async function DashboardPage() {
   const spinMaxCoins = userId && !spunToday
     ? Math.max(0, ...(await getShopConfig()).wheelPrizes.filter(p => p.type === "points").map(p => Number(p.value) || 0))
     : 0;
+  // Wanderpokal: eigener Pokal steht bald auf dem Spiel, sonst die nächste Chance (lib/home-tasks.ts)
+  const wpPick = userId ? pickWanderpokalTask(userId, homeWanderpokale.shelf, homeWanderpokale.next, now.getTime()) : null;
   const homeTasks = buildHomeTasks({
     loggedIn: !!userId,
     spunToday,
@@ -638,6 +629,10 @@ export default async function DashboardPage() {
     hiddenResultIds: parseHiddenResults((await cookies()).get(RESULTS_HIDE_COOKIE)?.value),
     quests: questRows,
     now: now.getTime(),
+    wanderpokal: wpPick ? {
+      kind: wpPick.kind, trophyTitle: getScopeTitle("trophy", wpPick.trophy), eventTitle: wpPick.eventTitle,
+      href: `/tournament/${wpPick.eventId}`, startsIn: startsInLabel(new Date(wpPick.startAt), now),
+    } : null,
     ...communityTasks,
   });
   const nextQuests = closestQuests(questRows, 2);
@@ -744,7 +739,8 @@ export default async function DashboardPage() {
               me={userId && leaderboardRank ? { rank: leaderboardRank, rankPoints: myRankPoints } : null}
               memberCount={memberCount}
               trend={rankTrend}
-              wanderpokal={wanderpokal}
+              wanderpokale={homeWanderpokale}
+              viewerId={userId ?? null}
             />
             {homeSquads.length > 0 && <SquadsModule squads={homeSquads} />}
           </div>

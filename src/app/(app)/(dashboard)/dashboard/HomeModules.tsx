@@ -8,6 +8,9 @@ import { OmaTitlePrefix } from "@/components/OmaOriginalMark";
 import { ArrowDown, ArrowUp, Check, Crown, Swords, Users } from "@/components/icons";
 import { formatBerlinDate } from "@/lib/time";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import WanderpokalEmblem from "@/components/WanderpokalEmblem";
+import { getScopeTitle } from "@/lib/wanderpocal";
+import type { HomeWanderpokale } from "@/lib/wanderpokal-vitrine";
 
 /*
  * Module der Übersicht nach dem Designentwurf (OMA 2.0, docs/specs/00-design.md):
@@ -149,14 +152,62 @@ function RankAvatar({ u, size, ring }: { u: HomeRankRow; size: number; ring?: st
   );
 }
 
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+}
+
+function agoLabel(iso: string): string {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return d < 1 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`;
+}
+
+/**
+ * Wanderpokale in der Ranglisten-Kachel: jüngste Übergabe (nur die letzten Tage) und Mini-Regal mit
+ * allen 7 Pokalen — vergebene farbig, eigene leuchtend, freie grau. Führt zur Pokalvitrine.
+ */
+function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId: string | null }) {
+  const h = data.handover;
+  const held = data.shelf.filter(s => s.holderIds.length > 0).length;
+  return (
+    <Link href="/leaderboard#pokalvitrine" aria-label="Wanderpokale – zur Pokalvitrine"
+      className="block rounded-control border border-amber-500/20 bg-amber-500/[0.04] px-3 py-2.5 transition-colors hover:border-amber-500/40 hover:bg-amber-500/[0.08]">
+      {h && (
+        <p className="mb-2 text-xs leading-snug text-muted">
+          <span aria-hidden>🏆 </span>
+          <span className="font-semibold text-fg">{joinNames(h.winners)}</span>
+          {h.previous.length > 0
+            ? <> {h.winners.length > 1 ? "haben" : "hat"} <span className="font-semibold text-fg">{joinNames(h.previous)}</span> den Wanderpokal <span className="font-semibold text-amber-200">{getScopeTitle("trophy", h.trophy)}</span> abgenommen</>
+            : <> {h.winners.length > 1 ? "holen" : "holt"} sich den Wanderpokal <span className="font-semibold text-amber-200">{getScopeTitle("trophy", h.trophy)}</span></>}
+          <span className="text-subtle"> · {agoLabel(h.at)}</span>
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-1">
+        {data.shelf.map(s => {
+          const mine = !!viewerId && s.holderIds.includes(viewerId);
+          const title = getScopeTitle("trophy", s.key);
+          return (
+            <WanderpokalEmblem key={s.key} trophy={s.key} size="sm" vacant={s.holderIds.length === 0} glow={mine}
+              title={`${title}${mine ? " – hältst du" : s.holderIds.length === 0 ? " – noch nie vergeben" : ""}`} />
+          );
+        })}
+      </div>
+      <p className="mt-1.5 flex items-center justify-between text-[11px] text-subtle">
+        <span>Wanderpokale · {held} von {data.shelf.length} vergeben</span>
+        <span className="font-semibold text-primary-fg">Zur Vitrine →</span>
+      </p>
+    </Link>
+  );
+}
+
 export function RankingModule({
-  top, me, memberCount, trend, wanderpokal,
+  top, me, memberCount, trend, wanderpokale, viewerId,
 }: {
   top: HomeRankRow[];
   me: { rank: number; rankPoints: number } | null;
   memberCount: number;
   trend: "up" | "down" | "same";
-  wanderpokal: { title: string; holders: string } | null;
+  wanderpokale: HomeWanderpokale;
+  viewerId: string | null;
 }) {
   if (top.length === 0) return null;
   const rest = top.slice(3);
@@ -186,30 +237,21 @@ export function RankingModule({
             ))}
           </ol>
         )}
-        {(me || wanderpokal) && (
-          <div className="space-y-2.5 border-t border-line p-3">
-            {me && (
-              <Link href="/points" className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
-                <span className="font-semibold text-primary-fg">Du</span>
-                <span className="flex items-center gap-1 font-extrabold tabular-nums text-fg">
-                  #{me.rank}
-                  {trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label="steigend" />}
-                  {trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label="fallend" />}
-                </span>
-                <span className="truncate text-xs text-muted">von {memberCount}</span>
-                <span className="ml-auto shrink-0 whitespace-nowrap font-bold tabular-nums text-primary-fg">{me.rankPoints.toLocaleString("de-DE")} Pts</span>
-              </Link>
-            )}
-            {wanderpokal && (
-              <p className="flex items-center gap-2 px-1 text-xs text-muted">
-                <Crown className="size-3.5 shrink-0 text-coin" aria-hidden />
-                <span className="min-w-0 truncate">
-                  Wanderpokal „{wanderpokal.title}“: <span className="font-semibold text-fg">{wanderpokal.holders}</span>
-                </span>
-              </p>
-            )}
-          </div>
-        )}
+        <div className="space-y-2.5 border-t border-line p-3">
+          {me && (
+            <Link href="/points" className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
+              <span className="font-semibold text-primary-fg">Du</span>
+              <span className="flex items-center gap-1 font-extrabold tabular-nums text-fg">
+                #{me.rank}
+                {trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label="steigend" />}
+                {trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label="fallend" />}
+              </span>
+              <span className="truncate text-xs text-muted">von {memberCount}</span>
+              <span className="ml-auto shrink-0 whitespace-nowrap font-bold tabular-nums text-primary-fg">{me.rankPoints.toLocaleString("de-DE")} Pts</span>
+            </Link>
+          )}
+          <WanderpokalShelf data={wanderpokale} viewerId={viewerId} />
+        </div>
       </div>
     </section>
   );
