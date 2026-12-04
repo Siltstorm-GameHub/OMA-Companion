@@ -38,7 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   // "chat" = eigene OBS-Quelle für den gemeinsamen Chat (/overlay/streamer/[userId]/chat).
   const requested = query.get("scene");
   const scene = OVERLAY_SCENES.includes(requested as OverlayScene) || requested === "chat" ? requested! : "auto";
-  const isObs = /\bOBS\//.test(req.headers.get("user-agent") ?? "");
+  // Die Desktop-App (OMA Hub Studio) bindet den Link selbst ein – zählt wie eine OBS-Quelle.
+  const isObs = /\b(OBS|OMAHubStudio)\//.test(req.headers.get("user-agent") ?? "");
   let lastPresence = 0;
 
   return overlayStreamResponse(req, PACING, async () => {
