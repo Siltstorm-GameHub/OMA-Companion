@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudioUser } from "@/lib/studio/auth";
-import { canCalibrate, parseCalibration } from "@/lib/studio/calibration";
+import { CALIBRATION_KINDS, canCalibrate, parseCalibration, readStored, storeKind, type CalibrationKind } from "@/lib/studio/calibration";
 import { gameNameKey } from "@/lib/games/slug";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,8 @@ async function gameIndex() {
   return byKey;
 }
 
-/** GET /api/studio/calibrations — alle Kalibrierungen (für die Erkennung) und ob man selbst kalibrieren darf. */
+/** GET /api/studio/calibrations — alle Kalibrierungen (für die Erkennung) und ob man selbst kalibrieren darf.
+ *  Ein Eintrag je Spiel und Art. Ältere Apps (ohne ?v=2) kennen nur "duel"/"ffa" und bekommen nur diese. */
 export async function GET(req: NextRequest) {
   const user = await getStudioUser(req);
   if (!user) return NextResponse.json({ error: "Nicht verbunden" }, { status: 401, headers: NO_STORE });
@@ -32,16 +33,19 @@ export async function GET(req: NextRequest) {
     where: { id: { in: [...new Set(rows.map((r) => r.updatedById))] } },
     select: { id: true, name: true, username: true },
   });
+  const modern = req.nextUrl.searchParams.get("v") === "2";
   const calibrations = rows.flatMap((r) => {
     try {
       const editor = editors.find((e) => e.id === r.updatedById);
-      return [{
+      const stored = readStored(r.data);
+      return CALIBRATION_KINDS.filter((k) => stored[k] && (modern || k !== "stats")).map((k) => ({
         game: r.gameName,
         keys: index.get(r.gameKey)?.keys ?? [r.gameKey],
-        data: parseCalibration(JSON.parse(r.data)),
+        kind: k,
+        data: stored[k]!,
         updatedAt: r.updatedAt.toISOString(),
         updatedBy: editor?.name || editor?.username || null,
-      }];
+      }));
     } catch { return []; }
   });
   return NextResponse.json({ canCalibrate: allowed, calibrations }, { headers: NO_STORE });
@@ -65,15 +69,21 @@ export async function PUT(req: NextRequest) {
   const known = (await gameIndex()).get(gameNameKey(rawName));
   const gameKey = known?.key ?? gameNameKey(rawName);
   const gameName = known?.name ?? rawName;
+  // Andere Arten desselben Spiels bleiben erhalten (z. B. Duell + Stat-Werte)
+  const row = await prisma.studioResultCalibration.findUnique({ where: { gameKey }, select: { data: true } });
+  let stored = {};
+  try { if (row) stored = readStored(row.data); } catch { /* unlesbar -> neu anlegen */ }
+  const json = storeKind(stored, data);
   await prisma.studioResultCalibration.upsert({
     where: { gameKey },
-    create: { gameKey, gameName, data: JSON.stringify(data), updatedById: user.id },
-    update: { gameName, data: JSON.stringify(data), updatedById: user.id },
+    create: { gameKey, gameName, data: json, updatedById: user.id },
+    update: { gameName, data: json, updatedById: user.id },
   });
   return NextResponse.json({ ok: true, game: gameName }, { headers: NO_STORE });
 }
 
-/** DELETE /api/studio/calibrations?game=… — Kalibrierung eines Spiels entfernen (gleiche Berechtigung). */
+/** DELETE /api/studio/calibrations?game=…[&kind=…] — Kalibrierung eines Spiels entfernen (gleiche Berechtigung).
+ *  Mit kind nur diese Art, ohne alle Arten des Spiels (ältere Apps). */
 export async function DELETE(req: NextRequest) {
   const user = await getStudioUser(req);
   if (!user) return NextResponse.json({ error: "Nicht verbunden" }, { status: 401, headers: NO_STORE });
@@ -82,6 +92,20 @@ export async function DELETE(req: NextRequest) {
   const key = gameNameKey(name);
   if (!key) return NextResponse.json({ error: "Spiel fehlt." }, { status: 400, headers: NO_STORE });
   const known = (await gameIndex()).get(key);
-  await prisma.studioResultCalibration.deleteMany({ where: { gameKey: { in: [...new Set([key, known?.key].filter((k): k is string => !!k))] } } });
+  const keys = [...new Set([key, known?.key].filter((k): k is string => !!k))];
+  const kindParam = req.nextUrl.searchParams.get("kind");
+  const kind = CALIBRATION_KINDS.includes(kindParam as CalibrationKind) ? kindParam as CalibrationKind : null;
+  if (!kind) {
+    await prisma.studioResultCalibration.deleteMany({ where: { gameKey: { in: keys } } });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  }
+  const rows = await prisma.studioResultCalibration.findMany({ where: { gameKey: { in: keys } }, select: { id: true, data: true } });
+  for (const r of rows) {
+    let stored: ReturnType<typeof readStored> = {};
+    try { stored = readStored(r.data); } catch { /* unlesbar -> löschen */ }
+    delete stored[kind];
+    if (Object.keys(stored).length) await prisma.studioResultCalibration.update({ where: { id: r.id }, data: { data: JSON.stringify({ v: 2, byKind: stored }) } });
+    else await prisma.studioResultCalibration.delete({ where: { id: r.id } });
+  }
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }
