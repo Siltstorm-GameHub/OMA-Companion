@@ -11,7 +11,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(req: NextRequest) {
   const user = await getStudioUser(req);
   if (!user) return NextResponse.json({ error: "Nicht verbunden" }, { status: 401, headers: NO_STORE });
-  const overview = await studioOverview(user.id, req.nextUrl.origin);
+  const overview = await studioOverview(user, req.nextUrl.origin);
   return NextResponse.json(
     { user: { name: user.name || user.username, image: user.image }, ...overview },
     { headers: NO_STORE },

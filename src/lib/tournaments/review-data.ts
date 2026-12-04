@@ -7,6 +7,16 @@ import { statRoundLabel } from "@/lib/tournaments/stat-rounds";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
 import type { ReviewMatch } from "@/app/(app)/(dashboard)/events/verwalten/[id]/results/ResultReviewClient";
 
+/** Ergebniserkennung der Desktop-App (MatchResultSubmission.ocrJson) */
+function parseOcr(json: string | null) {
+  if (!json) return null;
+  try {
+    const o = JSON.parse(json) as { source?: string; edited?: boolean; editedFields?: string[]; lobby?: boolean };
+    if (o.source !== "calibrated" && o.source !== "text") return null;
+    return { source: o.source as "calibrated" | "text", edited: !!o.edited, editedFields: Array.isArray(o.editedFields) ? o.editedFields : [], lobby: !!o.lobby };
+  } catch { return null; }
+}
+
 export async function loadReviewData(eventId: string, opts: { onlyPending?: boolean } = {}) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
@@ -52,6 +62,7 @@ export async function loadReviewData(eventId: string, opts: { onlyPending?: bool
       reviewNote: s.reviewNote,
       screenshotUrls: parseScreenshotUrls(s.screenshotUrls),
       original: s.originalJson ? JSON.parse(s.originalJson) : null,
+      ocr: parseOcr(s.ocrJson),
       createdAt: s.createdAt.toISOString(),
     })),
   }));

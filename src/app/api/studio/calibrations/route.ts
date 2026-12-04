@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudioUser } from "@/lib/studio/auth";
-import { CALIBRATION_KINDS, canCalibrate, parseCalibration, readStored, storeKind, type CalibrationKind } from "@/lib/studio/calibration";
+import {
+  CALIBRATION_KINDS, canCalibrate, parseCalibration, putKind, readRow, removeKind, writeRow, type CalibrationKind, type StoredRow,
+} from "@/lib/studio/calibration";
 import { gameNameKey } from "@/lib/games/slug";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +21,11 @@ async function gameIndex() {
   return byKey;
 }
 
-/** GET /api/studio/calibrations — alle Kalibrierungen (für die Erkennung) und ob man selbst kalibrieren darf.
- *  Ein Eintrag je Spiel und Art. Ältere Apps (ohne ?v=2) kennen nur "duel"/"ffa" und bekommen nur diese. */
+/**
+ * GET /api/studio/calibrations — alle Kalibrierungen (für die Erkennung) und ob man selbst kalibrieren darf.
+ * Ein Eintrag je Spiel und Art. Ältere Apps (ohne ?v=2) kennen nur "duel"/"ffa" und bekommen nur diese.
+ * Wer kalibrieren darf, bekommt zusätzlich den Verlauf (letzte Fassungen) zum Wiederherstellen.
+ */
 export async function GET(req: NextRequest) {
   const user = await getStudioUser(req);
   if (!user) return NextResponse.json({ error: "Nicht verbunden" }, { status: 401, headers: NO_STORE });
@@ -29,29 +34,39 @@ export async function GET(req: NextRequest) {
     gameIndex(),
     canCalibrate(user),
   ]);
-  const editors = await prisma.user.findMany({
-    where: { id: { in: [...new Set(rows.map((r) => r.updatedById))] } },
-    select: { id: true, name: true, username: true },
-  });
   const modern = req.nextUrl.searchParams.get("v") === "2";
-  const calibrations = rows.flatMap((r) => {
-    try {
-      const editor = editors.find((e) => e.id === r.updatedById);
-      const stored = readStored(r.data);
-      return CALIBRATION_KINDS.filter((k) => stored[k] && (modern || k !== "stats")).map((k) => ({
-        game: r.gameName,
-        keys: index.get(r.gameKey)?.keys ?? [r.gameKey],
-        kind: k,
-        data: stored[k]!,
-        updatedAt: r.updatedAt.toISOString(),
-        updatedBy: editor?.name || editor?.username || null,
-      }));
-    } catch { return []; }
+  const parsed = rows.flatMap((r) => {
+    try { return [{ r, row: readRow(r.data, { at: r.updatedAt.toISOString(), by: r.updatedById }) }]; } catch { return []; }
   });
+  const editorIds = new Set<string>();
+  for (const { row } of parsed) {
+    for (const m of Object.values(row.meta)) if (m) editorIds.add(m.by);
+    if (allowed) for (const list of Object.values(row.history)) for (const h of list ?? []) editorIds.add(h.by);
+  }
+  const editors = await prisma.user.findMany({ where: { id: { in: [...editorIds] } }, select: { id: true, name: true, username: true } });
+  const nameOf = (id: string | undefined) => {
+    const e = editors.find((x) => x.id === id);
+    return e?.name || e?.username || null;
+  };
+  const calibrations = parsed.flatMap(({ r, row }) =>
+    CALIBRATION_KINDS.filter((k) => row.byKind[k] && (modern || k !== "stats")).map((k) => ({
+      game: r.gameName,
+      keys: index.get(r.gameKey)?.keys ?? [r.gameKey],
+      kind: k,
+      data: row.byKind[k]!,
+      updatedAt: row.meta[k]?.at ?? r.updatedAt.toISOString(),
+      updatedBy: nameOf(row.meta[k]?.by),
+      hits: row.hits[k] ?? { used: 0, edited: 0 },
+      ...(allowed && modern
+        ? { history: (row.history[k] ?? []).map((h) => ({ data: h.data, at: h.at, by: nameOf(h.by) })) }
+        : {}),
+    })),
+  );
   return NextResponse.json({ canCalibrate: allowed, calibrations }, { headers: NO_STORE });
 }
 
-/** PUT /api/studio/calibrations — { game, data } speichern (nur mit Berechtigung, siehe canCalibrate). */
+/** PUT /api/studio/calibrations — { game, data } speichern (nur mit Berechtigung, siehe canCalibrate).
+ *  Die bisherige Fassung derselben Art kommt in den Verlauf. Wiederherstellen = alte Fassung erneut speichern. */
 export async function PUT(req: NextRequest) {
   const user = await getStudioUser(req);
   if (!user) return NextResponse.json({ error: "Nicht verbunden" }, { status: 401, headers: NO_STORE });
@@ -70,10 +85,10 @@ export async function PUT(req: NextRequest) {
   const gameKey = known?.key ?? gameNameKey(rawName);
   const gameName = known?.name ?? rawName;
   // Andere Arten desselben Spiels bleiben erhalten (z. B. Duell + Stat-Werte)
-  const row = await prisma.studioResultCalibration.findUnique({ where: { gameKey }, select: { data: true } });
-  let stored = {};
-  try { if (row) stored = readStored(row.data); } catch { /* unlesbar -> neu anlegen */ }
-  const json = storeKind(stored, data);
+  const existing = await prisma.studioResultCalibration.findUnique({ where: { gameKey }, select: { data: true, updatedAt: true, updatedById: true } });
+  let row: StoredRow = { byKind: {}, meta: {}, history: {}, hits: {} };
+  try { if (existing) row = readRow(existing.data, { at: existing.updatedAt.toISOString(), by: existing.updatedById }); } catch { /* unlesbar -> neu anlegen */ }
+  const json = writeRow(putKind(row, data, user.id));
   await prisma.studioResultCalibration.upsert({
     where: { gameKey },
     create: { gameKey, gameName, data: json, updatedById: user.id },
@@ -99,13 +114,15 @@ export async function DELETE(req: NextRequest) {
     await prisma.studioResultCalibration.deleteMany({ where: { gameKey: { in: keys } } });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
-  const rows = await prisma.studioResultCalibration.findMany({ where: { gameKey: { in: keys } }, select: { id: true, data: true } });
+  const rows = await prisma.studioResultCalibration.findMany({ where: { gameKey: { in: keys } }, select: { id: true, data: true, updatedAt: true, updatedById: true } });
   for (const r of rows) {
-    let stored: ReturnType<typeof readStored> = {};
-    try { stored = readStored(r.data); } catch { /* unlesbar -> löschen */ }
-    delete stored[kind];
-    if (Object.keys(stored).length) await prisma.studioResultCalibration.update({ where: { id: r.id }, data: { data: JSON.stringify({ v: 2, byKind: stored }) } });
-    else await prisma.studioResultCalibration.delete({ where: { id: r.id } });
+    let row: StoredRow | null;
+    try { row = removeKind(readRow(r.data, { at: r.updatedAt.toISOString(), by: r.updatedById }), kind); } catch { row = null; }
+    if (row && Object.keys(row.byKind).length) {
+      await prisma.studioResultCalibration.update({ where: { id: r.id }, data: { data: writeRow(row) } });
+    } else {
+      await prisma.studioResultCalibration.delete({ where: { id: r.id } });
+    }
   }
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

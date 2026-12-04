@@ -96,6 +96,16 @@ export default function DatenschutzPage() {
         Webseite deine Events, Matches, Hintergrundbilder und Community-Infos ab und kann von dir gemeldete
         Ergebnisse samt Screenshot übermitteln (wie unter „Nutzung der App“ beschrieben).
       </p>
+      <p>
+        <strong>Ergebniserkennung:</strong> Auf Wunsch liest die App Spielstand oder Werte (z. B. Kills, Platzierung)
+        aus deinem Screenshot — mit der in Windows eingebauten Texterkennung, <strong>lokal auf deinem PC</strong>, ohne
+        KI und ohne dass das Bild dafür an uns oder Dritte geht. Zur Meldung speichern wir nur, ob die Werte erkannt
+        und danach von dir geändert wurden (als Hinweis für die Ergebnis-Prüfung). Trägst du deinen <strong>Namen im
+        Spiel</strong> ein, speichern wir ihn je Spiel in deinem Konto; Teilnehmer und Verwalter von Events, an denen du
+        teilnimmst, sehen ihn in der App, damit beim Einlesen eines Scoreboards deine Zeile dir zugeordnet wird. Zeilen
+        anderer Spieler, die nicht Teilnehmer des Matches sind, verwirft die App. Du kannst den Namen jederzeit in der App
+        ändern oder löschen. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Durchführung der Turniere).
+      </p>
 
       <h3 id="youtube">YouTube-Upload in OMA Hub Studio</h3>
       <p>

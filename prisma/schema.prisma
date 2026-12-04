@@ -2277,6 +2277,9 @@ model MatchResultSubmission {
   // true = die Werte dieser Meldung sind aktuell als vorläufiges Ergebnis im Match eingetragen
   applied        Boolean   @default(false)
   originalJson   String? // JSON: ursprünglich gemeldete Werte, falls ein Admin sie korrigiert hat
+  // Ergebniserkennung der Desktop-App (OMA Hub Studio), JSON: { source: "calibrated"|"text", edited: bool,
+  // editedFields?: string[], lobby?: bool } — Hinweis für die Prüfung, ob die Werte aus dem Screenshot gelesen wurden
+  ocrJson        String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -2903,6 +2906,20 @@ model StudioClip {
 
 /// Ergebniserkennung der Desktop-App je Spiel (lib/studio/calibration.ts): Wo auf dem Ergebnis-Bildschirm stehen
 /// Spielstand, Platzierung, Punkte? Gilt für alle Mitglieder; ändern dürfen Moderatoren/Admins und wer Events/Reihen verwaltet.
+// Name eines Users im Spiel (z. B. "SebasHH" in Valorant) — damit die Desktop-App beim Einlesen eines Scoreboards
+// die Zeilen den Teilnehmern zuordnen kann. Zeilen anderer Spieler (nicht in der Community) werden ignoriert.
+model GameIdentity {
+  id        String   @id @default(cuid())
+  userId    String
+  gameKey   String // resolveGameKey(Spielname) aus lib/studio/calibration.ts
+  gameName  String
+  name      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, gameKey])
+  @@index([gameKey])
+}
+
 model StudioResultCalibration {
   id          String   @id @default(cuid())
   gameKey     String   @unique // gameNameKey(gameName) aus lib/games/slug.ts

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCalibration, readStored, storeKind } from "./calibration";
+import { countUse, parseCalibration, putKind, readRow, removeKind, writeRow } from "./calibration";
 
 const R = { x: 0.4, y: 0.3, w: 0.05, h: 0.08 };
 
@@ -35,16 +35,29 @@ describe("Studio: Ergebnis-Kalibrierung", () => {
     assert.equal(b.board?.w, 0.8);
   });
 
-  test("Mehrere Arten je Spiel speichern, ältere Zeilen lesen", () => {
-    const duel = parseCalibration({ kind: "duel", aspect: 1.78, regions: { scoreLeft: R, scoreRight: R } });
+  test("Mehrere Arten je Spiel, Verlauf und Trefferquote", () => {
+    const at = { at: "2026-12-01T00:00:00.000Z", by: "u1" };
+    const duel = parseCalibration({ kind: "duel", aspect: 1.78, regions: { scoreLeft: R, scoreRight: R }, anchor: "center" });
+    assert.equal(duel.anchor, "center");
+    const old = readRow(JSON.stringify(duel), at); // ältere Zeile: einzelne Kalibrierung
+    assert.ok(old.byKind.duel);
+    assert.deepEqual(old.meta.duel, at);
     const ffa = parseCalibration({ kind: "ffa", aspect: 1.78, regions: { placement: R } });
-    const old = readStored(JSON.stringify(duel));
-    assert.ok(old.duel);
-    const withFfa = readStored(storeKind(old, ffa));
-    assert.ok(withFfa.duel && withFfa.ffa);
+    let row = readRow(writeRow(putKind(old, ffa, "u2")), at);
+    assert.ok(row.byKind.duel && row.byKind.ffa);
+    row = countUse(countUse(row, "duel", false), "duel", true);
+    assert.deepEqual(row.hits.duel, { used: 2, edited: 1 });
+    // neue Duell-Fassung: alte kommt in den Verlauf, Zählung beginnt neu
+    const duel2 = parseCalibration({ kind: "duel", aspect: 1.78, regions: { scoreLeft: R, scoreRight: { ...R, x: 0.6 } } });
+    row = readRow(writeRow(putKind(row, duel2, "u3")), at);
+    assert.equal(row.history.duel?.length, 1);
+    assert.equal(row.history.duel?.[0].by, "u1");
+    assert.equal(row.hits.duel, undefined);
+    // Stat-Werte lösen Platzierung/Punkte ab
     const stats = parseCalibration({ kind: "stats", aspect: 1.78, fields: [{ name: "Kills", region: R }] });
-    const next = readStored(storeKind(withFfa, stats));
-    assert.ok(next.duel && next.stats);
-    assert.equal(next.ffa, undefined); // Stat-Werte lösen Platzierung/Punkte ab
+    row = readRow(writeRow(putKind(row, stats, "u2")), at);
+    assert.ok(row.byKind.stats && !row.byKind.ffa);
+    assert.equal(row.history.stats?.[0].data.kind, "ffa");
+    assert.ok(!removeKind(row, "stats").byKind.stats);
   });
 });

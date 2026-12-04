@@ -1,17 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
+import { eventScopeWhere, getCaptainedSquadIds, hasMinRole } from "@/lib/roles";
+import { resolveGameKey } from "@/lib/studio/calibration";
+import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
 
 /**
  * Was die Desktop-App für ein verbundenes Mitglied anzeigt (GET /api/studio/me):
  *  - events:  angemeldete Events, die noch kommen oder gerade laufen
  *  - matches: offene Matches in laufenden Turnieren, für die man ein Ergebnis melden kann
+ *             (eigene + die aus Events, die man verwaltet)
  */
 
 const DONE_STATUS = ["finished", "archived"];
 const MAX_EVENTS = 8;
 const MAX_MATCHES = 10;
 
-export async function studioOverview(userId: string, origin: string) {
+export async function studioOverview(user: { id: string; role: string }, origin: string) {
+  const userId = user.id;
   const now = new Date();
   const recent = new Date(now.getTime() - 12 * 60 * 60 * 1000);
 
@@ -51,29 +56,34 @@ export async function studioOverview(userId: string, origin: string) {
     url: `${origin}/tournament/${e.id}`,
   }));
 
-  // Offene Matches in laufenden Turnieren (1-gegen-1 über player1/2, FFA/Coop über Einträge)
-  const matches = await prisma.match.findMany({
-    where: {
-      playedAt: null,
-      event: { tournamentStatus: "active", hidden: false, status: { notIn: DONE_STATUS } },
-      OR: [{ player1Id: userId }, { player2Id: userId }, { entries: { some: { userId } } }],
+  // Offene Matches in laufenden Turnieren (1-gegen-1 über player1/2, FFA/Coop über Einträge):
+  //  - eigene Matches
+  //  - Matches aus Events, die man verwaltet (Ersteller, Captain, Mods) — zum Eintragen für die ganze Lobby
+  const openEvent = { tournamentStatus: "active", hidden: false, status: { notIn: DONE_STATUS } };
+  const isMod = hasMinRole(user.role, "moderator");
+  const scope = isMod ? null : { userId, captainedSquadIds: await getCaptainedSquadIds(userId) };
+  const select = {
+    id: true, eventId: true, round: true, title: true, scheduledAt: true, player1Id: true, player2Id: true,
+    isThirdPlace: true, leg: true,
+    entries: { select: { userId: true } },
+    event: { select: { title: true, game: true, statFields: true, format: true, series: { select: { seriesStatConfig: true } } } },
+    submissions: {
+      where: { userId },
+      select: { forUserId: true, status: true, score1: true, score2: true, placement: true, score: true, statsJson: true, updatedAt: true },
     },
-    orderBy: [{ scheduledAt: "asc" }, { round: "asc" }, { position: "asc" }],
-    take: MAX_MATCHES,
-    select: {
-      id: true, eventId: true, round: true, title: true, scheduledAt: true, player1Id: true, player2Id: true,
-      isThirdPlace: true, leg: true,
-      entries: { select: { userId: true } },
-      event: { select: { title: true, game: true, statFields: true, format: true } },
-      submissions: {
-        where: { userId, forUserId: "" },
-        select: { status: true, score1: true, score2: true, placement: true, score: true, statsJson: true, updatedAt: true },
-        take: 1,
-      },
-    },
+  } as const;
+  const order = [{ scheduledAt: "asc" as const }, { round: "asc" as const }, { position: "asc" as const }];
+  const own = await prisma.match.findMany({
+    where: { playedAt: null, event: openEvent, OR: [{ player1Id: userId }, { player2Id: userId }, { entries: { some: { userId } } }] },
+    orderBy: order, take: MAX_MATCHES, select,
   });
+  const managed = await prisma.match.findMany({
+    where: { playedAt: null, event: { ...openEvent, ...eventScopeWhere(scope) }, id: { notIn: own.map((m) => m.id) } },
+    orderBy: order, take: MAX_MATCHES, select,
+  });
+  const matches = [...own, ...managed];
 
-  const ids = [...new Set(matches.flatMap((m) => [m.player1Id, m.player2Id]).filter((x): x is string => !!x))];
+  const ids = [...new Set(matches.flatMap((m) => [m.player1Id, m.player2Id, ...m.entries.map((e) => e.userId)]).filter((x): x is string => !!x))];
   const users = ids.length
     ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true } })
     : [];
@@ -82,16 +92,34 @@ export async function studioOverview(userId: string, origin: string) {
     const u = users.find((x) => x.id === id);
     return u?.name || u?.username || "Spieler";
   };
+  // Namen im Spiel der Teilnehmer (für das Einlesen eines Scoreboards)
+  const gameKeys = new Map<string, string>();
+  for (const g of new Set(matches.map((m) => m.event.game).filter((x): x is string => !!x))) {
+    const r = await resolveGameKey(g);
+    if (r) gameKeys.set(g, r.key);
+  }
+  const identities = ids.length && gameKeys.size
+    ? await prisma.gameIdentity.findMany({ where: { userId: { in: ids }, gameKey: { in: [...new Set(gameKeys.values())] } }, select: { userId: true, gameKey: true, name: true } })
+    : [];
+  const ingameOf = (uid: string, game: string | null) => {
+    const k = game ? gameKeys.get(game) : null;
+    return (k && identities.find((i) => i.userId === uid && i.gameKey === k)?.name) || null;
+  };
+  const parseStats = (json: string | null) => {
+    try { const s = json ? JSON.parse(json) : null; return s && typeof s === "object" ? s as Record<string, number> : null; } catch { return null; }
+  };
 
   return {
     events,
     matches: matches.map((m) => {
       const duel = isDuelMatch(m);
-      const mine = m.submissions[0];
+      const mine = m.player1Id === userId || m.player2Id === userId || m.entries.some((e) => e.userId === userId);
+      const own = m.submissions.find((x) => x.forUserId === "");
       let statFields: string[] = [];
-      try { const s = JSON.parse(m.event.statFields || "[]"); if (Array.isArray(s)) statFields = s.filter((x) => typeof x === "string").slice(0, 12); } catch { /* egal */ }
-      let stats: Record<string, number> | null = null;
-      try { const s = mine?.statsJson ? JSON.parse(mine.statsJson) : null; if (s && typeof s === "object") stats = s; } catch { /* egal */ }
+      try { const s = JSON.parse(m.event.statFields || "[]"); if (Array.isArray(s)) statFields = s.filter((x) => typeof x === "string"); } catch { /* egal */ }
+      // Termine einer Reihe haben oft keine eigenen Felder -> die der Reihe (wie in der Ergebnis-Prüfung)
+      if (!statFields.length) statFields = seriesEventStatFieldsFromConfig(m.event.series?.seriesStatConfig);
+      statFields = statFields.slice(0, 12);
       return {
         id: m.id,
         eventId: m.eventId,
@@ -102,11 +130,24 @@ export async function studioOverview(userId: string, origin: string) {
         kind: duel ? "duel" : "ffa",
         // Turnierformat (ffa, avg_stats, coop_stats, …). Außer im 1 gegen 1 zählen nur die Stat-Werte (statFields).
         format: m.event.format ?? null,
+        mine, // selbst Teilnehmer dieses Matches
+        manage: !mine, // nur über die Event-Verwaltung sichtbar
         // 1-gegen-1: score1 gehört immer zu player1 — die App zeigt die Namen in dieser Reihenfolge
         player1: duel ? { name: nameOf(m.player1Id), me: m.player1Id === userId } : null,
         player2: duel ? { name: nameOf(m.player2Id), me: m.player2Id === userId } : null,
+        // FFA/Stat-Formate: alle Teilnehmer des Matches (für "ganze Lobby melden")
+        players: duel ? [] : m.entries.filter((e): e is { userId: string } => !!e.userId).map((e) => {
+          const sub = m.submissions.find((x) => (x.forUserId || userId) === e.userId);
+          return {
+            userId: e.userId,
+            name: nameOf(e.userId),
+            ingameName: ingameOf(e.userId, m.event.game),
+            me: e.userId === userId,
+            reported: sub ? { status: sub.status, stats: parseStats(sub.statsJson) } : null,
+          };
+        }),
         statFields,
-        mySubmission: mine ? { ...mine, statsJson: undefined, stats, updatedAt: mine.updatedAt.toISOString() } : null,
+        mySubmission: own ? { status: own.status, score1: own.score1, score2: own.score2, placement: own.placement, score: own.score, stats: parseStats(own.statsJson), updatedAt: own.updatedAt.toISOString() } : null,
         url: `${origin}/tournament/${m.eventId}`,
       };
     }),

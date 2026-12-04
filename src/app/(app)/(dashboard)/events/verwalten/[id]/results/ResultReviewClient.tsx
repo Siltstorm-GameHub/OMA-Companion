@@ -19,8 +19,25 @@ type Sub = {
   reviewNote: string | null;
   screenshotUrls: string[];
   original: { score1: number | null; score2: number | null; placement: number | null; score: number | null; statsJson: Record<string, number> | null } | null;
+  /** Aus der Desktop-App: Werte per Texterkennung aus dem Screenshot gelesen (calibrated = über die Kalibrierung des Spiels) */
+  ocr: { source: "calibrated" | "text"; edited: boolean; editedFields: string[]; lobby: boolean } | null;
   createdAt: string;
 };
+
+/** Hinweis für die Prüfung: Stammen die Werte aus der Erkennung, und hat der Melder sie danach geändert? */
+function OcrHint({ ocr }: { ocr: Sub["ocr"] }) {
+  if (!ocr) return null;
+  const how = ocr.source === "calibrated" ? "über die Kalibrierung des Spiels" : "ohne Kalibrierung (unsicherer)";
+  const lobby = ocr.lobby ? " · für die ganze Lobby eingelesen" : "";
+  if (!ocr.edited) {
+    return <p className="text-xs text-primary-fg">Aus dem Screenshot gelesen ({how}) und unverändert gemeldet{lobby}.</p>;
+  }
+  return (
+    <p className="text-xs text-warning">
+      Aus dem Screenshot gelesen ({how}), danach vom Melder geändert{ocr.editedFields.length ? `: ${ocr.editedFields.join(", ")}` : ""}{lobby} — bitte mit dem Screenshot vergleichen.
+    </p>
+  );
+}
 export type ReviewMatch = {
   id: string;
   label: string;
@@ -107,6 +124,7 @@ function SubmissionCard({ eventId, match, sub, statFields }: { eventId: string; 
       {sub.screenshotUrls.length === 0 && <p className="text-xs text-subtle">Screenshots wurden automatisch gelöscht.</p>}
 
       {sub.note && <p className="text-xs text-muted">„{sub.note}“</p>}
+      <OcrHint ocr={sub.ocr} />
 
       {match.isDuel ? (
         <div className="grid grid-cols-2 gap-2">

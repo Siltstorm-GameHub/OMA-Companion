@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { hasMinRole } from "@/lib/roles";
+import { gameNameKey } from "@/lib/games/slug";
 
 /**
  * Ergebniserkennung in der Desktop-App "OMA Hub Studio": Je Spiel wird einmal festgelegt, wo auf dem
@@ -16,7 +17,13 @@ import { hasMinRole } from "@/lib/roles";
  *           (Scoreboard mit allen Spielern: Tabelle + Spalten; die App sucht die Zeile über den Namen im Spiel).
  *
  * Je Spiel kann es eine Kalibrierung pro Art geben. Gespeichert wird alles in einer Zeile je Spiel:
- * { v: 2, byKind: { duel?, ffa?, stats? } } (ältere Zeilen enthalten direkt eine einzelne Kalibrierung).
+ * { v: 2, byKind: { duel?, ffa?, stats? }, meta, history, hits } (ältere Zeilen enthalten direkt eine einzelne Kalibrierung).
+ *  - meta:    wer eine Art zuletzt gespeichert hat und wann
+ *  - history: die letzten Fassungen je Art (zum Wiederherstellen)
+ *  - hits:    wie oft die Art beim Melden benutzt wurde und wie oft der Spieler die erkannten Werte noch geändert hat
+ *
+ * anchor "center": Die Anzeige des Spiels bleibt bei anderen Seitenverhältnissen mittig (die App rechnet die Rahmen
+ * dann für 21:9, 16:10, 4:3 … um). Ohne anchor gilt die Kalibrierung nur für das gleiche Seitenverhältnis.
  */
 
 export type Region = { x: number; y: number; w: number; h: number };
@@ -29,6 +36,7 @@ export type CalibrationData = {
   aspect: number; // Breite / Höhe des Bildschirms, auf dem kalibriert wurde
   regions: Partial<Record<"scoreLeft" | "scoreRight" | "outcome" | "placement" | "score", Region>>;
   mineSide?: "left" | "right" | "outcome"; // Duell: Wo steht der eigene Stand? "outcome" = über Sieg/Niederlage bestimmen
+  anchor?: "center"; // Anzeige bleibt bei anderen Seitenverhältnissen mittig
   // nur stats:
   layout?: "fixed" | "board";
   fields?: StatField[]; // fixed: Bereich des Werts · board: Spalte (über die ganze Tabellenhöhe)
@@ -68,8 +76,9 @@ export function parseCalibration(input: unknown): CalibrationData {
     if (!r) throw new Error(`Bereich „${k}“ ist ungültig.`);
     regions[k] = r;
   }
-  if (kind === "stats") return parseStats(o, aspect);
-  const data: CalibrationData = { v: 1, kind, aspect, regions };
+  const anchor = o.anchor === "center" ? { anchor: "center" as const } : {};
+  if (kind === "stats") return { ...parseStats(o, aspect), ...anchor };
+  const data: CalibrationData = { v: 1, kind, aspect, regions, ...anchor };
   if (kind === "duel") {
     if (!regions.scoreLeft || !regions.scoreRight) throw new Error("Für ein Duell braucht es beide Zahlen (links und rechts).");
     const side = o.mineSide === "left" || o.mineSide === "right" || o.mineSide === "outcome" ? o.mineSide : "left";
@@ -110,26 +119,100 @@ function parseStats(o: Record<string, unknown>, aspect: number): CalibrationData
   return data;
 }
 
-/** Gespeicherte Zeile lesen: neues Format { v: 2, byKind } oder eine einzelne ältere Kalibrierung. */
-export function readStored(json: string): StoredCalibrations {
+export type KindMeta = { at: string; by: string };
+export type HistoryEntry = { data: CalibrationData; at: string; by: string };
+export type StoredRow = {
+  byKind: StoredCalibrations;
+  meta: Partial<Record<CalibrationKind, KindMeta>>;
+  history: Partial<Record<CalibrationKind, HistoryEntry[]>>;
+  hits: Partial<Record<CalibrationKind, { used: number; edited: number }>>;
+};
+const MAX_HISTORY = 5;
+
+/** Gespeicherte Zeile lesen: neues Format { v: 2, byKind, … } oder eine einzelne ältere Kalibrierung. */
+export function readRow(json: string, fallback: KindMeta): StoredRow {
   const raw = JSON.parse(json) as Record<string, unknown>;
-  const out: StoredCalibrations = {};
-  if (raw && raw.v === 2 && raw.byKind && typeof raw.byKind === "object") {
-    for (const [k, d] of Object.entries(raw.byKind as Record<string, unknown>)) {
-      try { const c = parseCalibration(d); if (c.kind === k) out[c.kind] = c; } catch { /* kaputte Art überspringen */ }
-    }
-    return out;
+  const row: StoredRow = { byKind: {}, meta: {}, history: {}, hits: {} };
+  if (!(raw && raw.v === 2 && raw.byKind && typeof raw.byKind === "object")) {
+    const c = parseCalibration(raw);
+    row.byKind[c.kind] = c;
+    row.meta[c.kind] = fallback;
+    return row;
   }
-  const c = parseCalibration(raw);
-  out[c.kind] = c;
-  return out;
+  const obj = (v: unknown) => (v && typeof v === "object" ? v as Record<string, unknown> : {});
+  for (const [k, d] of Object.entries(obj(raw.byKind))) {
+    if (!CALIBRATION_KINDS.includes(k as CalibrationKind)) continue;
+    const kind = k as CalibrationKind;
+    try { const c = parseCalibration(d); if (c.kind === kind) row.byKind[kind] = c; } catch { continue; }
+    const m = obj(obj(raw.meta)[kind]);
+    row.meta[kind] = typeof m.at === "string" && typeof m.by === "string" ? { at: m.at, by: m.by } : fallback;
+    const h = obj(obj(raw.hits)[kind]);
+    if (typeof h.used === "number") row.hits[kind] = { used: Math.max(0, h.used | 0), edited: Math.max(0, Number(h.edited) | 0) };
+  }
+  for (const [k, list] of Object.entries(obj(raw.history))) {
+    if (!CALIBRATION_KINDS.includes(k as CalibrationKind) || !Array.isArray(list)) continue;
+    const entries: HistoryEntry[] = [];
+    for (const e of list.slice(0, MAX_HISTORY)) {
+      const o = obj(e);
+      try { entries.push({ data: parseCalibration(o.data), at: String(o.at ?? ""), by: String(o.by ?? "") }); } catch { /* überspringen */ }
+    }
+    if (entries.length) row.history[k as CalibrationKind] = entries;
+  }
+  return row;
 }
 
-/** Eine Art ersetzen. Stat-Werte lösen die alte Platzierung/Punkte-Kalibrierung ab (die App rechnet sie um). */
-export function storeKind(stored: StoredCalibrations, data: CalibrationData): string {
-  const next: StoredCalibrations = { ...stored, [data.kind]: data };
-  if (data.kind === "stats") delete next.ffa;
-  return JSON.stringify({ v: 2, byKind: next });
+export const writeRow = (row: StoredRow) => JSON.stringify({ v: 2, ...row });
+
+/** Eine Art ersetzen: die bisherige Fassung kommt in den Verlauf, die Trefferquote beginnt neu.
+ *  Stat-Werte lösen die alte Platzierung/Punkte-Kalibrierung ab (die App rechnet sie um). */
+export function putKind(row: StoredRow, data: CalibrationData, by: string, now = new Date()): StoredRow {
+  const next: StoredRow = { byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
+  const prev = row.byKind[data.kind] ?? (data.kind === "stats" ? row.byKind.ffa : undefined);
+  const prevMeta = row.meta[data.kind] ?? (data.kind === "stats" ? row.meta.ffa : undefined);
+  if (prev && prevMeta) next.history[data.kind] = [{ data: prev, at: prevMeta.at, by: prevMeta.by }, ...(row.history[data.kind] ?? [])].slice(0, MAX_HISTORY);
+  next.byKind[data.kind] = data;
+  next.meta[data.kind] = { at: now.toISOString(), by };
+  delete next.hits[data.kind];
+  if (data.kind === "stats") { delete next.byKind.ffa; delete next.meta.ffa; delete next.hits.ffa; delete next.history.ffa; }
+  return next;
+}
+
+/** Eine Art entfernen (Verlauf bleibt erhalten, falls sie später wiederhergestellt wird). */
+export function removeKind(row: StoredRow, kind: CalibrationKind): StoredRow {
+  const next: StoredRow = { byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
+  delete next.byKind[kind];
+  delete next.meta[kind];
+  delete next.hits[kind];
+  return next;
+}
+
+export function countUse(row: StoredRow, kind: CalibrationKind, edited: boolean): StoredRow {
+  if (!row.byKind[kind]) return row;
+  const h = row.hits[kind] ?? { used: 0, edited: 0 };
+  return { ...row, hits: { ...row.hits, [kind]: { used: h.used + 1, edited: h.edited + (edited ? 1 : 0) } } };
+}
+
+/** Spielname -> Schlüssel des bekannten Spiels ("RL" -> Schlüssel von "Rocket League"), sonst gameNameKey. */
+export async function resolveGameKey(name: string | null | undefined): Promise<{ key: string; name: string } | null> {
+  const k = gameNameKey(name ?? "");
+  if (!k) return null;
+  const games = await prisma.game.findMany({ select: { name: true, nameKey: true, aliases: true } });
+  const hit = games.find((g) => g.nameKey === k) ?? games.find((g) => g.aliases.some((a) => gameNameKey(a) === k));
+  return hit ? { key: hit.nameKey, name: hit.name } : { key: k, name: String(name).trim() };
+}
+
+/** Beim Melden aus der App: Kalibrierung wurde benutzt (edited = Spieler hat erkannte Werte noch geändert). */
+export async function recordCalibrationUse(gameName: string | null | undefined, kind: CalibrationKind, edited: boolean) {
+  const g = await resolveGameKey(gameName);
+  if (!g) return;
+  const row = await prisma.studioResultCalibration.findUnique({ where: { gameKey: g.key }, select: { id: true, data: true, updatedAt: true, updatedById: true } });
+  if (!row) return;
+  try {
+    const stored = readRow(row.data, { at: row.updatedAt.toISOString(), by: row.updatedById });
+    const want: CalibrationKind = kind === "stats" && !stored.byKind.stats && stored.byKind.ffa ? "ffa" : kind;
+    if (!stored.byKind[want]) return;
+    await prisma.studioResultCalibration.update({ where: { id: row.id }, data: { data: writeRow(countUse(stored, want, edited)) } });
+  } catch { /* Zählen ist nicht wichtig genug, um eine Meldung scheitern zu lassen */ }
 }
 
 /**

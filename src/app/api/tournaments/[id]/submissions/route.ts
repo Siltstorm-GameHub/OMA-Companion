@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, requireEventManager } from "@/lib/roles";
+import { canManageEvent, getSessionUser, requireEventManager } from "@/lib/roles";
 import { ApplyMatchResultError } from "@/lib/tournaments/applyMatchResult";
 import {
   MAX_NOTE_LENGTH,
@@ -20,6 +20,19 @@ import {
 import { notifyManagersOfSubmission } from "@/lib/tournaments/submissionNotifications";
 import { isChallengeSeriesEvent } from "@/lib/series-schedule-server";
 import { getStudioUser } from "@/lib/studio/auth";
+import { recordCalibrationUse } from "@/lib/studio/calibration";
+
+/** Angaben der Desktop-App zur Ergebniserkennung (siehe MatchResultSubmission.ocrJson) säubern. */
+function cleanOcr(v: unknown): string | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const source = o.source === "calibrated" || o.source === "text" ? o.source : null;
+  if (!source) return null;
+  const editedFields = Array.isArray(o.editedFields)
+    ? o.editedFields.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 40)).slice(0, 12)
+    : [];
+  return JSON.stringify({ source, edited: o.edited === true || editedFields.length > 0, editedFields, lobby: o.lobby === true });
+}
 
 function fail(err: unknown) {
   if (err instanceof ApplyMatchResultError) {
@@ -55,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const match = await prisma.match.findFirst({
     where: { id: body.matchId, eventId },
-    include: { entries: { select: { userId: true } }, event: { select: { tournamentStatus: true, status: true, completionData: true } } },
+    include: { entries: { select: { userId: true } }, event: { select: { tournamentStatus: true, status: true, completionData: true, game: true } } },
   });
   if (!match) return NextResponse.json({ error: "Match nicht gefunden" }, { status: 404 });
 
@@ -68,7 +81,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       prisma.eventRegistration.findUnique({ where: { userId_eventId: { userId: user.id, eventId } }, select: { role: true } }),
       prisma.tournamentParticipant.findUnique({ where: { eventId_userId: { eventId, userId: user.id } }, select: { id: true } }),
     ]);
-    if (!participant && (!reg || reg.role === "spectator")) {
+    // Verwalter des Events (Ersteller, Captain, Mods) dürfen ebenfalls melden, auch ohne mitzuspielen
+    if (!participant && (!reg || reg.role === "spectator") && !(await canManageEvent(user, eventId))) {
       return NextResponse.json({ error: "Nur Teilnehmer des Events können Ergebnisse melden" }, { status: 403 });
     }
   }
@@ -131,6 +145,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       reviewedAt: null,
       reviewNote: null,
       originalJson: null,
+      ocrJson: cleanOcr(body.ocr),
     };
     const hasValue = data.score1 != null || data.score2 != null || data.placement != null || data.score != null || data.statsJson;
     if (!hasValue) return NextResponse.json({ error: "Bitte ein Ergebnis angeben" }, { status: 400 });
@@ -141,6 +156,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     };
     // Vorab prüfen (z.B. Unentschieden im K.-o.-Baum), damit keine unbrauchbare Meldung gespeichert wird.
     await checkSubmissionValues(eventId, subjectId, match.id, values);
+
+    // Trefferquote der Kalibrierung zählen (nur Meldungen aus der App mit kalibrierter Erkennung)
+    const ocr = data.ocrJson ? JSON.parse(data.ocrJson) as { source: string; edited: boolean; kind?: string } : null;
+    if (ocr?.source === "calibrated") await recordCalibrationUse(match.event.game, isDuel ? "duel" : "stats", ocr.edited);
 
     const submission = await prisma.matchResultSubmission.upsert({
       where: { matchId_userId_forUserId: { matchId: match.id, userId: user.id, forUserId } },
