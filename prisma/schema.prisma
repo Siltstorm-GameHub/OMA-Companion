@@ -2901,6 +2901,18 @@ model StudioClip {
   @@index([userId, createdAt])
 }
 
+/// Ergebniserkennung der Desktop-App je Spiel (lib/studio/calibration.ts): Wo auf dem Ergebnis-Bildschirm stehen
+/// Spielstand, Platzierung, Punkte? Gilt für alle Mitglieder; ändern dürfen Moderatoren/Admins und wer Events/Reihen verwaltet.
+model StudioResultCalibration {
+  id          String   @id @default(cuid())
+  gameKey     String   @unique // gameNameKey(gameName) aus lib/games/slug.ts
+  gameName    String
+  data        String // JSON, siehe parseCalibration()
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 /// Teilbare Bildkarten (lib/share-card): wie oft geteilt wird und wie viele über geteilte Links kommen.
 model ShareCardEvent {
   id        String   @id @default(cuid())
