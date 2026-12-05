@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { refreshDiscoverFeeds } from "@/lib/games/discover";
+import { getDiscoverItems, refreshDiscoverFeeds } from "@/lib/games/discover";
+import { DISCOVER_SOURCES } from "@/lib/games/deck-plan";
 import { ensureWeeklyDrop } from "@/lib/games/drop";
 import { notifySwipeUsers } from "@/lib/games/swipe-notify";
 
@@ -25,5 +26,11 @@ export async function GET(req: NextRequest) {
     console.error("[games] GameSwipe-Benachrichtigungen", err);
     return { error: String(err) };
   });
-  return NextResponse.json({ feeds, drop: { week: drop.week, items: drop.items.length, created }, notified });
+  // Was davon im Stapel landen kann (nach Sperren: Solospiele im Pool, IGDB-Abgleich)
+  const available = await getDiscoverItems()
+    .then(items => Object.fromEntries(DISCOVER_SOURCES.map(s => [s, items.filter(i => i.source === s).length])))
+    .catch(err => ({ error: String(err) }));
+  const result = { feeds, drop: { week: drop.week, items: drop.items.length, created }, notified, available };
+  console.log("[games] Cron game-discover", JSON.stringify(result));
+  return NextResponse.json(result);
 }

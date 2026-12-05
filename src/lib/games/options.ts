@@ -119,14 +119,16 @@ export const IGDB_WAIT_DAYS = 3;
 const IGDB_GATE_SINCE = Date.parse("2026-12-03T00:00:00Z");
 
 /**
- * Darf die Karte schon in den Stapel? Ja, wenn sie keinen Abgleich braucht, schon abgeglichen ist, IGDB nicht
- * eingerichtet ist oder sie länger als IGDB_WAIT_DAYS wartet.
+ * Darf die Karte schon in den Stapel? Zurückgehalten werden nur Karten mit unklarem Mehrspieler (Steam sagt
+ * "Mehrspieler" ohne Koop/PvP — der Modus-Chip könnte falsch sein), bis IGDB geprüft hat. Fehlt nur die
+ * Höchstzahl (bei Steam immer), kommt die Karte sofort; die Spielerzahl lädt sie live nach (card-extras.ts).
+ * Ohne IGDB oder nach IGDB_WAIT_DAYS Wartezeit kommt sie auch ungeprüft.
  */
 export function igdbReady(
   f: { modes: readonly string[]; minPlayers: number | null; maxPlayers: number | null },
   checked: boolean, since: Date | string | null, igdbOn: boolean, now = new Date(),
 ): boolean {
-  if (checked || !igdbOn || !needsIgdbModes(f)) return true;
+  if (checked || !igdbOn || !unspecifiedMultiplayer(f)) return true;
   const t = Math.max(since ? new Date(since).getTime() || 0 : 0, IGDB_GATE_SINCE);
   return now.getTime() - t > IGDB_WAIT_DAYS * 86_400_000;
 }

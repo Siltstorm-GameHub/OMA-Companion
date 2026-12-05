@@ -36,7 +36,7 @@ const PAGE_SIZE = 50;
 /** Seiten je Tag und Lauf */
 const PAGES_PER_RUN = 2;
 /** So tief in die Topseller-Liste eines Tags, danach von vorn (neue Topseller kommen so auch dazu) */
-const MAX_DEPTH = 1000;
+const MAX_DEPTH = 2000;
 /** Detailabfragen je Lauf — Steam drosselt bei zu vielen (grob 200 je 5 Minuten) */
 export const DETAILS_PER_RUN = 90;
 const CONCURRENCY = 6;
@@ -205,24 +205,43 @@ export async function refreshDiscoverPool() {
     .findMany({ where: { status: "ready" }, orderBy: { rank: "asc" }, take: 200, select: { steamAppId: true } })
     .then(rows => fillSteamReviews(rows.map(r => r.steamAppId), 15))
     .catch(err => ({ error: String(err) }));
-  const [readyTotal, pendingTotal] = await Promise.all([
-    prisma.discoverPoolGame.count({ where: { status: "ready" } }),
+  const [stats, pendingTotal] = await Promise.all([
+    poolStats(),
     prisma.discoverPoolGame.count({ where: { status: "pending" } }),
   ]);
-  return { crawl, details, removed, modes, reviews, readyTotal, pendingTotal };
+  return { crawl, details, removed, modes, reviews, ...stats, pendingTotal };
+}
+
+type PoolRow = Awaited<ReturnType<typeof readyRows>>[number];
+const readyRows = () => prisma.discoverPoolGame.findMany({ where: { status: "ready" }, orderBy: { rank: "asc" } });
+
+/** Sichtbar im Stapel, wartet auf IGDB oder reines Solospiel (gehört nicht in den Mehrspieler-Pool) */
+function visibility(r: PoolRow, igdbOn: boolean): "visible" | "waiting" | "solo" {
+  if (steamSoloOnly(r)) return "solo";
+  const ok = igdbReady(
+    { modes: poolModes(r.modes, r.steamTags, r.maxPlayers), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers },
+    !!r.igdbCheckedAt, r.checkedAt ?? r.createdAt, igdbOn,
+  );
+  return ok ? "visible" : "waiting";
+}
+
+/** Zahlen für das Log der Crons: fertige Pool-Spiele und was davon im Stapel landet */
+export async function poolStats(): Promise<{ readyTotal: number; visible: number; waitingForIgdb: number; soloOnly: number }> {
+  const igdbOn = igdbConfigured();
+  const rows = await readyRows();
+  const count = { visible: 0, waiting: 0, solo: 0 };
+  for (const r of rows) count[visibility(r, igdbOn)]++;
+  return { readyTotal: rows.length, visible: count.visible, waitingForIgdb: count.waiting, soloOnly: count.solo };
 }
 
 // ── Lesen ───────────────────────────────────────────────────────────────────────
 
 /** Fertige Pool-Karten, beliebteste zuerst. addedAt = Zeitpunkt der Details (für die Anzeige, nicht "neu"). */
 export async function getPoolItems(): Promise<DiscoverItem[]> {
-  const rows = await prisma.discoverPoolGame.findMany({ where: { status: "ready" }, orderBy: { rank: "asc" } });
+  const rows = await readyRows();
   const igdbOn = igdbConfigured();
-  // Erst nach dem IGDB-Abgleich in den Stapel (Spielerzahl, Koop/PvP) — siehe igdbReady
-  const ready = rows.filter(r => !steamSoloOnly(r) && igdbReady(
-    { modes: poolModes(r.modes, r.steamTags, r.maxPlayers), minPlayers: r.minPlayers, maxPlayers: r.maxPlayers },
-    !!r.igdbCheckedAt, r.checkedAt ?? r.createdAt, igdbOn,
-  ));
+  // Keine reinen Solospiele; unklarer Mehrspieler erst nach dem IGDB-Abgleich (igdbReady)
+  const ready = rows.filter(r => visibility(r, igdbOn) === "visible");
   return ready.map(r => ({
     source: "pool" as const,
     steamAppId: r.steamAppId,

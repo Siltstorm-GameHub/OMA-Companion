@@ -121,8 +121,10 @@ describe("GameSwipe-Tagesbonus", () => {
 describe("Karten erst nach dem IGDB-Abgleich", () => {
   test("igdbReady: wartet nur, wenn Abgleich nötig, IGDB an und noch keine 3 Tage um", async () => {
     const { igdbReady } = await import("./options");
-    const coop = { modes: ["solo", "coop"], minPlayers: 1, maxPlayers: null };
+    const coop = { modes: ["solo"], minPlayers: 1, maxPlayers: null }; // Steam: nur "Mehrspieler"
     const now = new Date("2026-12-04T12:00:00Z");
+    assert.equal(igdbReady({ modes: ["solo", "coop"], minPlayers: 1, maxPlayers: null }, false, "2026-12-04T08:00:00Z", true, now), true,
+      "nur Höchstzahl fehlt → sofort (Spielerzahl lädt die Karte nach)");
     assert.equal(igdbReady(coop, false, "2026-12-04T08:00:00Z", true, now), false, "neu, ungeprüft → wartet");
     assert.equal(igdbReady(coop, true, "2026-12-04T08:00:00Z", true, now), true, "geprüft");
     assert.equal(igdbReady(coop, false, "2026-12-04T08:00:00Z", false, now), true, "IGDB nicht eingerichtet");

@@ -16,5 +16,8 @@ export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(await refreshDiscoverPool());
+  const result = await refreshDiscoverPool();
+  // Zusammenfassung ins Vercel-Log — so sieht man, ob der Nachschub stimmt
+  console.log("[games] Cron game-pool", JSON.stringify(result));
+  return NextResponse.json(result);
 }
