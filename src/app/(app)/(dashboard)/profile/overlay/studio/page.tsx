@@ -1,22 +1,28 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/roles";
-import { Monitor } from "@/components/icons";
+import { ChevronLeft, Monitor } from "@/components/icons";
 import { normalizeCode } from "@/lib/studio/auth";
 import StudioConnect from "./StudioConnect";
 
-export const metadata: Metadata = { title: "Studio-App | OMA Hub" };
+export const metadata: Metadata = { title: "Studio-App verbinden | OBS-Overlay" };
 export const dynamic = "force-dynamic";
 
 /**
- * OMA Hub → Studio-App: Code aus der Desktop-App "OMA Hub Studio" bestätigen und verbundene Geräte verwalten.
- * Die App öffnet diese Seite mit ?code=… (siehe /api/studio/pair).
+ * Profil → OBS-Overlay → Studio-App: Code aus der Desktop-App "OMA Hub Studio" bestätigen und verbundene
+ * Geräte verwalten. Die App öffnet diese Seite mit ?code=… (siehe /api/studio/pair); die alte Adresse
+ * /hub/studio leitet hierher weiter (next.config.ts), damit ältere App-Versionen weiter funktionieren.
  */
-export default async function HubStudioPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login?notice=login_required&callbackUrl=%2Fhub%2Fstudio");
+export default async function StudioConnectPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { code } = await searchParams;
+  const user = await getSessionUser();
+  if (!user) {
+    // Nach dem Login mit Code zurück, damit das Bestätigen nicht von vorn beginnt
+    const back = `/profile/overlay/studio${typeof code === "string" ? `?code=${encodeURIComponent(code.slice(0, 12))}` : ""}`;
+    redirect(`/login?notice=login_required&callbackUrl=${encodeURIComponent(back)}`);
+  }
   // Mit Code aus der App: direkt anzeigen, welches Gerät sich verbinden möchte
   const norm = normalizeCode(code);
   const pending = norm
@@ -30,7 +36,10 @@ export default async function HubStudioPage({ searchParams }: { searchParams: Pr
   });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
+      <Link href="/profile/overlay" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+        <ChevronLeft className="size-4" /> OBS-Overlay
+      </Link>
       <header className="space-y-1">
         <div className="flex items-center gap-2 text-primary">
           <Monitor className="size-5" />

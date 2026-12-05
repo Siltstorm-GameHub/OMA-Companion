@@ -69,7 +69,6 @@ export const HUB_SUBNAV: NavChild[] = [
   { href: "/hub/fanshop", label: "Fanshop" },
   { href: "/hub/downloads", label: "Downloads" },
   { href: "/hub/wallpaper", label: "Wallpaper-Studio" },
-  { href: "/hub/studio", label: "Studio-App" },
 ];
 
 export function isChildActive(pathname: string, child: NavChild): boolean {

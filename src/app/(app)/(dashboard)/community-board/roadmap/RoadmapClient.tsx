@@ -16,10 +16,9 @@ import type { RoadmapColumn, RoadmapEntry } from "@/lib/roadmap-service";
 import { buttonClasses } from "@/components/ui/button-styles";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import FileDropZone from "@/components/FileDropZone";
-import { Bell, ChevronDown, ImagePlus, Loader2, Plus, Star, Trash2, Trophy, Upload, X } from "@/components/icons";
+import { Bell, ChevronDown, ImagePlus, Loader2, Plus, Star, Trash2, Upload, X } from "@/components/icons";
 import { markRoadmapVisit, readRoadmapVisit } from "@/components/community/RoadmapNewDot";
 
-interface TopIdea { id: string; title: string; author: string; votes: number; average: number }
 interface Update { id: string; bodyMarkdown: string; imageUrls: string[]; createdAt: string; author: { id: string; name: string; image: string | null } }
 
 const COLUMNS: { key: Exclude<RoadmapColumn, "REJECTED">; label: string; short: string; hint: string; tone: string }[] = [
@@ -48,8 +47,8 @@ async function uploadImage(file: File): Promise<string> {
   return data.url;
 }
 
-export default function RoadmapClient({ entries, topWeek, topMonth, isTeam }: {
-  entries: RoadmapEntry[]; topWeek: TopIdea[]; topMonth: TopIdea[]; isTeam: boolean;
+export default function RoadmapClient({ entries, isTeam }: {
+  entries: RoadmapEntry[]; isTeam: boolean;
 }) {
   const [category, setCategory] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
@@ -151,26 +150,6 @@ export default function RoadmapClient({ entries, topWeek, topMonth, isTeam }: {
           </ul>
         </details>
       )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {[{ title: "Top-Ideen dieser Woche", items: topWeek }, { title: "Top-Ideen dieses Monats", items: topMonth }].map(block => (
-          <section key={block.title} className="rounded-card border border-line bg-surface p-4 shadow-card">
-            <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-subtle"><Trophy className="size-3.5 text-coin" /> {block.title}</h2>
-            {block.items.length === 0 ? <p className="mt-2 text-xs text-subtle">Noch keine Bewertungen.</p> : (
-              <ol className="mt-2 space-y-1.5">
-                {block.items.map((t, i) => (
-                  <li key={t.id}>
-                    <Link href={`/community-board/idea/${t.id}`} className="block truncate text-sm text-fg hover:text-primary-fg">
-                      <span className="mr-2 tabular-nums text-subtle">{i + 1}.</span>{t.title}
-                    </Link>
-                    <span className="block pl-5 text-xs text-subtle">Ø {formatFixed(t.average, 1)} ★ · {t.votes} Stimmen · {t.author}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        ))}
-      </div>
     </div>
   );
 }

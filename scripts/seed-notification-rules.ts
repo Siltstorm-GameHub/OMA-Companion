@@ -642,15 +642,6 @@ const RULES: RuleSeed[] = [
     bodyTemplate: "{description}",
   },
   {
-    key: "job_ideas_digest",
-    label: "Top-Ideen der Woche/des Monats",
-    description: "Kanal-Post mit den bestbewerteten Ideen (Wochen- und Monatsrückblick).",
-    category: "community_jobs",
-    pushEnabled: false, inAppEnabled: false, discordDmEnabled: false, discordChanEnabled: true,
-    titleTemplate: "{emoji} {title}",
-    bodyTemplate: "{description}",
-  },
-  {
     key: "coach_training_posted",
     label: "Neuer Trainings-Termin (Discord-Post)",
     description: "Kanal-Post, wenn ein Coach einen Trainings-Termin anlegt. Den Kanal wählt der Coach beim Anlegen.",

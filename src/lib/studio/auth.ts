@@ -5,12 +5,12 @@ import { prisma } from "@/lib/prisma";
  * Anmeldung der Desktop-App "OMA Hub Studio" (Gerätekopplung, ohne Passwort und ohne Discord in der App):
  *
  *  1. App:     POST /api/studio/pair            → { pairingId, secret, code }   (Code wird in der App angezeigt)
- *  2. Mitglied: /hub/studio (eingeloggt)          → Code bestätigen
+ *  2. Mitglied: /profile/overlay/studio (eingeloggt) → Code bestätigen
  *  3. App:     POST /api/studio/pair/poll        → einmalig { token }           (danach "Authorization: Bearer <token>")
  *
  * Der Geräte-Schlüssel gilt nur für die Studio-Routen sowie für Ergebnis-Meldungen und Nachweis-Uploads
  * (getStudioUser wird nur dort abgefragt) — nicht für Admin-Funktionen oder den Rest der Webseite.
- * Unter /hub/studio sieht das Mitglied seine Geräte und kann jedes jederzeit trennen.
+ * Unter /profile/overlay/studio (Profil → OBS-Overlay) sieht das Mitglied seine Geräte und kann jedes jederzeit trennen.
  */
 
 export const TOKEN_PREFIX = "omast_";

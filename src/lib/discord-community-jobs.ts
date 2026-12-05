@@ -17,7 +17,7 @@ export async function announceCommunityJobContent(content: {
   url?: string;
   imageUrl?: string;
   /** Benachrichtigungsregel (Admin → Benachrichtigungen): An/Aus, Titel/Text, Ersatz-Kanal */
-  ruleKey: "job_report_posted" | "job_idea_posted" | "job_ideas_digest";
+  ruleKey: "job_report_posted" | "job_idea_posted";
 }): Promise<string | null> {
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const rule = await getNotificationRule(content.ruleKey);

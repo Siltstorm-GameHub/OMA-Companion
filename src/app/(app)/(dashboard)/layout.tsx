@@ -86,7 +86,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // die Seiten selbst blenden dort Inhalte aus/hinter Login-Overlays, alles
     // andere (Profil, Quests, Server, Turnier-Detail, …) bleibt hinter dem Login.
     const isGuestAllowed = GUEST_ALLOWED_PATHS.includes(pathnameHdr);
-    if (!isGuestAllowed) redirect(`/login?notice=login_required&callbackUrl=${encodeURIComponent(pathnameHdr || "/dashboard")}`);
+    // Nach dem Login samt Query zurück (z. B. ?code=… beim Verbinden der Studio-App)
+    const back = pathnameHdr ? pathnameHdr + ((await headers()).get("x-search") ?? "") : "/dashboard";
+    if (!isGuestAllowed) redirect(`/login?notice=login_required&callbackUrl=${encodeURIComponent(back)}`);
   }
 
   // Früher lag hier das News-Laufband mit eigenen Abfragen. Seine Inhalte stehen jetzt auf der

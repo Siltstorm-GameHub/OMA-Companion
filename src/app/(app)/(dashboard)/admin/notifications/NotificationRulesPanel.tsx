@@ -268,11 +268,6 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
     { key: "{description}", description: "Inhalt / Vorschau" },
     { key: "{author}", description: "Autor" },
   ],
-  job_ideas_digest: [
-    { key: "{emoji}", description: "Emoji" },
-    { key: "{title}", description: "Titel des Rückblicks" },
-    { key: "{description}", description: "Liste der Top-Ideen" },
-  ],
   admin_quests_late: [
     { key: "{month}", description: "Monatsname" },
     { key: "{year}", description: "Jahr" },
@@ -305,7 +300,6 @@ const SAMPLE_VALUES: Record<string, Record<string, string>> = {
   coach_available: { "{coach}": "MaxMustermann", "{until}": "21:00" },
   job_report_posted: { "{emoji}": "📰", "{title}": "Rückblick auf den Community Cup", "{description}": "Was für ein Abend!", "{author}": "ErikaBeispiel" },
   job_idea_posted: { "{emoji}": "💡", "{title}": "Monatliches Retro-Turnier", "{description}": "Jeden Monat ein Klassiker.", "{author}": "ErikaBeispiel" },
-  job_ideas_digest: { "{emoji}": "🏆", "{title}": "Top-Ideen der Woche", "{description}": "1. Retro-Turnier (12 👍)\n2. Speedrun-Abend (8 👍)" },
   admin_quests_late: { "{month}": "Dezember", "{year}": "2026", "{day}": "5" },
 };
 

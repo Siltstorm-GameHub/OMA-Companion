@@ -381,60 +381,6 @@ export async function setIdeaInterest(userId: string, ideaId: string, kind: stri
   return { ok: true };
 }
 
-// ── Top-Ideen (Roadmap: lib/roadmap-service.ts) ───────────────────────────────
-
-/** Ideen mit den meisten Sternen, die im Zeitraum eingegangen sind (Basis für Top-Listen und Discord-Zusammenfassung). */
-export async function topIdeasBetween(start: Date, end: Date, take: number) {
-  const groups = await prisma.communityIdeaVote.groupBy({
-    by: ["ideaId"],
-    where: { createdAt: { gte: start, lt: end }, idea: { hiddenByAdminAt: null }, OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }] },
-    _sum: { stars: true }, _count: { _all: true },
-    orderBy: { _sum: { stars: "desc" } }, take,
-  });
-  if (groups.length === 0) return [];
-  const ideas = await prisma.communityIdea.findMany({
-    where: { id: { in: groups.map(g => g.ideaId) } },
-    select: { id: true, title: true, author: { select: { username: true, name: true } } },
-  });
-  const byId = new Map(ideas.map(i => [i.id, i]));
-  return groups.flatMap(g => {
-    const idea = byId.get(g.ideaId);
-    return idea ? [{
-      id: idea.id, title: idea.title, author: idea.author.username ?? idea.author.name ?? "?",
-      stars: g._sum.stars ?? 0, votes: g._count._all, average: g._count._all > 0 ? (g._sum.stars ?? 0) / g._count._all : 0,
-    }] : [];
-  });
-}
-
-/** Cron: Top-Ideen der letzten Woche (montags nach Wochenende) bzw. des letzten Monats in den Job-Kanal posten — je Zeitraum einmalig. */
-export async function postIdeaDigests(): Promise<{ posted: string[] }> {
-  const posted: string[] = [];
-  const now = new Date();
-  const { weekStart } = getWeekBounds(now);
-  const prevWeekStart = new Date(weekStart.getTime() - 7 * 86_400_000);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-
-  const periods = [
-    { key: `week-${prevWeekStart.toISOString().slice(0, 10)}`, start: prevWeekStart, end: weekStart, title: "Top-Ideen der Woche", take: 3 },
-    { key: `month-${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}`, start: monthStart, end: monthEnd,
-      title: `Top-Ideen im ${monthStart.toLocaleDateString("de-DE", { month: "long", year: "numeric" })}`, take: 5 },
-  ];
-  const channelId = await getAnnouncementChannel(JOB_KEY);
-  for (const p of periods) {
-    if (await prisma.ideaDigest.findUnique({ where: { period: p.key } })) continue;
-    const top = await topIdeasBetween(p.start, p.end, p.take);
-    if (top.length === 0) { await prisma.ideaDigest.create({ data: { period: p.key } }); continue; }
-    const lines = top.map((t, i) => `${i + 1}. **${t.title}** \u2014 \u00d8 ${formatFixed(t.average, 1)} \u2605 (${t.votes} Stimmen) \u00b7 ${t.author}\n${BASE_URL}${ideaPath(t.id)}`);
-    const messageId = await announceCommunityJobContent({
-      title: p.title, description: lines.join("\n\n"), authorName: "OMA Visionäre",
-      jobEmoji: getCommunityJob(JOB_KEY)?.emoji ?? "\u{1F4A1}", channelId, url: `${BASE_URL}/community-board/roadmap`, ruleKey: "job_ideas_digest",
-    });
-    if (messageId) { await prisma.ideaDigest.create({ data: { period: p.key } }); posted.push(p.key); }
-  }
-  return { posted };
-}
-
 // ── Anbindung ans Community-Job-Gehaltssystem ────────────────────────────────
 
 /**

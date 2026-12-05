@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
           secret,
           code: formatCode(code),
           expiresAt: expiresAt.toISOString(),
-          verifyUrl: `${req.nextUrl.origin}/hub/studio?code=${formatCode(code)}`,
+          verifyUrl: `${req.nextUrl.origin}/profile/overlay/studio?code=${formatCode(code)}`,
         },
         { headers: { "Cache-Control": "no-store" } },
       );

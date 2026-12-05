@@ -7,8 +7,7 @@
  */
 
 import { prisma } from "./prisma";
-import { getWeekBounds } from "./community-job-service";
-import { topIdeasBetween, ideaPath, setIdeaLifecycle } from "./visionaer-service";
+import { ideaPath, setIdeaLifecycle } from "./visionaer-service";
 import { countSupporters, isIdeaCategory, summarizeStars } from "./idea-lifecycle";
 import { dispatchNotification } from "./notify-dispatch";
 
@@ -45,11 +44,7 @@ export interface RoadmapEntry {
 }
 
 export async function getRoadmap(viewerId: string) {
-  const now = new Date();
-  const { weekStart } = getWeekBounds(now);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-
-  const [ideas, items, topWeek, topMonth] = await Promise.all([
+  const [ideas, items] = await Promise.all([
     prisma.communityIdea.findMany({
       where: { hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE", "REJECTED"] } },
       orderBy: { lifecycleAt: "desc" }, take: 200,
@@ -61,8 +56,6 @@ export async function getRoadmap(viewerId: string) {
       },
     }),
     prisma.roadmapItem.findMany({ orderBy: [{ doneAt: "desc" }, { createdAt: "desc" }], take: 200 }),
-    topIdeasBetween(weekStart, now, 5),
-    topIdeasBetween(monthStart, now, 5),
   ]);
 
   const ids = [...ideas.map(i => i.id), ...items.map(i => i.id)];
@@ -108,7 +101,7 @@ export async function getRoadmap(viewerId: string) {
     })),
   ].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 
-  return { entries, topWeek, topMonth };
+  return { entries };
 }
 
 // ── Team-Punkte ───────────────────────────────────────────────────────────────

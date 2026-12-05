@@ -11,6 +11,7 @@ import { OverlayConnectionStatus, useOverlayConnection } from "@/components/over
 import HelpTip from "@/components/overlay/HelpTip";
 import OverlaySetupWizard, { WIZARD_DONE_KEY } from "./OverlaySetupWizard";
 import LiveControlQr from "./LiveControlQr";
+import StudioAppCard from "./StudioAppCard";
 import EventModeHint from "@/components/overlay/EventModeHint";
 import type { EventModeReason } from "@/lib/overlay-state";
 import { useRouter } from "next/navigation";
@@ -220,6 +221,8 @@ export default function StreamerOverlaySettings({
           </p>
           {!activeEvent && <EventModeHint reason={eventReason} onChanged={() => setTimeout(() => router.refresh(), 1500)} />}
         </div>
+
+        <StudioAppCard />
 
         {/* ── Reiter ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

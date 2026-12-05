@@ -82,7 +82,7 @@ export const COMMUNITY_JOBS: CommunityJobDef[] = [
       "- Andere können bei einer Idee mit „Ich wäre dabei“ oder „Ich helfe mit“ mitmachen.\n" +
       "- Nach Feedback kannst du die Idee **überarbeiten** (Version 2). Alle bisherigen Bewerter werden informiert und dürfen neu bewerten.\n" +
       "- Das Team setzt den **Status**: In Prüfung, Wird umgesetzt, Umgesetzt oder Abgelehnt. Umgesetztes erscheint auf der **Roadmap**.\n" +
-      "- Läuft die Frist ab, bekommst du eine Zusammenfassung. Top-Ideen der Woche und des Monats werden im Discord gepostet.\n\n" +
+      "- Läuft die Frist ab, bekommst du eine Zusammenfassung.\n\n" +
       "**Im Büro**\n" +
       "- **Empfehlungen:** neue Idee einreichen, Ideen ohne Bewertung, sehr gut bewertete Ideen ohne Status, Anlässe nach beendeten Events und Ideen anderer, die auf deine Bewertung warten. Dazu Spiele-Vorschläge von Steam und Xbox (Sales bzw. Angebote, Neuerscheinungen, Game Pass) als Vorlage für „Gemeinsam spielen?“.\n" +
       "- **Auswertung:** Sterne pro Woche, Verteilung, beste Idee und Anteil umgesetzter Ideen.\n\n" +

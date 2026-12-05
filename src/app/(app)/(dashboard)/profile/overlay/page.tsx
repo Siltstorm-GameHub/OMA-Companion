@@ -7,6 +7,7 @@ import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout }
 import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
 import ProfileOverlayButton from "@/components/ProfileOverlayButton";
 import StreamerOverlaySettings from "./StreamerOverlaySettings";
+import StudioAppCard from "./StudioAppCard";
 import { SETTINGS_TABS, type SettingsTab } from "./settingsTabs";
 
 export const metadata = { title: "OBS-Overlay – Old Masters Ally" };
@@ -29,6 +30,7 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
       <div className="max-w-3xl mx-auto w-full p-4 sm:p-8">
         <h1 className="text-lg font-semibold text-white mb-4">OBS-Overlay</h1>
         <ProfileOverlayButton hasTwitch={false} />
+        <div className="mt-4"><StudioAppCard /></div>
       </div>
     );
   }

@@ -5,7 +5,10 @@ import type { NextRequest } from "next/server";
 // exakt instanzübergreifend — reicht aber, um einzelne Clients vor
 // versehentlichem oder böswilligem Anfrage-Spam auf die API zu bremsen.
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 120;
+// Großzügig, weil an einem Streaming-PC alles über eine IP läuft: Overlay-Streams (SSE),
+// Live-Steuerung (alle 4 s), Verbindungsstatus (alle 5 s), offene Tabs und die Desktop-App
+// "OMA Hub Studio". 120 war nie im Einsatz (die Datei lief bis 2026-12 nicht) und wäre dafür knapp.
+const RATE_LIMIT_MAX_REQUESTS = 300;
 
 const requestLog = new Map<string, { count: number; windowStart: number }>();
 
@@ -52,11 +55,16 @@ const WIDGET_CORS_HEADERS = {
   "Access-Control-Max-Age": "86400",
 };
 
-// Reicht den Pfad als Header durch, damit (dashboard)/layout.tsx (Server Component,
+// Reicht Pfad und Query als Header durch, damit (dashboard)/layout.tsx (Server Component,
 // hat keinen direkten Zugriff auf die Request-URL) weiß, welche Route gerade
 // aufgerufen wird — nötig, um einzelnen Seiten Gastzugriff ohne Discord-Login
-// zu erlauben (siehe GUEST_ALLOWED_PATHS in layout.tsx).
-export function middleware(request: NextRequest) {
+// zu erlauben (siehe GUEST_ALLOWED_PATHS in layout.tsx) und nach dem Login samt
+// Query zurückzuleiten (z. B. /profile/overlay/studio?code=… der Desktop-App).
+//
+// Next.js 16: Die Datei heißt proxy.ts (früher middleware.ts) und muss neben app/ liegen,
+// hier also in src/. Bis 2026-12 lag sie als middleware.ts im Projektordner und wurde
+// deshalb nie ausgeführt.
+export function proxy(request: NextRequest) {
   const isWidgetApi = request.nextUrl.pathname.startsWith("/api/widget");
 
   // Preflight: die Widget-Routen selbst definieren kein OPTIONS, also muss die
@@ -93,6 +101,8 @@ export function middleware(request: NextRequest) {
 
   const headers = new Headers(request.headers);
   headers.set("x-pathname", request.nextUrl.pathname);
+  // Getrennt vom Pfad: GUEST_ALLOWED_PATHS vergleicht nur den Pfad
+  headers.set("x-search", request.nextUrl.search);
   return NextResponse.next({ request: { headers } });
 }
 

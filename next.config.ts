@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
   // Karten-/Kampfsystem (Battle Cards), OMA Quest und OMA Duels — alte Links leiten dauerhaft (308) weiter.
   async redirects() {
     return [
+      // "Studio-App verbinden" liegt seit 2026-12 im Profil unter OBS-Overlay. Ältere Versionen der
+      // Desktop-App öffnen noch /hub/studio?code=… — die Weiterleitung behält den Code bei.
+      { source: "/hub/studio", destination: "/profile/overlay/studio", permanent: false },
       { source: "/blocks", destination: "/games/blocks", permanent: false },
       // Bis 2026-11 lag der Hub unter /gems — OMA Blocks zieht mit, alles andere landet in der Übersicht.
       { source: "/gems/blocks", destination: "/games/blocks/solo", permanent: true },

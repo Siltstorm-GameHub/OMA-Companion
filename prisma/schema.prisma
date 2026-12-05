@@ -2112,7 +2112,9 @@ model IdeaRevision {
   @@index([ideaId])
 }
 
-/// Bereits verschickte Top-Ideen-Zusammenfassungen ("week-2026-09-14", "month-2026-08") — verhindert Doppel-Posts.
+/// Nicht mehr genutzt (Top-Ideen-Post seit 2026-12 entfernt). Bleibt stehen, weil db push ohne --accept-data-loss
+/// keine Tabelle mit Daten löscht; bei Gelegenheit per Migration entfernen.
+/// Früher: bereits verschickte Top-Ideen-Zusammenfassungen ("week-2026-09-14", "month-2026-08").
 model IdeaDigest {
   id       String   @id @default(cuid())
   period   String   @unique
