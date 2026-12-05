@@ -5,6 +5,7 @@
  */
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
 import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
+import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
 
 export type OverlayEntry = {
   id: string;
@@ -271,6 +272,12 @@ export type StreamerOverlayPayload = (
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */
   togetherHint: boolean;
+  /** Twitch-Daten (nur mit Twitch-Login im Profil, sonst null). */
+  twitch: OverlayTwitch | null;
+  twitchLayout: OverlayLayout<TwitchElementKey>;
+  /** Per Live-Steuerung ausgeblendete Twitch-Kacheln. */
+  twitchHidden: TwitchElementKey[];
+  alerts: AlertConfig;
 };
 
 /** Gemeinsames Streamen — Grundlage für den Overlay-Hinweis und die OBS-Chat-Quelle. */

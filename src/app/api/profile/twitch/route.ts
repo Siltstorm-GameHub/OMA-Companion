@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/roles";
 import { getTwitchUser } from "@/lib/twitch";
 import { awardProfileCompletionIfNeeded } from "@/lib/profile-completion-award";
 import { claimPendingClipRewards, findUserForTwitch } from "@/lib/clip-rewards";
+import { disconnectBroadcaster } from "@/lib/twitch-broadcaster";
 
 export async function POST(req: NextRequest) {
   const me = await getSessionUser();
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Dieser Twitch-Account ist bereits einem anderen Konto zugeordnet" }, { status: 409 });
     }
 
+    // Anderer Kanal als der per Twitch angemeldete → Anmeldung passt nicht mehr, trennen.
+    const bc = await prisma.twitchBroadcaster.findUnique({ where: { userId: me.id }, select: { twitchUserId: true } });
+    if (bc && bc.twitchUserId !== twitchUser.id) await disconnectBroadcaster(me.id);
+
     await prisma.user.update({
       where: { id: me.id },
       data: { twitchLogin: login, twitchUserId: twitchUser.id },
@@ -39,6 +44,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Kanal entfernt → auch die Twitch-Anmeldung (Follower/Subs/Alerts) trennen.
+  await disconnectBroadcaster(me.id);
   await prisma.user.update({ where: { id: me.id }, data: { twitchLogin: null, twitchUserId: null } });
   return NextResponse.json({ twitchLogin: null });
 }

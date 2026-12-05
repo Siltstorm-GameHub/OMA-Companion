@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Cake } from "@/components/icons";
 import { Pencil, Check, X, MessageSquare, Loader2, Tv2 } from "@/components/icons";
+import { useTwitchConnect, TwitchConnectBadge, TwitchConnectChoice } from "./TwitchConnect";
 
 interface Props {
   birthday:    string | null;
@@ -34,6 +35,8 @@ export default function ProfileEditor({ birthday: initBirthday, bio: initBio, tw
   const [savedBirthday, setSavedBirthday] = useState(initBirthday);
   const [savedBio,      setSavedBio]      = useState(initBio);
   const [savedTwitch,   setSavedTwitch]   = useState(initTwitch);
+  // Optionaler Twitch-Login (Follower/Subs/Alerts) — zusätzlich zum bloßen Kanalnamen.
+  const twitch = useTwitchConnect();
 
   // Erlaubt der "Profil vervollständigen"-Checkliste, dieses Formular von
   // außen aufzuklappen, ohne den State nach oben ziehen zu müssen.
@@ -144,6 +147,7 @@ export default function ProfileEditor({ birthday: initBirthday, bio: initBio, tw
               <Pencil className="w-3 h-3" /> Profil bearbeiten
             </button>
           </div>
+          <TwitchConnectBadge status={twitch.status} hasChannel={!!savedTwitch} onDisconnect={twitch.disconnect} />
         </div>
       )}
 
@@ -201,6 +205,7 @@ export default function ProfileEditor({ birthday: initBirthday, bio: initBio, tw
               Wenn du live bist, erscheinst du im "Community streamt gerade"-Widget auf dem Dashboard.
               Auch ohne eigenen Stream sinnvoll: Gewinnt einer deiner Clips den Clip des Monats, bekommst du die Münzen automatisch.
             </p>
+            <TwitchConnectChoice status={twitch.status} onDisconnect={twitch.disconnect} />
           </div>
 
           <div className="flex justify-end gap-2 pt-1">

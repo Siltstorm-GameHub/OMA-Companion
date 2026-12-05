@@ -22,6 +22,8 @@ import { buildDemoEventState, type DemoFormat } from "@/lib/overlay-demo";
 import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
 import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
+import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
+import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
 
 /**
  * Datenquelle aller OBS-Overlays (Event-, Profil- und Streamer-Stream sowie der Startzustand
@@ -522,9 +524,11 @@ export async function getStreamerOverlayPayload(
 ): Promise<StreamerOverlayPayload | null> {
   const control = preview ? { ...EMPTY_CONTROL } : liveControl;
   // Vorschau: immer die automatische Wahl (unabhängig von der Event-Auswahl der Live-Steuerung).
-  const [realEventId, streamer] = await Promise.all([
+  const [realEventId, streamer, twitch] = await Promise.all([
     getStreamerActiveEventId(userId, preview ? null : liveControl.eventChoice),
     getOverlayStreamer(userId),
+    // Vorschau: Beispieldaten, damit sich die Twitch-Kacheln auch ohne Login platzieren lassen.
+    preview ? Promise.resolve(demoTwitchOverlayState(config.followGoal)) : getTwitchOverlayState(userId, config.followGoal).catch(() => null),
   ]);
   if (!streamer) return null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
@@ -536,6 +540,8 @@ export async function getStreamerOverlayPayload(
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint,
+    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
+    twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
   const zoom = activeZoom(control);
 

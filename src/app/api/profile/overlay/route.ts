@@ -7,6 +7,7 @@ import { isPauseBackground } from "@/components/overlay/pauseBackgrounds";
 import { ELEMENT_KEYS, PROFILE_ELEMENT_KEYS } from "@/components/overlay/types";
 import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS } from "@/components/overlay/sceneLayouts";
 import { invalidateStreamerConfig } from "@/lib/overlay-state";
+import { TWITCH_ELEMENT_KEYS, sanitizeAlertConfig, sanitizeFollowGoal } from "@/components/overlay/twitchTypes";
 
 async function requireStreamer() {
   const session = await auth();
@@ -28,22 +29,24 @@ export async function GET() {
 }
 
 /**
- * PUT { event?, profile?, pauseLayout?, clipLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint? } — speichert die Einstellungen des festen
+ * PUT { event?, profile?, pauseLayout?, clipLayout?, twitchLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint?, followGoal?, alerts? } — speichert die Einstellungen des festen
  * Streamer-Links. Nur mitgeschickte Felder ändern sich; event/profile = null setzt den Modus aufs
  * Standard-Layout zurück. Offene OBS-Quellen übernehmen die Änderung binnen ~2s.
  */
 export async function PUT(req: NextRequest) {
   const r = await requireStreamer();
   if ("error" in r) return r.error;
-  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown } | null;
+  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown } | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Ungültige Daten" }, { status: 400 });
 
   const event = body.event == null ? null : sanitizeLayout(body.event, ELEMENT_KEYS);
   const profile = body.profile == null ? null : sanitizeLayout(body.profile, PROFILE_ELEMENT_KEYS);
   const pauseLayout = body.pauseLayout == null ? null : sanitizeLayout(body.pauseLayout, PAUSE_ELEMENT_KEYS);
   const clipLayout = body.clipLayout == null ? null : sanitizeLayout(body.clipLayout, CLIP_ELEMENT_KEYS);
+  const twitchLayout = body.twitchLayout == null ? null : sanitizeLayout(body.twitchLayout, TWITCH_ELEMENT_KEYS);
   if ((body.event != null && !event) || (body.profile != null && !profile)
-    || (body.pauseLayout != null && !pauseLayout) || (body.clipLayout != null && !clipLayout)) {
+    || (body.pauseLayout != null && !pauseLayout) || (body.clipLayout != null && !clipLayout)
+    || (body.twitchLayout != null && !twitchLayout)) {
     return NextResponse.json({ error: "Layout ungültig – mindestens ein Element muss aktiv sein" }, { status: 400 });
   }
 
@@ -59,6 +62,10 @@ export async function PUT(req: NextRequest) {
   if ("pauseBackground" in body && isPauseBackground(body.pauseBackground)) config.pauseBackground = body.pauseBackground;
   // Teil-Update: nicht mitgeschickte Clip-Felder behalten ihren Wert.
   if ("clips" in body) config.clips = sanitizeClipConfig(body.clips, config.clips);
+  if ("twitchLayout" in body) config.twitchLayout = twitchLayout;
+  if ("followGoal" in body) config.followGoal = sanitizeFollowGoal(body.followGoal);
+  // Teil-Update wie bei clips: nicht mitgeschickte Alert-Felder bleiben.
+  if ("alerts" in body) config.alerts = sanitizeAlertConfig(body.alerts, config.alerts);
 
   await prisma.user.update({ where: { id: r.userId }, data: { overlayLayoutJson: JSON.stringify(config) } });
   invalidateStreamerConfig(r.userId);

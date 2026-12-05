@@ -12,7 +12,11 @@ export const dynamic = "force-dynamic";
  *  der erste Klick in der Live-Steuerung nach längerer Ruhe braucht also bis zu 6s. */
 const PACING: StreamPacing = {
   fast: 1500,
-  idle: (last) => ((last as StreamerOverlayPayload | null)?.mode === "event" ? 3000 : 6000),
+  idle: (last) => {
+    const p = last as StreamerOverlayPayload | null;
+    // Turnier oder Twitch-Login (Alerts sollen zeitnah erscheinen): 3s, sonst 6s.
+    return p?.mode === "event" || p?.twitch?.connected ? 3000 : 6000;
+  },
 };
 /** Wie oft eine offene Quelle ihr Lebenszeichen schreibt ("In OBS verbunden ✓"). */
 const PRESENCE_MS = 30_000;

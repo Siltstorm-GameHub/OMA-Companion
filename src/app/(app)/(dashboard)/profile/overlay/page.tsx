@@ -5,6 +5,7 @@ import { ensureUserOverlayToken, buildStreamerOverlayUrl } from "@/lib/overlay";
 import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEventMode, getStreamerConfig } from "@/lib/overlay-state";
 import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
 import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
 import ProfileOverlayButton from "@/components/ProfileOverlayButton";
 import StreamerOverlaySettings from "./StreamerOverlaySettings";
 import StudioAppCard from "./StudioAppCard";
@@ -40,11 +41,12 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
 
   // Status: was zeigt der Link genau jetzt — und für welche kommenden Events ist der User als
   // Streamer angemeldet (die erscheinen dann automatisch, ohne hier etwas tun zu müssen)?
-  const [activeEventId, streamingEvents, presenceCount, eventReason] = await Promise.all([
+  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected] = await Promise.all([
     getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
     getStreamerUpcomingEvents(user.id),
     prisma.overlayPresence.count({ where: { userId: user.id } }),
     explainStreamerEventMode(user.id).catch(() => null),
+    prisma.twitchBroadcaster.count({ where: { userId: user.id } }).then(n => n > 0),
   ]);
   const activeEvent = activeEventId
     ? await prisma.event.findUnique({ where: { id: activeEventId }, select: { id: true, title: true } })
@@ -58,6 +60,7 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
         profile: config.profile ?? defaultProfileLayout(),
         pause: config.pauseLayout ?? defaultPauseLayout(),
         clips: config.clipLayout ?? defaultClipLayout(),
+        twitch: config.twitchLayout ?? defaultTwitchLayout(),
       }}
       initialPauseText={config.pauseText}
       initialLite={config.lite}
@@ -69,6 +72,9 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
       everConnected={presenceCount > 0}
       eventReason={activeEventId ? null : eventReason}
       initialSettingsTab={SETTINGS_TABS.includes(tab as SettingsTab) ? tab as SettingsTab : "look"}
+      initialAlerts={config.alerts}
+      initialFollowGoal={config.followGoal}
+      twitchConnected={twitchConnected}
     />
   );
 }

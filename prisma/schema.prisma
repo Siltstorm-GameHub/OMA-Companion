@@ -61,6 +61,9 @@ model User {
   // Abmeldung vom Community-Clip-Loop: Clips des eigenen Twitch-Kanals laufen standardmäßig in den
   // Intro-/Clip-/Outro-Szenen anderer Streamer — true = nicht mehr. Siehe src/lib/overlay-clips.ts.
   overlayClipsOptOut Boolean             @default(false)
+  // Optionaler Twitch-Login des Streamers (Follower/Subs/Alerts im Overlay) — siehe lib/twitch-broadcaster.ts
+  twitchBroadcaster  TwitchBroadcaster?
+  twitchStreamEvents TwitchStreamEvent[]
   // Teilbare Bildkarten (lib/share-card): true = auf Karten, die andere teilen, als "Mitglied" ohne Bild
   shareCardHidden    Boolean             @default(false)
   // Jahresrückblick: zuletzt geöffnetes Rückblick-Jahr — steuert den Januar-Hinweis "Dein Jahr … ist da"
@@ -635,6 +638,46 @@ model OverlayPresence {
   lastSeenAt DateTime @default(now())
 
   @@id([userId, scene])
+}
+
+// Twitch-Login des Streamers für Follower-, Sub- und Alert-Daten im Overlay (optional — der bloße
+// Kanalname am User reicht für alles andere). Tokens AES-256-GCM-verschlüsselt (Schlüssel aus
+// AUTH_SECRET), siehe lib/twitch-broadcaster.ts. Abmelden löscht die Zeile.
+model TwitchBroadcaster {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  twitchUserId  String    @unique
+  login         String
+  scopes        String // durch Leerzeichen getrennt, wie von Twitch bestätigt
+  tokenSealed   String // { accessToken, refreshToken } verschlüsselt
+  expiresAt     DateTime
+  // EventSub-Abos (Webhook) angelegt — null = nur Abfrage-Modus (z.B. lokal ohne öffentliche URL)
+  eventSubAt    DateTime?
+  // Abfrage-Fallback (Follower): letzter Abruf und Gesamtzahl
+  lastPolledAt  DateTime?
+  followerTotal Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// Twitch-Ereignisse eines Streamers (Follow, Sub, Gift, Cheer, Raid) — Quelle für "Letzter Follower/Sub"
+// und die Alerts im Overlay. Alte Einträge räumt lib/twitch-events.ts beim Schreiben weg.
+model TwitchStreamEvent {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId    String   @unique // EventSub-Message-ID, "poll:…" oder "test:…" — verhindert Doppelte
+  type         String // follow | sub | gift | cheer | raid
+  name         String // Anzeigename bei Twitch
+  twitchUserId String?
+  amount       Int? // sub: Monate, gift: Anzahl, cheer: Bits, raid: Zuschauer
+  tier         String? // "1000" | "2000" | "3000"
+  message      String?
+  test         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, type, createdAt])
 }
 
 model OverlayMatureGame {
@@ -1276,7 +1319,9 @@ model LulPollVote {
 // Alte Zeilen mit scopeType "category"/"genre" verschwinden bei der nächsten Neuberechnung.
 // Alle drei Tabellen werden aus den abgeschlossenen Events neu aufgebaut (lib/recompute-wanderpocal.ts).
 
-/** Aktueller Halter (bei Teamsieg mehrere Zeilen je Pokal). */
+/**
+ * Aktueller Halter (bei Teamsieg mehrere Zeilen je Pokal).
+ */
 model WanderpocalHolder {
   id         String   @id @default(cuid())
   userId     String
@@ -1291,7 +1336,9 @@ model WanderpocalHolder {
   @@index([userId])
 }
 
-/** Halter-Historie: eine Zeile je Amtszeit eines Wanderpokals (laufende: endedAt = null). */
+/**
+ * Halter-Historie: eine Zeile je Amtszeit eines Wanderpokals (laufende: endedAt = null).
+ */
 model WanderpokalReign {
   id                String    @id @default(cuid())
   trophy            String // Pokal-Schlüssel (= WanderpocalHolder.scopeValue)

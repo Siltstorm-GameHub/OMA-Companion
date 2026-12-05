@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   Tv2, Check, RefreshCw, Save, Loader2, Radio, Move, Zap,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, Timer, LayoutGrid, Sparkles, Settings, Wand2, Users, MessageCircle,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, Timer, LayoutGrid, Sparkles, Settings, Wand2, Users, MessageCircle, Bell,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -25,12 +25,15 @@ import { formatBerlinDate } from "@/lib/time";
 import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBackgrounds";
 import MyClipsPanel from "./MyClipsPanel";
 import SceneLink, { obsDragUrl } from "./SceneLink";
+import AlertSettings from "./AlertSettings";
+import type { AlertConfig } from "@/components/overlay/twitchTypes";
 
 
 const TABS: { key: SettingsTab; label: string; icon: typeof Tv2 }[] = [
   { key: "look",     label: "Aussehen",  icon: Sparkles },
   { key: "clips",    label: "Clips",     icon: Clapperboard },
   { key: "layout",   label: "Layout",    icon: LayoutGrid },
+  { key: "alerts",   label: "Alerts",    icon: Bell },
   { key: "advanced", label: "Erweitert", icon: Settings },
 ];
 
@@ -44,7 +47,7 @@ const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = 
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "look", everConnected, eventReason,
+  initialSettingsTab = "look", everConnected, eventReason, initialAlerts, initialFollowGoal, twitchConnected,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -62,6 +65,11 @@ export default function StreamerOverlaySettings({
   everConnected: boolean;
   /** Ohne Turniermodus: laufende Events und warum sie nicht greifen. */
   eventReason: EventModeReason | null;
+  /** Alerts und Follower-Ziel (Reiter "Alerts"). */
+  initialAlerts: AlertConfig;
+  initialFollowGoal: number | null;
+  /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
+  twitchConnected: boolean;
 }) {
   const [overlayUrl, setOverlayUrl] = useState(initialUrl);
   const [tab, setTab] = useState<SettingsTab>(initialSettingsTab);
@@ -225,7 +233,7 @@ export default function StreamerOverlaySettings({
         <StudioAppCard />
 
         {/* ── Reiter ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {TABS.map(t => (
             <button
               key={t.key}
@@ -387,6 +395,10 @@ export default function StreamerOverlaySettings({
         <div hidden={tab !== "layout"}>
           <OverlayLayoutsEditor initial={initialLayouts} initialTab={initialTab} overlayUrl={overlayUrl} />
         </div>
+
+        {tab === "alerts" && (
+          <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} />
+        )}
 
         {tab === "advanced" && (
           <div className="glass rounded-2xl p-5 space-y-4">

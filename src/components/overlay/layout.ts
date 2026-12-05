@@ -15,6 +15,9 @@ import {
 } from "./types";
 import { DEFAULT_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
 import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS, type PauseElementKey, type ClipElementKey } from "./sceneLayouts";
+import {
+  TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
+} from "./twitchTypes";
 
 /** Ausgangspositionen (Prozent von 1920×1080). Alle Kacheln sind gleich breit (TILE_WIDTH):
  *  Turnierbaum, Tabelle, Teilnehmer und Reihentabelle stapeln sich oben rechts zu einer
@@ -165,6 +168,12 @@ export type StreamerOverlayConfig = {
   clipLayout: OverlayLayout<ClipElementKey> | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel, solange gemeinsam gestreamt wird. */
   togetherHint: boolean;
+  /** Twitch-Kacheln (Letzter Follower/Sub, Follower-Ziel), null = Standard — nur mit Twitch-Login sichtbar. */
+  twitchLayout: OverlayLayout<TwitchElementKey> | null;
+  /** Follower-Ziel, null = keins (Kachel zeigt dann nur die Zahl). */
+  followGoal: number | null;
+  /** Alerts (Follow, Sub, Geschenk-Subs, Bits, Raid). */
+  alerts: AlertConfig;
 };
 
 export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
@@ -188,10 +197,10 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown };
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown };
     return {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
@@ -203,6 +212,9 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       pauseLayout: sanitizeLayout(parsed.pauseLayout, PAUSE_ELEMENT_KEYS),
       clipLayout: sanitizeLayout(parsed.clipLayout, CLIP_ELEMENT_KEYS),
       togetherHint: parsed.togetherHint !== false,
+      twitchLayout: sanitizeLayout(parsed.twitchLayout, TWITCH_ELEMENT_KEYS),
+      followGoal: sanitizeFollowGoal(parsed.followGoal),
+      alerts: sanitizeAlertConfig(parsed.alerts),
     };
   } catch {
     return empty;
@@ -270,7 +282,7 @@ export function adaptEventLayout(layout: OverlayLayout<ElementKey>, format: stri
 
 // ── Live-Steuerung des eigenen Overlays ───────────────────────────────────────
 
-const CONTROL_KEYS = new Set<string>([...ELEMENT_KEYS, ...PROFILE_ELEMENT_KEYS]);
+const CONTROL_KEYS = new Set<string>([...ELEMENT_KEYS, ...PROFILE_ELEMENT_KEYS, ...TWITCH_ELEMENT_KEYS]);
 export const EMPTY_CONTROL: OverlayControl = { hidden: [], zoom: null, zoomUntil: null, scene: "gameplay", countdownUntil: null, clipSkip: null, eventChoice: null };
 
 export function sanitizeControl(raw: unknown): OverlayControl {

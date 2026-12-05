@@ -6,6 +6,8 @@ import PauseView from "./PauseView";
 import ClipLoopView from "./ClipLoopView";
 import { AnnouncementBanner, TopCenterStack } from "./EventMoments";
 import { useOverlayStream } from "./useOverlayStream";
+import { TwitchLayer } from "./TwitchTiles";
+import { AlertLayer } from "./AlertCard";
 import type { OverlayScene, StreamerOverlayPayload } from "./types";
 
 /**
@@ -32,22 +34,35 @@ export default function StreamerOverlayClient({
   // Intro-/Clip-/Outro-Szenen bleiben unberührt.
   if (active === "gameplay" && payload.mode === "event" && payload.event.control.scene === "pause") active = "pause";
 
+  // Alerts laufen in jeder Szene; die Twitch-Kacheln gehören zur Spiel-Szene. In der
+  // Layout-Vorschau (Einstellungen) keine Alerts — dort gibt es eine eigene Alert-Vorschau.
+  const withTwitch = (content: React.ReactNode, tiles: boolean) => (
+    <div className={payload.lite ? "oma-lite" : undefined} style={{ position: "relative", width: 1920, height: 1080 }}>
+      {content}
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)", color: "#fff" }}>
+        {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
+        {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} />}
+      </div>
+    </div>
+  );
+
   // Clip-Szenen (Community-Clip-Loop).
   if (active === "intro" || active === "clips" || active === "outro") {
-    return <ClipLoopView key={active} variant={active} userId={userId} token={token} payload={payload} />;
+    return withTwitch(<ClipLoopView key={active} variant={active} userId={userId} token={token} payload={payload} />, false);
   }
   if (active === "pause") {
     // Durchsagen des Events laufen auch in der Pause.
     const announcement = payload.mode === "event" ? payload.event.control.announcement : null;
-    return (
-      <div style={{ position: "relative", width: 1920, height: 1080 }}>
+    return withTwitch(
+      <>
         <PauseView payload={payload} />
         {announcement && (
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             <TopCenterStack><AnnouncementBanner announcement={announcement} /></TopCenterStack>
           </div>
         )}
-      </div>
+      </>,
+      false,
     );
   }
 
@@ -56,7 +71,10 @@ export default function StreamerOverlayClient({
 
   // key: beim Moduswechsel (oder Wechsel auf ein anderes Event) frisch mounten — Rotation und
   // Zoom-Zustand des vorherigen Inhalts sollen nicht in den neuen hineinlaufen.
-  return payload.mode === "event"
-    ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} />
-    : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />;
+  return withTwitch(
+    payload.mode === "event"
+      ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} />
+      : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />,
+    true,
+  );
 }

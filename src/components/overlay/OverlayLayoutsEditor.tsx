@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Swords, Sparkles, Moon, Clapperboard, RotateCcw, Check, Loader2 } from "@/components/icons";
+import { Swords, Sparkles, Moon, Clapperboard, RotateCcw, Check, Loader2, Heart } from "@/components/icons";
 import LayoutEditor from "./LayoutEditor";
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
-import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, PAUSE_EDITOR_OPTIONS, CLIP_EDITOR_OPTIONS } from "./editorOptions";
+import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, PAUSE_EDITOR_OPTIONS, CLIP_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS } from "./editorOptions";
+import { TWITCH_ELEMENT_SIZE, DEFAULT_TWITCH_POSITIONS, defaultTwitchLayout, type TwitchElementKey } from "./twitchTypes";
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS, defaultStreamerEventLayout, defaultProfileLayout } from "./layout";
 import {
   PAUSE_ELEMENT_SIZE, CLIP_ELEMENT_SIZE, DEFAULT_PAUSE_POSITIONS, DEFAULT_CLIP_POSITIONS, defaultPauseLayout, defaultClipLayout,
@@ -18,13 +19,14 @@ import {
   type ElementKey, type ProfileElementKey, type OverlayLayout,
 } from "./types";
 
-export type LayoutTab = "event" | "profile" | "pause" | "clips";
+export type LayoutTab = "event" | "profile" | "pause" | "clips" | "twitch";
 
 export type OverlayLayouts = {
   event: OverlayLayout<ElementKey>;
   profile: OverlayLayout<ProfileElementKey>;
   pause: OverlayLayout<PauseElementKey>;
   clips: OverlayLayout<ClipElementKey>;
+  twitch: OverlayLayout<TwitchElementKey>;
 };
 
 const TABS: { key: LayoutTab; label: string; icon: typeof Swords; help: string }[] = [
@@ -32,12 +34,13 @@ const TABS: { key: LayoutTab; label: string; icon: typeof Swords; help: string }
   { key: "profile", label: "Normales Streamen",      icon: Sparkles,     help: "So sieht dein Overlay aus, wenn gerade kein Turnier läuft." },
   { key: "pause",   label: "Pause",                  icon: Moon,         help: "Vollbild für Pausen – wechselst du in der Live-Steuerung." },
   { key: "clips",   label: "Intro / Clips / Outro",  icon: Clapperboard, help: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams." },
+  { key: "twitch",  label: "Twitch-Kacheln",         icon: Heart,        help: "Letzter Follower, Letzter Sub und Follower-Ziel – liegen in beiden Modi über der Spiel-Szene. Sichtbar nur, wenn du dich im Profil mit Twitch angemeldet hast (Vorschau mit Beispieldaten)." },
 ];
 
 const NO_STACK: readonly never[] = [];
-const LAYOUT_KEYS: LayoutTab[] = ["event", "profile", "pause", "clips"];
+const LAYOUT_KEYS: LayoutTab[] = ["event", "profile", "pause", "clips", "twitch"];
 /** Feldnamen der Speicher-API je Layout. */
-const API_FIELD: Record<LayoutTab, string> = { event: "event", profile: "profile", pause: "pauseLayout", clips: "clipLayout" };
+const API_FIELD: Record<LayoutTab, string> = { event: "event", profile: "profile", pause: "pauseLayout", clips: "clipLayout", twitch: "twitchLayout" };
 /** Kurz warten, bis das Ziehen/Klicken vorbei ist — dann automatisch speichern. */
 const AUTOSAVE_MS = 700;
 
@@ -126,6 +129,7 @@ export default function OverlayLayoutsEditor({
     if (tab === "profile") u.searchParams.set("preview", "profile");
     if (tab === "pause") { u.searchParams.set("scene", "pause"); u.searchParams.set("preview", pauseMode); u.searchParams.set("demo", demo); }
     if (tab === "clips") { u.searchParams.set("scene", "clips"); u.searchParams.set("preview", "profile"); }
+    if (tab === "twitch") { u.searchParams.set("scene", "gameplay"); u.searchParams.set("preview", "profile"); }
     return u.toString();
   })();
 
@@ -152,7 +156,7 @@ export default function OverlayLayoutsEditor({
 
   function reset() {
     const defaults: OverlayLayouts = {
-      event: defaultStreamerEventLayout(), profile: defaultProfileLayout(), pause: defaultPauseLayout(), clips: defaultClipLayout(),
+      event: defaultStreamerEventLayout(), profile: defaultProfileLayout(), pause: defaultPauseLayout(), clips: defaultClipLayout(), twitch: defaultTwitchLayout(),
     };
     setLayouts(l => ({ ...l, [tab]: defaults[tab] }));
   }
@@ -175,7 +179,7 @@ export default function OverlayLayoutsEditor({
       </div>
 
       <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2 px-1">Selbst anpassen</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2">
         {TABS.map(t => (
           <button key={t.key} className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>
             <t.icon className="w-4 h-4 shrink-0" /> {t.label}
@@ -199,6 +203,10 @@ export default function OverlayLayoutsEditor({
       {tab === "clips" && (
         <LayoutEditor options={CLIP_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={CLIP_ELEMENT_SIZE}
           defaultPositions={DEFAULT_CLIP_POSITIONS} value={layouts.clips} onChange={set("clips")} stacking={false} preview={preview} />
+      )}
+      {tab === "twitch" && (
+        <LayoutEditor options={TWITCH_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={TWITCH_ELEMENT_SIZE}
+          defaultPositions={DEFAULT_TWITCH_POSITIONS} value={layouts.twitch} onChange={set("twitch")} stacking={false} preview={preview} />
       )}
 
       <div className="sticky bottom-4 glass rounded-2xl p-3 flex items-center gap-3">

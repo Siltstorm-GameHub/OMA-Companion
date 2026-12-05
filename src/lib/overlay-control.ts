@@ -6,6 +6,8 @@ import {
   OVERLAY_SCENES, type StreamerOverlayPayload, type OverlayControl, type OverlayScene,
 } from "@/components/overlay/types";
 import { getOverlayClips } from "@/lib/overlay-clips";
+import { TWITCH_ELEMENT_KEYS, TWITCH_ELEMENT_LABELS, TWITCH_EVENT_TYPES, type TwitchEventType } from "@/components/overlay/twitchTypes";
+import { recordTestEvent } from "@/lib/twitch-events";
 
 /** Live-Steuerung des eigenen Streamer-Overlays — gemeinsam genutzt von der Webseite
  *  (/api/profile/overlay/control, Anmeldung per Sitzung) und der Desktop-App (/api/studio/overlay,
@@ -15,6 +17,14 @@ import { getOverlayClips } from "@/lib/overlay-clips";
 const ZOOM_SECONDS_MIN = 3;
 const ZOOM_SECONDS_MAX = 600;
 const COUNTDOWN_MINUTES_MAX = 120;
+
+/** Twitch-Kacheln — in beiden Modi dabei, sobald der Streamer mit Twitch angemeldet ist. */
+function twitchElements(payload: StreamerOverlayPayload) {
+  const t = payload.twitch;
+  if (!t?.connected) return [];
+  const available: Record<string, boolean> = { lastFollower: !!t.lastFollower, lastSub: !!t.lastSub, followGoal: t.followers != null };
+  return TWITCH_ELEMENT_KEYS.map(key => ({ key, label: TWITCH_ELEMENT_LABELS[key], available: available[key], zoomable: false }));
+}
 
 /** Was zeigt das Overlay gerade, und welche Elemente haben Inhalt? */
 function describe(payload: StreamerOverlayPayload) {
@@ -36,9 +46,9 @@ function describe(payload: StreamerOverlayPayload) {
       title: e.title,
       // Zoom, den gerade das Touchscreen-Widget fürs ganze Event gesetzt hat (Info für die Seite).
       eventZoom: e.control.zoom,
-      elements: ELEMENT_KEYS.map(key => ({
+      elements: [...ELEMENT_KEYS.map(key => ({
         key, label: ELEMENT_LABELS[key], available: available[key], zoomable: ZOOMABLE_ELEMENTS.includes(key),
-      })),
+      })), ...twitchElements(payload)],
     };
   }
   const p = payload.profile;
@@ -52,9 +62,9 @@ function describe(payload: StreamerOverlayPayload) {
     mode: "profile" as const,
     title: null,
     eventZoom: null,
-    elements: PROFILE_ELEMENT_KEYS.map(key => ({
+    elements: [...PROFILE_ELEMENT_KEYS.map(key => ({
       key, label: PROFILE_ELEMENT_LABELS[key], available: available[key], zoomable: ZOOMABLE_PROFILE_ELEMENTS.includes(key),
-    })),
+    })), ...twitchElements(payload)],
   };
 }
 
@@ -86,18 +96,20 @@ export async function overlayControlState(userId: string) {
   ]);
   return {
     ...describe(payload), ...controlResponse(stored.control), clipCount: clips.length, eventReason,
+    // Twitch-Login vorhanden → Test-Alerts möglich (Live-Steuerung, Desktop-App)
+    twitchConnected: !!payload.twitch?.connected,
     eventOptions, activeEventId: payload.mode === "event" ? payload.eventId : null,
   };
 }
 
 /**
- * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true, eventChoice?: string | null } — nur
+ * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true, eventChoice?: string | null, testAlert?: "follow"|"sub"|"gift"|"cheer"|"raid" } — nur
  * mitgeschickte Felder ändern sich. zoomSeconds = automatisch nach so vielen Sekunden beenden
  * (null/fehlt = bis zum Zurücksetzen). Offene Quellen übernehmen die Änderung binnen ~2s.
  */
 export async function applyOverlayControl(userId: string, raw: unknown):
   Promise<{ error: string; status: number } | ({ ok: true } & ReturnType<typeof controlResponse>)> {
-  const body = raw as { zoom?: unknown; zoomSeconds?: unknown; hidden?: unknown; pause?: unknown; scene?: unknown; countdownMinutes?: unknown; skipClip?: unknown; eventChoice?: unknown } | null;
+  const body = raw as { zoom?: unknown; zoomSeconds?: unknown; hidden?: unknown; pause?: unknown; scene?: unknown; countdownMinutes?: unknown; skipClip?: unknown; eventChoice?: unknown; testAlert?: unknown } | null;
   if (!body || typeof body !== "object") return { error: "Ungültige Daten", status: 400 };
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { overlayControlJson: true } });
@@ -123,6 +135,12 @@ export async function applyOverlayControl(userId: string, raw: unknown):
     control.countdownUntil = Number.isFinite(minutes) && minutes > 0
       ? Date.now() + Math.min(COUNTDOWN_MINUTES_MAX, minutes) * 60_000
       : null;
+  }
+
+  // Test-Alert: erscheint in allen offenen Quellen (ändert die Steuerung selbst nicht).
+  if (TWITCH_EVENT_TYPES.includes(body.testAlert as TwitchEventType)) {
+    await recordTestEvent(userId, body.testAlert as TwitchEventType);
+    if (Object.keys(body).length === 1) return { ok: true, ...controlResponse(control) };
   }
 
   const next = sanitizeControl(control);
