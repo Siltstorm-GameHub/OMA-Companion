@@ -35,5 +35,7 @@ export async function GET(req: NextRequest) {
     .findMany({ where: { status: "APPROVED", steamAppId: { not: null } }, orderBy: { inCount: "desc" }, take: 300, select: { steamAppId: true } })
     .then(rows => fillSteamReviews(rows.map(r => r.steamAppId!), 10))
     .catch(err => ({ error: String(err) }));
-  return NextResponse.json({ imported, enriched, stores, servers, modes, reviews });
+  const result = { imported, enriched, stores, servers, modes, reviews };
+  console.log("[games] Cron game-list-sync", JSON.stringify(result));
+  return NextResponse.json(result);
 }

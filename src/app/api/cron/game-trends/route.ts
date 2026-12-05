@@ -21,5 +21,8 @@ export async function GET(req: NextRequest) {
   const modes = await getSteamTrends()
     .then(items => refineTrendModes(items, 20_000))
     .catch(err => ({ error: String(err) }));
-  return NextResponse.json({ ...trends, modes });
+  const items = await getSteamTrends().catch(() => []);
+  const result = { ...trends, modes, trendsTotal: items.length };
+  console.log("[games] Cron game-trends", JSON.stringify(result));
+  return NextResponse.json(result);
 }
