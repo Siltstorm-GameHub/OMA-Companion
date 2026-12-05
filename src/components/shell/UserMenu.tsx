@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
-import { ChevronDown, LogOut, MessageCircleMore, ShieldCheck } from "@/components/icons";
+import { ChevronDown, LogOut, MessageCircleMore } from "@/components/icons";
 import RankedAvatar from "@/components/RankedAvatar";
 import PwaInstallButton from "@/components/PwaInstallButton";
 import { WHATSAPP_COMMUNITY_URL } from "@/lib/config";
 import { ME_NAV } from "./nav-config";
 
-/** Avatar-Menü rechts in der Kopfzeile: persönliche Bereiche, Admin, WhatsApp, App, Abmelden. */
+/** Avatar-Menü rechts in der Kopfzeile: Mein Profil, Münzen-Verlauf, WhatsApp-Community, App installieren, Abmelden. */
 export function UserMenu() {
   const { data: session } = useSession();
   const pathname = usePathname();
@@ -18,7 +18,6 @@ export function UserMenu() {
   const ref = useRef<HTMLDivElement>(null);
 
   const user = session?.user as { id?: string; name?: string | null; image?: string | null; role?: string } | undefined;
-  const isStaff = user?.role === "admin" || user?.role === "moderator";
   const name = user?.name ?? "?";
 
   // Schließen bei Klick außerhalb, Escape oder Seitenwechsel
@@ -61,9 +60,6 @@ export function UserMenu() {
               {item.label}
             </MenuLink>
           ))}
-          {isStaff && (
-            <MenuLink href="/admin" icon={<ShieldCheck className="size-4" aria-hidden />}>Admin-Bereich</MenuLink>
-          )}
           <div className="my-1.5 h-px bg-line" />
           <a
             href={WHATSAPP_COMMUNITY_URL}
@@ -74,6 +70,7 @@ export function UserMenu() {
           >
             <MessageCircleMore className="size-4" aria-hidden /> WhatsApp-Community
           </a>
+          {/* Erscheint nur, wenn die App installierbar und noch nicht installiert ist */}
           <PwaInstallButton />
           <button
             type="button"

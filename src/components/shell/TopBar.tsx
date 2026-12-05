@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Bell, Plus, ShieldCheck } from "@/components/icons";
+import { Bell, ShieldCheck } from "@/components/icons";
 import { useGuestGate } from "@/components/GuestGate";
 import { HUB_BADGE_EVENT, readHubBadge, toggleHub } from "@/lib/hub-events";
 import { UserMenu } from "./UserMenu";
@@ -12,7 +12,7 @@ import { GlobalSearch } from "./GlobalSearch";
 
 /**
  * Kopfzeile: am Handy mit Logo, am Desktop nur rechtsbündig (Logo steht in der Seitenleiste).
- * Suche · "Event erstellen" (Desktop) · Münzen · Glocke (öffnet den Community-Hub mit Benachrichtigungen
+ * Suche · Admin-Bereich (nur Admins/Mods) · Münzen · Glocke (öffnet den Community-Hub mit Benachrichtigungen
  * und Absprachen) · Avatar-Menü.
  * Höhe fest 3.5rem (Handy) bzw. 4.5rem (Desktop) — der Community-Hub dockt darunter an.
  */
@@ -49,17 +49,11 @@ export function TopBar() {
             <>
               {/* Handy/Tablet: Lupe (das Feld klappt unter der Kopfzeile auf) */}
               <div className="lg:hidden"><GlobalSearch mode="mobile" /></div>
-              {/* Jedes Mitglied darf Community-Events anlegen (Limits: lib/community-event-limits.ts) */}
-              <Link
-                href="/events/verwalten/neu"
-                className="hidden h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-bold text-primary-ink hover:bg-primary-hover lg:flex"
-              >
-                <Plus className="size-4" aria-hidden /> Event erstellen
-              </Link>
               {isStaff && (
                 <Link
                   href="/admin"
-                  className="grid size-10 place-items-center rounded-control border border-line bg-surface text-danger hover:border-line-strong lg:hidden"
+                  title="Admin-Bereich"
+                  className="grid size-10 place-items-center rounded-control border border-line bg-surface text-danger hover:border-line-strong lg:size-11"
                   aria-label="Admin-Bereich"
                 >
                   <ShieldCheck className="size-[1.125rem]" aria-hidden />
