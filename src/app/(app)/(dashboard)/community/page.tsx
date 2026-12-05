@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { LucideIcon } from "lucide-react";
 import { GateLink } from "@/components/GuestGate";
-import { ChevronRight, Trophy } from "@/components/icons";
+import { ChevronRight, MessageCircleMore, Trophy } from "@/components/icons";
+import PwaInstallButton from "@/components/PwaInstallButton";
 import { COMMUNITY_NAV } from "@/components/shell/nav-config";
+import { WHATSAPP_COMMUNITY_URL } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Community | OMA" };
 
@@ -54,6 +56,30 @@ export default function CommunityPage() {
           </GateLink>
         ))}
       </div>
+
+      {/* Am Desktop stehen diese beiden als Symbole unten in der Seitenleiste */}
+      <section aria-labelledby="community-dranbleiben" className="space-y-2.5">
+        <h2 id="community-dranbleiben" className="px-1 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-subtle">Dranbleiben</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <a
+            href={WHATSAPP_COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="card-hover flex min-h-20 items-center gap-3.5 rounded-card border border-line bg-surface p-4"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-control bg-success-soft text-success">
+              <MessageCircleMore className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-fg">WhatsApp-Community</span>
+              <span className="block text-xs leading-snug text-muted">Ankündigungen und Absprachen direkt aufs Handy</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+          </a>
+          {/* Nur im Handy-Browser, solange die App nicht installiert ist */}
+          <PwaInstallButton variant="tile" />
+        </div>
+      </section>
     </div>
   );
 }

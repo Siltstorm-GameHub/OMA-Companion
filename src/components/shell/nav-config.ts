@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { OmaProduct } from "@/components/OmaWordmark";
 import {
-  CalendarDays, Clapperboard, Coins, Gamepad2, Handshake, Heart, Home, Lightbulb, Server, Trophy, User, Users,
+  CalendarDays, Clapperboard, Gamepad2, Handshake, Heart, Home, Lightbulb, Server, Trophy, User, Users,
 } from "@/components/icons";
 
 /**
@@ -93,12 +93,6 @@ export const COMMUNITY_NAV: NavItem[] = [
   { href: "/clip-galerie", label: "Clips", icon: Clapperboard, alsoActiveOn: CLIP_PATHS },
   { href: "/servers", label: "Gameserver", icon: Server },
   { href: "/hub", label: "OMA Hub", icon: Heart, children: HUB_SUBNAV },
-];
-
-/** Persönliche Bereiche: am Desktop im Avatar-Menü, am Handy unter "Ich". */
-export const ME_NAV: NavItem[] = [
-  { href: "/profile", label: "Mein Profil", icon: User },
-  { href: "/points", label: "Münzen-Verlauf", icon: Coins },
 ];
 
 export const MOBILE_NAV: NavItem[] = [

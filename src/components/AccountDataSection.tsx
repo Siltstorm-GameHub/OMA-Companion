@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
-import { AlertTriangle } from "@/components/icons";
+import { AlertTriangle, LogOut } from "@/components/icons";
 
 // Muss zu DELETE_CONFIRM_PHRASE in src/lib/account-deletion.ts passen (dort serverseitig geprüft)
 const CONFIRM_PHRASE = "LÖSCHEN";
@@ -36,6 +36,16 @@ export default function AccountDataSection() {
     <section id="account">
       <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">🔒 Konto & Daten</h2>
       <div className="glass card-shine rounded-2xl p-4 flex flex-col gap-4">
+        {/* Am Desktop steht der Abmelde-Knopf in der Kopfzeile neben dem Profil — am Handy nur hier */}
+        <div className="flex items-center justify-between gap-3 border-b border-line pb-4 lg:hidden">
+          <div>
+            <p className="text-sm font-semibold text-white">Abmelden</p>
+            <p className="text-xs text-gray-500">Auf diesem Gerät von OMA abmelden.</p>
+          </div>
+          <button onClick={() => signOut()} className="shrink-0 inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold px-3 rounded-xl border border-line-strong hover:border-white/25 text-gray-200">
+            <LogOut className="size-3.5" aria-hidden /> Abmelden
+          </button>
+        </div>
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-white">Meine Daten herunterladen</p>

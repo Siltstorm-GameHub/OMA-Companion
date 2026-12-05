@@ -8,7 +8,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, Heart, Rocket } from "@/components/icons";
+import { ArrowLeft, Heart, MessageCircleMore, Rocket } from "@/components/icons";
+import PwaInstallButton from "@/components/PwaInstallButton";
+import { WHATSAPP_COMMUNITY_URL } from "@/lib/config";
 import { GateLink } from "@/components/GuestGate";
 import PollBadge from "@/components/PollBadge";
 import AdminNav from "@/app/(app)/(dashboard)/admin/AdminNav";
@@ -64,6 +66,7 @@ export function Sidebar({ support }: { support: SupportView }) {
           <NavSection title="Community" items={COMMUNITY_NAV} pathname={pathname} label="Community" />
           <LiveNow />
           <SupportRotator active={pathname.startsWith("/hub")} support={support} pathname={pathname} />
+          <SidebarFooter />
         </>
       )}
     </aside>
@@ -141,6 +144,25 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
         );
       })}
     </nav>
+  );
+}
+
+/** Ganz unten: WhatsApp-Community und App installieren als kleine Symbole, dazu Impressum/Datenschutz (Handy: Community-Seite). */
+function SidebarFooter() {
+  return (
+    <div className="-mt-3 flex items-center gap-0.5 px-1 text-xs text-subtle">
+      <a href={WHATSAPP_COMMUNITY_URL} target="_blank" rel="noopener noreferrer" title="WhatsApp-Community" aria-label="WhatsApp-Community"
+        className="grid size-9 place-items-center rounded-control transition-colors hover:bg-surface-2 hover:text-success">
+        <MessageCircleMore className="size-[1.125rem]" aria-hidden />
+      </a>
+      {/* Erscheint nur, wenn die App installierbar und noch nicht installiert ist */}
+      <PwaInstallButton variant="icon" />
+      <span className="ml-auto flex items-center gap-1.5 pr-1">
+        <Link href="/impressum" className="hover:text-fg">Impressum</Link>
+        <span aria-hidden>·</span>
+        <Link href="/datenschutz" className="hover:text-fg">Datenschutz</Link>
+      </span>
+    </div>
   );
 }
 

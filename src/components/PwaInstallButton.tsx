@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Share, X, Menu } from "@/components/icons";
+import { ChevronRight, Download, Share, X, Menu } from "@/components/icons";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -103,7 +103,12 @@ function HintPortal({
   );
 }
 
-export default function PwaInstallButton() {
+/**
+ * "App installieren" — erscheint nur, solange die App noch nicht installiert ist: im Handy-Browser immer
+ * (sonst mit Anleitung), am Desktop nur, wenn der Browser die Installation selbst anbietet (Chrome/Edge).
+ * variant "menu": schmale Zeile · "tile": Kachel wie auf der Community-Seite · "icon": kleines Symbol (Seitenleiste).
+ */
+export default function PwaInstallButton({ variant = "menu" }: { variant?: "menu" | "tile" | "icon" }) {
   const [mode, setMode]         = useState<Mode>("none");
   const [prompt, setPrompt]     = useState<BeforeInstallPromptEvent | null>(null);
   const [showHint, setShowHint] = useState(false);
@@ -114,19 +119,22 @@ export default function PwaInstallButton() {
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (standalone) return;
-    if (!isMobileBrowser()) return;
-
     if (isIosSafari()) { setMode("ios"); return; }
-
-    setMode("manual");
+    // Handy: Anleitung als Rückfall · Desktop: nur, wenn der Browser die Installation anbietet
+    if (isMobileBrowser()) setMode("manual");
 
     const handler = (e: Event) => {
       e.preventDefault();
       setPrompt(e as BeforeInstallPromptEvent);
       setMode("native");
     };
+    const installed = () => { setMode("none"); setPrompt(null); };
     window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    window.addEventListener("appinstalled", installed);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler);
+      window.removeEventListener("appinstalled", installed);
+    };
   }, []);
 
   async function install() {
@@ -151,11 +159,34 @@ export default function PwaInstallButton() {
 
   if (mode === "none") return null;
 
-  if (mode === "native") {
+  function trigger(onClick: () => void) {
+    if (variant === "icon") {
+      return (
+        <button ref={btnRef} type="button" onClick={onClick} title="App installieren" aria-label="App installieren"
+          className="grid size-9 place-items-center rounded-control text-subtle transition-colors hover:bg-surface-2 hover:text-primary-fg">
+          <Download className="size-[1.125rem]" aria-hidden />
+        </button>
+      );
+    }
+    if (variant === "tile") {
+      return (
+        <button ref={btnRef} type="button" onClick={onClick}
+          className="card-hover flex min-h-20 w-full items-center gap-3.5 rounded-card border border-line bg-surface p-4 text-left">
+          <span className="grid size-11 shrink-0 place-items-center rounded-control bg-primary-soft text-primary-fg">
+            <Download className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-fg">App installieren</span>
+            <span className="block text-xs leading-snug text-muted">OMA auf den Startbildschirm legen — startet wie eine echte App</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+        </button>
+      );
+    }
     return (
       <button
         ref={btnRef}
-        onClick={install}
+        onClick={onClick}
         className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-primary hover:text-primary-fg hover:bg-primary/8 transition-colors w-full"
       >
         <Download style={{ width: 13, height: 13 }} />
@@ -164,18 +195,15 @@ export default function PwaInstallButton() {
     );
   }
 
+  if (mode === "native") {
+    return trigger(install);
+  }
+
   const stepList = mode === "ios" ? steps.ios : steps.manual;
 
   return (
     <>
-      <button
-        ref={btnRef}
-        onClick={() => setShowHint(v => !v)}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-primary hover:text-primary-fg hover:bg-primary/8 transition-colors w-full"
-      >
-        <Download style={{ width: 13, height: 13 }} />
-        App installieren
-      </button>
+      {trigger(() => setShowHint(v => !v))}
 
       {showHint && (
         <HintPortal btnRef={btnRef} onClose={() => setShowHint(false)}>
