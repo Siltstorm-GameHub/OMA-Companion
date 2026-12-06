@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Play, Save, Loader2, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw } from "@/components/icons";
+import { Play, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw } from "@/components/icons";
+import { useOverlayAutoSave, SaveStatusBar } from "@/components/overlay/useOverlayAutoSave";
 import { AlertCard, AlertStyles, alertSlotStyle, playAlertSound, type AlertPhase } from "@/components/overlay/AlertCard";
 import {
   ALERT_ACCENTS, ALERT_POSITIONS, ALERT_SOUNDS, ALERT_STYLES, ALERT_TEXT_MAX, ALERT_TYPE_LABELS, DEFAULT_ALERT_CONFIG,
@@ -46,13 +47,14 @@ function Stage({ children, className = "", background = true }: { children: Reac
  * Dauer, Ton, Texte je Ereignis, Follower-Ziel — und Test-Alerts direkt ins OBS-Overlay.
  */
 export default function AlertSettings({
-  initialAlerts, initialFollowGoal, connected,
-}: { initialAlerts: AlertConfig; initialFollowGoal: number | null; connected: boolean }) {
+  initialAlerts, initialFollowGoal, connected, embedded = false,
+}: { initialAlerts: AlertConfig; initialFollowGoal: number | null; connected: boolean; /** In die Desktop-App eingebettet */ embedded?: boolean }) {
   const [cfg, setCfg] = useState(initialAlerts);
   const [goal, setGoal] = useState(initialFollowGoal ? String(initialFollowGoal) : "");
-  const [saved, setSaved] = useState(() => JSON.stringify({ a: initialAlerts, g: initialFollowGoal ? String(initialFollowGoal) : "" }));
-  const [saving, setSaving] = useState(false);
-  const dirty = JSON.stringify({ a: cfg, g: goal }) !== saved;
+  // Automatisch gespeichert wie die übrigen Reiter.
+  const goalNumber = Number(goal);
+  const saveStatus = useOverlayAutoSave({ alerts: cfg, followGoal: goal.trim() && goalNumber > 0 ? Math.round(goalNumber) : null });
+  const dirty = saveStatus !== "saved";
 
   // Vorschau: welcher Typ, Durchlauf-Zähler (key → Animation neu), Phase
   const [previewType, setPreviewType] = useState<TwitchEventType>("follow");
@@ -83,31 +85,12 @@ export default function AlertSettings({
     restart();
   }
 
-  async function save() {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/profile/overlay", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alerts: cfg, followGoal: goal.trim() ? Number(goal) : null }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error(data.error ?? "Speichern fehlgeschlagen"); return; }
-      const nextGoal = data.followGoal ? String(data.followGoal) : "";
-      setCfg(data.alerts);
-      setGoal(nextGoal);
-      setSaved(JSON.stringify({ a: data.alerts, g: nextGoal }));
-      toast.success("Alerts gespeichert – offene OBS-Quellen übernehmen sie in wenigen Sekunden");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function testInObs(type: TwitchEventType) {
-    if (dirty) toast("Hinweis: Der Test nutzt die zuletzt gespeicherten Einstellungen.");
+    if (dirty) toast("Hinweis: Der Test nutzt die zuletzt gespeicherten Einstellungen – kurz warten, bis gespeichert ist.");
     const res = await fetch("/api/profile/overlay/control", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ testAlert: type }),
     });
-    if (res.ok) toast.success(`Test-Alert „${ALERT_TYPE_LABELS[type].label}“ geschickt – erscheint gleich in OBS`);
+    if (res.ok) toast.success(`Test-Alert „${ALERT_TYPE_LABELS[type].label}“ geschickt – erscheint gleich ${embedded ? "im Studio-Bild" : "in OBS"}`);
     else toast.error("Test-Alert fehlgeschlagen");
   }
 
@@ -131,7 +114,7 @@ export default function AlertSettings({
               (nur Lesezugriff). Einrichten und testen kannst du hier schon jetzt.
             </p>
           </div>
-          <a href={LOGIN_URL} className="shrink-0 inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-[#9146ff] hover:bg-[#a970ff] text-white font-medium transition-colors">
+          <a href={LOGIN_URL} {...(embedded ? { target: "_blank", rel: "noreferrer" } : {})} className="shrink-0 inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-[#9146ff] hover:bg-[#a970ff] text-white font-medium transition-colors">
             <Tv2 className="w-4 h-4" /> Mit Twitch anmelden
           </a>
         </div>
@@ -238,7 +221,11 @@ export default function AlertSettings({
               <Play className="w-3.5 h-3.5" />
             </button>
           </div>
-          <p className="text-[11px] text-gray-500 mt-1">In OBS muss die Browserquelle Ton ausgeben dürfen (Standard).</p>
+          <p className="text-[11px] text-gray-500 mt-1">
+            {embedded
+              ? "Im Studio unter Einrichten → Lautstärken „Ton der Browserquellen“ eingeschaltet lassen (Standard)."
+              : "In OBS muss die Browserquelle Ton ausgeben dürfen (Standard)."}
+          </p>
         </div>
         <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
           <input type="checkbox" checked={cfg.showAvatar} onChange={e => set("showAvatar", e.target.checked)} className="accent-teal-500" />
@@ -308,14 +295,7 @@ export default function AlertSettings({
         <input type="number" min={1} value={goal} onChange={e => setGoal(e.target.value)} placeholder="z.B. 1000" className="input-glass !w-48" />
       </div>
 
-      <div className="sticky bottom-4 glass rounded-2xl p-3 flex items-center gap-3">
-        <span className="text-xs text-gray-500 flex-1">{dirty ? "Ungespeicherte Änderungen an den Alerts" : "Alerts gespeichert"}</span>
-        <button onClick={save} disabled={!dirty || saving}
-          className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-teal-500/15 border border-teal-500/40 text-teal-300 hover:bg-teal-500/25 transition-all font-medium disabled:opacity-40">
-          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-          Speichern
-        </button>
-      </div>
+      <SaveStatusBar status={saveStatus} />
     </div>
   );
 }

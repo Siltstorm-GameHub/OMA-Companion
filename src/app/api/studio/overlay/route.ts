@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudioUser } from "@/lib/studio/auth";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl, STREAMER_OVERLAY_SETTINGS_PATH } from "@/lib/overlay";
+import { STUDIO_OVERLAY_EDITOR_PATH } from "@/lib/studio/overlay-editor-auth";
 import { appBaseUrl } from "@/lib/brand";
 import { overlayControlState, applyOverlayControl } from "@/lib/overlay-control";
 import { SCENE_LABELS, OVERLAY_SCENES } from "@/components/overlay/types";
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     overlayUrl: buildStreamerOverlayUrl(r.userId, token),
     settingsUrl: `${appBaseUrl()}${STREAMER_OVERLAY_SETTINGS_PATH}`,
+    // Eingebetteter Editor in der App (App hängt den Geräte-Schlüssel selbst an, siehe lib/studio/overlay-editor-auth)
+    editorUrl: `${appBaseUrl()}${STUDIO_OVERLAY_EDITOR_PATH}`,
     scenes: OVERLAY_SCENES.map(id => ({ id, label: SCENE_LABELS[id] })),
     state,
   }, { headers: NO_STORE });

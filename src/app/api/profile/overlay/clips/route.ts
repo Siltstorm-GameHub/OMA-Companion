@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { getOverlayEditorUserId } from "@/lib/studio/overlay-editor-auth";
 import { prisma } from "@/lib/prisma";
 import { getChannelClips, getClipRestrictions, invalidateClipBlocks, invalidateClipPool } from "@/lib/overlay-clips";
 
 /** Eigene Clips im Community-Clip-Loop: abmelden/wieder anmelden und einzelne Clips ausschließen. */
 
 async function currentUser() {
-  const session = await auth();
-  if (!session?.user?.id) return null;
-  return prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, twitchLogin: true, overlayClipsOptOut: true } });
+  const userId = await getOverlayEditorUserId(); // auch aus dem eingebetteten Editor der Desktop-App
+  if (!userId) return null;
+  return prisma.user.findUnique({ where: { id: userId }, select: { id: true, twitchLogin: true, overlayClipsOptOut: true } });
 }
 
 /** `optIn` = Clips laufen im Loop (Standard), gespeichert wird die Abmeldung (overlayClipsOptOut). */

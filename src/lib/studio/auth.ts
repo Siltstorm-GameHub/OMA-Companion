@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
  *
  * Der Geräte-Schlüssel gilt nur für die Studio-Routen sowie für Ergebnis-Meldungen und Nachweis-Uploads
  * (getStudioUser wird nur dort abgefragt) — nicht für Admin-Funktionen oder den Rest der Webseite.
+ * Ausnahme: Der in die App eingebettete Overlay-Editor (/studio/overlay-editor) und die Speicher-Routen
+ * der Overlay-Einstellungen (siehe lib/studio/overlay-editor-auth) — die App hängt den Schlüssel dort selbst an.
  * Unter /profile/overlay/studio (Profil → OBS-Overlay) sieht das Mitglied seine Geräte und kann jedes jederzeit trennen.
  */
 
@@ -54,8 +56,8 @@ export function cleanDeviceName(input: unknown) {
 const USER_SELECT = { id: true, name: true, username: true, email: true, image: true, role: true, points: true, rankPoints: true } as const;
 
 /** Mitglied zum Geräte-Schlüssel der Anfrage (oder null). Gleiche Felder wie getSessionUser(). */
-export async function getStudioUser(req: Request) {
-  const h = req.headers.get("authorization") ?? "";
+export async function getStudioUser(req: Request | Headers) {
+  const h = (req instanceof Headers ? req : req.headers).get("authorization") ?? "";
   const m = h.match(/^Bearer\s+(omast_[A-Za-z0-9_-]{20,100})$/);
   if (!m) return null;
   const device = await prisma.studioDevice.findUnique({ where: { tokenHash: sha256(m[1]) } });

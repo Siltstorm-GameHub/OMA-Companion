@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  Tv2, Check, RefreshCw, Save, Loader2, Radio, Move, Zap,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, Timer, LayoutGrid, Sparkles, Settings, Wand2, Users, MessageCircle, Bell,
+  Tv2, Check, RefreshCw, Loader2, Radio, Move, Zap,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -26,15 +26,18 @@ import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBac
 import MyClipsPanel from "./MyClipsPanel";
 import SceneLink, { obsDragUrl } from "./SceneLink";
 import AlertSettings from "./AlertSettings";
+import { useOverlayAutoSave, SaveStatusBar } from "@/components/overlay/useOverlayAutoSave";
 import type { AlertConfig } from "@/components/overlay/twitchTypes";
 
 
-const TABS: { key: SettingsTab; label: string; icon: typeof Tv2 }[] = [
-  { key: "look",     label: "Aussehen",  icon: Sparkles },
-  { key: "clips",    label: "Clips",     icon: Clapperboard },
-  { key: "layout",   label: "Layout",    icon: LayoutGrid },
-  { key: "alerts",   label: "Alerts",    icon: Bell },
-  { key: "advanced", label: "Erweitert", icon: Settings },
+/** Reihenfolge nach Häufigkeit: erst das Aussehen im Spiel (Layout), dann die Vollbild-Szenen, Clips,
+ *  Alerts — selten Gebrauchtes (Leicht-Modus, gemeinsam streamen, Links) unter "Allgemein". */
+const TABS: { key: SettingsTab; label: string; icon: typeof Tv2; help: string }[] = [
+  { key: "layout",   label: "Layout",        icon: LayoutGrid,   help: "Welche Kacheln wo im Bild stehen – je Szene. Mit einer Vorlage starten, dann per Ziehen anpassen." },
+  { key: "look",     label: "Pause & Intro", icon: Moon,         help: "Texte und Hintergrund der Vollbild-Szenen Pause, Intro, Clip-Pause und Outro." },
+  { key: "clips",    label: "Clips",         icon: Clapperboard, help: "Welche Community-Clips in Intro, Clip-Pause und Outro laufen – und ob deine eigenen dabei sind." },
+  { key: "alerts",   label: "Alerts",        icon: Bell,         help: "Follower, Subs, Bits und Raids: Design, Ton, Texte und Follower-Ziel." },
+  { key: "advanced", label: "Allgemein",     icon: Settings,     help: "Leicht-Modus, gemeinsam streamen und weitere Optionen." },
 ];
 
 const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = [
@@ -47,7 +50,7 @@ const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = 
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "look", everConnected, eventReason, initialAlerts, initialFollowGoal, twitchConnected,
+  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, twitchConnected, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -70,6 +73,8 @@ export default function StreamerOverlaySettings({
   initialFollowGoal: number | null;
   /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
   twitchConnected: boolean;
+  /** In die Desktop-App eingebettet (/studio/overlay-editor): ohne OBS-Anleitung, Assistent und Webseiten-Links. */
+  embedded?: boolean;
 }) {
   const [overlayUrl, setOverlayUrl] = useState(initialUrl);
   const [tab, setTab] = useState<SettingsTab>(initialSettingsTab);
@@ -78,14 +83,14 @@ export default function StreamerOverlaySettings({
   const [wizardOpen, setWizardOpen] = useState(false);
   // Assistent beim ersten Besuch: Link noch nie geöffnet und Assistent nicht schon geschlossen.
   useEffect(() => {
-    if (everConnected) return;
+    if (everConnected || embedded) return;
     const t = setTimeout(() => {
       let done = false;
       try { done = localStorage.getItem(WIZARD_DONE_KEY) === "1"; } catch { /* ohne Speicher: anzeigen */ }
       if (!done) setWizardOpen(true);
     }, 0);
     return () => clearTimeout(t);
-  }, [everConnected]);
+  }, [everConnected, embedded]);
   const initialTab: LayoutTab = activeEvent || streamingEvents.length > 0 ? "event" : "profile";
   const [pauseText, setPauseText] = useState(initialPauseText ?? "");
   const [lite, setLite] = useState(initialLite);
@@ -95,15 +100,14 @@ export default function StreamerOverlaySettings({
   const [clipsMuted, setClipsMuted] = useState(initialClips.muted);
   const [introText, setIntroText] = useState(initialClips.introText ?? "");
   const [outroText, setOutroText] = useState(initialClips.outroText ?? "");
-  const clipsBody = () => ({ source: clipSource, muted: clipsMuted, introText: introText.trim() || null, outroText: outroText.trim() || null });
-  const snapshot = () => JSON.stringify({ pauseText: pauseText.trim(), lite, togetherHint, pauseBackground, clips: clipsBody() });
-  const [saved, setSaved] = useState(() => JSON.stringify({
-    pauseText: initialPauseText ?? "", lite: initialLite, togetherHint: initialTogetherHint, pauseBackground: initialPauseBackground,
-    clips: { source: initialClips.source, muted: initialClips.muted, introText: initialClips.introText, outroText: initialClips.outroText },
-  }));
-  const [saving, setSaving] = useState(false);
+  // Automatisch gespeichert (wie Layout und Alerts) — Texte erst kurz nach dem Tippen.
+  const saveStatus = useOverlayAutoSave({
+    pauseText: pauseText.trim() || null, lite, togetherHint, pauseBackground,
+    clips: { source: clipSource, muted: clipsMuted, introText: introText.trim() || null, outroText: outroText.trim() || null },
+  });
   const [regenerating, setRegenerating] = useState(false);
-  const dirty = snapshot() !== saved;
+  // Links auf andere Seiten der Webseite: eingebettet im Browser öffnen (die App hat dort keine Anmeldung).
+  const external = embedded ? { target: "_blank", rel: "noreferrer" } : {};
 
   const sceneUrl = (scene: string) => { const u = new URL(overlayUrl); u.searchParams.set("scene", scene); return u.toString(); };
   const pauseUrl = sceneUrl("pause");
@@ -112,23 +116,6 @@ export default function StreamerOverlaySettings({
   const outroUrl = sceneUrl("outro");
   // Chat-Quelle: eigener Pfad mit demselben Token (siehe overlay/streamer/[userId]/chat).
   const chatUrl = (() => { const u = new URL(overlayUrl); u.pathname = `${u.pathname.replace(/\/$/, "")}/chat`; return u.toString(); })();
-
-  async function save() {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/profile/overlay", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pauseText: pauseText.trim() || null, lite, togetherHint, pauseBackground, clips: clipsBody() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error(data.error ?? "Speichern fehlgeschlagen"); return; }
-      setSaved(snapshot());
-      toast.success("Gespeichert – dein Overlay in OBS übernimmt es in wenigen Sekunden");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function regenerate() {
     if (!confirm("Neue Links erzeugen? Die bisherigen funktionieren danach nicht mehr – du musst sie in OBS ersetzen.")) return;
@@ -145,7 +132,8 @@ export default function StreamerOverlaySettings({
   }
 
   const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wide";
-  const settingsTab = tab === "look" || tab === "clips";
+  const statusTab = tab === "look" || tab === "clips" || tab === "advanced";
+  const currentHelp = TABS.find(t => t.key === tab)?.help;
 
   if (wizardOpen) {
     return (
@@ -170,6 +158,16 @@ export default function StreamerOverlaySettings({
   return (
     <div className="flex items-start justify-center p-4 sm:p-8">
       <div className="w-full max-w-3xl space-y-4">
+        {embedded ? (
+          <p className="flex items-center gap-1.5 text-xs text-gray-500 px-1">
+            <Radio className={`w-3.5 h-3.5 shrink-0 ${activeEvent ? "text-primary-fg" : "text-gray-600"}`} />
+            {activeEvent
+              ? <>Gerade: <span className="text-gray-300">Turnier läuft · {activeEvent.title}</span> – dein Overlay zeigt die Turnier-Ansicht.</>
+              : <>Gerade: <span className="text-gray-300">Normales Streamen</span> – bei einem laufenden OMA-Turnier wechselt dein Overlay automatisch in die Turnier-Ansicht.</>}
+            <span className="grow" />
+            <span className="shrink-0">Änderungen erscheinen nach 1–2 s im Bild.</span>
+          </p>
+        ) : (<>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5 mb-1">
@@ -231,6 +229,7 @@ export default function StreamerOverlaySettings({
         </div>
 
         <StudioAppCard />
+        </>)}
 
         {/* ── Reiter ── */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -247,53 +246,10 @@ export default function StreamerOverlaySettings({
             </button>
           ))}
         </div>
+        {currentHelp && <p className="text-xs text-gray-500 -mt-1 px-1">{currentHelp}</p>}
 
         {tab === "look" && (
           <>
-            <div className="glass rounded-2xl p-5">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" checked={lite} onChange={e => setLite(e.target.checked)} className="accent-teal-400 mt-1" />
-                <span>
-                  <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium">
-                    <Zap className="w-3.5 h-3.5 text-amber-300" /> Leicht-Modus
-                    <HelpTip text="Spart Rechenleistung: keine Glas- und Unschärfe-Effekte, keine Dauer-Animationen. Einschalten, wenn dein Stream ruckelt." />
-                  </span>
-                  <span className="block text-xs text-gray-500">
-                    Ohne Glas-, Unschärfe- und Dauer-Animationen. Empfohlen, wenn OBS ruckelt oder das Overlay flackert.
-                  </span>
-                </span>
-              </label>
-            </div>
-
-            <div className="glass rounded-2xl p-5 space-y-4">
-              <div>
-                <h2 className={`${sectionTitle} flex items-center gap-1.5`}>
-                  Gemeinsam streamen
-                  <HelpTip text="Gilt, wenn du in der Live-Steuerung eine Session mit anderen Streamern hast – oder bei einem Turnier, in dem weitere Teilnehmer live sind." />
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Zuschauer sehen alle Streams nebeneinander auf der „Zusammen ansehen“-Seite der App.
-                </p>
-              </div>
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" checked={togetherHint} onChange={e => setTogetherHint(e.target.checked)} className="accent-teal-400 mt-1" />
-                <span>
-                  <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium"><Users className="w-3.5 h-3.5 text-teal-300" /> Hinweis im Overlay</span>
-                  <span className="block text-xs text-gray-500">
-                    Die Logo-Kachel zeigt abwechselnd „Gemeinsam live mit …“ und den Link zu allen Streams, die Pause-Szene
-                    unten ebenfalls.
-                  </span>
-                </span>
-              </label>
-              <div>
-                <SceneLink icon={MessageCircle} label="Chat für OBS" hint="eigene Quelle, Größe frei wählbar" url={chatUrl} dragUrl={obsDragUrl(chatUrl, "OMA Chat", { width: 420, height: 640 })} />
-                <p className="text-xs text-gray-500 mt-1.5">
-                  Zeigt deinen Twitch-Chat und beim gemeinsamen Streamen automatisch die Chats aller Beteiligten – mit
-                  farbiger Markierung, aus welchem Kanal eine Nachricht kommt. Durchsichtig, neue Nachrichten unten.
-                </p>
-              </div>
-            </div>
-
             <div className="glass rounded-2xl p-5 space-y-3">
               <h2 className={sectionTitle}>Texte</h2>
               <div className="grid sm:grid-cols-3 gap-3">
@@ -384,7 +340,9 @@ export default function StreamerOverlaySettings({
               </label>
               <p className="flex items-start gap-1.5 text-xs text-gray-500">
                 <Timer className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                <span>Den Countdown fürs Intro startest du in der <Link href="/profile/overlay/live" className="text-teal-300 hover:underline">Live-Steuerung</Link>.</span>
+                {embedded
+                  ? <span>Den Countdown fürs Intro startest du in der Szenen-Leiste unter dem Bild (Stream → Live).</span>
+                  : <span>Den Countdown fürs Intro startest du in der <Link href="/profile/overlay/live" className="text-teal-300 hover:underline">Live-Steuerung</Link>.</span>}
               </p>
             </div>
             <MyClipsPanel />
@@ -397,12 +355,57 @@ export default function StreamerOverlaySettings({
         </div>
 
         {tab === "alerts" && (
-          <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} />
+          <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} embedded={embedded} />
         )}
 
         {tab === "advanced" && (
+          <>
+            <div className="glass rounded-2xl p-5">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={lite} onChange={e => setLite(e.target.checked)} className="accent-teal-400 mt-1" />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium">
+                    <Zap className="w-3.5 h-3.5 text-amber-300" /> Leicht-Modus
+                    <HelpTip text="Spart Rechenleistung: keine Glas- und Unschärfe-Effekte, keine Dauer-Animationen. Einschalten, wenn dein Stream ruckelt." />
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    Ohne Glas-, Unschärfe- und Dauer-Animationen. Empfohlen, wenn OBS ruckelt oder das Overlay flackert.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="glass rounded-2xl p-5 space-y-4">
+              <div>
+                <h2 className={`${sectionTitle} flex items-center gap-1.5`}>
+                  Gemeinsam streamen
+                  <HelpTip text="Gilt, wenn du in der Live-Steuerung eine Session mit anderen Streamern hast – oder bei einem Turnier, in dem weitere Teilnehmer live sind." />
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Zuschauer sehen alle Streams nebeneinander auf der „Zusammen ansehen“-Seite der App.
+                </p>
+              </div>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={togetherHint} onChange={e => setTogetherHint(e.target.checked)} className="accent-teal-400 mt-1" />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium"><Users className="w-3.5 h-3.5 text-teal-300" /> Hinweis im Overlay</span>
+                  <span className="block text-xs text-gray-500">
+                    Die Logo-Kachel zeigt abwechselnd „Gemeinsam live mit …“ und den Link zu allen Streams, die Pause-Szene
+                    unten ebenfalls.
+                  </span>
+                </span>
+              </label>
+              {!embedded && <div>
+                <SceneLink icon={MessageCircle} label="Chat für OBS" hint="eigene Quelle, Größe frei wählbar" url={chatUrl} dragUrl={obsDragUrl(chatUrl, "OMA Chat", { width: 420, height: 640 })} />
+                <p className="text-xs text-gray-500 mt-1.5">
+                  Zeigt deinen Twitch-Chat und beim gemeinsamen Streamen automatisch die Chats aller Beteiligten – mit
+                  farbiger Markierung, aus welchem Kanal eine Nachricht kommt. Durchsichtig, neue Nachrichten unten.
+                </p>
+              </div>}
+            </div>
+
           <div className="glass rounded-2xl p-5 space-y-4">
-            <div>
+            {!embedded && <div>
               <h2 className={`${sectionTitle} flex items-center gap-1.5`}>
                 Feste Links je Szene
                 <HelpTip text="Normalerweise reicht dein einer Overlay-Link – die Szene wechselst du in der Live-Steuerung. Feste Links zeigen immer dieselbe Szene, egal was die Live-Steuerung sagt." />
@@ -417,22 +420,22 @@ export default function StreamerOverlaySettings({
                 <SceneLink icon={Clapperboard} label="Clips" hint="Clip-Pause" url={clipsUrl} dragUrl={obsDragUrl(clipsUrl, "OMA Clips")} />
                 <SceneLink icon={LogOut} label="Outro" hint="Clips zum Schluss" url={outroUrl} dragUrl={obsDragUrl(outroUrl, "OMA Outro")} />
               </div>
-            </div>
+            </div>}
             {streamingEvents.filter(e => e.id !== activeEvent?.id).length > 0 && (
-              <div className="border-t border-white/[0.06] pt-4">
+              <div className={embedded ? "" : "border-t border-white/[0.06] pt-4"}>
                 <h2 className={sectionTitle}>Als Streamer angemeldet</h2>
                 <p className="text-xs text-gray-500 mt-1 mb-2">Erscheinen automatisch, sobald sie losgehen:</p>
                 <ul className="space-y-0.5 text-xs">
                   {streamingEvents.filter(e => e.id !== activeEvent?.id).map(e => (
                     <li key={e.id}>
-                      <Link href={`/tournament/${e.id}`} className="text-teal-300 hover:underline">{e.title}</Link>
+                      <Link href={`/tournament/${e.id}`} {...external} className="text-teal-300 hover:underline">{e.title}</Link>
                       <span className="text-gray-500"> · {formatBerlinDate(new Date(e.startAt), { weekday: "short", day: "2-digit", month: "2-digit" })}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-            <div className="border-t border-white/[0.06] pt-4">
+            {!embedded && <div className="border-t border-white/[0.06] pt-4">
               <h2 className={sectionTitle}>Sicherheit</h2>
               <button
                 onClick={regenerate}
@@ -443,26 +446,16 @@ export default function StreamerOverlaySettings({
                 Links neu erzeugen
               </button>
               <p className="text-xs text-gray-500 mt-1.5">Z.B. wenn ein Link versehentlich im Stream zu sehen war. Danach in OBS ersetzen.</p>
-            </div>
+            </div>}
+            {embedded && streamingEvents.filter(e => e.id !== activeEvent?.id).length === 0 && (
+              <p className="text-xs text-gray-500">Overlay-Links für OBS und „Links neu erzeugen“ findest du auf oma-app.de unter Profil → OBS-Overlay – in der App brauchst du sie nicht.</p>
+            )}
           </div>
+          </>
         )}
 
-        {/* ── Speichern (Aussehen & Clips) ── */}
-        {(settingsTab || dirty) && (
-          <div className="sticky bottom-4 glass rounded-2xl p-3 flex items-center gap-3">
-            <span className="text-xs text-gray-500 flex-1">
-              {dirty ? "Ungespeicherte Änderungen an Aussehen oder Clips" : "Aussehen und Clips gespeichert"}
-            </span>
-            <button
-              onClick={save}
-              disabled={!dirty || saving}
-              className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-teal-500/15 border border-teal-500/40 text-teal-300 hover:bg-teal-500/25 transition-all font-medium disabled:opacity-40"
-            >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Speichern
-            </button>
-          </div>
-        )}
+        {/* ── Automatisch gespeichert (Layout und Alerts haben ihre eigene Zeile) ── */}
+        {statusTab && <SaveStatusBar status={saveStatus} />}
       </div>
     </div>
   );

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Swords, Sparkles, Moon, Clapperboard, RotateCcw, Check, Loader2, Heart } from "@/components/icons";
+import { Swords, Sparkles, Moon, Clapperboard, RotateCcw, Heart } from "@/components/icons";
 import LayoutEditor from "./LayoutEditor";
+import { SaveStatusBar } from "./useOverlayAutoSave";
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
@@ -209,21 +210,14 @@ export default function OverlayLayoutsEditor({
           defaultPositions={DEFAULT_TWITCH_POSITIONS} value={layouts.twitch} onChange={set("twitch")} stacking={false} preview={preview} />
       )}
 
-      <div className="sticky bottom-4 glass rounded-2xl p-3 flex items-center gap-3">
-        <span className={`flex items-center gap-1.5 text-xs flex-1 ${failed ? "text-rose-300" : "text-gray-500"}`}>
-          {saving || changed.length > 0
-            ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Wird gespeichert …</>
-            : failed
-              ? "Speichern fehlgeschlagen – nächste Änderung versucht es erneut"
-              : <><Check className="w-3.5 h-3.5 text-teal-300" /> Layout automatisch gespeichert</>}
-        </span>
+      <SaveStatusBar status={saving ? "saving" : failed ? "failed" : changed.length > 0 ? "saving" : "saved"}>
         <button
           onClick={reset}
           className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg border border-white/[0.08] text-gray-400 hover:text-gray-200 transition-all"
         >
           <RotateCcw className="w-3.5 h-3.5" /> Diese Szene auf Standard
         </button>
-      </div>
+      </SaveStatusBar>
     </div>
   );
 }

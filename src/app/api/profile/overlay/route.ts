@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { getOverlayEditorUserId } from "@/lib/studio/overlay-editor-auth";
 import { prisma } from "@/lib/prisma";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl, STREAMER_OVERLAY_SETTINGS_PATH } from "@/lib/overlay";
 import { sanitizeLayout, sanitizePauseText, parseStreamerConfig, sanitizeClipConfig } from "@/components/overlay/layout";
@@ -10,9 +10,10 @@ import { invalidateStreamerConfig } from "@/lib/overlay-state";
 import { TWITCH_ELEMENT_KEYS, sanitizeAlertConfig, sanitizeFollowGoal } from "@/components/overlay/twitchTypes";
 
 async function requireStreamer() {
-  const session = await auth();
-  if (!session?.user?.id) return { error: NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 }) };
-  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, twitchLogin: true } });
+  // Website-Login oder Geräte-Schlüssel der Desktop-App (eingebetteter Editor)
+  const userId = await getOverlayEditorUserId();
+  if (!userId) return { error: NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 }) };
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, twitchLogin: true } });
   if (!user) return { error: NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 }) };
   if (!user.twitchLogin) {
     return { error: NextResponse.json({ error: "Kein Twitch-Konto hinterlegt", code: "NO_TWITCH" }, { status: 400 }) };

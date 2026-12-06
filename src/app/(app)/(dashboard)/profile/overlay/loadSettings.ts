@@ -1,0 +1,59 @@
+import { prisma } from "@/lib/prisma";
+import { ensureUserOverlayToken, buildStreamerOverlayUrl } from "@/lib/overlay";
+import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEventMode, getStreamerConfig } from "@/lib/overlay-state";
+import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
+import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
+
+/**
+ * Daten der Overlay-Einstellungen eines Mitglieds — gemeinsam für die Webseite (/profile/overlay)
+ * und den in die Desktop-App eingebetteten Editor (/studio/overlay-editor).
+ * `null` = Mitglied nicht gefunden, `"no-twitch"` = noch kein Twitch-Konto im Profil.
+ */
+export async function loadOverlaySettings(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, twitchLogin: true, overlayLayoutJson: true },
+  });
+  if (!user) return null;
+  if (!user.twitchLogin) return "no-twitch" as const;
+
+  const token = await ensureUserOverlayToken(user.id);
+  const config = parseStreamerConfig(user.overlayLayoutJson);
+
+  // Status: was zeigt der Link genau jetzt — und für welche kommenden Events ist der User als
+  // Streamer angemeldet (die erscheinen dann automatisch, ohne hier etwas tun zu müssen)?
+  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected] = await Promise.all([
+    getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
+    getStreamerUpcomingEvents(user.id),
+    prisma.overlayPresence.count({ where: { userId: user.id } }),
+    explainStreamerEventMode(user.id).catch(() => null),
+    prisma.twitchBroadcaster.count({ where: { userId: user.id } }).then(n => n > 0),
+  ]);
+  const activeEvent = activeEventId
+    ? await prisma.event.findUnique({ where: { id: activeEventId }, select: { id: true, title: true } })
+    : null;
+
+  return {
+    overlayUrl: buildStreamerOverlayUrl(user.id, token),
+    initialLayouts: {
+      event: config.event ?? defaultStreamerEventLayout(),
+      profile: config.profile ?? defaultProfileLayout(),
+      pause: config.pauseLayout ?? defaultPauseLayout(),
+      clips: config.clipLayout ?? defaultClipLayout(),
+      twitch: config.twitchLayout ?? defaultTwitchLayout(),
+    },
+    initialPauseText: config.pauseText,
+    initialLite: config.lite,
+    initialTogetherHint: config.togetherHint,
+    initialPauseBackground: config.pauseBackground,
+    initialClips: config.clips,
+    activeEvent,
+    streamingEvents,
+    everConnected: presenceCount > 0,
+    eventReason: activeEventId ? null : eventReason,
+    initialAlerts: config.alerts,
+    initialFollowGoal: config.followGoal,
+    twitchConnected,
+  };
+}
