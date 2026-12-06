@@ -3,6 +3,8 @@ import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
 import { eventScopeWhere, getCaptainedSquadIds, hasMinRole } from "@/lib/roles";
 import { resolveGameKey } from "@/lib/studio/calibration";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
+import { teamOf } from "@/lib/tournaments/match-teams";
 
 /**
  * Was die Desktop-App für ein verbundenes Mitglied anzeigt (GET /api/studio/me):
@@ -66,7 +68,10 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     id: true, eventId: true, round: true, title: true, scheduledAt: true, player1Id: true, player2Id: true,
     isThirdPlace: true, leg: true,
     entries: { select: { userId: true } },
-    event: { select: { title: true, game: true, statFields: true, format: true, series: { select: { seriesStatConfig: true } } } },
+    event: { select: {
+      title: true, game: true, statFields: true, format: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
+      series: { select: { seriesStatConfig: true } },
+    } },
     submissions: {
       where: { userId },
       select: { forUserId: true, status: true, score1: true, score2: true, placement: true, score: true, statsJson: true, updatedAt: true },
@@ -119,7 +124,9 @@ export async function studioOverview(user: { id: string; role: string }, origin:
       try { const s = JSON.parse(m.event.statFields || "[]"); if (Array.isArray(s)) statFields = s.filter((x) => typeof x === "string"); } catch { /* egal */ }
       // Termine einer Reihe haben oft keine eigenen Felder -> die der Reihe (wie in der Ergebnis-Prüfung)
       if (!statFields.length) statFields = seriesEventStatFieldsFromConfig(m.event.series?.seriesStatConfig);
-      statFields = statFields.slice(0, 12);
+      // "Match Win" (Sieg je Runde, alle zusammen oder Team A/B) ist kein normales Feld — die App fragt es eigens ab
+      const trackMatchWin = !duel && tracksMatchWin({ ...m.event, seriesStatConfig: m.event.series?.seriesStatConfig ?? null });
+      statFields = statFields.filter((f) => f !== "Match Win").slice(0, 12);
       return {
         id: m.id,
         eventId: m.eventId,
@@ -143,10 +150,12 @@ export async function studioOverview(user: { id: string; role: string }, origin:
             name: nameOf(e.userId),
             ingameName: ingameOf(e.userId, m.event.game),
             me: e.userId === userId,
-            reported: sub ? { status: sub.status, stats: parseStats(sub.statsJson) } : null,
+            reported: sub ? { status: sub.status, stats: parseStats(sub.statsJson), team: teamOf(parseStats(sub.statsJson)) } : null,
           };
         }),
         statFields,
+        // Match Win wird erfasst: Meldungen schicken "Match Win" (0/1) und team ("own"/"enemy" aus Sicht des Melders)
+        trackMatchWin,
         mySubmission: own ? { status: own.status, score1: own.score1, score2: own.score2, placement: own.placement, score: own.score, stats: parseStats(own.statsJson), updatedAt: own.updatedAt.toISOString() } : null,
         url: `${origin}/tournament/${m.eventId}`,
       };

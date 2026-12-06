@@ -1,4 +1,5 @@
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
+import { TEAM_KEY, teamOf } from "@/lib/tournaments/match-teams";
 import { prisma } from "@/lib/prisma";
 import { applyMatchResult, ApplyMatchResultError, isKnockoutMatch } from "@/lib/tournaments/applyMatchResult";
 
@@ -84,7 +85,8 @@ export type SubmissionValues = {
   advancerId?: string | null;
   placement: number | null;
   score: number | null;
-  statsJson: Record<string, number> | null;
+  /** Zahlen je Stat; dazu höchstens der Team-Marker "_team" ("A"/"B", siehe lib/tournaments/match-teams.ts) */
+  statsJson: Record<string, number | string> | null;
 };
 
 /** 1v1-Match = feste Spieler-Slots; alles andere (FFA/Coop/Team) läuft über MatchEntry-Zeilen. */
@@ -174,6 +176,19 @@ export async function checkSubmissionValues(eventId: string, subjectUserId: stri
  *  - provisional = false (Admin): regulär über applyMatchResult — Bracket-Aufrücken, Punkte, Match bestätigt.
  *  - provisional = true (Teilnehmer-Meldung): sofort sichtbar, aber ohne Punktevergabe und unbestätigt.
  */
+/** Meldung ohne Team-Angabe: ein vorhandenes Team des Eintrags (Turnierverwaltung) bleibt erhalten. */
+async function withEntryTeam(entryId: string, stats: SubmissionValues["statsJson"]): Promise<string | null> {
+  const out: Record<string, number | string> = { ...(stats ?? {}) };
+  if (!teamOf(out)) {
+    const entry = await prisma.matchEntry.findUnique({ where: { id: entryId }, select: { statsJson: true } });
+    let prev: Record<string, unknown> | null = null;
+    try { prev = entry?.statsJson ? JSON.parse(entry.statsJson) : null; } catch { prev = null; }
+    const t = teamOf(prev);
+    if (t) out[TEAM_KEY] = t;
+  }
+  return Object.keys(out).length ? JSON.stringify(out) : null;
+}
+
 export async function applySubmissionValues(
   eventId: string,
   submissionId: string,
@@ -196,7 +211,7 @@ export async function applySubmissionValues(
         where: { id: plan.entryId },
         // Wie der Admin-Weg (applyMatchResult): nur die Stats zählen. placement/score der Einträge bleiben leer —
         // sie würden sonst den Rundensieger (placement === 1) auf der Turnierseite und im Overlay setzen.
-        data: { placement: null, score: null, statsJson: v.statsJson ? JSON.stringify(v.statsJson) : null },
+        data: { placement: null, score: null, statsJson: await withEntryTeam(plan.entryId, v.statsJson) },
       }),
       prisma.match.update({ where: { id: matchId }, data: { playedAt: new Date(), resultConfirmed: !provisional } }),
     ]);

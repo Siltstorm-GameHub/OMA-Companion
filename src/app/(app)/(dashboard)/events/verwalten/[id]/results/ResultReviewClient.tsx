@@ -160,7 +160,7 @@ function SubmissionCard({ eventId, match, sub, statFields }: { eventId: string; 
         <p className="text-xs text-primary-fg">
           Ursprünglich gemeldet: {match.isDuel
             ? `${sub.original.score1 ?? "–"} : ${sub.original.score2 ?? "–"}`
-            : Object.entries(sub.original.statsJson ?? {}).map(([k, v]) => `${k} ${v}`).join(", ") || "–"}
+            : Object.entries(sub.original.statsJson ?? {}).map(([k, v]) => (k === "_team" ? `Team ${v}` : `${k} ${v}`)).join(", ") || "–"}
         </p>
       )}
 
