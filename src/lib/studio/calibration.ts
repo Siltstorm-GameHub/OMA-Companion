@@ -22,6 +22,10 @@ import { gameNameKey } from "@/lib/games/slug";
  *  - history: die letzten Fassungen je Art (zum Wiederherstellen)
  *  - hits:    wie oft die Art beim Melden benutzt wurde und wie oft der Spieler die erkannten Werte noch geändert hat
  *
+ * win (nur stats): Sieg als Stat-Wert, z. B. „Match Win“ – wer im Siegerteam war, bekommt 1, sonst 0. Abgeleitet aus den
+ * Punkten beider Teams (own/enemy) oder einer Sieg/Niederlage-Anzeige (outcome); team = Zeilen des eigenen Teams im
+ * Scoreboard (damit die App beim Eintragen der ganzen Lobby weiß, wer zu welchem Team gehört).
+ *
  * anchor "center": Die Anzeige des Spiels bleibt bei anderen Seitenverhältnissen mittig (die App rechnet die Rahmen
  * dann für 21:9, 16:10, 4:3 … um). Ohne anchor gilt die Kalibrierung nur für das gleiche Seitenverhältnis.
  */
@@ -41,7 +45,9 @@ export type CalibrationData = {
   layout?: "fixed" | "board";
   fields?: StatField[]; // fixed: Bereich des Werts · board: Spalte (über die ganze Tabellenhöhe)
   board?: Region; // board: die ganze Tabelle inkl. Spielernamen
+  win?: WinConfig; // Sieg als Stat-Wert (z. B. „Match Win“)
 };
+export type WinConfig = { field: string; own?: Region; enemy?: Region; outcome?: Region; team?: Region };
 export type StoredCalibrations = Partial<Record<CalibrationKind, CalibrationData>>;
 
 const MAX_STAT_FIELDS = 12;
@@ -109,14 +115,35 @@ function parseStats(o: Record<string, unknown>, aspect: number): CalibrationData
     if (!region) throw new Error(`Der Bereich für „${name}“ ist ungültig.`);
     fields.push({ name, region });
   }
-  if (!fields.length) throw new Error("Bitte mindestens einen Wert markieren.");
-  const data: CalibrationData = { v: 1, kind: "stats", aspect, regions: {}, layout, fields };
+  const win = parseWin(o.win, layout, seen);
+  if (!fields.length && !win) throw new Error("Bitte mindestens einen Wert markieren.");
+  const data: CalibrationData = { v: 1, kind: "stats", aspect, regions: {}, layout, fields, ...(win ? { win } : {}) };
   if (layout === "board") {
     const board = parseRegion(o.board);
     if (!board) throw new Error("Für ein Scoreboard bitte die ganze Tabelle (mit den Spielernamen) markieren.");
     data.board = board;
   }
   return data;
+}
+
+function parseWin(input: unknown, layout: "fixed" | "board", taken: Set<string>): WinConfig | null {
+  if (input == null) return null;
+  if (typeof input !== "object") throw new Error("Sieg-Wert ist ungültig.");
+  const w = input as Record<string, unknown>;
+  const field = statName(w.field) || "Match Win";
+  if (!statKey(field)) throw new Error("Der Sieg-Wert braucht einen Namen (z. B. „Match Win“).");
+  if (taken.has(statKey(field))) throw new Error(`„${field}“ ist schon ein gelesener Wert – für den Sieg einen anderen Namen wählen.`);
+  const out: WinConfig = { field };
+  for (const k of ["own", "enemy", "outcome", "team"] as const) {
+    if (w[k] == null) continue;
+    if (k === "team" && layout !== "board") continue;
+    const r = parseRegion(w[k]);
+    if (!r) throw new Error("Ein Bereich für den Sieg-Wert ist ungültig.");
+    out[k] = r;
+  }
+  if (Boolean(out.own) !== Boolean(out.enemy)) throw new Error("Für den Sieg-Wert bitte die Punkte beider Teams markieren.");
+  if (!out.own && !out.outcome) throw new Error("Für den Sieg-Wert bitte die Punkte beider Teams oder die Sieg/Niederlage-Anzeige markieren.");
+  return out;
 }
 
 export type KindMeta = { at: string; by: string };

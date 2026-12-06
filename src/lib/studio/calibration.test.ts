@@ -60,4 +60,14 @@ describe("Studio: Ergebnis-Kalibrierung", () => {
     assert.equal(row.history.stats?.[0].data.kind, "ffa");
     assert.ok(!removeKind(row, "stats").byKind.stats);
   });
+  test("Stat-Werte: Sieg als Wert (Match Win) aus Teampunkten oder Sieg-Anzeige", () => {
+    const R = { x: 0.1, y: 0.1, w: 0.05, h: 0.05 };
+    const base = { kind: "stats", aspect: 1.778, layout: "board", board: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 }, fields: [{ name: "Kills", region: R }] };
+    const d = parseCalibration({ ...base, win: { field: "Match Win", own: R, enemy: R, team: R } });
+    assert.deepEqual(d.win, { field: "Match Win", own: R, enemy: R, team: R });
+    assert.equal(parseCalibration({ ...base, layout: "fixed", win: { outcome: R, team: R } }).win?.team, undefined);
+    assert.throws(() => parseCalibration({ ...base, win: { field: "Match Win", own: R } }), /beider Teams/);
+    assert.throws(() => parseCalibration({ ...base, win: { field: "Kills", outcome: R } }), /schon ein gelesener Wert/);
+    assert.ok(parseCalibration({ ...base, fields: [], win: { outcome: R } }).win);
+  });
 });
