@@ -22,6 +22,33 @@ export function gameNameKey(name: string): string {
   return baseNormalize(name).replace(/[^a-z0-9]+/g, "");
 }
 
+// Vorsätze, die im Alltag meist weggelassen werden ("Tom Clancy's Rainbow Six Siege" = "Rainbow Six Siege")
+const GAME_KEY_PREFIXES = ["tomclancys", "sidmeiers"];
+
+/** Schlüssel ohne bekannte Vorsätze (Eingabe: gameNameKey). */
+export function gameCoreKey(key: string): string {
+  for (const p of GAME_KEY_PREFIXES) if (key.startsWith(p) && key.length > p.length + 3) return key.slice(p.length);
+  return key;
+}
+
+/**
+ * Dasselbe Spiel unter anderem Namen? (Eingaben: gameNameKey)
+ * Gleich ohne Vorsatz, oder ein Name steckt im anderen und der Rest ist ein kurzer Zusatz ohne Ziffern
+ * ("Rainbow Six Siege" ~ "Tom Clancy's Rainbow Six Siege X"). Mit Ziffern bleiben es verschiedene Spiele
+ * ("Battlefield" ≠ "Battlefield 2042", "FIFA 23" ≠ "FIFA 24").
+ */
+export function gameKeysMatch(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const ca = gameCoreKey(a);
+  const cb = gameCoreKey(b);
+  if (ca === cb) return true;
+  const [s, l] = ca.length <= cb.length ? [ca, cb] : [cb, ca];
+  if (s.length < 8 || !l.includes(s)) return false;
+  const rest = l.replace(s, "");
+  return rest.length <= 6 && !/\d/.test(rest);
+}
+
 /** Pfade unter /spiele, die keine Spiel-Slugs sein dürfen */
 export const RESERVED_GAME_SLUGS = new Set(["finde", "neu", "gruppe"]);
 

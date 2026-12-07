@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { hasMinRole } from "@/lib/roles";
-import { gameNameKey } from "@/lib/games/slug";
+import { gameKeysMatch, gameNameKey } from "@/lib/games/slug";
 
 /**
  * Ergebniserkennung in der Desktop-App "OMA Hub Studio": Je Spiel wird einmal festgelegt, wo auf dem
@@ -224,7 +224,12 @@ export async function resolveGameKey(name: string | null | undefined): Promise<{
   const k = gameNameKey(name ?? "");
   if (!k) return null;
   const games = await prisma.game.findMany({ select: { name: true, nameKey: true, aliases: true } });
-  const hit = games.find((g) => g.nameKey === k) ?? games.find((g) => g.aliases.some((a) => gameNameKey(a) === k));
+  let hit = games.find((g) => g.nameKey === k) ?? games.find((g) => g.aliases.some((a) => gameNameKey(a) === k));
+  if (!hit) {
+    // anderer gängiger Name desselben Spiels ("Rainbow Six Siege" -> "Tom Clancy's Rainbow Six Siege") – nur wenn eindeutig
+    const near = games.filter((g) => gameKeysMatch(g.nameKey, k) || g.aliases.some((a) => gameKeysMatch(gameNameKey(a), k)));
+    if (near.length === 1) hit = near[0];
+  }
   return hit ? { key: hit.nameKey, name: hit.name } : { key: k, name: String(name).trim() };
 }
 

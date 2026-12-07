@@ -4,7 +4,7 @@ import { getStudioUser } from "@/lib/studio/auth";
 import {
   CALIBRATION_KINDS, canCalibrate, parseCalibration, putKind, readRow, removeKind, writeRow, type CalibrationKind, type StoredRow,
 } from "@/lib/studio/calibration";
-import { gameNameKey } from "@/lib/games/slug";
+import { gameKeysMatch, gameNameKey } from "@/lib/games/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,14 @@ async function gameIndex() {
     for (const k of entry.keys) if (!byKey.has(k)) byKey.set(k, entry);
   }
   return byKey;
+}
+
+/** Alle Schreibweisen zu einem gespeicherten Schlüssel – auch wenn unter einem anderen gängigen Namen kalibriert wurde. */
+function keysFor(index: Awaited<ReturnType<typeof gameIndex>>, key: string): string[] {
+  const exact = index.get(key);
+  if (exact) return exact.keys;
+  const near = [...new Set([...index.values()].filter((g) => g.keys.some((k) => gameKeysMatch(k, key))))];
+  return near.length === 1 ? [...new Set([key, ...near[0].keys])] : [key];
 }
 
 /**
@@ -51,7 +59,7 @@ export async function GET(req: NextRequest) {
   const calibrations = parsed.flatMap(({ r, row }) =>
     CALIBRATION_KINDS.filter((k) => row.byKind[k] && (modern || k !== "stats")).map((k) => ({
       game: r.gameName,
-      keys: index.get(r.gameKey)?.keys ?? [r.gameKey],
+      keys: keysFor(index, r.gameKey),
       kind: k,
       data: row.byKind[k]!,
       updatedAt: row.meta[k]?.at ?? r.updatedAt.toISOString(),

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
 import { eventScopeWhere, getCaptainedSquadIds, hasMinRole } from "@/lib/roles";
 import { resolveGameKey } from "@/lib/studio/calibration";
+import { ingameNames } from "@/lib/studio/identities";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { teamOf } from "@/lib/tournaments/match-teams";
@@ -103,13 +104,8 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     const r = await resolveGameKey(g);
     if (r) gameKeys.set(g, r.key);
   }
-  const identities = ids.length && gameKeys.size
-    ? await prisma.gameIdentity.findMany({ where: { userId: { in: ids }, gameKey: { in: [...new Set(gameKeys.values())] } }, select: { userId: true, gameKey: true, name: true } })
-    : [];
-  const ingameOf = (uid: string, game: string | null) => {
-    const k = game ? gameKeys.get(game) : null;
-    return (k && identities.find((i) => i.userId === uid && i.gameKey === k)?.name) || null;
-  };
+  const ingameLookup = await ingameNames(gameKeys.size ? ids : []);
+  const ingameOf = (uid: string, game: string | null) => ingameLookup(uid, game ? gameKeys.get(game) : null);
   const parseStats = (json: string | null) => {
     try { const s = json ? JSON.parse(json) : null; return s && typeof s === "object" ? s as Record<string, number> : null; } catch { return null; }
   };

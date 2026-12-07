@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { canManageEvent, eventScopeWhere, getCaptainedSquadIds, getSessionUser, hasMinRole } from "@/lib/roles";
 import { getStudioUser } from "@/lib/studio/auth";
 import { resolveGameKey } from "@/lib/studio/calibration";
+import { ingameNames } from "@/lib/studio/identities";
 import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
 import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
@@ -86,15 +87,13 @@ export async function leadState(eventId: string, origin: string) {
   ].filter((x): x is string => !!x))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true } }) : [];
   const gk = ev.game ? await resolveGameKey(ev.game) : null;
-  const idents = gk && ids.length
-    ? await prisma.gameIdentity.findMany({ where: { userId: { in: ids }, gameKey: gk.key }, select: { userId: true, name: true } })
-    : [];
+  const ingameOf = await ingameNames(gk ? ids : []);
   const participantIds = new Set(ev.participants.map((p) => p.userId));
   const checkedIn = new Map(ev.registrations.map((r) => [r.userId, !!r.checkedInAt]));
   const players = users.map((u) => ({
     id: u.id,
     name: u.name || u.username || "Spieler",
-    ingameName: idents.find((i) => i.userId === u.id)?.name ?? null,
+    ingameName: ingameOf(u.id, gk?.key),
     participant: participantIds.has(u.id),
     registered: checkedIn.has(u.id),
     checkedIn: checkedIn.get(u.id) ?? false,
