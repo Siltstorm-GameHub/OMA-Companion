@@ -44,7 +44,11 @@ export async function leadEvents(user: { id: string; role: string }) {
     },
     orderBy: { startAt: "asc" },
     take: 20,
-    select: { id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true, endAt: true, type: true, completionData: true },
+    select: {
+      id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true, endAt: true, type: true, completionData: true,
+      coverImageUrl: true, maxPlayers: true,
+      _count: { select: { registrations: { where: { role: { not: "spectator" } } } } },
+    },
   });
   const nowDate = new Date(now);
   return events.map((e) => ({
@@ -53,6 +57,9 @@ export async function leadEvents(user: { id: string; role: string }) {
     // Ergebnisse eintragen geht ab dem Starttermin bis zum Abschluss auf der Website
     resultsOpen: !resultsBlockedReason(e, nowDate),
     live: !resultsBlockedReason(e, nowDate),
+    players: e._count.registrations,
+    maxPlayers: e.maxPlayers,
+    coverImageUrl: e.coverImageUrl,
   }));
 }
 
@@ -65,10 +72,11 @@ export async function leadState(eventId: string, origin: string) {
     where: { id: eventId },
     select: {
       id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true,
+      maxPlayers: true, spectatorMode: true,
       statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
       series: { select: { seriesStatConfig: true } },
       participants: { select: { userId: true } },
-      registrations: { where: { role: { not: "spectator" } }, select: { userId: true, checkedInAt: true } },
+      registrations: { select: { userId: true, checkedInAt: true, role: true } },
       matches: {
         orderBy: [{ round: "asc" }, { position: "asc" }],
         select: {
@@ -89,20 +97,28 @@ export async function leadState(eventId: string, origin: string) {
   statFields = statFields.filter((f) => f !== "Match Win").slice(0, 12);
   const trackMatchWin = tracksMatchWin({ ...ev, seriesStatConfig: ev.series?.seriesStatConfig ?? null });
 
-  // Spieler: Turnier-Teilnehmer + angemeldete Spieler (für neue Runden), mit Namen im Spiel
+  // Spieler: Turnier-Teilnehmer + angemeldete Spieler (für neue Runden), mit Namen im Spiel.
+  // Zuschauer stehen getrennt (spectators) — sie spielen keine Runden.
+  const playerRegs = ev.registrations.filter((r) => r.role !== "spectator");
+  const spectatorIds = ev.registrations.filter((r) => r.role === "spectator").map((r) => r.userId);
   const ids = [...new Set([
     ...ev.participants.map((p) => p.userId),
-    ...ev.registrations.map((r) => r.userId),
+    ...playerRegs.map((r) => r.userId),
     ...ev.matches.flatMap((m) => [m.player1Id, m.player2Id, ...m.entries.map((e) => e.userId)]),
   ].filter((x): x is string => !!x))];
-  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true } }) : [];
+  const users = ids.length || spectatorIds.length
+    ? await prisma.user.findMany({ where: { id: { in: [...ids, ...spectatorIds] } }, select: { id: true, name: true, username: true } })
+    : [];
+  const nameOf = (u: { name: string | null; username: string | null }) => u.name || u.username || "Spieler";
   const gk = ev.game ? await resolveGameKey(ev.game) : null;
   const ingameOf = await ingameNames(gk ? ids : []);
   const participantIds = new Set(ev.participants.map((p) => p.userId));
-  const checkedIn = new Map(ev.registrations.map((r) => [r.userId, !!r.checkedInAt]));
-  const players = users.map((u) => ({
+  const checkedIn = new Map(playerRegs.map((r) => [r.userId, !!r.checkedInAt]));
+  const idSet = new Set(ids);
+  const spectators = users.filter((u) => spectatorIds.includes(u.id) && !idSet.has(u.id)).map((u) => ({ id: u.id, name: nameOf(u) }));
+  const players = users.filter((u) => idSet.has(u.id)).map((u) => ({
     id: u.id,
-    name: u.name || u.username || "Spieler",
+    name: nameOf(u),
     ingameName: ingameOf(u.id, gk?.key),
     participant: participantIds.has(u.id),
     registered: checkedIn.has(u.id),
@@ -135,12 +151,14 @@ export async function leadState(eventId: string, origin: string) {
       id: ev.id, title: ev.title, game: ev.game, format: ev.format, status: ev.status,
       tournamentStatus: ev.tournamentStatus, startAt: ev.startAt.toISOString(),
       statFormat: stat, statFields, trackMatchWin,
+      maxPlayers: ev.maxPlayers, spectatorMode: ev.spectatorMode,
       resultsOpen: !resultsBlockedReason(ev),
       resultsBlocked: resultsBlockedReason(ev),
       manageUrl: `${origin}/events/verwalten/${ev.id}`,
       pageUrl: `${origin}/tournament/${ev.id}`,
     },
     players,
+    spectators,
     matches,
   };
 }

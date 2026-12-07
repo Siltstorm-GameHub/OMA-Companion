@@ -12,7 +12,8 @@ import { prisma } from "@/lib/prisma";
  * eigene Einchecken ("Bin bereit", /api/events/[id]/checkin POST/DELETE)
  * (getStudioUser wird nur dort abgefragt) — nicht für Admin-Funktionen oder den Rest der Webseite.
  * Außerdem für die Event-Verwaltung (requireEventManager, Event-Leitung in der App): nur Events, die das
- * Mitglied auch auf der Website verwalten darf (canManageEvent).
+ * Mitglied auch auf der Website verwalten darf (canManageEvent) — dazu gehören Mitglieder suchen und als
+ * Spieler/Zuschauer eintragen oder austragen (member-search, bulk-register, PATCH /api/admin/events removeUserId).
  * Ausnahme: Der in die App eingebettete Overlay-Editor (/studio/overlay-editor) und die Speicher-Routen
  * der Overlay-Einstellungen (siehe lib/studio/overlay-editor-auth) — die App hängt den Schlüssel dort selbst an.
  * Unter /profile/overlay/studio (Profil → OBS-Overlay) sieht das Mitglied seine Geräte und kann jedes jederzeit trennen.

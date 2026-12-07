@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canManageEvent, getSessionUser } from "@/lib/roles";
+import { getStudioUser } from "@/lib/studio/auth";
 import { prisma } from "@/lib/prisma";
 
 // Mitglieder suchen, um sie bei einem Event als Spieler/Zuschauer einzutragen (Reiter "Teilnehmer").
 // Ersetzt die frühere komplette Mitgliederliste, die mit jeder Bearbeiten-Seite geladen wurde.
-// Nur für alle, die das Event verwalten dürfen.
+// Nur für alle, die das Event verwalten dürfen (auch aus der Event-Leitung in OMA Hub Studio).
 
 const SELECT = { id: true, name: true, username: true, image: true } as const;
 
-async function guard(eventId: string) {
-  const user = await getSessionUser();
+async function guard(req: NextRequest, eventId: string) {
+  const user = (await getSessionUser()) ?? (await getStudioUser(req));
   if (!(await canManageEvent(user, eventId))) return NextResponse.json({ error: "Keine Berechtigung" }, { status: 403 });
   return null;
 }
@@ -17,7 +18,7 @@ async function guard(eventId: string) {
 /** GET ?q=… — bis zu 20 Mitglieder, deren Name oder Username den Text enthält (ab 2 Zeichen). */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await guard(id);
+  const denied = await guard(req, id);
   if (denied) return denied;
   const q = req.nextUrl.searchParams.get("q")?.trim().slice(0, 50) ?? "";
   if (q.length < 2) return NextResponse.json([]);
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 /** POST { names: string[] } — exakte Treffer (Name oder Username, ohne Groß/Klein) für "Liste einfügen". */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await guard(id);
+  const denied = await guard(req, id);
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));
   const names: string[] = Array.isArray(body?.names)
