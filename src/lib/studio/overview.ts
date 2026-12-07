@@ -8,6 +8,7 @@ import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { teamOf } from "@/lib/tournaments/match-teams";
 import { canManageEvent } from "@/lib/roles";
 import { resultsBlockedReason, resultsOpenWhere } from "@/lib/studio/lead";
+import { checkInOpensAt, checkInState } from "@/lib/checkin";
 
 /**
  * Was die Desktop-App für ein verbundenes Mitglied anzeigt (GET /api/studio/me):
@@ -46,7 +47,8 @@ export async function studioOverview(user: { id: string; role: string }, origin:
       event: {
         select: {
           id: true, title: true, game: true, startAt: true, endAt: true, status: true, tournamentStatus: true,
-          checkInEnabled: true, checkInMinutes: true, coverImageUrl: true, format: true, completionData: true,
+          checkInEnabled: true, coverImageUrl: true, format: true, completionData: true,
+          _count: { select: { matches: true } },
         },
       },
     },
@@ -66,7 +68,12 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     resultsOpen: !resultsBlockedReason(e, now),
     canLead: manages.get(e.id) ?? false,
     role,
-    checkIn: e.checkInEnabled ? { minutes: e.checkInMinutes, done: !!checkedInAt } : null,
+    // "Bin bereit": öffnet fest 30 Min. vor dem Start, bis ausgelost ist (lib/checkin.ts)
+    checkIn: e.checkInEnabled && role !== "spectator" ? {
+      state: checkInState(e, e._count.matches > 0, now),
+      opensAt: checkInOpensAt(e).toISOString(),
+      done: !!checkedInAt,
+    } : null,
     cover: e.coverImageUrl && /^https:\/\//.test(e.coverImageUrl) ? e.coverImageUrl : null,
     url: `${origin}/tournament/${e.id}`,
   }));

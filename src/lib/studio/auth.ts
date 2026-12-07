@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
  *  2. Mitglied: /profile/overlay/studio (eingeloggt) → Code bestätigen
  *  3. App:     POST /api/studio/pair/poll        → einmalig { token }           (danach "Authorization: Bearer <token>")
  *
- * Der Geräte-Schlüssel gilt nur für die Studio-Routen sowie für Ergebnis-Meldungen und Nachweis-Uploads
+ * Der Geräte-Schlüssel gilt nur für die Studio-Routen sowie für Ergebnis-Meldungen, Nachweis-Uploads und das
+ * eigene Einchecken ("Bin bereit", /api/events/[id]/checkin POST/DELETE)
  * (getStudioUser wird nur dort abgefragt) — nicht für Admin-Funktionen oder den Rest der Webseite.
  * Außerdem für die Event-Verwaltung (requireEventManager, Event-Leitung in der App): nur Events, die das
  * Mitglied auch auf der Website verwalten darf (canManageEvent).
