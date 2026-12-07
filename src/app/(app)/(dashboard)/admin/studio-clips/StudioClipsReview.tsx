@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Check, Clapperboard, X } from "@/components/icons";
+import { parseYouTubeId } from "@/lib/studio/clips";
 
 export interface ReviewClip {
   id: string;
@@ -36,6 +37,7 @@ function PendingCard({ clip }: { clip: ReviewClip }) {
   const [reason, setReason] = useState("");
   const [forContest, setForContest] = useState(clip.forContest);
   const [busy, setBusy] = useState(false);
+  const ytId = parseYouTubeId(clip.videoUrl);
 
   async function act(body: Record<string, unknown>, ok: string) {
     setBusy(true);
@@ -46,10 +48,15 @@ function PendingCard({ clip }: { clip: ReviewClip }) {
 
   return (
     <div className="glass rounded-2xl overflow-hidden flex flex-col">
-      <video src={clip.videoUrl} poster={clip.thumbnailUrl ?? undefined} controls preload="metadata" className="aspect-video w-full bg-black" />
+      {ytId ? (
+        <iframe src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0`} title={clip.title} allow="encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
+      ) : (
+        <video src={clip.videoUrl} poster={clip.thumbnailUrl ?? undefined} controls preload="metadata" className="aspect-video w-full bg-black" />
+      )}
       <div className="p-4 space-y-3 flex-1 flex flex-col">
         <div className="text-xs text-gray-400">
-          von <span className="text-fg font-medium">{clip.by}</span> · {fmtDate(clip.createdAt)} · {clip.durationSec} s · {(clip.sizeBytes / 1_000_000).toFixed(1)} MB
+          von <span className="text-fg font-medium">{clip.by}</span> · {fmtDate(clip.createdAt)} · {clip.durationSec ? `${clip.durationSec} s` : "Länge unbekannt"} · {ytId ? <a href={clip.videoUrl} target="_blank" rel="noreferrer" className="text-teal-300 hover:underline">auf YouTube</a> : `${(clip.sizeBytes / 1_000_000).toFixed(1)} MB`}
           {clip.game && <> · {clip.game}</>}
         </div>
         <label className="block text-xs text-gray-400">

@@ -122,7 +122,8 @@ export default function DatenschutzPage() {
         <li>
           <strong>Wo sie bleiben:</strong> Token und Kanalangaben werden nur auf deinem PC gespeichert, verschlüsselt mit
           deinem Windows-Benutzerkonto. Videos gehen direkt von deinem PC zu YouTube. Nichts davon wird an unsere
-          Server übertragen, mit Dritten geteilt oder für Werbung, Analysen oder KI-Training verwendet.
+          Server übertragen, mit Dritten geteilt oder für Werbung, Analysen oder KI-Training verwendet. Reichst du
+          einen Clip als YouTube-Link ein, erhalten wir nur diesen Link, den Titel und das Spiel.
         </li>
         <li>
           <strong>Widerruf:</strong> In der App unter Einstellungen → Community → YouTube → „Abmelden“ wird der Token
@@ -167,7 +168,9 @@ export default function DatenschutzPage() {
         <li><strong>Discord Inc.</strong> (USA) — Login, Server-Anbindung, Benachrichtigungen per Discord</li>
         <li>
           <strong>Google LLC / YouTube</strong> (USA) — nur wenn du in OMA Hub Studio den YouTube-Upload nutzt: Anmeldung
-          und Upload laufen direkt zwischen deinem PC und Google (siehe „YouTube-Upload in OMA Hub Studio“)
+          und Upload laufen direkt zwischen deinem PC und Google (siehe „YouTube-Upload in OMA Hub Studio“). Clips,
+          die als YouTube-Link eingereicht wurden, spielen wir erst nach deinem Klick über den YouTube-Player
+          (youtube-nocookie.com) ab; dabei erhält YouTube deine IP-Adresse. Das Vorschaubild kommt von YouTube.
         </li>
         <li>
           <strong>Google (Gemini)</strong> — Admins können Event-Berichte automatisch formulieren lassen; dabei

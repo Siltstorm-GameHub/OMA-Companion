@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Play, Clapperboard } from "@/components/icons";
 import { extractTwitchClipSlug } from "@/lib/clip-display";
-import { isDirectVideoUrl } from "@/lib/studio/clips";
+import { isDirectVideoUrl, parseYouTubeId, youTubeEmbedUrl } from "@/lib/studio/clips";
 
 interface Props {
   clipUrl: string;
@@ -15,7 +15,24 @@ interface Props {
 export default function TwitchClipEmbed({ clipUrl, thumbnailUrl, title, parent, overlay }: Props) {
   const [playing, setPlaying] = useState(false);
   const direct = isDirectVideoUrl(clipUrl);
-  const slug = direct ? null : extractTwitchClipSlug(clipUrl);
+  const youtubeId = direct ? null : parseYouTubeId(clipUrl);
+  const slug = direct || youtubeId ? null : extractTwitchClipSlug(clipUrl);
+
+  // Clip auf YouTube (nur verlinkt): Player erst nach Klick laden (youtube-nocookie)
+  if (playing && youtubeId) {
+    return (
+      <div className="relative aspect-video w-full bg-black">
+        <iframe
+          src={youTubeEmbedUrl(youtubeId)}
+          title={title}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="absolute inset-0 w-full h-full"
+        />
+      </div>
+    );
+  }
 
   // Clip aus der App (MP4 in unserem Blob-Store): direkt abspielen
   if (playing && direct) {
@@ -42,7 +59,7 @@ export default function TwitchClipEmbed({ clipUrl, thumbnailUrl, title, parent, 
   return (
     <button
       type="button"
-      onClick={() => slug || direct ? setPlaying(true) : window.open(clipUrl, "_blank", "noopener,noreferrer")}
+      onClick={() => slug || direct || youtubeId ? setPlaying(true) : window.open(clipUrl, "_blank", "noopener,noreferrer")}
       className="relative aspect-video w-full block group bg-surface-2"
     >
       {thumbnailUrl ? (

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   STUDIO_CLIP_MAX_BYTES, STUDIO_CLIP_MAX_SECONDS, isDirectVideoUrl, isOwnStudioBlob, parseStudioClipInput,
-  studioClipNominations, studioClipPath,
+  parseYouTubeId, studioClipNominations, studioClipPath,
 } from "./clips";
 
 const U = "user_abc123";
@@ -56,4 +56,33 @@ test("Nominierungen und Abspielen", () => {
   assert.equal(isDirectVideoUrl(blob(`studio-clip/${U}/abcdefgh.mp4`)), true);
   assert.equal(isDirectVideoUrl("https://clips.twitch.tv/SomeSlug"), false);
   assert.equal(isDirectVideoUrl(null), false);
+});
+
+test("YouTube-Links: alle üblichen Formen, sonst nichts", () => {
+  const id = "dQw4w9WgXcQ";
+  for (const u of [
+    `https://www.youtube.com/watch?v=${id}`, `https://youtube.com/watch?v=${id}&t=12s`, `https://m.youtube.com/watch?v=${id}`,
+    `https://youtu.be/${id}`, `https://youtu.be/${id}?si=abc`, `https://www.youtube.com/shorts/${id}`,
+    `https://www.youtube.com/embed/${id}`, `https://www.youtube-nocookie.com/embed/${id}`, `https://www.youtube.com/live/${id}`,
+  ]) assert.equal(parseYouTubeId(u), id, u);
+  for (const u of [
+    "https://www.youtube.com/watch?v=kurz", "https://evil.example.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/@kanal", "javascript:alert(1)", "https://clips.twitch.tv/SomeSlug", 42, null,
+  ]) assert.equal(parseYouTubeId(u), null, String(u));
+});
+
+test("Clip als YouTube-Link einreichen", () => {
+  const r = parseStudioClipInput({ youtubeUrl: "https://youtu.be/dQw4w9WgXcQ?si=x", title: "Ace", game: "Apex Legends" }, U);
+  assert.ok(r.ok);
+  if (r.ok) {
+    assert.equal(r.value.videoUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "einheitliche Adresse (doppelt einreichen fällt auf)");
+    assert.equal(r.value.thumbnailUrl, "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    assert.equal(r.value.durationSec, 0);
+    assert.equal(r.value.sizeBytes, 0);
+    assert.equal(isDirectVideoUrl(r.value.videoUrl), false);
+  }
+  assert.equal(parseStudioClipInput({ youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", title: "Ace", durationSec: 45 }, U).ok, true);
+  assert.equal(parseStudioClipInput({ youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", title: "Ace", durationSec: STUDIO_CLIP_MAX_SECONDS + 1 }, U).ok, false);
+  assert.equal(parseStudioClipInput({ youtubeUrl: "https://example.com/x", title: "Ace" }, U).ok, false);
+  assert.equal(parseStudioClipInput({ youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", title: "" }, U).ok, false);
 });
