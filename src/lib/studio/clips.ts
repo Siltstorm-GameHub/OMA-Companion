@@ -8,6 +8,9 @@
  *  4. Mod:  /admin/studio-clips → freigeben oder ablehnen (abgelehnte Dateien werden gelöscht)
  *  5. Freigegebene Clips erscheinen in der Galerie und (wenn gewünscht) im nächsten Clip des Monats.
  *
+ *  Alternativ (spart Speicher): Der Clip liegt auf dem YouTube-Kanal des Mitglieds (öffentlich oder nicht gelistet).
+ *  Dann schickt die App nur { youtubeUrl, title, … } — wir speichern den Link, abgespielt wird über den YouTube-Player.
+ *
  * Reine Regeln ohne Datenbank, damit sie testbar bleiben.
  */
 
@@ -64,6 +67,29 @@ export function cleanGameName(input: unknown): string | null {
   return s || null;
 }
 
+/** YouTube-Video-ID aus einem Link (watch, youtu.be, shorts, embed, live) — sonst null */
+export function parseYouTubeId(url: unknown): string | null {
+  if (typeof url !== "string" || url.length > 300) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, "");
+    let id: string | null = null;
+    if (host === "youtu.be") id = u.pathname.split("/")[1] ?? null;
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (parts[0] === "watch") id = u.searchParams.get("v");
+      else if (["shorts", "embed", "live", "v"].includes(parts[0])) id = parts[1] ?? null;
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+export const youTubeWatchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+export const youTubeThumbUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+export const youTubeEmbedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
+
 export type StudioClipInput = {
   videoUrl: string;
   thumbnailUrl: string | null;
@@ -78,6 +104,7 @@ export type StudioClipInput = {
 export function parseStudioClipInput(body: unknown, userId: string): { ok: true; value: StudioClipInput } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "Ungültige Anfrage" };
   const b = body as Record<string, unknown>;
+  if (b.youtubeUrl != null) return parseYouTubeClipInput(b);
   if (!isOwnStudioBlob(b.videoUrl, userId, "video")) return { ok: false, error: "Ungültige Video-Adresse" };
   if (b.thumbnailUrl != null && !isOwnStudioBlob(b.thumbnailUrl, userId, "thumb")) return { ok: false, error: "Ungültige Vorschaubild-Adresse" };
   const title = cleanClipTitle(b.title);
@@ -96,6 +123,29 @@ export function parseStudioClipInput(body: unknown, userId: string): { ok: true;
       game: cleanGameName(b.game),
       durationSec,
       sizeBytes,
+      forContest: b.forContest !== false,
+    },
+  };
+}
+
+/** Clip als YouTube-Link: keine Datei bei uns, Länge optional (0 = unbekannt), Vorschaubild von YouTube */
+function parseYouTubeClipInput(b: Record<string, unknown>): { ok: true; value: StudioClipInput } | { ok: false; error: string } {
+  const id = parseYouTubeId(b.youtubeUrl);
+  if (!id) return { ok: false, error: "Das ist kein gültiger YouTube-Link." };
+  const title = cleanClipTitle(b.title);
+  if (title.length < 2) return { ok: false, error: "Bitte einen Titel angeben" };
+  const raw = b.durationSec == null || b.durationSec === "" ? 0 : Math.round(Number(b.durationSec));
+  if (!Number.isFinite(raw) || raw < 0) return { ok: false, error: "Ungültige Länge" };
+  if (raw > STUDIO_CLIP_MAX_SECONDS) return { ok: false, error: `Clips dürfen höchstens ${STUDIO_CLIP_MAX_SECONDS} Sekunden lang sein` };
+  return {
+    ok: true,
+    value: {
+      videoUrl: youTubeWatchUrl(id),
+      thumbnailUrl: youTubeThumbUrl(id),
+      title,
+      game: cleanGameName(b.game),
+      durationSec: raw,
+      sizeBytes: 0,
       forContest: b.forContest !== false,
     },
   };
