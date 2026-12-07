@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRoundEntries, cleanLeadPlayers } from "./lead";
+import { buildRoundEntries, cleanLeadPlayers, resultsBlockedReason } from "./lead";
 
 const entries = [
   { id: "e1", userId: "a", stats: null },
@@ -36,4 +36,16 @@ test("Unentschieden: niemand bekommt einen Match Win; ohne Match Win-Erfassung n
 test("Eingaben säubern: Team/Match Win aus den Werten ignoriert, Zahlen gerundet", () => {
   assert.deepEqual(cleanLeadPlayers([{ userId: "a", stats: { Kills: "7", "Match Win": 1, _team: "A", x: -1 }, team: "own" }, { stats: {} }]),
     [{ userId: "a", stats: { Kills: 7 }, team: "own" }]);
+});
+
+test("resultsBlockedReason: ab Starttermin bis zum Abschluss, ohne Turnierstart", () => {
+  const now = new Date("2026-12-07T20:00:00Z");
+  const base = { status: "open", tournamentStatus: null as string | null, startAt: new Date("2026-12-07T19:00:00Z") };
+  assert.equal(resultsBlockedReason(base, now), null);
+  assert.equal(resultsBlockedReason({ ...base, tournamentStatus: "pending" }, now), null);
+  assert.equal(resultsBlockedReason({ ...base, tournamentStatus: "active" }, now), null);
+  assert.match(resultsBlockedReason({ ...base, startAt: new Date("2026-12-07T21:00:00Z") }, now) ?? "", /noch nicht begonnen/);
+  assert.match(resultsBlockedReason({ ...base, status: "finished" }, now) ?? "", /abgeschlossen/);
+  assert.match(resultsBlockedReason({ ...base, tournamentStatus: "finalized" }, now) ?? "", /abgeschlossen/);
+  assert.match(resultsBlockedReason({ ...base, completionData: JSON.stringify({ gamePhaseComplete: true }) }, now) ?? "", /Eventphase/);
 });

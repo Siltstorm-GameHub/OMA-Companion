@@ -13,6 +13,7 @@ import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
 import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { CLOSED_TOURNAMENT_STATUS, resultsBlockedReason, resultsOpenWhere } from "@/lib/studio/lead";
 
 export async function leadUser(req: Request) {
   return (await getSessionUser()) ?? (await getStudioUser(req));
@@ -31,18 +32,27 @@ export async function leadEvents(user: { id: string; role: string }) {
     where: {
       ...eventScopeWhere(scope),
       status: { notIn: DONE },
-      OR: [
-        { tournamentStatus: { in: ["active", "pending"] } },
-        { startAt: { gte: new Date(now - 24 * 3600_000), lte: new Date(now + 14 * 24 * 3600_000) } },
+      AND: [
+        { OR: [{ tournamentStatus: null }, { tournamentStatus: { notIn: CLOSED_TOURNAMENT_STATUS } }] },
+        { OR: [
+          { tournamentStatus: { in: ["active", "pending"] } },
+          // laufend (ab Starttermin, bis von Hand abgeschlossen — höchstens 30 Tage zurück) oder bald
+          { ...resultsOpenWhere(new Date(now)), startAt: { gte: new Date(now - 30 * 24 * 3600_000), lte: new Date(now) } },
+          { startAt: { gte: new Date(now), lte: new Date(now + 14 * 24 * 3600_000) } },
+        ] },
       ],
     },
     orderBy: { startAt: "asc" },
     take: 20,
-    select: { id: true, title: true, game: true, format: true, tournamentStatus: true, startAt: true, endAt: true, type: true },
+    select: { id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true, endAt: true, type: true, completionData: true },
   });
+  const nowDate = new Date(now);
   return events.map((e) => ({
     id: e.id, title: e.title, game: e.game, format: e.format, tournamentStatus: e.tournamentStatus,
     startAt: e.startAt.toISOString(), endAt: e.endAt?.toISOString() ?? null,
+    // Ergebnisse eintragen geht ab dem Starttermin bis zum Abschluss auf der Website
+    resultsOpen: !resultsBlockedReason(e, nowDate),
+    live: !resultsBlockedReason(e, nowDate),
   }));
 }
 
@@ -125,6 +135,8 @@ export async function leadState(eventId: string, origin: string) {
       id: ev.id, title: ev.title, game: ev.game, format: ev.format, status: ev.status,
       tournamentStatus: ev.tournamentStatus, startAt: ev.startAt.toISOString(),
       statFormat: stat, statFields, trackMatchWin,
+      resultsOpen: !resultsBlockedReason(ev),
+      resultsBlocked: resultsBlockedReason(ev),
       manageUrl: `${origin}/events/verwalten/${ev.id}`,
       pageUrl: `${origin}/tournament/${ev.id}`,
     },

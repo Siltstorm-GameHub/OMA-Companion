@@ -80,3 +80,38 @@ export function cleanLeadPlayers(v: unknown): LeadPlayer[] {
   }
   return out;
 }
+
+/** Event-Status, bei denen das Event (von Hand) beendet ist */
+export const CLOSED_EVENT_STATUS = ["finished", "archived", "cancelled"];
+/** Turnier-Status, bei denen das Turnier fertig ist */
+export const CLOSED_TOURNAMENT_STATUS = ["finished", "finalized"];
+
+type ResultWindowEvent = { status: string; tournamentStatus: string | null; startAt: Date; completionData?: string | null };
+
+/**
+ * Darf man gerade Ergebnisse eintragen? Ab dem Starttermin des Events, bis es auf der Website von Hand
+ * abgeschlossen wird (Event beendet, Turnier fertig oder aktive Eventphase abgeschlossen).
+ * Ein eigenes "Turnier starten" ist dafür nicht nötig.
+ * Gibt null zurück, wenn es geht, sonst den Grund in Klartext.
+ */
+export function resultsBlockedReason(e: ResultWindowEvent, now: Date = new Date()): string | null {
+  if (CLOSED_EVENT_STATUS.includes(e.status)) return e.status === "cancelled" ? "Das Event fällt aus." : "Das Event ist abgeschlossen.";
+  if (e.tournamentStatus && CLOSED_TOURNAMENT_STATUS.includes(e.tournamentStatus)) return "Das Turnier ist abgeschlossen.";
+  if (phaseComplete(e.completionData)) return "Die aktive Eventphase ist abgeschlossen.";
+  if (e.startAt > now) return "Das Event hat noch nicht begonnen – Ergebnisse gehen ab dem Starttermin.";
+  return null;
+}
+
+function phaseComplete(json: string | null | undefined) {
+  if (!json) return false;
+  try { return (JSON.parse(json) as { gamePhaseComplete?: boolean }).gamePhaseComplete === true; } catch { return false; }
+}
+
+/** Prisma-Filter: Events, in denen man gerade Ergebnisse eintragen kann (ohne completionData-Prüfung) */
+export function resultsOpenWhere(now: Date = new Date()) {
+  return {
+    status: { notIn: CLOSED_EVENT_STATUS },
+    startAt: { lte: now },
+    OR: [{ tournamentStatus: null }, { tournamentStatus: { notIn: CLOSED_TOURNAMENT_STATUS } }],
+  };
+}

@@ -6,6 +6,8 @@ import { ingameNames } from "@/lib/studio/identities";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { teamOf } from "@/lib/tournaments/match-teams";
+import { canManageEvent } from "@/lib/roles";
+import { resultsBlockedReason, resultsOpenWhere } from "@/lib/studio/lead";
 
 /**
  * Was die Desktop-App für ein verbundenes Mitglied anzeigt (GET /api/studio/me):
@@ -29,7 +31,11 @@ export async function studioOverview(user: { id: string; role: string }, origin:
       event: {
         hidden: false,
         status: { notIn: DONE_STATUS },
-        OR: [{ startAt: { gte: recent } }, { endAt: { gte: now } }, { tournamentStatus: "active" }],
+        OR: [
+          { startAt: { gte: recent } }, { endAt: { gte: now } }, { tournamentStatus: "active" },
+          // begonnen und noch nicht abgeschlossen (höchstens 30 Tage zurück)
+          { AND: [resultsOpenWhere(now), { startAt: { gte: new Date(now.getTime() - 30 * 24 * 3600_000) } }] },
+        ],
       },
     },
     orderBy: { event: { startAt: "asc" } },
@@ -40,12 +46,15 @@ export async function studioOverview(user: { id: string; role: string }, origin:
       event: {
         select: {
           id: true, title: true, game: true, startAt: true, endAt: true, status: true, tournamentStatus: true,
-          checkInEnabled: true, checkInMinutes: true, coverImageUrl: true, format: true,
+          checkInEnabled: true, checkInMinutes: true, coverImageUrl: true, format: true, completionData: true,
         },
       },
     },
   });
 
+  // Darf man das Event leiten (Ersteller, Captain, Mods)? Dann bietet die App "Leiten" an.
+  const manages = new Map<string, boolean>();
+  for (const { event: e } of regs) manages.set(e.id, await canManageEvent(user, e.id));
   const events = regs.map(({ role, checkedInAt, event: e }) => ({
     id: e.id,
     title: e.title,
@@ -53,6 +62,9 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     startAt: e.startAt.toISOString(),
     endAt: e.endAt?.toISOString() ?? null,
     live: e.tournamentStatus === "active" || (e.startAt <= now && (!e.endAt || e.endAt >= now)),
+    // Ergebnisse eintragen geht ab dem Starttermin bis zum Abschluss auf der Website
+    resultsOpen: !resultsBlockedReason(e, now),
+    canLead: manages.get(e.id) ?? false,
     role,
     checkIn: e.checkInEnabled ? { minutes: e.checkInMinutes, done: !!checkedInAt } : null,
     cover: e.coverImageUrl && /^https:\/\//.test(e.coverImageUrl) ? e.coverImageUrl : null,
@@ -62,7 +74,8 @@ export async function studioOverview(user: { id: string; role: string }, origin:
   // Offene Matches in laufenden Turnieren (1-gegen-1 über player1/2, FFA/Coop über Einträge):
   //  - eigene Matches
   //  - Matches aus Events, die man verwaltet (Ersteller, Captain, Mods) — zum Eintragen für die ganze Lobby
-  const openEvent = { tournamentStatus: "active", hidden: false, status: { notIn: DONE_STATUS } };
+  // Ab dem Starttermin bis zum Abschluss auf der Website (kein eigenes "Turnier starten" nötig)
+  const openEvent = { ...resultsOpenWhere(now), hidden: false };
   const isMod = hasMinRole(user.role, "moderator");
   const scope = isMod ? null : { userId, captainedSquadIds: await getCaptainedSquadIds(userId) };
   const select = {

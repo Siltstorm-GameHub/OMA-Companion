@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canLead, leadUser } from "@/lib/studio/lead-server";
-import { buildRoundEntries, cleanLeadPlayers, isLeadWinner } from "@/lib/studio/lead";
+import { buildRoundEntries, cleanLeadPlayers, isLeadWinner, resultsBlockedReason } from "@/lib/studio/lead";
 import { applyMatchResult, ApplyMatchResultError } from "@/lib/tournaments/applyMatchResult";
 import { closeSubmissionsAfterAdminEntry, isProofUrl, MAX_SCREENSHOTS } from "@/lib/tournaments/matchSubmissions";
 import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
@@ -45,15 +45,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
     where: { id: eventId },
     select: {
       format: true, statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
-      tournamentStatus: true, series: { select: { seriesStatConfig: true } },
+      tournamentStatus: true, status: true, startAt: true, series: { select: { seriesStatConfig: true } },
     },
   });
   if (!event) return NextResponse.json({ error: "Event nicht gefunden" }, { status: 404 });
   if (!isStatFormat(event.format)) {
     return NextResponse.json({ error: "Direkt eintragen geht in der App bisher nur bei Runden mit Stat-Werten." }, { status: 400 });
   }
+  // Ab dem Starttermin bis zum Abschluss auf der Website — kein eigenes "Turnier starten" nötig
+  const blocked = resultsBlockedReason(event);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
   if (event.tournamentStatus !== "active") {
-    return NextResponse.json({ error: "Das Turnier läuft gerade nicht (erst starten)." }, { status: 409 });
+    // Läuft ab jetzt auch auf der Website als Turnier (Spielplan, Ergebnis-Prüfung)
+    await prisma.event.update({ where: { id: eventId }, data: { tournamentStatus: "active" } });
   }
   const trackMatchWin = tracksMatchWin({ ...event, seriesStatConfig: event.series?.seriesStatConfig ?? null });
 
