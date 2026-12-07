@@ -35,7 +35,11 @@ function toItem(raw: Item & { createdAt: string | Date }): Item {
 }
 
 /** Datei oder Icon in den Hub-Ordner hochladen (vorab signierte URL, siehe /api/admin/hub-downloads/upload). */
-async function uploadToHub(body: Blob, fileName: string, contentType: string, onProgress?: (p: number) => void) {
+async function uploadToHub(file: Blob, fileName: string, contentType: string, onProgress?: (p: number) => void) {
+  // Der Browser setzt beim Senden selbst einen Content-Type-Header aus file.type (z. B. einen von
+  // Elgato registrierten Typ für .streamdeckplugin) — und den prüft Vercel Blob gegen die erlaubten
+  // Typen. slice() ohne Kopie gibt dem Body den Typ, den wir wirklich hochladen wollen.
+  const body = file.type === contentType ? file : file.slice(0, file.size, contentType);
   return uploadPresigned(`${HUB_DOWNLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(fileName)}`, body, {
     access: "public",
     handleUploadUrl: "/api/admin/hub-downloads/upload",
