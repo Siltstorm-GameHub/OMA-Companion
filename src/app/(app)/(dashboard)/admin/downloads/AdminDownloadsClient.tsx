@@ -23,6 +23,7 @@ import {
   motifKeyFromFileName,
   optimizedImageUrl,
   sanitizeFileName,
+  uploadContentType,
   type HubDownloadCategory,
   type HubDownloadDTO,
 } from "@/lib/hub-downloads";
@@ -220,7 +221,7 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
       return;
     }
     if (!title) setTitle(titleFromFileName(f.name));
-    setCategory(f.type.startsWith("image/") ? "wallpaper" : /\.(exe|msi|dmg|apk|zip|7z|rar)$/i.test(f.name) ? "setup" : "other");
+    setCategory(f.type.startsWith("image/") ? "wallpaper" : /\.(exe|msi|dmg|apk|zip|7z|rar|streamdeckplugin)$/i.test(f.name) ? "setup" : "other");
     if (f.type.startsWith("image/")) {
       setImageSize(await readImageSize(f));
     } else if (isPeFileName(f.name)) {
@@ -253,7 +254,7 @@ export default function AdminDownloadsClient({ initial }: { initial: Item[] }) {
     e.preventDefault();
     if (batch) return handleBatchUpload();
     if (!file || (!title.trim() && !asVariant)) return;
-    const contentType = file.type || "application/octet-stream";
+    const contentType = uploadContentType(file);
     setProgress(0);
     try {
       const iconUrl = icon && !isImageMime(contentType) ? (await uploadToHub(icon.blob, "icon.png", "image/png")).url : null;

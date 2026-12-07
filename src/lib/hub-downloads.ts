@@ -52,6 +52,22 @@ export const HUB_DOWNLOAD_ALLOWED_TYPES = [
   "application/octet-stream",
 ];
 
+/** Ob ein MIME-Typ in HUB_DOWNLOAD_ALLOWED_TYPES steht (inkl. "image/*"-Platzhalter). */
+export function isAllowedHubType(mime: string): boolean {
+  return HUB_DOWNLOAD_ALLOWED_TYPES.some((t) => (t.endsWith("/*") ? mime.startsWith(t.slice(0, -1)) : mime === t));
+}
+
+/**
+ * Content-Type für den Upload. Für Endungen ohne offiziellen Typ (Stream-Deck-Plugins u. Ä.) melden
+ * Browser je nach installierter Software einen eigenen oder gar keinen Typ — den würde Vercel Blob
+ * ablehnen. Alles, was nicht in der Liste steht, geht darum als application/octet-stream hoch
+ * (wird dann auch sicher heruntergeladen statt im Browser geöffnet).
+ */
+export function uploadContentType(file: { name: string; type: string }): string {
+  if (/\.streamdeck(plugin|profile)$/i.test(file.name)) return "application/octet-stream";
+  return file.type && isAllowedHubType(file.type) ? file.type : "application/octet-stream";
+}
+
 /** Nur Dateien aus unserem Blob-Ordner zulassen, sonst ließe sich jede beliebige URL als Download/Icon eintragen. */
 export function isOwnHubBlobUrl(url: string): boolean {
   try {
@@ -160,6 +176,7 @@ export function isNewDownload(createdAt: string | Date, now = Date.now()): boole
 
 /** Dateiendung als Abzeichen für Dateien ohne eigenes Icon (Farbe je Dateiart). */
 export function fileTypeBadge(fileName: string): { ext: string; color: string } {
+  if (/\.streamdeck(plugin|profile)$/i.test(fileName)) return { ext: "SD", color: "#7C3AED" };
   const ext = (fileName.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? "datei").toUpperCase();
   const color =
     /^(EXE|MSI|DMG|APK|APPX|MSIX)$/.test(ext) ? "#3B82F6" :

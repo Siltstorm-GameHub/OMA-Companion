@@ -53,3 +53,12 @@ describe("groupWallpaperMotifs", () => {
     assert.equal(studioFormat(g.formats).id, "desk");
   });
 });
+
+test("Stream-Deck-Plugins gehen als octet-stream hoch und bekommen ein SD-Abzeichen", async () => {
+  const { uploadContentType, fileTypeBadge } = await import("./hub-downloads");
+  assert.equal(uploadContentType({ name: "oma.streamdeckPlugin", type: "" }), "application/octet-stream");
+  assert.equal(uploadContentType({ name: "oma.streamdeckplugin", type: "application/x-elgato" }), "application/octet-stream");
+  assert.equal(uploadContentType({ name: "tool.exe", type: "application/x-weird" }), "application/octet-stream");
+  assert.equal(uploadContentType({ name: "bild.png", type: "image/png" }), "image/png");
+  assert.equal(fileTypeBadge("oma.streamDeckPlugin").ext, "SD");
+});
