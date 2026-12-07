@@ -1,6 +1,8 @@
 import { auth } from "@/auth";
 import { prisma } from "./prisma";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { getStudioUser } from "@/lib/studio/auth";
 
 export type Role = "user" | "moderator" | "admin";
 
@@ -104,9 +106,10 @@ export async function canManageSeries(user: { id: string; role: string } | null,
   return isSquadCaptain(user.id, series.squadId);
 }
 
-/** Zugriff auf ein bestehendes Event (siehe oben), sonst Redirect. */
+/** Zugriff auf ein bestehendes Event (siehe oben), sonst Redirect.
+ *  Auch mit dem Geräte-Schlüssel von OMA Hub Studio (Event-Leitung in der App) — die Rechte sind dieselben. */
 export async function requireEventManager(eventId: string) {
-  const user = await getSessionUser();
+  const user = (await getSessionUser()) ?? (await getStudioUser(await headers()));
   if (!user) redirect("/login");
   if (!(await canManageEvent(user, eventId))) redirect("/dashboard?error=unauthorized");
   return user;

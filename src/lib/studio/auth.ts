@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
  *
  * Der Geräte-Schlüssel gilt nur für die Studio-Routen sowie für Ergebnis-Meldungen und Nachweis-Uploads
  * (getStudioUser wird nur dort abgefragt) — nicht für Admin-Funktionen oder den Rest der Webseite.
+ * Außerdem für die Event-Verwaltung (requireEventManager, Event-Leitung in der App): nur Events, die das
+ * Mitglied auch auf der Website verwalten darf (canManageEvent).
  * Ausnahme: Der in die App eingebettete Overlay-Editor (/studio/overlay-editor) und die Speicher-Routen
  * der Overlay-Einstellungen (siehe lib/studio/overlay-editor-auth) — die App hängt den Schlüssel dort selbst an.
  * Unter /profile/overlay/studio (Profil → OBS-Overlay) sieht das Mitglied seine Geräte und kann jedes jederzeit trennen.

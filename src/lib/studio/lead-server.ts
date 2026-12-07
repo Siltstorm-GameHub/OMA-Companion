@@ -1,0 +1,135 @@
+/**
+ * Event-Leitung aus OMA Hub Studio — Datenbank-Teil (siehe lib/studio/lead.ts).
+ *  - leadUser:   Website-Login oder Geräte-Schlüssel der App
+ *  - leadEvents: Events, die das Mitglied gerade leiten kann (laufend, bereit oder bald)
+ *  - leadState:  alles, was die App für die Leitung eines Events braucht
+ */
+import { prisma } from "@/lib/prisma";
+import { canManageEvent, eventScopeWhere, getCaptainedSquadIds, getSessionUser, hasMinRole } from "@/lib/roles";
+import { getStudioUser } from "@/lib/studio/auth";
+import { resolveGameKey } from "@/lib/studio/calibration";
+import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
+import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
+import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
+import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+
+export async function leadUser(req: Request) {
+  return (await getSessionUser()) ?? (await getStudioUser(req));
+}
+
+export async function canLead(user: { id: string; role: string } | null, eventId: string) {
+  return canManageEvent(user, eventId);
+}
+
+const DONE = ["finished", "archived", "cancelled"];
+
+export async function leadEvents(user: { id: string; role: string }) {
+  const scope = hasMinRole(user.role, "moderator") ? null : { userId: user.id, captainedSquadIds: await getCaptainedSquadIds(user.id) };
+  const now = Date.now();
+  const events = await prisma.event.findMany({
+    where: {
+      ...eventScopeWhere(scope),
+      status: { notIn: DONE },
+      OR: [
+        { tournamentStatus: { in: ["active", "pending"] } },
+        { startAt: { gte: new Date(now - 24 * 3600_000), lte: new Date(now + 14 * 24 * 3600_000) } },
+      ],
+    },
+    orderBy: { startAt: "asc" },
+    take: 20,
+    select: { id: true, title: true, game: true, format: true, tournamentStatus: true, startAt: true, endAt: true, type: true },
+  });
+  return events.map((e) => ({
+    id: e.id, title: e.title, game: e.game, format: e.format, tournamentStatus: e.tournamentStatus,
+    startAt: e.startAt.toISOString(), endAt: e.endAt?.toISOString() ?? null,
+  }));
+}
+
+const parse = (j: string | null) => {
+  try { const s = j ? JSON.parse(j) : null; return s && typeof s === "object" ? s as Record<string, unknown> : null; } catch { return null; }
+};
+
+export async function leadState(eventId: string, origin: string) {
+  const ev = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true,
+      statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
+      series: { select: { seriesStatConfig: true } },
+      participants: { select: { userId: true } },
+      registrations: { where: { role: { not: "spectator" } }, select: { userId: true, checkedInAt: true } },
+      matches: {
+        orderBy: [{ round: "asc" }, { position: "asc" }],
+        select: {
+          id: true, round: true, position: true, title: true, groupIndex: true, leg: true, isThirdPlace: true,
+          player1Id: true, player2Id: true, winnerId: true, score1: true, score2: true,
+          playedAt: true, startedAt: true, resultConfirmed: true, walkover: true, scheduledAt: true,
+          entries: { select: { id: true, userId: true, statsJson: true } },
+          submissions: { where: { status: "pending" }, select: { id: true } },
+        },
+      },
+    },
+  });
+  if (!ev) return null;
+
+  let statFields: string[] = [];
+  try { const s = JSON.parse(ev.statFields || "[]"); if (Array.isArray(s)) statFields = s.filter((x) => typeof x === "string"); } catch { /* egal */ }
+  if (!statFields.length) statFields = seriesEventStatFieldsFromConfig(ev.series?.seriesStatConfig);
+  statFields = statFields.filter((f) => f !== "Match Win").slice(0, 12);
+  const trackMatchWin = tracksMatchWin({ ...ev, seriesStatConfig: ev.series?.seriesStatConfig ?? null });
+
+  // Spieler: Turnier-Teilnehmer + angemeldete Spieler (für neue Runden), mit Namen im Spiel
+  const ids = [...new Set([
+    ...ev.participants.map((p) => p.userId),
+    ...ev.registrations.map((r) => r.userId),
+    ...ev.matches.flatMap((m) => [m.player1Id, m.player2Id, ...m.entries.map((e) => e.userId)]),
+  ].filter((x): x is string => !!x))];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true } }) : [];
+  const gk = ev.game ? await resolveGameKey(ev.game) : null;
+  const idents = gk && ids.length
+    ? await prisma.gameIdentity.findMany({ where: { userId: { in: ids }, gameKey: gk.key }, select: { userId: true, name: true } })
+    : [];
+  const participantIds = new Set(ev.participants.map((p) => p.userId));
+  const checkedIn = new Map(ev.registrations.map((r) => [r.userId, !!r.checkedInAt]));
+  const players = users.map((u) => ({
+    id: u.id,
+    name: u.name || u.username || "Spieler",
+    ingameName: idents.find((i) => i.userId === u.id)?.name ?? null,
+    participant: participantIds.has(u.id),
+    registered: checkedIn.has(u.id),
+    checkedIn: checkedIn.get(u.id) ?? false,
+  }));
+
+  const stat = isStatFormat(ev.format);
+  const matches = ev.matches.map((m) => {
+    const duel = isDuelMatch(m);
+    return {
+      id: m.id,
+      round: m.round,
+      position: m.position,
+      label: stat ? statRoundLabel(m) : m.title || (m.isThirdPlace ? "Spiel um Platz 3" : `Runde ${m.round} · Spiel ${m.position}${m.leg ? ` (${m.leg === 1 ? "Hin" : "Rück"}spiel)` : ""}`),
+      kind: duel ? "duel" : "entries",
+      groupIndex: m.groupIndex,
+      player1Id: m.player1Id, player2Id: m.player2Id, winnerId: m.winnerId, score1: m.score1, score2: m.score2,
+      played: !!m.playedAt,
+      live: !!m.startedAt && !m.playedAt,
+      confirmed: m.resultConfirmed,
+      walkover: m.walkover,
+      scheduledAt: m.scheduledAt?.toISOString() ?? null,
+      entries: m.entries.map((e) => ({ id: e.id, userId: e.userId, stats: parse(e.statsJson) })),
+      pendingSubmissions: m.submissions.length,
+    };
+  });
+
+  return {
+    event: {
+      id: ev.id, title: ev.title, game: ev.game, format: ev.format, status: ev.status,
+      tournamentStatus: ev.tournamentStatus, startAt: ev.startAt.toISOString(),
+      statFormat: stat, statFields, trackMatchWin,
+      manageUrl: `${origin}/events/verwalten/${ev.id}`,
+      pageUrl: `${origin}/tournament/${ev.id}`,
+    },
+    players,
+    matches,
+  };
+}

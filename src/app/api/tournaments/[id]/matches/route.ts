@@ -172,7 +172,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const { id: eventId } = await params;
   await requireEventManager(eventId);
   const { matchId } = await req.json();
-  await prisma.match.delete({ where: { id: matchId } });
+  // nur Matches dieses Events (der Verwalter könnte sonst fremde Matches löschen)
+  const { count } = await prisma.match.deleteMany({ where: { id: String(matchId ?? ""), eventId } });
+  if (!count) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
 
