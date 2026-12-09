@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getGameCoverUrlAsync } from "@/lib/game-cover";
+import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { generateBrandedCoverBuffer } from "@/lib/branded-cover";
 import { isOmaOriginal } from "@/lib/oma-original";
 

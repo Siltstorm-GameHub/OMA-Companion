@@ -1,5 +1,5 @@
 // Hilfsfunktionen für Discord Scheduled Events
-import { getGameCoverUrlAsync } from "@/lib/game-cover";
+import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { generateBrandedCoverDataUri } from "@/lib/branded-cover";
 import { getNotificationRule, fillPlaceholders } from "@/lib/notify-dispatch";
 import { getEventPollWinners } from "@/lib/event-polls";

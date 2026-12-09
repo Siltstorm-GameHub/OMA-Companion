@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
 import { BRAND } from "@/lib/brand";
-import { getGameCoverUrlAsync } from "@/lib/game-cover";
+import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { getBerlinDateParts, startOfBerlinDay } from "@/lib/time";
 import { getWanderpokal, wanderpokalForGenre, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
 import { eventWanderpokalKey } from "@/lib/wanderpokal-event";

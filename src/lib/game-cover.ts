@@ -309,25 +309,9 @@ export function getGameCoverUrl(gameName: string | null | undefined): string | n
   return null;
 }
 
-/**
- * Wie getGameCoverUrl, aber mit Live-Suche (Spieleliste, Steam, IGDB) als Fallback.
- * Geeignet für serverseitige Aufrufe (z.B. Discord-Sync).
- */
-export async function getGameCoverUrlAsync(gameName: string | null | undefined): Promise<string | null> {
-  const staticUrl = getGameCoverUrl(gameName);
-  if (staticUrl) return staticUrl;
-  if (!gameName) return null;
-
-  try {
-    // Dynamisch, damit der Client-Bundle von GameCover die Server-Abfrage nicht mitschleppt.
-    // Dieselbe Suche wie /api/game-cover: Spieleliste, Steam, IGDB (Konsolen-/Browsergames)
-    const { findGameCoverUrl } = await import("./game-cover-server");
-    return await findGameCoverUrl(gameName, { skipStatic: true });
-  } catch (err) {
-    console.error("[game-cover] Cover-Suche fehlgeschlagen:", err);
-  }
-  return null;
-}
+// Live-Suche mit Fallback (getGameCoverUrlAsync) liegt in lib/game-cover-server.ts — diese Datei wird
+// auch von Client-Komponenten geladen und darf keine Server-Module (Prisma, Netzwerk) erreichen,
+// auch nicht per dynamischem Import (Turbopack bündelt ihn mit).
 
 /**
  * Gibt eine konsistente Hintergrundfarbe als CSS-Gradient zurück,

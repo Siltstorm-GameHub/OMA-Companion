@@ -34,3 +34,17 @@ export async function findGameCoverUrl(name: string, opts: { skipStatic?: boolea
   const steamAny = await searchSteamAppId(trimmed).catch(() => null);
   return steamAny ? resolveSteamCoverUrl(steamAny) : null;
 }
+
+/**
+ * Wie getGameCoverUrl, aber mit Live-Suche (Spieleliste, Steam, IGDB) als Fallback — nur serverseitig
+ * (Discord-Sync, Discord-Cover, Teilen-Karten). Fehler → null.
+ */
+export async function getGameCoverUrlAsync(gameName: string | null | undefined): Promise<string | null> {
+  if (!gameName) return null;
+  try {
+    return await findGameCoverUrl(gameName);
+  } catch (err) {
+    console.error("[game-cover] Cover-Suche fehlgeschlagen:", err);
+    return null;
+  }
+}
