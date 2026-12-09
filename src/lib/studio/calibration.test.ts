@@ -70,4 +70,26 @@ describe("Studio: Ergebnis-Kalibrierung", () => {
     assert.throws(() => parseCalibration({ ...base, win: { field: "Kills", outcome: R } }), /schon ein gelesener Wert/);
     assert.ok(parseCalibration({ ...base, fields: [], win: { outcome: R } }).win);
   });
+
+  test("Varianten (z. B. 1v1/3v3) und Beschriftungen als Anker", () => {
+    const L = { text: "ELIMS", region: { x: 0.4, y: 0.2, w: 0.05, h: 0.03 } };
+    const base = { kind: "stats", aspect: 1.78, layout: "fixed", name: "1v1", players: 2, fields: [{ name: "Kills", region: R, label: L }] };
+    const d = parseCalibration({ ...base, variants: [{ ...base, name: "3v3", players: 6, fields: [{ name: "Kills", region: { ...R, x: 0.6 } }] }] });
+    assert.equal(d.name, "1v1");
+    assert.equal(d.players, 2);
+    assert.equal(d.fields?.[0].label?.text, "ELIMS");
+    assert.equal(d.variants?.length, 1);
+    assert.equal(d.variants?.[0].name, "3v3");
+    assert.equal(d.variants?.[0].variants, undefined);
+    assert.throws(() => parseCalibration({ ...base, variants: [{ ...base, kind: "duel", regions: { scoreLeft: R, scoreRight: R } }] }), /andere Art/);
+    assert.throws(() => parseCalibration({ ...base, variants: [{ ...base, layout: "board", board: R }] }), /Bildschirm-Typ/);
+    assert.throws(() => parseCalibration({ ...base, variants: [{ ...base }] }), /doppelt/);
+    assert.throws(() => parseCalibration({ ...base, variants: Array.from({ length: 8 }, (_, i) => ({ ...base, name: "v" + i })) }), /Höchstens/);
+    assert.throws(() => parseCalibration({ ...base, fields: [{ name: "Kills", region: R, label: { text: "", region: R } }] }), /Beschriftung/);
+    const duel = parseCalibration({ kind: "duel", aspect: 1.78, regions: { scoreLeft: R, scoreRight: R }, labels: { scoreLeft: L, placement: L } });
+    assert.deepEqual(Object.keys(duel.labels ?? {}), ["scoreLeft"]);
+    // gespeichert und wieder gelesen (inkl. Verlauf)
+    const row = readRow(writeRow(putKind({ byKind: {}, meta: {}, history: {}, hits: {} }, d, "u1")), { at: "", by: "" });
+    assert.equal(row.byKind.stats?.variants?.[0].name, "3v3");
+  });
 });

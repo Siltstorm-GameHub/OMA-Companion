@@ -28,12 +28,23 @@ import { gameKeysMatch, gameNameKey } from "@/lib/games/slug";
  *
  * anchor "center": Die Anzeige des Spiels bleibt bei anderen Seitenverhältnissen mittig (die App rechnet die Rahmen
  * dann für 21:9, 16:10, 4:3 … um). Ohne anchor gilt die Kalibrierung nur für das gleiche Seitenverhältnis.
+ *
+ * Varianten (variants): Manche Spiele zeigen das Ergebnis je nach Spielerzahl (Rocket League 1v1/2v2/3v3) oder
+ * Spielverlauf (Overwatch: breitere Anzeige mit mehr Fähigkeiten) an anderer Stelle. Die Kalibrierung selbst ist die
+ * erste Variante, weitere stehen in variants (gleiche Art und gleicher Bildschirm-Typ, eigene Rahmen). Die App probiert
+ * alle und nimmt die, die am meisten liest; players = Spieler im Match, bei denen die Variante zuerst probiert wird.
+ * Ältere Apps kennen variants nicht und lesen weiter nur die erste.
+ *
+ * Beschriftungen als Anker (label / labels): Zu einem Wert kann eine Beschriftung in der Nähe markiert werden (z. B.
+ * „ELIMS“ über der Zahl). Findet die App diese Beschriftung woanders im Bild, verschiebt sie den Rahmen des Werts um
+ * denselben Abstand – so passt die Kalibrierung auch, wenn die Anzeige wandert.
  */
 
 export type Region = { x: number; y: number; w: number; h: number };
 export type CalibrationKind = "duel" | "ffa" | "stats";
 export const CALIBRATION_KINDS: CalibrationKind[] = ["duel", "ffa", "stats"];
-export type StatField = { name: string; region: Region };
+export type Label = { text: string; region: Region }; // Beschriftung neben einem Wert (Anker)
+export type StatField = { name: string; region: Region; label?: Label };
 export type CalibrationData = {
   v: 1;
   kind: CalibrationKind;
@@ -46,11 +57,17 @@ export type CalibrationData = {
   fields?: StatField[]; // fixed: Bereich des Werts · board: Spalte (über die ganze Tabellenhöhe)
   board?: Region; // board: die ganze Tabelle inkl. Spielernamen
   win?: WinConfig; // Sieg als Stat-Wert (z. B. „Match Win“)
+  labels?: Partial<Record<RegionKey, Label>>; // Duell/Platzierung: Beschriftungen als Anker je Bereich
+  name?: string; // Name der Variante (z. B. „3v3“, „Spätes Spiel“)
+  players?: number; // Variante zuerst probieren, wenn das Match so viele Spieler hat
+  variants?: CalibrationData[]; // weitere Varianten (nur in der obersten Ebene)
 };
+type RegionKey = "scoreLeft" | "scoreRight" | "outcome" | "placement" | "score";
 export type WinConfig = { field: string; own?: Region; enemy?: Region; outcome?: Region; team?: Region };
 export type StoredCalibrations = Partial<Record<CalibrationKind, CalibrationData>>;
 
 const MAX_STAT_FIELDS = 12;
+export const MAX_VARIANTS = 8; // inklusive der ersten
 const statName = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "");
 const statKey = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 
@@ -66,8 +83,57 @@ function parseRegion(r: unknown): Region | null {
   return { x, y, w, h };
 }
 
-/** Prüft und säubert die Daten aus der App (wirft mit verständlicher Meldung). */
+function parseLabel(input: unknown): Label | undefined {
+  if (input == null) return undefined;
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const text = statName(o.text);
+  const region = parseRegion(o.region);
+  if (!text || !statKey(text) || !region) throw new Error("Eine Beschriftung (Anker) ist ungültig – bitte neu markieren.");
+  return { text, region };
+}
+
+/** Prüft und säubert die Daten aus der App (wirft mit verständlicher Meldung) – inklusive Varianten. */
 export function parseCalibration(input: unknown): CalibrationData {
+  const data = parseVariant(input);
+  const o = input as Record<string, unknown>;
+  if (o.variants == null) return data;
+  if (!Array.isArray(o.variants)) throw new Error("Varianten sind ungültig.");
+  if (o.variants.length > MAX_VARIANTS - 1) throw new Error(`Höchstens ${MAX_VARIANTS} Varianten je Spiel.`);
+  const variants: CalibrationData[] = [];
+  const names = new Set([statKey(data.name ?? "")]);
+  o.variants.forEach((raw, i) => {
+    let v: CalibrationData;
+    try { v = parseVariant(raw); } catch (err) { throw new Error(`Variante ${i + 2}: ${(err as Error).message}`); }
+    if (v.kind !== data.kind) throw new Error(`Variante ${i + 2}: andere Art als die erste Variante.`);
+    if ((v.layout ?? "fixed") !== (data.layout ?? "fixed")) throw new Error(`Variante ${i + 2}: anderer Bildschirm-Typ als die erste Variante.`);
+    const k = statKey(v.name ?? "");
+    if (k && names.has(k)) throw new Error(`Der Variantenname „${v.name}“ ist doppelt.`);
+    names.add(k);
+    variants.push(v);
+  });
+  return variants.length ? { ...data, variants } : data;
+}
+
+function parseVariant(input: unknown): CalibrationData {
+  const data = parseOne(input);
+  const o = input as Record<string, unknown>;
+  const name = statName(o.name);
+  if (name) data.name = name;
+  const players = Number(o.players);
+  if (Number.isInteger(players) && players >= 1 && players <= 100) data.players = players;
+  if (data.kind !== "stats" && o.labels && typeof o.labels === "object") {
+    const src = o.labels as Record<string, unknown>;
+    const labels: Partial<Record<RegionKey, Label>> = {};
+    for (const k of REGION_KEYS) {
+      if (!data.regions[k] || src[k] == null) continue;
+      labels[k] = parseLabel(src[k]);
+    }
+    if (Object.keys(labels).length) data.labels = labels;
+  }
+  return data;
+}
+
+function parseOne(input: unknown): CalibrationData {
   if (!input || typeof input !== "object") throw new Error("Keine Kalibrierung übergeben.");
   const o = input as Record<string, unknown>;
   const kind = CALIBRATION_KINDS.includes(o.kind as CalibrationKind) ? o.kind as CalibrationKind : null;
@@ -113,7 +179,8 @@ function parseStats(o: Record<string, unknown>, aspect: number): CalibrationData
     seen.add(statKey(name));
     const region = parseRegion((f as Record<string, unknown>)?.region);
     if (!region) throw new Error(`Der Bereich für „${name}“ ist ungültig.`);
-    fields.push({ name, region });
+    const label = parseLabel((f as Record<string, unknown>)?.label);
+    fields.push(label ? { name, region, label } : { name, region });
   }
   const win = parseWin(o.win, layout, seen);
   if (!fields.length && !win) throw new Error("Bitte mindestens einen Wert markieren.");
