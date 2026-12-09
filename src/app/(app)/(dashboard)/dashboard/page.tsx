@@ -16,7 +16,7 @@ import { resolveSeriesColor } from "@/lib/series-icons";
 import { spinDateKey } from "@/lib/daily-spin";
 import { getSwipeSummary } from "@/lib/games/deck";
 import StyledUserName from "@/components/cosmetics/StyledUserName";
-import ClipOfMonthTile from "@/components/ClipOfMonthTile";
+import ClipOfMonthTile, { type ActiveClipContest } from "@/components/ClipOfMonthTile";
 import EventsTile from "@/components/EventsTile";
 import { EVENT_CARD_INCLUDE, isUserRegistered, playersOf } from "@/lib/event-card-data";
 import { loadEventViewerContext } from "@/lib/event-viewer";
@@ -26,8 +26,7 @@ import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
 import { loadWeeklyRecap, RECAP_HIDE_COOKIE } from "@/lib/weekly-recap";
 import WeeklyRecap from "./WeeklyRecap";
 import QuietRefresh from "@/components/QuietRefresh";
-import ClipWinnerLine from "@/components/ClipWinnerLine";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getShopConfig } from "@/lib/shop-config";
 import HomeTaskBar from "./HomeTaskBar";
 import { loadDailyPolls } from "@/lib/daily-poll";
@@ -177,7 +176,7 @@ const getGlobalDashboardData = unstable_cache(
 function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
-    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale] = await Promise.all([
+    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale, activeYearContest] = await Promise.all([
       prisma.quest.findMany({ where: { month, year }, orderBy: { reward: "desc" } }),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
@@ -202,6 +201,12 @@ function getHomeGlobals(month: number, year: number) {
       }),
       // Mini-Regal, jüngste Übergabe und nächstes Event je Pokal (lib/wanderpokal-vitrine.ts)
       loadHomeWanderpokale(now),
+      // Laufende Wahl zum Clip des Jahres — steht auf der Übersicht genauso groß wie die Monatswahl
+      prisma.yearlyClipContest.findFirst({
+        where:   { status: "voting" },
+        orderBy: { year: "desc" },
+        select:  { id: true, year: true, votingEndsAt: true, nominationIds: true },
+      }),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand
@@ -225,7 +230,7 @@ function getHomeGlobals(month: number, year: number) {
 
     return {
       monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
-      homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows,
+      homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
     };
   });
 }
@@ -324,7 +329,7 @@ export default async function DashboardPage() {
 
   const {
     monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
-    homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows,
+    homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
   } = homeGlobals;
   // Eigener Fortschritt zu den (gecachten) Quests des Monats
   const progressByQuest = new Map(myQuestProgress.map(p => [p.questId, p]));
@@ -426,7 +431,7 @@ export default async function DashboardPage() {
     .map(({ customTitle, ...c }) => ({ ...c, clipTitle: customTitle ?? c.clipTitle }));
 
   // ── Startseiten-Kacheln: Events (eine Priorität statt Karussell) + Clip-Platzierung ──
-  const [viewer, myRecentResult, myClipVote, dailyPolls, myCommunityEvents] = await Promise.all([
+  const [viewer, myRecentResult, myClipVote, dailyPolls, myCommunityEvents, myYearClipVote, embedParent] = await Promise.all([
     loadEventViewerContext(userId),
     // Ergebnis eines Events, bei dem du in den letzten 24 Std mitgespielt hast
     userId
@@ -475,6 +480,12 @@ export default async function DashboardPage() {
           },
         })
       : Promise.resolve([]),
+    // Aufgabenleiste: schon für den Clip des Jahres abgestimmt?
+    userId && activeYearContest
+      ? prisma.yearlyClipContestVote.findUnique({ where: { contestId_userId: { contestId: activeYearContest.id, userId } }, select: { id: true } })
+      : null,
+    // Host für den Twitch-Player auf der Clip-Kachel (parent=…)
+    headers().then(h => (h.get("host") ?? "localhost").split(":")[0]),
   ]);
 
   const ranking = parseRanking(myRecentResult?.finalRankingJson);
@@ -594,12 +605,23 @@ export default async function DashboardPage() {
   const upcomingCovers: HomeUpcoming[] = homeCandidates
     .filter(e => !stageIds.has(e.id) && e.startAt.getTime() > now.getTime() && ["open", "closed"].includes(e.status))
     .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
-    .slice(0, 2) // "Kommende Events" auf der Übersicht: nur die nächsten zwei, der Rest steht unter /events
+    .slice(0, 6) // "Kommende Events" auf der Übersicht: bis zu sechs, seitlich scrollbar; der Rest steht unter /events
     .map(e => ({
       id: e.id, title: e.title, game: e.game, coverUrl: e.coverUrl, omaOriginal: e.omaOriginal, startAt: e.startAt,
       startsIn: startsInLabel(e.startAt, now), playerCount: e.playerCount, maxPlayers: e.maxPlayers, isRegistered: e.isRegistered,
     }));
   const clipRanking = clipRankingRows.map(n => ({ id: n.id, title: n.customTitle ?? n.clipTitle ?? "Clip", votes: n._count.votes }));
+  // Laufende Clip-Abstimmungen: Jahreswahl zuerst, dann Monatswahl — beide gleich präsent
+  const clipVotings: ActiveClipContest[] = [
+    ...(activeYearContest ? [{
+      kind: "year" as const, id: activeYearContest.id, label: String(activeYearContest.year),
+      votingEndsAt: activeYearContest.votingEndsAt.toISOString(), nominationCount: activeYearContest.nominationIds.length,
+    }] : []),
+    ...(activeClipContest ? [{
+      kind: "month" as const, id: activeClipContest.id, label: MONTH_NAMES[activeClipContest.month - 1],
+      votingEndsAt: activeClipContest.votingEndsAt.toISOString(), nominationCount: activeClipContest._count.nominations,
+    }] : []),
+  ];
 
   const displayName = sessionUser?.username ?? sessionUser?.name ?? "dort";
   const firstName   = displayName.split(" ")[0];
@@ -630,6 +652,9 @@ export default async function DashboardPage() {
     clipVotingOpen: !!activeClipContest,
     clipVoted: !!myClipVote,
     clipVotingEndsAt: activeClipContest?.votingEndsAt ?? null,
+    clipYearVotingOpen: !!activeYearContest,
+    clipYearVoted: !!myYearClipVote,
+    clipYearVotingEndsAt: activeYearContest?.votingEndsAt ?? null,
     recentResults: recentResultEvents.map(r => ({ id: r.id, title: r.title, href: r.href })),
     communityThanks,
     hiddenResultIds: parseHiddenResults((await cookies()).get(RESULTS_HIDE_COOKIE)?.value),
@@ -680,6 +705,39 @@ export default async function DashboardPage() {
   // Läuft gerade etwas für dich (Event in den nächsten 2 Std, läuft, dein offenes Match)? Dann still mitaktualisieren.
   const stageLive = !!homeMatch || homeCandidates.some(e =>
     e.status === "active" || (e.startAt.getTime() > now.getTime() && e.startAt.getTime() - now.getTime() < 2 * 3_600_000));
+
+  // Clip-Kachel: während einer Abstimmung mit "Abstimmen", sonst groß der Sieger-Clip mit startbarem Player
+  const clipTile = (active: ActiveClipContest | null) => (
+    <ClipOfMonthTile
+      winners={winnerClips}
+      monthLabel={finishedClipContest ? MONTH_NAMES[finishedClipContest.month - 1] : "Clip des Monats"}
+      finishedContestId={finishedClipContest?.id ?? null}
+      active={active}
+      ranking={clipRanking}
+      nowIso={now.toISOString()}
+      embedParent={embedParent}
+    />
+  );
+  const sideModules = (
+    <>
+      <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
+      {userId && (
+        <QuestsModule
+          done={myQuestsDone}
+          total={totalMonthQuests}
+          coinsEarned={questCoinsEarned}
+          monthEndsIn={startsInLabel(startOfNextMonth, now)}
+          quests={nextQuests.map(q => ({ id: q.id, title: q.title, current: q.current, target: q.target, reward: q.reward }))}
+        />
+      )}
+      {/* Gameserver laden für sich nach (Belegung je Server) — die Seite wartet nicht darauf */}
+      {userId && (
+        <Suspense fallback={null}>
+          <HomeGameservers userId={userId} />
+        </Suspense>
+      )}
+    </>
+  );
 
   return (
     <div className="animate-fade-in">
@@ -755,67 +813,20 @@ export default async function DashboardPage() {
 
         <WatchTogetherTeaser />
 
-        {/* ── Clip des Monats: groß nur während der Abstimmung (mit "Abstimmen"), sonst eine Zeile mit dem Sieger ──
+        {/* ── Clips: laufende Abstimmungen (Clip des Jahres / des Monats) groß mit "Abstimmen", sonst groß der Sieger-Clip ──
              daneben bzw. darunter Reihen, Quests, Gameserver (nur wenn es welche gibt) */}
-        {activeClipContest ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <ClipOfMonthTile
-            winners={winnerClips}
-            monthLabel={finishedClipContest ? MONTH_NAMES[finishedClipContest.month - 1] : "Clip des Monats"}
-            finishedContestId={finishedClipContest?.id ?? null}
-            active={activeClipContest ? {
-              id: activeClipContest.id,
-              monthLabel: MONTH_NAMES[activeClipContest.month - 1],
-              votingEndsAt: activeClipContest.votingEndsAt.toISOString(),
-              nominationCount: activeClipContest._count.nominations,
-            } : null}
-            ranking={clipRanking}
-            nowIso={now.toISOString()}
-          />
-          <div className="min-w-0 space-y-6">
-            <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
-            {userId && (
-              <QuestsModule
-                done={myQuestsDone}
-                total={totalMonthQuests}
-                coinsEarned={questCoinsEarned}
-                monthEndsIn={startsInLabel(startOfNextMonth, now)}
-                quests={nextQuests.map(q => ({ id: q.id, title: q.title, current: q.current, target: q.target, reward: q.reward }))}
-              />
-            )}
-            {/* Gameserver laden für sich nach (Belegung je Server) — die Seite wartet nicht darauf */}
-            {userId && (
-              <Suspense fallback={null}>
-                <HomeGameservers userId={userId} />
-              </Suspense>
-            )}
-          </div>
+        {clipVotings.length === 2 ? (
+          // Monats- und Jahreswahl laufen gleichzeitig: beide gleich groß nebeneinander, die übrigen Bausteine darunter
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              {clipVotings.map(v => <div key={v.id} className="min-w-0">{clipTile(v)}</div>)}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">{sideModules}</div>
           </div>
         ) : (
-          <div className="space-y-6">
-            <ClipWinnerLine
-              monthLabel={finishedClipContest ? MONTH_NAMES[finishedClipContest.month - 1] : ""}
-              title={winnerClips[0] ? (winnerClips[0].clipTitle ?? "Clip des Monats") : null}
-              creator={winnerClips[0] ? (winnerClips[0].twitchCreatorLogin ?? winnerClips[0].submittedBy?.username ?? winnerClips[0].submittedBy?.name ?? null) : null}
-            />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
-            {userId && (
-              <QuestsModule
-                done={myQuestsDone}
-                total={totalMonthQuests}
-                coinsEarned={questCoinsEarned}
-                monthEndsIn={startsInLabel(startOfNextMonth, now)}
-                quests={nextQuests.map(q => ({ id: q.id, title: q.title, current: q.current, target: q.target, reward: q.reward }))}
-              />
-            )}
-            {/* Gameserver laden für sich nach (Belegung je Server) — die Seite wartet nicht darauf */}
-            {userId && (
-              <Suspense fallback={null}>
-                <HomeGameservers userId={userId} />
-              </Suspense>
-            )}
-          </div>
+            {clipTile(clipVotings[0] ?? null)}
+            <div className="min-w-0 space-y-6">{sideModules}</div>
           </div>
         )}
 

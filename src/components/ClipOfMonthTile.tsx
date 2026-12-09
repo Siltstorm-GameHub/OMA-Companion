@@ -4,6 +4,7 @@ import { Clapperboard, Play, Trophy } from "@/components/icons";
 import { NewContentPing } from "@/components/NewContentPing";
 import HubTile, { type HubRow } from "@/components/HubTile";
 import { berlinDayDiff } from "@/lib/event-display";
+import TwitchClipEmbed from "@/components/TwitchClipEmbed";
 
 export type WinnerClip = {
   id: string;
@@ -17,7 +18,15 @@ export type WinnerClip = {
 /** Platzierung des letzten abgeschlossenen Wettbewerbs (nach Stimmen) */
 export type ClipRankingEntry = { id: string; title: string; votes: number };
 
-export type ActiveClipContest = { id: string; monthLabel: string; votingEndsAt: string; nominationCount: number };
+/** Laufende Abstimmung — Clip des Monats oder Clip des Jahres (beide gleich präsent auf der Übersicht) */
+export type ActiveClipContest = {
+  kind: "month" | "year";
+  id: string;
+  /** "Oktober" bzw. "2026" */
+  label: string;
+  votingEndsAt: string;
+  nominationCount: number;
+};
 
 interface Props {
   winners: WinnerClip[];
@@ -27,6 +36,8 @@ interface Props {
   active: ActiveClipContest | null;
   ranking: ClipRankingEntry[];
   nowIso: string;
+  /** Host für den Twitch-Player (parent=…) — ohne ihn öffnet "Ansehen" die Clip-Seite */
+  embedParent?: string | null;
 }
 
 const BTN = "shrink-0 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-control px-4 text-sm font-bold transition-colors";
@@ -61,16 +72,31 @@ const daysLeftLabel = (endsAt: Date, now: Date) => {
  * fest der Sieger-Clip (kein Karussell mehr), darunter Platz 2 und der laufende Wettbewerb.
  * Läuft gerade eine Abstimmung, steht sie vorne.
  */
-export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId, active, ranking, nowIso }: Props) {
+export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId, active, ranking, nowIso, embedParent }: Props) {
   const now = new Date(nowIso);
   const winner = winners[0] ?? null;
   const showVoting = !!active;
+  const voteHref = active?.kind === "year" ? "/clip-des-jahres" : "/clip-des-monats";
+  const voteTitle = active?.kind === "year" ? `Clip des Jahres ${active.label}` : active ? `Clip des Monats ${active.label}` : "";
   const pingId = showVoting ? `voting-${active!.id}` : winner ? `winner-${finishedContestId}` : null;
 
   const thumb = (url: string) => url.replace("%{width}", "480").replace("%{height}", "270");
 
-  const media = (
-    <Link href="/clip-des-monats" className="group absolute inset-0 block" aria-label={showVoting ? "Zur Abstimmung" : "Clip ansehen"}>
+  // Nach der Abstimmung: der Sieger-Clip direkt startbar (großer Player in der Kachel)
+  const media = !showVoting && winner && embedParent ? (
+    <div className="absolute inset-0 [&>*]:h-full">
+      <TwitchClipEmbed clipUrl={winner.clipUrl} thumbnailUrl={winner.thumbnailUrl} title={winner.clipTitle ?? "Clip des Monats"} parent={embedParent}
+        overlay={<>
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 shadow-card">
+              <Play className="ml-0.5 h-5 w-5 text-black" fill="black" />
+            </span>
+          </span>
+          <Pill><span className="inline-flex items-center gap-1"><Trophy className="w-3.5 h-3.5" />{monthLabel} · Platz 1</span></Pill>
+        </>} />
+    </div>
+  ) : (
+    <Link href={showVoting ? voteHref : "/clip-des-monats"} className="group absolute inset-0 block" aria-label={showVoting ? "Zur Abstimmung" : "Clip ansehen"}>
       {showVoting ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src="/clip-contest-voting.png" alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -92,7 +118,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
       <Pill>
         <NewContentPing id={pingId} storageKey="clip-hub-ping-seen">
           {showVoting
-            ? <>Abstimmung {active!.monthLabel}</>
+            ? <>Abstimmung {voteTitle}</>
             : winner
               ? <span className="inline-flex items-center gap-1"><Trophy className="w-3.5 h-3.5" />{monthLabel} · Platz 1</span>
               : "Clip des Monats"}
@@ -111,10 +137,12 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
   const main = showVoting ? (
     <>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-white leading-tight">Welcher Clip gewinnt den {active!.monthLabel}?</p>
+        <p className="truncate text-[15px] font-bold text-white leading-tight">
+          {active!.kind === "year" ? <>Welcher Clip wird Clip des Jahres {active!.label}?</> : <>Welcher Clip gewinnt den {active!.label}?</>}
+        </p>
         <p className="truncate text-xs text-muted">{active!.nominationCount} Clips im Rennen · {daysLeftLabel(new Date(active!.votingEndsAt), now)}</p>
       </div>
-      <Link href="/clip-des-monats" className={`${BTN} bg-violet-500 text-white hover:bg-violet-400`}>Abstimmen</Link>
+      <Link href={voteHref} className={`${BTN} bg-violet-500 text-white hover:bg-violet-400`}>Abstimmen</Link>
     </>
   ) : winner ? (
     <>
@@ -141,7 +169,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
 
   // Zeilen: im Abstimmungsmodus der Sieger des Vormonats (Rest: "Clip einreichen"); sonst Platz 2 und 3.
   const rows: HubRow[] = showVoting
-    ? winner
+    ? winner && active!.kind === "month"
       ? [{ key: "last-winner", href: "/clip-des-monats", lead: <span className="text-yellow-300">{monthLabel.slice(0, 3)}</span>, label: winner.clipTitle ?? "Clip des Monats", hint: <span className="text-gray-500">Sieger</span> }]
       : []
     : ranking.slice(1, 3).map((entry, i) => ({
@@ -154,7 +182,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
 
   return (
     <HubTile
-      ariaLabel="Clip des Monats"
+      ariaLabel={showVoting ? voteTitle : "Clip des Monats"}
       accent="violet"
       highlighted={showVoting}
       className="animate-slide-up stagger-2"
@@ -162,7 +190,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
       main={main}
       rows={rows}
       placeholderRow={{ label: "Clip einreichen", href: "/clip-des-monats#einreichen" }}
-      footer={{ label: showVoting ? "Alle Clips ansehen" : "Clip einreichen", href: showVoting ? "/clip-des-monats" : "/clip-des-monats#einreichen" }}
+      footer={{ label: showVoting ? "Alle Clips ansehen" : "Clip einreichen", href: showVoting ? voteHref : "/clip-des-monats#einreichen" }}
     />
   );
 }

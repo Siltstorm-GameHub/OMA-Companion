@@ -1447,6 +1447,9 @@ export default function TournamentManager({
                                     {visibleStatFields.map(f => (
                                       <td key={f} className="py-1 px-2 text-center">
                                         <NumberInput placeholder="–"
+                                          // Durchschnittswerte: bis zu 2 Nachkommastellen
+                                          step={tournament?.format === "avg_stats" ? "0.01" : "1"}
+                                          inputMode={tournament?.format === "avg_stats" ? "decimal" : "numeric"}
                                           value={row[f] ?? (existing[f] !== undefined ? String(existing[f]) : "")}
                                           onChange={e => setFfaField(match.id, entry.userId ?? "", f, e.target.value)}
                                           className="w-16 bg-surface-3 border border-gray-600 text-fg rounded px-1.5 py-1 text-center text-xs"
@@ -1786,6 +1789,7 @@ export default function TournamentManager({
           is1v1={is1v1}
           isRoundRobin={isRoundRobin}
           formatLabel={formatLabel}
+          decimalStats={tournament.format === "avg_stats"}
           visibleStatFields={visibleStatFields}
           placementPoints={placementPoints}
           supportsDraw={supportsDraw}

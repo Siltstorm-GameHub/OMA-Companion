@@ -66,13 +66,31 @@ export function cleanInt(v: unknown, max = 100_000): number | null {
   return n;
 }
 
-export function cleanStats(v: unknown): Record<string, number> | null {
+/** Zahl mit höchstens `decimals` Nachkommastellen (Komma oder Punkt) in sinnvollem Bereich oder null. */
+export function cleanDecimal(v: unknown, decimals: number, max = 1_000_000): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max) throw new ApplyMatchResultError("Ungültiger Zahlenwert", 400);
+  const factor = 10 ** decimals;
+  const scaled = n * factor;
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
+    throw new ApplyMatchResultError(decimals === 0 ? "Ungültiger Zahlenwert" : `Höchstens ${decimals} Nachkommastellen`, 400);
+  }
+  return Math.round(scaled) / factor;
+}
+
+/** Erlaubte Nachkommastellen bei Stat-Werten: nur Durchschnittswerte (avg_stats) erlauben 2. */
+export function statDecimalsFor(format: string | null | undefined): number {
+  return format === "avg_stats" ? 2 : 0;
+}
+
+export function cleanStats(v: unknown, decimals = 0): Record<string, number> | null {
   if (v === null || v === undefined) return null;
   if (typeof v !== "object" || Array.isArray(v)) throw new ApplyMatchResultError("Ungültige Stats", 400);
   const out: Record<string, number> = {};
   for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
     if (val === null || val === "" || val === undefined) continue;
-    const n = cleanInt(val, 1_000_000);
+    const n = decimals > 0 ? cleanDecimal(val, decimals) : cleanInt(val, 1_000_000);
     if (n != null) out[k.slice(0, 40)] = n;
   }
   return Object.keys(out).length ? out : null;

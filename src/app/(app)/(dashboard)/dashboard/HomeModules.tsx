@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import GameCover from "@/components/GameCover";
+import HorizontalScroller from "@/components/ui/HorizontalScroller";
 import { Podium } from "@/components/ui/Podium";
 import CoinIcon from "@/components/CoinIcon";
 import { GateLink } from "@/components/GuestGate";
@@ -101,12 +102,15 @@ export function UpcomingEventsModule({ events }: { events: HomeUpcoming[] }) {
   return (
     <section aria-label="Kommende Events">
       <ModuleHeader title="Kommende Events" href="/events" />
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0">
+      {/* Auf allen Größen eine seitlich scrollbare Leiste (bis zu 6 Events); auf Desktop sind zwei Karten
+          ganz sichtbar, die dritte ragt an, damit klar ist, dass es weitergeht. */}
+      <div className="-mx-4 sm:mx-0">
+      <HorizontalScroller label="Kommende Events" className="gap-3 px-4 pb-1 sm:px-0">
         {events.map((ev) => (
           <GateLink
             key={ev.id}
             href={`/tournament/${ev.id}`}
-            className={`${CARD} card-hover group flex w-64 shrink-0 snap-start flex-col overflow-hidden sm:w-auto`}
+            className={`${CARD} card-hover group flex w-64 shrink-0 snap-start flex-col overflow-hidden sm:w-[calc((100%-1.5rem)/2.25)]`}
           >
             <div className="relative aspect-[2/1] overflow-hidden">
               <GameCover game={ev.game} coverUrl={ev.coverUrl} className="h-full w-full" rounded="rounded-none" brandBadge omaOriginal={ev.omaOriginal}
@@ -131,6 +135,7 @@ export function UpcomingEventsModule({ events }: { events: HomeUpcoming[] }) {
             </div>
           </GateLink>
         ))}
+      </HorizontalScroller>
       </div>
     </section>
   );

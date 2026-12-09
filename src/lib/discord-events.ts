@@ -276,6 +276,8 @@ export async function updateDiscordScheduledEvent(
   event: {
     title: string;
     startAt: Date;
+    /** Echtes Ende (Zeitraum-Events); ohne Angabe 2 Std. nach dem Start */
+    endAt?: Date | null;
     description?: string | null;
     game?: string | null;
     coverImageUrl?: string | null;
@@ -287,7 +289,7 @@ export async function updateDiscordScheduledEvent(
   const botToken = process.env.DISCORD_BOT_TOKEN;
   if (!guildId || !botToken) return false;
 
-  const endAt = new Date(event.startAt.getTime() + 2 * 60 * 60 * 1000);
+  const endAt = event.endAt && event.endAt > event.startAt ? event.endAt : new Date(event.startAt.getTime() + 2 * 60 * 60 * 1000);
 
   const source       = await resolveCoverSource(event);
   // Cover ist optional: scheitert sharp (z.B. fehlende Binaries), Event ohne Bild anlegen.
@@ -338,7 +340,7 @@ export async function refreshEventAnnouncement(eventId: string): Promise<void> {
   const game = event.game ?? (event.gameVote ? GAME_VOTE_PLACEHOLDER : null);
   if (event.discordEventId) {
     await updateDiscordScheduledEvent(event.discordEventId, {
-      title: event.title, startAt: event.startAt, description: event.description, game: event.game,
+      title: event.title, startAt: event.startAt, endAt: event.endAt, description: event.description, game: event.game,
       coverImageUrl: event.coverImageUrl, seriesCoverImageUrl: event.series?.coverImageUrl ?? null, omaOriginal: isOmaOriginal(event),
     }).catch(err => console.error("[Discord] Scheduled Event aktualisieren", err));
   }

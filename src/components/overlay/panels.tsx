@@ -287,7 +287,8 @@ export function SeriesTablePanel({
                         {formatStatLabel(key)}
                       </span>
                       <span style={{ fontSize: 13, fontWeight: 700, color: "#fff", flexShrink: 0 }}>
-                        {Math.round(val)}
+                        {/* Werte aus Durchschnittswerte-Events können Nachkommastellen haben (bis zu 2) */}
+                        {val.toLocaleString("de-DE", { maximumFractionDigits: 2 })}
                       </span>
                     </div>
                   ))}

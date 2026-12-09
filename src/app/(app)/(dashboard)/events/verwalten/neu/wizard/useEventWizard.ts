@@ -511,7 +511,8 @@ export function useEventWizard({
       }
       if (hasStat) {
         body.statFields = JSON.stringify(statFields);
-        const stats = statFields
+        // avg_stats: gewertet wird der Durchschnitt der eingetragenen Werte — keine Punkte je Einheit
+        const stats = (seriesFixedFormat ?? format) === "avg_stats" ? [] : statFields
           .filter(f => (statPointsByField[f] ?? 0) !== 0)
           .map(f => ({ field: f, pointsPer: statPointsByField[f] }));
         // avg_stats: "niedrigster Ø gewinnt" muss schon während des Events gelten, nicht erst beim Abschluss

@@ -159,7 +159,8 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   matchWinPoints?: number;
   goal?: CommunityGoal;
 } | null {
-  const stats = fields
+  // avg_stats: gewertet wird der Durchschnitt der eingetragenen Werte — keine Punkte je Einheit
+  const stats = isAvg ? [] : fields
     .filter(f => (form.pointsByField[f] ?? 0) !== 0)
     .map(f => ({ field: f, pointsPer: form.pointsByField[f] }));
   const placementPoints: Record<string, number> = {};

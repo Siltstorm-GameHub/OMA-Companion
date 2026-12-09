@@ -160,13 +160,15 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
               <div>
                 <label className={labelCls}>Stat-Punkte-Konfiguration (nur dieses Event)</label>
                 <p className="text-xs text-subtle -mt-1 mb-2">
-                  {seriesStatRows.length > 0
+                  {tmtFormat === "avg_stats"
+                    ? "Durchschnittswerte: Gewertet wird der Ø der eingetragenen Werte (höchster oder niedrigster gewinnt), Punkte je Einheit gibt es nicht."
+                    : seriesStatRows.length > 0
                     ? "Punkte für die Zusatz-Stats dieses Events. Die Statistiken der Reihe bringen ihre Punkte aus der Reihe mit."
                     : "Wie viele Punkte gibt jede Einheit einer Statistik in diesem Event (Eventpunkte)?"}
                 </p>
               </div>
 
-              {(seriesStatRows.length === 0 || tmtExtraStatFields.length > 0) && (
+              {tmtFormat !== "avg_stats" && (seriesStatRows.length === 0 || tmtExtraStatFields.length > 0) && (
               <div className="space-y-2">
                 <p className="text-xs text-subtle uppercase tracking-wide">Punkte pro Statistik</p>
                 <StatPointsTable

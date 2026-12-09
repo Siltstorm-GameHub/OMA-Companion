@@ -59,7 +59,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const inputCls =
   "w-full px-2.5 py-1.5 rounded-control bg-surface-2 border border-line-strong text-sm text-fg focus:border-primary/40 focus:outline-none";
 
-function SubmissionCard({ eventId, match, sub, statFields }: { eventId: string; match: ReviewMatch; sub: Sub; statFields: string[] }) {
+function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { eventId: string; match: ReviewMatch; sub: Sub; statFields: string[]; statStep?: string }) {
   const router = useRouter();
   const [score1, setScore1] = useState(sub.score1?.toString() ?? "");
   const [score2, setScore2] = useState(sub.score2?.toString() ?? "");
@@ -139,7 +139,7 @@ function SubmissionCard({ eventId, match, sub, statFields }: { eventId: string; 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {statFields.map((f) => (
             <label key={f} className="text-xs text-muted space-y-1">{f}
-              <NumberInput min={0} value={stats[f] ?? ""} disabled={done} onChange={(e) => setStats({ ...stats, [f]: e.target.value })} className={inputCls} />
+              <NumberInput min={0} step={statStep} inputMode={statStep === "1" ? "numeric" : "decimal"} value={stats[f] ?? ""} disabled={done} onChange={(e) => setStats({ ...stats, [f]: e.target.value })} className={inputCls} />
             </label>
           ))}
         </div>
@@ -206,7 +206,7 @@ function conflictOf(m: ReviewMatch): boolean {
   return [...bySubject.values()].some((v) => v.size > 1);
 }
 
-export default function ResultReviewClient({ eventId, matches, statFields, initialMode = "open" }: { eventId: string; matches: ReviewMatch[]; statFields: string[]; initialMode?: "open" | "all" | "review" }) {
+export default function ResultReviewClient({ eventId, matches, statFields, statStep = "1", initialMode = "open" }: { eventId: string; matches: ReviewMatch[]; statFields: string[]; /** "0.01" bei Durchschnittswerten */ statStep?: string; initialMode?: "open" | "all" | "review" }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"open" | "all" | "review">(initialMode);
   // (11) Prüfmodus: eine offene Meldung nach der anderen, Screenshot groß
@@ -284,7 +284,7 @@ export default function ResultReviewClient({ eventId, matches, statFields, initi
               )}
             </div>
             {/* Gemeldetes Ergebnis + Aktionen; nach Übernehmen/Ablehnen rückt die nächste Meldung nach */}
-            <SubmissionCard key={current.s.id} eventId={eventId} match={current.m} sub={current.s} statFields={statFields} />
+            <SubmissionCard key={current.s.id} eventId={eventId} match={current.m} sub={current.s} statFields={statFields} statStep={statStep} />
           </div>
         </section>
       ) : (
@@ -318,7 +318,7 @@ export default function ResultReviewClient({ eventId, matches, statFields, initi
               </div>
             )}
             {m.submissions.map((s) => (
-              <SubmissionCard key={s.id} eventId={eventId} match={m} sub={s} statFields={statFields} />
+              <SubmissionCard key={s.id} eventId={eventId} match={m} sub={s} statFields={statFields} statStep={statStep} />
             ))}
           </div>
         );

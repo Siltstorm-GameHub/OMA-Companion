@@ -1496,6 +1496,7 @@ export default async function TournamentDetailPage({
               eventId={event.id}
               userId={userId}
               statFields={event.statFields ? JSON.parse(event.statFields) : []}
+              statStep={format === "avg_stats" ? "0.01" : "1"}
               locked={isParticipantEditLocked(event)}
               startAt={event.startAt.toISOString()}
               nextHint={myNextHint}
@@ -1626,6 +1627,7 @@ export default async function TournamentDetailPage({
               matches={reportMatches}
               submissions={mySubmissions}
               statFields={event.statFields ? JSON.parse(event.statFields) : []}
+              statStep={format === "avg_stats" ? "0.01" : "1"}
               locked={isParticipantEditLocked(event)}
               startAt={event.startAt.toISOString()}
             />
@@ -1644,7 +1646,7 @@ export default async function TournamentDetailPage({
                 Alle Meldungen (auch erledigte) →
               </Link>
             </div>
-            <ResultReviewClient eventId={event.id} matches={reviewData.matches} statFields={reviewData.statFields} />
+            <ResultReviewClient eventId={event.id} matches={reviewData.matches} statFields={reviewData.statFields} statStep={reviewData.statStep} />
           </div>
         )}
       </div>

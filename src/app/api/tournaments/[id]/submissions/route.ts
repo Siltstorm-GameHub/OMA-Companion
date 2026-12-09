@@ -11,6 +11,7 @@ import {
   submissionValues,
   cleanInt,
   cleanStats,
+  statDecimalsFor,
   isParticipantEditLocked,
   isProofUrl,
   isDuelMatch,
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       placement: cleanInt(body.placement, 1000),
       score: cleanInt(body.score, 10_000_000),
       statsJson: (() => {
-        const s: Record<string, number | string> | null = cleanStats(body.statsJson);
+        const s: Record<string, number | string> | null = cleanStats(body.statsJson, statDecimalsFor(match.event.format));
         if (isDuel || !tracksMatchWin({ ...match.event, seriesStatConfig: match.event.series?.seriesStatConfig ?? null })) return s ? JSON.stringify(s) : null;
         // Match Win mit zwei Teams: die App meldet, ob der Spieler im Team des Melders war -> Team A/B der Runde
         const out: Record<string, number | string> = { ...(s ?? {}) };
@@ -248,6 +249,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const sub = await prisma.matchResultSubmission.findFirst({ where: { id: body.submissionId, eventId } });
   if (!sub) return NextResponse.json({ error: "Meldung nicht gefunden" }, { status: 404 });
+  // Durchschnittswerte erlauben bei einer Korrektur ebenfalls 2 Nachkommastellen
+  const statDecimals = statDecimalsFor((await prisma.event.findUnique({ where: { id: eventId }, select: { format: true } }))?.format);
 
   const reviewNote =
     typeof body.reviewNote === "string" && body.reviewNote.trim() ? body.reviewNote.trim().slice(0, MAX_NOTE_LENGTH) : null;
@@ -284,7 +287,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               score: cleanInt(body.score, 10_000_000),
               // Team-Marker der Meldung bleibt bei einer Korrektur der Werte erhalten
               statsJson: (() => {
-                const s: Record<string, number | string> | null = cleanStats(body.statsJson);
+                const s: Record<string, number | string> | null = cleanStats(body.statsJson, statDecimals);
                 const t = teamOf(original.statsJson);
                 return t ? { ...(s ?? {}), [TEAM_KEY]: t } : s;
               })(),

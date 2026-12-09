@@ -36,6 +36,16 @@ describe("Aufgabenleiste der Startseite", () => {
     assert.deepEqual(t.map(x => [x.label, x.sub]), [["Drop der Woche", "1 neues Spiel swipen"]]);
   });
 
+  test("Clip des Jahres steht wie die Monatswahl in der Leiste, bis abgestimmt ist", () => {
+    const now = new Date("2026-12-09T12:00:00Z").getTime();
+    const t = buildHomeTasks({ ...base, now, clipYearVotingOpen: true, clipYearVotingEndsAt: "2026-12-11T12:00:00Z", clipVotingOpen: true });
+    assert.deepEqual(t.map(x => [x.key, x.label, x.href]), [
+      ["clip-year", "Clip des Jahres wählen", "/clip-des-jahres"],
+      ["clip", "Clip des Monats wählen", "/clip-des-monats"],
+    ]);
+    assert.deepEqual(buildHomeTasks({ ...base, clipYearVotingOpen: true, clipYearVoted: true }), []);
+  });
+
   test("Fristen", () => {
     const now = new Date("2026-11-16T12:00:00Z").getTime();
     assert.equal(endsIn("2026-11-16T17:00:00Z", now), "endet in 5 Std");

@@ -22,7 +22,7 @@ export default async function AdminEventResultsPage({ params, searchParams }: { 
         <span>/</span>
         <span className="text-fg/90">Ergebnis-Prüfung</span>
       </div>
-      <ResultReviewClient eventId={data.event.id} matches={data.matches} statFields={data.statFields} initialMode={modus === "pruefen" ? "review" : "open"} />
+      <ResultReviewClient eventId={data.event.id} matches={data.matches} statFields={data.statFields} statStep={data.statStep} initialMode={modus === "pruefen" ? "review" : "open"} />
     </div>
   );
 }

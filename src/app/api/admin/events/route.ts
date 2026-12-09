@@ -18,6 +18,8 @@ import { formatBerlinDateTime } from "@/lib/time";
 import { BLOCKS_GAME, sanitizeBlocksEventConfig } from "@/lib/blocks/event-config";
 import { checkRoundChain } from "@/lib/series-schedule-server";
 import { parseSchedule, serializeSchedule } from "@/lib/series-schedule";
+import { rescheduleFields, scheduleChanged } from "@/lib/event-reschedule";
+import { syncRescheduledEvent } from "@/lib/event-reschedule-server";
 
 export async function PATCH(req: NextRequest) {
   const body = await req.json();
@@ -222,6 +224,23 @@ export async function PATCH(req: NextRequest) {
     });
     if (chain.error) return NextResponse.json({ error: chain.error }, { status: 400 });
     await chain.apply();
+    // Mitverschobene Nachbar-Runden: Discord/Spielwahl ebenfalls nachziehen
+    for (const id of chain.changedIds) after(() => syncRescheduledEvent(id));
+
+    // Verschoben: alles, was an der alten Zeit hing, nachziehen (lib/event-reschedule.ts) — sonst blieben
+    // Discord-Event, Erinnerung, Anmeldeschluss und Spielwahl auf dem alten Termin
+    const before = await prisma.event.findUnique({ where: { id: eventId }, select: { startAt: true, endAt: true, registrationClosesAt: true } });
+    if (before) {
+      const next = {
+        startAt: data.startAt ? new Date(data.startAt) : before.startAt,
+        endAt: endAt !== undefined ? (data.endAt as Date | null) : before.endAt,
+      };
+      if (scheduleChanged(before, next)) {
+        const requestedReg = "registrationClosesAt" in data ? (data.registrationClosesAt as Date | null) : undefined;
+        Object.assign(data, rescheduleFields(before, next, requestedReg));
+        after(() => syncRescheduledEvent(eventId));
+      }
+    }
   }
 
   // Wenn seriesScope === "all", Titel + Beschreibung für alle Events der Reihe übernehmen

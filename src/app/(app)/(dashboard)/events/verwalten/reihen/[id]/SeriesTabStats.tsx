@@ -1,6 +1,7 @@
 "use client";
 import SeriesTabLegacy from "./SeriesTabLegacy";
-import { Coins, Vote, Flame } from "@/components/icons";
+import { Coins, Vote, Flame, Trophy } from "@/components/icons";
+import { dominionTriggerOptions, DOMINION_SPECTATOR } from "@/lib/dominion-triggers";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
 import MatchParticipationField from "@/components/admin/MatchParticipationField";
@@ -13,7 +14,7 @@ import type { SeriesDetail } from "./useSeriesDetail";
 
 /** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, lockedNotice, aliasSection } = ctx;
+  const { isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
   return (
     <>
           {lockedNotice}
@@ -62,36 +63,30 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               {dominionEnabled && (
                 <div className="space-y-3 pl-1">
                   <div>
-                    <p className="text-xs text-subtle mb-1.5">Trigger-Stats (mind. eine muss erfüllt sein)</p>
+                    <p className="text-xs text-subtle mb-1.5">Auslöser (mind. einer muss bei jedem Termin der Serie erfüllt sein)</p>
                     <div className="flex flex-wrap gap-2">
-                      {statRows.filter(r => r.field.trim()).map(r => (
-                        <button key={r.field} type="button"
+                      {dominionTriggerOptions({
+                        statFields: statRows.map(r => r.field),
+                        pollLabels: polls.map(p => p.label),
+                        // Zuschauer-Auslöser nur anbieten, wenn Termine Zuschauer haben (oder er schon gewählt ist)
+                        spectators: termTemplate.spectatorMode || dominionTriggerStats.includes(DOMINION_SPECTATOR),
+                      }).map(({ key, kind }) => (
+                        <button key={`${kind}:${key}`} type="button"
                           onClick={() => setDominionTriggerStats(prev =>
-                            prev.includes(r.field) ? prev.filter(s => s !== r.field) : [...prev, r.field]
+                            prev.includes(key) ? prev.filter(s => s !== key) : [...prev, key]
                           )}
-                          className={`text-xs px-2 py-1 rounded-control border transition-colors ${
-                            dominionTriggerStats.includes(r.field)
-                              ? "text-amber-300 bg-amber-500/10 border-warning/30"
-                              : "text-subtle border-line hover:border-line-strong"
-                          }`}
-                        >{r.field}</button>
-                      ))}
-                      {polls.filter(p => p.label.trim()).map(p => (
-                        <button key={`poll:${p.label}`} type="button"
-                          onClick={() => setDominionTriggerStats(prev =>
-                            prev.includes(p.label) ? prev.filter(s => s !== p.label) : [...prev, p.label]
-                          )}
-                          title="Umfragesieg"
+                          title={kind === "event_win" ? "Termin gewonnen" : kind === "poll" ? "Umfragesieg" : undefined}
                           className={`text-xs px-2 py-1 rounded-control border transition-colors flex items-center gap-1 ${
-                            dominionTriggerStats.includes(p.label)
+                            dominionTriggerStats.includes(key)
                               ? "text-amber-300 bg-amber-500/10 border-warning/30"
                               : "text-subtle border-line hover:border-line-strong"
                           } max-lg:min-h-10`}
-                        ><Vote className="w-3 h-3" />{p.label}</button>
+                        >
+                          {kind === "event_win" && <Trophy className="w-3 h-3" />}
+                          {kind === "poll" && <Vote className="w-3 h-3" />}
+                          {key}
+                        </button>
                       ))}
-                      {statRows.filter(r => r.field.trim()).length === 0 && polls.filter(p => p.label.trim()).length === 0 && (
-                        <p className="text-xs text-subtle">Erst Stats oder Umfragen hinzufügen</p>
-                      )}
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2">

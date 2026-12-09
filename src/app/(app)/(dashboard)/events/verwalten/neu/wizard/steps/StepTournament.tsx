@@ -52,7 +52,8 @@ export default function StepTournament({ w }: { w: EventWizard }) {
               <AvgDirectionToggle value={avgDirection} onChange={setAvgDirection} />
             </div>
           )}
-          {statFields.length > 0 && (
+          {/* Durchschnittswerte: es zählt der Ø der eingetragenen Werte, Punkte je Einheit gibt es nicht */}
+          {statFields.length > 0 && format !== "avg_stats" && (
             <div className="mt-4 space-y-2">
               <p className="text-sm font-medium text-amber-300">Punkte pro Statistik</p>
               <p className="text-xs text-subtle">

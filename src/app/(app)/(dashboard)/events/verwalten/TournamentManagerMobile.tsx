@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { RotateCcw, Trash2, Check, Minus, Plus as PlusIcon, RefreshCw, Swords, X, Pencil } from "@/components/icons";
 import { PLACEMENT_STAT_KEY } from "@/lib/series-event-points";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { userName, fmtDate, nowForDatetimeLocal, type User, type Match, type MatchEntry, type Tournament } from "./TournamentManager";
 import StatRoundFields, { StatRoundMetaEditor } from "./StatRoundFields";
 import { sortStatRounds, statRoundLabel } from "@/lib/tournaments/stat-rounds";
@@ -86,6 +87,8 @@ interface Props {
   is1v1: boolean;
   isRoundRobin: boolean;
   formatLabel: string;
+  /** Durchschnittswerte: Stat-Werte mit bis zu 2 Nachkommastellen (Eingabefeld statt +/−) */
+  decimalStats?: boolean;
   visibleStatFields: string[];
   placementPoints?: Record<string, number> | null;
   supportsDraw: boolean;
@@ -144,7 +147,7 @@ interface Props {
 
 export default function TournamentManagerMobile({
   tournament, allUsers, loading,
-  isFfa, addBlocked = false, isCoop, trackMatchWin, trackPlacement, isLiga, is1v1, isRoundRobin, formatLabel,
+  isFfa, addBlocked = false, isCoop, trackMatchWin, trackPlacement, isLiga, is1v1, isRoundRobin, formatLabel, decimalStats = false,
   visibleStatFields, placementPoints, supportsDraw, rounds,
   scores1v1, setScores1v1, ffaEdits, setFfaField,
   teamAssign, setTeamAssign, matchWin, setMatchWin, matchWinAll, setMatchWinAll,
@@ -317,6 +320,7 @@ export default function TournamentManagerMobile({
             trackPlacement={trackPlacement}
             placementPoints={placementPoints}
             visibleStatFields={visibleStatFields}
+            decimalStats={decimalStats}
             ffaEdits={ffaEdits}
             setFfaField={setFfaField}
             teamAssign={teamAssign}
@@ -640,7 +644,7 @@ function FocusedDuelCard({
 
 /* ── FFA / Kooperativ / Ø-Stats: pro Teilnehmer Stat-Stepper statt Zahlenfeld ── */
 function FocusedFfaCard({
-  match, changeMatchPlayer, allUsers, isCoop, trackMatchWin, trackPlacement, placementPoints, visibleStatFields,
+  match, changeMatchPlayer, allUsers, isCoop, trackMatchWin, trackPlacement, placementPoints, visibleStatFields, decimalStats = false,
   ffaEdits, setFfaField, teamAssign, setTeamAssign, matchWin, setMatchWin, matchWinAll, setMatchWinAll,
   validateTeamAssignment, loading, onSave, onReset,
 }: {
@@ -652,6 +656,7 @@ function FocusedFfaCard({
   trackPlacement: boolean;
   placementPoints?: Record<string, number> | null;
   visibleStatFields: string[];
+  decimalStats?: boolean;
   ffaEdits: Record<string, Record<string, Record<string, string>>>;
   setFfaField: (matchId: string, userId: string, field: string, val: string) => void;
   teamAssign: Record<string, Record<string, "A" | "B" | undefined>>;
@@ -792,8 +797,16 @@ function FocusedFfaCard({
                 {visibleStatFields.map(f => (
                   <div key={f} className="flex flex-col gap-1 rounded-control border border-line-strong bg-surface-2/60 px-2 py-1.5">
                     <span className="text-xs font-semibold text-fg truncate">{f}</span>
-                    <Stepper size="sm" value={val(entry, f)}
-                      onChange={n => setFfaField(match.id, entry.userId ?? "", f, String(n))} />
+                    {decimalStats ? (
+                      // Durchschnittswerte: Werte wie 12,75 lassen sich nicht sinnvoll per +/− eintragen
+                      <NumberInput min={0} step="0.01" inputMode="decimal" placeholder="–"
+                        value={ed[entry.userId ?? ""]?.[f] ?? (typeof parseStats(entry.statsJson)[f] === "number" ? String(parseStats(entry.statsJson)[f]) : "")}
+                        onChange={e => setFfaField(match.id, entry.userId ?? "", f, e.target.value)}
+                        className="h-10 w-full rounded-control border border-line-strong bg-canvas px-2 text-center text-base font-bold text-fg tabular-nums" />
+                    ) : (
+                      <Stepper size="sm" value={val(entry, f)}
+                        onChange={n => setFfaField(match.id, entry.userId ?? "", f, String(n))} />
+                    )}
                   </div>
                 ))}
               </div>

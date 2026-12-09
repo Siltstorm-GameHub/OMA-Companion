@@ -146,8 +146,10 @@ function SubmissionTimeline({ s }: { s: MySubmission }) {
 }
 
 export function MatchForm({
-  eventId, m, subject, s, statFields, locked, beforeSubmit, bare = false,
+  eventId, m, subject, s, statFields, locked, beforeSubmit, bare = false, statStep = "1",
 }: {
+  /** Schrittweite der Stat-Felder: "0.01" bei Durchschnittswerten (2 Nachkommastellen), sonst ganze Zahlen */
+  statStep?: string;
   beforeSubmit: () => Promise<boolean>;
   /** Ohne eigenen Rahmen und Titel (in der Karte "Dein Match") */
   bare?: boolean;
@@ -409,6 +411,8 @@ export function MatchForm({
                       {f}
                       <NumberInput
                         min={0}
+                        step={statStep}
+                        inputMode={statStep === "1" ? "numeric" : "decimal"}
                         value={stats[f] ?? ""}
                         onChange={(e) => setStats({ ...stats, [f]: e.target.value })}
                         className={inputCls}
@@ -490,8 +494,9 @@ const MULTI = "__multi__";
  * werden übersprungen.
  */
 function MultiForm({
-  eventId, m, userId, submissions, statFields, locked, beforeSubmit,
+  eventId, m, userId, submissions, statFields, locked, beforeSubmit, statStep = "1",
 }: {
+  statStep?: string;
   beforeSubmit: () => Promise<boolean>;
   eventId: string;
   m: ReportMatch;
@@ -567,7 +572,7 @@ function MultiForm({
                 <td className="py-1 pr-2 text-fg/90 whitespace-nowrap">{uname(p)}{p.id === userId ? " (du)" : ""}</td>
                 {statFields.map(f => (
                   <td key={f} className="py-1 px-1 min-w-[80px]">
-                    <NumberInput min={0} value={rows[p.id]?.[f] ?? ""}
+                    <NumberInput min={0} step={statStep} inputMode={statStep === "1" ? "numeric" : "decimal"} value={rows[p.id]?.[f] ?? ""}
                       onChange={e => setRows(prev => ({ ...prev, [p.id]: { ...prev[p.id], [f]: e.target.value } }))}
                       className={inputCls} />
                   </td>
@@ -601,7 +606,10 @@ export default function MatchResultSubmit({
   statFields,
   locked,
   startAt,
+  statStep = "1",
 }: {
+  /** "0.01" bei Durchschnittswerten (Ergebnisse mit bis zu 2 Nachkommastellen) */
+  statStep?: string;
   eventId: string;
   userId: string;
   matches: ReportMatch[];
@@ -703,6 +711,7 @@ export default function MatchResultSubmit({
               userId={userId}
               submissions={submissions}
               statFields={statFields}
+              statStep={statStep}
               locked={locked}
               beforeSubmit={guardEarly}
             />
@@ -714,6 +723,7 @@ export default function MatchResultSubmit({
               subject={subject}
               s={submission}
               statFields={statFields}
+              statStep={statStep}
               locked={locked}
               beforeSubmit={guardEarly}
             />

@@ -21,7 +21,7 @@ export async function loadReviewData(eventId: string, opts: { onlyPending?: bool
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      id: true, title: true, statFields: true,
+      id: true, title: true, statFields: true, format: true,
       series: { select: { seriesStatConfig: true } },
       matches: {
         where: { submissions: opts.onlyPending ? { some: { status: "pending" } } : { some: {} } },
@@ -79,5 +79,7 @@ export async function loadReviewData(eventId: string, opts: { onlyPending?: bool
     if (!k.startsWith("_") && k !== "Match Win" && !statFields.includes(k)) statFields.push(k);
   }
 
-  return { event: { id: event.id, title: event.title }, matches, statFields };
+  // Durchschnittswerte: Stat-Werte mit bis zu 2 Nachkommastellen
+  const statStep = event.format === "avg_stats" ? "0.01" : "1";
+  return { event: { id: event.id, title: event.title }, matches, statFields, statStep };
 }

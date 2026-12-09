@@ -97,8 +97,8 @@ export async function ensureAllSeriesSchedules(now: Date = new Date()): Promise<
  * changes = die neuen Werte des bearbeiteten Termins (nur geänderte Felder).
  */
 export async function checkRoundChain(eventId: string, changes: { startAt?: Date; endAt?: Date | null }, now: Date = new Date()):
-  Promise<{ error: string | null; apply: () => Promise<void> }> {
-  const noop = { error: null, apply: async () => {} };
+  Promise<{ error: string | null; apply: () => Promise<void>; changedIds: string[] }> {
+  const noop = { error: null, apply: async () => {}, changedIds: [] as string[] };
   const ev = await prisma.event.findUnique({
     where: { id: eventId },
     select: { startAt: true, endAt: true, slotIndex: true, seriesId: true, series: { select: { scheduleMode: true } } },
@@ -110,32 +110,34 @@ export async function checkRoundChain(eventId: string, changes: { startAt?: Date
   ]);
   const GAP = 60_000;
   const MIN = 24 * 60 * 60 * 1000;
-  const updates: { id: string; data: { startAt?: Date; endAt?: Date } }[] = [];
+  const updates: { id: string; data: { startAt?: Date; endAt?: Date; reminderSentAt?: null; endingSoonSentAt?: null } }[] = [];
 
   if (changes.endAt && next && (!ev.endAt || changes.endAt.getTime() !== ev.endAt.getTime())) {
     const newNextStart = new Date(changes.endAt.getTime() + GAP);
     if (next.startAt <= now) {
-      if (newNextStart > next.startAt) return { error: "Die nächste Runde läuft schon — das Ende darf nicht in sie hineinreichen.", apply: noop.apply };
+      if (newNextStart > next.startAt) return { ...noop, error: "Die nächste Runde läuft schon — das Ende darf nicht in sie hineinreichen." };
     } else {
       if (next.endAt && next.endAt.getTime() - newNextStart.getTime() <= MIN) {
-        return { error: "Die nächste Runde wäre dann kürzer als 24 Stunden. Passe zuerst ihr Ende an.", apply: noop.apply };
+        return { ...noop, error: "Die nächste Runde wäre dann kürzer als 24 Stunden. Passe zuerst ihr Ende an." };
       }
-      updates.push({ id: next.id, data: { startAt: newNextStart } });
+      // Neuer Start → Erinnerung darf für die verschobene Runde nochmal raus
+      updates.push({ id: next.id, data: { startAt: newNextStart, reminderSentAt: null } });
     }
   }
   if (changes.startAt && prev && changes.startAt.getTime() !== ev.startAt.getTime()) {
     const newPrevEnd = new Date(changes.startAt.getTime() - GAP);
     if (prev.endAt && prev.endAt <= now) {
-      if (changes.startAt < prev.endAt) return { error: "Die vorige Runde ist schon vorbei — der Start darf nicht in sie hineinreichen.", apply: noop.apply };
+      if (changes.startAt < prev.endAt) return { ...noop, error: "Die vorige Runde ist schon vorbei — der Start darf nicht in sie hineinreichen." };
     } else {
       if (newPrevEnd.getTime() - prev.startAt.getTime() <= MIN) {
-        return { error: "Die vorige Runde wäre dann kürzer als 24 Stunden.", apply: noop.apply };
+        return { ...noop, error: "Die vorige Runde wäre dann kürzer als 24 Stunden." };
       }
-      updates.push({ id: prev.id, data: { endAt: newPrevEnd } });
+      updates.push({ id: prev.id, data: { endAt: newPrevEnd, endingSoonSentAt: null } });
     }
   }
   return {
     error: null,
     apply: async () => { for (const u of updates) await prisma.event.update({ where: { id: u.id }, data: u.data }); },
+    changedIds: updates.map(u => u.id),
   };
 }

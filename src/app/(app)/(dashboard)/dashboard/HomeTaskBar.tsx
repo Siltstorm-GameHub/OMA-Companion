@@ -11,6 +11,7 @@ const ICON: Record<HomeTask["key"], ComponentType<{ className?: string }>> = {
   spin: Dices,
   vote: Vote,
   clip: Clapperboard,
+  "clip-year": Clapperboard,
   swipe: Gamepad2,
   results: Trophy,
   thanks: Heart,

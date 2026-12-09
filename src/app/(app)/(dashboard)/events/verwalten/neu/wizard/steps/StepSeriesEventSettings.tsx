@@ -8,6 +8,7 @@ import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points
 import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
+import { dominionTriggerOptions } from "@/lib/dominion-triggers";
 
 // ── Step 3 (Series): Statistiken & Events ────────────────────────────────────
 // EINE Statistik-Liste für die ganze Reihe: Was hier steht, wird in jedem Event erfasst, zählt mit
@@ -122,7 +123,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
           <div>
             <p className="text-sm font-medium text-coin">⚡ Dominion Bonus</p>
             <p className="text-xs text-subtle mt-0.5">
-              Bonus für Spieler, die eine Stat X-mal in Folge erreichen (z.B. 3× MVP hintereinander).
+              Bonus für Spieler, die einen Auslöser X-mal in Folge erreichen (z.B. 3× Eventsieg oder 3× MVP hintereinander).
             </p>
           </div>
           <button type="button" onClick={() => setDominionEnabled(p => !p)}
@@ -136,16 +137,14 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             <div>
               <label className={labelCls}>Trigger-Stats <span className="text-subtle font-normal">(mind. eine muss X-mal in Folge eintreten)</span></label>
               {(() => {
-                const allTracked = [
-                  "Teilnahmen",
-                  ...(spectatorMode ? ["Zuschauer-Teilnahmen"] : []),
-                  ...winnerStatKeys,
-                  ...eventStatFields,
-                  ...polls.filter(p => p.label).map(p => p.label),
-                ].filter((v, i, a) => a.indexOf(v) === i);
+                const allTracked = dominionTriggerOptions({
+                  statFields: [...winnerStatKeys, ...eventStatFields],
+                  pollLabels: polls.map(p => p.label),
+                  spectators: !!spectatorMode,
+                });
                 return allTracked.length > 0 ? (
                   <div className="space-y-1.5">
-                    {allTracked.map(f => {
+                    {allTracked.map(({ key: f, kind }) => {
                       const checked = dominionTriggerStats.includes(f);
                       return (
                         <button key={f} type="button"
@@ -159,6 +158,8 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
                             {checked && <Check className="w-2.5 h-2.5 text-fg" />}
                           </div>
                           {f}
+                          {kind === "event_win" && <span className="text-subtle">· Termin gewonnen</span>}
+                          {kind === "poll" && <span className="text-subtle">· Umfrage gewonnen</span>}
                         </button>
                       );
                     })}

@@ -13,7 +13,7 @@ import type { UpcomingMatch } from "./NextMatches";
 const uname = (u: { name: string | null; username: string | null }) => u.username ?? u.name ?? "?";
 
 export default function MyMatchCard({
-  match, report, submission, eventId, userId, statFields, locked, startAt, nextHint,
+  match, report, submission, eventId, userId, statFields, locked, startAt, nextHint, statStep = "1",
 }: {
   match: UpcomingMatch;
   /** Meldbares Match (null = Melden hier nicht möglich, z. B. Zuschauer) */
@@ -22,6 +22,8 @@ export default function MyMatchCard({
   eventId: string;
   userId: string;
   statFields: string[];
+  /** "0.01" bei Durchschnittswerten (2 Nachkommastellen) */
+  statStep?: string;
   locked: boolean;
   startAt?: string;
   /** z. B. "Der Sieger trifft im Finale auf Fritzi oder Hanna" */
@@ -76,6 +78,7 @@ export default function MyMatchCard({
             subject={report.isDuel ? null : me}
             s={submission}
             statFields={statFields}
+            statStep={statStep}
             locked={locked}
             beforeSubmit={guardEarly}
             bare

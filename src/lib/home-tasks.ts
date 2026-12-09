@@ -6,7 +6,7 @@
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal" | "year_review";
+  key: "spin" | "vote" | "clip" | "clip-year" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal" | "year_review";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -49,6 +49,10 @@ export interface HomeTaskInput {
   clipVoted: boolean;
   /** Ende des Clip-Votings (für "endet in 2 Tagen") */
   clipVotingEndsAt?: string | Date | null;
+  /** Wahl zum Clip des Jahres (läuft und deine Stimme fehlt) */
+  clipYearVotingOpen?: boolean;
+  clipYearVoted?: boolean;
+  clipYearVotingEndsAt?: string | Date | null;
   /** "Ergebnisse sind da" — kürzlich abgeschlossene Events mit Ergebnis (neuestes zuerst) */
   recentResults: { id: string; title: string; href: string }[];
   /** "Danke fürs Mitmachen" — kürzlich abgeschlossene Community-Events, bei denen du dabei warst
@@ -166,6 +170,13 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       key: "wanderpokal", label: "Dein Pokal steht auf dem Spiel", href: wp.href, tone: "amber",
       sub: `${wp.trophyTitle} · ${wp.eventTitle}${wp.startsIn ? ` ${wp.startsIn}` : ""}`,
       ...(wpKey ? { dismissIds: [wpKey] } : {}),
+    });
+  }
+
+  if (input.clipYearVotingOpen && !input.clipYearVoted) {
+    tasks.push({
+      key: "clip-year", label: "Clip des Jahres wählen", href: "/clip-des-jahres", tone: "twitch",
+      sub: input.clipYearVotingEndsAt ? `Voting ${endsIn(input.clipYearVotingEndsAt, now)}` : "Deine Stimme zählt",
     });
   }
 

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { hitsDominionTrigger, type DominionEventFacts } from "@/lib/dominion-triggers";
 
 type DominionCfg = {
   enabled: boolean;
@@ -144,6 +145,19 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
       (cd.pollResults as Array<{ label: string; winnerIds?: string[] }> | undefined) ?? [];
     const spectatorAttendedIds: string[] = (cd.spectatorAttendedIds as string[] | undefined) ?? [];
 
+    // Neue DB-Umfragen haben Vorrang vor gleichnamigen Altdaten (pollResults)
+    const pollWinners = new Map<string, string[]>();
+    for (const p of legacyPollResults) pollWinners.set(p.label, p.winnerIds ?? []);
+    for (const ep of eventPollRewards) pollWinners.set(ep.label, ep.winnerIds);
+    const facts: DominionEventFacts = {
+      playerIds: new Set(ev.registrations.filter(r => r.role === "player").map(r => r.userId)),
+      spectatorAttendedIds: new Set(spectatorAttendedIds),
+      eventWinnerIds: new Set(eventWinnerIds),
+      userStats,
+      winnerTargetKeys,
+      pollWinners,
+    };
+
     const oldChanges = (cd.dominionChanges as Record<string, DominionChange> | null | undefined) ?? {};
     const newChanges: Record<string, DominionChange> = {};
 
@@ -157,17 +171,7 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
       if (excludedSet.has(userId)) continue; // ausgeschlossene User: Streak bleibt unangetastet, kein Bonus
       const before = streak[userId] ?? 0;
 
-      const gotTrigger = triggerStats.some(t => {
-        if (t === "Teilnahmen") return ev.registrations.some(r => r.userId === userId && r.role === "player");
-        if (t === "Zuschauer-Teilnahmen") return spectatorAttendedIds.includes(userId);
-        const pollMatch = eventPollRewards.find(ep => ep.label === t);
-        if (pollMatch) return pollMatch.winnerIds.includes(userId);
-        if ((userStats[userId]?.[t] ?? 0) > 0) return true;
-        if (winnerTargetKeys.includes(t) && eventWinnerIds.includes(userId)) return true;
-        const pollResult = legacyPollResults.find(p => p.label === t);
-        if (pollResult) return (pollResult.winnerIds ?? []).includes(userId);
-        return false;
-      });
+      const gotTrigger = triggerStats.some(t => hitsDominionTrigger(t, userId, facts));
 
       let after: number;
       let bonusAwarded = false;
