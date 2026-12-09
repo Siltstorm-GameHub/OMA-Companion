@@ -9,6 +9,7 @@ import { EventCategory } from "@prisma/client";
 import GameNameInput from "@/components/GameNameInput";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
 import ImageUploadField from "@/components/ImageUploadField";
+import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import OmaOriginalToggle from "@/components/OmaOriginalToggle";
 import { isBlocksGame, isOmaOriginalSeries } from "@/lib/oma-original";
 import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
@@ -83,6 +84,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                         )}
                       </label>
                       <GameNameInput value={game} onChange={setGame} placeholder="z.B. Valorant" className={inputCls} />
+                      {!isBlocksEvent && <GameCoverPresetHint game={game} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
                     </div>
                     <div>
                       <label className={labelCls}>Event-Typ</label>
@@ -241,7 +243,8 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                 <input type="url" value={twitchClipUrl} onChange={e => setTwitchClipUrl(e.target.value)}
                   placeholder="https://www.twitch.tv/clips/..." className={inputCls} />
               </div>
-              <div className="rounded-control border border-line bg-surface-2">
+              {/* Streaming-Partner speichert nur ein Mod (PUT /api/admin/events/[id]/partners) — sonst Fehler beim Speichern */}
+              {isModerator && <div className="rounded-control border border-line bg-surface-2">
                 <button type="button" onClick={() => setPartnersOpen(o => !o)} aria-expanded={partnersOpen}
                   className="flex w-full items-center gap-2 px-3 py-2 text-left">
                   <Tv2 className="w-4 h-4 text-[#9146ff]" />
@@ -268,7 +271,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                     ))}
                   </div>
                 )}
-              </div>
+              </div>}
               {isModerator && (
                 <OmaOriginalToggle
                   kind="event"

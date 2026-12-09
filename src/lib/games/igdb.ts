@@ -11,6 +11,7 @@ import { getAppAccessToken } from "@/lib/twitch";
 import { emptyFields, type GameDraft } from "./draft";
 import type { GameGenre, GameMode, GamePlatform, GameTag } from "./options";
 import { cleanSteamText } from "./steam";
+import { gameKeysMatch, gameNameKey } from "./slug";
 
 const IMG = "https://images.igdb.com/igdb/image/upload";
 
@@ -247,4 +248,20 @@ export async function fetchIgdbCardRaw(igdbId: number): Promise<{ screenshots: u
     igdbQuery<unknown[]>("game_time_to_beats", `fields hastily,normally,completely; where game_id = ${igdbId}; limit 1;`),
   ]);
   return { screenshots: games[0]?.screenshots ?? null, timeToBeat: times, players: games[0] ? igdbPlayers(games[0]) : null };
+}
+
+/**
+ * Cover zu einem frei eingegebenen Spielnamen (Event-Cover für Konsolen-/Browsergames ohne Steam).
+ * Nur bei passendem Namen (gameKeysMatch) — sonst bekäme z.B. ein Event "Stadt Land Fluss" das
+ * Cover irgendeines ähnlich klingenden Spiels. null = nichts Passendes; wirft bei IGDB-Fehlern.
+ */
+export async function findIgdbCoverUrl(name: string): Promise<string | null> {
+  if (!igdbConfigured()) return null;
+  const key = gameNameKey(name);
+  if (!key) return null;
+  const rows = await igdbQuery<IgdbGameData[]>("games",
+    `search ${igdbString(name)}; fields name,cover.image_id,artworks.image_id,screenshots.image_id; ` +
+    `where version_parent = null; limit 10;`);
+  const hit = rows.find(r => r.name && gameKeysMatch(gameNameKey(r.name), key) && imageUrl(r));
+  return hit ? imageUrl(hit) : null;
 }

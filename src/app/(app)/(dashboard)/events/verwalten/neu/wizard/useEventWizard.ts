@@ -98,7 +98,12 @@ export function useEventWizard({
   const [maxPlayers, setMaxPlayers]   = useState(tpl?.maxPlayers ?? "");
   const [description, setDescription] = useState(tpl?.description ?? proposalPrefill?.description ?? "");
   // Eigenes Cover (Upload, URL oder Vorlage aus EVENT_COVER_PRESETS) — leer = Spiel-Cover bzw. Standard-Motiv
-  const [eventCoverUrl, setEventCoverUrl] = useState("");
+  const [eventCoverUrl, setEventCoverUrl] = useState(tpl?.coverImageUrl ?? "");
+  // Regelwerk (leer = in einer Reihe gelten deren Regeln), Anmeldeschluss (leer = bis zum Start),
+  // Streaming-Partner (nur Mods) — wie in den Event-Einstellungen
+  const [eventRules, setEventRules] = useState(tpl?.rules ?? "");
+  const [registrationClosesAt, setRegistrationClosesAt] = useState("");
+  const [partnerIds, setPartnerIds] = useState<string[]>([]);
   const [discordChannelId, setDiscordChannelId] = useState(tpl?.discordChannelId ?? "");
   const presetSeriesId = [tpl?.seriesId, initialSeriesId].find(id => id && series.some(s => s.id === id)) ?? "";
   const [seriesMode, setSeriesMode]   = useState<"none" | "existing" | "new">(presetSeriesId ? "existing" : "none");
@@ -133,6 +138,10 @@ export function useEventWizard({
   const [seriesName, setSeriesName]     = useState(seasonPrefill?.name ?? "");
   const [seriesDesc, setSeriesDesc]     = useState(seasonPrefill?.description ?? "");
   const [seriesCoverUrl, setSeriesCoverUrl] = useState("");
+  // Icon und Regelwerk der Reihe, Spieler-Limit je Termin (Vorlage für neue Termine)
+  const [seriesIcon, setSeriesIcon] = useState(seasonPrefill?.icon ?? "");
+  const [seriesRules, setSeriesRules] = useState(seasonPrefill?.rules ?? "");
+  const [seriesMaxPlayers, setSeriesMaxPlayers] = useState(seasonPrefill?.maxPlayers ?? "");
   const [variousGames, setVariousGames] = useState(seasonPrefill?.variousGames ?? false);
   const [fixedGame, setFixedGame]       = useState(seasonPrefill?.fixedGame ?? "");
   // Spielwahl (lib/game-vote): Mitglieder stimmen über das Spiel jedes Termins ab — nur Mods, nur bei
@@ -238,6 +247,9 @@ export function useEventWizard({
     maxPlayers,
     description,
     eventCoverUrl,
+    eventRules,
+    registrationClosesAt,
+    partnerIds,
     discordChannelId,
     seriesMode,
     selectedSeriesId,
@@ -262,6 +274,9 @@ export function useEventWizard({
     seriesName,
     seriesDesc,
     seriesCoverUrl,
+    seriesIcon,
+    seriesRules,
+    seriesMaxPlayers,
     variousGames,
     gameVoteCfg,
     fixedGame,
@@ -307,6 +322,9 @@ export function useEventWizard({
     maxPlayers: setMaxPlayers,
     description: setDescription,
     eventCoverUrl: setEventCoverUrl,
+    eventRules: setEventRules,
+    registrationClosesAt: setRegistrationClosesAt,
+    partnerIds: setPartnerIds,
     discordChannelId: setDiscordChannelId,
     seriesMode: setSeriesMode,
     selectedSeriesId: setSelectedSeriesId,
@@ -331,6 +349,9 @@ export function useEventWizard({
     seriesName: setSeriesName,
     seriesDesc: setSeriesDesc,
     seriesCoverUrl: setSeriesCoverUrl,
+    seriesIcon: setSeriesIcon,
+    seriesRules: setSeriesRules,
+    seriesMaxPlayers: setSeriesMaxPlayers,
     variousGames: setVariousGames,
     gameVoteCfg: (v: unknown) => setGameVoteCfg(sanitizeGameVoteConfig(v)),
     fixedGame: setFixedGame,
@@ -395,6 +416,13 @@ export function useEventWizard({
     setDraftHandled(true);
   }
 
+  /** Wie eventDataProblem, für die Grunddaten einer Reihe */
+  function seriesDataProblem(): string | null {
+    if (!seriesName.trim()) return "Gib der Reihe einen Namen.";
+    if (seriesMaxPlayers && (!Number.isInteger(Number(seriesMaxPlayers)) || Number(seriesMaxPlayers) < 2)) return "Max. Spieler je Termin muss eine ganze Zahl ab 2 sein.";
+    return null;
+  }
+
   /** Warum es im Schritt "Grunddaten" nicht weitergeht (null = alles ok) — als Hinweis unter dem Formular. */
   function eventDataProblem(): string | null {
     if (!title.trim()) return "Titel fehlt.";
@@ -403,6 +431,9 @@ export function useEventWizard({
     if (isBlocksChallenge && !(blocks.goal > 0)) return "Bitte ein Ziel für die Challenge angeben.";
     if (endAt && fromDatetimeLocalBerlin(endAt) <= fromDatetimeLocalBerlin(startAt)) return "Das Ende muss nach dem Start liegen.";
     if (maxPlayers && (!Number.isInteger(Number(maxPlayers)) || Number(maxPlayers) < 2)) return "Max. Spieler muss eine ganze Zahl ab 2 sein.";
+    if (registrationClosesAt && !eventRegistrationLocked && fromDatetimeLocalBerlin(registrationClosesAt) > fromDatetimeLocalBerlin(endAt || startAt)) {
+      return "Der Anmeldeschluss liegt nach dem Event — leer lassen heißt: Anmeldung bis zum Start.";
+    }
     if (seriesMode === "existing" && !selectedSeriesId) return "Bitte eine bestehende Eventreihe auswählen — oder „Einzelevent“ wählen.";
     if (seriesMode === "new" && !newSeriesName.trim()) return "Bitte einen Namen für die neue Eventreihe eingeben.";
     if (publishMode === "scheduled") {
@@ -422,7 +453,7 @@ export function useEventWizard({
       return true;
     }
     if (step === 0) return true;
-    if (step === 1) return seriesName.trim().length > 0;
+    if (step === 1) return seriesDataProblem() === null;
     if (step === 2) return scheduleError === null;
     return true;
   }
@@ -480,6 +511,9 @@ export function useEventWizard({
       maxPlayers: maxPlayers ? Number(maxPlayers) : null,
       description: description || null,
       ...(eventCoverUrl.trim() && { coverImageUrl: eventCoverUrl.trim() }),
+      rules: eventRules.trim() || null,
+      registrationClosesAt: registrationClosesAt && !eventRegistrationLocked ? fromDatetimeLocalBerlin(registrationClosesAt).toISOString() : null,
+      ...(!isCommunity && partnerIds.length > 0 && { partnerIds }),
       type: eventType,
       seriesId,
       newSeries,
@@ -605,6 +639,9 @@ export function useEventWizard({
         name: seriesName.trim(),
         description: seriesDesc.trim() || null,
         ...(seriesCoverUrl.trim() && { coverImageUrl: seriesCoverUrl.trim() }),
+        ...(seriesIcon.trim() && { icon: seriesIcon.trim() }),
+        ...(seriesRules.trim() && { rules: seriesRules.trim() }),
+        maxPlayers: seriesMaxPlayers ? Number(seriesMaxPlayers) : null,
         category,
         genre: (fixedGame === (seasonPrefill?.fixedGame ?? "") && fixedGenre) || null,
         platform: fixedPlatforms.length > 0 ? fixedPlatforms.join(", ") : null,
@@ -701,6 +738,7 @@ export function useEventWizard({
     description,
     setDescription,
     eventCoverUrl,
+    eventRules, setEventRules, registrationClosesAt, setRegistrationClosesAt, partnerIds, setPartnerIds,
     setEventCoverUrl,
     discordChannelId,
     setDiscordChannelId,
@@ -738,6 +776,7 @@ export function useEventWizard({
     setSeriesDesc,
     seriesCoverUrl,
     setSeriesCoverUrl,
+    seriesIcon, setSeriesIcon, seriesRules, setSeriesRules, seriesMaxPlayers, setSeriesMaxPlayers, seriesDataProblem,
     variousGames,
     setVariousGames,
     fixedGame,

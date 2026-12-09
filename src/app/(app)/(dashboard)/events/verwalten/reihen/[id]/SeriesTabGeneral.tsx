@@ -4,6 +4,7 @@ import AppIcon from "@/components/AppIcon";
 import { Hash } from "@/components/icons";
 import { Gamepad2, Swords, Monitor, Eye, EyeOff, Lock, Unlock } from "@/components/icons";
 import ImageUploadField from "@/components/ImageUploadField";
+import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import OmaOriginalToggle from "@/components/OmaOriginalToggle";
 import { isBlocksGame } from "@/lib/oma-original";
 import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
@@ -105,6 +106,7 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
           <Section title="Spiel & Format">
             <Field label={<><Gamepad2 className="w-3 h-3" /> Festes Spiel</>}>
               <GameNameInput value={fixedGame} onChange={setFixedGame} placeholder="Leer = verschiedene Spiele" className={inputCls} />
+              {!isArchived && <GameCoverPresetHint game={fixedGame} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
             </Field>
             <Field label={<><Swords className="w-3 h-3" /> Festes Turnierformat</>}>
               <select value={fixedFormat} onChange={e => setFixedFormat(e.target.value)} className={inputCls}>

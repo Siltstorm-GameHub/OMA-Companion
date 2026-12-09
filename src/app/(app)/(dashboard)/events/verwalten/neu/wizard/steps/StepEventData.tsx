@@ -2,10 +2,12 @@
 import ImageUploadField from "@/components/ImageUploadField";
 import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
 import GameNameInput from "@/components/GameNameInput";
+import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
 import { BLOCKS_GAME } from "@/lib/blocks/event-config";
 import BlocksEventSettings from "@/components/blocks/BlocksEventSettings";
 import OmaOriginalToggle from "@/components/OmaOriginalToggle";
+import StreamingPartnerPicker from "@/components/StreamingPartnerPicker";
 import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
@@ -51,6 +53,9 @@ export default function StepEventData({ w }: { w: EventWizard }) {
         <GameNameInput value={game} onChange={(v) => { setGame(v); if (v === BLOCKS_GAME) setEventType("tournament"); }}
           placeholder="z.B. Rocket League, R6 Siege …" className={inputCls} style={inputStyle} />
         {game !== BLOCKS_GAME && (
+          <GameCoverPresetHint game={game} cover={w.eventCoverUrl} onPickCover={w.setEventCoverUrl} />
+        )}
+        {game !== BLOCKS_GAME && (
           <button type="button" onClick={() => { setGame(BLOCKS_GAME); setEventType("tournament"); }}
             className="mt-1.5 inline-flex items-center gap-1 text-xs text-primary-fg hover:text-fg">
             🧱 Event für unser App-Spiel OMA Blocks (Versus-Turnier oder Challenge)
@@ -77,6 +82,13 @@ export default function StepEventData({ w }: { w: EventWizard }) {
           className={`${inputCls} resize-none`} style={inputStyle} />
       </div>
 
+      <div>
+        <label className={labelCls}>Regelwerk (optional)</label>
+        <textarea value={w.eventRules} onChange={e => w.setEventRules(e.target.value)}
+          rows={3} placeholder={seriesMode === "existing" ? "Leer = es gelten die Regeln der Reihe" : "Wird auf der Eventseite über dem Punktesystem angezeigt"}
+          className={`${inputCls} resize-y`} style={inputStyle} />
+      </div>
+
       <ImageUploadField
         value={w.eventCoverUrl}
         onChange={w.setEventCoverUrl}
@@ -94,6 +106,8 @@ export default function StepEventData({ w }: { w: EventWizard }) {
           <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId} emptyLabel="Standard (Kanal der Reihe, sonst News-Kanal)" />
         </div>
       )}
+
+      {!w.isCommunity && <StreamingPartnerPicker value={w.partnerIds} onChange={w.setPartnerIds} />}
 
       {!w.isCommunity && (
         <OmaOriginalToggle
@@ -144,6 +158,14 @@ export default function StepEventData({ w }: { w: EventWizard }) {
             </p>
           </div>
         </label>
+        {!eventRegistrationLocked && (
+          <div className="mt-3">
+            <label className={labelCls}>Anmeldeschluss (optional)</label>
+            <input type="datetime-local" value={w.registrationClosesAt} onChange={e => w.setRegistrationClosesAt(e.target.value)}
+              className={inputCls} style={inputStyle} />
+            <p className="text-xs text-subtle mt-1">Leer = Anmeldung bis zum Start. Praktisch bei Turnieren, damit vor der Auslosung niemand mehr dazukommt.</p>
+          </div>
+        )}
       </div>
 
       {squads.length > 0 && (

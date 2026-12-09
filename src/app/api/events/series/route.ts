@@ -13,7 +13,7 @@ import { ensureSeriesSchedule } from "@/lib/series-schedule-server";
 import { sanitizeTermTemplate } from "@/lib/series-term-template";
 import { publishEvent } from "@/lib/event-publish";
 import { allowedCoverUrl } from "@/lib/event-cover-presets";
-import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseGameVoteConfig, sanitizeGameVoteConfig } from "@/lib/game-vote/rules";
 import { createGameVote } from "@/lib/game-vote/service";
 
@@ -149,6 +149,8 @@ export async function POST(req: NextRequest) {
           genre: seriesGenre,
           fixedGame: fixedGame?.trim() || null,
           fixedFormat: fixedFormat || null,
+          // Plattform aus dem Assistenten ("PC, Xbox") — ging früher verloren
+          platform: typeof rawBody.platform === "string" && rawBody.platform.trim() ? rawBody.platform.trim().slice(0, 100) : null,
           discordChannelId: discordChannelId?.trim() || null,
           scheduleMode: schedule?.mode ?? null,
           scheduleJson: schedule ? serializeSchedule(schedule) : null,
@@ -174,6 +176,9 @@ export async function POST(req: NextRequest) {
           ...(season && { icon: season.icon, coverImageUrl: season.coverImageUrl, rules: season.rules, statAliasesJson: season.statAliasesJson }),
           // Eigenes Reihen-Bild aus dem Wizard (Vorlage, Upload oder URL) — sonst das der Vorsaison
           ...(coverUrl && { coverImageUrl: coverUrl }),
+          // Icon und Regelwerk aus dem Assistenten — sonst die der Vorsaison
+          ...(typeof rawBody.icon === "string" && rawBody.icon.trim() && { icon: rawBody.icon.trim().slice(0, 200) }),
+          ...(typeof rawBody.rules === "string" && rawBody.rules.trim() && { rules: rawBody.rules.trim().slice(0, 10_000) }),
           tournamentTemplateJson: templateJson,
           // Spielwahl (lib/game-vote) legen nur Mods fest — sonst wie in der Vorsaison
           gameVoteJson: gameVoteJson ?? season?.gameVoteJson ?? null,
@@ -205,6 +210,10 @@ export async function POST(req: NextRequest) {
         await assignMovedEvents(series.id, schedule);
       } else if (createFirst) {
         const first = previewTerms(schedule, 1)[0];
+        // Wie jeder spätere Termin (lib/series-generate.ts): Spieler-Limit aus der Vorlage, Stat-Felder aus
+        // der Reihen-Konfiguration — vorher fehlten beide beim ersten Termin
+        const firstStatFields = seriesTermStatFields(typeof seriesStatConfig === "string" ? seriesStatConfig : seriesStatConfig ? JSON.stringify(seriesStatConfig) : null);
+        const firstMaxPlayers = sanitizeTermTemplate({ maxPlayers: rawBody.maxPlayers ?? null })?.maxPlayers ?? null;
         const firstEvent = await prisma.event.create({
           data: {
             title: `${name.trim()} #1`,
@@ -227,6 +236,8 @@ export async function POST(req: NextRequest) {
             pollsConfigJson: pollsJson,
             spectatorMode: spectatorEnabled,
             spectatorRewardJson: spectatorEnabled ? spectatorJson : null,
+            maxPlayers: firstMaxPlayers,
+            ...(firstStatFields.length > 0 && { statFields: JSON.stringify(firstStatFields) }),
             ...templateFields,
           },
         });

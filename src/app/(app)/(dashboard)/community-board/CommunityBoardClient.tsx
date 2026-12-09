@@ -13,6 +13,7 @@ import StyledUserName, { StyledUserTitle } from "@/components/cosmetics/StyledUs
 import { isVideoUrl } from "@/lib/upload-limits";
 import MarkdownLite, { EmojiText } from "@/components/community-jobs/MarkdownLite";
 import { plainExcerpt } from "@/lib/report-text";
+import { boardShareClipboard, boardShareText } from "@/lib/board-share-text";
 import GameCover from "@/components/GameCover";
 import EmojiPanel from "@/components/community-jobs/EmojiPicker";
 import IdeaBody from "@/components/community-jobs/IdeaCard";
@@ -510,12 +511,14 @@ function entryUrl(e: FeedEntry): string {
 function ShareButton({ entry }: { entry: FeedEntry }) {
   async function share() {
     const url = `${window.location.origin}${entryUrl(entry)}`;
-    // Handy: System-Teilen (WhatsApp, Discord …), sonst Link kopieren
+    // Steckbrief (Art, Autor, Titel, Auszug, Zahlen) statt nur dem Link — siehe lib/board-share-text.ts
+    // Handy: System-Teilen (WhatsApp, Discord …) mit Text und Link getrennt, sonst alles in die Zwischenablage
     if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-      try { await navigator.share({ title: entry.title ?? "Community-Board", url }); return; } catch { /* abgebrochen */ return; }
+      const { title, text } = boardShareText(entry);
+      try { await navigator.share({ title, text, url }); return; } catch { /* abgebrochen */ return; }
     }
-    try { await navigator.clipboard.writeText(url); toast.success("Link kopiert"); }
-    catch { toast.error("Link konnte nicht kopiert werden"); }
+    try { await navigator.clipboard.writeText(boardShareClipboard(entry, url)); toast.success("Text mit Link kopiert", { description: "Einfach in WhatsApp oder Discord einfügen." }); }
+    catch { toast.error("Konnte nicht kopiert werden"); }
   }
   return (
     <button type="button" onClick={share} className={ACTION}>

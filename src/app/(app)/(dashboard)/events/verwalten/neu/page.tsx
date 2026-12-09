@@ -48,6 +48,8 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     genre: e.genre,
     maxPlayers: e.maxPlayers ? String(e.maxPlayers) : "",
     description: e.description ?? "",
+    rules: e.rules ?? "",
+    coverImageUrl: e.coverImageUrl ?? "",
     discordChannelId: e.discordChannelId ?? "",
     // Nur aktive Reihen anbieten — beendete Reihen tauchen in der Auswahl nicht auf
     seriesId: e.seriesId && e.series?.status === "active" ? e.seriesId : null,

@@ -142,6 +142,19 @@ export async function POST(req: NextRequest) {
   if (publishAtDate && publishAtDate >= startDate) {
     return NextResponse.json({ error: "Die Veröffentlichung muss vor dem Event-Start liegen" }, { status: 400 });
   }
+  // Anmeldeschluss (optional): leer = Anmeldung bis zum Start
+  const registrationClosesDate = body.registrationClosesAt ? new Date(body.registrationClosesAt) : null;
+  if (registrationClosesDate && isNaN(registrationClosesDate.getTime())) {
+    return NextResponse.json({ error: "Ungültiger Anmeldeschluss" }, { status: 400 });
+  }
+  const eventRules = typeof body.rules === "string" && body.rules.trim() ? body.rules.trim().slice(0, 10_000) : null;
+  // Streaming-Partner legen nur Mods fest (wie in den Event-Einstellungen)
+  const partnerIds = isModerator && Array.isArray(body.partnerIds)
+    ? (await prisma.partner.findMany({
+        where: { id: { in: body.partnerIds.filter((id: unknown): id is string => typeof id === "string").slice(0, 50) } },
+        select: { id: true },
+      })).map(p => p.id)
+    : [];
   // Nur ein zukünftiger Zeitpunkt plant etwas — ein vergangener heißt "sofort veröffentlichen"
   const scheduledPublishAt = publishAtDate && publishAtDate > new Date() ? publishAtDate : null;
   // OMA Blocks: Live-Turnier oder Community-Challenge (siehe lib/blocks/event-config.ts)
@@ -262,6 +275,8 @@ export async function POST(req: NextRequest) {
       startAt: startDate,
       endAt: endDate,
       maxPlayers: maxPlayersValue,
+      rules: eventRules,
+      registrationClosesAt: registrationClosesDate,
       type:            type ?? "community",
       seriesId:        seriesId || createdSeriesId,
       // Ankündigungskanal legen nur Mods fest (Community-Events landen im Standardkanal)
@@ -294,6 +309,10 @@ export async function POST(req: NextRequest) {
       }),
     },
     });
+
+    if (partnerIds.length > 0) {
+      await tx.eventPartner.createMany({ data: partnerIds.map(partnerId => ({ eventId: created.id, partnerId })) });
+    }
 
     // OMA Blocks: Turnier bzw. Challenge gleich mit anlegen (gleiche Transaktion wie das Event)
     if (blocks?.kind === "tournament") {

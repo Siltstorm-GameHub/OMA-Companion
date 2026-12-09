@@ -8,6 +8,8 @@
  * URL; nur wenn Steam nicht erreichbar ist, bleibt die alte Adresse als Ersatz.
  */
 
+import { gameKeysMatch, gameNameKey } from "@/lib/games/slug";
+
 const LEGACY_CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 const OK_TTL_MS = 24 * 60 * 60_000;
 const FAIL_TTL_MS = 10 * 60_000;
@@ -48,13 +50,18 @@ export async function resolveSteamCoverUrl(appId: number): Promise<string> {
   return url ?? legacySteamCoverUrl(appId);
 }
 
-/** Steam-Suche nach Namen → erste App-ID (oder null). */
-export async function searchSteamAppId(name: string): Promise<number | null> {
+/** Steam-Suche nach Namen → erste App-ID (oder null). `exact`: nur ein Treffer mit passendem Namen. */
+export async function searchSteamAppId(name: string, opts: { exact?: boolean } = {}): Promise<number | null> {
   const res = await fetch(
     `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=english&cc=DE&f=games`,
     { headers: { "User-Agent": "OMA-Companion/1.0" }, next: { revalidate: 3600 } },
   );
   if (!res.ok) throw new Error(`Steam ${res.status}`);
-  const data = (await res.json()) as { items?: { id: number; type: string }[] };
-  return (data.items ?? []).find(i => i.type === "app")?.id ?? null;
+  const data = (await res.json()) as { items?: { id: number; type: string; name?: string }[] };
+  const apps = (data.items ?? []).filter(i => i.type === "app");
+  if (opts.exact) {
+    const key = gameNameKey(name);
+    return apps.find(i => i.name && gameKeysMatch(gameNameKey(i.name), key))?.id ?? null;
+  }
+  return apps[0]?.id ?? null;
 }

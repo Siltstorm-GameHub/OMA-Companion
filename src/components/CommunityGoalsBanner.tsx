@@ -200,7 +200,7 @@ function SpotlightCard({ item }: { item: GoalItem }) {
                 ? <>Du bist dabei — {isAvgGoal(goal) ? "dein Ø zählt mit" : `jeder ${unit}-Wert zählt mit`}.</>
                 : <>Mach mit: Jeder Beitrag zählt — {unit}.</>}
           </p>
-          <HistoryDots history={item.history} current={reached} withStreak />
+          <HistoryNote history={item.history} current={reached} />
         </div>
       </Link>
       <GoalSpotlightDismiss eventId={item.eventId} spotlightKey={item.spotlight!.key} />
@@ -227,9 +227,9 @@ function CompactRow({ item }: { item: GoalItem }) {
         <p className="text-xs text-gray-500 truncate">
           {status}
           {item.myValue > 0 && <> · {isAvgGoal(goal) ? "dein Ø" : "dein Beitrag"} <span className="text-primary-fg/90 tabular-nums">{formatGoalNumber(item.myValue, goal)}</span></>}
+          {item.history.length > 0 && <> · {historyLabel(item.history)}</>}
         </p>
       </div>
-      <HistoryDots history={item.history} current={reached} />
       <span className="text-xs font-bold text-white tabular-nums shrink-0">{Math.floor(main.percent)} %</span>
       <span className="sr-only">{valueLabel(main.total, goal)} von {formatGoalNumber(goal.target, goal)}</span>
       <ChevronRight className="w-3.5 h-3.5 text-gray-600 group-hover:text-gray-300 shrink-0" />
@@ -250,22 +250,24 @@ function ProgressRing({ percent, reached }: { percent: number; reached: boolean 
   );
 }
 
-/** Punkte für frühere Termine der Reihe (● geschafft, ○ nicht) + aktueller Termin als Ring */
-function HistoryDots({ history, current, withStreak }: { history: boolean[]; current: boolean; withStreak?: boolean }) {
+/** "Vorher 2 von 3 geschafft" — frühere Termine derselben Reihe */
+function historyLabel(history: boolean[]): string {
+  const done = history.filter(Boolean).length;
+  return history.length === 1
+    ? (done ? "letztes Mal geschafft" : "letztes Mal verpasst")
+    : `vorher ${done} von ${history.length} geschafft`;
+}
+
+/** Frühere Termine der Reihe als Text ("vorher 2 von 3 geschafft") + Serie ab 2× in Folge — keine Punkte,
+ *  die sahen wie eine Blätter-Leiste aus. */
+function HistoryNote({ history, current }: { history: boolean[]; current: boolean }) {
   if (history.length === 0) return null;
   const streak = goalStreak(current ? [...history, true] : history);
-  const done = history.filter(Boolean).length;
   return (
-    <span className="flex items-center gap-1.5 shrink-0" title={`${done} von ${history.length} früheren Zielen geschafft`}>
-      <span className="flex items-center gap-[3px]" aria-label={`${done} von ${history.length} früheren Zielen geschafft`}>
-        {history.map((ok, i) => (
-          <span key={i} className={`w-1.5 h-1.5 rounded-full ${ok ? "bg-primary" : "border border-gray-600"}`} />
-        ))}
-        <span className={`w-2 h-2 rounded-full border ${current ? "bg-amber-300 border-amber-300" : "border-primary/70"}`} />
-      </span>
-      {withStreak && streak >= 2 && (
-        <span className="text-xs font-semibold text-amber-300 tabular-nums"><Glyph name="fire" className="inline size-3.5 align-[-2px]" /> {streak}× in Folge</span>
-      )}
+    <span className="flex items-center gap-1.5 shrink-0 text-xs">
+      {streak >= 2
+        ? <span className="font-semibold text-amber-300 tabular-nums"><Glyph name="fire" className="inline size-3.5 align-[-2px]" /> {streak}× in Folge</span>
+        : <span className="text-gray-500">{historyLabel(history).replace(/^./, c => c.toUpperCase())}</span>}
     </span>
   );
 }

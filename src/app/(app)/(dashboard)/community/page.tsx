@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { LucideIcon } from "lucide-react";
 import { GateLink } from "@/components/GuestGate";
-import { ChevronRight, MessageCircleMore, Trophy } from "@/components/icons";
+import { ChevronRight, Trophy } from "@/components/icons";
+import WhatsAppLogo from "@/components/WhatsAppLogo";
 import PwaInstallButton from "@/components/PwaInstallButton";
 import { COMMUNITY_NAV } from "@/components/shell/nav-config";
 import { WHATSAPP_COMMUNITY_URL } from "@/lib/config";
@@ -67,8 +68,8 @@ export default function CommunityPage() {
             rel="noopener noreferrer"
             className="card-hover flex min-h-20 items-center gap-3.5 rounded-card border border-line bg-surface p-4"
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-control bg-success-soft text-success">
-              <MessageCircleMore className="size-5" aria-hidden />
+            <span className="grid size-11 shrink-0 place-items-center rounded-control bg-success-soft">
+              <WhatsAppLogo className="size-6" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-bold text-fg">WhatsApp-Community</span>

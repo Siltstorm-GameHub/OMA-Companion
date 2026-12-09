@@ -70,6 +70,10 @@ export type SeasonPrefill = {
   seriesSquadId: string;
   /** OMA Original der Vorsaison */
   seriesOmaOriginal?: boolean;
+  /** Icon, Regelwerk und Spieler-Limit je Termin der Vorsaison */
+  icon?: string;
+  rules?: string;
+  maxPlayers?: string;
   spectatorMode: boolean;
   spectatorCoins: number;
   spectatorRankPts: number;
@@ -163,6 +167,9 @@ export type EventTemplate = {
   /** Nur coop_stats/avg_stats: Community-Ziel, siehe lib/community-goal.ts */
   communityGoal?: CommunityGoalForm;
   checkInEnabled: boolean;
+  /** Regelwerk und eigenes Bild des Originals */
+  rules?: string;
+  coverImageUrl?: string;
 };
 
 /** Obergrenze einer Belohnung für Mitglieder direkt am Feld: "max. 10" bzw. Warnung, wenn der Wert

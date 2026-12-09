@@ -310,7 +310,7 @@ export function getGameCoverUrl(gameName: string | null | undefined): string | n
 }
 
 /**
- * Wie getGameCoverUrl, aber mit Live-Steam-Suche als Fallback.
+ * Wie getGameCoverUrl, aber mit Live-Suche (Spieleliste, Steam, IGDB) als Fallback.
  * Geeignet für serverseitige Aufrufe (z.B. Discord-Sync).
  */
 export async function getGameCoverUrlAsync(gameName: string | null | undefined): Promise<string | null> {
@@ -320,11 +320,11 @@ export async function getGameCoverUrlAsync(gameName: string | null | undefined):
 
   try {
     // Dynamisch, damit der Client-Bundle von GameCover die Server-Abfrage nicht mitschleppt.
-    const { resolveSteamCoverUrl, searchSteamAppId } = await import("./steam-cover");
-    const appId = await searchSteamAppId(gameName);
-    if (appId) return await resolveSteamCoverUrl(appId);
+    // Dieselbe Suche wie /api/game-cover: Spieleliste, Steam, IGDB (Konsolen-/Browsergames)
+    const { findGameCoverUrl } = await import("./game-cover-server");
+    return await findGameCoverUrl(gameName, { skipStatic: true });
   } catch (err) {
-    console.error("[game-cover] Steam-Suche fehlgeschlagen:", err);
+    console.error("[game-cover] Cover-Suche fehlgeschlagen:", err);
   }
   return null;
 }

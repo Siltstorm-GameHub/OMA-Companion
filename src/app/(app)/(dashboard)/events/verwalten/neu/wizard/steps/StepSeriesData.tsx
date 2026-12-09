@@ -1,5 +1,6 @@
 "use client";
 import ImageUploadField from "@/components/ImageUploadField";
+import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
 import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
 import GameNameInput from "@/components/GameNameInput";
@@ -8,16 +9,24 @@ import { isBlocksGame } from "@/lib/oma-original";
 import { PLATFORMS, inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import GameVoteFields from "@/components/GameVoteFields";
+import IconPicker from "@/components/IconPicker";
+import { NumberInput } from "@/components/ui/NumberInput";
 
 // ── Step 1 (Series): Reihen-Grunddaten ───────────────────────────────────────
 export default function StepSeriesData({ w }: { w: EventWizard }) {
   const { squads, forceSquad, seriesName, setSeriesName, seriesDesc, setSeriesDesc, variousGames, setVariousGames, fixedGame, setFixedGame, setFixedGenre, fixedPlatforms, setFixedPlatforms, seriesDiscordId, setSeriesDiscordId, seriesHidden, setSeriesHidden, seriesRegistrationLocked, setSeriesRegistrationLocked, seriesSquadId, setSeriesSquadId } = w;
   return (
     <div className="space-y-4">
-      <div>
-        <label className={labelCls}>Name der Reihe *</label>
-        <input type="text" required value={seriesName} onChange={e => setSeriesName(e.target.value)}
-          placeholder="z.B. Friday Fights" className={inputCls} style={inputStyle} />
+      <div className="flex gap-3 items-end">
+        <div className="shrink-0">
+          <label className={labelCls}>Icon</label>
+          <IconPicker value={w.seriesIcon} onChange={w.setSeriesIcon} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <label className={labelCls}>Name der Reihe *</label>
+          <input type="text" required value={seriesName} onChange={e => setSeriesName(e.target.value)}
+            placeholder="z.B. Friday Fights" className={inputCls} style={inputStyle} />
+        </div>
       </div>
 
       <div>
@@ -25,6 +34,20 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
         <textarea value={seriesDesc} onChange={e => setSeriesDesc(e.target.value)}
           rows={2} placeholder="Kurze Beschreibung der Reihe"
           className={`${inputCls} resize-none`} style={inputStyle} />
+      </div>
+
+      <div>
+        <label className={labelCls}>Regelwerk (optional)</label>
+        <textarea value={w.seriesRules} onChange={e => w.setSeriesRules(e.target.value)}
+          rows={3} placeholder="Gilt für alle Termine, die kein eigenes Regelwerk haben"
+          className={`${inputCls} resize-y`} style={inputStyle} />
+      </div>
+
+      <div>
+        <label className={labelCls}>Max. Spieler je Termin</label>
+        <NumberInput min="2" value={w.seriesMaxPlayers} onChange={e => w.setSeriesMaxPlayers(e.target.value)}
+          placeholder="unbegrenzt" className={inputCls} style={inputStyle} />
+        <p className="text-xs text-subtle mt-1">Jeder neue Termin übernimmt das Limit (Vorlage für neue Termine).</p>
       </div>
 
       <ImageUploadField
@@ -61,8 +84,11 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
           })}
         </div>
         {!variousGames && (
-          <GameNameInput value={fixedGame} onChange={setFixedGame}
-            placeholder="z.B. Rocket League" className={inputCls} style={inputStyle} />
+          <>
+            <GameNameInput value={fixedGame} onChange={setFixedGame}
+              placeholder="z.B. Rocket League" className={inputCls} style={inputStyle} />
+            <GameCoverPresetHint game={fixedGame} cover={w.seriesCoverUrl} onPickCover={w.setSeriesCoverUrl} />
+          </>
         )}
         {variousGames && (w.isCommunity || !w.gameVoteEnabled) && (
           <p className="text-xs text-subtle px-1">

@@ -135,7 +135,7 @@ export default function EventSetupWizard(props: EventWizardProps) {
   // (1) Was fehlt noch? Statt eines stummen grauen Knopfs
   const problem: string | null = CurrentStep === StepEventData
     ? w.eventDataProblem()
-    : CurrentStep === StepSeriesData && !w.seriesName.trim() ? "Gib der Reihe einen Namen." : null;
+    : CurrentStep === StepSeriesData ? w.seriesDataProblem() : null;
   const withPreview = isEventMode;
 
   return (

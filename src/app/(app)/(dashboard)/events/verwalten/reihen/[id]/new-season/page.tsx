@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import EventSetupWizard from "../../../neu/EventSetupWizard";
 import type { EventCategory, EventGenre } from "@prisma/client";
 import { parseTournamentTemplate } from "@/lib/series-seasons";
+import { parseTermTemplate } from "@/lib/series-term-template";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { MAX_END_COUNT, nextSeasonSchedule, parseSchedule, planUpcoming, suggestSchedule } from "@/lib/series-schedule";
 
@@ -158,6 +159,9 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     seriesRegistrationLocked: series.registrationLocked,
     seriesOmaOriginal: series.omaOriginal,
     seriesSquadId: series.squadId ?? "",
+    icon: series.icon ?? "",
+    rules: series.rules ?? "",
+    maxPlayers: parseTermTemplate(series.termTemplateJson)?.maxPlayers ? String(parseTermTemplate(series.termTemplateJson)!.maxPlayers) : "",
     spectatorMode: sampleEvent?.spectatorMode ?? false,
     spectatorCoins: spectatorReward.coins ?? 5,
     spectatorRankPts: spectatorReward.rankPoints ?? 0,
