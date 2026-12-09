@@ -16,6 +16,7 @@ import { publishEvent } from "@/lib/event-publish";
 import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { BLOCKS_GAME, sanitizeBlocksEventConfig } from "@/lib/blocks/event-config";
 import { RESULT_SCORE_FIELD, isResultGoalFormat, sanitizeCommunityGoal, supportsCommunityGoal } from "@/lib/community-goal";
+import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -204,8 +205,14 @@ export async function POST(req: NextRequest) {
       const avgDirection = eventFormat === "avg_stats" && bodyStatConfig?.avgDirection === "low" ? "low" : undefined;
       // Skill-Index / Durchschnittswerte: optionales Community-Ziel (Zähler bis zur Zielmarke), siehe lib/community-goal.ts
       const goal = supportsCommunityGoal(eventFormat) ? sanitizeCommunityGoal(bodyStatConfig?.goal, fields) : null;
-      if (stats.length || avgDirection || goal) {
-        eventStatConfigJson = JSON.stringify({ stats, ...(avgDirection && { avgDirection }), ...(goal && { goal }) });
+      // Eventpunkte je gespieltem Match und je Match Win (nur Punktewertung/Durchschnittswerte), wie im Reiter "Spielplan"
+      const pts = (v: unknown) => { const n = Math.round(Number(v) * 10) / 10; return Number.isFinite(n) && n > 0 ? Math.min(n, 1000) : 0; };
+      const matchPts = supportsMatchWin(eventFormat) ? {
+        ...(pts(bodyStatConfig?.matchParticipationPoints) ? { matchParticipationPoints: pts(bodyStatConfig?.matchParticipationPoints) } : {}),
+        ...(pts(bodyStatConfig?.matchWinPoints) ? { matchWinPoints: pts(bodyStatConfig?.matchWinPoints) } : {}),
+      } : {};
+      if (stats.length || avgDirection || goal || Object.keys(matchPts).length) {
+        eventStatConfigJson = JSON.stringify({ stats, ...(avgDirection && { avgDirection }), ...(goal && { goal }), ...matchPts });
       }
     }
     // Liga, K.O. & Co.: Community-Ziel auf die Tore laut Spielergebnis

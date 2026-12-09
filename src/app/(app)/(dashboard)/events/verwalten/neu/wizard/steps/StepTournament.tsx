@@ -66,6 +66,32 @@ export default function StepTournament({ w }: { w: EventWizard }) {
               />
             </div>
           )}
+          {/* Punkte je Match: Teilnahme und Match Win (Runden einer Punktewertung bzw. Durchschnittswerte) */}
+          <div className="mt-4 pt-4 border-t border-line space-y-2">
+            <p className="text-sm font-medium text-amber-300">Punkte pro Match</p>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-fg/90 flex-1">Je gespieltem Match (Teilnahme)</span>
+              <div className="w-24 shrink-0">
+                <NumberInput step="0.1" min={0} value={w.matchParticipationPts}
+                  onChange={e => w.setMatchParticipationPts(Math.max(0, Number(e.target.value) || 0))}
+                  className={`${inputCls} text-center`} style={inputStyle} />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-fg/90 flex-1">⚔️ Je Match Win</span>
+              <div className="w-24 shrink-0">
+                <NumberInput step="0.1" min={0} value={w.matchWinPts}
+                  onChange={e => w.setMatchWinPts(Math.max(0, Number(e.target.value) || 0))}
+                  className={`${inputCls} text-center`} style={inputStyle} />
+              </div>
+            </div>
+            <p className="text-xs text-subtle">
+              Ein Event besteht aus Runden (Matches). Pro Runde markierst du in der Turnierverwaltung, wer sie gewonnen hat
+              (Match Win). Jeder eingetragene Spieler bekommt die Teilnahme-Punkte, die Sieger zusätzlich die Punkte für den
+              Match Win. Beispiel: 1 für die Teilnahme und 2 für den Sieg ergibt 3 Punkte für den Sieger. Zählt für die
+              Eventpunkte, 0 = aus. Später änderbar im Reiter „Spielplan“.
+            </p>
+          </div>
           {supportsCommunityGoal(format) && (
             <div className="mt-4 pt-4 border-t border-line">
               <CommunityGoalEditor value={communityGoal} onChange={setCommunityGoal} statFields={statFields} inSeries={!!selectedSeries}

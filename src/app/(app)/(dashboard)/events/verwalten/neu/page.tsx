@@ -30,7 +30,7 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
   const rewards = parseJson<{ participationCoins?: number; participationRankPts?: number; placements?: PlacementReward[] }>(e.placementRewardsJson, {});
   const spectator = parseJson<{ coins?: number; rankPoints?: number }>(e.spectatorRewardJson, {});
   const pointsConfig = parseJson<Record<string, unknown>>(e.pointsConfig, {});
-  const statConfig = parseJson<{ stats?: { field: string; pointsPer: number }[]; avgDirection?: unknown }>(e.statConfigJson, {});
+  const statConfig = parseJson<{ stats?: { field: string; pointsPer: number }[]; avgDirection?: unknown; matchParticipationPoints?: unknown; matchWinPoints?: unknown }>(e.statConfigJson, {});
   const duration = e.endAt ? e.endAt.getTime() - e.startAt.getTime() : null;
   // Vorschlag: gleicher Wochentag/Uhrzeit, eine Woche nach dem Original (bzw. nach heute, falls das
   // Original schon länger zurückliegt)
@@ -73,6 +73,8 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     statFields: parseJson<string[]>(e.statFields, []),
     statPointsByField: Object.fromEntries((statConfig.stats ?? []).map(s => [s.field, s.pointsPer])),
     avgDirection: statConfig.avgDirection === "low" ? "low" : "high",
+    matchParticipationPoints: Number(statConfig.matchParticipationPoints) || 0,
+    matchWinPoints: Number(statConfig.matchWinPoints) || 0,
     // Community-Ziel mit übernehmen, Formularform siehe lib/community-goal-form.ts
     communityGoal: (() => {
       const g = parseCommunityGoal(e.statConfigJson);

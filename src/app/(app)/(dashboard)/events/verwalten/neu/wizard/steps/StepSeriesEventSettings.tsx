@@ -9,6 +9,7 @@ import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { dominionTriggerOptions } from "@/lib/dominion-triggers";
+import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 // ── Step 3 (Series): Statistiken & Events ────────────────────────────────────
 // EINE Statistik-Liste für die ganze Reihe: Was hier steht, wird in jedem Event erfasst, zählt mit
@@ -50,13 +51,20 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             if (winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT && !rows.some(r => r.field === winnerStatField && !r.isWinnerStat && !r.isMatchWinStat)) setWinnerStatField("");
           }}
           showWinnerToggle={eventType === "tournament"}
-          showMatchWinToggle={eventType === "tournament"}
+          // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (bzw. wechselnden Spielen/Formaten)
+          showMatchWinToggle={eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat))}
           showLeagueOverride
           showLatestToggle
           accentClassName="text-amber-400 hover:text-amber-300"
           inputClassName={inputCls}
           inputStyle={inputStyle}
         />
+        {eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat)) && (
+          <p className="text-xs text-muted rounded-control px-3 py-2 border border-line bg-surface-2">
+            ⚔️ Match Win: Bei Punktewertung und Durchschnittswerten markierst du pro Runde, wer sie gewonnen hat. Setzt du
+            bei einem Stat (z. B. „Siege“) das ⚔️, zählt jeder Match Win dort +1 und bringt dessen Punkte in Event und Reihentabelle.
+          </p>
+        )}
         {eventType === "tournament" && (
           <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts}
             className={inputCls} style={inputStyle} />

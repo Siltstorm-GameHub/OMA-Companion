@@ -11,10 +11,11 @@ import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, Section } from "./series-shared";
 import { LimitHint } from "../../neu/wizard/shared";
 import type { SeriesDetail } from "./useSeriesDetail";
+import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
   return (
     <>
           {lockedNotice}
@@ -35,6 +36,8 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               }}
               showLeagueOverride
               showLatestToggle
+              // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (ohne festes Format: je Termin möglich)
+              showMatchWinToggle={isTournamentSeries && (!fixedFormat || supportsMatchWin(fixedFormat))}
             />
             <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts} className={inputCls} />
           </Section>

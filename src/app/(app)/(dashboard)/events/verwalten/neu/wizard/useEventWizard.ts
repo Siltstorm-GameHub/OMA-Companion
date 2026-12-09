@@ -26,6 +26,7 @@ import { TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import type { RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type PlacementReward, type StatRow, type SeasonPrefill } from "./shared";
+import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 export type EventWizardProps = {
   series: SeriesOption[];
@@ -114,6 +115,9 @@ export function useEventWizard({
   const [statFields, setStatFields]   = useState<string[]>(tpl?.statFields ?? []);
   const [statPointsByField, setStatPointsByField] = useState<Record<string, number>>(tpl?.statPointsByField ?? {});
   const [avgDirection, setAvgDirection] = useState<AvgDirection>(tpl?.avgDirection ?? "high");
+  // Punktewertung/Durchschnittswerte: Eventpunkte je gespieltem Match (Teilnahme) und je Match Win
+  const [matchParticipationPts, setMatchParticipationPts] = useState(tpl?.matchParticipationPoints ?? 0);
+  const [matchWinPts, setMatchWinPts] = useState(tpl?.matchWinPoints ?? 0);
   // Skill-Index: optionales Community-Ziel (siehe lib/community-goal.ts)
   const [communityGoal, setCommunityGoal] = useState<CommunityGoalForm>(tpl?.communityGoal ?? EMPTY_COMMUNITY_GOAL_FORM);
   // Veröffentlichung: sofort (sichtbar + angekündigt), unsichtbar, oder geplant zu publishAt
@@ -259,6 +263,8 @@ export function useEventWizard({
     statFields,
     statPointsByField,
     avgDirection,
+    matchParticipationPts,
+    matchWinPts,
     communityGoal,
     publishMode,
     publishAt,
@@ -334,6 +340,8 @@ export function useEventWizard({
     statFields: setStatFields,
     statPointsByField: setStatPointsByField,
     avgDirection: setAvgDirection,
+    matchParticipationPts: setMatchParticipationPts,
+    matchWinPts: setMatchWinPts,
     communityGoal: setCommunityGoal,
     publishMode: setPublishMode,
     publishAt: setPublishAt,
@@ -552,7 +560,12 @@ export function useEventWizard({
         // avg_stats: "niedrigster Ø gewinnt" muss schon während des Events gelten, nicht erst beim Abschluss
         const avgDir = (seriesFixedFormat ?? format) === "avg_stats" && avgDirection === "low" ? avgDirection : undefined;
         const goal = !seriesFixedFormat && supportsCommunityGoal(format) ? formToGoal(communityGoal, statFields) : null;
-        if (stats.length || avgDir || goal) body.statConfig = { stats, ...(avgDir && { avgDirection: avgDir }), ...(goal && { goal }) };
+        // Eventpunkte je Match (Teilnahme) und je Match Win — wie im Reiter "Spielplan" (edit-shared.tsx)
+        const matchPts = {
+          ...(matchParticipationPts ? { matchParticipationPoints: matchParticipationPts } : {}),
+          ...(matchWinPts ? { matchWinPoints: matchWinPts } : {}),
+        };
+        if (stats.length || avgDir || goal || Object.keys(matchPts).length) body.statConfig = { stats, ...(avgDir && { avgDirection: avgDir }), ...(goal && { goal }), ...matchPts };
       } else if (!seriesFixedFormat && isResultGoalFormat(format)) {
         // Liga, K.O. & Co.: Ziel auf die Tore laut Ergebnis
         const goal = formToGoal(communityGoal, [RESULT_SCORE_FIELD]);
@@ -606,7 +619,9 @@ export function useEventWizard({
     const hasParticipationConfig = statParticipationPts > 0 || participationCoins > 0;
     const hasSpectatorConfig = spectatorMode && (statSpectatorParticipationPts > 0 || spectatorCoins > 0);
     const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
-    const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
+    // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (oder wechselnden Formaten) — sonst nicht speichern
+    const matchWinAllowed = eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat));
+    const matchWinStatKeys = matchWinAllowed ? statRows.filter(r => r.isMatchWinStat).map(r => r.field) : [];
     const seriesStatConfig = (hasStandingsConfig || hasEventConfig || hasParticipationConfig || hasSpectatorConfig || dominionEnabled)
       ? JSON.stringify({
           participationPoints: statParticipationPts,
@@ -738,6 +753,7 @@ export function useEventWizard({
     description,
     setDescription,
     eventCoverUrl,
+    matchParticipationPts, setMatchParticipationPts, matchWinPts, setMatchWinPts,
     eventRules, setEventRules, registrationClosesAt, setRegistrationClosesAt, partnerIds, setPartnerIds,
     setEventCoverUrl,
     discordChannelId,

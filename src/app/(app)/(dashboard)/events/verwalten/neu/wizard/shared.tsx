@@ -167,6 +167,9 @@ export type EventTemplate = {
   /** Nur coop_stats/avg_stats: Community-Ziel, siehe lib/community-goal.ts */
   communityGoal?: CommunityGoalForm;
   checkInEnabled: boolean;
+  /** Punktewertung/Durchschnittswerte: Eventpunkte je gespieltem Match und je Match Win */
+  matchParticipationPoints?: number;
+  matchWinPoints?: number;
   /** Regelwerk und eigenes Bild des Originals */
   rules?: string;
   coverImageUrl?: string;
