@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import GameCover from "@/components/GameCover";
 import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
-import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
+import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, LayoutGrid, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
 import { DAILY_GOAL } from "@/lib/games/swipe-streak";
 import { EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
 import type { UserMatch } from "@/lib/games/matches";
@@ -263,6 +263,8 @@ export default function SwipeDeck({
   const [matchesOpen, setMatchesOpen] = useState(false);
   const [matches, setMatches] = useState<UserMatch[] | null>(null);
   const [streak, setStreak] = useState(initial.streak ?? 0);
+  /** Handy: Themen-Stapel als Fenster statt Chip-Leiste */
+  const [themesOpen, setThemesOpen] = useState(false);
   const [today, setToday] = useState(initial.today ?? 0);
   const [gallery, setGallery] = useState<{ shots: CardScreenshot[]; start: number; title: string } | null>(null);
   /** Rückseite direkt mit "Angaben korrigieren" öffnen ("Stimmt was nicht?" auf der Vorderseite) */
@@ -453,7 +455,7 @@ export default function SwipeDeck({
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (match || salesOpen || matchesOpen || gallery) return;
+      if (match || salesOpen || matchesOpen || themesOpen || gallery) return;
       if (e.key === "ArrowRight") { e.preventDefault(); decide("in"); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); decide("out"); }
       else if (e.key === "ArrowUp") { e.preventDefault(); decide("wish"); }
@@ -462,7 +464,7 @@ export default function SwipeDeck({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [decide, undo, match, salesOpen, matchesOpen, gallery]);
+  }, [decide, undo, match, salesOpen, matchesOpen, themesOpen, gallery]);
 
   // Ziehen (Maus und Touch)
   function onPointerDown(e: React.PointerEvent) {
@@ -516,9 +518,14 @@ export default function SwipeDeck({
         {onShowList && (
           <button type="button" onClick={onShowList} aria-label="Alle Spiele (Liste mit Suche)" title="Alle Spiele"
             className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 min-h-9 text-xs font-semibold text-fg/85 hover:border-primary/40">
-            <List className="w-4 h-4" /> Liste
+            <List className="w-4 h-4" /> <span className="max-[419px]:hidden">Liste</span>
           </button>
         )}
+        {/* Handy: Rückgängig oben (die Knopfleiste unten entfällt dort — gewischt wird mit dem Finger) */}
+        <button type="button" onClick={undo} disabled={history.length === 0} aria-label="Rückgängig" title="Rückgängig"
+          className="lg:hidden shrink-0 grid size-9 place-items-center rounded-full border border-line-strong text-fg/85 hover:border-primary/40 disabled:opacity-35">
+          <RotateCcw className="w-4 h-4" />
+        </button>
         {/* Tagesziel (DAILY_GOAL Spiele → Münzen) als Ring mit dem heutigen Stand, daneben die Swipe-Serie */}
         <span className="flex-1 min-w-0 flex items-center justify-center gap-2">
           <ProgressRing value={Math.min(1, today / DAILY_GOAL)}
@@ -542,6 +549,15 @@ export default function SwipeDeck({
             <span className="max-[399px]:hidden">Matches</span>
           </button>
         )}
+        {themes.length > 0 && (
+          <button type="button" onClick={() => setThemesOpen(true)} aria-label={`Themen-Stapel: ${theme ? themes.find(t => t.key === theme)?.label ?? "Thema" : "Alle"}`}
+            className={`lg:hidden relative shrink-0 grid size-9 place-items-center rounded-full border transition-colors ${
+              theme ? "border-primary/60 bg-primary-soft text-primary-fg" : "border-line-strong text-fg/85 hover:border-primary/40"
+            }`}>
+            <LayoutGrid className="w-4 h-4" />
+            {theme && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-canvas" aria-hidden />}
+          </button>
+        )}
         {hasSales && (
           <button type="button" onClick={() => setSalesOpen(true)}
             aria-label={`Gerade im Angebot: ${saleCounts!.total}${saleCounts!.wish > 0 ? `, davon ${saleCounts!.wish} Wunschspiele` : ""}`}
@@ -556,7 +572,7 @@ export default function SwipeDeck({
         )}
       </div>
       {themes.length > 0 && (
-        <FadeScroller className="shrink-0 max-w-sm w-full mx-auto" label="Themen-Stapel">
+        <FadeScroller className="max-lg:hidden shrink-0 max-w-sm w-full mx-auto" label="Themen-Stapel">
           <ThemeChip active={theme === null} onClick={() => chooseTheme(null)} disabled={switching}>Alle</ThemeChip>
           {themes.filter(t => t.count > 0 || t.key === theme).map(t => (
             <ThemeChip key={t.key} active={theme === t.key} onClick={() => chooseTheme(t.key)} disabled={switching} title={t.hint}>
@@ -628,7 +644,7 @@ export default function SwipeDeck({
       </div>
 
       {/* Knöpfe */}
-      <div className="shrink-0 flex items-center justify-center gap-3" title="Tastatur: ← nicht meins · ↑ würde ich holen · → am Start · I Details · Z rückgängig">
+      <div className="max-lg:hidden shrink-0 flex items-center justify-center gap-3" title="Tastatur: ← nicht meins · ↑ würde ich holen · → am Start · I Details · Z rückgängig">
         <RoundButton label="Rückgängig" onClick={undo} disabled={history.length === 0} small>
           <RotateCcw className="w-4 h-4" />
         </RoundButton>
@@ -645,6 +661,21 @@ export default function SwipeDeck({
           <Info className="w-4 h-4" />
         </RoundButton>
       </div>
+
+      {/* Handy: Themen-Stapel als Fenster von unten */}
+      {themesOpen && (
+        <BottomSheet label="Themen-Stapel" onClose={() => setThemesOpen(false)}>
+          <SheetHeader onClose={() => setThemesOpen(false)} title="Nur bestimmte Spiele swipen" />
+          <div className="flex flex-wrap gap-2">
+            <ThemeChip active={theme === null} onClick={() => { setThemesOpen(false); chooseTheme(null); }} disabled={switching}>Alle</ThemeChip>
+            {themes.filter(t => t.count > 0 || t.key === theme).map(t => (
+              <ThemeChip key={t.key} active={theme === t.key} onClick={() => { setThemesOpen(false); chooseTheme(t.key); }} disabled={switching} title={t.hint}>
+                {t.key === "sale" && <Tag className="w-3 h-3" />}{t.label} <span className="tabular-nums opacity-70">{t.count}</span>
+              </ThemeChip>
+            ))}
+          </div>
+        </BottomSheet>
+      )}
 
       {/* Angebote: Fenster von unten */}
       {salesOpen && hasSales && (

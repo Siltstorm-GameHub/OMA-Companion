@@ -45,7 +45,15 @@ export default function SwipeStage({ children }: { children: ReactNode }) {
     measure();
     window.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("resize", measure);
+    // Inhalt darüber (Kopf, Tabs, Bilder, Schriften) kann nach dem ersten Messen noch wachsen und die Bühne
+    // nach unten schieben — dann neu messen, sonst rutscht ihr unterer Teil unter die Navigation
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure()) : null;
+    ro?.observe(document.body);
+    const nav = document.querySelector<HTMLElement>('nav[aria-label="Hauptnavigation"]');
+    if (nav) ro?.observe(nav);
+    document.fonts?.ready.then(measure).catch(() => {});
     return () => {
+      ro?.disconnect();
       window.removeEventListener("resize", measure);
       window.visualViewport?.removeEventListener("resize", measure);
       root.style.overflow = prev.overflow;
