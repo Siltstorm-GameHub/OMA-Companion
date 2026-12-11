@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { collectNominations, finalizeContest, notifyNewContest } from "@/lib/clip-contest";
 import { getBerlinDateParts, fromDatetimeLocalBerlin } from "@/lib/time";
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
       periodEnd: monthEnd,
       votingEndsAt,
       rewardCoins: lastContest?.rewardCoins ?? 500,
-      participationCoins: lastContest?.participationCoins ?? 10,
+      participationCoins: VOTE_COINS,
       channelsJson: JSON.stringify(channelLogins),
       nominations: { create: nominations },
     },

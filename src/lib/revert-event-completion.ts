@@ -59,6 +59,10 @@ type CompletionData = {
     participationRankPoints?: Record<string, number>;
     spectatorRewards?:   Record<string, { coins: number; rankPoints: number }>;
     placementRewards?:   Record<string, { coins: number; rankPoints: number }>;
+    /** 2 = feste Regeln (seit 2026-12): Umfrage-Belohnungen stehen mit im Ledger */
+    version?: number;
+    pollWinnerRewards?:  Record<string, { coins: number; rankPoints: number }>;
+    voteRewards?:        Record<string, { coins: number; rankPoints: number }>;
   } | null;
   /** Ledger der Beträge, die direkt auf die globale Rangliste übertragen wurden (siehe
    *  /api/admin/events/[id]/complete) — für exaktes Zurückbuchen ohne die aktuelle Konfiguration
@@ -164,6 +168,13 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
     }
   }
 
+  // Seit 2026-12 (rewardLedger.version 2) stehen alle Umfrage-Belohnungen im Ledger — die Felder der
+  // alten Umfrage-Auszahlung (pollBonusCoins, eventPollRewards …) sind dort nur noch Anzeige.
+  const isV2 = cd.rewardLedger?.version === 2;
+  if (isV2) {
+    for (const [userId, r] of Object.entries(cd.rewardLedger?.pollWinnerRewards ?? {})) reverse(userId, r.coins ?? 0, r.rankPoints ?? 0);
+    for (const [userId, r] of Object.entries(cd.rewardLedger?.voteRewards ?? {})) reverse(userId, r.coins ?? 0, r.rankPoints ?? 0);
+  } else {
   // Legacy Einzel-Umfrage
   const legacyWinners = cd.pollWinnerIds ?? (cd.pollWinnerId ? [cd.pollWinnerId] : []);
   for (const userId of legacyWinners) {
@@ -201,6 +212,7 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
         reverse(userId, 0, ep.participationSeriesPoints ?? 0);
       }
     }
+  }
   }
 
   // Ausgeschlossene (disqualifizierte) User haben nie Basis-Belohnungen erhalten (siehe
@@ -410,7 +422,7 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
           for (const key of winnerTargetKeys) sub(uid, key, 1);
         }
 
-        for (const uid of legacyWinners) {
+        for (const uid of cd.pollWinnerIds ?? (cd.pollWinnerId ? [cd.pollWinnerId] : [])) {
           if (cd.pollLabel) sub(uid, cd.pollLabel, 1);
         }
         for (const poll of cd.pollResults ?? []) {

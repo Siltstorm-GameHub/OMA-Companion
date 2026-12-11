@@ -259,8 +259,9 @@ export function useEventComplete({
 
   // Teilnahme-/Zuschauer-Münzen: bei Events innerhalb einer Reihe seriesweit fix aus der
   // Reihentabellen-Konfiguration, sonst aus den Event-eigenen Belohnungen
-  const effectiveParticipationCoins = seriesId ? (seriesStatConfig?.participationCoins ?? 0) : rewardsConfig.participationCoins;
-  const effectiveSpectatorCoins = seriesId ? (seriesStatConfig?.spectatorParticipationCoins ?? 0) : (spectatorRewardJson?.coins ?? 0);
+  // Feste Werte (lib/reward-rules.ts) — auch für Termine einer Reihe
+  const effectiveParticipationCoins = rewardsConfig.participationCoins;
+  const effectiveSpectatorCoins = spectatorRewardJson?.coins ?? 0;
 
   // Platzierungs-Belohnung für dieses einzelne Event: bei Events innerhalb einer Reihe gibt es hier
   // höchstens die seriesweit konfigurierten Bonus-Münzen (keine Rang-Punkte) — die volle Belohnung
@@ -454,8 +455,8 @@ export function useEventComplete({
   const steps = [firstStep, ...(hasExtras ? ["Extras"] : []), ...(hasPolls ? ["Umfrage"] : [])];
   const stepNo = (name: string) => steps.indexOf(name) + 1;
   const noRanking = hasPlacement && !isFinishedSummary && !isPollOnly && rankUsers.length > 0 && rankingOrder.length === 0;
-  // Teilnahme-Rang-Punkte gibt es nur bei eigenständigen Events (in einer Reihe: Reihentabelle)
-  const participationRankPts = seriesId ? 0 : (rewardsConfig.participationRankPts ?? 0);
+  // Teilnahme-Rang-Punkte: 1 RP ohne Sieger bzw. bei Training (lib/reward-rules.ts)
+  const participationRankPts = rewardsConfig.participationRankPts ?? 0;
   const mainLabel = loading
     ? "Wird gespeichert…"
     : willFinalizePolls ? "Umfrage beenden und Event abschließen"

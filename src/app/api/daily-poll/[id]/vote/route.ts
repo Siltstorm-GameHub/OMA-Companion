@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { loadDailyPoll } from "@/lib/daily-poll";
+import { berlinDayKey } from "@/lib/month-season";
+import { FIXED_VOTE_COINS_SINCE, VOTE_COINS, dailyPollVoteDayPrefix, dailyPollVoteReason } from "@/lib/reward-rules";
+
+// Abstimmen bringt fest 10 Münzen (lib/reward-rules.ts) — bei der Tagesumfrage einmal pro Berliner Tag,
+// egal bei wie vielen Umfragen. Der Betrag der Umfrage (rewardCoins) gilt nur noch für Altstimmen.
 
 type GameSuggestion = { name: string; appId: number | null };
 
@@ -56,7 +61,11 @@ export async function POST(
     return NextResponse.json({ error: "Keine Antwort angegeben" }, { status: 400 });
   }
 
+  let paid = 0;
   await prisma.$transaction(async tx => {
+    // Parallele Stimmen desselben Users am selben Tag serialisieren (sonst doppelt bezahlt)
+    const dayKey = berlinDayKey(now);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"daily-poll-vote:" + userId + ":" + dayKey}))`;
     await tx.dailyPollVote.create({
       data: {
         pollId,
@@ -66,13 +75,19 @@ export async function POST(
         freeTextGames: cleanFreeTextGames.length > 0 ? JSON.stringify(cleanFreeTextGames) : null,
       },
     });
-    if (poll.rewardCoins > 0) {
-      await tx.user.update({ where: { id: userId }, data: { points: { increment: poll.rewardCoins } } });
+    const paidToday = await tx.pointTransaction.findFirst({
+      where: { userId, reason: { startsWith: dailyPollVoteDayPrefix(dayKey) }, amount: { gt: 0 } },
+      select: { id: true },
+    });
+    if (!paidToday) {
+      await tx.user.update({ where: { id: userId }, data: { points: { increment: VOTE_COINS } } });
+      await tx.pointTransaction.create({ data: { userId, amount: VOTE_COINS, reason: dailyPollVoteReason(dayKey, pollId) } });
+      paid = VOTE_COINS;
     }
   });
 
   // Aktualisierte Umfrage gleich mitliefern — der Client muss dann nicht alle Umfragen neu laden
-  return NextResponse.json({ ok: true, rewardCoins: poll.rewardCoins, poll: await loadDailyPoll(pollId, userId) });
+  return NextResponse.json({ ok: true, rewardCoins: paid, poll: await loadDailyPoll(pollId, userId) });
 }
 
 export async function DELETE(
@@ -97,12 +112,26 @@ export async function DELETE(
   });
   if (!existing) return NextResponse.json({ error: "Keine Stimme vorhanden" }, { status: 404 });
 
+  let deducted = 0;
   await prisma.$transaction(async tx => {
     await tx.dailyPollVote.delete({ where: { pollId_userId: { pollId, userId } } });
-    if (poll.rewardCoins > 0) {
+    // Neue Regel: die Tages-Münzen hängen an der Umfrage, bei der sie gezahlt wurden. Wird genau diese
+    // Stimme zurückgezogen, gehen sie zurück (nicht mehr dabei → keine Münzen für diesen Tag).
+    const txns = await tx.pointTransaction.findMany({
+      where: { userId, reason: { endsWith: ` · ${pollId}` } },
+      select: { amount: true },
+    });
+    const net = txns.reduce((sum, t) => sum + t.amount, 0);
+    if (net > 0) {
+      await tx.user.update({ where: { id: userId }, data: { points: { decrement: net } } });
+      await tx.pointTransaction.create({ data: { userId, amount: -net, reason: `[Korrektur] Tagesumfrage Stimme zurückgezogen · ${pollId}` } });
+      deducted = net;
+    } else if (txns.length === 0 && existing.createdAt < FIXED_VOTE_COINS_SINCE && poll.rewardCoins > 0) {
+      // Altstimme: damals mit dem Betrag der Umfrage bezahlt, ohne Buchungszeile
       await tx.user.update({ where: { id: userId }, data: { points: { decrement: poll.rewardCoins } } });
+      deducted = poll.rewardCoins;
     }
   });
 
-  return NextResponse.json({ ok: true, coinsDeducted: poll.rewardCoins, poll: await loadDailyPoll(pollId, userId) });
+  return NextResponse.json({ ok: true, coinsDeducted: deducted, poll: await loadDailyPoll(pollId, userId) });
 }

@@ -201,6 +201,8 @@ export type SeriesDetailProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   series: any; allUsers: User[]; squads?: SquadOption[]; hasActiveSibling?: boolean; isModerator?: boolean;
   isAdmin?: boolean;
+  /** Auszahlung je abgeschlossenem Termin (Summe aus dem Abschluss-Ledger) */
+  payouts?: { id: string; title: string; startAt: string; coins: number; rankPoints: number; users: number }[];
   /** Archivierte Saison ohne spätere Saison — der Abschluss kann noch aufgehoben werden */
   canUndoCompletion?: boolean;
   /** Anzahl Saisons der Saison-Gruppe (inkl. dieser) */

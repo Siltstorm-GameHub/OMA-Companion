@@ -4,8 +4,8 @@
 // Bestwerte liegen in BlocksBest: season "YYYY-MM" (Berliner Kalendermonat)
 // und "all" für All-Time. Die Monatswertung "setzt sich zurück", indem ab dem 1. einfach die neue
 // season-Zeile zählt — nichts wird gelöscht. Der Cron (cron/blocks-season) friert danach den Endstand
-// des Vormonats in BlocksSeason ein, zahlt Platz 1–3 die im Adminbereich eingestellte Belohnung
-// (Münzen + Rang-Punkte, siehe rewards-config.ts) und allen, die ein Monatsziel erreicht haben, dessen
+// des Vormonats in BlocksSeason ein, zahlt Platz 1–10 die feste Belohnung (10…1 Rang-Punkte, Platz 1–3
+// dazu 150/100/50 Münzen), allen Teilnehmern 20 Münzen (lib/reward-rules.ts) und allen, die ein Monatsziel erreicht haben, dessen
 // Belohnung (goals-config.ts) aus und benachrichtigt sie.
 
 import { prisma } from "@/lib/prisma";
@@ -13,6 +13,7 @@ import { createNotification } from "@/lib/notifications";
 import { seasonKey, seasonLabel } from "@/lib/month-season";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
 import { getBlocksRewards, rewardLabel, type BlocksPlaceReward } from "./rewards-config";
+import { BLOCKS_MONTH_PARTICIPATION_COINS } from "@/lib/reward-rules";
 import { getBlocksGoals, goalProgress } from "./goals-config";
 import type { EngineStats } from "./engine";
 
@@ -152,7 +153,7 @@ export async function finalizeDueBlocksSeasons(now: Date = new Date()): Promise<
     if (!claimed) continue;
     finalized.push(season);
     const rewards = await getBlocksRewards();
-    for (let i = 0; i < Math.min(3, ranking.length); i++) {
+    for (let i = 0; i < Math.min(rewards.length, ranking.length); i++) {
       const reward = rewards[i];
       await payReward(ranking[i].userId, `OMA Blocks: Platz ${i + 1} im ${seasonLabel(season)}`, reward);
       const label = rewardLabel(reward);
@@ -165,6 +166,7 @@ export async function finalizeDueBlocksSeasons(now: Date = new Date()): Promise<
         url: "/games/blocks",
       });
     }
+    await payParticipation(season);
     await payGoals(season);
   }
 
@@ -173,6 +175,14 @@ export async function finalizeDueBlocksSeasons(now: Date = new Date()): Promise<
     where: { finishedAt: null, createdAt: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
   });
   return { finalized, cleanedRuns: count };
+}
+
+/** Teilnahme: alle mit mindestens einem gewerteten Spiel im Monat (Bestwert > 0) bekommen fest 20 Münzen. */
+async function payParticipation(season: string): Promise<void> {
+  const rows = await prisma.blocksBest.findMany({ where: { season, score: { gt: 0 } }, select: { userId: true } });
+  for (const row of rows) {
+    await payReward(row.userId, `OMA Blocks: Teilnahme im ${seasonLabel(season)}`, { coins: BLOCKS_MONTH_PARTICIPATION_COINS, rankPoints: 0 });
+  }
 }
 
 /** Monatsziele: Jeder bekommt die Belohnung der höchsten Schwelle, die sein Monats-Bestwert erreicht hat. */

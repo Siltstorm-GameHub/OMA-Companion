@@ -1,4 +1,5 @@
 import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
+import { ruleCategory } from "@/lib/event-rules-guard";
 import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -106,13 +107,16 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         hidden: series.hidden,
         // Spieler-Limit und Zuschauer aus der Termin-Vorlage; Sieger-Ermittlung und Platzierungs-
         // Belohnungen (Turnier-Einstellungen des Termins) weiter vom letzten Termin.
-        spectatorMode:         tplFields.spectatorMode,
+        // Zuschauer nur bei Specials (lib/event-rules-guard.ts)
+        spectatorMode:         tplFields.spectatorMode && ruleCategory(category, !!series.squadId) === "special",
         spectatorRewardJson:   tplFields.spectatorRewardJson,
         ...(lastEvent?.seriesEventConfigJson && { seriesEventConfigJson: lastEvent.seriesEventConfigJson }),
         ...(lastEvent?.placementRewardsJson && { placementRewardsJson: lastEvent.placementRewardsJson }),
         ...(series.fixedFormat && { format: series.fixedFormat }),
         // Turniervorlage der Reihe (Gruppenphase, Check-in, Punktemodus) — siehe lib/series-seasons.ts
         ...templateEventFields(parseTournamentTemplate(series.tournamentTemplateJson), series.fixedFormat ?? lastEvent?.format, seriesEventStatFieldsFromConfig(series.seriesStatConfig)),
+        // Challenge-Reihen (asynchrone Runden mit Screenshot-Nachweis) haben keinen Check-in
+        ...(series.scheduleMode === "runden" && { checkInEnabled: false }),
         ...(statFields !== null && { statFields }),
         ...(pollsConfigJson && { pollsConfigJson }),
       },

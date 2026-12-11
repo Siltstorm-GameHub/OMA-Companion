@@ -9,6 +9,7 @@ import { CalendarPlus, ChevronDown, Coins, Megaphone, Zap } from "@/components/i
 import ActivityFeed from "./ActivityFeed";
 import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
 import DatabaseExportButton from "./DatabaseExportButton";
+import RewardRecalcPanel from "./RewardRecalcPanel";
 import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } from "./AdminOverviewParts";
 
 /**
@@ -128,6 +129,9 @@ export default async function AdminPage() {
 
       {/* ── Wartung: Datenbank-Backup herunterladen (nur Admins) ── */}
       {isAdmin && <DatabaseExportButton />}
+
+      {/* ── Wartung: Rang-Punkte nach dem festen Belohnungssystem neu berechnen (nur Admins) ── */}
+      {isAdmin && <RewardRecalcPanel />}
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">

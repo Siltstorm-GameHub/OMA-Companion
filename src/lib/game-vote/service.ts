@@ -5,6 +5,7 @@
  * damit auch über den täglichen Cron event-reminders — wie der automatische Event-Start.
  */
 
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { COIN_PREFIX } from "@/lib/points";
 import { dispatchNotification } from "@/lib/notify-dispatch";
@@ -413,7 +414,8 @@ export async function closeGameVote(voteId: string): Promise<void> {
   }
 
   // Münzen fürs Abstimmen — nur an Abstimmende, die jetzt noch als Mitspieler angemeldet sind
-  if (cfg.voteCoins > 0 && voterIds.length > 0) {
+  // Fest 10 Münzen (lib/reward-rules.ts), einmal pro Termin — auch bei älteren Konfigurationen mit anderem Betrag
+  if (voterIds.length > 0) {
     const players = await prisma.eventRegistration.findMany({
       where: { eventId: vote.event.id, role: "player", userId: { in: voterIds } },
       select: { userId: true },
@@ -423,8 +425,8 @@ export async function closeGameVote(voteId: string): Promise<void> {
       const already = await prisma.pointTransaction.findFirst({ where: { userId, reason }, select: { id: true } });
       if (already) continue;
       await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { points: { increment: cfg.voteCoins } } }),
-        prisma.pointTransaction.create({ data: { userId, amount: cfg.voteCoins, reason } }),
+        prisma.user.update({ where: { id: userId }, data: { points: { increment: VOTE_COINS } } }),
+        prisma.pointTransaction.create({ data: { userId, amount: VOTE_COINS, reason } }),
       ]);
     }
   }

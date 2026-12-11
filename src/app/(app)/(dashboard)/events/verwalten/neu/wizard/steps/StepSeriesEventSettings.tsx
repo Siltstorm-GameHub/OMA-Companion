@@ -7,7 +7,6 @@ import SeriesGoalEditor from "@/components/SeriesGoalEditor";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
-import { NumberInput } from "@/components/ui/NumberInput";
 import { dominionTriggerOptions } from "@/lib/dominion-triggers";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
@@ -16,7 +15,7 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 // den Punkten für den Skill-Index im Event und — gleich oder mit ⇄ abweichend — für die
 // Reihentabelle. Einzelne Events können im Reiter "Turnier" eigene Zusatz-Stats ergänzen.
 export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
-  const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints } = w;
+  const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints } = w;
   const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
   const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
   return (
@@ -107,7 +106,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             <p className="text-xs text-subtle">Lege oben unter „Statistiken“ fest, welche Werte gezählt werden (z. B. Tore). Dann kannst du hier ein gemeinsames Ziel setzen.</p>
           ) : (
             <SeriesGoalEditor format="coop_stats" value={tournamentTemplate} onChange={setTournamentTemplate} statFields={eventStatFields}
-              rewardLimit={w.rewardLimits?.goalRewardCoins ?? null} seriesPointsLimit={w.rewardLimits?.goalSeriesPoints ?? null} />
+              rewardLimit={w.ruleCategoryValue === "training" ? 0 : null} seriesPointsLimit={null} />
           )}
         </div>
       )}
@@ -121,17 +120,18 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             </p>
           </div>
           <TournamentTemplateEditor format={variousGames ? null : seriesFormat} value={tournamentTemplate} onChange={setTournamentTemplate} statFields={eventStatFields}
-            goalRewardLimit={w.rewardLimits?.goalRewardCoins ?? null} goalSeriesPointsLimit={w.rewardLimits?.goalSeriesPoints ?? null} />
+            goalRewardLimit={w.ruleCategoryValue === "training" ? 0 : null} goalSeriesPointsLimit={null} />
         </div>
       )}
 
-      {/* Dominion Bonus */}
+      {/* Dominion Bonus — nur Turnier und Special, nur Eventpunkte (lib/event-rules-guard.ts) */}
+      {(w.ruleCategoryValue === "competitive" || w.ruleCategoryValue === "special") && (
       <div className="rounded-control p-4 border border-coin/40 bg-coin-soft space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium text-coin">⚡ Dominion Bonus</p>
             <p className="text-xs text-subtle mt-0.5">
-              Bonus für Spieler, die einen Auslöser X-mal in Folge erreichen (z.B. 3× Eventsieg oder 3× MVP hintereinander).
+              Eventpunkte für Spieler, die einen Auslöser mehrmals in Folge erreichen (z.B. 3× Eventsieg). Keine Münzen, keine Rang-Punkte — die Punkte zählen in der Tabelle des Termins.
             </p>
           </div>
           <button type="button" onClick={() => setDominionEnabled(p => !p)}
@@ -180,33 +180,30 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
               })()}
             </div>
             <div>
-              <label className={labelCls}>Schwellenwert (wie viele Male in Folge?)</label>
-              <NumberInput min="2" max="20" value={dominionThreshold}
-                onChange={e => setDominionThreshold(Number(e.target.value))}
-                className={inputCls} style={inputStyle} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className={labelCls}>Bonus — Münzen</label>
-                <NumberInput min="0" value={dominionCoins}
-                  onChange={e => setDominionCoins(Number(e.target.value))}
-                  className={inputCls} style={inputStyle} />
-              </div>
-              <div>
-                <label className={labelCls}>Bonus — Tabellenpunkte</label>
-                <NumberInput min="0" value={dominionSeriesPoints}
-                  onChange={e => setDominionSeriesPoints(Number(e.target.value))}
-                  className={inputCls} style={inputStyle} />
+              <label className={labelCls}>Bonus</label>
+              <div className="flex gap-2">
+                {([3, 5] as const).map(n => {
+                  const on = dominionThreshold === n;
+                  return (
+                    <button key={n} type="button" aria-pressed={on}
+                      onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); setDominionCoins(0); }}
+                      className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-coin/60 bg-coin-soft text-coin" : "border-line-strong text-muted"}`}>
+                      <span className="block text-sm font-semibold">{n}er-Bonus</span>
+                      {n}× in Folge → {n} Eventpunkte
+                    </button>
+                  );
+                })}
               </div>
             </div>
             {dominionTriggerStats.length > 0 && (
               <p className="text-xs text-coin">
-                Bei {dominionThreshold}× mind. eine von [{dominionTriggerStats.join(", ")}] in Folge: +{dominionSeriesPoints} Tabellenpunkte{dominionCoins > 0 ? ` + ${dominionCoins} Münzen` : ""}. Wird in der Reihentabelle als „Dominion Bonus“ gezählt.
+                Bei {dominionThreshold}× mind. eine von [{dominionTriggerStats.join(", ")}] in Folge: +{dominionSeriesPoints} Eventpunkte. Wird in der Reihentabelle als „Dominion Bonus“ gezählt.
               </p>
             )}
           </div>
         )}
       </div>
+      )}
 
     </div>
   );

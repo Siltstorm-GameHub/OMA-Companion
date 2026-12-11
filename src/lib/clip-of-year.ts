@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import { awardClipReward, findUserForTwitch, recordPendingClipReward } from "@/lib/clip-rewards";
 
@@ -107,19 +108,19 @@ export async function finalizeYearlyContest(contestId: string): Promise<string> 
     message += ` — Gewinner (Twitch: ${login}) hat noch kein Community-Konto, Münzen vorgemerkt`;
   }
 
-  if (contest.participationCoins > 0 && votes.length > 0) {
+  if (votes.length > 0) {
     const voterIds = votes.map((v) => v.userId);
     await prisma.$transaction([
-      prisma.user.updateMany({ where: { id: { in: voterIds } }, data: { points: { increment: contest.participationCoins } } }),
+      prisma.user.updateMany({ where: { id: { in: voterIds } }, data: { points: { increment: VOTE_COINS } } }),
       prisma.pointTransaction.createMany({
         data: voterIds.map((userId) => ({
           userId,
-          amount: contest.participationCoins,
+          amount: VOTE_COINS,
           reason: `[Münzen] Clip des Jahres Teilnahme – ${contest.year}`,
         })),
       }),
     ]);
-    message += ` — ${contest.participationCoins} Münzen Teilnahme an ${voterIds.length} Voter vergeben`;
+    message += ` — ${VOTE_COINS} Münzen fürs Abstimmen an ${voterIds.length} Voter vergeben`;
   }
 
   await prisma.yearlyClipContest.update({

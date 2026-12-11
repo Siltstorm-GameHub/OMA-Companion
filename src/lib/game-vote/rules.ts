@@ -9,6 +9,7 @@
  */
 
 import type { GameMode, GamePlatform } from "@/lib/games/options";
+import { VOTE_COINS } from "../reward-rules";
 
 // ── Einstellungen der Reihe ─────────────────────────────────────────────────────
 
@@ -29,7 +30,7 @@ export interface GameVoteConfig {
 }
 
 export const DEFAULT_GAME_VOTE_CONFIG: GameVoteConfig = {
-  enabled: false, opensMode: "on_create", opensDaysBefore: 5, closesHoursBefore: 24, candidateCount: 5, excludeLastN: 2, voteCoins: 0,
+  enabled: false, opensMode: "on_create", opensDaysBefore: 5, closesHoursBefore: 24, candidateCount: 5, excludeLastN: 2, voteCoins: VOTE_COINS,
   showCounts: "always",
 };
 
@@ -55,7 +56,7 @@ export function sanitizeGameVoteConfig(input: unknown): GameVoteConfig {
     closesHoursBefore: clampInt(raw.closesHoursBefore, GAME_VOTE_LIMITS.closesHoursBefore, d.closesHoursBefore),
     candidateCount: clampInt(raw.candidateCount, GAME_VOTE_LIMITS.candidateCount, d.candidateCount),
     excludeLastN: clampInt(raw.excludeLastN, GAME_VOTE_LIMITS.excludeLastN, d.excludeLastN),
-    voteCoins: clampInt(raw.voteCoins, GAME_VOTE_LIMITS.voteCoins, d.voteCoins),
+    voteCoins: VOTE_COINS, // fest 10 Münzen fürs Abstimmen (lib/reward-rules.ts)
     showCounts: raw.showCounts === "after_vote" || raw.showCounts === "after_end" ? raw.showCounts : "always",
   };
 }

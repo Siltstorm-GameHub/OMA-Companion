@@ -1,3 +1,4 @@
+import { MAX_POLLS_PER_EVENT } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 
 export type PollConfig = {
@@ -23,6 +24,8 @@ export async function createPollsForEvent(
   pollsConfigJson: PollConfig[] | null | undefined,
 ) {
   if (!pollsConfigJson || pollsConfigJson.length === 0) return;
+  // Höchstens 3 Umfragen je Event (lib/reward-rules.ts) — auch bei älteren Einstellungen
+  pollsConfigJson = pollsConfigJson.slice(0, MAX_POLLS_PER_EVENT);
   // Es gibt keinen DB-Constraint auf (eventId, label) — verschiedene Aufrufer (Event-Erstellung,
   // "Umfragen propagieren", Event-Abschluss-Neubearbeitung) könnten sonst dieselbe Umfrage doppelt
   // anlegen. Daher hier defensiv gegen bereits vorhandene Labels für dieses Event prüfen.

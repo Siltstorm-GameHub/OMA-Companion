@@ -1,4 +1,5 @@
 "use client";
+import { ruleCategory } from "@/lib/event-rules-guard";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import Image from "next/image";
@@ -27,6 +28,10 @@ import TeamModeFields from "@/components/teams/TeamModeFields";
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
   const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, participationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
+  // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, Team-Events immer Training,
+  // Turnier immer mit Sieger, Zuschauer nur bei Special
+  const teamBound = !!(squadId || event.series?.squadId);
+  const ruleCat = ruleCategory(category, teamBound);
   // Mitglieder: von einem Mod ausgeblendet → nicht selbst einblendbar; wartet auf Freigabe → keine Ankündigung
   const lockedByMod = !isModerator && !!(event.hiddenByModAt || event.series?.hiddenByModAt);
   const awaitingApproval = event.approvalStatus === "pending" || event.series?.approvalStatus === "pending";
@@ -88,7 +93,29 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                       {!isBlocksEvent && <GameCoverPresetHint game={game} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
                     </div>
                     <div>
-                      <label className={labelCls}>Event-Typ</label>
+                      <label className={`${labelCls} flex items-center justify-between`}>
+                        <span>Eventtyp</span>
+                        {event.series?.category && (
+                          <SeriesValueHint seriesId={event.series.id} tab="general" differs={category !== event.series.category}
+                            seriesLabel={CATEGORIES.find(c => c.value === event.series!.category)?.label ?? null}
+                            onReset={() => setCategory(event.series!.category as EventCategory)} />
+                        )}
+                      </label>
+                      {teamBound ? (
+                        <p className="py-1.5 text-sm text-fg">🎓 Training <span className="text-xs text-subtle">— Team-Events sind immer Training</span></p>
+                      ) : (
+                        <select value={ruleCat} disabled={kindLocked}
+                          onChange={e => { const c = e.target.value as EventCategory; setCategory(c); if (c === "competitive") setEventKind("tournament"); if (c !== "special") setSpectatorMode(false); }}
+                          className={`${inputCls} disabled:opacity-60`}>
+                          {CATEGORIES.filter(c => c.value !== "special" || isModerator || ruleCat === "special").map(cat => (
+                            <option key={cat.value} value={cat.value} disabled={cat.value === "special" && !isModerator}>{cat.emoji} {cat.label}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {ruleCat !== "competitive" && (
+                    <div>
+                      <label className={labelCls}>Gibt es Sieger?</label>
                       <select value={eventKind} disabled={kindLocked} onChange={e => setEventKind(e.target.value as EventKind)}
                         title={kindLocked ? "Nach dem Abschluss nicht mehr änderbar" : undefined}
                         className={`${inputCls} disabled:opacity-60`}>
@@ -97,23 +124,11 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                         ))}
                       </select>
                       {eventKind === "community" && !kindLocked && (
-                        <p className="mt-1 text-xs text-violet-300/80">Keine Platzierung — alle Teilnehmer bekommen nur die Teilnahme-Belohnung.</p>
+                        <p className="mt-1 text-xs text-violet-300/80">Keine Platzierung — alle bekommen 20 Münzen und 1 Rang-Punkt fürs Mitmachen.</p>
                       )}
                       {kindLocked && <p className="mt-1 text-xs text-subtle">Nach dem Abschluss nicht mehr änderbar.</p>}
                     </div>
-                    <div>
-                      <label className={`${labelCls} flex items-center justify-between`}>
-                        <span>Kategorie</span>
-                        {event.series?.category && (
-                          <SeriesValueHint seriesId={event.series.id} tab="general" differs={category !== event.series.category}
-                            seriesLabel={CATEGORIES.find(c => c.value === event.series!.category)?.label ?? null}
-                            onReset={() => setCategory(event.series!.category as EventCategory)} />
-                        )}
-                      </label>
-                      <select value={category} onChange={e => setCategory(e.target.value as EventCategory)} className={inputCls}>
-                        {CATEGORIES.map(cat => <option key={cat.value} value={cat.value}>{cat.label}</option>)}
-                      </select>
-                    </div>
+                    )}
                   </div>
                   {isBlocksEvent && (
                     <BlocksEventSettings value={blocks} onChange={setBlocks} kindLocked={blocksKindLocked}
@@ -206,9 +221,11 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               <Switch checked={!registrationLocked} onChange={v => setRegistrationLocked(!v)}
                 label="Selbst anmelden erlaubt"
                 hint={registrationLocked ? "Nur du trägst Teilnehmer ein (Reiter Teilnehmer)" : "Mitglieder melden sich selbst an"} />
+              {ruleCat === "special" && (
               <Switch checked={spectatorMode} onChange={setSpectatorMode}
                 label="Zuschauer erlauben"
-                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (Belohnung im Reiter Belohnungen)" : "Nur Spieler"} />
+                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (20 Münzen)" : "Nur Spieler"} />
+              )}
               {(() => {
                 // Reihe mit Vorlage für neue Termine: Zuschauer kommen von dort
                 const tpl = event.series ? parseTermTemplate(event.series.termTemplateJson ?? null) : null;

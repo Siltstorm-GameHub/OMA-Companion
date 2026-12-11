@@ -8,6 +8,7 @@
 // Gemeinschaftsziel wie bei manchen Events. Ausgezahlt wird die höchste erreichte Stufe, zusätzlich
 // zu einer Top-3-Platzierung.
 
+import { BLOCKS_MONTH_PARTICIPATION_COINS, BLOCKS_MONTH_PLACES, blocksMonthPlaceReward } from "@/lib/reward-rules";
 import Link from "next/link";
 import { Check, ChevronRight, Gamepad2, Lock, Monitor, Play, Smartphone, Target, Trophy } from "@/components/icons";
 import { rewardLabel } from "@/lib/blocks/rewards-config";
@@ -142,6 +143,11 @@ export function BlocksRewardsOverview({
               </li>
             ))}
           </ul>
+          {/* Feste Werte (lib/reward-rules.ts): Platz 4–10 → 7…1 Rang-Punkte, Teilnahme 20 Münzen */}
+          <p className="mt-1 text-xs text-subtle">
+            Platz 4–10: {blocksMonthPlaceReward(4).rankPoints} bis {blocksMonthPlaceReward(BLOCKS_MONTH_PLACES).rankPoints} Rang-Punkte.
+            Wer im Monat mindestens ein gewertetes Spiel hat, bekommt {BLOCKS_MONTH_PARTICIPATION_COINS} Münzen.
+          </p>
         </div>
       )}
 

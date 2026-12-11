@@ -151,6 +151,7 @@ export default async function NewEventPage({
       series={series}
       squads={squads}
       isCommunity={scope !== null}
+      isAdmin={user.role === "admin"}
       communityLimits={communityLimits ? { standalone: communityLimits.standalone, seriesEvent: communityLimits.seriesEvent } : null}
       initialSquadId={eventTemplate?.squadId || initialSquadId}
       initialMode={eventTemplate || gamePrefill || proposalPrefill || mode === "event" ? "event" : mode === "series" ? "series" : "select"}

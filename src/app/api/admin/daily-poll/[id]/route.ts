@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
@@ -59,7 +60,7 @@ export async function PUT(
         ...(allowMultiple !== undefined && { allowMultiple }),
         ...(allowFreeText !== undefined && { allowFreeText }),
         ...(freeTextGameMode !== undefined && { freeTextGameMode }),
-        ...(rewardCoins   !== undefined && { rewardCoins: Math.max(0, Math.trunc(rewardCoins)) }),
+        ...(rewardCoins   !== undefined && { rewardCoins: VOTE_COINS }), // fest (lib/reward-rules.ts)
         ...(eventId       !== undefined && { eventId: eventId || null }),
       },
       include: { options: { orderBy: { order: "asc" } }, event: { select: { id: true, title: true } } },

@@ -1,0 +1,171 @@
+"use client";
+// Admin: Rang-Punkte rückwirkend nach dem festen Belohnungssystem neu berechnen (/api/admin/reward-recalc).
+// Ablauf: Backup → Probelauf (Vorschau) → Ausführen mit Bestätigung → Protokoll.
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { RefreshCw } from "@/components/icons";
+
+type Preview = {
+  since: string;
+  users: { id: string; name: string; before: number; after: number; delta: number }[];
+  sources: { kind: "event" | "series" | "blocks"; id: string; title: string; delta: Record<string, number> }[];
+  skipped: { id: string; title: string; why: string }[];
+  blocksCoins: { season: string; userIds: string[] }[];
+  eventCount: number;
+  seriesCount: number;
+};
+type Run = { appliedAt: string; users: Preview["users"] };
+
+const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks" } as const;
+
+function signed(n: number) {
+  return n > 0 ? `+${n}` : String(n);
+}
+
+export default function RewardRecalcPanel() {
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  async function loadPreview() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/reward-recalc");
+      if (!res.ok) { toast.error("Probelauf fehlgeschlagen"); return; }
+      setPreview(await res.json());
+    } catch { toast.error("Netzwerkfehler"); } finally { setLoading(false); }
+  }
+
+  async function loadLog() {
+    const res = await fetch("/api/admin/reward-recalc?log=1").catch(() => null);
+    if (res?.ok) setRuns((await res.json()).runs);
+  }
+
+  async function apply() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/reward-recalc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: confirmText.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { toast.error(data.error ?? "Neuberechnung fehlgeschlagen"); return; }
+      toast.success(`Neuberechnung gebucht: ${data.changed} User geändert`);
+      setConfirmText("");
+      setPreview(null);
+      await loadLog();
+    } catch { toast.error("Netzwerkfehler"); } finally { setLoading(false); }
+  }
+
+  const changed = preview?.users.filter(u => u.delta !== 0) ?? [];
+  const blocksCoinCount = preview?.blocksCoins.reduce((n, b) => n + b.userIds.length, 0) ?? 0;
+
+  return (
+    <div className="glass card-shine rounded-2xl p-4 border border-amber-500/15 space-y-3">
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
+          <RefreshCw className="w-4 h-4 text-amber-400" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-white">Rang-Punkte neu berechnen (neues Belohnungssystem)</p>
+          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+            Rechnet alle abgeschlossenen Events, Reihen-Abschlüsse und OMA-Blocks-Monate seit dem Reset nach den festen
+            Regeln neu. Münzen bleiben unverändert (nur fehlende Blocks-Teilnahme-Münzen werden nachgezahlt), Admin-Korrekturen
+            bleiben bestehen. Jeder betroffene User bekommt eine Korrekturbuchung „Neuberechnung neues Belohnungssystem“.
+            <strong className="text-amber-300"> Vorher das Backup oben herunterladen.</strong>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={loadPreview} disabled={loading}
+              className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 text-amber-300 border border-amber-500/20 font-medium disabled:opacity-50 max-lg:min-h-10">
+              {loading && !preview ? "Rechne…" : "Probelauf starten"}
+            </button>
+            <button type="button" onClick={loadLog}
+              className="text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 font-medium max-lg:min-h-10">
+              Protokoll anzeigen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {preview && (
+        <div className="space-y-3 text-xs">
+          <p className="text-gray-400">
+            Seit {new Date(preview.since).toLocaleDateString("de-DE")}: {preview.eventCount} Events, {preview.seriesCount} Reihen geprüft.
+            {" "}<strong className="text-white">{changed.length} User</strong> ändern sich
+            {blocksCoinCount > 0 && <>, {blocksCoinCount}× Blocks-Teilnahme-Münzen werden nachgezahlt</>}.
+          </p>
+          {preview.skipped.length > 0 && (
+            <p className="text-amber-200/80">
+              Übersprungen ({preview.skipped.length}): {preview.skipped.map(s => `${s.title} – ${s.why}`).join("; ")}
+            </p>
+          )}
+          {changed.length > 0 && (
+            <div className="max-h-72 overflow-auto rounded-lg border border-white/10">
+              <table className="w-full text-left">
+                <thead className="text-gray-500 sticky top-0 bg-black/60">
+                  <tr><th className="px-2 py-1">User</th><th className="px-2 py-1 text-right">Vorher</th><th className="px-2 py-1 text-right">Änderung</th><th className="px-2 py-1 text-right">Nachher</th></tr>
+                </thead>
+                <tbody>
+                  {changed.map(u => (
+                    <tr key={u.id} className="border-t border-white/5">
+                      <td className="px-2 py-1 text-gray-200">{u.name}</td>
+                      <td className="px-2 py-1 text-right tabular-nums">{u.before}</td>
+                      <td className={`px-2 py-1 text-right tabular-nums ${u.delta > 0 ? "text-emerald-400" : "text-red-400"}`}>{signed(u.delta)}</td>
+                      <td className="px-2 py-1 text-right tabular-nums text-white">{u.after}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {preview.sources.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-gray-400">Änderungen je Quelle ({preview.sources.length})</summary>
+              <ul className="mt-1 space-y-0.5 text-gray-400">
+                {preview.sources.map(s => {
+                  const sum = Object.values(s.delta).reduce((a, b) => a + b, 0);
+                  return (
+                    <li key={`${s.kind}-${s.id}`}>
+                      {KIND_LABEL[s.kind]}: {s.title} — {Object.keys(s.delta).length} User, zusammen {signed(sum)} Rang-Punkte
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
+          {(changed.length > 0 || blocksCoinCount > 0) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder="NEUBERECHNEN eingeben"
+                className="rounded-lg bg-black/30 border border-white/10 px-2 py-1.5 text-xs text-white w-48" />
+              <button type="button" onClick={apply} disabled={loading || confirmText.trim() !== "NEUBERECHNEN"}
+                className="text-xs px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-medium disabled:opacity-40 max-lg:min-h-10">
+                {loading ? "Bucht…" : "Jetzt ausführen"}
+              </button>
+              <span className="text-gray-500">Rechnet beim Ausführen noch einmal frisch.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {runs && (
+        <div className="text-xs space-y-1">
+          {runs.length === 0 ? <p className="text-gray-500">Noch keine Neuberechnung ausgeführt.</p> : runs.map(r => (
+            <details key={r.appliedAt}>
+              <summary className="cursor-pointer text-gray-300">
+                {new Date(r.appliedAt).toLocaleString("de-DE")} — {r.users.filter(u => u.delta !== 0).length} User geändert
+              </summary>
+              <ul className="mt-1 pl-3 text-gray-400">
+                {r.users.filter(u => u.delta !== 0).map(u => (
+                  <li key={u.id}>{u.name}: {u.before} → {u.after} ({signed(u.delta)})</li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

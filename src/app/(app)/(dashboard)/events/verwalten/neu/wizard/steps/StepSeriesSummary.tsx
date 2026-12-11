@@ -1,4 +1,5 @@
 "use client";
+import { describeEventRewards } from "@/lib/reward-rules";
 import { isBlocksGame } from "@/lib/oma-original";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
@@ -10,7 +11,7 @@ import { seasonChanges } from "../seasonDiff";
 
 // ── Step 4 (Series): Zusammenfassung ──────────────────────────────────────────
 export default function StepSeriesSummary({ w }: { w: EventWizard }) {
-  const { seasonPrefill, variousGames, statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, dominionEnabled, dominionTriggerStats, dominionThreshold, dominionCoins, dominionSeriesPoints, tournamentTemplate, squads, category, eventType, spectatorMode, seriesName, fixedGame, fixedGenre, seriesDiscordId, seriesFormat, schedule, createFirstEvent, statRows, seriesHidden, seriesRegistrationLocked, seriesSquadId, eventStatFields, winnerStatField, participationCoins, participationRankPts, placements, spectatorCoins, spectatorRankPts, polls, isSeriesMode } = w;
+  const { seasonPrefill, variousGames, statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, dominionEnabled, dominionTriggerStats, dominionThreshold, dominionCoins, dominionSeriesPoints, tournamentTemplate, squads, category, eventType, spectatorMode, seriesName, fixedGame, fixedGenre, seriesDiscordId, seriesFormat, schedule, createFirstEvent, statRows, seriesHidden, seriesRegistrationLocked, seriesSquadId, eventStatFields, winnerStatField, participationCoins, placements, polls, isSeriesMode } = w;
   const catCfg   = CATEGORIES.find(c => c.value === category);
   const genreCfg = fixedGenre ? GENRES.find(g => g.value === fixedGenre) : null;
   const term = TERM_LABEL[schedule.mode];
@@ -69,14 +70,13 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
       </div>
       <div className="rounded-control p-4 border border-line bg-surface-2 text-sm space-y-1.5 text-muted">
         <p className="text-xs text-subtle font-semibold uppercase tracking-wider mb-2">Standard-Belohnungen</p>
-        <p>✅ Teilnahme: {participationCoins} Münzen{participationRankPts > 0 ? ` + ${participationRankPts} RP` : ""}</p>
-        {placements.map(p => (
-          <p key={p.place}>🏅 {p.place}. Platz: {p.coins} Münzen{p.rankPoints > 0 ? ` + ${p.rankPoints} RP` : ""}</p>
+        {describeEventRewards({ category: w.ruleCategoryValue, teamBound: w.teamBound, hasWinner: w.ruleEventType === "tournament", spectatorMode: w.ruleSpectatorMode, special: w.specialRewards }).map(line => (
+          <p key={line}>{line}</p>
         ))}
-        {spectatorMode && <p>👁️ Zuschauer: {spectatorCoins} Münzen{spectatorRankPts > 0 ? ` + ${spectatorRankPts} RP` : ""}</p>}
-        {polls.map((poll, i) => (
-          <p key={i}>📊 {poll.label || `Poll ${i + 1}`}: Abstimmung ({poll.winnerCoins > 0 ? `Sieger: ${poll.winnerCoins} Münzen` : ""})</p>
-        ))}
+        {w.ruleCategoryValue === "special" && w.seasonBonus.some(b => b.coins + b.rankPoints > 0) && (
+          <p>🏆 Saisonbonus: {w.seasonBonus.map(b => `Platz ${b.place}: ${b.coins} Münzen + ${b.rankPoints} RP`).join(" · ")}</p>
+        )}
+        {polls.length > 0 && <p>📊 {polls.map((poll, i) => poll.label || `Umfrage ${i + 1}`).join(", ")}</p>}
         {isSeriesMode && statRows.some(r => r.field.trim()) && (
           <p>📋 Statistiken: {statRows.filter(r => r.field.trim()).map(r =>
             typeof r.eventPointsPer === "number"

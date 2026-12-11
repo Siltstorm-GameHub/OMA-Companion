@@ -1,21 +1,20 @@
 "use client";
+import { ruleCategory } from "@/lib/event-rules-guard";
 import SeriesTabLegacy from "./SeriesTabLegacy";
-import { Coins, Vote, Flame, Trophy } from "@/components/icons";
+import { Vote, Flame, Trophy } from "@/components/icons";
 import { dominionTriggerOptions, DOMINION_SPECTATOR } from "@/lib/dominion-triggers";
-import RankPointsIcon from "@/components/RankPointsIcon";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
 import MatchParticipationField from "@/components/admin/MatchParticipationField";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, Section } from "./series-shared";
-import { LimitHint } from "../../neu/wizard/shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isModerator, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
   return (
     <>
           {lockedNotice}
@@ -55,7 +54,8 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
             </Section>
           )}
 
-          {/* Dominion Bonus */}
+          {/* Dominion Bonus — nur Turnier und Special, nur Eventpunkte (lib/event-rules-guard.ts) */}
+          {(ruleCat === "competitive" || ruleCat === "special" || dominionEnabled) && (
           <Section title="Dominion Bonus">
             <div className="space-y-3">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -92,28 +92,30 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-xs text-subtle mb-1 block">Streak-Schwelle</label>
-                      <NumberInput min={1} value={dominionThreshold}
-                        onChange={e => setDominionThreshold(Number(e.target.value))} className={inputCls} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><Coins className="w-3 h-3 text-amber-400" /> Münzen</label>
-                      <NumberInput min={0} value={dominionCoins}
-                        onChange={e => setDominionCoins(Number(e.target.value))} className={inputCls} />
-                      <LimitHint value={dominionCoins} max={rewardLimits?.dominionCoins} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={12} /> Tabellenpkt.</label>
-                      <NumberInput min={0} value={dominionSeriesPoints}
-                        onChange={e => setDominionSeriesPoints(Number(e.target.value))} className={inputCls} />
-                    </div>
+                  <div className="flex gap-2">
+                    {([3, 5] as const).map(n => {
+                      const on = dominionThreshold === n && dominionSeriesPoints === n;
+                      return (
+                        <button key={n} type="button" aria-pressed={on}
+                          onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); setDominionCoins(0); }}
+                          className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-warning/50 bg-amber-500/10 text-amber-300" : "border-line text-subtle hover:border-line-strong"}`}>
+                          <span className="block text-sm font-semibold">{n}er-Bonus</span>
+                          {n}× in Folge → {n} Eventpunkte
+                        </button>
+                      );
+                    })}
                   </div>
+                  {!((dominionThreshold === 3 || dominionThreshold === 5) && dominionSeriesPoints === dominionThreshold) && (
+                    <p className="text-xs text-amber-200/80">
+                      Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Eventpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
+                    </p>
+                  )}
+                  <p className="text-xs text-subtle">Nur Eventpunkte für die Reihentabelle — keine Münzen und keine Rang-Punkte.</p>
                 </div>
               )}
             </div>
           </Section>
+          )}
 
           </fieldset>
           {aliasSection}

@@ -4,6 +4,8 @@ import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import SeriesDetailClient from "./SeriesDetailClient";
+import RewardSystemBanner from "@/components/RewardSystemBanner";
+import { ledgerTotals } from "@/lib/reward-recalc";
 import type { SettingsTabKey } from "./series-shared";
 import ApprovalBanner from "../../ApprovalBanner";
 import { APPROVAL_PENDING, APPROVAL_REJECTED } from "@/lib/community-events";
@@ -29,7 +31,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
           orderBy: { startAt: "desc" },
           select: {
             id: true, title: true, startAt: true, endAt: true, status: true, maxPlayers: true, hidden: true, tournamentStatus: true, type: true, slotIndex: true, spectatorMode: true, spectatorRewardJson: true,
-            format: true, statConfigJson: true, goalStateJson: true,
+            format: true, statConfigJson: true, goalStateJson: true, completionData: true,
             _count: { select: { registrations: true } },
           },
         },
@@ -137,14 +139,26 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   const rewardLimits = withTeamLimits(allLimits ? seriesConfigLimits(allLimits) : null, teamBound);
   const goalLimits = memberLimits ? { coins: memberLimits.goalRewardCoins, seriesPoints: memberLimits.goalSeriesPoints } : null;
 
+  // Auszahlungsübersicht je abgeschlossenem Termin (aus dem Abschluss-Ledger, lib/reward-recalc.ts)
+  const payouts = series.events
+    .filter(e => e.completionData)
+    .map(e => {
+      let cd = {};
+      try { cd = JSON.parse(e.completionData as string); } catch { /* leer */ }
+      return { id: e.id, title: e.title, startAt: e.startAt.toISOString(), ...ledgerTotals(cd) };
+    });
+  // completionData nicht an den Client schicken (groß, nur für die Übersicht gebraucht)
+  const seriesForClient = { ...series, events: series.events.map(({ completionData: _cd, ...e }) => e) };
+
   return (
     <>
+      <RewardSystemBanner series />
       {(series.approvalStatus === APPROVAL_PENDING || series.approvalStatus === APPROVAL_REJECTED) && (
         <ApprovalBanner kind="series" id={series.id} canApprove={isModerator}
           rejectedNote={series.approvalStatus === APPROVAL_REJECTED ? series.approvalNote ?? "" : null} />
       )}
       <SeriesDetailClient
-        series={series} allUsers={allUsers} squads={squads} hasActiveSibling={hasActiveSibling} isModerator={isModerator}
+        series={seriesForClient} payouts={payouts} allUsers={allUsers} squads={squads} hasActiveSibling={hasActiveSibling} isModerator={isModerator}
         isAdmin={user.role === "admin"} canUndoCompletion={canUndoCompletion}
         seasonCount={groupSeasons.length} groupStatFields={groupStatFields}
         goalLimits={goalLimits} rewardLimits={rewardLimits} top3={top3}

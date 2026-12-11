@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { sendPushToAll } from "@/lib/push";
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   const {
     title, question, startDate, endDate,
     isActive = true, allowMultiple = false, allowFreeText = false, freeTextGameMode = false,
-    rewardCoins = 0, eventId = null, sendPush = false, options = [],
+    rewardCoins: _rewardCoins = 0, eventId = null, sendPush = false, options = [],
   } = body;
 
   if (!title?.trim() || !question?.trim() || !startDate || !endDate) {
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
       allowMultiple,
       allowFreeText,
       freeTextGameMode: allowFreeText && freeTextGameMode,
-      rewardCoins:   Math.max(0, Math.trunc(rewardCoins)),
+      rewardCoins:   VOTE_COINS, // fest, einmal pro Tag (lib/reward-rules.ts)
       eventId:       eventId || null,
       createdBy:     user.id,
       options: {

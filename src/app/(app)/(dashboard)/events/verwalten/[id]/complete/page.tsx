@@ -1,9 +1,8 @@
 import { requireEventManager, hasMinRole } from "@/lib/roles";
+import { NO_WINNER_PARTICIPATION_RANK_POINTS, PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, SPECTATOR_COINS, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
-import { getCommunityLimits } from "@/lib/community-event-limits";
-import { capParticipationCoins, capPlacements, capValue, withTeamLimits } from "@/lib/captain-reward-limits";
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
@@ -266,35 +265,20 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     } catch { return {}; }
   })();
 
-  // Rewards: event-level overrides series, series overrides defaults
-  const rewardsConfig = parseRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson);
-
-  // Mitglieder: Beträge so anzeigen, wie der Server sie auszahlt — auf die Obergrenzen gekürzt
-  // (gleiche Kappung wie /api/admin/events/[id]/complete)
-  const isMod = hasMinRole(currentUser.role, "moderator");
-  let rewardsCapped = false;
-  // Team-Events (auch von Mods): Team-Grenzen — keine Rang-Punkte, keine Siegerbelohnungen
+  // Feste Belohnungen (lib/reward-rules.ts) — genau die Werte, die /api/admin/events/[id]/complete auszahlt
   const isTeamEvent = !!(event.squadId ?? event.series?.squadId);
-  if (!isMod || isTeamEvent) {
-    const all = isMod ? null : await getCommunityLimits();
-    const L = withTeamLimits(all ? (event.seriesId ? all.seriesEvent : all.standalone) : null, isTeamEvent)!;
-    const capped = {
-      participationCoins: capParticipationCoins(rewardsConfig.participationCoins, L),
-      participationRankPts: capValue(rewardsConfig.participationRankPts ?? 0, L.participationRankPts),
-      placements: capPlacements(rewardsConfig.placements, L),
-    };
-    rewardsCapped = JSON.stringify(capped) !== JSON.stringify({
-      participationCoins: rewardsConfig.participationCoins,
-      participationRankPts: rewardsConfig.participationRankPts ?? 0,
-      placements: rewardsConfig.placements,
-    });
-    Object.assign(rewardsConfig, capped);
-  }
-
-  // Override participationCoins from legacy pointReward if no placementRewardsJson set
-  if (!event.placementRewardsJson && !event.series?.placementRewardsJson && event.pointReward) {
-    rewardsConfig.participationCoins = event.pointReward;
-  }
+  const rewardType = rewardEventTypeOf({ category: event.category, teamBound: isTeamEvent });
+  const special = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson) : undefined;
+  const winnerOn = hasWinnerFor(rewardType, eventHasPlacement(event));
+  const rewardsConfig: RewardsConfig = {
+    participationCoins: PARTICIPATION_COINS,
+    participationRankPts: !winnerOn || rewardType === "training" ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0,
+    placements: Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
+      .filter(p => p.coins > 0 || p.rankPoints > 0),
+  };
+  const rewardsCapped = false;
+  void parseRewards;
+  const isMod = hasMinRole(currentUser.role, "moderator");
 
   // Poll config: event-level overrides series (legacy)
   const pollConfig = parsePoll(event.pollConfigJson ?? event.series?.pollConfigJson);
@@ -311,8 +295,9 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
 
   // Spectator reward config
   const spectatorRewardJson: { coins: number; rankPoints: number } | null = (() => {
-    if (!event.spectatorRewardJson) return null;
-    try { return JSON.parse(event.spectatorRewardJson as string); } catch { return null; }
+    // Zuschauer gibt es nur bei Specials, immer 20 Münzen (lib/reward-rules.ts)
+    if (rewardType !== "special" || !event.spectatorMode) return null;
+    return { coins: SPECTATOR_COINS, rankPoints: 0 };
   })();
 
   // Completion data for re-edit

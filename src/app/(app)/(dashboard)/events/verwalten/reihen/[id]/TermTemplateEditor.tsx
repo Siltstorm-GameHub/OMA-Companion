@@ -1,6 +1,8 @@
 "use client";
+import { ruleCategory } from "@/lib/event-rules-guard";
+import { SPECTATOR_COINS } from "@/lib/reward-rules";
 import TournamentTemplateEditor from "@/components/TournamentTemplateEditor";
-import { Section, inputCls, numCls } from "./series-shared";
+import { Section, inputCls } from "./series-shared";
 import TeamModeFields from "@/components/teams/TeamModeFields";
 import type { SeriesDetail } from "./useSeriesDetail";
 
@@ -12,7 +14,7 @@ import type { SeriesDetail } from "./useSeriesDetail";
  */
 export default function TermTemplateEditor({ ctx, termLabel }: { ctx: SeriesDetail; termLabel: string }) {
   const {
-    termTemplate: tpl, setTermTemplate: setTpl, applyTermTemplate, setApplyTermTemplate, rewardLimits,
+    termTemplate: tpl, setTermTemplate: setTpl, applyTermTemplate, setApplyTermTemplate,
     isTournamentSeries, fixedFormat, tournamentTemplate, setTournamentTemplate, eventStatFields, isArchived, setActiveSettingsTab,
     series,
   } = ctx;
@@ -45,23 +47,13 @@ export default function TermTemplateEditor({ ctx, termLabel }: { ctx: SeriesDeta
               className={`${inputCls} mt-1`} />
           </label>
         )}
-        <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">
-          <input type="checkbox" checked={tpl.spectatorMode} className="rounded mt-0.5"
-            onChange={e => setTpl(t => ({ ...t, spectatorMode: e.target.checked }))} />
-          <span>Zuschauer können sich anmelden</span>
-        </label>
-        {tpl.spectatorMode && (
-          <div className="flex flex-wrap items-end gap-3 pl-6">
-            <label className="text-xs text-subtle">Münzen je Zuschauer
-              <input type="number" min={0} value={tpl.spectatorReward.coins} className={`${numCls} mt-1 block`}
-                onChange={e => setTpl(t => ({ ...t, spectatorReward: { ...t.spectatorReward, coins: Math.max(0, Math.floor(Number(e.target.value) || 0)) } }))} />
-            </label>
-            <label className="text-xs text-subtle">Rang-Punkte
-              <input type="number" min={0} value={tpl.spectatorReward.rankPoints} className={`${numCls} mt-1 block`}
-                onChange={e => setTpl(t => ({ ...t, spectatorReward: { ...t.spectatorReward, rankPoints: Math.max(0, Math.floor(Number(e.target.value) || 0)) } }))} />
-            </label>
-            {rewardLimits && <p className="text-xs text-subtle w-full">Höchstens {rewardLimits.spectatorCoins} Münzen und {rewardLimits.spectatorRankPoints} Rang-Punkte.</p>}
-          </div>
+        {/* Zuschauer nur bei Specials, immer 20 Münzen (lib/reward-rules.ts) */}
+        {ruleCategory(ctx.category, !!ctx.squadId) === "special" && (
+          <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">
+            <input type="checkbox" checked={tpl.spectatorMode} className="rounded mt-0.5"
+              onChange={e => setTpl(t => ({ ...t, spectatorMode: e.target.checked }))} />
+            <span>Zuschauer können sich anmelden <span className="block text-xs text-subtle">Zuschauer bekommen fest {SPECTATOR_COINS} Münzen.</span></span>
+          </label>
         )}
         <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">
           <input type="checkbox" checked={applyTermTemplate} className="rounded mt-0.5" onChange={e => setApplyTermTemplate(e.target.checked)} />

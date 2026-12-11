@@ -18,7 +18,7 @@ describe("Spielwahl: Einstellungen", () => {
     assert.equal(c.opensDaysBefore, 30);
     assert.equal(c.closesHoursBefore, 1);
     assert.equal(c.candidateCount, 2);
-    assert.equal(c.voteCoins, 0);
+    assert.equal(c.voteCoins, 10); // fest (lib/reward-rules.ts)
     assert.equal(c.excludeLastN, 3);
     assert.equal(sanitizeGameVoteConfig({ enabled: "yes" }).enabled, false);
   });

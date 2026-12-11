@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { requireEventManager } from "@/lib/roles";
-import { checkInState } from "@/lib/checkin";
+import { hasMinRole, requireEventManager } from "@/lib/roles";
+import { checkInState, manualCheckInAllowed } from "@/lib/checkin";
 import { syncReadyStatus } from "@/lib/event-comments";
 import { getStudioUser } from "@/lib/studio/auth";
 
@@ -10,9 +10,10 @@ async function loadEvent(eventId: string) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     // checkInMinutes (DB) wird nicht mehr ausgewertet — das Fenster ist fest (lib/checkin.ts)
-    select: { checkInEnabled: true, startAt: true, _count: { select: { matches: true } } },
+    select: { checkInEnabled: true, startAt: true, series: { select: { scheduleMode: true } }, _count: { select: { matches: true } } },
   });
-  return event ? { ...event, drawn: event._count.matches > 0 } : null;
+  // Challenge-Reihen (asynchrone Runden mit Screenshot-Nachweis) haben keinen Check-in
+  return event ? { ...event, checkInEnabled: event.checkInEnabled && event.series?.scheduleMode !== "runden", drawn: event._count.matches > 0 } : null;
 }
 
 /**
@@ -58,13 +59,26 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   return selfCheckIn(req, id, false);
 }
 
-/** Admin/Captain: Spieler manuell ein- oder auschecken (jederzeit). Body: { userId, checkedIn } */
+/** Verwalter: Spieler manuell ein- oder auschecken. Body: { userId, checkedIn }
+ *  Einchecken: Ersteller nur im Zeitfenster um den Start (lib/checkin.ts), Mods/Admins jederzeit. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: eventId } = await params;
-  await requireEventManager(eventId);
+  const manager = await requireEventManager(eventId);
   const { userId, checkedIn } = await req.json().catch(() => ({}));
   if (typeof userId !== "string" || typeof checkedIn !== "boolean") {
     return NextResponse.json({ error: "Ungültige Eingabe" }, { status: 400 });
+  }
+  if (checkedIn) {
+    const event = await loadEvent(eventId);
+    if (!event) return NextResponse.json({ error: "Event nicht gefunden" }, { status: 404 });
+    if (event.series?.scheduleMode === "runden") {
+      return NextResponse.json({ error: "Challenge-Reihen haben keinen Check-in" }, { status: 400 });
+    }
+    if (!hasMinRole(manager.role, "moderator") && !manualCheckInAllowed(event, event.drawn)) {
+      return NextResponse.json({ error: event.drawn
+        ? "Das Turnier ist bereits ausgelost — einchecken kann jetzt nur noch ein Mod"
+        : "Einchecken geht erst ab 30 Minuten vor dem Start" }, { status: 400 });
+    }
   }
   const registration = await prisma.eventRegistration.findUnique({
     where: { userId_eventId: { userId, eventId } },

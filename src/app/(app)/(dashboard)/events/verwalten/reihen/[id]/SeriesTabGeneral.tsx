@@ -1,4 +1,5 @@
 "use client";
+import { ruleCategory } from "@/lib/event-rules-guard";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import { Hash } from "@/components/icons";
@@ -71,15 +72,20 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
           </Section>
 
           {/* Kategorie */}
-          <Section title="Kategorie">
-            <Field label="Kategorie">
-              <select value={category} onChange={e => setCategory(e.target.value)} className={inputCls}>
-                <option value="">– Keine Kategorie –</option>
-                <option value="competitive">🏆 Kompetitiv</option>
+          <Section title="Eventtyp">
+            <Field label="Eventtyp">
+              {/* Der Typ legt Kategorie und feste Belohnungen fest (lib/reward-rules.ts). Team-Reihen sind immer
+                  Training, Special nur für Mods/Admins (lib/event-rules-guard.ts) */}
+              {ctx.squadId ? (
+                <p className="py-1.5 text-sm text-fg">🎓 Training <span className="text-xs text-subtle">— Team-Reihen sind immer Training</span></p>
+              ) : (
+              <select value={ruleCategory(category, false)} onChange={e => setCategory(e.target.value)} className={inputCls}>
+                <option value="competitive">🏆 Turnier</option>
+                <option value="fun">🎮 Spieleabend</option>
                 <option value="training">🎓 Training</option>
-                <option value="special">⭐ Special</option>
-                <option value="fun">🎉 Fun</option>
+                {(isModerator || category === "special") && <option value="special" disabled={!isModerator}>⭐ Special</option>}
               </select>
+              )}
             </Field>
             <Field label="Icon">
               <IconPicker value={icon} onChange={setIcon} />

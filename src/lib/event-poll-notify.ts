@@ -7,6 +7,8 @@ import { dispatchNotification } from "@/lib/notify-dispatch";
 type PollReward = {
   pollId: string; label: string; winnerIds: string[]; voterIds: string[];
   winnerCoins: number; winnerRankPoints: number;
+  /** Ausgezahlte Rang-Punkte je Sieger (feste Regeln, seit 2026-12) */
+  paidWinnerRankPoints?: number;
 };
 
 export async function notifyPollResults(eventId: string, eventTitle: string, polls: PollReward[], excluded: Set<string>) {
@@ -29,7 +31,7 @@ export async function notifyPollResults(eventId: string, eventTitle: string, pol
     // Sieger (nur bei Personen-Umfragen)
     if (!custom) {
       const winners = p.winnerIds.filter(id => !excluded.has(id));
-      const reward = [p.winnerCoins > 0 ? `+${p.winnerCoins} Münzen` : null, p.winnerRankPoints > 0 ? `+${p.winnerRankPoints} Tabellenpunkte` : null]
+      const reward = [p.winnerCoins > 0 ? `+${p.winnerCoins} Münzen` : null, (p.paidWinnerRankPoints ?? 0) > 0 ? `+${p.paidWinnerRankPoints} Rang-Punkte` : null, p.winnerRankPoints > 0 ? `+${p.winnerRankPoints} Tabellenpunkte` : null]
         .filter(Boolean).join(" · ");
       if (winners.length) {
         await dispatchNotification("poll_winner", {

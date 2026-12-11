@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, EyeOff, Plus, Settings, UserPlus } from "@/components/icons";
+import { CalendarDays, ChevronLeft, EyeOff, Plus, Settings, UserPlus, Users } from "@/components/icons";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { getGameListInfo } from "@/lib/games/service";
@@ -76,43 +76,54 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const history = insider ? allHistory : allHistory.filter(h => !h.internal);
   const results = history.filter(h => h.status === "finished").length;
 
+  // Dashboard: Übersicht, Team-Events und Ergebnisse links, Beschreibung und Roster rechts.
+  // Zweiter Reiter nur für Captain, Co-Captain und Mods: Verwaltung.
   const tabs: TeamTab[] = [
     {
       key: "uebersicht", label: "Übersicht",
       panel: (
-        <>
-          <TeamOverview history={history} nextTraining={nextTraining} canRsvp={isMember} todos={todos} />
-          {team.description && <p className="text-base text-muted leading-relaxed max-w-3xl whitespace-pre-line">{team.description}</p>}
-          {gameInfo && <GameListInfo info={gameInfo} />}
-        </>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
+            <TeamOverview history={history} nextTraining={nextTraining} canRsvp={isMember} todos={todos} />
+            {insider && (teamEvents.length > 0 || teamSeries.length > 0 || isLead) && (
+              <section aria-labelledby="team-events" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="team-events" className="text-base font-extrabold text-fg flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4 text-primary-fg" /> Team-Events
+                  </h2>
+                  {isLead && (
+                    <Link href={`/events/verwalten/neu?squadId=${team.id}`}
+                      className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary-fg hover:text-fg transition-colors">
+                      <Plus className="w-4 h-4" /> Neues Team-Event
+                    </Link>
+                  )}
+                </div>
+                {isLead && (
+                  <p className="text-xs text-subtle">Nur Mitglieder können sich als Spieler anmelden. Team-Events vergeben keine Rang-Punkte und keine Siegerbelohnungen, höchstens 10 Münzen fürs Mitmachen.</p>
+                )}
+                <TeamEventList events={teamEvents} series={teamSeries} meId={me?.id ?? null} isModerator={isModerator} />
+              </section>
+            )}
+            {results > 0 && <TeamHistory items={history} showStats={false} showUpcoming={false} />}
+            {gameInfo && <GameListInfo info={gameInfo} />}
+          </div>
+          <aside className="min-w-0 space-y-6">
+            {team.description && (
+              <section aria-label="Über das Team" className="rounded-card border border-line bg-surface p-4">
+                <p className="text-sm text-muted leading-relaxed whitespace-pre-line">{team.description}</p>
+              </section>
+            )}
+            <section aria-labelledby="roster" className="space-y-3">
+              <h2 id="roster" className="text-base font-extrabold text-fg flex items-center gap-2">
+                <Users className="w-4 h-4 text-primary-fg" /> Roster <span className="text-sm font-semibold text-subtle">{team.memberships.length}</span>
+              </h2>
+              <TeamRoster teamId={team.id} members={members} meId={me?.id ?? null} canEditRoles={isCaptain} canRemove={isLead}
+                stats={stats} showTrainings={insider} compact />
+            </section>
+          </aside>
+        </div>
       ),
     },
-    {
-      key: "roster", label: "Roster", count: team.memberships.length,
-      panel: <TeamRoster teamId={team.id} members={members} meId={me?.id ?? null} canEditRoles={isCaptain} canRemove={isLead}
-        stats={stats} showTrainings={insider} />,
-    },
-    ...(history.length > 0 ? [{
-      key: "turniere", label: "Turniere", count: results,
-      panel: <TeamHistory items={history} />,
-    }] : []),
-    ...(insider ? [{
-      key: "events", label: "Events",
-      panel: (
-        <section aria-label="Team-Events" className="space-y-3">
-          {isLead && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-subtle max-w-xl">Nur Mitglieder können sich als Spieler anmelden. Team-Events vergeben keine Rang-Punkte und keine Siegerbelohnungen, höchstens 10 Münzen fürs Mitmachen.</p>
-              <Link href={`/events/verwalten/neu?squadId=${team.id}`}
-                className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary-fg hover:text-fg transition-colors">
-                <Plus className="w-4 h-4" /> Neues Team-Event
-              </Link>
-            </div>
-          )}
-          <TeamEventList events={teamEvents} series={teamSeries} meId={me?.id ?? null} isModerator={isModerator} />
-        </section>
-      ),
-    }] : []),
     ...(isLead ? [{
       key: "verwaltung", label: "Verwaltung", count: openRequests.length,
       panel: (
@@ -169,7 +180,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
 
       {!isMember && isModerator && (
         <p className="flex items-center gap-2 text-xs text-subtle">
-          <EyeOff className="size-3.5" /> Du siehst als Mod auch Trainings und Team-Events. Nicht-Mitglieder sehen nur Übersicht, Roster und Turniere.
+          <EyeOff className="size-3.5" /> Du siehst als Mod auch Trainings und Team-Events. Nicht-Mitglieder sehen nur Bilanz, Roster und Turnierergebnisse.
         </p>
       )}
 

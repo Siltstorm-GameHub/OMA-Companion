@@ -35,7 +35,7 @@ export default function CheckInPanel({ ctx, drawn }: { ctx: EventEdit; drawn: bo
       <p className="text-xs text-subtle">
         Spieler melden sich selbst auf der Eventseite („Bin bereit“). Das geht ab {CHECK_IN_MINUTES} Minuten vor dem
         Start bis zur Auslosung; die Spieler bekommen dazu eine Meldung. Ist der Check-in an, werden nur bereite Spieler
-        ausgelost. Wer nicht bereit war, gilt beim Abschluss als nicht da. Gespeichert wird der Schalter über die Leiste unten.
+        ausgelost. Wer nicht bereit war, gilt beim Abschluss als nicht da. Von Hand einchecken kannst du Spieler im selben Zeitfenster; Mods jederzeit. Gespeichert wird der Schalter über die Leiste unten.
       </p>
       {checkInEnabled !== savedOn && (
         <p className="text-xs text-amber-300">Noch nicht gespeichert, bis dahin gilt der alte Stand.</p>

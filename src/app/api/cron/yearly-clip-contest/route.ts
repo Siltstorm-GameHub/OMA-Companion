@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { collectYearlyNominations, finalizeYearlyContest, notifyYearlyContestStarted } from "@/lib/clip-of-year";
 
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
       year,
       votingEndsAt,
       rewardCoins: lastContest?.rewardCoins ?? 1000,
-      participationCoins: lastContest?.participationCoins ?? 10,
+      participationCoins: VOTE_COINS,
       nominationIds,
     },
   });

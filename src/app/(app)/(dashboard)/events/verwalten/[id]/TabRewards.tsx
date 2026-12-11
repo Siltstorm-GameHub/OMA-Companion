@@ -1,110 +1,32 @@
 "use client";
-import PlaceMedal from "@/components/PlaceMedal";
 import { Trash2, Plus } from "@/components/icons";
-import CoinIcon from "@/components/CoinIcon";
-import RankPointsIcon from "@/components/RankPointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
-import { PollConfig, inputCls, numCls, labelCls } from "./edit-shared";
-import { LimitHint } from "../neu/wizard/shared";
+import { PollConfig, inputCls, labelCls } from "./edit-shared";
+import RewardRulesPanel from "@/components/RewardRulesPanel";
+import { MAX_POLLS_PER_EVENT } from "@/lib/reward-rules";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import type { EventEdit } from "./useEventEdit";
 
-/** Reiter "Belohnungen": Teilnahme, Platzierungen, Zuschauer, Umfragen. */
+/** Reiter "Belohnungen": feste Belohnungen (lib/reward-rules.ts) als Vorschau, Special-Werte nach Rolle, Umfragen. */
 export default function TabRewards({ ctx }: { ctx: EventEdit }) {
-  const { event, participationCoins, setParticipationCoins, placements, participationRankPts, setParticipationRankPts, hasPlacement, polls, spectatorCoins, setSpectatorCoins, spectatorRankPts, setSpectatorRankPts, updatePlacement, addPoll, updatePoll, removePoll, rewardLimits: lim } = ctx;
-  // Mitglieder: Obergrenze je Platz (Platz 1–3 eigene Werte, danach placementCoinsOther / 0 RP)
-  const placeLimit = (place: number) => lim ? { coins: lim.placementCoins[place - 1] ?? lim.placementCoinsOther, rankPoints: lim.placementRankPoints[place - 1] ?? 0 } : null;
-  const placementsOver = lim ? placements.some(p => { const l = placeLimit(p.place)!; return p.coins > l.coins || p.rankPoints > l.rankPoints; }) : false;
+  const { event, hasPlacement, polls, addPoll, updatePoll, removePoll } = ctx;
   return (
     <div className="space-y-4">
+          <RewardRulesPanel
+            category={ctx.category} teamBound={!!(ctx.squadId || event.series?.squadId)} hasWinner={hasPlacement}
+            spectatorMode={ctx.spectatorMode} canEditPolls={ctx.isModerator} canEditPodium={ctx.isAdmin}
+            special={ctx.specialRewards} onSpecialChange={ctx.setSpecialRewards} />
           {event.series && (
             <p className="text-xs text-subtle">
-              Teilnahme- und Platzierungsbelohnungen legt die Eventreihe „{event.series.name}“ fest. Hier stellst du nur die Umfragen dieses Termins ein.
+              Termin der Eventreihe „{event.series.name}“: Jeder Termin zählt wie ein eigenes Event.
             </p>
-          )}
-          {!event.series && (
-            <>
-              {/* Teilnahme */}
-              <div className="rounded-control border border-line bg-surface-2/50 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <CoinIcon size={16} />
-                  <h3 className="text-sm font-semibold text-fg/90">Teilnahme-Belohnung</h3>
-                </div>
-                <p className="text-xs text-subtle">Wird erst nach Event-Abschluss vergeben</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelCls}>Münzen</label>
-                    <NumberInput min={0} value={participationCoins} onChange={e => setParticipationCoins(Number(e.target.value))} className={inputCls} />
-                    <LimitHint value={participationCoins} max={lim?.participationCoins} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Rang-Punkte</label>
-                    <NumberInput min={0} value={participationRankPts} onChange={e => setParticipationRankPts(Number(e.target.value))} className={inputCls} />
-                    <LimitHint value={participationRankPts} max={lim?.participationRankPts} />
-                  </div>
-                </div>
-                {!hasPlacement && (
-                  <p className="text-xs text-subtle">Freies Spiel: kein Sieger, alle Teilnehmer bekommen nur diese Teilnahme-Belohnung.</p>
-                )}
-              </div>
-
-              {/* Platzierungen (nur Turniere) */}
-              {hasPlacement && (
-              <div className="rounded-control border border-line bg-surface-2/50 p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-fg/90">Platzierungs-Belohnungen</h3>
-                <div className="grid grid-cols-[auto_1fr_auto_auto] gap-2 items-center text-xs text-subtle px-1">
-                  <span />
-                  <span>Platz</span>
-                  <span className="flex items-center gap-1 justify-center"><RankPointsIcon size={12} /> RP</span>
-                  <span className="flex items-center gap-1 justify-center"><CoinIcon size={12} /> Münzen</span>
-                </div>
-                {placements.map((p, i) => (
-                  <div key={p.place} className="grid grid-cols-[auto_1fr_auto_auto] gap-2 items-center">
-                    <span className="text-base"><PlaceMedal place={p.place} /></span>
-                    <span className="text-sm text-fg/90">{p.place}. Platz</span>
-                    <NumberInput min={0} value={p.rankPoints}
-                      onChange={e => updatePlacement(p.place, "rankPoints", Number(e.target.value))}
-                      className={numCls} />
-                    <NumberInput min={0} value={p.coins}
-                      onChange={e => updatePlacement(p.place, "coins", Number(e.target.value))}
-                      className={numCls} />
-                  </div>
-                ))}
-                {lim && (
-                  <p className={`text-xs ${placementsOver ? "text-amber-300" : "text-subtle"}`}>
-                    Höchstens: {placements.map(p => { const l = placeLimit(p.place)!; return `${p.place}. ${l.coins} Münzen${l.rankPoints ? `, ${l.rankPoints} RP` : ""}`; }).join(" · ")}
-                    {placementsOver && ". Zu hohe Werte werden beim Speichern gekürzt."}
-                  </p>
-                )}
-              </div>
-              )}
-
-              {/* Zuschauer-Belohnung */}
-              {ctx.spectatorMode && (
-                <div className="rounded-control border border-primary/20 bg-primary/5 p-4 space-y-3">
-                  <h3 className="text-sm font-semibold text-primary-fg">👁️ Zuschauer-Basis-Belohnung</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>Münzen</label>
-                      <NumberInput min={0} value={spectatorCoins} onChange={e => setSpectatorCoins(Number(e.target.value))} className={inputCls} />
-                    <LimitHint value={spectatorCoins} max={lim?.spectatorCoins} />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Rang-Punkte</label>
-                      <NumberInput min={0} value={spectatorRankPts} onChange={e => setSpectatorRankPts(Number(e.target.value))} className={inputCls} />
-                    <LimitHint value={spectatorRankPts} max={lim?.spectatorRankPoints} />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
           )}
 
           {/* Polls */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-fg/90">Umfragen</h3>
-              {polls.length < 3 && (
+              {polls.length < MAX_POLLS_PER_EVENT && (
                 <button type="button" onClick={addPoll}
                   className="flex items-center gap-1 text-xs text-primary hover:text-primary-fg transition-colors">
                   <Plus className="w-3.5 h-3.5" /> Hinzufügen
@@ -112,10 +34,9 @@ export default function TabRewards({ ctx }: { ctx: EventEdit }) {
               )}
             </div>
             {polls.length === 0 && <p className="text-xs text-subtle">Keine Umfragen konfiguriert.</p>}
-            <PollVoteRewardFields polls={polls} inputCls={inputCls} coinLimit={lim?.pollParticipationCoins}
+            <PollVoteRewardFields polls={polls} inputCls={inputCls}
               showSeriesPoints={!!event.series}
-              onChange={patch => polls.forEach((_, i) => updatePoll(i, patch))}
-              limitHint={(value, max) => <LimitHint value={value} max={max} />} />
+              onChange={patch => polls.forEach((_, i) => updatePoll(i, patch))} />
             {polls.map((poll, i) => (
               <div key={i} className="rounded-control border border-violet-500/20 bg-violet-500/5 p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -187,23 +108,16 @@ export default function TabRewards({ ctx }: { ctx: EventEdit }) {
                   <NumberInput min={1} value={Math.max(1, poll.endOffsetHours - poll.startOffsetHours)}
                     onChange={e => updatePoll(i, { startOffsetHours: 0, endOffsetHours: Math.max(1, Number(e.target.value)) })} className={inputCls} />
                   <p className="text-xs text-subtle mt-1">
-                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Bei Gleichstand bekommen alle
-                  Gleichplatzierten die volle Sieger-Belohnung.
+                  Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Die Sieger-Belohnung ist fest (siehe oben).
                 </p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                {event.series && (
                   <div>
-                    <label className={labelCls}>Sieger-Belohnung — Münzen</label>
-                    <NumberInput min={0} value={poll.winnerCoins}
-                      onChange={e => updatePoll(i, { winnerCoins: Number(e.target.value) })} className={inputCls} />
-                    <LimitHint value={poll.winnerCoins} max={lim?.pollWinnerCoins} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Sieger-Belohnung — Tabellenpunkte</label>
+                    <label className={labelCls}>Sieger — Tabellenpunkte <span className="text-subtle font-normal">(Reihentabelle)</span></label>
                     <NumberInput min={0} value={poll.winnerRankPoints}
                       onChange={e => updatePoll(i, { winnerRankPoints: Number(e.target.value) })} className={inputCls} />
                   </div>
-                </div>
+                )}
               </div>
             ))}
           </div>

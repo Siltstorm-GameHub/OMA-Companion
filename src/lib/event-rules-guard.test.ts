@@ -1,0 +1,87 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyGoalAllowance, buildPlacementRewardsJson, eventTypeFor, goalAllowance, mayUseCategory, ruleCategory,
+  sanitizePollsForRules, sanitizeStatConfigForRules, spectatorModeFor,
+} from "./event-rules-guard";
+
+describe("Eventtyp und Kategorie", () => {
+  test("Kategorie aus der Eingabe, Team-Events immer Training", () => {
+    assert.equal(ruleCategory("competitive", false), "competitive");
+    assert.equal(ruleCategory("casual", false), "fun");
+    assert.equal(ruleCategory(undefined, false), "fun");
+    assert.equal(ruleCategory("special", true), "training");
+  });
+  test("Special nur für Mods und Admins", () => {
+    assert.equal(mayUseCategory("special", "user"), false);
+    assert.equal(mayUseCategory("special", "moderator"), true);
+    assert.equal(mayUseCategory("competitive", "user"), true);
+  });
+  test("Turnier immer mit Sieger, Zuschauer nur bei Special", () => {
+    assert.equal(eventTypeFor("competitive", "community"), "tournament");
+    assert.equal(eventTypeFor("fun", "tournament"), "tournament");
+    assert.equal(eventTypeFor("training", undefined), "community");
+    assert.equal(spectatorModeFor("competitive", true), false);
+    assert.equal(spectatorModeFor("special", true), true);
+  });
+});
+
+describe("Umfragen", () => {
+  test("höchstens 3, Münzbeträge auf 0, Tabellenpunkte bleiben, Eingabeform bleibt", () => {
+    const polls = [1, 2, 3, 4].map(i => ({ label: `U${i}`, participationCoins: 99, winnerCoins: 99, winnerRankPoints: 9, participationSeriesPoints: 2 }));
+    const out = sanitizePollsForRules(polls) as Record<string, unknown>[];
+    assert.equal(out.length, 3);
+    assert.deepEqual(out[0], { label: "U1", participationCoins: 0, winnerCoins: 0, winnerRankPoints: 9, participationSeriesPoints: 2 });
+    assert.equal(typeof sanitizePollsForRules(JSON.stringify(polls)), "string");
+  });
+});
+
+describe("Special-Werte", () => {
+  test("Mods: nur Umfrage-Belohnungen; Admins: auch Podium-Münzen und Saisonbonus", () => {
+    const input = { podiumCoins: [500, 0, 0], polls: { enabled: true, winnerCoins: 80, winnerRankPoints: 4, voteRankPoints: 1 }, seasonBonus: [{ coins: 100, rankPoints: 5 }] };
+    const mod = JSON.parse(buildPlacementRewardsJson({ category: "special", role: "moderator", input, currentJson: null, isSeries: true })!);
+    assert.deepEqual(mod.special.podiumCoins, [150, 100, 50]);
+    assert.equal(mod.special.polls.winnerCoins, 80);
+    assert.equal(mod.seasonBonus[0].coins, 0);
+    const admin = JSON.parse(buildPlacementRewardsJson({ category: "special", role: "admin", input, currentJson: null, isSeries: true })!);
+    assert.deepEqual(admin.special.podiumCoins, [500, 0, 0]);
+    assert.deepEqual(admin.seasonBonus[0], { place: 1, coins: 100, rankPoints: 5 });
+  });
+  test("Nicht-Specials speichern keine Belohnungswerte", () => {
+    assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "admin", input: { podiumCoins: [1, 1, 1] }, currentJson: null, isSeries: false }), null);
+  });
+});
+
+describe("Reihentabelle", () => {
+  test("Münzen und Übertragung entfallen, Dominion als 3er/5er-Bonus", () => {
+    const out = sanitizeStatConfigForRules({
+      participationCoins: 20, eventPlacementCoins: [{ place: 1, coins: 5 }], transferToGlobalRanking: true,
+      dominionBonus: { enabled: true, threshold: 4, coins: 50, seriesPoints: 10, triggerStats: ["Sieg"] },
+    }, "competitive") as Record<string, unknown>;
+    assert.equal(out.participationCoins, undefined);
+    assert.equal(out.eventPlacementCoins, undefined);
+    assert.equal(out.transferToGlobalRanking, false);
+    assert.deepEqual(out.dominionBonus, { enabled: true, threshold: 3, coins: 0, seriesPoints: 3, triggerStats: ["Sieg"] });
+  });
+  test("laufende Reihe behält ihre Schwelle, solange sie nicht geändert wird", () => {
+    const current = JSON.stringify({ dominionBonus: { enabled: true, threshold: 4, seriesPoints: 10 } });
+    const out = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 4, coins: 50, seriesPoints: 10 } }, "special", current) as Record<string, unknown>;
+    assert.deepEqual(out.dominionBonus, { enabled: true, threshold: 4, coins: 0, seriesPoints: 10 });
+  });
+  test("Dominion nur bei Turnier und Special", () => {
+    const out = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 5 } }, "fun") as { dominionBonus: { enabled: boolean } };
+    assert.equal(out.dominionBonus.enabled, false);
+  });
+});
+
+describe("Community-Ziele", () => {
+  test("nur Mods; bei Training auch Captains, aber ohne Münzen", () => {
+    assert.equal(goalAllowance({ role: "user", category: "competitive", isTeamCaptain: true }), "none");
+    assert.equal(goalAllowance({ role: "user", category: "training", isTeamCaptain: true }), "no_coins");
+    assert.equal(goalAllowance({ role: "moderator", category: "training", isTeamCaptain: false }), "no_coins");
+    assert.equal(goalAllowance({ role: "moderator", category: "competitive", isTeamCaptain: false }), "free");
+    const goal = { title: "x", rewardCoins: 30, streakBonus: { length: 3, coins: 50 } };
+    assert.deepEqual(applyGoalAllowance(goal, "no_coins"), { title: "x", rewardCoins: 0, streakBonus: { length: 3, coins: 0 } });
+    assert.equal(applyGoalAllowance(goal, "none"), null);
+  });
+});

@@ -7,7 +7,13 @@ import type { TeamHistoryItem } from "@/lib/team-entries";
  * Teamseite: Turniere, bei denen das Team mit Lineup gemeldet ist (Team-Modus, lib/team-entries.ts).
  * Oben die Bilanz über alle Ergebnisse, darunter kommende Termine und Ergebnisse.
  */
-export default function TeamHistory({ items }: { items: TeamHistoryItem[] }) {
+export default function TeamHistory({ items, showStats = true, showUpcoming = true }: {
+  items: TeamHistoryItem[];
+  /** Bilanz-Kacheln (im Dashboard steht die Bilanz schon oben) */
+  showStats?: boolean;
+  /** Gemeldete Turniere (im Dashboard schon als „Nächstes Turnier“) */
+  showUpcoming?: boolean;
+}) {
   const upcoming = items.filter(i => i.status !== "finished").sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const results = items.filter(i => i.status === "finished");
   const wins = results.reduce((n, i) => n + i.wins, 0);
@@ -33,7 +39,7 @@ export default function TeamHistory({ items }: { items: TeamHistoryItem[] }) {
         <Swords className="w-4 h-4 text-primary-fg" /> Turniere als Team
       </h2>
 
-      {results.length > 0 && (
+      {showStats && results.length > 0 && (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {stats.map(s => (
             <div key={s.label} className="rounded-card border border-line bg-surface px-3 py-2.5">
@@ -44,7 +50,7 @@ export default function TeamHistory({ items }: { items: TeamHistoryItem[] }) {
         </dl>
       )}
 
-      {upcoming.length > 0 && (
+      {showUpcoming && upcoming.length > 0 && (
         <div className="space-y-1.5">
           <h3 className="text-xs font-semibold uppercase tracking-widest text-subtle">Gemeldet</h3>
           <ul className="rounded-card border border-line bg-surface divide-y divide-line overflow-hidden">

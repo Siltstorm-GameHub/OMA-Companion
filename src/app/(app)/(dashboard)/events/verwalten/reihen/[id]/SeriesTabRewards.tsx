@@ -1,66 +1,52 @@
 "use client";
 import PlaceMedal from "@/components/PlaceMedal";
-import { BarChart2, Coins } from "@/components/icons";
-import RankPointsIcon from "@/components/RankPointsIcon";
+import { BarChart2 } from "@/components/icons";
+import RewardRulesPanel from "@/components/RewardRulesPanel";
 import RecalculateSeriesButton from "./RecalculateSeriesButton";
 import { NumberInput } from "@/components/ui/NumberInput";
-import { inputCls, numCls, Section, Field, Checkbox } from "./series-shared";
-import { LimitHint } from "../../neu/wizard/shared";
+import { inputCls, numCls, Section, Field } from "./series-shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 
-/** Reiter "Belohnungen": Endwertung, Teilnahme, Platzierungs-Bonus je Event. */
+/** Reiter "Belohnungen": feste Belohnungen (lib/reward-rules.ts), Special-Werte nach Rolle, Tabellenpunkte. */
 export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
-  const { rewardLimits, series, isArchived, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, statParticipationCoins, setStatParticipationCoins, statSpectatorCoins, setStatSpectatorCoins, statTransferToGlobal, setStatTransferToGlobal, eventPlacementCoins, eventPlacementPoints, placementRewards, updatePlacementReward, updateEventPlacementCoins, updateEventPlacementPoints, lockedNotice } = ctx;
+  const { series, isArchived, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, eventPlacementCoins, eventPlacementPoints, updateEventPlacementPoints, lockedNotice } = ctx;
   return (
     <>
           {lockedNotice}
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
-          {/* Belohnungen */}
-          <Section title="Belohnungen (Endplatzierung der Eventreihe)">
-            <div className="space-y-3">
-              <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-center text-xs text-subtle px-1">
-                <span>Platzierung</span><span className="text-center">Punkte</span><span className="text-center">Münzen</span>
-              </div>
-              {placementRewards.map(r => (
-                <div key={r.place} className="grid grid-cols-[1fr_auto_auto] gap-2 items-center">
-                  <span className="text-sm text-fg/90 flex items-center gap-1.5">
-                    <PlaceMedal place={r.place} /> {r.place}. Platz
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <RankPointsIcon size={12} />
-                    <NumberInput min={0} value={r.rankPoints}
-                      onChange={e => updatePlacementReward(r.place, "rankPoints", Number(e.target.value))}
-                      className={numCls} />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Coins className="w-3 h-3 text-amber-400 shrink-0" />
-                    <NumberInput min={0} value={r.coins}
-                      onChange={e => updatePlacementReward(r.place, "coins", Number(e.target.value))}
-                      className={numCls} />
-                  </div>
-                </div>
-              ))}
-              {rewardLimits && (
-                <p className="text-xs text-amber-200/80">
-                  Für Mitglieder-Reihen hängt die Obergrenze der Endwertung von der Zahl der Termine ab. Zu hohe Werte werden beim Saisonabschluss gekürzt.
-                </p>
-              )}
-              <p className="text-xs text-subtle">
-                Wird bei Abschluss der gesamten Eventreihe anhand der finalen Gesamtplatzierung vergeben — nicht mehr pro einzelnem Event.
-              </p>
-              <p className="text-xs text-subtle pt-1 border-t border-line">
-                Münzen pro Teilnahme (Mitspieler &amp; Zuschauer): siehe „Reihentabellen-Konfiguration“ weiter unten.
-              </p>
-              <Checkbox
-                checked={statTransferToGlobal}
-                onChange={setStatTransferToGlobal}
-                label="Tabellenpunkte bei Event-Abschluss auf die Rangliste übertragen"
-              />
-            </div>
-          </Section>
+          <RewardRulesPanel
+            category={ctx.category} teamBound={!!ctx.squadId} hasWinner={ctx.isTournamentSeries}
+            spectatorMode={ctx.termTemplate.spectatorMode} isSeries
+            canEditPolls={ctx.isModerator} canEditPodium={ctx.isAdmin}
+            special={ctx.specialRewards} onSpecialChange={ctx.setSpecialRewards}
+            seasonBonus={ctx.seasonBonus} onSeasonBonusChange={ctx.setSeasonBonus} />
 
-          {/* Punkte & Münzen pro Teilnahme */}
-          <Section title="Punkte & Münzen pro Teilnahme">
+          {/* Auszahlungsübersicht je Termin (aus dem Abschluss, nach den festen Regeln) */}
+          {ctx.payouts.length > 0 && (
+            <Section title="Auszahlungen je Termin">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-subtle text-left">
+                    <tr><th className="py-1 pr-2 font-medium">Termin</th><th className="py-1 px-2 font-medium text-right">User</th><th className="py-1 px-2 font-medium text-right">Münzen</th><th className="py-1 pl-2 font-medium text-right">Rang-Punkte</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...ctx.payouts].sort((a, b) => a.startAt.localeCompare(b.startAt)).map(p => (
+                      <tr key={p.id} className="border-t border-line">
+                        <td className="py-1 pr-2 text-fg/90">{new Date(p.startAt).toLocaleDateString("de-DE")} · {p.title}</td>
+                        <td className="py-1 px-2 text-right tabular-nums">{p.users}</td>
+                        <td className="py-1 px-2 text-right tabular-nums text-amber-300">{p.coins.toLocaleString("de-DE")}</td>
+                        <td className="py-1 pl-2 text-right tabular-nums">{p.rankPoints}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-subtle">Summe der beim Abschluss gebuchten Belohnungen. Ältere Termine zeigen die Werte nach der Neuberechnung.</p>
+            </Section>
+          )}
+
+          {/* Tabellenpunkte pro Teilnahme (nur Reihentabelle) */}
+          <Section title="Tabellenpunkte pro Teilnahme">
             <div className="grid grid-cols-2 gap-3">
               <Field label={<><BarChart2 className="w-3 h-3" /> Punkte pro Teilnahme</>}>
                 <NumberInput min={0} value={statParticipationPts}
@@ -72,46 +58,23 @@ export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
                   onChange={e => setStatSpectatorPts(Number(e.target.value))}
                   className={inputCls} />
               </Field>
-              <Field label={<><Coins className="w-3 h-3 text-amber-400" /> Münzen pro Teilnahme</>}>
-                <NumberInput min={0} value={statParticipationCoins}
-                  onChange={e => setStatParticipationCoins(Number(e.target.value))}
-                  className={inputCls} />
-                <LimitHint value={statParticipationCoins} max={rewardLimits?.participationCoins} />
-              </Field>
-              <Field label="Münzen pro Zuschauer-Teilnahme">
-                <NumberInput min={0} value={statSpectatorCoins}
-                  onChange={e => setStatSpectatorCoins(Number(e.target.value))}
-                  className={inputCls} />
-                <LimitHint value={statSpectatorCoins} max={rewardLimits?.spectatorCoins} />
-              </Field>
             </div>
             <p className="text-xs text-subtle">
-              Wird jeweils direkt bei Abschluss des einzelnen Events vergeben, nicht erst am Ende der Reihe.
+              Zählen nur in der Reihentabelle. Münzen und Rang-Punkte sind fest (siehe oben) und werden nicht auf die Rangliste übertragen.
             </p>
           </Section>
 
           {/* Platzierungs-Bonus je Event */}
-          <Section title="Platzierungs-Bonus je Event">
+          <Section title="Platzierungspunkte je Termin">
             <p className="text-xs text-subtle">
-              Für die Platzierung im jeweiligen Einzel-Event: zusätzliche Münzen und/oder Tabellenpunkte für die Reihentabelle
+              Tabellenpunkte für die Platzierung im jeweiligen Termin (nur Reihentabelle)
             </p>
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs text-subtle uppercase tracking-wider">
-                <span className="w-24 shrink-0" />
-                <span className="flex items-center gap-1 w-24"><Coins className="w-3 h-3 text-amber-400" /> Münzen</span>
-                <span className="flex items-center gap-1"><RankPointsIcon size={12} /> Tabellenpunkte</span>
-              </div>
               {eventPlacementCoins.map(r => (
                 <div key={r.place} className="flex items-center gap-2">
                   <span className="text-sm text-fg/90 flex items-center gap-1.5 w-24 shrink-0">
                     <PlaceMedal place={r.place} /> {r.place}. Platz
                   </span>
-                  <div className="w-24">
-                    <NumberInput min={0} value={r.coins}
-                      onChange={e => updateEventPlacementCoins(r.place, Number(e.target.value))}
-                      className={numCls} />
-                    <LimitHint value={r.coins} max={rewardLimits ? (rewardLimits.placementCoins[r.place - 1] ?? rewardLimits.placementCoinsOther) : null} />
-                  </div>
                   <NumberInput min={0} value={eventPlacementPoints.find(p => p.place === r.place)?.points ?? 0}
                     onChange={e => updateEventPlacementPoints(r.place, Number(e.target.value))}
                     className={numCls} />
@@ -122,8 +85,7 @@ export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
               Wird direkt bei Abschluss des jeweiligen Events anhand seiner Finalen Platzierung vergeben (bei
               Gleichstand bekommen alle Gleichplatzierten die Punkte dieses Platzes), unabhängig von der
               Endplatzierung der gesamten Reihe. Die Platzierung ergibt sich aus dem Sieger-Stat des Events.
-              Die Tabellenpunkte erscheinen in der Reihentabelle als Spalte „Platzierungspunkte“ und werden —
-              wenn oben aktiviert — auch auf die Rangliste übertragen.
+              Die Tabellenpunkte erscheinen in der Reihentabelle als Spalte „Platzierungspunkte“.
             </p>
           </Section>
 

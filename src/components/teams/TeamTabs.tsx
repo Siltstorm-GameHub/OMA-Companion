@@ -28,6 +28,9 @@ export default function TeamTabs({ tabs }: { tabs: TeamTab[] }) {
     history.replaceState(null, "", key === tabs[0]?.key ? window.location.pathname + window.location.search : `#${key}`);
   }
 
+  // Nur ein Reiter (z. B. Mitglieder ohne Verwaltung): keine Reiterleiste
+  if (tabs.length === 1) return <div className="space-y-6">{tabs[0].panel}</div>;
+
   return (
     <div className="space-y-5">
       <div role="tablist" aria-label="Teamseite" className="flex gap-1 overflow-x-auto scrollbar-none border-b border-line">

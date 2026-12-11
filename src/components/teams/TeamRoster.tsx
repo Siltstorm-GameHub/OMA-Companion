@@ -32,13 +32,15 @@ function RoleBadge({ role }: { role: string }) {
  * Mitglieder entfernen — Co-Captains nur einfache Mitglieder (die API prüft das ebenso).
  */
 export default function TeamRoster({
-  teamId, members, meId, canEditRoles, canRemove, stats, showTrainings = true,
+  teamId, members, meId, canEditRoles, canRemove, stats, showTrainings = true, compact = false,
 }: {
   teamId: string; members: RosterMember[]; meId: string | null; canEditRoles: boolean; canRemove: boolean;
   /** Je Mitglied: Turniere im Lineup und Trainings (lib/team-page.ts) */
   stats?: Record<string, { tournaments: number; trainings: number }>;
   /** Trainings nur für Mitglieder (öffentliche Ansicht ohne Trainings) */
   showTrainings?: boolean;
+  /** Einspaltig (Seitenleiste des Dashboards) */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const { confirm, ConfirmDialogElement } = useConfirm();
@@ -64,13 +66,13 @@ export default function TeamRoster({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className={compact ? "grid grid-cols-1 gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
       {ConfirmDialogElement}
       {members.map(m => {
         const self = m.userId === meId;
         const removable = canRemove && !self && m.role !== "captain" && (canEditRoles || m.role === "member");
         return (
-          <div key={m.userId} className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
+          <div key={m.userId} className={`flex items-center gap-3 rounded-card border border-line bg-surface ${compact ? "min-h-14 px-3 py-2" : "min-h-16 px-4 py-3"}`}>
             <Link href={`/profile/${m.user.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-primary-fg">
               <Avatar u={m.user} />
               <span className="min-w-0">

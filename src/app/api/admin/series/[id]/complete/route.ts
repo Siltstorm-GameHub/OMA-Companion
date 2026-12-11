@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
-import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
-import { capPlacements, TEAM_EVENT_REWARD_LIMITS } from "@/lib/captain-reward-limits";
+import { parseSeasonBonus, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { deleteEventRecord } from "@/lib/delete-event";
@@ -9,23 +8,6 @@ import { computeStatStandings } from "@/lib/series-event-points";
 import { isOpenSeasonEvent, parseLegacyStandings, parseSeriesCompletion, parseStatConfig, type SeasonSnapshot } from "@/lib/series-seasons";
 import { revalidateTag } from "next/cache";
 import { SEASON_PLANNED, activatePlannedSeason } from "@/lib/series-planned-season";
-
-type PlacementReward = { place: number; coins: number; rankPoints: number };
-type RewardsConfig = { participationCoins: number; placements: PlacementReward[] };
-
-const DEFAULT_REWARDS: RewardsConfig = {
-  participationCoins: 10,
-  placements: [
-    { place: 1, coins: 500, rankPoints: 3 },
-    { place: 2, coins: 250, rankPoints: 2 },
-    { place: 3, coins: 100, rankPoints: 1 },
-  ],
-};
-
-function parseRewards(json: string | null | undefined): RewardsConfig {
-  if (!json) return DEFAULT_REWARDS;
-  try { return { ...DEFAULT_REWARDS, ...JSON.parse(json) }; } catch { return DEFAULT_REWARDS; }
-}
 
 export async function POST(
   req: NextRequest,
@@ -100,19 +82,19 @@ export async function POST(
   const playerSet = new Set([...registrations.filter(r => r.role !== "spectator").map(r => r.userId), ...legacyUserIds]);
   const registeredSet = new Set([...registrations.map(r => r.userId), ...legacyUserIds]);
 
-  const rewards = { ...parseRewards(series.placementRewardsJson) }; // Kopie: parseRewards kann die geteilte Standard-Konstante liefern
-  // Community-Reihe (von einem normalen User angelegt): Endwertung auf die Community-Grenzen kappen,
-  // skaliert nach Anzahl der Termine (siehe lib/community-event-limits.ts)
-  if (series.approvalStatus) {
-    const limits = await getCommunityLimits();
-    const countedEvents = seasonEvents.filter(e => !leavingIds.has(e.id)).length;
-    rewards.placements = capSeasonPlacements(rewards.placements, limits.season, countedEvents);
-  }
-  // Team-Reihe: keine Siegerbelohnungen und keine Rang-Punkte in der Endwertung — auch für Mods
-  const isTeamSeries = !!series.squadId;
-  if (isTeamSeries) rewards.placements = capPlacements(rewards.placements, TEAM_EVENT_REWARD_LIMITS);
-  const pollCoins   = isTeamSeries ? 0 : Math.max(0, body.pollBonusCoins ?? 0);
-  const pollRankPts = isTeamSeries ? 0 : Math.max(0, body.pollBonusRankPoints ?? 0);
+  // Feste Regeln (lib/reward-rules.ts): Reihen haben keine Endwertung mehr — jeder Termin zahlt wie ein
+  // Event aus. Einzige Ausnahme: Special-Reihen mit einem von Admins eingestellten Saisonbonus für
+  // Platz 1–3. Interne Team-Reihen zählen als Training (nie Special).
+  const seriesType = rewardEventTypeOf({ category: series.category, teamBound: !!series.squadId });
+  const rewards = {
+    placements: seriesType === "special"
+      ? parseSeasonBonus(series.placementRewardsJson).filter(p => p.coins > 0 || p.rankPoints > 0)
+      : [],
+  };
+  // Saison-Umfrage: Sieger-Belohnung nach denselben Regeln wie Event-Umfragen
+  const seasonPollReward = pollWinnerRewardFor(seriesType, true, seriesType === "special" ? parseSpecialRewards(series.placementRewardsJson) : undefined);
+  const pollCoins   = seasonPollReward.coins;
+  const pollRankPts = seasonPollReward.rankPoints;
   const newPollWinners = [...new Set((body.pollWinnerIds ?? []).filter(id => registeredSet.has(id)))];
   const groupId = series.groupId ?? randomUUID();
 
@@ -149,8 +131,8 @@ export async function POST(
     const reward = rewards.placements.find(p => p.place === place);
     if (reward) {
       for (const userId of group) {
-        if (reward.coins > 0) book(userId, "points", reward.coins, `[Münzen] Endplatzierung ${place}: ${series.name}`);
-        if (reward.rankPoints > 0) book(userId, "rankPoints", reward.rankPoints, `[Rang-Punkte] Endplatzierung ${place}: ${series.name}`);
+        if (reward.coins > 0) book(userId, "points", reward.coins, `[Münzen] Saisonbonus Platz ${place}: ${series.name}`);
+        if (reward.rankPoints > 0) book(userId, "rankPoints", reward.rankPoints, `[Rang-Punkte] Saisonbonus Platz ${place}: ${series.name}`);
         newPlacementRewards.push({ userId, place, coins: reward.coins, rankPoints: reward.rankPoints });
       }
     }

@@ -424,6 +424,8 @@ async function applyMatchResultInner({
   return match;
 }
 
+const MATCH_RESULT_COINS_DISABLED = true;
+
 /**
  * Sieg/Unentschieden-Münzen pro Match (Liga-Modus, pointsConfig { win, draw }) buchen
  * (direction 1) bzw. zurückbuchen (-1). Ein gespieltes Match ohne Sieger ist ein Unentschieden.
@@ -434,6 +436,10 @@ async function bookMatchResultCoins(
   m: { winnerId: string | null; player1Id: string | null; player2Id: string | null; playedAt: Date | null },
   direction: 1 | -1,
 ) {
+  // Seit 2026-12 (feste Belohnungsregeln, lib/reward-rules.ts) gibt es keine Münzen mehr pro Match —
+  // weder neue Buchungen noch Rückbuchungen (sonst würden Matches, die nach der Umstellung gespielt
+  // wurden, beim Korrigieren Münzen abziehen, die nie gezahlt wurden). Früher gezahlte Münzen bleiben.
+  if (MATCH_RESULT_COINS_DISABLED) return;
   if (!pointsConfigJson || !m.playedAt) return;
   let config: Record<string, number>;
   try { config = JSON.parse(pointsConfigJson) as Record<string, number>; } catch { return; }

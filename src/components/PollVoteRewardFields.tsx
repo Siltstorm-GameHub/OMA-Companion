@@ -3,6 +3,7 @@ import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { eventVoteReward, type VoteRewardFields } from "@/lib/poll-vote-reward";
+import { VOTE_COINS } from "@/lib/reward-rules";
 
 /**
  * Ein gemeinsames Feld "Belohnung fürs Abstimmen" für alle Umfragen eines Events (bzw. der Termine
@@ -10,7 +11,7 @@ import { eventVoteReward, type VoteRewardFields } from "@/lib/poll-vote-reward";
  * siehe lib/poll-vote-reward.ts. `onChange` muss den Wert in ALLE Umfragen schreiben.
  */
 export default function PollVoteRewardFields({
-  polls, onChange, coinLimit, inputCls, inputStyle, showSeriesPoints = true, limitHint,
+  polls, onChange, inputCls, inputStyle, showSeriesPoints = true,
 }: {
   polls: readonly VoteRewardFields[];
   onChange: (patch: Partial<VoteRewardFields>) => void;
@@ -35,10 +36,8 @@ export default function PollVoteRewardFields({
       <div className={showSeriesPoints ? "grid grid-cols-2 gap-2" : ""}>
         <div>
           <label className="text-xs text-subtle mb-1 flex items-center gap-1"><CoinIcon size={12} /> Münzen</label>
-          <NumberInput min={0} value={reward.participationCoins}
-            onChange={e => onChange({ participationCoins: Math.max(0, Number(e.target.value) || 0) })}
-            className={inputCls} style={inputStyle} />
-          {limitHint?.(reward.participationCoins, coinLimit)}
+          {/* Fest (lib/reward-rules.ts) — nicht mehr einstellbar */}
+          <p className="py-1.5 text-sm font-medium text-fg">{VOTE_COINS} Münzen <span className="text-xs font-normal text-subtle">(fest)</span></p>
         </div>
         {showSeriesPoints && (
           <div>

@@ -39,6 +39,7 @@ import {
 } from "@/lib/community-goal";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { capValue, withTeamLimits } from "@/lib/captain-reward-limits";
+import { rewardEventTypeOf } from "@/lib/reward-rules";
 import { dispatchEventNotification } from "@/lib/notify-dispatch";
 import { parseEntryStats } from "@/lib/avg-stats";
 import { mayHaveGoalWhere, resolveEventGoal } from "@/lib/event-goal";
@@ -154,7 +155,7 @@ export async function checkCommunityGoal(eventId: string, opts: { silent?: boole
       const ev = await tx.event.findUnique({
         where: { id: eventId },
         select: {
-          title: true, format: true, statConfigJson: true, goalStateJson: true, approvalStatus: true, seriesId: true, startAt: true, squadId: true,
+          title: true, format: true, statConfigJson: true, goalStateJson: true, approvalStatus: true, seriesId: true, startAt: true, squadId: true, category: true,
           series: { select: { approvalStatus: true, tournamentTemplateJson: true, squadId: true } },
           matches: { select: GOAL_MATCH_SELECT },
         },
@@ -174,7 +175,9 @@ export async function checkCommunityGoal(eventId: string, opts: { silent?: boole
       const isCommunity = !!(ev.approvalStatus || ev.series?.approvalStatus);
       const allLimits = isCommunity ? await getCommunityLimits() : null;
       const limits = withTeamLimits(allLimits ? (ev.seriesId ? allLimits.seriesEvent : allLimits.standalone) : null, !!(ev.squadId ?? ev.series?.squadId));
-      const cap = (coins: number) => limits ? capValue(coins, limits.goalRewardCoins) : coins;
+      // Training (auch interne Team-Events) gibt bei Community-Zielen nie Münzen (lib/reward-rules.ts)
+      const isTraining = rewardEventTypeOf({ category: ev.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) }) === "training";
+      const cap = (coins: number) => isTraining ? 0 : limits ? capValue(coins, limits.goalRewardCoins) : coins;
       const coins = cap(goal.rewardCoins ?? 0);
       const seriesPointsPer = limits ? capValue(goal.rewardSeriesPoints ?? 0, limits.goalSeriesPoints) : (goal.rewardSeriesPoints ?? 0);
       const paid = { ...state.paid };

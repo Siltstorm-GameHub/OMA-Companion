@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventEditClient from "./EventEditClient";
 import ApprovalBanner from "../ApprovalBanner";
+import RewardSystemBanner from "@/components/RewardSystemBanner";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { loadGoalStatus } from "@/lib/goal-status";
@@ -82,6 +83,7 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
 
   return (
     <>
+      {event.status !== "finished" && <RewardSystemBanner series={!!event.seriesId} />}
       {(awaiting || rejected) && (
         <ApprovalBanner kind={inheritedFromSeries ? "series" : "events"} id={inheritedFromSeries ? event.seriesId! : event.id}
           canApprove={isModerator} inheritedFromSeries={inheritedFromSeries} rejectedNote={rejectedNote} />

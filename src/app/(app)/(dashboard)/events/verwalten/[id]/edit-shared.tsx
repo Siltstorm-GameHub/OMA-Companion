@@ -40,11 +40,12 @@ export const DEFAULT_REWARDS: RewardsConfig = {
 // verhindert, dass dieser Reiter, TournamentManager.tsx und der Erstellungs-Wizard auseinanderlaufen.
 export const TMT_FORMATS = TOURNAMENT_FORMATS;
 // Die 4 Kategorien (Altwerte Casual/Community zeigt die Bearbeitung als Fun, siehe useEventEdit)
+/** Eventtypen (lib/reward-rules.ts): der Typ ist die Kategorie. Special nur für Mods/Admins. */
 export const CATEGORIES: { value: EventCategory; label: string; emoji: string }[] = [
-  { value: "competitive",     label: "Kompetitiv", emoji: "🏆" },
-  { value: "training",        label: "Training",   emoji: "🎓" },
-  { value: "special",         label: "Special",    emoji: "⭐" },
-  { value: "fun",             label: "Fun",        emoji: "🎉" },
+  { value: "competitive",     label: "Turnier",     emoji: "🏆" },
+  { value: "fun",             label: "Spieleabend", emoji: "🎮" },
+  { value: "training",        label: "Training",    emoji: "🎓" },
+  { value: "special",         label: "Special",     emoji: "⭐" },
 ];
 /** Sieg/Unentschieden-Münzen pro Match (Liga-Modus "Sieg/Unentschieden-Münzen") aus pointsConfig.
  *  Platzierungsbelohnungen stehen NICHT mehr in pointsConfig, sondern im Reiter "Belohnungen"
