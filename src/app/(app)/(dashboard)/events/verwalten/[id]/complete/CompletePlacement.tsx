@@ -178,12 +178,12 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
 
             <p className="text-[10px] text-subtle">Ziehen oder ▲▼ zum Umsortieren · ☑ war da (sonst kein Platz und keine Belohnung) · <Equal className="w-3 h-3 inline" /> Gleichstand mit dem Platz darüber · <Ban className="w-3 h-3 inline" /> disqualifizieren (keine Belohnung)</p>
 
-            {registeredUsers.length === 0 ? (
+            {ctx.rankUsers.length === 0 ? (
               <p className="text-sm text-subtle text-center py-4">Keine Teilnehmer registriert.</p>
             ) : (
               <div className="space-y-1">
                 {rankingOrder.map((uid, idx) => {
-                  const u = registeredUsers.find(u => u.id === uid);
+                  const u = ctx.rankUsers.find(u => u.id === uid);
                   if (!u) return null;
                   const isAbsent = absentPlayers.has(uid);
                   // Abwesende belegen keinen Platz (placementMap enthält nur Anwesende)

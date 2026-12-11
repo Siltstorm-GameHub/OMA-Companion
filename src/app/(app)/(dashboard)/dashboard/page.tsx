@@ -16,7 +16,8 @@ import { resolveSeriesColor } from "@/lib/series-icons";
 import { spinDateKey } from "@/lib/daily-spin";
 import { getSwipeSummary } from "@/lib/games/deck";
 import StyledUserName from "@/components/cosmetics/StyledUserName";
-import ClipOfMonthTile, { type ActiveClipContest } from "@/components/ClipOfMonthTile";
+import ClipOfMonthTile, { type ActiveClipContest, type YearWinner } from "@/components/ClipOfMonthTile";
+import { YEAR_WINNER_ROW_DAYS, yearWinnerPhase } from "@/lib/clip-home";
 import EventsTile from "@/components/EventsTile";
 import { EVENT_CARD_INCLUDE, isUserRegistered, playersOf } from "@/lib/event-card-data";
 import { loadEventViewerContext } from "@/lib/event-viewer";
@@ -176,7 +177,7 @@ const getGlobalDashboardData = unstable_cache(
 function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
-    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale, activeYearContest] = await Promise.all([
+    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale, activeYearContest, finishedYearContest] = await Promise.all([
       prisma.quest.findMany({ where: { month, year }, orderBy: { reward: "desc" } }),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
@@ -207,11 +208,18 @@ function getHomeGlobals(month: number, year: number) {
         orderBy: { year: "desc" },
         select:  { id: true, year: true, votingEndsAt: true, nominationIds: true },
       }),
+      // Frisch entschiedene Wahl zum Clip des Jahres — ihr Sieger steht ein paar Wochen in der Clip-Kachel (lib/clip-home.ts)
+      prisma.yearlyClipContest.findFirst({
+        where:   { status: "finished", votingEndsAt: { gte: new Date(now.getTime() - YEAR_WINNER_ROW_DAYS * 24 * 60 * 60 * 1000) } },
+        orderBy: { year: "desc" },
+        select:  { id: true, year: true, votingEndsAt: true, winnerNominationIds: true },
+      }),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand
     const winnerNominationIds = finishedClipContest?.winnerNominationIds ?? [];
-    const [winnerClipsUnordered, clipRankingRows] = await Promise.all([
+    const yearWinnerIds = finishedYearContest?.winnerNominationIds ?? [];
+    const [winnerClipsUnordered, clipRankingRows, yearWinnerClipsUnordered, yearWinnerVotes] = await Promise.all([
       winnerNominationIds.length > 0
         ? prisma.clipNomination.findMany({
             where:  { id: { in: winnerNominationIds } },
@@ -226,11 +234,22 @@ function getHomeGlobals(month: number, year: number) {
             select:  { id: true, clipTitle: true, customTitle: true, _count: { select: { votes: true } } },
           })
         : Promise.resolve([]),
+      yearWinnerIds.length > 0
+        ? prisma.clipNomination.findMany({
+            where:  { id: { in: yearWinnerIds } },
+            select: { id: true, clipUrl: true, thumbnailUrl: true, clipTitle: true, customTitle: true, twitchCreatorLogin: true, submittedBy: { select: { name: true, username: true } } },
+          })
+        : Promise.resolve([]),
+      // Stimmen des (ersten) Jahressiegers — bei Gleichstand haben alle Sieger gleich viele
+      finishedYearContest && yearWinnerIds.length > 0
+        ? prisma.yearlyClipContestVote.count({ where: { contestId: finishedYearContest.id, nominationId: yearWinnerIds[0] } })
+        : Promise.resolve(null),
     ]);
 
     return {
       monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
       homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
+      finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
     };
   });
 }
@@ -330,6 +349,7 @@ export default async function DashboardPage() {
   const {
     monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
     homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
+    finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
   } = homeGlobals;
   // Eigener Fortschritt zu den (gecachten) Quests des Monats
   const progressByQuest = new Map(myQuestProgress.map(p => [p.questId, p]));
@@ -429,6 +449,19 @@ export default async function DashboardPage() {
     .map(id => winnerClipsUnordered.find(c => c.id === id))
     .filter((c): c is NonNullable<typeof c> => !!c)
     .map(({ customTitle, ...c }) => ({ ...c, clipTitle: customTitle ?? c.clipTitle }));
+
+  // Clip des Jahres: erst groß in der Kachel, dann als goldene Zeile, dann nicht mehr (lib/clip-home.ts)
+  const yearPhase = finishedYearContest ? yearWinnerPhase(finishedYearContest.votingEndsAt, now) : null;
+  const yearWinner: YearWinner | null = finishedYearContest && yearPhase && yearWinnerIds.length > 0 ? {
+    contestId: finishedYearContest.id,
+    year: finishedYearContest.year,
+    clips: yearWinnerIds
+      .map(id => yearWinnerClipsUnordered.find(c => c.id === id))
+      .filter((c): c is NonNullable<typeof c> => !!c)
+      .map(({ customTitle, ...c }) => ({ ...c, clipTitle: customTitle ?? c.clipTitle })),
+    votes: yearWinnerVotes,
+    phase: yearPhase,
+  } : null;
 
   // ── Startseiten-Kacheln: Events (eine Priorität statt Karussell) + Clip-Platzierung ──
   const [viewer, myRecentResult, myClipVote, dailyPolls, myCommunityEvents, myYearClipVote, embedParent] = await Promise.all([
@@ -714,6 +747,7 @@ export default async function DashboardPage() {
       finishedContestId={finishedClipContest?.id ?? null}
       active={active}
       ranking={clipRanking}
+      yearWinner={yearWinner}
       nowIso={now.toISOString()}
       embedParent={embedParent}
     />

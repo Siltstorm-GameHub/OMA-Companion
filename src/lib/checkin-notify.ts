@@ -66,6 +66,11 @@ export async function notifyNotDrawn(eventId: string, drawnIds?: string[]): Prom
     });
     if (!ev?.checkInEnabled || parsePublishState(ev.publishStateJson).notDrawnNotifiedAt) return;
     const drawn = new Set(drawnIds ?? ev.participants.map(p => p.userId));
+    // Team-Modus: ausgelost wurden Team-Meldungen — deren Lineup gilt als ausgelost (lib/team-entries.ts)
+    if (drawnIds?.length) {
+      const lineups = await prisma.eventRegistration.findMany({ where: { eventId, teamEntryId: { in: drawnIds } }, select: { userId: true } });
+      for (const l of lineups) drawn.add(l.userId);
+    }
     const missing = ev.registrations.map(r => r.userId).filter(id => !drawn.has(id));
     await markState(eventId, ev.publishStateJson, { notDrawnNotifiedAt: new Date().toISOString() });
     await send("checkin_not_drawn", missing, ev.title, `/tournament/${eventId}`);

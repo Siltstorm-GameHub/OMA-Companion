@@ -1,3 +1,4 @@
+import { parseTeamModeFields } from "@/lib/teams-shared";
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
 import { normalizeCategory } from "@/lib/event-category";
 import { NextRequest, NextResponse, after } from "next/server";
@@ -41,6 +42,24 @@ export async function PATCH(req: NextRequest) {
     if (startAtValue && data.endAt <= startAtValue) {
       return NextResponse.json({ error: "Ende muss nach dem Start liegen" }, { status: 400 });
     }
+  }
+
+  // Team-Modus (lib/team-entries.ts): Felder prüfen. Ein- oder Ausschalten geht nur, solange niemand als
+  // Spieler angemeldet ist — sonst passten Einzel-Anmeldungen und Team-Meldungen nicht zusammen.
+  if ("teamMode" in data) {
+    const current = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: { teamMode: true, type: true, _count: { select: { registrations: { where: { role: { not: "spectator" } } }, matches: true } } },
+    });
+    const fields = parseTeamModeFields(data, (data.type ?? current?.type) === "tournament");
+    if ("error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
+    if (current && fields.teamMode !== current.teamMode && (current._count.registrations > 0 || current._count.matches > 0)) {
+      return NextResponse.json({ error: "Team-Modus lässt sich nur ändern, solange niemand als Spieler angemeldet ist." }, { status: 409 });
+    }
+    Object.assign(data, fields);
+    if (fields.teamMode) data.maxPlayers = null;
+  } else {
+    delete data.teamSize; delete data.teamMaxRoster; delete data.maxTeams;
   }
 
   // Ersteller/Freigabe werden nie über diesen generischen Pfad geändert (Freigabe: eigene Route

@@ -16,6 +16,9 @@ import RulesSection from "@/components/RulesSection";
 import SeriesIcon from "@/components/SeriesIcon";
 import GameCover from "@/components/GameCover";
 import { resolveSeriesColor } from "@/lib/series-icons";
+import { loadSeriesTeamTable } from "@/lib/team-entries";
+import { parseTermTemplate } from "@/lib/series-term-template";
+import SeriesTeamTable from "@/components/teams/SeriesTeamTable";
 import PollsSection from "@/app/(app)/(dashboard)/tournament/[id]/PollsSection";
 import SeriesStandingsTable from "./SeriesStandingsTable";
 import SeriesEventList from "./SeriesEventList";
@@ -747,7 +750,19 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       )}
     </div>
   );
+  // Team-Tabelle (Team-Modus, lib/series-team-table.ts): sobald ein Termin mit Teams abgeschlossen ist
+  // oder die Termin-Vorlage Teams vorsieht
+  const teamTable = await loadSeriesTeamTable(id);
+  const teamSeries = !!parseTermTemplate(series.termTemplateJson)?.team;
+  const mySquadIds = new Set(userId && (teamTable || teamSeries)
+    ? (await prisma.squadMembership.findMany({ where: { userId }, select: { squadId: true } })).map(m => m.squadId)
+    : []);
   const tableTabs = [
+    ...(teamTable || teamSeries ? [{
+      key: "teams",
+      label: <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" /> Teams</span>,
+      panel: <SeriesTeamTable rows={teamTable?.rows ?? []} terms={teamTable?.terms ?? 0} mySquadIds={mySquadIds} />,
+    }] : []),
     { key: "saison", label: isArchived ? "Endstand" : "Saison", panel: seasonTable },
     ...(showAllTime ? [{
       key: "all-time",

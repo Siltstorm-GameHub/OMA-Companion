@@ -19,6 +19,7 @@ import { dispatchEventNotification } from "@/lib/notify-dispatch";
 import { notifyPollResults } from "@/lib/event-poll-notify";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
 import { isPeriodEvent } from "@/lib/event-period";
+import { expandTeamRanking } from "@/lib/teams-shared";
 import { updateQuestProgress } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
@@ -342,6 +343,23 @@ async function completeEvent(req: NextRequest, eventId: string) {
     body.rankingManual = undefined;
   }
 
+  // Team-Modus (lib/team-entries.ts): Die Rangliste kommt mit Team-Meldungen. Für Belohnungen und Sieger
+  // wird jede Team-Meldung zur Gruppe ihrer Lineup-Spieler (alle teilen sich den Platz). Gespeichert wird
+  // die Team-Rangliste, damit Turnierseite und Abschluss-Dialog die Teams zeigen.
+  const teamLineups = new Map<string, string[]>();
+  let teamRankingStore: { finalRanking?: string[]; finalRankingGroups?: string[][] } | null = null;
+  if (event.teamMode) {
+    const entries = await prisma.eventTeamEntry.findMany({ where: { eventId }, select: { id: true, registrations: { select: { userId: true } } } });
+    for (const e of entries) teamLineups.set(e.id, e.registrations.map(r => r.userId));
+    teamRankingStore = { finalRanking: body.finalRanking, finalRankingGroups: body.finalRankingGroups };
+    const expanded = expandTeamRanking(body.finalRanking, body.finalRankingGroups, teamLineups);
+    if (expanded) { body.finalRankingGroups = expanded; body.finalRanking = undefined; }
+    // Ausschluss / "nicht da" für ein Team gilt für sein ganzes Lineup
+    const expandIds = (ids?: string[]) => ids?.flatMap(id => teamLineups.get(id) ?? [id]);
+    body.excludedUserIds = expandIds(body.excludedUserIds);
+    body.absentPlayerIds = expandIds(body.absentPlayerIds);
+  }
+
   // Reihentabellen-Konfiguration der Reihe (Tabellenpunkte + Teilnahme-Münzen, seriesweit fix) — die
   // Event-eigene statConfigJson (Reiter "Turnier" bei coop_stats) fließt hier BEWUSST NICHT ein: sie
   // bestimmt nur die Eventpunkte (Sieger-Ermittlung dieses Events), nicht die echten Tabellenpunkte der
@@ -448,8 +466,9 @@ async function completeEvent(req: NextRequest, eventId: string) {
       catch { return []; }
     })();
     if (finalRanking.length > 0) {
-      eventWinnerId = finalRanking[0];
-      eventWinnerIds = [finalRanking[0]];
+      // Team-Modus: Sieger sind alle Spieler im Lineup des Sieger-Teams
+      eventWinnerIds = teamLineups.get(finalRanking[0]) ?? [finalRanking[0]];
+      eventWinnerId = eventWinnerIds[0];
     }
   } else if (effectiveWinnerMode === "stat" && event.format === "avg_stats") {
     // Durchschnittswerte: kombinierter Ø pro Runde über alle Stat-Felder entscheidet (nicht die Summe)
@@ -1381,8 +1400,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
     pollResults:             !forcePollPhase && body.pollResults?.length ? body.pollResults : null,
     // Spectator
     spectatorAttendedIds:    body.spectatorAttendedIds?.length ? body.spectatorAttendedIds : null,
-    finalRanking:            body.finalRanking ?? null,
-    finalRankingGroups:      body.finalRankingGroups ?? null,
+    finalRanking:            (teamRankingStore ? teamRankingStore.finalRanking : body.finalRanking) ?? null,
+    finalRankingGroups:      (teamRankingStore ? teamRankingStore.finalRankingGroups : body.finalRankingGroups) ?? null,
     // Ausgeschlossene User (Disqualifikation) — Begründung steht in finalRankingNote
     excludedUserIds:         excludedSet.size > 0 ? [...excludedSet] : null,
     absentPlayerIds:         absentSet.size > 0 ? [...absentSet] : null,
@@ -1421,10 +1440,14 @@ async function completeEvent(req: NextRequest, eventId: string) {
         status: hasPendingPollPhase ? "umfrage" : "finished",
         // Nur beim ersten Abschluss — ein Re-Edit soll die Siegerehrung im Overlay nicht erneut auslösen.
         ...(!event.completedAt && { completedAt: new Date() }),
-        ...(body.finalRankingGroups !== undefined && {
+        ...(teamRankingStore && (teamRankingStore.finalRankingGroups || teamRankingStore.finalRanking) && (() => {
+          const ids = teamRankingStore.finalRankingGroups?.flat() ?? teamRankingStore.finalRanking ?? [];
+          return { finalRankingJson: ids.length > 0 ? JSON.stringify(ids) : null };
+        })()),
+        ...(!teamRankingStore && body.finalRankingGroups !== undefined && {
           finalRankingJson: body.finalRankingGroups.length > 0 ? JSON.stringify(body.finalRankingGroups.flat()) : null,
         }),
-        ...(body.finalRankingGroups === undefined && body.finalRanking !== undefined && {
+        ...(!teamRankingStore && body.finalRankingGroups === undefined && body.finalRanking !== undefined && {
           finalRankingJson: body.finalRanking.length > 0 ? JSON.stringify(body.finalRanking) : null,
         }),
         ...(body.finalRankingNote !== undefined && { finalRankingNote: body.finalRankingNote?.trim() || null }),

@@ -49,7 +49,9 @@ export async function runGroupStageAction(
     select: {
       format: true,
       groupStageJson: true,
+      teamMode: true,
       participants: { select: { userId: true, groupIndex: true, seed: true }, orderBy: { seed: "asc" } },
+      teamEntries: { select: { id: true, groupIndex: true, seed: true }, orderBy: { seed: "asc" } },
       matches: { select: { id: true, groupIndex: true, playedAt: true, resultConfirmed: true, player1Id: true, player2Id: true, winnerId: true, score1: true, score2: true } },
     },
   });
@@ -58,6 +60,10 @@ export async function runGroupStageAction(
     throw new ApplyMatchResultError("Nur für das Format „Gruppenphase + K.O.“ verfügbar.", 400);
   }
 
+  // Team-Modus: Teilnehmer sind die Team-Meldungen (lib/team-entries.ts), sonst die Turnier-Teilnehmer
+  const participants = event.teamMode
+    ? event.teamEntries.map(t => ({ userId: t.id, groupIndex: t.groupIndex, seed: t.seed }))
+    : event.participants;
   const groupMatches    = event.matches.filter(m => m.groupIndex != null);
   const knockoutMatches = event.matches.filter(m => m.groupIndex == null);
 
@@ -93,7 +99,9 @@ export async function runGroupStageAction(
         : drawGroups(ids, cfg.groupCount);
       const matches = generateGroupMatches(groups, eventId, cfg.groupLegs);
       for (const [groupIndex, members] of groups.entries()) {
-        if (members.length) await tx.tournamentParticipant.updateMany({ where: { eventId, userId: { in: members } }, data: { groupIndex } });
+        if (!members.length) continue;
+        if (event.teamMode) await tx.eventTeamEntry.updateMany({ where: { eventId, id: { in: members } }, data: { groupIndex } });
+        else await tx.tournamentParticipant.updateMany({ where: { eventId, userId: { in: members } }, data: { groupIndex } });
       }
       await tx.match.createMany({ data: matches });
       await tx.event.update({ where: { id: eventId }, data: { groupStageJson: JSON.stringify(cfg) } });
@@ -113,6 +121,7 @@ export async function runGroupStageAction(
     const deleted = await withDrawLock(eventId, async (tx) => {
       const d = await tx.match.deleteMany({ where: { eventId } });
       await tx.tournamentParticipant.updateMany({ where: { eventId }, data: { groupIndex: null } });
+      await tx.eventTeamEntry.updateMany({ where: { eventId }, data: { groupIndex: null } });
       await tx.event.update({ where: { id: eventId }, data: { groupStageJson: null } });
       await unmarkDrawn(tx, eventId);
       return d.count;
@@ -132,9 +141,9 @@ export async function runGroupStageAction(
       throw new ApplyMatchResultError(`Noch ${open} Gruppenspiel${open === 1 ? "" : "e"} ohne bestätigtes Ergebnis.`, 400);
     }
     const cfg = parseGroupStageConfig(event.groupStageJson);
-    const groupCount = resolveGroupCount(cfg, event.participants);
+    const groupCount = resolveGroupCount(cfg, participants);
     const advancePerGroup = cfg?.advancePerGroup ?? 2;
-    const standings = computeGroupStandings(groupMembers(event.participants, groupCount), groupMatches);
+    const standings = computeGroupStandings(groupMembers(participants, groupCount), groupMatches);
     if (standings.reduce((n, g) => n + Math.min(g.length, advancePerGroup), 0) < 2) {
       throw new ApplyMatchResultError("Mindestens 2 Spieler müssen die K.O.-Runde erreichen.", 400);
     }

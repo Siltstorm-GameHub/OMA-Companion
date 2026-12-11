@@ -6,7 +6,7 @@ import { publishEvent } from "@/lib/event-publish";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { createGameVote } from "@/lib/game-vote/service";
-import { parseTermTemplate, templateTermFields } from "@/lib/series-term-template";
+import { parseTermTemplate, templateTeamFields, templateTermFields } from "@/lib/series-term-template";
 
 export type GenerateResult =
   | { ok: true; event: Awaited<ReturnType<typeof prisma.event.create>>; gameVote: { shortened?: boolean } | { error?: string } | null }
@@ -32,6 +32,7 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         orderBy: { startAt: "asc" },
         select: {
           startAt: true, title: true, maxPlayers: true, pointReward: true, type: true,
+          teamMode: true, teamSize: true, teamMaxRoster: true, maxTeams: true,
           discordChannelId: true, game: true, pollsConfigJson: true, category: true, genre: true,
           spectatorMode: true, spectatorRewardJson: true, seriesEventConfigJson: true, format: true,
           placementRewardsJson: true,
@@ -90,6 +91,10 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         endAt: term.endAt,
         slotIndex: term.slotIndex,
         maxPlayers:  tplFields.maxPlayers,
+        // Team-Modus aus der Vorlage (ältere Reihen: vom letzten Termin) — nur bei Turnieren
+        ...((lastEvent?.type ?? overrides.type) === "tournament" && (termTemplate
+          ? templateTeamFields(termTemplate)
+          : lastEvent?.teamMode ? { teamMode: true, teamSize: lastEvent.teamSize, teamMaxRoster: lastEvent.teamMaxRoster, maxTeams: lastEvent.maxTeams } : {})),
         pointReward: lastEvent?.pointReward ?? 0,
         type:        lastEvent?.type        ?? overrides.type ?? "community",
         discordChannelId,

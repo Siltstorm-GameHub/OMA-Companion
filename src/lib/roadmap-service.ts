@@ -9,7 +9,7 @@
 
 import { prisma } from "./prisma";
 import { ideaPath, setIdeaLifecycle } from "./visionaer-service";
-import { countSupporters, isIdeaCategory, summarizeStars } from "./idea-lifecycle";
+import { countSupporters, isIdeaCategory, summarizeStars, SUPPORT_KINDS } from "./idea-lifecycle";
 import { dispatchNotification } from "./notify-dispatch";
 
 export const ROADMAP_ITEM_STATUSES = ["PLANNED", "DONE"] as const;
@@ -42,10 +42,29 @@ export interface RoadmapEntry {
   linkedIdeas?: { id: string; title: string; author: string | null; supporters: number }[];
   following?: boolean;
   followers?: number;
+  /** Neuester Screenshot aus den Infos (Vorschaubild auf der Karte) */
+  cover: string | null;
 }
 
+/** "Für dich": eigene oder unterstützte Ideen mit ihrem Stand */
+export interface RoadmapForYouIdea {
+  id: string;
+  title: string;
+  stage: "REVIEW" | "PLANNED" | "DONE";
+  at: string | null;
+  supporters: number;
+  mine: boolean;
+  /** Sprungziel auf der Roadmap: der Team-Punkt, mit dem sie umgesetzt wird, sonst die Idee selbst */
+  anchor: string;
+  /** Titel des Team-Punkts, falls verknüpft */
+  via: string | null;
+}
+
+/** Umgesetzte Ideen bleiben so lange unter "Für dich" stehen */
+const FOR_YOU_DONE_DAYS = 45;
+
 export async function getRoadmap(viewerId: string) {
-  const [ideas, items] = await Promise.all([
+  const [ideas, items, mineOrSupported] = await Promise.all([
     prisma.communityIdea.findMany({
       where: { hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE", "REJECTED"] } },
       orderBy: { lifecycleAt: "desc" }, take: 200,
@@ -57,6 +76,14 @@ export async function getRoadmap(viewerId: string) {
       },
     }),
     prisma.roadmapItem.findMany({ orderBy: [{ doneAt: "desc" }, { createdAt: "desc" }], take: 200 }),
+    prisma.communityIdea.findMany({
+      where: {
+        hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE"] },
+        OR: [{ authorId: viewerId }, { interests: { some: { userId: viewerId, kind: { in: [...SUPPORT_KINDS] } } } }],
+      },
+      orderBy: { lifecycleAt: "desc" }, take: 30,
+      select: { id: true, title: true, lifecycle: true, lifecycleAt: true, authorId: true, interests: { select: { userId: true, kind: true } } },
+    }),
   ]);
 
   const ids = [...ideas.map(i => i.id), ...items.map(i => i.id)];
@@ -66,6 +93,16 @@ export async function getRoadmap(viewerId: string) {
   const statsOf = (type: RoadmapItemType, id: string) => updateCounts.find(u => u.itemType === type && u.itemId === id);
   const countOf = (type: RoadmapItemType, id: string) => statsOf(type, id)?._count._all ?? 0;
   const lastOf = (type: RoadmapItemType, id: string) => statsOf(type, id)?._max.createdAt?.toISOString() ?? null;
+
+  // Vorschaubild: neuester Screenshot aus den Infos eines Punkts
+  const withImages = ids.length > 0
+    ? await prisma.roadmapUpdate.findMany({
+        where: { itemId: { in: ids }, imageUrls: { isEmpty: false } },
+        orderBy: { createdAt: "desc" }, select: { itemType: true, itemId: true, imageUrls: true },
+      })
+    : [];
+  const coverOf = (type: RoadmapItemType, id: string) =>
+    withImages.find(u => u.itemType === type && u.itemId === id)?.imageUrls[0] ?? null;
 
   // Ideen, die mit einem Team-Punkt umgesetzt werden, stehen in dessen Karte statt einzeln
   const linked = new Set(items.flatMap(i => i.ideaIds));
@@ -84,14 +121,14 @@ export async function getRoadmap(viewerId: string) {
         column: i.lifecycle as RoadmapColumn, at: i.lifecycleAt?.toISOString() ?? null, note: i.lifecycleNote,
         author: i.author.username ?? i.author.name ?? null, supporters: countSupporters(i.interests),
         stars: s.count > 0 ? { count: s.count, average: s.average } : null, updates: countOf("idea", i.id),
-        lastUpdateAt: lastOf("idea", i.id), href: ideaPath(i.id),
+        lastUpdateAt: lastOf("idea", i.id), href: ideaPath(i.id), cover: coverOf("idea", i.id),
       };
     }),
     ...items.map(i => ({
       type: "item" as const, id: i.id, title: i.title, description: i.description, category: i.category,
       column: (i.status === "DONE" ? "DONE" : "PLANNED") as RoadmapColumn,
       at: (i.doneAt ?? i.createdAt).toISOString(), note: null, author: null, stars: null,
-      updates: countOf("item", i.id), lastUpdateAt: lastOf("item", i.id), href: null,
+      updates: countOf("item", i.id), lastUpdateAt: lastOf("item", i.id), href: null, cover: coverOf("item", i.id),
       linkedIdeas: i.ideaIds.flatMap(id => {
         const r = linkedRows.find(x => x.id === id);
         return r ? [{ id: r.id, title: r.title, author: r.author.username ?? r.author.name ?? null, supporters: countSupporters(r.interests) }] : [];
@@ -102,7 +139,22 @@ export async function getRoadmap(viewerId: string) {
     })),
   ].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 
-  return { entries };
+  const now = Date.now();
+  const forYou: RoadmapForYouIdea[] = mineOrSupported
+    .filter(i => i.lifecycle !== "DONE" || (i.lifecycleAt && now - i.lifecycleAt.getTime() < FOR_YOU_DONE_DAYS * 86_400_000))
+    .map(i => {
+      const item = items.find(x => x.ideaIds.includes(i.id));
+      return {
+        id: i.id, title: i.title, stage: i.lifecycle as RoadmapForYouIdea["stage"], at: i.lifecycleAt?.toISOString() ?? null,
+        supporters: countSupporters(i.interests), mine: i.authorId === viewerId,
+        anchor: item ? `item-${item.id}` : `idea-${i.id}`, via: item?.title ?? null,
+      };
+    })
+    // Eigene Ideen zuerst, dann nach letzter Statusänderung
+    .sort((a, b) => Number(b.mine) - Number(a.mine) || (b.at ?? "").localeCompare(a.at ?? ""))
+    .slice(0, 4);
+
+  return { entries, forYou };
 }
 
 // ── Team-Punkte ───────────────────────────────────────────────────────────────

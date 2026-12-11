@@ -135,7 +135,8 @@ export async function finalizeContest(contestId: string): Promise<string> {
   if (contest.status !== "voting") return `Contest ${contest.month}/${contest.year} war bereits abgeschlossen`;
 
   const maxVotes = contest.nominations.reduce((max, n) => Math.max(max, n._count.votes), 0);
-  const winners = contest.nominations.filter((n) => n._count.votes === maxVotes);
+  // Ohne eine einzige Stimme gibt es keinen Sieger (sonst wären alle Clips mit 0 Stimmen "gleichauf" und bekämen Münzen)
+  const winners = maxVotes > 0 ? contest.nominations.filter((n) => n._count.votes === maxVotes) : [];
 
   let message = `Finalized contest ${contest.month}/${contest.year}`;
   if (winners.length > 1) {

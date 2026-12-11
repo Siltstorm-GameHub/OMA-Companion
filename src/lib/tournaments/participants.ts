@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { prepareTeamPool } from "@/lib/team-entries";
 
 type Db = typeof prisma | Prisma.TransactionClient;
 
@@ -19,6 +20,10 @@ type Db = typeof prisma | Prisma.TransactionClient;
  * Gibt die userIds in Anmelde-Reihenfolge zurück. `db`: innerhalb der Auslosungs-Sperre die Transaktion.
  */
 export async function prepareTournamentPool(eventId: string, db: Db = prisma): Promise<{ ids: string[]; notCheckedIn: number }> {
+  // Team-Modus: ausgelost werden Team-Meldungen statt Spielern (lib/team-entries.ts)
+  const mode = await db.event.findUnique({ where: { id: eventId }, select: { teamMode: true } });
+  if (mode?.teamMode) return prepareTeamPool(eventId, db);
+
   const event = await db.event.findUnique({
     where: { id: eventId },
     select: {

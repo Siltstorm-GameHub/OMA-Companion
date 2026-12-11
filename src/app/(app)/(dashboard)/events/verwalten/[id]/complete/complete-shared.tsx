@@ -44,6 +44,8 @@ export interface Props {
   seriesName: string | null;
   seriesIcon?: string | null;
   registeredUsers: User[];
+  /** Team-Modus mit Spielplan: die Platzierung ordnet Teams statt Spieler (Server verteilt auf das Lineup) */
+  rankingUnits?: User[];
   spectatorUsers: User[];
   /** Alle User der Plattform — für Umfragen mit voterEligibility "all" im Live-Umfragen-Panel */
   allUsers: User[];

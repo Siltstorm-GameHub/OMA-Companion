@@ -1,37 +1,38 @@
 "use client";
 // ============================================
-// Roadmap mit zwei Ansichten: "Board" und "Neuigkeiten" (RoadmapNews.tsx: Bugfixes, Updates, Infos).
-// Board: In Prüfung · Wird umgesetzt · Umgesetzt, Filter nach Kategorie, "Neu umgesetzt" als
-// Änderungsliste, Abgelehnte eingeklappt mit Begründung. Jeder Punkt hat aufklappbare Infos mit Screenshots.
-// Das Team (Mods/Admins) legt eigene Punkte an, setzt sie auf umgesetzt und postet Infos.
+// Roadmap als Zeitleiste, von oben nach unten:
+//  - "Für dich": eigene/unterstützte Ideen mit Fortschritt, Punkte, denen man folgt
+//  - "Jetzt in Arbeit": Karten mit Vorschaubild (neuester Screenshot aus den Infos)
+//  - "Als Nächstes": was das Team prüft, als kompakte Liste
+//  - "Verlauf": umgesetzte Punkte (Karten) und Neuigkeiten (Bugfix/Update/Info, RoadmapNews.tsx) nach Monaten
+//  - Abgelehnte eingeklappt mit Begründung, darunter "Idee einreichen"
+// Jeder Punkt hat aufklappbare Infos mit Screenshots. Das Team (Mods/Admins) legt Punkte an, setzt sie auf
+// umgesetzt, postet Infos und Neuigkeiten.
 // ============================================
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatFixed } from "@/lib/format-number";
 import { formatBerlinDate } from "@/lib/time";
 import { IDEA_CATEGORIES, ideaCategoryLabel } from "@/lib/idea-lifecycle";
-import type { RoadmapColumn, RoadmapEntry } from "@/lib/roadmap-service";
-import type { RoadmapNewsDTO } from "@/lib/roadmap-news-shared";
+import type { RoadmapEntry, RoadmapForYouIdea } from "@/lib/roadmap-service";
+import { newsMonthKey, ROADMAP_NEWS_KINDS, type RoadmapNewsDTO, type RoadmapNewsKind } from "@/lib/roadmap-news-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import FileDropZone from "@/components/FileDropZone";
-import { Bell, ChevronDown, ImagePlus, LayoutGrid, Loader2, Newspaper, Plus, Star, Trash2, Upload, X } from "@/components/icons";
+import { ArrowRight, Bell, ChevronDown, ImagePlus, Lightbulb, Loader2, Plus, Star, Trash2, Upload, X } from "@/components/icons";
 import { markRoadmapVisit, readRoadmapVisit } from "@/components/community/RoadmapNewDot";
-import RoadmapNews, { NewsKindChip, uploadRoadmapImage } from "./RoadmapNews";
+import { NewsEntry, NewsForm, TimelineItem, uploadRoadmapImage } from "./RoadmapNews";
 
 interface Update { id: string; bodyMarkdown: string; imageUrls: string[]; createdAt: string; author: { id: string; name: string; image: string | null } }
 
-const COLUMNS: { key: Exclude<RoadmapColumn, "REJECTED">; label: string; short: string; hint: string; tone: string }[] = [
-  { key: "REVIEW", label: "In Prüfung", short: "Prüfung", hint: "Das Team schaut sich das an", tone: "bg-primary" },
-  { key: "PLANNED", label: "Wird umgesetzt", short: "In Arbeit", hint: "Daran wird gearbeitet", tone: "bg-warning" },
-  { key: "DONE", label: "Umgesetzt", short: "Umgesetzt", hint: "Schon da", tone: "bg-success" },
-];
 const FIELD = "w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-subtle focus:border-primary focus:outline-none";
 const MAX_IMAGES = 6;
 const RECENT_DAYS = 30;
+/** So viele Einträge zeigt der Verlauf zunächst */
+const TIMELINE_PAGE = 25;
 
 async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
@@ -40,175 +41,204 @@ async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-type View = "board" | "news";
+type TimelineFilter = "all" | "done" | RoadmapNewsKind;
+type TimelineRow = { kind: "entry"; at: string; entry: RoadmapEntry } | { kind: "news"; at: string; news: RoadmapNewsDTO };
 
-export default function RoadmapClient({ entries, news, initialView, isTeam }: {
-  entries: RoadmapEntry[]; news: RoadmapNewsDTO[]; initialView: View; isTeam: boolean;
+const STAGES = [
+  { key: "REVIEW", label: "Prüfung" },
+  { key: "PLANNED", label: "In Arbeit" },
+  { key: "DONE", label: "Umgesetzt" },
+] as const;
+
+/** Hinspringen und kurz hervorheben (Element muss gerendert sein) */
+function flash(anchor: string): boolean {
+  const el = document.getElementById(anchor);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("ring-2", "ring-primary", "rounded-card");
+  setTimeout(() => el.classList.remove("ring-2", "ring-primary", "rounded-card"), 1600);
+  return true;
+}
+
+function SectionTitle({ children, hint, id }: { children: ReactNode; hint?: string; id?: string }) {
+  return (
+    <div className="flex items-baseline gap-2 px-1">
+      <h2 id={id} className="text-sm font-bold text-fg">{children}</h2>
+      {hint && <span className="text-xs text-subtle">{hint}</span>}
+    </div>
+  );
+}
+
+export default function RoadmapClient({ entries, news, forYou, isTeam }: {
+  entries: RoadmapEntry[]; news: RoadmapNewsDTO[]; forYou: RoadmapForYouIdea[]; isTeam: boolean;
 }) {
-  const [view, setViewState] = useState<View>(initialView);
-  function setView(next: View) {
-    setViewState(next);
-    // Ansicht in der URL merken (Link teilen, Zurück-Taste) — ohne Neuladen
-    const url = new URL(window.location.href);
-    if (next === "news") url.searchParams.set("ansicht", "neuigkeiten");
-    else url.searchParams.delete("ansicht");
-    url.hash = "";
-    window.history.replaceState(null, "", url);
-  }
-  // "zu: Punkt" in einer Neuigkeit → aufs Board wechseln und, sobald es gerendert ist, dorthin springen
-  const [jumpTo, setJumpTo] = useState<string | null>(null);
-  function showItem(id: string) {
-    setView("board");
-    setJumpTo(id);
-  }
-  useEffect(() => {
-    if (view !== "board" || !jumpTo) return;
-    const el = document.getElementById(`item-${jumpTo}`);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    el?.classList.add("ring-2", "ring-primary");
-    setTimeout(() => el?.classList.remove("ring-2", "ring-primary"), 1600);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmaliger Sprung, danach zurücksetzen
-    setJumpTo(null);
-  }, [view, jumpTo]);
-  const [category, setCategory] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
-  // Am Handy eine Spalte nach der anderen (Reiter), ab lg alle drei nebeneinander
-  const [mobileCol, setMobileCol] = useState<Exclude<RoadmapColumn, "REJECTED">>("PLANNED");
+  const [filter, setFilter] = useState<TimelineFilter>("all");
+  const [limit, setLimit] = useState(TIMELINE_PAGE);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
   // "Neu seit deinem letzten Besuch": alten Besuch merken, dann den jetzigen speichern
   const [lastVisit, setLastVisit] = useState<number | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage gibt es erst im Browser
     setLastVisit(readRoadmapVisit());
     markRoadmapVisit();
+    // Alte Links auf die frühere Neuigkeiten-Ansicht → zum Verlauf
+    if (new URLSearchParams(window.location.search).get("ansicht") === "neuigkeiten") {
+      document.getElementById("verlauf")?.scrollIntoView({ block: "start" });
+    }
   }, []);
-  const isNew = (e: RoadmapEntry) => lastVisit !== null && lastVisit > 0 &&
-    [e.at, e.lastUpdateAt].some(t => t && new Date(t).getTime() > lastVisit);
-  const visible = category ? entries.filter(e => e.category === category) : entries;
-  const usedCategories = IDEA_CATEGORIES.filter(c => entries.some(e => e.category === c.id));
-  const recent = entries
-    .filter(e => e.column === "DONE" && e.at && now - new Date(e.at).getTime() < RECENT_DAYS * 86_400_000)
-    .slice(0, 5);
-  const rejected = visible.filter(e => e.column === "REJECTED");
-  const newsIsNew = (iso: string) => lastVisit !== null && lastVisit > 0 && new Date(iso).getTime() > lastVisit;
-  const newNewsCount = news.filter(n => newsIsNew(n.createdAt)).length;
-  const latestNews = news.filter(n => now - new Date(n.createdAt).getTime() < RECENT_DAYS * 86_400_000).slice(0, 3);
-  const teamItems = entries.filter(e => e.type === "item").map(e => ({ id: e.id, title: e.title }));
-
-  const tabs = (
-    <div role="tablist" aria-label="Ansicht" className="flex w-fit gap-1 rounded-control border border-line bg-surface-2 p-1">
-      {([["board", "Board", LayoutGrid], ["news", "Neuigkeiten", Newspaper]] as const).map(([key, label, Icon]) => (
-        <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-control px-3.5 text-sm font-semibold transition-colors ${
-            view === key ? "bg-surface-3 text-fg shadow-card" : "text-muted hover:text-fg"
-          }`}>
-          <Icon className="size-4" /> {label}
-          {key === "news" && newNewsCount > 0 && view !== "news" && (
-            <span className="rounded-full bg-primary px-1.5 text-xs font-bold tabular-nums text-primary-ink" aria-label={`${newNewsCount} neu`}>{newNewsCount}</span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
-
-  if (view === "news") {
-    return (
-      <div className="space-y-6">
-        {tabs}
-        <RoadmapNews news={news} items={teamItems} isTeam={isTeam} isNew={newsIsNew} onShowItem={showItem} />
-      </div>
-    );
+  // Sprung zu einem Punkt, der erst nach "Mehr anzeigen" / Filter zurücksetzen gerendert ist
+  useEffect(() => {
+    if (!jumpTo) return;
+    flash(jumpTo);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmaliger Sprung, danach zurücksetzen
+    setJumpTo(null);
+  }, [jumpTo, limit, filter]);
+  function jump(anchor: string) {
+    if (flash(anchor)) return;
+    setFilter("all");
+    setLimit(Number.MAX_SAFE_INTEGER);
+    setJumpTo(anchor);
   }
 
+  const isNewAt = (iso: string | null) => !!iso && lastVisit !== null && lastVisit > 0 && new Date(iso).getTime() > lastVisit;
+  const isNew = (e: RoadmapEntry) => isNewAt(e.at) || isNewAt(e.lastUpdateAt);
+  const inWork = entries.filter(e => e.column === "PLANNED");
+  const next = entries.filter(e => e.column === "REVIEW");
+  const rejected = entries.filter(e => e.column === "REJECTED");
+  const followed = entries.filter(e => e.following && (e.column === "PLANNED" || (e.column === "DONE" && e.at && now - new Date(e.at).getTime() < RECENT_DAYS * 86_400_000)));
+  const newCount = entries.filter(e => e.column !== "REJECTED" && isNew(e)).length + news.filter(n => isNewAt(n.createdAt)).length;
+  const teamItems = entries.filter(e => e.type === "item").map(e => ({ id: e.id, title: e.title }));
+
+  const allRows: TimelineRow[] = [
+    ...entries.filter(e => e.column === "DONE").map(e => ({ kind: "entry" as const, at: e.at ?? "", entry: e })),
+    ...news.map(n => ({ kind: "news" as const, at: n.createdAt, news: n })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const matches = (r: TimelineRow) => filter === "all" || (filter === "done" ? r.kind === "entry" : r.kind === "news" && r.news.kind === filter);
+  const filtered = allRows.filter(matches);
+  const shown = filtered.slice(0, limit);
+  const months: { key: string; rows: TimelineRow[] }[] = [];
+  for (const r of shown) {
+    const key = r.at ? newsMonthKey(r.at) : "Ohne Datum";
+    const last = months[months.length - 1];
+    if (last?.key === key) last.rows.push(r);
+    else months.push({ key, rows: [r] });
+  }
+  const filters: { id: TimelineFilter; label: string; n: number }[] = [
+    { id: "all", label: "Alles", n: allRows.length },
+    { id: "done", label: "Umgesetzt", n: allRows.filter(r => r.kind === "entry").length },
+    ...ROADMAP_NEWS_KINDS.map(k => ({ id: k.id as TimelineFilter, label: k.plural, n: news.filter(x => x.kind === k.id).length })),
+  ];
+  const [viewer, setViewer] = useState<string | null>(null);
+
   return (
-    <div className="space-y-6">
-      {tabs}
-      {isTeam && <NewItemForm />}
-
-      {(recent.length > 0 || latestNews.length > 0) && (
-      <div className={`grid gap-4 ${recent.length > 0 && latestNews.length > 0 ? "lg:grid-cols-2" : ""}`}>
-      {latestNews.length > 0 && (
-        <section aria-labelledby="latest-news-title" className="rounded-card border border-line bg-surface p-4">
-          <div className="flex items-center gap-2">
-            <h2 id="latest-news-title" className="text-xs font-semibold uppercase tracking-widest text-subtle">Zuletzt</h2>
-            <button type="button" onClick={() => setView("news")} className="ml-auto text-xs font-semibold text-primary-fg hover:underline">Alle Neuigkeiten →</button>
-          </div>
-          <ul className="mt-2 space-y-2">
-            {latestNews.map(n => (
-              <li key={n.id} className="flex items-start gap-2 text-sm">
-                <NewsKindChip kind={n.kind} />
-                <button type="button" onClick={() => setView("news")} className="min-w-0 flex-1 text-left text-fg hover:text-primary-fg">
-                  <span className="line-clamp-2">{n.summary.replace(/[*_`#>]/g, "")}</span>
-                </button>
-                {newsIsNew(n.createdAt)
-                  ? <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>
-                  : <span className="shrink-0 tabular-nums text-xs text-subtle">{formatBerlinDate(n.createdAt, { day: "2-digit", month: "2-digit" })}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {recent.length > 0 && (
-        <section aria-labelledby="recent-title" className="rounded-card border border-success/30 bg-success-soft p-4">
-          <h2 id="recent-title" className="text-xs font-semibold uppercase tracking-widest text-success">Neu umgesetzt</h2>
-          <ul className="mt-2 space-y-1.5">
-            {recent.map(e => (
-              <li key={`${e.type}-${e.id}`} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                {isNew(e) && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>}
-                <span className="tabular-nums text-xs text-subtle">{e.at ? formatBerlinDate(e.at, { day: "2-digit", month: "2-digit" }) : ""}</span>
-                <a href={`#${e.type}-${e.id}`} className="font-semibold text-fg hover:text-primary-fg">{e.title}</a>
-                {e.author && <span className="text-xs text-muted">Idee von {e.author}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      </div>
-      )}
-
-      {usedCategories.length > 1 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Nach Kategorie filtern">
-          {[{ id: null, label: "Alle" } as { id: string | null; label: string }, ...usedCategories].map(c => (
-            <button key={c.id ?? "all"} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
-              className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors ${
-                category === c.id ? "border-primary/40 bg-primary-soft text-primary-fg" : "border-line bg-surface text-muted hover:text-fg"
-              }`}>{c.label}</button>
-          ))}
+    <div className="mx-auto w-full max-w-4xl space-y-8">
+      {(isTeam || newCount > 0) && (
+        <div className="flex flex-wrap items-start gap-2">
+          {newCount > 0 && (
+            <p className="mr-auto inline-flex min-h-10 items-center gap-2 text-sm text-muted">
+              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold tabular-nums text-primary-ink">{newCount}</span>
+              neu seit deinem letzten Besuch
+            </p>
+          )}
+          {isTeam && <NewItemForm />}
         </div>
       )}
 
-      {/* Handy: Reiter statt drei langer Spalten untereinander */}
-      <div role="tablist" aria-label="Spalte" className="grid grid-cols-3 gap-1 rounded-control border border-line bg-surface-2 p-1 lg:hidden">
-        {COLUMNS.map(col => {
-          const n = visible.filter(e => e.column === col.key).length;
-          return (
-            <button key={col.key} type="button" role="tab" aria-selected={mobileCol === col.key} onClick={() => setMobileCol(col.key)}
-              className={`flex min-h-10 items-center justify-center gap-1.5 rounded-control text-sm font-semibold transition-colors ${
-                mobileCol === col.key ? "bg-surface-3 text-fg shadow-card" : "text-muted"
-              }`}>
-              <span className={`size-2 rounded-full ${col.tone}`} /> {col.short} <span className="text-xs text-subtle tabular-nums">{n}</span>
-            </button>
-          );
-        })}
-      </div>
+      {(forYou.length > 0 || followed.length > 0) && (
+        <section aria-labelledby="for-you-title" className="rounded-card border border-primary/40 bg-surface p-4 shadow-card">
+          <h2 id="for-you-title" className="text-xs font-semibold uppercase tracking-widest text-primary-fg">Für dich</h2>
+          <div className={`mt-3 grid gap-4 ${forYou.length > 0 && followed.length > 0 ? "md:grid-cols-2" : ""}`}>
+            {forYou.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-subtle">Deine Ideen</p>
+                {forYou.map(i => <ForYouIdea key={i.id} idea={i} isNew={isNewAt(i.at)} onJump={jump} />)}
+              </div>
+            )}
+            {followed.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-subtle">Du folgst</p>
+                {followed.slice(0, 4).map(e => (
+                  <button key={e.id} type="button" onClick={() => jump(`item-${e.id}`)}
+                    className="flex w-full items-center gap-3 rounded-control border border-line bg-surface-2 p-2 text-left hover:border-primary/40">
+                    {e.cover
+                      // eslint-disable-next-line @next/next/no-img-element -- Blob-Upload
+                      ? <img src={e.cover} alt="" className="size-11 shrink-0 rounded-[0.5rem] object-cover" />
+                      : <span className="grid size-11 shrink-0 place-items-center rounded-[0.5rem] bg-surface-3"><Bell className="size-4 text-subtle" /></span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-fg">{e.title}</span>
+                      <span className="block text-xs text-subtle">
+                        {e.column === "DONE" ? "Umgesetzt" : "In Arbeit"}
+                        {e.lastUpdateAt && ` · neue Info ${formatBerlinDate(e.lastUpdateAt, { day: "2-digit", month: "2-digit" })}`}
+                      </span>
+                    </span>
+                    {isNew(e) && <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        {COLUMNS.map(col => {
-          const items = visible.filter(e => e.column === col.key);
-          return (
-            <section key={col.key} aria-label={col.label} className={`space-y-2.5 ${mobileCol === col.key ? "" : "max-lg:hidden"}`}>
-              <header className="flex items-center gap-2 px-1 max-lg:hidden">
-                <span className={`size-2 rounded-full ${col.tone}`} />
-                <h2 className="text-sm font-bold text-fg">{col.label}</h2>
-                <span className="text-xs text-subtle tabular-nums">{items.length}</span>
-                <span className="ml-auto text-xs text-subtle">{col.hint}</span>
-              </header>
-              {items.length === 0
-                ? <p className="rounded-card border border-dashed border-line p-4 text-center text-xs text-subtle">Noch nichts</p>
-                : items.map(e => <EntryCard key={`${e.type}-${e.id}`} entry={e} isTeam={isTeam} isNew={isNew(e)} />)}
-            </section>
-          );
-        })}
-      </div>
+      <section aria-labelledby="in-work-title" className="space-y-3">
+        <SectionTitle id="in-work-title" hint="Daran arbeitet das Team gerade">Jetzt in Arbeit</SectionTitle>
+        {inWork.length === 0
+          ? <p className="rounded-card border border-dashed border-line p-4 text-center text-sm text-subtle">Gerade nichts Großes in Arbeit — im Verlauf siehst du, was zuletzt passiert ist.</p>
+          : <div className="grid items-start gap-3 sm:grid-cols-2">{inWork.map(e => <EntryCard key={`${e.type}-${e.id}`} entry={e} isTeam={isTeam} isNew={isNew(e)} />)}</div>}
+      </section>
+
+      {next.length > 0 && (
+        <section aria-labelledby="next-title" className="space-y-3">
+          <SectionTitle id="next-title" hint="Das Team schaut sich das an">Als Nächstes</SectionTitle>
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface shadow-card">
+            {next.map(e => <NextRow key={`${e.type}-${e.id}`} entry={e} isTeam={isTeam} isNew={isNew(e)} />)}
+          </ul>
+        </section>
+      )}
+
+      <section id="verlauf" aria-labelledby="timeline-title" className="scroll-mt-24 space-y-3">
+        <SectionTitle id="timeline-title" hint="Umgesetzt, Bugfixes, Updates">Verlauf</SectionTitle>
+        {isTeam && <NewsForm items={teamItems} />}
+        {allRows.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Verlauf filtern">
+            {filters.filter(f => f.id === "all" || f.n > 0).map(f => (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setLimit(TIMELINE_PAGE); }}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
+                  filter === f.id ? "border-primary/40 bg-primary-soft text-primary-fg" : "border-line bg-surface text-muted hover:text-fg"
+                }`}>
+                {f.label} <span className="text-xs tabular-nums text-subtle">{f.n}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {shown.length === 0 ? (
+          <p className="rounded-card border border-dashed border-line p-6 text-center text-sm text-subtle">Hier steht bald, was umgesetzt und verbessert wurde.</p>
+        ) : (
+          <div className="space-y-5">
+            {months.map(m => (
+              <div key={m.key} className="space-y-2">
+                <h3 className="px-1 text-xs font-semibold uppercase tracking-widest text-subtle">{m.key}</h3>
+                <ol className="relative space-y-2.5 before:absolute before:bottom-2 before:left-[0.6rem] before:top-2 before:w-px before:bg-line">
+                  {m.rows.map(r => r.kind === "entry" ? (
+                    <TimelineItem key={`e-${r.entry.type}-${r.entry.id}`} dot="bg-success">
+                      <EntryCard entry={r.entry} isTeam={isTeam} isNew={isNew(r.entry)} />
+                    </TimelineItem>
+                  ) : (
+                    <NewsEntry key={`n-${r.news.id}`} news={r.news} items={teamItems} isTeam={isTeam} isNew={isNewAt(r.news.createdAt)}
+                      onImage={setViewer} onShowItem={id => jump(`item-${id}`)} />
+                  ))}
+                </ol>
+              </div>
+            ))}
+            {filtered.length > shown.length && (
+              <button type="button" onClick={() => setLimit(l => l + TIMELINE_PAGE)} className={buttonClasses("secondary", "md", "w-full")}>
+                Ältere anzeigen ({filtered.length - shown.length})
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       {rejected.length > 0 && (
         <details className="group rounded-card border border-line bg-surface p-4">
@@ -225,7 +255,91 @@ export default function RoadmapClient({ entries, news, initialView, isTeam }: {
           </ul>
         </details>
       )}
+
+      <Link href="/community-board?neu=idee"
+        className="flex items-center gap-3 rounded-card border border-dashed border-primary/40 p-4 text-sm text-fg transition-colors hover:bg-primary-soft">
+        <Lightbulb className="size-5 shrink-0 text-primary-fg" />
+        <span className="flex-1"><span className="font-semibold">Dir fehlt etwas?</span> <span className="text-muted">Reich deine Idee ein — die Community unterstützt, das Team setzt um.</span></span>
+        <ArrowRight className="size-4 shrink-0 text-primary-fg" />
+      </Link>
+
+      {viewer && <Lightbox url={viewer} onClose={() => setViewer(null)} />}
     </div>
+  );
+}
+
+function Lightbox({ url, onClose }: { url: string; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Screenshot" onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-canvas/95 p-4">
+      <button type="button" onClick={onClose} aria-label="Schließen" className="absolute right-3 top-3 grid size-11 place-items-center rounded-control text-muted hover:text-fg"><X className="size-5" /></button>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Blob-Upload */}
+      <img src={url} alt="" className="max-h-full max-w-full rounded-control object-contain" />
+    </div>
+  );
+}
+
+// ── Für dich: eine eigene/unterstützte Idee mit Fortschritt ────────────────────
+
+function ForYouIdea({ idea: i, isNew, onJump }: { idea: RoadmapForYouIdea; isNew: boolean; onJump: (anchor: string) => void }) {
+  const step = STAGES.findIndex(s => s.key === i.stage);
+  const text = i.stage === "DONE" ? "ist umgesetzt" : i.stage === "PLANNED" ? "wird gerade umgesetzt" : "wird vom Team geprüft";
+  return (
+    <button type="button" onClick={() => onJump(i.anchor)}
+      className="block w-full rounded-control border border-line bg-surface-2 p-2.5 text-left hover:border-primary/40">
+      <span className="flex items-start gap-2">
+        <span className="min-w-0 flex-1 text-sm text-fg">
+          {i.mine ? "Deine Idee" : "Unterstützt:"} <span className="font-semibold">{i.title}</span> {text}{i.stage === "DONE" ? " 🎉" : ""}
+        </span>
+        {isNew && <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>}
+      </span>
+      <span className="mt-2 grid grid-cols-3 gap-1" aria-hidden>
+        {STAGES.map((s, idx) => (
+          <span key={s.key} className={`h-1 rounded-full ${idx < step ? "bg-success" : idx === step ? (i.stage === "DONE" ? "bg-success" : "bg-warning") : "bg-surface-3"}`} />
+        ))}
+      </span>
+      <span className="mt-1 grid grid-cols-3 text-[0.7rem] text-subtle">
+        {STAGES.map((s, idx) => <span key={s.key} className={`${idx === 1 ? "text-center" : idx === 2 ? "text-right" : ""} ${idx === step ? "font-semibold text-fg" : ""}`}>{s.label}</span>)}
+      </span>
+      {(i.via || i.supporters > 0) && (
+        <span className="mt-1 block text-xs text-subtle">
+          {i.via && <>Teil von „{i.via}“ · </>}{i.supporters} Unterstützer
+        </span>
+      )}
+    </button>
+  );
+}
+
+// ── Als Nächstes: kompakte Zeile ────────────────────────────────────────────────
+
+function NextRow({ entry: e, isTeam, isNew }: { entry: RoadmapEntry; isTeam: boolean; isNew: boolean }) {
+  const [open, setOpen] = useState(false);
+  const anchor = `${e.type}-${e.id}`;
+  const category = ideaCategoryLabel(e.category);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Hash gibt es erst im Browser
+    if (window.location.hash === `#${anchor}`) setOpen(true);
+  }, [anchor]);
+  return (
+    <li id={anchor} className="scroll-mt-24 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {isNew && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>}
+        {e.href ? <Link href={e.href} className="min-w-0 flex-1 basis-48 text-sm font-semibold text-fg hover:text-primary-fg">{e.title}</Link>
+          : <span className="min-w-0 flex-1 basis-48 text-sm font-semibold text-fg">{e.title}</span>}
+        {category && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted">{category}</span>}
+        {e.supporters > 0 && <span className="text-xs text-subtle">{e.supporters} Unterstützer</span>}
+        {e.stars && <span className="inline-flex items-center gap-0.5 text-xs text-subtle">Ø {formatFixed(e.stars.average, 1)}<Star className="size-3 text-coin" /></span>}
+        {(e.updates > 0 || isTeam) && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+            className="inline-flex min-h-8 items-center gap-1 rounded-control px-1.5 text-xs font-semibold text-primary-fg hover:bg-surface-2">
+            <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+            {e.updates > 0 ? `Infos (${e.updates})` : "Info hinzufügen"}
+          </button>
+        )}
+        {isTeam && e.href && <Link href={e.href} className="text-xs font-semibold text-subtle hover:text-fg">Status ändern</Link>}
+      </div>
+      {open && <Updates type={e.type} id={e.id} isTeam={isTeam} />}
+    </li>
   );
 }
 
@@ -257,12 +371,24 @@ function EntryCard({ entry: e, isTeam, isNew }: { entry: RoadmapEntry; isTeam: b
   }
 
   return (
-    <article id={anchor} className="scroll-mt-24 rounded-card border border-line bg-surface p-3.5 shadow-card">
+    <article id={anchor} className="scroll-mt-24 overflow-hidden rounded-card border border-line bg-surface p-3.5 shadow-card">
+      {e.cover && (
+        <button type="button" onClick={() => setOpen(true)} aria-label="Infos mit Screenshots öffnen"
+          className="-mx-3.5 -mt-3.5 mb-3 block w-[calc(100%+1.75rem)] border-b border-line">
+          {/* eslint-disable-next-line @next/next/no-img-element -- Blob-Upload */}
+          <img src={e.cover} alt="" loading="lazy" className="aspect-[16/7] max-h-44 w-full object-cover" />
+        </button>
+      )}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {e.column === "DONE" && <span className="rounded-full bg-success-soft px-2 py-0.5 font-semibold text-success">Umgesetzt</span>}
         {category && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-muted">{category}</span>}
         {e.type === "item" && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary-fg">Team</span>}
         {isNew && <span className="rounded-full bg-primary px-2 py-0.5 font-bold text-primary-ink">Neu</span>}
-        {e.at && <span className="ml-auto tabular-nums text-subtle">{formatBerlinDate(e.at, { day: "2-digit", month: "2-digit", year: "2-digit" })}</span>}
+        {e.at && (
+          <span className="ml-auto tabular-nums text-subtle">
+            {e.column === "DONE" ? "am " : "seit "}{formatBerlinDate(e.at, { day: "2-digit", month: "2-digit", year: "2-digit" })}
+          </span>
+        )}
       </div>
       <h3 className="mt-1.5 text-sm font-bold leading-snug text-fg">
         {e.href ? <Link href={e.href} className="hover:text-primary-fg">{e.title}</Link> : e.title}
@@ -289,11 +415,13 @@ function EntryCard({ entry: e, isTeam, isNew }: { entry: RoadmapEntry; isTeam: b
       </p>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-          className="inline-flex min-h-9 items-center gap-1 rounded-control px-2 text-xs font-semibold text-primary-fg hover:bg-surface-2">
-          <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-          {e.updates > 0 ? `Infos (${e.updates})` : isTeam ? "Infos hinzufügen" : "Keine Infos"}
-        </button>
+        {(e.updates > 0 || isTeam) && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+            className="inline-flex min-h-9 items-center gap-1 rounded-control px-2 text-xs font-semibold text-primary-fg hover:bg-surface-2">
+            <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+            {e.updates > 0 ? `Infos (${e.updates})` : "Infos hinzufügen"}
+          </button>
+        )}
         {e.type === "item" && <FollowButton itemId={e.id} following={!!e.following} />}
         {isTeam && e.type === "item" && (
           <>
@@ -459,7 +587,7 @@ function NewItemForm() {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", "md")}>
-        <Plus className="size-4" /> Team: Punkt hinzufügen
+        <Plus className="size-4" /> Punkt hinzufügen
       </button>
     );
   }

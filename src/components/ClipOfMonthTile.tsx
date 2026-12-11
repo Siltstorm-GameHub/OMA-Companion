@@ -28,6 +28,17 @@ export type ActiveClipContest = {
   nominationCount: number;
 };
 
+/** Sieger der letzten Wahl zum Clip des Jahres — nur in den Wochen nach dem Ergebnis (lib/clip-home.ts) */
+export type YearWinner = {
+  contestId: string;
+  year: number;
+  /** Bei Gleichstand mehrere — groß steht der erste */
+  clips: WinnerClip[];
+  votes: number | null;
+  /** "big": groß in der Kachel · "row": goldene erste Zeile */
+  phase: "big" | "row";
+};
+
 interface Props {
   winners: WinnerClip[];
   /** Monat des abgeschlossenen Wettbewerbs, z.B. "Oktober" */
@@ -35,6 +46,8 @@ interface Props {
   finishedContestId: string | null;
   active: ActiveClipContest | null;
   ranking: ClipRankingEntry[];
+  /** Clip des Jahres nach dem Ergebnis (sonst null) */
+  yearWinner?: YearWinner | null;
   nowIso: string;
   /** Host für den Twitch-Player (parent=…) — ohne ihn öffnet "Ansehen" die Clip-Seite */
   embedParent?: string | null;
@@ -51,9 +64,9 @@ function TwitchIcon({ className }: { className?: string }) {
   );
 }
 
-function Pill({ children }: { children: ReactNode }) {
+function Pill({ children, gold }: { children: ReactNode; gold?: boolean }) {
   return (
-    <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-canvas/90 px-2.5 py-1 text-xs font-bold text-violet-300 shadow-card">
+    <span className={`absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-canvas/90 px-2.5 py-1 text-xs font-bold shadow-card ${gold ? "text-yellow-300" : "text-violet-300"}`}>
       {children}
     </span>
   );
@@ -67,72 +80,78 @@ const daysLeftLabel = (endsAt: Date, now: Date) => {
   return `noch ${d} Tage`;
 };
 
+const votesLabel = (n: number) => `${n} ${n === 1 ? "Stimme" : "Stimmen"}`;
+
 /**
  * Startseiten-Kachel "Clip des Monats" im selben Gerüst wie die Events-Kachel (HubTile):
- * fest der Sieger-Clip (kein Karussell mehr), darunter Platz 2 und der laufende Wettbewerb.
- * Läuft gerade eine Abstimmung, steht sie vorne.
+ * fest der Sieger-Clip (kein Karussell mehr), darunter Platz 2 und 3. Läuft gerade eine Abstimmung, steht sie vorne.
+ * Nach der Wahl zum Clip des Jahres steht deren Sieger erst groß in der Kachel (der Monatssieger rückt in die
+ * Zeilen), danach noch eine Weile als goldene erste Zeile — eine laufende Abstimmung verdrängt er nie.
  */
-export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId, active, ranking, nowIso, embedParent }: Props) {
+export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId, active, ranking, yearWinner, nowIso, embedParent }: Props) {
   const now = new Date(nowIso);
   const winner = winners[0] ?? null;
   const showVoting = !!active;
   const voteHref = active?.kind === "year" ? "/clip-des-jahres" : "/clip-des-monats";
   const voteTitle = active?.kind === "year" ? `Clip des Jahres ${active.label}` : active ? `Clip des Monats ${active.label}` : "";
-  const pingId = showVoting ? `voting-${active!.id}` : winner ? `winner-${finishedContestId}` : null;
+
+  // Groß gezeigt: Jahressieger (frisch, keine Abstimmung) oder Monatssieger
+  const year = yearWinner && yearWinner.clips.length > 0 ? yearWinner : null;
+  const yearBig = !showVoting && !!year && year.phase === "big";
+  const shownAll = yearBig ? year!.clips : winners;
+  const shown = shownAll[0] ?? null;
+  const shownHref = yearBig ? "/clip-des-jahres" : "/clip-des-monats";
+  const shownPill = yearBig ? `Clip des Jahres ${year!.year}` : `${monthLabel} · Platz 1`;
+  const shownVotes = yearBig ? year!.votes : ranking[0]?.votes;
+  const pingId = showVoting ? `voting-${active!.id}` : yearBig ? `year-winner-${year!.contestId}` : winner ? `winner-${finishedContestId}` : null;
 
   const thumb = (url: string) => url.replace("%{width}", "480").replace("%{height}", "270");
+  const pillContent = <span className="inline-flex items-center gap-1"><Trophy className="w-3.5 h-3.5" />{shownPill}</span>;
 
   // Nach der Abstimmung: der Sieger-Clip direkt startbar (großer Player in der Kachel)
-  const media = !showVoting && winner && embedParent ? (
+  const media = !showVoting && shown && embedParent ? (
     <div className="absolute inset-0 [&>*]:h-full">
-      <TwitchClipEmbed clipUrl={winner.clipUrl} thumbnailUrl={winner.thumbnailUrl} title={winner.clipTitle ?? "Clip des Monats"} parent={embedParent}
+      <TwitchClipEmbed clipUrl={shown.clipUrl} thumbnailUrl={shown.thumbnailUrl} title={shown.clipTitle ?? shownPill} parent={embedParent}
         overlay={<>
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 shadow-card">
               <Play className="ml-0.5 h-5 w-5 text-black" fill="black" />
             </span>
           </span>
-          <Pill><span className="inline-flex items-center gap-1"><Trophy className="w-3.5 h-3.5" />{monthLabel} · Platz 1</span></Pill>
+          <Pill gold={yearBig}>{pillContent}</Pill>
         </>} />
     </div>
   ) : (
-    <Link href={showVoting ? voteHref : "/clip-des-monats"} className="group absolute inset-0 block" aria-label={showVoting ? "Zur Abstimmung" : "Clip ansehen"}>
+    <Link href={showVoting ? voteHref : shownHref} className="group absolute inset-0 block" aria-label={showVoting ? "Zur Abstimmung" : "Clip ansehen"}>
       {showVoting ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src="/clip-contest-voting.png" alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-      ) : winner?.thumbnailUrl ? (
+      ) : shown?.thumbnailUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumb(winner.thumbnailUrl)} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+        <img src={thumb(shown.thumbnailUrl)} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-[#1a0b3d]">
           <Clapperboard className="w-8 h-8 text-gray-600" />
         </div>
       )}
-      {!showVoting && winner && (
+      {!showVoting && shown && (
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
             <Play className="w-4 h-4 text-black ml-0.5" fill="black" />
           </span>
         </span>
       )}
-      <Pill>
+      <Pill gold={yearBig}>
         <NewContentPing id={pingId} storageKey="clip-hub-ping-seen">
-          {showVoting
-            ? <>Abstimmung {voteTitle}</>
-            : winner
-              ? <span className="inline-flex items-center gap-1"><Trophy className="w-3.5 h-3.5" />{monthLabel} · Platz 1</span>
-              : "Clip des Monats"}
+          {showVoting ? <>Abstimmung {voteTitle}</> : shown ? pillContent : "Clip des Monats"}
         </NewContentPing>
       </Pill>
     </Link>
   );
 
-  const winnerVotes = ranking[0]?.votes;
-  const creator = winner
-    ? winner.twitchCreatorLogin
-      ? <span className="inline-flex items-center gap-1 text-violet-300"><TwitchIcon className="w-3 h-3 shrink-0" />{winner.twitchCreatorLogin}</span>
-      : <>von {winner.submittedBy?.username ?? winner.submittedBy?.name ?? "Unbekannt"}</>
-    : null;
+  const creatorOf = (c: WinnerClip) => c.twitchCreatorLogin
+    ? <span className="inline-flex items-center gap-1 text-violet-300"><TwitchIcon className="w-3 h-3 shrink-0" />{c.twitchCreatorLogin}</span>
+    : <>von {c.submittedBy?.username ?? c.submittedBy?.name ?? "Unbekannt"}</>;
 
   const main = showVoting ? (
     <>
@@ -144,16 +163,16 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
       </div>
       <Link href={voteHref} className={`${BTN} bg-violet-500 text-white hover:bg-violet-400`}>Abstimmen</Link>
     </>
-  ) : winner ? (
+  ) : shown ? (
     <>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-white leading-tight">{winner.clipTitle ?? "Clip des Monats"}</p>
+        <p className="truncate text-[15px] font-bold text-white leading-tight">{shown.clipTitle ?? shownPill}</p>
         <p className="truncate text-xs text-muted">
-          {creator}{winnerVotes != null && <> · {winnerVotes} {winnerVotes === 1 ? "Stimme" : "Stimmen"}</>}
-          {winners.length > 1 && <> · Gleichstand mit {winners.length - 1}</>}
+          {creatorOf(shown)}{shownVotes != null && <> · {votesLabel(shownVotes)}</>}
+          {shownAll.length > 1 && <> · geteilter 1. Platz</>}
         </p>
       </div>
-      <Link href="/clip-des-monats" className={`${BTN} border border-line bg-line text-gray-300 hover:bg-line`}>
+      <Link href={shownHref} className={`${BTN} border border-line bg-line text-gray-300 hover:bg-line`}>
         <Play className="w-3 h-3" fill="currentColor" /> Ansehen
       </Link>
     </>
@@ -167,22 +186,45 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
     </>
   );
 
-  // Zeilen: im Abstimmungsmodus der Sieger des Vormonats (Rest: "Clip einreichen"); sonst Platz 2 und 3.
-  const rows: HubRow[] = showVoting
-    ? winner && active!.kind === "month"
-      ? [{ key: "last-winner", href: "/clip-des-monats", lead: <span className="text-yellow-300">{monthLabel.slice(0, 3)}</span>, label: winner.clipTitle ?? "Clip des Monats", hint: <span className="text-gray-500">Sieger</span> }]
-      : []
-    : ranking.slice(1, 3).map((entry, i) => ({
-        key: entry.id,
-        href: "/clip-des-monats",
-        lead: `#${i + 2}`,
-        label: entry.title,
-        hint: <span className="text-gray-500 tabular-nums">{entry.votes} {entry.votes === 1 ? "Stimme" : "Stimmen"}</span>,
-      }));
+  // Goldene Zeile für den Jahressieger (wenn er nicht schon groß steht)
+  const yearRow: HubRow[] = year && !yearBig ? [{
+    key: "year-winner", href: "/clip-des-jahres",
+    lead: <span className="inline-flex items-center gap-0.5 text-yellow-300"><Trophy className="w-3 h-3" aria-hidden />{year.year}</span>,
+    label: year.clips[0].clipTitle ?? `Clip des Jahres ${year.year}`,
+    hint: <span className="text-yellow-300/80">Clip des Jahres</span>,
+  }] : [];
+  const lastMonthRow: HubRow[] = winner
+    ? [{ key: "last-winner", href: "/clip-des-monats", lead: <span className="text-yellow-300">{monthLabel.slice(0, 3)}</span>, label: winner.clipTitle ?? "Clip des Monats", hint: <span className="text-gray-500">Sieger</span> }]
+    : [];
+
+  // Zeilen: im Abstimmungsmodus Jahressieger + Sieger des Vormonats; steht der Jahressieger groß, der Monatssieger;
+  // sonst Jahressieger + Platz 2 und 3. Höchstens zwei Zeilen.
+  const rows: HubRow[] = (showVoting
+    ? [...yearRow, ...(active!.kind === "month" ? lastMonthRow : [])]
+    : yearBig
+      ? lastMonthRow
+      : [
+          ...yearRow,
+          // Ohne den oben gezeigten Sieger (bei Gleichstand steht er nicht zwingend an Stelle 0 der Rangliste)
+          ...ranking.filter(r => r.id !== winner?.id).map((entry): HubRow => {
+            // Gleichstand: gleiche Stimmen = gleicher Platz (1, 1, 3) — ein Mitsieger steht als "#1" mit Pokal da, nicht als "#2"
+            const place = 1 + ranking.filter(r => r.votes > entry.votes).length;
+            return {
+              key: entry.id,
+              href: "/clip-des-monats",
+              lead: place === 1
+                ? <span className="inline-flex items-center gap-0.5 text-yellow-300"><Trophy className="w-3 h-3" aria-hidden />#1</span>
+                : `#${place}`,
+              label: entry.title,
+              hint: <span className="text-gray-500 tabular-nums">{votesLabel(entry.votes)}</span>,
+            };
+          }),
+        ]
+  ).slice(0, 2);
 
   return (
     <HubTile
-      ariaLabel={showVoting ? voteTitle : "Clip des Monats"}
+      ariaLabel={showVoting ? voteTitle : yearBig ? shownPill : "Clip des Monats"}
       accent="violet"
       highlighted={showVoting}
       className="animate-slide-up stagger-2"

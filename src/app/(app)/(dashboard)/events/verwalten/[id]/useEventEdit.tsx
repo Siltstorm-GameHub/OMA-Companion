@@ -1,4 +1,5 @@
 "use client";
+import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 import { normalizeCategory } from "@/lib/event-category";
 import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -41,7 +42,14 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const [startAt, setStartAt]         = useState<string>(toDatetimeLocalBerlin(event.startAt));
   // Generisches, optionales Event-Ende — für alle Event-Typen sichtbar.
   const [endAt, setEndAt] = useState<string>(event.endAt ? toDatetimeLocalBerlin(event.endAt) : "");
-  const [maxPlayers, setMaxPlayers]   = useState<string>(event.maxPlayers?.toString() ?? "");
+  // Team-Modus (lib/team-entries.ts): maxPlayers steht dann für "Max. Teams" (Event.maxTeams)
+  const [teamMode, setTeamMode]       = useState<boolean>(event.teamMode);
+  const [teamSize, setTeamSize]       = useState<string>(event.teamSize?.toString() ?? "");
+  const [teamMaxRoster, setTeamMaxRoster] = useState<string>(event.teamMaxRoster?.toString() ?? "");
+  const [maxPlayers, setMaxPlayers]   = useState<string>((event.teamMode ? event.maxTeams : event.maxPlayers)?.toString() ?? "");
+  // Umschalten nur, solange niemand als Spieler angemeldet ist (siehe api/admin/events)
+  const teamModeLocked = event.registrations.some((r: { role: string }) => r.role !== "spectator")
+    ? "Umschalten geht nur, solange niemand als Spieler angemeldet ist." : null;
   // Optionaler Anmeldeschluss vor dem Start (leer = Anmeldung bis zum Start)
   const [registrationClosesAt, setRegistrationClosesAt] = useState<string>(event.registrationClosesAt ? toDatetimeLocalBerlin(event.registrationClosesAt) : "");
   const [discordChannelId, setDiscordChannelId] = useState<string>(event.discordChannelId ?? "");
@@ -309,7 +317,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
    * gespeicherten ab, erscheint die Speicherleiste. Sofort wirksam sind nur Aktionen: Teilnehmer
    * eintragen/entfernen und im Spielplan das Format anlegen bzw. das Turnier starten. */
   const formSnapshot = JSON.stringify({
-    status, title, description, rules, game, genre, category, startAt, endAt, maxPlayers, registrationClosesAt, discordChannelId,
+    status, title, description, rules, game, genre, category, startAt, endAt, maxPlayers, teamMode, teamSize, teamMaxRoster, registrationClosesAt, discordChannelId,
     eventKind, participationCoins, participationRankPts, placements, polls, spectatorCoins, spectatorRankPts, twitchClipUrl, coverImageUrl,
     blocks: isBlocksEvent ? blocks : null, hidden, registrationLocked, spectatorMode, squadId, omaOriginal,
     partners: [...selectedPartnerIds].sort(),
@@ -340,7 +348,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     const s = savedRef.current as Record<string, never>;
     setStatus(s.status); setTitle(s.title); setDescription(s.description); setRules(s.rules); setGame(s.game);
     setEventKind(s.eventKind); setParticipationRankPts(s.participationRankPts);
-    setGenre(s.genre); setCategory(s.category); setStartAt(s.startAt); setEndAt(s.endAt); setMaxPlayers(s.maxPlayers); setRegistrationClosesAt(s.registrationClosesAt);
+    setGenre(s.genre); setCategory(s.category); setStartAt(s.startAt); setEndAt(s.endAt); setMaxPlayers(s.maxPlayers); setTeamMode(s.teamMode); setTeamSize(s.teamSize); setTeamMaxRoster(s.teamMaxRoster); setRegistrationClosesAt(s.registrationClosesAt);
     setDiscordChannelId(s.discordChannelId); setParticipationCoins(s.participationCoins); setPlacements(s.placements);
     setPolls(s.polls); setSpectatorCoins(s.spectatorCoins); setSpectatorRankPts(s.spectatorRankPts);
     setTwitchClipUrl(s.twitchClipUrl); setCoverImageUrl(s.coverImageUrl); if (s.blocks) setBlocks(s.blocks);
@@ -389,7 +397,11 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         category,
         startAt: fromDatetimeLocalBerlin(startAt).toISOString(),
         endAt: endAt ? fromDatetimeLocalBerlin(endAt).toISOString() : null,
-        maxPlayers: maxPlayers ? Number(maxPlayers) : null,
+        maxPlayers: maxPlayers && !teamMode ? Number(maxPlayers) : null,
+        teamMode,
+        teamSize: teamMode && teamSize ? Number(teamSize) : null,
+        teamMaxRoster: teamMode && teamMaxRoster ? Number(teamMaxRoster) : null,
+        maxTeams: teamMode && maxPlayers ? Number(maxPlayers) : null,
         registrationClosesAt: registrationClosesAt ? fromDatetimeLocalBerlin(registrationClosesAt).toISOString() : null,
         discordChannelId: discordChannelId.trim() || null,
         placementRewardsJson: JSON.stringify({
@@ -743,6 +755,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     } catch { return null; }
   })();
 
+  // Team-Modus mit Spielplan (K.O., Liga, Gruppen): Teilnehmer sind die Team-Meldungen (lib/team-entries.ts)
+  const teamPlan = !!event.teamMode && isDrawFormat(event.format);
   const bracketTournament = event.format ? {
     id: event.id,
     status: event.tournamentStatus ?? "active",
@@ -752,10 +766,16 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     finalRankingJson: event.finalRankingJson,
     finalRankingNote: event.finalRankingNote,
     groupStageJson: event.groupStageJson,
-    participants: event.participants,
+    participants: teamPlan
+      ? (event.teamEntries as { id: string; name: string; groupIndex: number | null }[]).map(t => ({
+          userId: t.id, groupIndex: t.groupIndex, user: { id: t.id, name: t.name, username: t.name, image: null },
+        }))
+      : event.participants,
     matches: event.matches,
   } : null;
   const bracketRegisteredUsers = registeredUsers.filter(u => registeredIds.has(u.id));
+  // Wer im Spielplan landen kann: Spieler bzw. im Team-Modus nur die Team-Meldungen (stehen in participants)
+  const bracketPlanUsers = teamPlan ? [] : bracketRegisteredUsers;
 
   /* ── Render ── */
   const nowDate = new Date(loadedAt);
@@ -809,7 +829,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const backHref = event.series ? `/events/verwalten/reihen/${event.series.id}` : "/events/verwalten";
 
   return {
-    event, squads, rewardLimits, router, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, initialRewards, participationCoins, setParticipationCoins, placements, setPlacements, participationRankPts, setParticipationRankPts, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialSpectatorReward, spectatorCoins, setSpectatorCoins, spectatorRankPts, setSpectatorRankPts, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, usesMatchResultPoints, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, initialSeriesCfg, seriesWinnerMode, setSeriesWinnerMode, seriesWinnerStatField, setSeriesWinnerStatField, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, updatePlacement, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
+    event, squads, rewardLimits, router, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, initialRewards, participationCoins, setParticipationCoins, placements, setPlacements, participationRankPts, setParticipationRankPts, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialSpectatorReward, spectatorCoins, setSpectatorCoins, spectatorRankPts, setSpectatorRankPts, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, usesMatchResultPoints, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, initialSeriesCfg, seriesWinnerMode, setSeriesWinnerMode, seriesWinnerStatField, setSeriesWinnerStatField, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, updatePlacement, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
   };
 }
 

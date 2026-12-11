@@ -381,6 +381,13 @@ model Event {
   // Squads. Event bleibt für alle sichtbar, Zuschauer-Anmeldung bleibt offen.
   squadId              String?
   squad                Squad?        @relation(fields: [squadId], references: [id])
+  // Team-Modus (lib/team-entries.ts): Spieler treten in Teams an. Captain/Co-Captain melden ein Team mit
+  // Lineup (inkl. Ersatz) an; im Turnierbaum stehen dann die Team-Meldungen (EventTeamEntry.id) statt Spielern.
+  teamMode             Boolean       @default(false)
+  teamSize             Int? // Spieler je Team im Match (z. B. 3 bei 3v3)
+  teamMaxRoster        Int? // höchstens so viele Spieler im Lineup inkl. Ersatz (null = keine Grenze)
+  maxTeams             Int? // höchstens so viele Teams (null = unbegrenzt)
+  teamEntries          EventTeamEntry[]
   coverImageUrl        String? // Eigenes Event-Bild (Vercel Blob). Leer = Spiel-Cover, sonst EventCoverDefault
   // OMA Original (nur Mods): Logo-Siegel auf dem Cover. Termine einer Original-Reihe gelten auch ohne
   // dieses Feld als Original (lib/oma-original.ts).
@@ -864,8 +871,11 @@ model EventRegistration {
   attended    Boolean   @default(false)
   role        String    @default("player") // "player" | "spectator"
   checkedInAt DateTime? // Check-in vor Turnierstart (nur relevant bei Event.checkInEnabled)
+  // Team-Modus: Spieler im Lineup dieser Team-Meldung (Stamm- oder Ersatzspieler, alle spielberechtigt)
+  teamEntryId String?
   user        User      @relation(fields: [userId], references: [id])
   event       Event     @relation(fields: [eventId], references: [id])
+  teamEntry   EventTeamEntry? @relation(fields: [teamEntryId], references: [id], onDelete: Cascade)
 
   @@unique([userId, eventId])
 }
@@ -933,6 +943,7 @@ model Squad {
 
   memberships  SquadMembership[]
   joinRequests SquadJoinRequest[]
+  eventEntries EventTeamEntry[]
   events       Event[]
   eventSeries  EventSeries[]
 }
@@ -948,6 +959,26 @@ model SquadMembership {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([squadId, userId])
+}
+
+/// Team-Meldung zu einem Event im Team-Modus (Event.teamMode). Das Lineup sind die EventRegistrations mit
+/// teamEntryId. Im Turnierbaum steht die id dieser Zeile als Teilnehmer (Match.player1Id/player2Id/winnerId).
+model EventTeamEntry {
+  id             String    @id @default(cuid())
+  eventId        String
+  squadId        String?
+  name           String // Teamname beim Anmelden (bleibt stehen, falls das Team später aufgelöst wird)
+  icon           String?
+  registeredById String?
+  seed           Int?
+  groupIndex     Int? // nur group_knockout: Gruppe (0 = A)
+  createdAt      DateTime  @default(now())
+
+  event         Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  squad         Squad?              @relation(fields: [squadId], references: [id], onDelete: SetNull)
+  registrations EventRegistration[]
+
+  @@unique([eventId, squadId])
 }
 
 /// Offene Beitrittsanfrage (User → Team, kind "request") oder Einladung (Team → User, kind "invite").

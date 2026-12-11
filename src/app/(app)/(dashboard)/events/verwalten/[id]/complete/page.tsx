@@ -7,6 +7,7 @@ import { capParticipationCoins, capPlacements, capValue, withTeamLimits } from "
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
+import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 
 type PlacementReward = { place: number; coins: number; rankPoints: number };
 type RewardsConfig = { participationCoins: number; participationRankPts?: number; placements: PlacementReward[] };
@@ -75,6 +76,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
         },
         registrations: { select: { userId: true, role: true, checkedInAt: true } },
         participants: { select: { userId: true } },
+        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } },
         matches: {
           include: {
             entries: { select: { userId: true, statsJson: true } },
@@ -357,6 +359,9 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       seriesName={event.series?.name ?? null}
       seriesIcon={event.series?.icon ?? null}
       registeredUsers={registeredUsers}
+      rankingUnits={event.teamMode && isDrawFormat(event.format)
+        ? event.teamEntries.map(t => ({ id: t.id, name: t.name, username: t.name, image: null }))
+        : undefined}
       spectatorUsers={spectatorUsers}
       allUsers={allUsers}
       tournamentStatFields={tournamentStatFields}

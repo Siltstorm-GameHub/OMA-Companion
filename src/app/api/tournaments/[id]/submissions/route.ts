@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canManageEvent, getSessionUser, requireEventManager } from "@/lib/roles";
 import { ApplyMatchResultError } from "@/lib/tournaments/applyMatchResult";
+import { myTeamEntryId } from "@/lib/team-entries";
 import {
   MAX_NOTE_LENGTH,
   MAX_SCREENSHOTS,
@@ -83,8 +84,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Jeder Teilnehmer des Events (kein Zuschauer) darf Ergebnisse melden — auch für Matches/Spieler,
   // an denen er selbst nicht beteiligt ist.
+  // Team-Modus: im Baum steht die Team-Meldung des Spielers statt seiner userId (lib/team-entries.ts)
+  const me = (await myTeamEntryId(eventId, user.id)) ?? user.id;
   const isInMatch =
-    match.player1Id === user.id || match.player2Id === user.id || match.entries.some((e) => e.userId === user.id);
+    match.player1Id === me || match.player2Id === me || match.entries.some((e) => e.userId === user.id);
   if (!isInMatch) {
     const [reg, participant] = await Promise.all([
       prisma.eventRegistration.findUnique({ where: { userId_eventId: { userId: user.id, eventId } }, select: { role: true } }),
@@ -116,14 +119,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
 
   // 1v1: Meldung des Gegners (der jeweils andere Spieler des Matches), falls vorhanden
-  const opponentId = isDuel && (match.player1Id === user.id || match.player2Id === user.id)
-    ? (match.player1Id === user.id ? match.player2Id : match.player1Id)
+  const opponentId = isDuel && (match.player1Id === me || match.player2Id === me)
+    ? (match.player1Id === me ? match.player2Id : match.player1Id)
     : null;
-  const opponentSub = opponentId
-    ? await prisma.matchResultSubmission.findUnique({
-        where: { matchId_userId_forUserId: { matchId: match.id, userId: opponentId, forUserId: "" } },
+  // Gegner-Team: Meldung eines beliebigen Spielers aus dessen Lineup (neueste zuerst)
+  const opponentSub = !opponentId ? null : me !== user.id
+    ? await prisma.matchResultSubmission.findFirst({
+        where: { matchId: match.id, forUserId: "", status: "pending", user: { eventRegistrations: { some: { eventId, teamEntryId: opponentId } } } },
+        orderBy: { createdAt: "desc" },
       })
-    : null;
+    : await prisma.matchResultSubmission.findUnique({
+        where: { matchId_userId_forUserId: { matchId: match.id, userId: opponentId, forUserId: "" } },
+      });
   if (isConfirm) {
     if (!opponentSub || opponentSub.status !== "pending") {
       return NextResponse.json({ error: "Es gibt keine offene Meldung deines Gegners zum Bestätigen" }, { status: 400 });

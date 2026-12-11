@@ -22,6 +22,7 @@ import { NumberInput } from "@/components/ui/NumberInput";
 import { parseTermTemplate } from "@/lib/series-term-template";
 import { TMT_FORMATS, CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
 import type { EventEdit } from "./useEventEdit";
+import TeamModeFields from "@/components/teams/TeamModeFields";
 
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
@@ -175,13 +176,19 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   <label className={labelCls}>Ende (optional)</label>
                   <input type="datetime-local" value={endAt} onChange={e => setEndAt(e.target.value)} className={inputCls} />
                 </div>
-                {!isSeriesEvent && (
+                {!isSeriesEvent && !(event.type === "tournament" && !isBlocksEvent) && (
                   <div>
                     <label className={labelCls}>Max. Spieler</label>
                     <NumberInput min={2} value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)} placeholder="unbegrenzt" className={inputCls} />
                   </div>
                 )}
               </div>
+              {(event.type === "tournament" && !isBlocksEvent) && (
+                <TeamModeFields
+                  teamMode={ctx.teamMode} setTeamMode={ctx.setTeamMode} max={maxPlayers} setMax={setMaxPlayers}
+                  teamSize={ctx.teamSize} setTeamSize={ctx.setTeamSize} teamMaxRoster={ctx.teamMaxRoster} setTeamMaxRoster={ctx.setTeamMaxRoster}
+                  locked={ctx.teamModeLocked} inputCls={inputCls} labelCls={labelCls} />
+              )}
               <DateHints scheduleMode={event.series?.scheduleMode ?? null} slotIndex={event.slotIndex ?? null} startAt={startAt} endAt={endAt} />
               {isSeriesEvent && event.series?.scheduleMode && (
                 <p className="text-xs text-subtle">Spieler-Limit legst du in der Reihe fest (<Link href={`/events/verwalten/reihen/${event.series!.id}?tab=schedule`} className="text-primary-fg hover:underline">Reiter „Termine“ → Vorlage</Link>).</p>

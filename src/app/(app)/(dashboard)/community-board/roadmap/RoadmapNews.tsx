@@ -2,15 +2,14 @@
 // ============================================
 // Roadmap → Neuigkeiten: kleine Meldungen des Teams (Bugfix · Update · Info). Ein, zwei Sätze, optional
 // Details (Markdown, aufklappbar) und Screenshots, optional einem Roadmap-Punkt zugeordnet.
-// Verlauf nach Monaten, Filter nach Art. Das Team postet, bearbeitet und löscht direkt im Verlauf.
+// Stehen im Verlauf der Roadmap (RoadmapClient) zwischen den umgesetzten Punkten.
 // ============================================
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatBerlinDate } from "@/lib/time";
 import {
-  newsMonthKey,
   ROADMAP_NEWS_BODY_MAX,
   ROADMAP_NEWS_KINDS,
   ROADMAP_NEWS_MAX_IMAGES,
@@ -59,81 +58,10 @@ export function NewsKindChip({ kind }: { kind: RoadmapNewsKind }) {
   );
 }
 
-export default function RoadmapNews({ news, items, isTeam, isNew, onShowItem }: {
-  news: RoadmapNewsDTO[];
-  /** Team-Punkte der Roadmap, denen eine Meldung zugeordnet werden kann */
-  items: { id: string; title: string }[];
-  isTeam: boolean;
-  isNew: (iso: string) => boolean;
-  /** "zu: Punkt" angeklickt → aufs Board wechseln und dorthin springen */
-  onShowItem: (id: string) => void;
-}) {
-  const [kind, setKind] = useState<RoadmapNewsKind | null>(null);
-  const [viewer, setViewer] = useState<string | null>(null);
-  const visible = kind ? news.filter((n) => n.kind === kind) : news;
+// ── Eine Meldung im Verlauf ─────────────────────────────────────────────────────
+// Nur Kurztext → eine Zeile. Mit Screenshots oder Details → Karte.
 
-  // Nach Monaten gruppieren (news ist schon absteigend sortiert)
-  const months: { key: string; rows: RoadmapNewsDTO[] }[] = [];
-  for (const n of visible) {
-    const key = newsMonthKey(n.createdAt);
-    const last = months[months.length - 1];
-    if (last?.key === key) last.rows.push(n);
-    else months.push({ key, rows: [n] });
-  }
-
-  return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      {isTeam && <NewsForm items={items} />}
-
-      {news.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Nach Art filtern">
-          {[{ id: null, plural: "Alle" } as { id: RoadmapNewsKind | null; plural: string }, ...ROADMAP_NEWS_KINDS].map((k) => {
-            const n = k.id ? news.filter((x) => x.kind === k.id).length : news.length;
-            if (k.id && n === 0) return null;
-            return (
-              <button key={k.id ?? "all"} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
-                  kind === k.id ? "border-primary/40 bg-primary-soft text-primary-fg" : "border-line bg-surface text-muted hover:text-fg"
-                }`}>
-                {k.plural} <span className="text-xs tabular-nums text-subtle">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {visible.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line p-6 text-center text-sm text-subtle">
-          {isTeam ? "Noch keine Neuigkeiten — die erste oben eintragen." : "Noch keine Neuigkeiten."}
-        </p>
-      ) : (
-        months.map((m) => (
-          <section key={m.key} aria-label={m.key} className="space-y-2">
-            <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-subtle">{m.key}</h2>
-            <ol className="relative space-y-2 before:absolute before:bottom-3 before:left-[1.05rem] before:top-3 before:w-px before:bg-line">
-              {m.rows.map((n) => (
-                <NewsEntry key={n.id} news={n} items={items} isTeam={isTeam} isNew={isNew(n.createdAt)} onImage={setViewer} onShowItem={onShowItem} />
-              ))}
-            </ol>
-          </section>
-        ))
-      )}
-
-      {viewer && (
-        <div role="dialog" aria-modal="true" aria-label="Screenshot" onClick={() => setViewer(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-canvas/95 p-4">
-          <button type="button" onClick={() => setViewer(null)} aria-label="Schließen" className="absolute right-3 top-3 grid size-11 place-items-center rounded-control text-muted hover:text-fg"><X className="size-5" /></button>
-          {/* eslint-disable-next-line @next/next/no-img-element -- Blob-Upload */}
-          <img src={viewer} alt="" className="max-h-full max-w-full rounded-control object-contain" />
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Eine Meldung ──────────────────────────────────────────────────────────────
-
-function NewsEntry({ news: n, items, isTeam, isNew, onImage, onShowItem }: {
+export function NewsEntry({ news: n, items, isTeam, isNew, onImage, onShowItem }: {
   news: RoadmapNewsDTO; items: { id: string; title: string }[]; isTeam: boolean; isNew: boolean;
   onImage: (url: string) => void; onShowItem: (id: string) => void;
 }) {
@@ -141,7 +69,7 @@ function NewsEntry({ news: n, items, isTeam, isNew, onImage, onShowItem }: {
   const [editing, setEditing] = useState(false);
   const router = useRouter();
   const s = NEWS_KIND_STYLE[n.kind];
-  const Icon = s.icon;
+  const rich = n.imageUrls.length > 0 || !!n.bodyMarkdown;
 
   async function remove() {
     if (!window.confirm("Diese Neuigkeit löschen?")) return;
@@ -150,69 +78,89 @@ function NewsEntry({ news: n, items, isTeam, isNew, onImage, onShowItem }: {
   }
 
   if (editing) {
-    return <li className="relative pl-10"><NewsForm items={items} initial={n} onClose={() => setEditing(false)} /></li>;
+    return <TimelineItem dot={s.dot} small><NewsForm items={items} initial={n} onClose={() => setEditing(false)} /></TimelineItem>;
+  }
+
+  const meta = (
+    <>
+      {isNew && <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>}
+      {n.item && (
+        <button type="button" onClick={() => onShowItem(n.item!.id)} title="Auf der Roadmap zeigen"
+          className="max-w-[12rem] shrink truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted hover:text-fg">zu: {n.item.title}</button>
+      )}
+    </>
+  );
+  const teamActions = isTeam && (
+    <span className="flex shrink-0 items-center">
+      <button type="button" onClick={() => setEditing(true)} aria-label="Bearbeiten" title={`Von ${n.author} · bearbeiten`} className="grid size-8 place-items-center rounded-control text-subtle hover:text-fg"><Pencil className="size-3.5" /></button>
+      <button type="button" onClick={remove} aria-label="Löschen" className="grid size-8 place-items-center rounded-control text-subtle hover:text-danger"><Trash2 className="size-3.5" /></button>
+    </span>
+  );
+  const date = (
+    <time dateTime={n.createdAt} className="shrink-0 tabular-nums text-xs text-subtle">
+      {formatBerlinDate(n.createdAt, { day: "2-digit", month: "2-digit" })}
+    </time>
+  );
+
+  if (!rich) {
+    return (
+      <TimelineItem id={`news-${n.id}`} dot={s.dot} small>
+        <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 py-0.5">
+          <NewsKindChip kind={n.kind} />
+          <MarkdownLite text={n.summary} className="min-w-0 flex-1 basis-56 text-sm text-fg [&_p]:m-0" />
+          {meta}
+          {date}
+          {teamActions}
+        </div>
+      </TimelineItem>
+    );
   }
 
   return (
-    <li id={`news-${n.id}`} className="relative scroll-mt-24 pl-10">
-      <span className={`absolute left-1.5 top-3 grid size-7 place-items-center rounded-full ring-4 ring-canvas ${s.chip}`} aria-hidden>
-        <Icon className="size-3.5" />
-      </span>
+    <TimelineItem id={`news-${n.id}`} dot={s.dot} small>
       <article className="rounded-card border border-line bg-surface p-3.5 shadow-card">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
           <NewsKindChip kind={n.kind} />
-          {isNew && <span className="rounded-full bg-primary px-2 py-0.5 font-bold text-primary-ink">Neu</span>}
-          {n.item && (
-            <button type="button" onClick={() => onShowItem(n.item!.id)} title="Auf der Roadmap zeigen"
-              className="max-w-full truncate rounded-full bg-surface-3 px-2 py-0.5 text-muted hover:text-fg">zu: {n.item.title}</button>
-          )}
-          <time dateTime={n.createdAt} className="ml-auto tabular-nums text-subtle">
-            {formatBerlinDate(n.createdAt, { day: "2-digit", month: "2-digit", year: "numeric" })}
-          </time>
+          {meta}
+          <span className="ml-auto flex items-center gap-1">{date}{teamActions}</span>
         </div>
         <MarkdownLite text={n.summary} className="mt-1.5 text-sm text-fg" />
-
         {n.imageUrls.length > 0 && (
           <div className={`mt-2 grid gap-1.5 ${n.imageUrls.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
             {n.imageUrls.map((url) => (
               <button key={url} type="button" onClick={() => onImage(url)} aria-label="Screenshot vergrößern"
                 className="block overflow-hidden rounded-control border border-line">
                 {/* eslint-disable-next-line @next/next/no-img-element -- Blob-Upload */}
-                <img src={url} alt="" loading="lazy" className={`w-full object-cover ${n.imageUrls.length === 1 ? "max-h-64" : "aspect-video"}`} />
+                <img src={url} alt="" loading="lazy" className={`w-full object-cover ${n.imageUrls.length === 1 ? "max-h-52" : "aspect-video"}`} />
               </button>
             ))}
           </div>
         )}
-
-        {n.bodyMarkdown && open && (
-          <MarkdownLite text={n.bodyMarkdown} className="mt-2 border-t border-line pt-2 text-sm text-fg/90" />
-        )}
-
-        {(n.bodyMarkdown || isTeam) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            {n.bodyMarkdown && (
-              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-                className="-ml-2 inline-flex min-h-8 items-center gap-1 rounded-control px-2 text-xs font-semibold text-primary-fg hover:bg-surface-2">
-                <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} /> {open ? "Weniger" : "Details"}
-              </button>
-            )}
-            {isTeam && (
-              <span className="ml-auto flex items-center gap-0.5">
-                <span className="mr-1 text-xs text-subtle">{n.author}</span>
-                <button type="button" onClick={() => setEditing(true)} aria-label="Bearbeiten" className="grid size-8 place-items-center rounded-control text-subtle hover:text-fg"><Pencil className="size-3.5" /></button>
-                <button type="button" onClick={remove} aria-label="Löschen" className="grid size-8 place-items-center rounded-control text-subtle hover:text-danger"><Trash2 className="size-3.5" /></button>
-              </span>
-            )}
-          </div>
+        {n.bodyMarkdown && open && <MarkdownLite text={n.bodyMarkdown} className="mt-2 border-t border-line pt-2 text-sm text-fg/90" />}
+        {n.bodyMarkdown && (
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+            className="-ml-2 mt-1 inline-flex min-h-8 items-center gap-1 rounded-control px-2 text-xs font-semibold text-primary-fg hover:bg-surface-2">
+            <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} /> {open ? "Weniger" : "Details"}
+          </button>
         )}
       </article>
+    </TimelineItem>
+  );
+}
+
+/** Ein Eintrag auf der Zeitleiste: Punkt auf der Linie links, Inhalt rechts. small = kleiner Punkt (Meldungen) */
+export function TimelineItem({ id, dot, small, children }: { id?: string; dot: string; small?: boolean; children: ReactNode }) {
+  return (
+    <li id={id} className="relative scroll-mt-24 pl-7">
+      <span aria-hidden className={`absolute rounded-full ring-4 ring-canvas ${dot} ${small ? "left-[0.3rem] top-3 size-2.5" : "left-0.5 top-3.5 size-3.5"}`} />
+      {children}
     </li>
   );
 }
 
 // ── Team: Neuigkeit posten / bearbeiten ──────────────────────────────────────
 
-function NewsForm({ items, initial, onClose }: { items: { id: string; title: string }[]; initial?: RoadmapNewsDTO; onClose?: () => void }) {
+export function NewsForm({ items, initial, onClose }: { items: { id: string; title: string }[]; initial?: RoadmapNewsDTO; onClose?: () => void }) {
   const editing = !!initial;
   const [open, setOpen] = useState(editing);
   const [kind, setKind] = useState<RoadmapNewsKind>(initial?.kind ?? "fix");
@@ -262,7 +210,7 @@ function NewsForm({ items, initial, onClose }: { items: { id: string; title: str
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", "md")}>
-        <Plus className="size-4" /> Team: Neuigkeit posten
+        <Plus className="size-4" /> Neuigkeit posten
       </button>
     );
   }

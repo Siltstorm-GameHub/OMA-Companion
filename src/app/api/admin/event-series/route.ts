@@ -9,7 +9,7 @@ import { revalidateTag } from "next/cache";
 import { requireRole, requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { capCaptainRewardFields, capMatchResultPoints, capSpectatorRewardJson, withTeamLimits } from "@/lib/captain-reward-limits";
-import { parseTermTemplate, sanitizeTermTemplate, templateTermFields } from "@/lib/series-term-template";
+import { parseTermTemplate, sanitizeTermTemplate, templateTeamFields, templateTermFields } from "@/lib/series-term-template";
 import { mergeTermStatFields, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseStatAliases, parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { discardUnusedPolls } from "@/lib/event-polls";
@@ -367,10 +367,22 @@ export async function PATCH(req: NextRequest) {
   if (fields.termTemplateJson && fields.applyTermTemplateToUpcoming === true) {
     const tpl = parseTermTemplate(fields.termTemplateJson);
     if (tpl) {
-      await prisma.event.updateMany({
+      // Team-Modus wechseln nur bei Terminen ohne Spieler-Anmeldungen (sonst passen Einzel-Anmeldungen und
+      // Team-Meldungen nicht zusammen); dort, wo er nicht wechseln darf, nur die Zuschauer-Einstellungen
+      const upcoming = await prisma.event.findMany({
         where: { seriesId, startAt: { gt: new Date() }, status: { in: ["open", "closed"] } },
-        data: templateTermFields(tpl),
+        select: { id: true, teamMode: true, _count: { select: { registrations: { where: { role: { not: "spectator" } } } } } },
       });
+      const full = { ...templateTermFields(tpl), ...templateTeamFields(tpl) };
+      const canSwitch = upcoming.filter(e => e.teamMode === !!tpl.team || e._count.registrations === 0).map(e => e.id);
+      const keepMode = upcoming.filter(e => !canSwitch.includes(e.id)).map(e => e.id);
+      if (canSwitch.length) await prisma.event.updateMany({ where: { id: { in: canSwitch } }, data: full });
+      if (keepMode.length) {
+        await prisma.event.updateMany({
+          where: { id: { in: keepMode } },
+          data: { spectatorMode: full.spectatorMode, spectatorRewardJson: full.spectatorRewardJson },
+        });
+      }
     }
   }
 

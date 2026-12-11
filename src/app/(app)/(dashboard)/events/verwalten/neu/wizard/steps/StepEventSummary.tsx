@@ -1,4 +1,5 @@
 "use client";
+import { teamModeLabel } from "@/lib/teams-shared";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import { fromDatetimeLocalBerlin, formatBerlinDateTime } from "@/lib/time";
@@ -29,7 +30,7 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
           {startAt && <p>📅 {formatBerlinDateTime(fromDatetimeLocalBerlin(startAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
           {endAt && <p>⏹️ Ende: {formatBerlinDateTime(fromDatetimeLocalBerlin(endAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
           {game && <p>🎮 {game}{genreCfg ? ` · ${genreCfg.label}` : ""}</p>}
-          {maxPlayers && <p>👥 Max. {maxPlayers} Spieler</p>}
+          {w.teamMode ? <p>👥 Teams: {teamModeLabel({ teamSize: Number(w.teamSize) || null, teamMaxRoster: Number(w.teamMaxRoster) || null })}{maxPlayers ? `, max. ${maxPlayers} Teams` : ""}</p> : maxPlayers && <p>👥 Max. {maxPlayers} Spieler</p>}
           {spectatorMode && <p>👁️ Zuschauer-Modus aktiv</p>}
           {eventType === "tournament" && (
             <p>⚔️ Format: {formatLabel(!seriesFixedFormat && format === "round_robin" && playHomeAway ? "liga" : (seriesFixedFormat ?? format))}

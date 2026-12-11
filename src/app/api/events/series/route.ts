@@ -10,7 +10,8 @@ import { SEASON_PLANNED, assignMovedEvents, serializePlannedStart, takeOverPendi
 import { prisma } from "@/lib/prisma";
 import { previewTerms, sanitizeSchedule, scheduleProblem, serializeSchedule } from "@/lib/series-schedule";
 import { ensureSeriesSchedule } from "@/lib/series-schedule-server";
-import { sanitizeTermTemplate } from "@/lib/series-term-template";
+import { sanitizeTermTemplate, templateTermFields } from "@/lib/series-term-template";
+import { teamModeProblem } from "@/lib/teams-shared";
 import { publishEvent } from "@/lib/event-publish";
 import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
@@ -82,6 +83,16 @@ export async function POST(req: NextRequest) {
   const pollsJson         = pollsConfigJson      != null ? JSON.stringify(pollsConfigJson)      : null;
   const spectatorJson     = spectatorRewardJson  != null ? JSON.stringify(spectatorRewardJson)  : null;
   const spectatorEnabled  = spectatorMode === true;
+  // Termin-Vorlage (lib/series-term-template.ts): Spieler-Limit, Zuschauer und Team-Modus (nur bei Turnieren)
+  const teamOn = body.eventType === "tournament" && rawBody.teamMode === true;
+  const teamProblem = teamOn ? teamModeProblem({ teamMode: true, teamSize: Number(rawBody.teamSize) || null, teamMaxRoster: rawBody.teamMaxRoster ? Number(rawBody.teamMaxRoster) : null, maxTeams: null }) : null;
+  if (teamProblem) return NextResponse.json({ error: teamProblem }, { status: 400 });
+  const termTpl = sanitizeTermTemplate({
+    maxPlayers: rawBody.maxPlayers ?? null,
+    spectatorMode: spectatorEnabled,
+    spectatorReward: spectatorJson ? JSON.parse(spectatorJson) : undefined,
+    team: teamOn ? { size: rawBody.teamSize, maxRoster: rawBody.teamMaxRoster ?? null } : null,
+  });
   // Turniervorlage für alle Termine der Reihe (Gruppenphase, Check-in, Punktemodus)
   const template = parseTournamentTemplate(
     typeof tournamentTemplateJson === "string" ? tournamentTemplateJson : tournamentTemplateJson ? JSON.stringify(tournamentTemplateJson) : null,
@@ -159,11 +170,7 @@ export async function POST(req: NextRequest) {
           scheduleMode: schedule?.mode ?? null,
           scheduleJson: schedule ? serializeSchedule(schedule) : null,
           // Termin-Vorlage aus dem Assistenten (Zuschauer) — neue Termine übernehmen sie
-          termTemplateJson: JSON.stringify(sanitizeTermTemplate({
-            maxPlayers: rawBody.maxPlayers ?? null,
-            spectatorMode: spectatorEnabled,
-            spectatorReward: spectatorJson ? JSON.parse(spectatorJson) : undefined,
-          })),
+          termTemplateJson: JSON.stringify(termTpl),
           placementRewardsJson: placementJson,
           pollsConfigJson: pollsJson,
           seriesStatConfig: seriesStatConfig ?? null,
@@ -217,7 +224,7 @@ export async function POST(req: NextRequest) {
         // Wie jeder spätere Termin (lib/series-generate.ts): Spieler-Limit aus der Vorlage, Stat-Felder aus
         // der Reihen-Konfiguration — vorher fehlten beide beim ersten Termin
         const firstStatFields = seriesTermStatFields(typeof seriesStatConfig === "string" ? seriesStatConfig : seriesStatConfig ? JSON.stringify(seriesStatConfig) : null);
-        const firstMaxPlayers = sanitizeTermTemplate({ maxPlayers: rawBody.maxPlayers ?? null })?.maxPlayers ?? null;
+        const firstTermFields = termTpl ? templateTermFields(termTpl) : { maxPlayers: null };
         const firstEvent = await prisma.event.create({
           data: {
             title: `${name.trim()} #1`,
@@ -240,7 +247,7 @@ export async function POST(req: NextRequest) {
             pollsConfigJson: pollsJson,
             spectatorMode: spectatorEnabled,
             spectatorRewardJson: spectatorEnabled ? spectatorJson : null,
-            maxPlayers: firstMaxPlayers,
+            ...firstTermFields,
             ...(firstStatFields.length > 0 && { statFields: JSON.stringify(firstStatFields) }),
             ...templateFields,
           },

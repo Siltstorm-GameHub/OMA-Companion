@@ -19,7 +19,7 @@ import { eventManagerIds } from "@/lib/event-managers";
 
 export type RegistrationBlock = {
   status: number; error: string;
-  reason: "closed" | "locked" | "squad" | "full" | "hidden" | "deadline" | "spectators_off";
+  reason: "closed" | "locked" | "squad" | "full" | "hidden" | "deadline" | "spectators_off" | "team";
 };
 
 type EventForRegistration = {
@@ -33,6 +33,8 @@ type EventForRegistration = {
   squadId: string | null;
   maxPlayers: number | null;
   spectatorMode: boolean;
+  /** Team-Modus: Spieler kommen nur über die Team-Meldung ihres Captains (lib/team-entries.ts) */
+  teamMode?: boolean;
   series: { registrationLocked: boolean; squadId: string | null; hidden: boolean; scheduleMode?: string | null } | null;
   completionData?: string | null;
   /** Turnier schon ausgelost (Spielplan steht) — neue Spieler kämen nicht mehr in den Baum */
@@ -42,12 +44,12 @@ type EventForRegistration = {
 const REGISTRATION_SELECT = {
   status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true, registrationLocked: true,
   registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true, format: true, title: true,
-  createdById: true, checkInEnabled: true, completionData: true,
+  createdById: true, checkInEnabled: true, completionData: true, teamMode: true,
   series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true } },
 } as const;
 
 /** Gemeinsame Sperren für Spieler und Zuschauer: beendet, unsichtbar/abgelehnt, gesperrt, Anmeldeschluss, Start. */
-function commonBlock(event: EventForRegistration, now: Date): RegistrationBlock | null {
+export function commonBlock(event: EventForRegistration, now: Date): RegistrationBlock | null {
   if (event.status === "cancelled") return { status: 400, error: "Dieser Termin fällt aus", reason: "closed" };
   if (["finished", "archived", "umfrage"].includes(event.status)) return { status: 400, error: "Die Anmeldung ist geschlossen", reason: "closed" };
   // Ausgeblendete oder abgelehnte Events nehmen keine Anmeldungen an (auch nicht per direktem Link/API)
@@ -75,6 +77,9 @@ export async function playerRegistrationBlock(
   if (common) return common;
   if (event.drawn) {
     return { status: 409, error: "Das Turnier ist schon ausgelost, neue Spieler kommen nicht mehr in den Spielplan. Frag den Veranstalter.", reason: "closed" };
+  }
+  if (event.teamMode) {
+    return { status: 403, error: "Bei diesem Event treten Teams an. Dein Captain oder Co-Captain meldet das Team mit Lineup an.", reason: "team" };
   }
   const restrictedSquadId = event.squadId ?? event.series?.squadId ?? null;
   if (restrictedSquadId) {
@@ -164,6 +169,23 @@ export function unregisterBlock(
   return null;
 }
 
+/**
+ * Team-Modus: Kann ein Spieler sich selbst aus dem Lineup nehmen? Nur, solange sein Team danach noch genug
+ * Spieler hat — sonst passt der Captain das Lineup an oder meldet das Team ab (lib/team-entries.ts).
+ */
+async function leaveLineupBlock(teamEntryId: string): Promise<string | null> {
+  const entry = await prisma.eventTeamEntry.findUnique({
+    where: { id: teamEntryId },
+    select: { event: { select: { teamSize: true } }, _count: { select: { registrations: true } } },
+  });
+  if (!entry) return null;
+  const min = Math.max(1, entry.event.teamSize ?? 1);
+  if (entry._count.registrations - 1 < min) {
+    return `Ohne dich hätte dein Team zu wenige Spieler (mindestens ${min}). Sag deinem Captain Bescheid.`;
+  }
+  return null;
+}
+
 /** Tipper informieren, deren getippter Spieler sich abgemeldet hat (Regel "prediction_player_left"). */
 async function notifyPredictionPlayerLeft(eventId: string, playerId: string, eventTitle: string) {
   const tippers = await prisma.eventWinnerPrediction.findMany({
@@ -191,10 +213,10 @@ export async function switchToSpectator(userId: string, eventId: string, now = n
   if (!event.spectatorMode) return { ok: false, status: 400, error: "Zuschauer sind bei diesem Event nicht vorgesehen" };
   const reg = await prisma.eventRegistration.findUnique({ where: { userId_eventId: { userId, eventId } } });
   if (!reg || reg.role === "spectator") return { ok: false, status: 400, error: "Du bist nicht als Spieler angemeldet" };
-  const blocked = unregisterBlock(event, event._count.matches > 0, now);
+  const blocked = unregisterBlock(event, event._count.matches > 0, now) ?? (reg.teamEntryId ? await leaveLineupBlock(reg.teamEntryId) : null);
   if (blocked) return { ok: false, status: 409, error: blocked };
   await prisma.$transaction([
-    prisma.eventRegistration.update({ where: { id: reg.id }, data: { role: "spectator", checkedInAt: null } }),
+    prisma.eventRegistration.update({ where: { id: reg.id }, data: { role: "spectator", checkedInAt: null, teamEntryId: null } }),
     prisma.tournamentParticipant.deleteMany({ where: { userId, eventId } }),
   ]);
   await promoteFromWaitlist(eventId).catch(err => console.error("[waitlist] Nachrücken fehlgeschlagen", eventId, err));
@@ -225,7 +247,7 @@ export async function unregisterFromEvent(userId: string, eventId: string, now =
   // Zuschauer nehmen niemandem einen Platz weg: abmelden bis zum Abschluss (nicht nur bis zum Start)
   const blocked = reg.role === "spectator"
     ? (event.completionData || ["finished", "archived", "umfrage"].includes(event.status) ? "Das Event ist abgeschlossen, abmelden geht nicht mehr." : null)
-    : unregisterBlock(event, event._count.matches > 0, now);
+    : unregisterBlock(event, event._count.matches > 0, now) ?? (reg.teamEntryId ? await leaveLineupBlock(reg.teamEntryId) : null);
   if (blocked) return { ok: false, status: 409, error: blocked };
 
   await prisma.eventRegistration.delete({ where: { id: reg.id } });

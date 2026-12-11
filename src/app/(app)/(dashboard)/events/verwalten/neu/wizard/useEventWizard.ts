@@ -27,6 +27,7 @@ import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type PlacementReward, type StatRow, type SeasonPrefill } from "./shared";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
+import { teamModeProblem } from "@/lib/teams-shared";
 
 export type EventWizardProps = {
   series: SeriesOption[];
@@ -97,6 +98,10 @@ export function useEventWizard({
   const [game, setGame]               = useState(tpl?.game ?? gamePrefill?.name ?? proposalPrefill?.game ?? "");
   const [genre, setGenre]             = useState<EventGenre | null>(tpl?.genre ?? gamePrefill?.genre ?? null);
   const [maxPlayers, setMaxPlayers]   = useState(tpl?.maxPlayers ?? "");
+  // Team-Modus (lib/team-entries.ts): Teams mit Lineup statt Einzelspieler. maxPlayers gilt dann als "Max. Teams".
+  const [teamMode, setTeamMode]           = useState(false);
+  const [teamSize, setTeamSize]           = useState("");
+  const [teamMaxRoster, setTeamMaxRoster] = useState("");
   const [description, setDescription] = useState(tpl?.description ?? proposalPrefill?.description ?? "");
   // Eigenes Cover (Upload, URL oder Vorlage aus EVENT_COVER_PRESETS) — leer = Spiel-Cover bzw. Standard-Motiv
   const [eventCoverUrl, setEventCoverUrl] = useState(tpl?.coverImageUrl ?? "");
@@ -137,6 +142,8 @@ export function useEventWizard({
   const [blocks, setBlocks] = useState<BlocksEventConfig>(DEFAULT_BLOCKS_EVENT);
   const isBlocksEvent = game === BLOCKS_GAME;
   const isBlocksChallenge = isBlocksEvent && blocks.kind === "challenge";
+  // Team-Modus nur bei Turnieren (nicht OMA Blocks)
+  const teamModeOn = teamMode && eventType === "tournament" && !isBlocksEvent;
 
   // ── Series mode state ─────────────────────────────────────────────────────────
   const [seriesName, setSeriesName]     = useState(seasonPrefill?.name ?? "");
@@ -432,8 +439,8 @@ export function useEventWizard({
   /** Wie eventDataProblem, für die Grunddaten einer Reihe */
   function seriesDataProblem(): string | null {
     if (!seriesName.trim()) return "Gib der Reihe einen Namen.";
-    if (seriesMaxPlayers && (!Number.isInteger(Number(seriesMaxPlayers)) || Number(seriesMaxPlayers) < 2)) return "Max. Spieler je Termin muss eine ganze Zahl ab 2 sein.";
-    return null;
+    if (seriesMaxPlayers && (!Number.isInteger(Number(seriesMaxPlayers)) || Number(seriesMaxPlayers) < 2)) return `Max. ${teamModeOn ? "Teams" : "Spieler"} je Termin muss eine ganze Zahl ab 2 sein.`;
+    return teamModeProblem({ teamMode: teamModeOn, teamSize: teamSize ? Number(teamSize) : null, teamMaxRoster: teamMaxRoster ? Number(teamMaxRoster) : null, maxTeams: null });
   }
 
   /** Warum es im Schritt "Grunddaten" nicht weitergeht (null = alles ok) — als Hinweis unter dem Formular. */
@@ -443,7 +450,9 @@ export function useEventWizard({
     if (isBlocksChallenge && !endAt) return "Eine OMA-Blocks-Challenge braucht ein Ende.";
     if (isBlocksChallenge && !(blocks.goal > 0)) return "Bitte ein Ziel für die Challenge angeben.";
     if (endAt && fromDatetimeLocalBerlin(endAt) <= fromDatetimeLocalBerlin(startAt)) return "Das Ende muss nach dem Start liegen.";
-    if (maxPlayers && (!Number.isInteger(Number(maxPlayers)) || Number(maxPlayers) < 2)) return "Max. Spieler muss eine ganze Zahl ab 2 sein.";
+    if (maxPlayers && (!Number.isInteger(Number(maxPlayers)) || Number(maxPlayers) < 2)) return `Max. ${teamModeOn ? "Teams" : "Spieler"} muss eine ganze Zahl ab 2 sein.`;
+    const teamProblem = teamModeProblem({ teamMode: teamModeOn, teamSize: teamSize ? Number(teamSize) : null, teamMaxRoster: teamMaxRoster ? Number(teamMaxRoster) : null, maxTeams: null });
+    if (teamProblem) return teamProblem;
     if (registrationClosesAt && !eventRegistrationLocked && fromDatetimeLocalBerlin(registrationClosesAt) > fromDatetimeLocalBerlin(endAt || startAt)) {
       return "Der Anmeldeschluss liegt nach dem Event — leer lassen heißt: Anmeldung bis zum Start.";
     }
@@ -521,7 +530,13 @@ export function useEventWizard({
       // das Spiel dasselbe ist — sonst ermittelt der Server es aus der Spieleliste (lib/games/event-genre-server.ts)
       genre: (game === (tpl?.game ?? gamePrefill?.name ?? "") && genre) || null,
       category,
-      maxPlayers: maxPlayers ? Number(maxPlayers) : null,
+      maxPlayers: maxPlayers && !teamModeOn ? Number(maxPlayers) : null,
+      ...(teamModeOn && {
+        teamMode: true,
+        teamSize: Number(teamSize),
+        teamMaxRoster: teamMaxRoster ? Number(teamMaxRoster) : null,
+        maxTeams: maxPlayers ? Number(maxPlayers) : null,
+      }),
       description: description || null,
       ...(eventCoverUrl.trim() && { coverImageUrl: eventCoverUrl.trim() }),
       rules: eventRules.trim() || null,
@@ -662,6 +677,8 @@ export function useEventWizard({
         ...(seriesIcon.trim() && { icon: seriesIcon.trim() }),
         ...(seriesRules.trim() && { rules: seriesRules.trim() }),
         maxPlayers: seriesMaxPlayers ? Number(seriesMaxPlayers) : null,
+        // Team-Modus als Termin-Vorlage: jeder Termin der Reihe lässt Teams antreten
+        ...(teamModeOn && { teamMode: true, teamSize: Number(teamSize), teamMaxRoster: teamMaxRoster ? Number(teamMaxRoster) : null }),
         category,
         genre: (fixedGame === (seasonPrefill?.fixedGame ?? "") && fixedGenre) || null,
         platform: fixedPlatforms.length > 0 ? fixedPlatforms.join(", ") : null,
@@ -756,6 +773,12 @@ export function useEventWizard({
     setGenre,
     maxPlayers,
     setMaxPlayers,
+    teamMode: teamModeOn,
+    setTeamMode,
+    teamSize,
+    setTeamSize,
+    teamMaxRoster,
+    setTeamMaxRoster,
     description,
     setDescription,
     eventCoverUrl,

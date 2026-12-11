@@ -8,6 +8,7 @@ import { canManageSeries, getCaptainedSquadIds, getSessionUser, hasMinRole } fro
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { APPROVAL_APPROVED, assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
 import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson, withTeamLimits } from "@/lib/captain-reward-limits";
+import { parseTeamModeFields } from "@/lib/teams-shared";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
@@ -118,6 +119,10 @@ export async function POST(req: NextRequest) {
   if (maxPlayersValue !== null && (!Number.isInteger(maxPlayersValue) || maxPlayersValue < 2)) {
     return NextResponse.json({ error: "Max. Spieler muss eine ganze Zahl ab 2 sein" }, { status: 400 });
   }
+  // Team-Modus (lib/team-entries.ts): nur bei Turnieren; maxPlayers entfällt, stattdessen maxTeams
+  const teamFields = parseTeamModeFields(body, type === "tournament");
+  if ("error" in teamFields) return NextResponse.json({ error: teamFields.error }, { status: 400 });
+
   if (category && !(Object.values(EventCategory) as string[]).includes(category)) {
     return NextResponse.json({ error: "Unbekannte Kategorie" }, { status: 400 });
   }
@@ -282,7 +287,8 @@ export async function POST(req: NextRequest) {
       category:        eventCategory,
       startAt: startDate,
       endAt: endDate,
-      maxPlayers: maxPlayersValue,
+      maxPlayers: teamFields.teamMode ? null : maxPlayersValue,
+      ...teamFields,
       rules: eventRules,
       registrationClosesAt: registrationClosesDate,
       type:            type ?? "community",

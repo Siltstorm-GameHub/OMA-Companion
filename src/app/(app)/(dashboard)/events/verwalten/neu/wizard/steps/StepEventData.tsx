@@ -11,6 +11,7 @@ import StreamingPartnerPicker from "@/components/StreamingPartnerPicker";
 import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
+import TeamModeFields from "@/components/teams/TeamModeFields";
 
 // ── Step 1 (Event): Grunddaten ────────────────────────────────────────────────
 export default function StepEventData({ w }: { w: EventWizard }) {
@@ -42,11 +43,18 @@ export default function StepEventData({ w }: { w: EventWizard }) {
         </p>
       )}
 
-      <div>
-        <label className={labelCls}>Max. Spieler</label>
-        <NumberInput min="2" value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)}
-          placeholder="unbegrenzt" className={inputCls} style={inputStyle} />
-      </div>
+      {w.eventType === "tournament" && !w.isBlocksEvent ? (
+        <TeamModeFields
+          teamMode={w.teamMode} setTeamMode={w.setTeamMode} max={maxPlayers} setMax={setMaxPlayers}
+          teamSize={w.teamSize} setTeamSize={w.setTeamSize} teamMaxRoster={w.teamMaxRoster} setTeamMaxRoster={w.setTeamMaxRoster}
+          inputCls={inputCls} inputStyle={inputStyle} labelCls={labelCls} />
+      ) : (
+        <div>
+          <label className={labelCls}>Max. Spieler</label>
+          <NumberInput min="2" value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)}
+            placeholder="unbegrenzt" className={inputCls} style={inputStyle} />
+        </div>
+      )}
 
       <div>
         <label className={labelCls}>Spiel</label>
