@@ -11,7 +11,7 @@ import { RefreshCw } from "@/components/icons";
 type Preview = {
   since: string;
   users: { id: string; name: string; before: number; after: number; delta: number }[];
-  sources: { kind: "event" | "series" | "blocks" | "legacy"; id: string; title: string; delta: Record<string, number> }[];
+  sources: { kind: "event" | "series" | "blocks" | "legacy" | "rest"; id: string; title: string; delta: Record<string, number> }[];
   skipped: { id: string; title: string; why: string }[];
   blocksCoins: { season: string; userIds: string[] }[];
   legacy?: { eventCount: number; seriesCount: number; oldTotal: number; newTotal: number };
@@ -21,7 +21,7 @@ type Preview = {
 };
 type Run = { appliedAt: string; users: Preview["users"]; userDetails?: Preview["userDetails"] };
 
-const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks", legacy: "Übernahme" } as const;
+const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks", legacy: "Übernahme", rest: "Rest" } as const;
 
 function signed(n: number) {
   return n > 0 ? `+${n}` : String(n);
@@ -80,8 +80,9 @@ export default function RewardRecalcPanel() {
           <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
             Rechnet alle abgeschlossenen Events, Reihen-Abschlüsse und OMA-Blocks-Monate seit dem Reset nach den festen
             Regeln neu — dazu die Termine der behaltenen Reihen vor dem Reset, deren Rang-Punkte beim Reset übernommen wurden
-            (Korrektur „Neuberechnung Übernahme vor Reset 1.0“). Münzen bleiben unverändert (nur fehlende Blocks-Teilnahme-Münzen werden nachgezahlt), Admin-Korrekturen
-            bleiben bestehen. Jeder betroffene User bekommt eine Korrekturbuchung „Neuberechnung neues Belohnungssystem“.
+            (Korrektur „Neuberechnung Übernahme vor Reset 1.0“). Rang-Punkte, die keinem Termin, Reihen-Abschluss oder
+            OMA-Blocks-Monat zuzuordnen sind (auch frühere Admin-Korrekturen), fallen komplett weg — danach hat jeder genau die
+            Summe seiner zugeordneten Quellen. Münzen bleiben unverändert (nur fehlende Blocks-Teilnahme-Münzen werden nachgezahlt). Jeder betroffene User bekommt eine Korrekturbuchung „Neuberechnung neues Belohnungssystem“.
             <strong className="text-amber-300"> Vorher das Backup oben herunterladen.</strong>
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

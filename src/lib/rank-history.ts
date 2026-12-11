@@ -20,7 +20,7 @@ export function rankLabel(reason: string): string {
 export function rankSourceOf(reason: string): RankSource {
   const s = rankLabel(reason);
   if (/Übernahme|vor Reset 1\.0/i.test(s)) return "legacy";
-  if (/Neuberechnung neues Belohnungssystem/i.test(s)) return "recalc";
+  if (/Neuberechnung neues Belohnungssystem|Neuberechnung: nicht zuzuordnende/i.test(s)) return "recalc";
   if (/OMA Blocks/i.test(s)) return "blocks";
   if (/Saisonbonus|Saison-Poll|Endplatzierung|Reihentabelle|Dominion/i.test(s)) return "series";
   if (/Teilnahme|Platzierung|Zuschauer|Umfrage|Poll|Turnier|Event|Abschluss/i.test(s)) return "events";
@@ -31,7 +31,7 @@ export type RankRecalcRun = {
   appliedAt: string;
   before: number;
   after: number;
-  lines: { kind: "event" | "series" | "blocks" | "legacy"; title: string; date: string | null; place: number | null; before: number; after: number }[];
+  lines: { kind: "event" | "series" | "blocks" | "legacy" | "rest"; title: string; date: string | null; place: number | null; before: number; after: number }[];
 };
 
 export type RankHistory = {

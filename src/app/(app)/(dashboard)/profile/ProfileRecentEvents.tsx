@@ -111,6 +111,7 @@ export default function ProfileRecentEvents({ eventRegs, userId, isOwn, rankHist
               <p className="mt-1.5 text-[11px] text-gray-500">
                 Seit dem neuen Belohnungssystem gelten feste Rang-Punkte (10…1 für Platz 1–10, 1 fürs Mitmachen ohne Sieger).
                 Rang-Punkte aus übertragenen Tabellenpunkten und für die Endplatzierung einer Reihe gibt es nicht mehr.
+                Rang-Punkte, die keinem Termin zuzuordnen sind, sind weggefallen.
               </p>
               <div className="mt-1"><RecalcDetailList lines={run.lines} /></div>
             </details>

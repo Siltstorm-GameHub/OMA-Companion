@@ -19,7 +19,7 @@ export const RECALC_REASON = "[Korrektur] Neuberechnung neues Belohnungssystem (
 export const LEGACY_TRANSFER_REASON = "[Rang-Punkte] Übernahme aus fortgeführten Reihen (Neustart v1.0)";
 /** Eine Zeile der Aufschlüsselung je User: was eine Quelle vorher und nachher an Rang-Punkten gab */
 export type RecalcDetailLine = {
-  kind: "event" | "series" | "blocks" | "legacy";
+  kind: "event" | "series" | "blocks" | "legacy" | "rest";
   title: string;
   /** ISO-Datum der Quelle (Event-Start, Saisonabschluss), falls bekannt */
   date: string | null;
@@ -27,6 +27,22 @@ export type RecalcDetailLine = {
   before: number;
   after: number;
 };
+
+/** Entfernt Rang-Punkte, die keinem Termin, Reihen-Abschluss oder OMA-Blocks-Monat zuzuordnen sind */
+export const RECALC_REST_REASON = "[Korrektur] Neuberechnung: nicht zuzuordnende Rang-Punkte entfernt";
+
+/**
+ * Rest je User: aktueller Stand minus Summe aller zugeordneten Quellen (vorher). Rein, damit testbar.
+ * Ergebnis ≠ 0 heißt: so viele Rang-Punkte stammen aus keiner bekannten Quelle und fallen weg.
+ */
+export function unassignedRest(current: NumMap, assignedBefore: NumMap): NumMap {
+  const out: NumMap = {};
+  for (const id of new Set([...Object.keys(current), ...Object.keys(assignedBefore)])) {
+    const r = (current[id] ?? 0) - (assignedBefore[id] ?? 0);
+    if (r !== 0) out[id] = r;
+  }
+  return out;
+}
 
 /** Korrektur dieser Übernahme nach den festen Regeln */
 export const LEGACY_RECALC_REASON = "[Korrektur] Neuberechnung Übernahme vor Reset 1.0 (Rang-Punkte)";

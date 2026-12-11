@@ -8,6 +8,7 @@ const KIND_LABEL: Record<RecalcDetailLine["kind"], string> = {
   series: "Reihe",
   blocks: "OMA Blocks",
   legacy: "Vor Reset 1.0",
+  rest: "Nicht zuzuordnen",
 };
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));

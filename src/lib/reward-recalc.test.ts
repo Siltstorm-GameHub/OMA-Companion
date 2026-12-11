@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookedEventRankPoints, diffMaps, recalcEvent, type RecalcCompletion } from "./reward-recalc";
+import { bookedEventRankPoints, diffMaps, recalcEvent, unassignedRest, type RecalcCompletion } from "./reward-recalc";
 
 test("Turnier: alte Rang-Punkte (Ledger + Reihen-Übertragung) gegen 10…1", () => {
   const cd: RecalcCompletion = {
@@ -61,4 +61,8 @@ test("Dominion-Rang-Punkte zählen nur bei Übertragung auf die Rangliste", () =
   const cd: RecalcCompletion = { rewardLedger: {}, dominionChanges: { a: { seriesPoints: 4, coins: 0 } } };
   assert.deepEqual(bookedEventRankPoints(cd, { dominionToRanking: true }), { a: 4 });
   assert.deepEqual(bookedEventRankPoints(cd, { dominionToRanking: false }), {});
+});
+
+test("Nicht zuzuordnender Rest", () => {
+  assert.deepEqual(unassignedRest({ a: 50, b: 10, c: 0 }, { a: 30, b: 10, c: 5 }), { a: 20, c: -5 });
 });
