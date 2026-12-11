@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { getYearActivity } from "./activity-year";
 import { getBerlinDateParts } from "./time";
 
 /** Abgeschlossene Jahre, für die ein Rückblick sinnvoll ist (Beitrittsjahr bis letztes volles Jahr). */
@@ -123,8 +124,11 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
 
   const tournamentWins = tournamentParts.filter(p => p.finalRank === 1).length;
 
-  const voiceHoursEstimate = txInYear.filter(t => t.reason.includes("Sprachkanal")).length;
-  const messagesEstimate   = txInYear.filter(t => t.reason.includes("Nachrichten gesendet")).length * 10;
+  // Aus den Jahreszählern des Bots (lib/activity-year.ts) — die Münz-Buchungen taugen dafür nicht mehr,
+  // seit Nachrichten keine Münzen geben und Voice auf 2 Stunden am Tag gedeckelt ist.
+  const activity = await getYearActivity(userId, year);
+  const voiceHoursEstimate = Math.floor(activity.voiceMinutes / 60);
+  const messagesEstimate   = activity.messages;
 
   const monthCounts: Record<number, number> = {};
   for (const t of txInYear) {

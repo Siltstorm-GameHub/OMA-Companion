@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS } from "./reward-rules";
 
 // ─── Punkt-Regeln ──────────────────────────────────────────────────────────
 export const POINT_RULES = {
@@ -13,7 +14,10 @@ export const POINT_RULES = {
   EVENT_ATTEND:           { amount:   80, reason: "Event besucht 📅",         category: "aktivitaet" },
   EVENT_ORGANIZE:         { amount:  200, reason: "Event organisiert",        category: "aktivitaet" },
   // Discord-Aktivität
-  VOICE_HOUR:             { amount:   15, reason: "Stunde im Sprachkanal 🎙", category: "aktivitaet" },
+  // Seit 2026-12: nur noch volle Stunden im Sprachkanal (10 Münzen, höchstens 2 Stunden am Tag).
+  // Tages-Boni, Nachrichten und Reaktionen geben keine Münzen mehr — die Regeln bleiben nur, damit
+  // ältere Buchungen im Verlauf richtig benannt werden (lib/coin-ledger.ts).
+  VOICE_HOUR:             { amount: DISCORD_VOICE_HOUR_COINS, reason: "Stunde im Sprachkanal 🎙", category: "aktivitaet" },
   VOICE_DAILY_BONUS:      { amount:   30, reason: "Täglich im Voice aktiv",   category: "aktivitaet" },
   MESSAGE_10:             { amount:    8, reason: "10 Nachrichten gesendet",  category: "aktivitaet" },
   MESSAGE_DAILY_BONUS:    { amount:   20, reason: "Täglich im Chat aktiv",    category: "aktivitaet" },
@@ -69,9 +73,7 @@ export const CATEGORY_LABELS: Record<PointCategory, string> = {
 
 // Tägliche Caps: verhindert Farming
 export const DAILY_CAPS: Partial<Record<PointRule, number>> = {
-  VOICE_HOUR:          90,  // max 6 Stunden/Tag gewertet
-  MESSAGE_10:          40,  // max 50 Nachrichten/Tag gewertet
-  REACTION_RECEIVED:   20,
+  VOICE_HOUR:          DISCORD_VOICE_HOUR_COINS * DISCORD_VOICE_MAX_HOURS,  // max 2 Stunden/Tag gewertet
   COMMUNITY_JOB_VOTE:  25,  // max 5 belohnte Bewertungen/Tag (5 Münzen je Bewertung)
 };
 

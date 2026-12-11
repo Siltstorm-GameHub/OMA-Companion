@@ -97,6 +97,7 @@ model User {
   eventRegistrations          EventRegistration[]
   eventWaitlist               EventWaitlistEntry[]
   pointTransactions           PointTransaction[]
+  activityYears               UserActivityYear[]
   tournamentParticipants      TournamentParticipant[]
   teamMemberships             TeamMember[]
   squadMemberships            SquadMembership[]
@@ -1184,6 +1185,17 @@ model Donation {
 
   user User @relation(fields: [userId], references: [id])
   // Kein Unique-Constraint → mehrere Einträge pro User pro Monat möglich
+}
+
+// Discord-Aktivität je Kalenderjahr (Berlin) — für den Jahresrückblick, siehe lib/activity-year.ts
+model UserActivityYear {
+  userId       String
+  year         Int
+  messages     Int  @default(0)
+  voiceMinutes Int  @default(0)
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, year])
 }
 
 model PointTransaction {

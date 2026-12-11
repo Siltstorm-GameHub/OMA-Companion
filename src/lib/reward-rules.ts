@@ -332,3 +332,9 @@ export function blocksMonthPlaceReward(place: number): Reward {
 }
 
 export const BLOCKS_MONTH_PARTICIPATION_COINS = PARTICIPATION_COINS;
+
+// ── Discord-Aktivität (seit 2026-12) ──
+// Nur noch volle Stunden im Sprachkanal geben Münzen, höchstens 2 Stunden am Tag. Keine Tages-Boni,
+// keine Münzen für Nachrichten oder Reaktionen, keine Rang-Punkte. Umsetzung: lib/points.ts + bot/activity.ts.
+export const DISCORD_VOICE_HOUR_COINS = 10;
+export const DISCORD_VOICE_MAX_HOURS = 2;

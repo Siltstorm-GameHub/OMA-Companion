@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ACTIVITY_SEED_YEAR } from "@/lib/activity-year";
 import { requireRole } from "@/lib/roles";
 
 export async function POST() {
@@ -281,6 +282,22 @@ export async function POST() {
               messagesTotal:     { increment: stub.messagesTotal },
             },
           });
+
+          // Jahreszähler (Jahresrückblick, lib/activity-year.ts) aufaddieren
+          for (const y of await tx.userActivityYear.findMany({ where: { userId: stub.id } })) {
+            // Startjahr ohne eigene Zeile: Die Gesamtzähler (oben schon zusammengezählt) sind der Jahresstand
+            if (y.year === ACTIVITY_SEED_YEAR && !(await tx.userActivityYear.findUnique({ where: { userId_year: { userId: badUser.id, year: y.year } } }))) {
+              const merged = await tx.user.findUnique({ where: { id: badUser.id }, select: { messagesTotal: true, voiceMinutesTotal: true } });
+              await tx.userActivityYear.create({ data: { userId: badUser.id, year: y.year, messages: merged?.messagesTotal ?? y.messages, voiceMinutes: merged?.voiceMinutesTotal ?? y.voiceMinutes } });
+              continue;
+            }
+            await tx.userActivityYear.upsert({
+              where: { userId_year: { userId: badUser.id, year: y.year } },
+              create: { userId: badUser.id, year: y.year, messages: y.messages, voiceMinutes: y.voiceMinutes },
+              update: { messages: { increment: y.messages }, voiceMinutes: { increment: y.voiceMinutes } },
+            });
+          }
+          await tx.userActivityYear.deleteMany({ where: { userId: stub.id } });
 
           // Alle Relationen umhängen
           await tx.eventRegistration.updateMany({ where: { userId: stub.id }, data: { userId: badUser.id } });

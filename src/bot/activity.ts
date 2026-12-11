@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { awardPoints, awardedToday, everAwarded } from "@/lib/points";
+import { awardPoints, everAwarded } from "@/lib/points";
+import { DISCORD_VOICE_MAX_HOURS } from "@/lib/reward-rules";
 import { updateQuestProgress } from "@/lib/quests";
+import { bumpYearActivity } from "@/lib/activity-year";
 
 /** User per Discord-ID finden. Nur discordId — kein unzuverlässiger Name-Fallback. */
 async function findUser(discordId: string) {
@@ -14,28 +16,15 @@ export async function trackMessage(discordId: string) {
     return;
   }
 
-  // Kumulierten Nachrichtenzähler erhöhen. Der zurückgelesene Gesamtstand ist zugleich der
-  // Zähler für die 10er-Belohnung — ein In-Memory-Zähler würde bei jedem Bot-Neustart
-  // angefangene Blöcke verlieren.
-  const updated = await prisma.user.update({
-    where:  { id: user.id },
-    data:   { messagesTotal: { increment: 1 } },
-    select: { messagesTotal: true },
+  // Nachrichten geben seit 2026-12 keine Münzen mehr — sie zählen nur noch für Statistik und Quests.
+  await prisma.user.update({
+    where: { id: user.id },
+    data:  { messagesTotal: { increment: 1 } },
   });
-
-  // Alle 10 Nachrichten → Münzen
-  if (updated.messagesTotal % 10 === 0) {
-    await awardPoints(user.id, "MESSAGE_10");
-  }
+  await bumpYearActivity(user.id, { messages: 1 });
 
   // Quest-Fortschritt: 1 Nachricht
   await updateQuestProgress(user.id, "MESSAGES", 1);
-
-  // Täglicher Chat-Bonus (einmal pro Tag) — gegen die Transaktionen geprüft, nicht gegen
-  // einen In-Memory-Merker, der einen Bot-Neustart nicht überlebt.
-  if (!(await awardedToday(user.id, "MESSAGE_DAILY_BONUS"))) {
-    await awardPoints(user.id, "MESSAGE_DAILY_BONUS");
-  }
 }
 
 /**
@@ -55,6 +44,7 @@ export async function checkpointVoice(discordId: string, minutes: number) {
     where: { id: user.id },
     data:  { voiceMinutesTotal: { increment: floored } },
   });
+  await bumpYearActivity(user.id, { voiceMinutes: floored });
 
   await updateQuestProgress(user.id, "VOICE_MINUTES", floored);
   console.log(`  ⏱ Checkpoint ${user.name ?? user.username}: +${floored}min Voice`);
@@ -89,18 +79,15 @@ export async function trackVoice(
       where: { id: user.id },
       data:  { voiceMinutesTotal: { increment: remainingFloored } },
     });
+    await bumpYearActivity(user.id, { voiceMinutes: remainingFloored });
     await updateQuestProgress(user.id, "VOICE_MINUTES", remainingFloored);
   }
 
-  // Punkte basieren auf GESAMTER Session (volle Stunden)
-  const fullHours = Math.floor(totalMinutes / 60);
+  // Münzen je voller Stunde der GESAMTEN Session — höchstens 2 Stunden am Tag (Cap in lib/points.ts).
+  // Einen Tages-Bonus gibt es seit 2026-12 nicht mehr.
+  const fullHours = Math.min(DISCORD_VOICE_MAX_HOURS, Math.floor(totalMinutes / 60));
   for (let i = 0; i < fullHours; i++) {
     await awardPoints(user.id, "VOICE_HOUR");
-  }
-
-  // Täglicher Voice-Bonus ab 30 Minuten (einmal pro Tag)
-  if (totalMinutes >= 30 && !(await awardedToday(user.id, "VOICE_DAILY_BONUS"))) {
-    await awardPoints(user.id, "VOICE_DAILY_BONUS");
   }
 
   console.log(`  🎙 ${discordId} (${user.name ?? user.username}): ${Math.round(totalMinutes)}min Voice (${checkpointedMinutes}min bereits gespeichert)`);
@@ -134,10 +121,9 @@ export async function handleMemberJoin(discordId: string, username: string, avat
   console.log(`🎉 Willkommens-Punkte für ${username}`);
 }
 
-export async function trackReaction(authorDiscordId: string) {
-  const user = await findUser(authorDiscordId);
-  if (!user) return;
-  await awardPoints(user.id, "REACTION_RECEIVED");
+/** Reaktionen geben seit 2026-12 keine Münzen mehr — bleibt als Einstiegspunkt für den Bot bestehen. */
+export async function trackReaction(_authorDiscordId: string) {
+  void _authorDiscordId;
 }
 
 export async function trackInvite(inviterDiscordId: string, newMemberUsername: string) {

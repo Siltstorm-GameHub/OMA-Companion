@@ -3,8 +3,37 @@ import { useState } from "react";
 import { Info, Trophy } from "@/components/icons";
 import CoinIcon from "@/components/CoinIcon";
 import { Modal } from "@/components/ui/Modal";
+import {
+  BLOCKS_MONTH_PARTICIPATION_COINS, DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS,
+  PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, PODIUM_COINS, POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS, SPECTATOR_COINS,
+  VOTE_COINS, blocksMonthPlaceReward, placementRankPoints,
+} from "@/lib/reward-rules";
 
-const COIN_SOURCES = [
+type Source = { label: string; note: string; value: string };
+
+// Werte kommen aus lib/reward-rules.ts — der Infoblock bleibt so bei Regeländerungen aktuell.
+const COIN_SOURCES: { group: string; items: Source[] }[] = [
+  {
+    group: "🏆 Events",
+    items: [
+      { label: "Mitmachen",            note: "Je Event, auch als Zuschauer bei Specials", value: String(PARTICIPATION_COINS) },
+      { label: "Platz 1 / 2 / 3",      note: "Turnier und Spieleabend mit Siegern", value: PODIUM_COINS.join(" / ") },
+      { label: "Umfrage gewonnen",     note: "Je Umfrage, bei Turnier und Spieleabend mit Siegern", value: String(POLL_WINNER_COINS) },
+    ],
+  },
+  {
+    group: "🗳️ Abstimmen",
+    items: [
+      { label: "Abstimmen",            note: "Einmal je Event, Tagesumfrage, Spielwahl, Clip-Contest und Beitrags-Umfrage", value: String(VOTE_COINS) },
+    ],
+  },
+  {
+    group: "🧱 OMA Blocks",
+    items: [
+      { label: "Monatswertung Platz 1 / 2 / 3", note: "Zum Monatsende", value: [1, 2, 3].map(p => blocksMonthPlaceReward(p).coins).join(" / ") },
+      { label: "Teilnahme im Monat",   note: "Mindestens ein gewertetes Spiel", value: String(BLOCKS_MONTH_PARTICIPATION_COINS) },
+    ],
+  },
   {
     group: "🎰 Shop & Belohnungen",
     items: [
@@ -17,14 +46,33 @@ const COIN_SOURCES = [
   {
     group: "🎙️ Discord-Aktivität",
     items: [
-      { label: "Sprachkanal",            note: "Pro Stunde (max. 6h/Tag)", value: "15" },
-      { label: "Täglich im Voice aktiv", note: "Tages-Bonus",           value: "30" },
-      { label: "10 Nachrichten",         note: "Max. 50 Nachrichten/Tag", value: "8" },
-      { label: "Täglich im Chat aktiv",  note: "Tages-Bonus",           value: "20" },
-      { label: "Reaktion erhalten",      note: "Max. 20 Pts/Tag",        value: "2" },
+      { label: "Sprachkanal", note: `Je volle Stunde, höchstens ${DISCORD_VOICE_MAX_HOURS} Stunden am Tag. Nachrichten und Reaktionen geben keine Münzen.`, value: String(DISCORD_VOICE_HOUR_COINS) },
     ],
   },
 ];
+
+const RANK_SOURCES: Source[] = [
+  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier, Spieleabend mit Siegern und Special", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
+  { label: "Mitmachen ohne Sieger", note: "Spieleabend ohne Platzierung und Training", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
+  { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnier und Spieleabend mit Siegern", value: String(POLL_WINNER_RANK_POINTS) },
+  { label: `OMA Blocks Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Monatswertung, zum Monatsende", value: `${blocksMonthPlaceReward(1).rankPoints} … ${blocksMonthPlaceReward(PLACEMENT_RANK_PLACES).rankPoints}` },
+];
+
+function SourceList({ items, color }: { items: Source[]; color: string }) {
+  return (
+    <div className="rounded-xl bg-surface-2 border border-line divide-y divide-line">
+      {items.map(s => (
+        <div key={s.label} className="flex items-center justify-between px-3 py-2.5 gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-gray-200">{s.label}</p>
+            <p className="text-xs text-gray-600">{s.note}</p>
+          </div>
+          <span className={`text-xs font-bold shrink-0 tabular-nums ${color}`}>+{s.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function PointsInfoModal() {
   const [open, setOpen] = useState(false);
@@ -71,20 +119,24 @@ export default function PointsInfoModal() {
                   {COIN_SOURCES.map(group => (
                     <div key={group.group}>
                       <p className="text-xs text-gray-600 font-medium mb-1 ml-1">{group.group}</p>
-                      <div className="rounded-xl bg-surface-2 border border-line divide-y divide-line">
-                        {group.items.map(s => (
-                          <div key={s.label} className="flex items-center justify-between px-3 py-2.5 gap-3">
-                            <div className="min-w-0">
-                              <p className="text-xs text-gray-200">{s.label}</p>
-                              <p className="text-xs text-gray-600">{s.note}</p>
-                            </div>
-                            <span className="text-xs font-bold text-amber-400 shrink-0 tabular-nums">+{s.value}</span>
-                          </div>
-                        ))}
-                      </div>
+                      <SourceList items={group.items} color="text-amber-400" />
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Rang-Punkte verdienen */}
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Trophy className="w-3.5 h-3.5 text-primary-fg" />
+                  <p className="text-xs font-semibold text-primary-fg uppercase tracking-widest">Rang-Punkte verdienen</p>
+                </div>
+                <SourceList items={RANK_SOURCES} color="text-primary-fg" />
+                <p className="text-xs text-gray-600 mt-2 leading-relaxed">
+                  Geteilte Plätze bekommen den Wert des besseren Platzes. In Team-Events zählt der Platz deines Teams.
+                  Training mit Platzierung gibt nur den Punkt fürs Mitmachen. Zuschauer bekommen {SPECTATOR_COINS} Münzen, aber keine Rang-Punkte.
+                  Die Werte sind für alle Events fest.
+                </p>
               </div>
 
             </div>

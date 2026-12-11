@@ -149,8 +149,8 @@ export function weekSummary(txs: LedgerTx[], now: Date = new Date()): { earned: 
   return { earned, topSources };
 }
 
-/** Discord-Regeln (Voice und Chat) mit Tages-Höchstwert: gedeckelte Regeln bis zum Cap, Boni einmal. */
-export const DISCORD_RULES: PointRule[] = ["VOICE_HOUR", "VOICE_DAILY_BONUS", "MESSAGE_10", "MESSAGE_DAILY_BONUS", "REACTION_RECEIVED"];
+/** Discord-Regeln mit Tages-Höchstwert — seit 2026-12 nur noch Stunden im Sprachkanal (gedeckelt, lib/points.ts). */
+export const DISCORD_RULES: PointRule[] = ["VOICE_HOUR"];
 
 export function discordDailyMax(): number {
   return DISCORD_RULES.reduce((s, r) => s + (DAILY_CAPS[r] ?? POINT_RULES[r].amount), 0);
