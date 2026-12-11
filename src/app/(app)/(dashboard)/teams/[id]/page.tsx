@@ -12,6 +12,8 @@ import TeamMembershipActions, { type MyTeamState } from "@/components/teams/Team
 import TeamRoster from "@/components/teams/TeamRoster";
 import TeamManagePanel from "@/components/teams/TeamManagePanel";
 import TeamForm from "@/components/teams/TeamForm";
+import TeamHistory from "@/components/teams/TeamHistory";
+import { loadTeamHistory } from "@/lib/team-entries";
 
 const EVENT_STATUS_LABEL: Record<string, string> = {
   open: "Offen", active: "Läuft", closed: "Voll", umfrage: "Umfragephase", finished: "Beendet", cancelled: "Fällt aus",
@@ -50,6 +52,8 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
     take: 20,
     select: { id: true, title: true, startAt: true, status: true, game: true, hidden: true, createdById: true },
   });
+  // Turniere, bei denen das Team mit Lineup angetreten ist (Team-Modus) — Ergebnisse und Bilanz
+  const history = await loadTeamHistory(id, isLead);
   const upcoming = teamEvents.filter(e => e.status !== "finished").sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const finished = teamEvents.filter(e => e.status === "finished");
 
@@ -92,6 +96,8 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           </div>
         </section>
       )}
+
+      {history.length > 0 && <TeamHistory items={history} />}
 
       {(teamEvents.length > 0 || isLead) && (
         <section aria-labelledby="team-events" className="space-y-3">
@@ -143,11 +149,11 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           <div className="rounded-card border border-line bg-surface p-4 sm:p-5">
             <TeamForm teamId={team.id} initial={{
               name: team.name, game: team.game ?? "", description: team.description ?? "", icon: team.icon ?? "",
-              joinMode: normalizeJoinMode(team.joinMode),
+              joinMode: normalizeJoinMode(team.joinMode), coverImageUrl: team.coverImageUrl ?? "",
             }} />
             {isModerator && (
               <p className="mt-3 text-xs text-subtle">
-                Cover und Sichtbarkeit: <Link href={`/admin/squads/${team.id}`} className="text-primary-fg hover:underline">Admin-Bereich</Link>
+                Sichtbarkeit: <Link href={`/admin/squads/${team.id}`} className="text-primary-fg hover:underline">Admin-Bereich</Link>
               </p>
             )}
           </div>

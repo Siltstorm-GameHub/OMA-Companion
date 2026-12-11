@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/roles";
 import sharp from "sharp";
 import { resolveStoreId } from "@/lib/blob-store";
 import { getStudioUser } from "@/lib/studio/auth";
+import { prisma } from "@/lib/prisma";
 
 /**
  * Bild-Upload nach Vercel Blob.
@@ -62,6 +63,7 @@ function checkBlobToken(): { ok: true } | { ok: false; reason: string } {
  *  im Blob-Pfad, ein freier String wäre ein Path-Traversal-Vektor. */
 const KINDS = {
   "event-cover":         { minRole: "moderator", maxBytes: 4_000_000 },
+  "team-cover":          { minRole: "user",      maxBytes: 4_000_000 }, // nur Captains/Co-Captains (Prüfung unten), Mods immer
   "battle-card-avatar":  { minRole: "admin",     maxBytes: 8_000_000 },
   "tactic-card-art":     { minRole: "admin",     maxBytes: 8_000_000 },
   "match-proof":         { minRole: "user",      maxBytes: 4_000_000 }, // Ergebnis-Nachweis (Screenshots) für Match-Meldungen
@@ -100,6 +102,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Keine Berechtigung für diesen Upload" }, { status: 403 });
   }
 
+  // Team-Cover: wer kein Mod ist, muss ein Team führen (Captain/Co-Captain)
+  if (kind === "team-cover" && ROLE_ORDER.indexOf(user.role) < ROLE_ORDER.indexOf("moderator")) {
+    const leads = await prisma.squadMembership.count({ where: { userId: user.id, role: { in: ["captain", "co_captain"] } } });
+    if (!leads) return NextResponse.json({ error: "Nur Captains dürfen ein Team-Cover hochladen" }, { status: 403 });
+  }
+
   const file = form.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Keine Datei übermittelt" }, { status: 400 });
@@ -125,11 +133,13 @@ export async function POST(req: NextRequest) {
 
   // Nachweis-Screenshots verkleinern (max. 1920 px, WebP): spart auf dem kostenlosen
   // Blob-Kontingent ca. 80–90 % Speicher, Text/Scoreboards bleiben gut lesbar.
-  if (kind === "match-proof") {
+  // Team-Cover ebenso (max. 1600 px) — Captains laden oft Handyfotos in voller Größe hoch.
+  if (kind === "match-proof" || kind === "team-cover") {
+    const edge = kind === "team-cover" ? 1600 : 1920;
     try {
       body = await sharp(Buffer.from(await file.arrayBuffer()))
         .rotate()
-        .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+        .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 82 })
         .toBuffer();
       ext = "webp";

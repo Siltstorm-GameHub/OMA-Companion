@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Save, Trash2 } from "@/components/icons";
 import IconPicker from "@/components/IconPicker";
+import ImageUploadField from "@/components/ImageUploadField";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { TEAM_DESCRIPTION_MAX, TEAM_JOIN_MODES, TEAM_NAME_MAX, type TeamJoinMode } from "@/lib/teams-shared";
 import { teamRequest } from "./team-api";
 
-export type TeamFormValues = { name: string; game: string; description: string; icon: string; joinMode: TeamJoinMode };
+export type TeamFormValues = { name: string; game: string; description: string; icon: string; joinMode: TeamJoinMode; coverImageUrl?: string };
 
 /** Team gründen (ohne teamId) bzw. Teamdaten bearbeiten (Captain, mit teamId). */
 export default function TeamForm({ teamId, initial }: { teamId?: string; initial?: TeamFormValues }) {
@@ -57,6 +58,11 @@ export default function TeamForm({ teamId, initial }: { teamId?: string; initial
         <span className="text-sm font-semibold text-fg">Symbol</span>
         <IconPicker value={v.icon} onChange={icon => set("icon", icon)} />
       </div>
+      {teamId && (
+        <ImageUploadField kind="team-cover" label="Cover (optional)" value={v.coverImageUrl ?? ""} previewAspect="4/1"
+          hint="Breites Bild, wird oben auf der Teamseite und auf der Teamkarte gezeigt."
+          onChange={url => set("coverImageUrl", url)} />
+      )}
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-fg mb-1.5">Beitritt</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

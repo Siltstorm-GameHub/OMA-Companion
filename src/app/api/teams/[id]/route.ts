@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { acceptPendingRequests, getTeamActor, notifyTeamUsers, requireCaptain, teamErrorResponse, TeamError } from "@/lib/teams";
 import { normalizeJoinMode, TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX } from "@/lib/teams-shared";
 
-/** Teamdaten ändern (Captain bzw. Mod/Admin). Cover und Sichtbarkeit bleiben im Admin-Bereich. */
+/** Teamdaten ändern (Captain bzw. Mod/Admin). Sichtbarkeit bleibt im Admin-Bereich. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -24,6 +24,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (body.game !== undefined) data.game = typeof body.game === "string" ? body.game.trim().slice(0, 80) || null : null;
     if (body.icon !== undefined) data.icon = typeof body.icon === "string" ? body.icon.trim().slice(0, 60) || null : null;
     if (body.joinMode !== undefined) data.joinMode = normalizeJoinMode(body.joinMode);
+    // Cover: nur selbst hochgeladene Bilder (Upload-Art "team-cover" im Blob-Store), keine fremden Links
+    if (body.coverImageUrl !== undefined) {
+      const url = typeof body.coverImageUrl === "string" ? body.coverImageUrl.trim() : "";
+      if (url && (url.length > 500 || !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(url))) {
+        throw new TeamError("Bitte das Cover hier hochladen — fremde Bild-Links gehen nicht");
+      }
+      data.coverImageUrl = url || null;
+    }
 
     await prisma.squad.update({ where: { id }, data });
     // Wechsel auf „Offen“: wer schon angefragt hat, wird gleich aufgenommen — sonst hingen die Anfragen

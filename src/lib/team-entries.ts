@@ -296,3 +296,99 @@ export async function teamEntriesAsUsers(ids: string[]): Promise<Map<string, { i
     rankPoints: e.registrations.reduce((n, r) => n + r.user.rankPoints, 0),
   }]));
 }
+
+/**
+ * Team-Check-in: Captain/Co-Captain (oder ein Verwalter) melden Spieler ihres Lineups gesammelt bereit
+ * bzw. nehmen das zurück. Ohne userIds gilt es für das ganze Lineup. Für Leads nur im Check-in-Fenster
+ * (wie das Selbst-Einchecken), Verwalter dürfen jederzeit (wie der manuelle Check-in im Teilnehmer-Reiter).
+ */
+export async function checkInTeam(actor: Actor, entryId: string, checkIn: boolean, userIds?: unknown): Promise<number> {
+  const entry = await prisma.eventTeamEntry.findUnique({
+    where: { id: entryId },
+    select: {
+      squadId: true, registrations: { select: { userId: true } },
+      event: { select: { ...EVENT_SELECT, _count: { select: { matches: true } } } },
+    },
+  });
+  if (!entry) throw new TeamEntryError("Team-Meldung nicht gefunden", 404);
+  const { event } = entry;
+  if (!(await canManageEntry(actor, entry.squadId, event))) {
+    throw new TeamEntryError("Nur Captain oder Co-Captain können ihr Team bereit melden.", 403);
+  }
+  const { checkInState } = await import("@/lib/checkin");
+  const state = checkInState(event, event._count.matches > 0);
+  if (state === "disabled") throw new TeamEntryError("Für dieses Event gibt es keine Bereit-Meldung");
+  const manager = hasMinRole(actor.role, "moderator") || event.createdById === actor.id || event.series?.createdById === actor.id;
+  if (!manager && state === "not_yet_open") throw new TeamEntryError("„Bin bereit“ ist noch nicht geöffnet");
+  if (!manager && state === "closed") throw new TeamEntryError("Die Bereit-Meldung ist geschlossen — das Turnier wurde bereits ausgelost");
+
+  const lineup = entry.registrations.map(r => r.userId);
+  const wanted = Array.isArray(userIds) ? lineup.filter(id => userIds.includes(id)) : lineup;
+  if (wanted.length === 0) return 0;
+  await prisma.eventRegistration.updateMany({
+    where: { eventId: event.id, teamEntryId: entryId, userId: { in: wanted } },
+    data: { checkedInAt: checkIn ? new Date() : null },
+  });
+  // Gleicher Stand in den Absprachen wie beim Selbst-Einchecken
+  const { syncReadyStatus } = await import("@/lib/event-comments");
+  await Promise.all(wanted.map(id => syncReadyStatus(id, event.id, checkIn).catch(() => {})));
+  return wanted.length;
+}
+
+export type TeamHistoryItem = {
+  entryId: string; eventId: string; title: string; startAt: Date; status: string; hidden: boolean;
+  series: { id: string; name: string } | null; lineupCount: number;
+  /** Platz (nur abgeschlossene Termine mit Platzierung) und Anzahl Teams */
+  place: number | null; teams: number;
+  wins: number; losses: number; draws: number;
+};
+
+/**
+ * Turniere, bei denen dieses Team (Squad) mit einer Team-Meldung angetreten ist bzw. gemeldet ist — für die
+ * Teamseite: kommende Termine, Ergebnisse (Platz, Siege/Niederlagen) und daraus die Bilanz.
+ */
+export async function loadTeamHistory(squadId: string, includeHidden: boolean): Promise<TeamHistoryItem[]> {
+  const { termPlaces, termRankingGroups } = await import("@/lib/series-team-table");
+  const entries = await prisma.eventTeamEntry.findMany({
+    where: { squadId, event: { status: { not: "cancelled" }, ...(!includeHidden && { hidden: false }) } },
+    orderBy: { event: { startAt: "desc" } },
+    take: 60,
+    select: {
+      id: true, _count: { select: { registrations: true } },
+      event: {
+        select: {
+          id: true, title: true, startAt: true, status: true, hidden: true, completionData: true, finalRankingJson: true,
+          series: { select: { id: true, name: true } },
+          teamEntries: { select: { id: true, squadId: true, name: true, registrations: { select: { userId: true } } } },
+        },
+      },
+    },
+  });
+  if (entries.length === 0) return [];
+  const ids = entries.map(e => e.id);
+  const matches = await prisma.match.findMany({
+    where: { OR: [{ player1Id: { in: ids } }, { player2Id: { in: ids } }], player1Id: { not: null }, player2Id: { not: null } },
+    select: { player1Id: true, player2Id: true, winnerId: true, playedAt: true },
+  });
+  return entries.map(({ id, _count, event }) => {
+    const done = event.status === "finished" && !!event.completionData;
+    const place = done
+      ? termPlaces({
+          groups: termRankingGroups(event.completionData, event.finalRankingJson),
+          entries: event.teamEntries.map(t => ({ id: t.id, squadId: t.squadId, name: t.name })),
+          teamOfUser: new Map(event.teamEntries.flatMap(t => t.registrations.map(r => [r.userId, t.id] as const))),
+        }).get(id) ?? null
+      : null;
+    let wins = 0, losses = 0, draws = 0;
+    for (const m of matches) {
+      if (m.player1Id !== id && m.player2Id !== id) continue;
+      if (m.winnerId === id) wins++;
+      else if (m.winnerId) losses++;
+      else if (m.playedAt) draws++;
+    }
+    return {
+      entryId: id, eventId: event.id, title: event.title, startAt: event.startAt, status: event.status, hidden: event.hidden,
+      series: event.series, lineupCount: _count.registrations, place, teams: event.teamEntries.length, wins, losses, draws,
+    };
+  });
+}

@@ -76,7 +76,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
         },
         registrations: { select: { userId: true, role: true, checkedInAt: true } },
         participants: { select: { userId: true } },
-        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } },
+        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, registrations: { select: { userId: true } } } },
         matches: {
           include: {
             entries: { select: { userId: true, statsJson: true } },
@@ -337,6 +337,21 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     ? (() => { try { return JSON.parse(event.completionData as string); } catch { return null; } })()
     : null;
 
+  // Team-Modus mit Spielplan: Die Platzierung ordnet Teams. Gespeichert werden Ausschluss und "nicht da" je
+  // Spieler (der Server verteilt sie aufs Lineup) — für den Dialog wieder zu Teams zusammenfassen.
+  const teamPlan = event.teamMode && isDrawFormat(event.format);
+  const toTeamIds = (ids: string[]) => {
+    const set = new Set(ids);
+    const teams = event.teamEntries.filter(t => t.registrations.length > 0 && t.registrations.every(r => set.has(r.userId)));
+    const covered = new Set(teams.flatMap(t => t.registrations.map(r => r.userId)));
+    return [...teams.map(t => t.id), ...ids.filter(id => !covered.has(id))];
+  };
+  if (teamPlan && initialData) {
+    for (const key of ["excludedUserIds", "absentPlayerIds"] as const) {
+      if (Array.isArray(initialData[key])) initialData[key] = toTeamIds(initialData[key] as string[]);
+    }
+  }
+
   // Nur bei bestehendem Abschluss: nach "Abschluss zurücksetzen" ist completionData leer, eine alte
   // finalRankingJson darf dann nicht als (manuelle, gleichstandslose) Platzierung wieder auftauchen.
   const initialFinalRanking: string[] | null = (() => {
@@ -384,7 +399,12 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       isAdmin={currentUser.role === "admin"}
       isMod={isMod}
       rewardHistory={rewardHistory}
-      defaultAbsentIds={event.checkInEnabled && event.matches.length > 0
+      defaultAbsentIds={teamPlan
+        // Team-Modus: Teams, die nicht im Spielplan stehen (z. B. nicht genug Spieler bereit)
+        ? (event.matches.length > 0
+            ? event.teamEntries.filter(t => !event.matches.some(m => m.player1Id === t.id || m.player2Id === t.id)).map(t => t.id)
+            : [])
+        : event.checkInEnabled && event.matches.length > 0
         ? event.registrations.filter(r => r.role !== "spectator" && !r.checkedInAt && !event.participants.some(p => p.userId === r.userId)).map(r => r.userId)
         : []}
       rewardsCapped={rewardsCapped}

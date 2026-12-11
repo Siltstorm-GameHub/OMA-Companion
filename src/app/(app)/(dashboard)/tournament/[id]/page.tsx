@@ -1581,6 +1581,7 @@ export default async function TournamentDetailPage({
       canEditLineup={!event.completionData && !gamePhaseComplete && event.status !== "cancelled"}
       myEntryId={myTeamEntry?.id ?? null}
       showReady={event.checkInEnabled && !isDrawn}
+      readyOpen={myCheckInState === "open" || (canManage && event.checkInEnabled && !isDrawn)}
     />
   ) : null;
 

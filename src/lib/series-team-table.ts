@@ -42,17 +42,23 @@ export function termRankingGroups(completionData: string | null, finalRankingJso
   } catch { return []; }
 }
 
+/** Platz je Team-Meldung in einem Termin (Gleichstand = gleicher Platz). Ungewertete Teams fehlen. */
+export function termPlaces(term: TeamTableTerm): Map<string, number> {
+  const ids = new Set(term.entries.map(e => e.id));
+  const placeOf = new Map<string, number>();
+  let place = 1;
+  for (const group of term.groups) {
+    const teams = new Set(group.map(id => (ids.has(id) ? id : term.teamOfUser.get(id))).filter((x): x is string => !!x && !placeOf.has(x)));
+    for (const t of teams) placeOf.set(t, place);
+    place += teams.size;
+  }
+  return placeOf;
+}
+
 export function computeTeamTable(terms: TeamTableTerm[]): TeamTableRow[] {
   const rows = new Map<string, TeamTableRow>();
   for (const term of terms) {
-    const byId = new Map(term.entries.map(e => [e.id, e]));
-    const placeOf = new Map<string, number>();
-    let place = 1;
-    for (const group of term.groups) {
-      const teams = new Set(group.map(id => (byId.has(id) ? id : term.teamOfUser.get(id))).filter((x): x is string => !!x));
-      for (const t of teams) if (!placeOf.has(t)) placeOf.set(t, place);
-      place += teams.size || 0;
-    }
+    const placeOf = termPlaces(term);
     for (const entry of term.entries) {
       const key = entry.squadId ?? `name:${entry.name}`;
       const row = rows.get(key) ?? { key, squadId: entry.squadId, name: entry.name, points: 0, played: 0, wins: 0, podiums: 0, bestPlace: null };

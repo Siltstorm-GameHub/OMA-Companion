@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { computeTeamTable, termRankingGroups, teamTablePoints } from "./series-team-table";
+import { computeTeamTable, termPlaces, termRankingGroups, teamTablePoints } from "./series-team-table";
 import { sanitizeTermTemplate, templateFromEvent, templateTeamFields, templateTermFields } from "./series-term-template";
 
 const term = (groups: string[][], entries: [string, string | null, string][], teamOfUser: [string, string][] = []) => ({
@@ -28,6 +28,11 @@ describe("Team-Tabelle einer Reihe", () => {
   test("Spieler-Platzierung: bester Spieler bestimmt den Platz seines Teams, ungewertete Teams zählen als Teilnahme", () => {
     const rows = computeTeamTable([term([["u3"], ["u1"]], [["e1", "A", "A"], ["e2", "B", "B"], ["e3", null, "Weg"]], [["u1", "e1"], ["u3", "e2"]])]);
     assert.deepEqual(rows.map(r => [r.name, r.points]), [["B", 10], ["A", 7], ["Weg", 1]]);
+  });
+
+  test("Platz je Team: mehrere Spieler desselben Teams belegen nur einen Platz", () => {
+    const places = termPlaces(term([["u1"], ["u2"], ["u3"]], [["e1", "A", "A"], ["e2", "B", "B"]], [["u1", "e1"], ["u2", "e1"], ["u3", "e2"]]));
+    assert.deepEqual([...places], [["e1", 1], ["e2", 2]]);
   });
 
   test("Platzierung aus completionData bzw. finalRankingJson", () => {

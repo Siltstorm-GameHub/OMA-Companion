@@ -17,11 +17,13 @@ export type PanelLeadTeam = { id: string; name: string; members: Person[] };
  * Captains/Co-Captains Anmelden, Lineup ändern und Abmelden ihrer Teams.
  */
 export default function TeamEntriesPanel({
-  eventId, entries, leadTeams, managerTeams = [], teamSize, teamMaxRoster, maxTeams, canJoin, canWithdraw, canEditLineup, myEntryId, showReady,
+  eventId, entries, leadTeams, managerTeams = [], readyOpen = false, teamSize, teamMaxRoster, maxTeams, canJoin, canWithdraw, canEditLineup, myEntryId, showReady,
 }: {
   eventId: string; entries: PanelEntry[]; leadTeams: PanelLeadTeam[];
   /** Verwalter des Events: alle übrigen Teams (fremde Teams eintragen, Lineups ändern) */
   managerTeams?: PanelLeadTeam[];
+  /** "Bin bereit" ist geöffnet (bzw. Verwalter): Leads können ihr Team gesammelt bereit melden */
+  readyOpen?: boolean;
   teamSize: number | null; teamMaxRoster: number | null; maxTeams: number | null;
   /** Neue Teams dürfen sich anmelden (Anmeldung offen, nicht ausgelost) */
   canJoin: boolean;
@@ -53,7 +55,7 @@ export default function TeamEntriesPanel({
         const entry = entries.find(e => e.squadId === team.id) ?? null;
         return (
           <LeadControls key={team.id} eventId={eventId} team={team} entry={entry} teamSize={teamSize} teamMaxRoster={teamMaxRoster}
-            canJoin={canJoin && !full} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} />
+            canJoin={canJoin && !full} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} showReady={readyOpen} />
         );
       })}
 
@@ -63,7 +65,7 @@ export default function TeamEntriesPanel({
           <div className="mt-3 space-y-3">
             {managedEntries.map(team => (
               <LeadControls key={team.id} eventId={eventId} team={team} entry={entries.find(e => e.squadId === team.id) ?? null}
-                teamSize={teamSize} teamMaxRoster={teamMaxRoster} canJoin={false} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} />
+                teamSize={teamSize} teamMaxRoster={teamMaxRoster} canJoin={false} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} showReady={readyOpen} />
             ))}
           </div>
         </details>
@@ -113,10 +115,12 @@ export default function TeamEntriesPanel({
 }
 
 function LeadControls({
-  eventId, team, entry, teamSize, teamMaxRoster, canJoin, full, canWithdraw, canEditLineup,
+  eventId, team, entry, teamSize, teamMaxRoster, canJoin, full, canWithdraw, canEditLineup, showReady = false,
 }: {
   eventId: string; team: PanelLeadTeam; entry: PanelEntry | null; teamSize: number | null; teamMaxRoster: number | null;
   canJoin: boolean; full: boolean; canWithdraw: boolean; canEditLineup: boolean;
+  /** Check-in läuft: ganzes Team bereit melden */
+  showReady?: boolean;
 }) {
   const router = useRouter();
   const { confirm, ConfirmDialogElement } = useConfirm();
@@ -161,6 +165,17 @@ function LeadControls({
     if (res) { toast.success(`${team.name} ist abgemeldet`); router.refresh(); }
   }
 
+  // Team-Check-in (lib/team-entries.ts checkInTeam): alle im Lineup auf einmal bereit melden bzw. zurücknehmen
+  const readyCount = entry?.lineup.filter(p => p.ready).length ?? 0;
+  const allReady = !!entry && entry.lineup.length > 0 && readyCount === entry.lineup.length;
+  async function teamReady(ready: boolean) {
+    if (!entry) return;
+    setBusy(true);
+    const res = await teamRequest(`/api/events/${eventId}/teams/${entry.id}/checkin`, ready ? "POST" : "DELETE");
+    setBusy(false);
+    if (res) { toast.success(ready ? `${team.name} ist bereit` : `Bereit-Meldung von ${team.name} zurückgenommen`); router.refresh(); }
+  }
+
   if (!entry && !canJoin) {
     return (
       <p className="text-sm text-muted">
@@ -183,6 +198,11 @@ function LeadControls({
               <Button size="sm" variant={entry ? "secondary" : "primary"} onClick={() => setEditing(true)}>
                 {entry ? "Lineup ändern" : "Team anmelden"}
               </Button>
+            )}
+            {entry && showReady && (
+              allReady
+                ? <Button size="sm" variant="ghost" onClick={() => teamReady(false)} disabled={busy}>Bereit zurücknehmen</Button>
+                : <Button size="sm" onClick={() => teamReady(true)} loading={busy}>Team bereit melden ({readyCount}/{entry.lineup.length})</Button>
             )}
             {entry && canWithdraw && <Button size="sm" variant="ghost" onClick={withdraw} disabled={busy}>Abmelden</Button>}
           </div>

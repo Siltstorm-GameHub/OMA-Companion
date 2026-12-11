@@ -11,7 +11,7 @@ interface ImageUploadFieldProps {
   value: string;
   onChange: (url: string) => void;
   /** Muss einem `kind` aus /api/upload entsprechen — die Route prüft dagegen. */
-  kind: "event-cover" | "community-job-asset";
+  kind: "event-cover" | "team-cover" | "community-job-asset";
   label?: string;
   hint?: string;
   /** Seitenverhältnis der Vorschau, z.B. "16/9" oder "4/1". */
