@@ -87,11 +87,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
   {
     key: "settings", label: "Einstellungen", items: [
-      { key: "limits", href: "/admin/community-limits", label: "Regeln & Limits", icon: "Scale", minRole: "moderator",
-        keywords: ["community-limits", "endwertung", "mengenlimit"] },
       { key: "notifications", href: "/admin/notifications", label: "Benachrichtigungen", icon: "Bell", minRole: "admin", keywords: ["discord", "regeln"] },
       { key: "shop", href: "/admin/shop", label: "Shop & Glücksrad", icon: "ShoppingBag", minRole: "admin", keywords: ["kosmetik", "preise"] },
-      { key: "blocks", href: "/admin/minigames", label: "OMA Blocks", icon: "LayoutGrid", minRole: "admin", keywords: ["minigames", "monatsziele"] },
     ],
   },
 ];

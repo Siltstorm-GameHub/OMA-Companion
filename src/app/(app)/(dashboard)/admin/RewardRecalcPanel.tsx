@@ -9,15 +9,16 @@ import { RefreshCw } from "@/components/icons";
 type Preview = {
   since: string;
   users: { id: string; name: string; before: number; after: number; delta: number }[];
-  sources: { kind: "event" | "series" | "blocks"; id: string; title: string; delta: Record<string, number> }[];
+  sources: { kind: "event" | "series" | "blocks" | "legacy"; id: string; title: string; delta: Record<string, number> }[];
   skipped: { id: string; title: string; why: string }[];
   blocksCoins: { season: string; userIds: string[] }[];
+  legacy?: { eventCount: number; seriesCount: number; oldTotal: number; newTotal: number };
   eventCount: number;
   seriesCount: number;
 };
 type Run = { appliedAt: string; users: Preview["users"] };
 
-const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks" } as const;
+const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks", legacy: "Übernahme" } as const;
 
 function signed(n: number) {
   return n > 0 ? `+${n}` : String(n);
@@ -73,7 +74,8 @@ export default function RewardRecalcPanel() {
           <p className="text-sm font-semibold text-white">Rang-Punkte neu berechnen (neues Belohnungssystem)</p>
           <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
             Rechnet alle abgeschlossenen Events, Reihen-Abschlüsse und OMA-Blocks-Monate seit dem Reset nach den festen
-            Regeln neu. Münzen bleiben unverändert (nur fehlende Blocks-Teilnahme-Münzen werden nachgezahlt), Admin-Korrekturen
+            Regeln neu — dazu die Termine der behaltenen Reihen vor dem Reset, deren Rang-Punkte beim Reset übernommen wurden
+            (Korrektur „Neuberechnung Übernahme vor Reset 1.0“). Münzen bleiben unverändert (nur fehlende Blocks-Teilnahme-Münzen werden nachgezahlt), Admin-Korrekturen
             bleiben bestehen. Jeder betroffene User bekommt eine Korrekturbuchung „Neuberechnung neues Belohnungssystem“.
             <strong className="text-amber-300"> Vorher das Backup oben herunterladen.</strong>
           </p>
@@ -97,6 +99,13 @@ export default function RewardRecalcPanel() {
             {" "}<strong className="text-white">{changed.length} User</strong> ändern sich
             {blocksCoinCount > 0 && <>, {blocksCoinCount}× Blocks-Teilnahme-Münzen werden nachgezahlt</>}.
           </p>
+          {preview.legacy && (preview.legacy.eventCount > 0 || preview.legacy.oldTotal !== 0) && (
+            <p className="text-gray-400">
+              Übernahme vor dem Reset: {preview.legacy.eventCount} Alt-Termine und {preview.legacy.seriesCount} Reihen-Abschlüsse geprüft —
+              bisher <strong className="text-white">{preview.legacy.oldTotal}</strong> Rang-Punkte übernommen,
+              nach den festen Regeln <strong className="text-white">{preview.legacy.newTotal}</strong>.
+            </p>
+          )}
           {preview.skipped.length > 0 && (
             <p className="text-amber-200/80">
               Übersprungen ({preview.skipped.length}): {preview.skipped.map(s => `${s.title} – ${s.why}`).join("; ")}

@@ -15,6 +15,10 @@ import {
 } from "./reward-rules";
 
 export const RECALC_REASON = "[Korrektur] Neuberechnung neues Belohnungssystem (Rang-Punkte)";
+/** Buchung des Resets v1.0: Rang-Punkte aus den behaltenen Reihen (vor dem Reset) */
+export const LEGACY_TRANSFER_REASON = "[Rang-Punkte] Übernahme aus fortgeführten Reihen (Neustart v1.0)";
+/** Korrektur dieser Übernahme nach den festen Regeln */
+export const LEGACY_RECALC_REASON = "[Korrektur] Neuberechnung Übernahme vor Reset 1.0 (Rang-Punkte)";
 /** Fallback, falls BotConfig app_era_start fehlt: Reset auf v1.0 am 13.11.2026 */
 export const RECALC_FALLBACK_START = new Date("2026-11-13T00:00:00+01:00");
 

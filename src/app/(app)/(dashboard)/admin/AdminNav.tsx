@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell, Briefcase, CalendarDays, ChevronDown, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
-  Megaphone, Scale, Search, Server, Shield, ShoppingBag, Tv2, Users, X,
+  Megaphone, Search, Server, Shield, ShoppingBag, Tv2, Users, X,
 } from "@/components/icons";
 import { usePolling } from "@/lib/usePolling";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -15,7 +15,7 @@ import {
 
 const ICONS = {
   Bell, Briefcase, CalendarDays, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
-  Megaphone, Scale, Server, Shield, ShoppingBag, Tv2, Users,
+  Megaphone, Server, Shield, ShoppingBag, Tv2, Users,
 } as const;
 
 function Icon({ name, className }: { name: string; className?: string }) {

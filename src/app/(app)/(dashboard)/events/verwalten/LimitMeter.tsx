@@ -25,7 +25,7 @@ function Meter({ label, used, max, unit, fullHint }: { label: string; used: numb
 
 /**
  * Events → Verwalten, nur für Mitglieder: wie viele Events und Reihen gerade angelegt sind und wie
- * viele noch gehen (Grenzen unter Admin → Einstellungen → Regeln & Limits). Mods/Admins haben kein Limit.
+ * viele noch gehen (feste Grenzen, lib/community-event-limits.ts). Mods/Admins haben kein Limit.
  * Die Erklärung steht aufklappbar darunter (ein title-Tooltip erschiene auf dem Handy nicht).
  */
 export default function LimitMeter({ openEvents, maxOpenEvents, activeSeries, maxActiveSeries }: {

@@ -1,10 +1,10 @@
 // ============================================
-// OMA Blocks — Monatsziele: Belohnung ab einem bestimmten Bestwert (im Adminbereich einstellbar)
+// OMA Blocks — Monatsziele: Belohnung ab einem bestimmten Bestwert (fest, seit 2026-12 nicht mehr einstellbar)
 // ============================================
 // Ergänzt die Top-3-Belohnung (rewards-config.ts): Jeder, dessen Solo-Bestwert im Monat eine Schwelle
 // erreicht, bekommt beim Monatsabschluss (cron/blocks-season) die Belohnung der höchsten erreichten
-// Schwelle — so hat nicht nur die Spitze ein erreichbares Ziel. Gespeichert als JSON in BotConfig
-// (Key BLOCKS_GOALS_KEY), bearbeitet unter Admin → Tools → Minigames.
+// Schwelle — so hat nicht nur die Spitze ein erreichbares Ziel. Es gelten die zuletzt im Adminbereich
+// gespeicherten Ziele (BotConfig, Key BLOCKS_GOALS_KEY), sonst DEFAULT_BLOCKS_GOALS — nur noch lesend.
 
 import { prisma } from "@/lib/prisma";
 import type { BlocksPlaceReward } from "./rewards-config";
@@ -56,15 +56,4 @@ export async function getBlocksGoals(): Promise<BlocksGoal[]> {
   } catch {
     return normalizeBlocksGoals(DEFAULT_BLOCKS_GOALS);
   }
-}
-
-export async function updateBlocksGoals(input: unknown): Promise<BlocksGoal[]> {
-  // Leere Liste ist erlaubt (= keine Monatsziele) — nur kaputter Input fällt auf die Vorgabe zurück.
-  const value = Array.isArray(input) ? normalizeBlocksGoals(input) : normalizeBlocksGoals(DEFAULT_BLOCKS_GOALS);
-  await prisma.botConfig.upsert({
-    where: { key: BLOCKS_GOALS_KEY },
-    create: { key: BLOCKS_GOALS_KEY, value: JSON.stringify(value) },
-    update: { value: JSON.stringify(value) },
-  });
-  return value;
 }

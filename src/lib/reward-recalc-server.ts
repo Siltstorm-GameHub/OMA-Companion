@@ -6,6 +6,9 @@
 //   2. Reihen-Abschlüsse: Endplatzierung/Saison-Umfrage (neu nur noch Saisonbonus bei Special-Reihen)
 //   3. OMA Blocks: abgeschlossene Monate seit dem Reset — 10…1 Rang-Punkte für Platz 1–10,
 //      Teilnahme-Münzen (20) für alle mit gewertetem Spiel werden nachgezahlt
+//   4. Übernahme vor dem Reset: Die Termine (und Abschlüsse) der behaltenen Reihen VOR dem Reset werden ebenso
+//      neu berechnet; die Summe je User ersetzt die Übernahme-Buchung des Resets (LEGACY_TRANSFER_REASON).
+//      Gebucht wird nur der Unterschied (LEGACY_RECALC_REASON) — eine zweite Ausführung bucht nichts doppelt.
 // Münzen werden sonst nicht angefasst, Admin-Korrekturen (⚙️) bleiben unberührt.
 // Ergebnis: je User eine Korrekturbuchung RECALC_REASON und ein Protokoll (vorher/nachher) in BotConfig.
 
@@ -19,14 +22,15 @@ import {
   pollWinnerRewardFor, rewardEventTypeOf,
 } from "./reward-rules";
 import {
-  RECALC_FALLBACK_START, RECALC_REASON, bookedEventRankPoints, diffMaps, recalcEvent, type RecalcCompletion,
+  LEGACY_RECALC_REASON, LEGACY_TRANSFER_REASON, RECALC_FALLBACK_START, RECALC_REASON, bookedEventRankPoints, diffMaps,
+  recalcEvent, type RecalcCompletion,
 } from "./reward-recalc";
 
 const LOG_KEY = "reward_recalc_log";
 
 type NumMap = Record<string, number>;
 
-export type RecalcSourceLine = { kind: "event" | "series" | "blocks"; id: string; title: string; delta: NumMap };
+export type RecalcSourceLine = { kind: "event" | "series" | "blocks" | "legacy"; id: string; title: string; delta: NumMap };
 
 export type RecalcPlan = {
   since: string;
@@ -37,6 +41,8 @@ export type RecalcPlan = {
   blocksCoins: { season: string; userIds: string[] }[];
   sources: RecalcSourceLine[];
   skipped: { id: string; title: string; why: string }[];
+  /** Übernahme vor dem Reset: geprüfte Alt-Termine und Summen bisher/neu */
+  legacy: { eventCount: number; seriesCount: number; oldTotal: number; newTotal: number };
   users: { id: string; name: string; before: number; after: number; delta: number }[];
   // intern für die Ausführung
   eventLedgers: { id: string; completionData: string }[];
@@ -59,10 +65,10 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
 
   // ── 1. Events ──
   const events = await prisma.event.findMany({
-    where: { startAt: { gte: since }, completionData: { not: null } },
+    where: { completionData: { not: null } },
     orderBy: { startAt: "asc" },
     select: {
-      id: true, title: true, type: true, category: true, squadId: true, seriesId: true, teamMode: true,
+      id: true, title: true, startAt: true, type: true, category: true, squadId: true, seriesId: true, teamMode: true,
       checkInEnabled: true, completionData: true, placementRewardsJson: true,
       registrations: { select: { userId: true, role: true, checkedInAt: true } },
       participants: { select: { userId: true } },
@@ -71,10 +77,16 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
       series: { select: { id: true, squadId: true, placementRewardsJson: true, seriesStatConfig: true } },
     },
   });
+  /** Rang-Punkte nach den festen Regeln aus allem VOR dem Reset (ersetzt die Übernahme) */
+  const legacyNew: NumMap = {};
+  let legacyEventCount = 0;
+  let legacySeriesCount = 0;
   for (const ev of events) {
+    const legacy = ev.startAt < since;
     let cd: RecalcCompletion;
     try { cd = JSON.parse(ev.completionData as string); } catch { skipped.push({ id: ev.id, title: ev.title, why: "Abschlussdaten nicht lesbar" }); continue; }
-    if (!cd.rewardLedger) { skipped.push({ id: ev.id, title: ev.title, why: "Kein Belohnungs-Ledger (sehr alter Abschluss)" }); continue; }
+    // Alt-Termine vor dem Reset brauchen kein Ledger: verglichen wird mit der Übernahme-Buchung
+    if (!cd.rewardLedger && !legacy) { skipped.push({ id: ev.id, title: ev.title, why: "Kein Belohnungs-Ledger (sehr alter Abschluss)" }); continue; }
 
     let statCfg: { transferToGlobalRanking?: boolean } = {};
     try { statCfg = ev.series?.seriesStatConfig ? JSON.parse(ev.series.seriesStatConfig) : {}; } catch { /* leer */ }
@@ -96,10 +108,15 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
       noShowIds, teamLineups,
       special: type === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined,
     });
-    const delta = diffMaps(oldRp, res.rankPoints);
-    if (Object.keys(delta).length > 0) {
-      sources.push({ kind: "event", id: ev.id, title: ev.title, delta });
-      addInto(totals, delta);
+    if (legacy) {
+      addInto(legacyNew, res.rankPoints);
+      legacyEventCount++;
+    } else {
+      const delta = diffMaps(oldRp, res.rankPoints);
+      if (Object.keys(delta).length > 0) {
+        sources.push({ kind: "event", id: ev.id, title: ev.title, delta });
+        addInto(totals, delta);
+      }
     }
     const sc = cd.seriesContrib
       ? { ...cd.seriesContrib, transferredParticipationPoints: {}, transferredStatPoints: {}, transferredSpectatorPoints: {}, transferredPlacementPoints: {} }
@@ -116,7 +133,8 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     let cd: Record<string, unknown>;
     try { cd = JSON.parse(s.seriesCompletionData as string); } catch { continue; }
     const lockedAt = typeof cd.lockedAt === "string" ? new Date(cd.lockedAt) : null;
-    if (!lockedAt || lockedAt < since) continue;
+    // Ohne Datum gilt der Abschluss als vor dem Reset (er ging damals in die Übernahme ein)
+    const legacy = !lockedAt || lockedAt < since;
     const type = rewardEventTypeOf({ category: s.category, teamBound: !!s.squadId });
     const special = type === "special" ? parseSpecialRewards(s.placementRewardsJson) : undefined;
     const oldRp: NumMap = {};
@@ -136,10 +154,15 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
       oldRp[id] = (oldRp[id] ?? 0) + oldPollRp;
       newRp[id] = (newRp[id] ?? 0) + newPollRp;
     }
-    const delta = diffMaps(oldRp, newRp);
-    if (Object.keys(delta).length > 0) {
-      sources.push({ kind: "series", id: s.id, title: `Saisonabschluss ${s.name}`, delta });
-      addInto(totals, delta);
+    if (legacy) {
+      addInto(legacyNew, newRp);
+      legacySeriesCount++;
+    } else {
+      const delta = diffMaps(oldRp, newRp);
+      if (Object.keys(delta).length > 0) {
+        sources.push({ kind: "series", id: s.id, title: `Saisonabschluss ${s.name}`, delta });
+        addInto(totals, delta);
+      }
     }
     seriesCompletions.push({
       id: s.id,
@@ -193,6 +216,20 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     if (missing.length > 0) blocksCoins.push({ season: bs.season, userIds: missing });
   }
 
+  // ── 4. Übernahme vor dem Reset: neu berechnete Summe gegen Übernahme + frühere Korrekturen ──
+  const legacyTxs = await prisma.pointTransaction.findMany({
+    where: { reason: { in: [LEGACY_TRANSFER_REASON, LEGACY_RECALC_REASON] } },
+    select: { userId: true, amount: true },
+  });
+  const legacyOld: NumMap = {};
+  for (const t of legacyTxs) legacyOld[t.userId] = (legacyOld[t.userId] ?? 0) + t.amount;
+  const legacyDelta = diffMaps(legacyOld, legacyNew);
+  if (Object.keys(legacyDelta).length > 0) {
+    sources.push({ kind: "legacy", id: "legacy", title: "Übernahme vor Reset 1.0", delta: legacyDelta });
+    addInto(totals, legacyDelta);
+  }
+  const sum = (m: NumMap) => Object.values(m).reduce((a, b) => a + b, 0);
+
   for (const id of Object.keys(totals)) if (totals[id] === 0) delete totals[id];
   const users = await prisma.user.findMany({
     where: { id: { in: Object.keys(totals) } },
@@ -205,6 +242,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     blocksCoins,
     sources,
     skipped,
+    legacy: { eventCount: legacyEventCount, seriesCount: legacySeriesCount, oldTotal: sum(legacyOld), newTotal: sum(legacyNew) },
     users: users
       .map(u => {
         const delta = Math.max(totals[u.id], -u.rankPoints); // nie unter 0
@@ -227,6 +265,7 @@ function blocksParticipationReason(label: string): string {
 export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
   const plan = await buildRecalcPlan();
   const blocksDeltas = plan.sources.filter(s => s.kind === "blocks");
+  const legacyDelta = plan.sources.find(s => s.kind === "legacy")?.delta ?? {};
 
   await prisma.$transaction(async tx => {
     for (const u of plan.users) {
@@ -239,7 +278,10 @@ export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
         blocksPart += d;
         await tx.pointTransaction.create({ data: { userId: u.id, amount: d, reason: blocksRecalcReason(seasonLabel(b.id)) } });
       }
-      const rest = u.delta - blocksPart;
+      // Übernahme-Anteil getrennt buchen (zählt bei der nächsten Neuberechnung zur Übernahme)
+      const legacyPart = legacyDelta[u.id] ?? 0;
+      if (legacyPart !== 0) await tx.pointTransaction.create({ data: { userId: u.id, amount: legacyPart, reason: LEGACY_RECALC_REASON } });
+      const rest = u.delta - blocksPart - legacyPart;
       if (rest !== 0) await tx.pointTransaction.create({ data: { userId: u.id, amount: rest, reason: RECALC_REASON } });
       await tx.user.update({ where: { id: u.id }, data: { rankPoints: { increment: u.delta } } });
     }
@@ -263,7 +305,7 @@ export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
       }
     }
     // Protokoll (vorher/nachher) — ohne die internen Ledger-Kopien
-    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins };
+    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins, legacy: plan.legacy };
     const prev = await tx.botConfig.findUnique({ where: { key: LOG_KEY } });
     let runs: unknown[] = [];
     try { runs = prev ? JSON.parse(prev.value) : []; } catch { runs = []; }

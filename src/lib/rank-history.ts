@@ -1,12 +1,13 @@
 // Herkunft der Rang-Punkte eines Users (Profil → „Letzte Events“): Summen je Quelle und die letzten Buchungen.
 // Rein, damit testbar — die Buchungen lädt lib/profile-data.ts.
 
-export type RankSource = "events" | "series" | "blocks" | "recalc" | "other";
+export type RankSource = "events" | "series" | "blocks" | "legacy" | "recalc" | "other";
 
 export const RANK_SOURCE_LABELS: Record<RankSource, string> = {
   events: "Events",
   series: "Eventreihen",
   blocks: "OMA Blocks",
+  legacy: "Vor Reset 1.0",
   recalc: "Neuberechnung",
   other: "Sonstiges",
 };
@@ -18,6 +19,7 @@ export function rankLabel(reason: string): string {
 
 export function rankSourceOf(reason: string): RankSource {
   const s = rankLabel(reason);
+  if (/Übernahme|vor Reset 1\.0/i.test(s)) return "legacy";
   if (/Neuberechnung neues Belohnungssystem/i.test(s)) return "recalc";
   if (/OMA Blocks/i.test(s)) return "blocks";
   if (/Saisonbonus|Saison-Poll|Endplatzierung|Reihentabelle|Dominion/i.test(s)) return "series";
@@ -39,7 +41,7 @@ export function summarizeRankHistory(
     const src = rankSourceOf(t.reason);
     sums.set(src, (sums.get(src) ?? 0) + t.amount);
   }
-  const order: RankSource[] = ["events", "series", "blocks", "recalc", "other"];
+  const order: RankSource[] = ["events", "series", "blocks", "legacy", "recalc", "other"];
   return {
     totals: order.filter(s => (sums.get(s) ?? 0) !== 0).map(s => ({ source: s, label: RANK_SOURCE_LABELS[s], amount: sums.get(s)! })),
     recent: txs.slice(0, recentCount).map(t => ({
