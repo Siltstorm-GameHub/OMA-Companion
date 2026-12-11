@@ -8,6 +8,7 @@ import { notableTransactions } from "@/lib/admin-overview";
 import { CalendarPlus, ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
 import ActivityFeed from "./ActivityFeed";
 import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
+import DatabaseExportButton from "./DatabaseExportButton";
 import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } from "./AdminOverviewParts";
 
 /**
@@ -124,6 +125,9 @@ export default async function AdminPage() {
 
       {/* ── Wartung: Wanderpokal-Halter neu berechnen (nur Admins, API verlangt "admin") ── */}
       {isAdmin && <WanderpocalRecomputeButton />}
+
+      {/* ── Wartung: Datenbank-Backup herunterladen (nur Admins) ── */}
+      {isAdmin && <DatabaseExportButton />}
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">
