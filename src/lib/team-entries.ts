@@ -277,3 +277,22 @@ export async function loadSeriesTeamTable(seriesId: string) {
   }));
   return terms.length ? { rows: computeTeamTable(terms), terms: terms.length } : null;
 }
+
+/**
+ * Team-Meldungen unter diesen IDs in der Form eines Users (Name = Teamname, Bild = Team-Cover,
+ * Rangpunkte = Summe des Lineups) — für Overlay und Stream-Widget, die Matches über User auflösen.
+ */
+export async function teamEntriesAsUsers(ids: string[]): Promise<Map<string, { id: string; name: string; username: string; image: string | null; rankPoints: number }>> {
+  if (ids.length === 0) return new Map();
+  const entries = await prisma.eventTeamEntry.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true, name: true, squad: { select: { coverImageUrl: true } },
+      registrations: { select: { user: { select: { rankPoints: true } } } },
+    },
+  });
+  return new Map(entries.map(e => [e.id, {
+    id: e.id, name: e.name, username: e.name, image: e.squad?.coverImageUrl ?? null,
+    rankPoints: e.registrations.reduce((n, r) => n + r.user.rankPoints, 0),
+  }]));
+}

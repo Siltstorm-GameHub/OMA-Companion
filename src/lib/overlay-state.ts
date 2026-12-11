@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { computeEventPoints, type StatConfig } from "@/lib/series-event-points";
 import { resolveAvgDirection } from "@/lib/avg-stats";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
@@ -161,9 +162,14 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
   // verweisen, die nur über EventRegistration angemeldet sind (siehe tournament/[id]/page.tsx,
   // mergedParticipants). Ohne diesen Merge blieben deren Namen im Overlay ein "?".
   const seen = new Set(event.participants.map(p => p.userId));
+  // Team-Modus: Team-Meldungen im Spielplan als Teilnehmer mit Teamnamen (lib/team-entries.ts)
+  const planIds = [...new Set(event.matches.flatMap(m => [m.player1Id, m.player2Id]).filter((x): x is string => !!x))];
+  const known = new Set([...seen, ...event.registrations.map(r => r.userId)]);
+  const teamUsers = await teamEntriesAsUsers(planIds.filter(id => !known.has(id)));
   const participants = [
     ...event.participants,
     ...event.registrations.filter(r => r.role !== "spectator" && !seen.has(r.userId)).map(r => ({ userId: r.userId, user: r.user })),
+    ...[...teamUsers.values()].map(t => ({ userId: t.id, user: t })),
   ];
 
   // Tabellenpunkte, die dieses Event je Spieler zur Eventreihe beisteuert — identische Berechnung

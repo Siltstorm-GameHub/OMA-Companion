@@ -9,7 +9,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const actor = await getTeamActor(id);
     requireLead(actor);
     const { enabled } = await req.json().catch(() => ({ enabled: true }));
-    const inviteCode = enabled === false ? null : newInviteCode();
+    const inviteCode = enabled === false ? null : await newInviteCode();
     await prisma.squad.update({ where: { id }, data: { inviteCode } });
     return NextResponse.json({ inviteCode });
   } catch (err) {

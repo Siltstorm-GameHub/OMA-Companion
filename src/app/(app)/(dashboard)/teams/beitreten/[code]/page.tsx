@@ -12,7 +12,7 @@ export default async function JoinTeamByLinkPage({ params }: { params: Promise<{
   const { code } = await params;
   const me = await getSessionUser();
   if (!me) redirect(`/login?callbackUrl=${encodeURIComponent(`/teams/beitreten/${code}`)}`);
-  const team = await prisma.squad.findUnique({
+  const team = await prisma.squad.findFirst({
     where: { inviteCode: code },
     select: { id: true, name: true, game: true, icon: true, coverImageUrl: true, hidden: true, joinMode: true, description: true, _count: { select: { memberships: true } } },
   });

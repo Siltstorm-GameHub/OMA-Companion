@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
@@ -82,6 +83,8 @@ export async function PATCH(
       })
     : [];
   const userMap = new Map(users.map((u) => [u.id, u]));
+  // Team-Modus: im Spielplan stehen Team-Meldungen (lib/team-entries.ts) — als "User" mit Teamnamen
+  for (const [id, t] of await teamEntriesAsUsers([...new Set([match.player1Id, match.player2Id].filter((x): x is string => !!x && !userMap.has(x)))])) userMap.set(id, t);
 
   const resolvePlayer = (userId: string | null) =>
     userId ? { id: userId, ...userSummary(userMap.get(userId)) } : null;

@@ -937,7 +937,9 @@ model Squad {
   // Beitritt: "open" = sofort Mitglied | "request" = Anfrage, Captain/Co-Captain nimmt an | "invite" = nur mit Einladung
   joinMode      String   @default("request")
   // Einladungslink /teams/beitreten/<inviteCode> — wer ihn hat, tritt ohne Anfrage bei. null = kein Link.
-  inviteCode    String?  @unique
+  // Kein @unique: ein neuer Unique-Constraint löst bei "prisma db push" eine Warnung aus, die der Build
+  // (scripts/db-push.mjs, ohne --accept-data-loss) als Abbruch wertet. Eindeutig hält ihn newInviteCode().
+  inviteCode    String?
   createdById   String?
   createdAt     DateTime @default(now())
 
@@ -946,6 +948,8 @@ model Squad {
   eventEntries EventTeamEntry[]
   events       Event[]
   eventSeries  EventSeries[]
+
+  @@index([inviteCode])
 }
 
 model SquadMembership {

@@ -31,7 +31,7 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
           include: { entries: true },
         },
         // Team-Modus (lib/team-entries.ts): Team-Meldungen stehen im Spielplan statt Spielern
-        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, groupIndex: true, _count: { select: { registrations: true } } } },
+        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, groupIndex: true, _count: { select: { registrations: true } }, registrations: { select: { userId: true } } } },
         teams: { include: { members: { include: { user: { select: { id: true, name: true, username: true } } } } } },
         blocksTournament: { select: { groupRounds: true, finalRounds: true, advancePerGroup: true, stage: true } },
         blocksChallenge: { select: { metric: true, goal: true, minContribution: true, rewardCoins: true, rewardRankPoints: true, finalizedAt: true } },

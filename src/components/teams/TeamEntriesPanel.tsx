@@ -17,9 +17,11 @@ export type PanelLeadTeam = { id: string; name: string; members: Person[] };
  * Captains/Co-Captains Anmelden, Lineup ändern und Abmelden ihrer Teams.
  */
 export default function TeamEntriesPanel({
-  eventId, entries, leadTeams, teamSize, teamMaxRoster, maxTeams, canJoin, canWithdraw, canEditLineup, myEntryId, showReady,
+  eventId, entries, leadTeams, managerTeams = [], teamSize, teamMaxRoster, maxTeams, canJoin, canWithdraw, canEditLineup, myEntryId, showReady,
 }: {
   eventId: string; entries: PanelEntry[]; leadTeams: PanelLeadTeam[];
+  /** Verwalter des Events: alle übrigen Teams (fremde Teams eintragen, Lineups ändern) */
+  managerTeams?: PanelLeadTeam[];
   teamSize: number | null; teamMaxRoster: number | null; maxTeams: number | null;
   /** Neue Teams dürfen sich anmelden (Anmeldung offen, nicht ausgelost) */
   canJoin: boolean;
@@ -32,6 +34,11 @@ export default function TeamEntriesPanel({
   showReady: boolean;
 }) {
   const full = !!maxTeams && entries.length >= maxTeams;
+  // Verwalter: gemeldete fremde Teams bearbeiten, nicht gemeldete per Auswahl eintragen
+  const [pickId, setPickId] = useState("");
+  const managedEntries = managerTeams.filter(t => entries.some(e => e.squadId === t.id));
+  const addable = managerTeams.filter(t => !entries.some(e => e.squadId === t.id));
+  const picked = addable.find(t => t.id === pickId) ?? null;
   return (
     <section id="teams" className="scroll-mt-36 mb-5 rounded-card border border-line bg-surface-2 p-4 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -49,6 +56,35 @@ export default function TeamEntriesPanel({
             canJoin={canJoin && !full} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} />
         );
       })}
+
+      {managedEntries.length > 0 && (
+        <details className="rounded-control border border-line bg-surface p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-fg">Gemeldete Teams verwalten ({managedEntries.length})</summary>
+          <div className="mt-3 space-y-3">
+            {managedEntries.map(team => (
+              <LeadControls key={team.id} eventId={eventId} team={team} entry={entries.find(e => e.squadId === team.id) ?? null}
+                teamSize={teamSize} teamMaxRoster={teamMaxRoster} canJoin={false} full={full} canWithdraw={canWithdraw} canEditLineup={canEditLineup} />
+            ))}
+          </div>
+        </details>
+      )}
+
+      {addable.length > 0 && canJoin && !full && (
+        <div className="space-y-2">
+          <label className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            Team eintragen (Verwalter):
+            <select value={pickId} onChange={e => setPickId(e.target.value)}
+              className="rounded-control border border-line bg-surface px-2 py-1 text-sm text-fg">
+              <option value="">Team wählen …</option>
+              {addable.map(t => <option key={t.id} value={t.id}>{t.name} ({t.members.length})</option>)}
+            </select>
+          </label>
+          {picked && (
+            <LeadControls key={picked.id} eventId={eventId} team={picked} entry={null} teamSize={teamSize} teamMaxRoster={teamMaxRoster}
+              canJoin full={false} canWithdraw={canWithdraw} canEditLineup={canEditLineup} />
+          )}
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <p className="text-sm text-muted">Noch kein Team angemeldet.</p>

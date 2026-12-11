@@ -311,6 +311,14 @@ export default async function TournamentDetailPage({
         select: { id: true, name: true, memberships: { select: { user: { select: { id: true, username: true, name: true } } } } },
       })
     : [];
+  // Verwalter (Mods, Ersteller) dürfen jedes Team eintragen und jedes Lineup ändern
+  const managerTeams = event.teamMode && canManage
+    ? await prisma.squad.findMany({
+        where: { ...(restrictedSquadId && { id: restrictedSquadId }), id: { notIn: leadTeams.map(t => t.id) } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, memberships: { select: { user: { select: { id: true, username: true, name: true } } } } },
+      })
+    : [];
   // Anmelden/Abmelden nach dem Start: nur Zeitraum-Events nehmen bis zum Ende Einsteiger an; abmelden
   // geht nach Start, Auslosung oder Abschluss nicht mehr (gleiche Regeln wie lib/event-registration.ts)
   const regNow = new Date();
@@ -1560,6 +1568,10 @@ export default async function TournamentDetailPage({
         lineup: t.registrations.map(r => ({ id: r.userId, name: personName(r.user), ready: !!r.checkedInAt })),
       }))}
       leadTeams={leadTeams.map(t => ({
+        id: t.id, name: t.name,
+        members: t.memberships.map(m => ({ id: m.user.id, name: personName(m.user) })).sort((a, b) => a.name.localeCompare(b.name)),
+      }))}
+      managerTeams={managerTeams.map(t => ({
         id: t.id, name: t.name,
         members: t.memberships.map(m => ({ id: m.user.id, name: personName(m.user) })).sort((a, b) => a.name.localeCompare(b.name)),
       }))}

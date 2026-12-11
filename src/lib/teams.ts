@@ -115,8 +115,12 @@ export async function notifyTeamUsers(userIds: string[], msg: { title: string; b
   }
 }
 
-export function newInviteCode() {
-  return randomBytes(9).toString("base64url");
+/** Neuer Einladungscode — eindeutig (die DB-Spalte hat keinen Unique-Constraint, siehe schema.prisma). */
+export async function newInviteCode(): Promise<string> {
+  for (;;) {
+    const code = randomBytes(9).toString("base64url");
+    if (!(await prisma.squad.findFirst({ where: { inviteCode: code }, select: { id: true } }))) return code;
+  }
 }
 
 export function displayName(u: { username: string | null; name: string | null }) {

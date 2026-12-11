@@ -1,4 +1,5 @@
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
+import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
@@ -82,6 +83,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       select: USER_SELECT,
     });
     for (const u of extraUsers) userMap.set(u.id, u);
+    // Team-Modus: im Spielplan stehen Team-Meldungen (lib/team-entries.ts) — als "User" mit Teamnamen
+    for (const [id, t] of await teamEntriesAsUsers(missingUserIds.filter(id => !userMap.has(id)))) userMap.set(id, t);
   }
 
   const resolvePlayer = (userId: string | null) =>

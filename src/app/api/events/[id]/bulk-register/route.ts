@@ -18,9 +18,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { title: true, maxPlayers: true, squadId: true, series: { select: { squadId: true } } },
+    select: { title: true, maxPlayers: true, squadId: true, teamMode: true, series: { select: { squadId: true } } },
   });
   if (!event) return NextResponse.json({ error: "Event nicht gefunden" }, { status: 404 });
+  // Team-Modus: Spieler kommen nur über Team-Meldungen (Abschnitt "Teams" auf der Eventseite)
+  if (event.teamMode && registrationRole === "player") {
+    return NextResponse.json({ error: "Bei Team-Events kommen Spieler über die Team-Meldung. Teams trägst du auf der Eventseite unter „Teams“ ein." }, { status: 409 });
+  }
 
   const addedIds: string[] = [];
   let skipped = 0;
