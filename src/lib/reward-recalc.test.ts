@@ -58,11 +58,23 @@ test("Team-Modus: jeder gemeldete Spieler bekommt den Platz seines Teams", () =>
 });
 
 test("Dominion-Rang-Punkte zählen nur bei Übertragung auf die Rangliste", () => {
-  const cd: RecalcCompletion = { rewardLedger: {}, dominionChanges: { a: { seriesPoints: 4, coins: 0 } } };
+  const cd: RecalcCompletion = { rewardLedger: {}, dominionChanges: { a: { seriesPoints: 4, coins: 0, bonusAwarded: true }, b: { seriesPoints: 4, bonusAwarded: false } } };
+  // b hatte nur eine Streak-Änderung ohne Bonus → nichts gebucht
   assert.deepEqual(bookedEventRankPoints(cd, { dominionToRanking: true }), { a: 4 });
   assert.deepEqual(bookedEventRankPoints(cd, { dominionToRanking: false }), {});
 });
 
 test("Nicht zuzuordnender Rest", () => {
   assert.deepEqual(unassignedRest({ a: 50, b: 10, c: 0 }, { a: 30, b: 10, c: 5 }), { a: 20, c: -5 });
+});
+
+test("Alt-Umfragen: Abstimm-Tabellenpunkte zählen nur bei Übertragung", () => {
+  const cd: RecalcCompletion = {
+    rewardLedger: {},
+    pollParticipationSeriesReward: [{ userId: "a", points: 2 }],
+    eventPollRewards: [{ winnerIds: ["b"], winnerRankPoints: 3 }],
+    pollResults: [{ winnerIds: ["c"], rankPoints: 1 }],
+  };
+  assert.deepEqual(bookedEventRankPoints(cd, { dominionToRanking: false }), { c: 1 });
+  assert.deepEqual(bookedEventRankPoints({ ...cd, frozenStatConfig: { transferToGlobalRanking: true } }, { dominionToRanking: false }), { a: 2, b: 3, c: 1 });
 });

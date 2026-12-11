@@ -84,7 +84,9 @@ export type RecalcCompletion = {
     transferredPlacementPoints?: NumMap;
     [k: string]: unknown;
   } | null;
-  dominionChanges?: Record<string, { seriesPoints?: number; coins?: number; [k: string]: unknown }> | null;
+  dominionChanges?: Record<string, { seriesPoints?: number; coins?: number; bonusAwarded?: boolean; [k: string]: unknown }> | null;
+  /** Beim Abschluss eingefrorene Reihen-Konfiguration (transferToGlobalRanking zum Zeitpunkt des Abschlusses) */
+  frozenStatConfig?: { transferToGlobalRanking?: boolean } | null;
   [k: string]: unknown;
 };
 
@@ -125,16 +127,25 @@ export function bookedEventRankPoints(cd: RecalcCompletion, opts: { dominionToRa
     for (const [id, r] of Object.entries(L.pollWinnerRewards ?? {})) add(out, id, r.rankPoints ?? 0);
     for (const [id, r] of Object.entries(L.voteRewards ?? {})) add(out, id, r.rankPoints ?? 0);
   } else {
-    const { winners, voters } = legacyPollRewards(cd);
-    for (const [id, r] of Object.entries(winners)) add(out, id, r.rankPoints);
-    for (const [id, r] of Object.entries(voters)) add(out, id, r.rankPoints);
+    // Alt-Abschlüsse: so, wie der damalige Abschluss tatsächlich gebucht hat — Einzel- und Mehrfach-Umfragen
+    // immer; Sieger der DB-Umfragen und Abstimm-Punkte (Tabellenpunkte) nur bei Übertragung auf die Rangliste
+    const transfer = cd.frozenStatConfig?.transferToGlobalRanking ?? opts.dominionToRanking;
+    const excluded = new Set(cd.excludedUserIds ?? []);
+    const legacyWinners = cd.pollWinnerIds ?? (cd.pollWinnerId ? [cd.pollWinnerId] : []);
+    for (const id of legacyWinners) add(out, id, cd.pollBonusRankPoints ?? 0);
+    for (const p of cd.pollResults ?? []) for (const id of p.winnerIds ?? []) if (!excluded.has(id)) add(out, id, p.rankPoints ?? 0);
+    if (transfer) {
+      for (const ep of cd.eventPollRewards ?? []) for (const id of ep.winnerIds ?? []) if (!excluded.has(id)) add(out, id, ep.winnerRankPoints ?? 0);
+      for (const pr of cd.pollParticipationSeriesReward ?? []) add(out, pr.userId, pr.points ?? 0);
+    }
   }
   const sc = cd.seriesContrib ?? {};
   for (const m of [sc.transferredParticipationPoints, sc.transferredStatPoints, sc.transferredSpectatorPoints, sc.transferredPlacementPoints]) {
     for (const [id, v] of Object.entries(m ?? {})) add(out, id, v);
   }
+  // Dominion: dominionChanges enthält jede Streak-Änderung — gebucht wurde nur bei tatsächlichem Bonus
   if (opts.dominionToRanking) {
-    for (const [id, c] of Object.entries(cd.dominionChanges ?? {})) add(out, id, c.seriesPoints ?? 0);
+    for (const [id, c] of Object.entries(cd.dominionChanges ?? {})) if (c.bonusAwarded) add(out, id, c.seriesPoints ?? 0);
   }
   return out;
 }
