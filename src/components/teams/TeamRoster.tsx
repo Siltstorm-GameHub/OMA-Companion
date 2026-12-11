@@ -32,9 +32,13 @@ function RoleBadge({ role }: { role: string }) {
  * Mitglieder entfernen — Co-Captains nur einfache Mitglieder (die API prüft das ebenso).
  */
 export default function TeamRoster({
-  teamId, members, meId, canEditRoles, canRemove,
+  teamId, members, meId, canEditRoles, canRemove, stats, showTrainings = true,
 }: {
   teamId: string; members: RosterMember[]; meId: string | null; canEditRoles: boolean; canRemove: boolean;
+  /** Je Mitglied: Turniere im Lineup und Trainings (lib/team-page.ts) */
+  stats?: Record<string, { tournaments: number; trainings: number }>;
+  /** Trainings nur für Mitglieder (öffentliche Ansicht ohne Trainings) */
+  showTrainings?: boolean;
 }) {
   const router = useRouter();
   const { confirm, ConfirmDialogElement } = useConfirm();
@@ -69,7 +73,15 @@ export default function TeamRoster({
           <div key={m.userId} className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
             <Link href={`/profile/${m.user.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-primary-fg">
               <Avatar u={m.user} />
-              <span className="truncate text-sm font-bold text-fg">{userName(m.user)}{self && <span className="font-normal text-subtle"> (du)</span>}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold text-fg">{userName(m.user)}{self && <span className="font-normal text-subtle"> (du)</span>}</span>
+                {stats?.[m.userId] && (
+                  <span className="block text-xs text-subtle tabular-nums">
+                    {stats[m.userId].tournaments} Turnier{stats[m.userId].tournaments === 1 ? "" : "e"}
+                    {showTrainings && ` · ${stats[m.userId].trainings} Training${stats[m.userId].trainings === 1 ? "" : "s"}`}
+                  </span>
+                )}
+              </span>
             </Link>
             {canEditRoles && !self && m.role !== "captain" ? (
               <select value={m.role} disabled={busy === m.userId} aria-label={`Rolle von ${userName(m.user)}`}

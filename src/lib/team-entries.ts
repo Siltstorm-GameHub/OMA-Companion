@@ -338,6 +338,8 @@ export async function checkInTeam(actor: Actor, entryId: string, checkIn: boolea
 export type TeamHistoryItem = {
   entryId: string; eventId: string; title: string; startAt: Date; status: string; hidden: boolean;
   series: { id: string; name: string } | null; lineupCount: number;
+  /** Event gehört dem Team selbst (Team-Event bzw. Team-Reihe) — nur für Mitglieder sichtbar */
+  internal: boolean;
   /** Platz (nur abgeschlossene Termine mit Platzierung) und Anzahl Teams */
   place: number | null; teams: number;
   wins: number; losses: number; draws: number;
@@ -358,7 +360,7 @@ export async function loadTeamHistory(squadId: string, includeHidden: boolean): 
       event: {
         select: {
           id: true, title: true, startAt: true, status: true, hidden: true, completionData: true, finalRankingJson: true,
-          series: { select: { id: true, name: true } },
+          squadId: true, series: { select: { id: true, name: true, squadId: true } },
           teamEntries: { select: { id: true, squadId: true, name: true, registrations: { select: { userId: true } } } },
         },
       },
@@ -388,7 +390,8 @@ export async function loadTeamHistory(squadId: string, includeHidden: boolean): 
     }
     return {
       entryId: id, eventId: event.id, title: event.title, startAt: event.startAt, status: event.status, hidden: event.hidden,
-      series: event.series, lineupCount: _count.registrations, place, teams: event.teamEntries.length, wins, losses, draws,
+      series: event.series ? { id: event.series.id, name: event.series.name } : null, lineupCount: _count.registrations,
+      internal: event.squadId === squadId || event.series?.squadId === squadId, place, teams: event.teamEntries.length, wins, losses, draws,
     };
   });
 }
