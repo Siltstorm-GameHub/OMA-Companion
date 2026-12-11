@@ -55,6 +55,13 @@ describe("Event-Belohnungen", () => {
     assert.deepEqual(r.participationRankPoints, { a: 1, b: 1 });
     assert.deepEqual(r.placementRewards, {});
   });
+  test("Spieleabend mit Sieger: wie Training, nur 1 Rang-Punkt fürs Mitmachen", () => {
+    const r = computeEventRewards({ type: "spieleabend", hasWinner: true, players: ["a", "b"], spectators: [], ranking: [g("a"), g("b")] });
+    assert.deepEqual(r.participationCoins, { a: 20, b: 20 });
+    assert.deepEqual(r.participationRankPoints, { a: 1, b: 1 });
+    assert.deepEqual(r.placementRewards, {});
+    assert.equal(r.places.a, 1, "Sieger wird trotzdem angezeigt");
+  });
   test("Training mit Sieger: nur 1 Rang-Punkt fürs Mitmachen", () => {
     const r = computeEventRewards({ type: "training", hasWinner: true, players: ["a", "b"], spectators: [], ranking: [g("a"), g("b")] });
     assert.deepEqual(r.participationRankPoints, { a: 1, b: 1 });
@@ -84,7 +91,7 @@ describe("Event-Belohnungen", () => {
 describe("Umfragen", () => {
   test("Sieger nach Eventtyp", () => {
     assert.deepEqual(pollWinnerRewardFor("turnier", true), { coins: 50, rankPoints: 3 });
-    assert.deepEqual(pollWinnerRewardFor("spieleabend", true), { coins: 50, rankPoints: 3 });
+    assert.deepEqual(pollWinnerRewardFor("spieleabend", true), { coins: 0, rankPoints: 0 }, "Spieleabend: Umfrage-Sieger ohne Belohnung");
     assert.deepEqual(pollWinnerRewardFor("spieleabend", false), { coins: 0, rankPoints: 0 });
     assert.deepEqual(pollWinnerRewardFor("training", true), { coins: 0, rankPoints: 0 });
     assert.deepEqual(pollWinnerRewardFor("special", true), { coins: 0, rankPoints: 0 }, "Special ohne Freigabe der Umfrage-Belohnung");

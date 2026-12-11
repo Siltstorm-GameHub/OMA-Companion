@@ -17,8 +17,8 @@ const COIN_SOURCES: { group: string; items: Source[] }[] = [
     group: "🏆 Events",
     items: [
       { label: "Mitmachen",            note: "Je Event, auch als Zuschauer bei Specials", value: String(PARTICIPATION_COINS) },
-      { label: "Platz 1 / 2 / 3",      note: "Turnier und Spieleabend mit Siegern", value: PODIUM_COINS.join(" / ") },
-      { label: "Umfrage gewonnen",     note: "Je Umfrage, bei Turnier und Spieleabend mit Siegern", value: String(POLL_WINNER_COINS) },
+      { label: "Platz 1 / 2 / 3",      note: "Turnier (und Special)", value: PODIUM_COINS.join(" / ") },
+      { label: "Umfrage gewonnen",     note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_COINS) },
     ],
   },
   {
@@ -52,9 +52,9 @@ const COIN_SOURCES: { group: string; items: Source[] }[] = [
 ];
 
 const RANK_SOURCES: Source[] = [
-  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier, Spieleabend mit Siegern und Special", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
-  { label: "Mitmachen ohne Sieger", note: "Spieleabend ohne Platzierung und Training", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
-  { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnier und Spieleabend mit Siegern", value: String(POLL_WINNER_RANK_POINTS) },
+  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier und Special", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
+  { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger) sowie Events ohne Sieger", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
+  { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_RANK_POINTS) },
   { label: `OMA Blocks Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Monatswertung, zum Monatsende", value: `${blocksMonthPlaceReward(1).rankPoints} … ${blocksMonthPlaceReward(PLACEMENT_RANK_PLACES).rankPoints}` },
 ];
 

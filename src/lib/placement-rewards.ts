@@ -3,7 +3,7 @@
 
 import { eventHasPlacement } from "./event-placement";
 import {
-  NO_WINNER_PARTICIPATION_RANK_POINTS, PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
+  PARTICIPATION_COINS, participationRankPointsFor, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
   parseSpecialRewards, placementRewardFor, rewardEventTypeOf,
 } from "./reward-rules";
 
@@ -34,13 +34,13 @@ export interface EventPayout {
 /**
  * Was ein Event auszahlt — nach den festen Regeln (lib/reward-rules.ts), genau wie der Event-Abschluss
  * (/api/admin/events/[id]/complete). Einzel-Event und Reihen-Termin zahlen gleich aus.
- * Fehlen category/type/squadId im Datensatz, gilt Spieleabend mit Platzierung.
+ * category muss mitgegeben werden (sonst gilt Spieleabend: Platzierung ohne Belohnung).
  */
 export function eventPayout(ev: {
   seriesId: string | null;
   placementRewardsJson: string | null;
   pointReward?: number | null;
-  category?: string | null;
+  category: string | null | undefined;
   type?: string | null;
   squadId?: string | null;
   series?: { seriesStatConfig?: string | null; placementRewardsJson?: string | null; squadId?: string | null; category?: string | null } | null;
@@ -57,7 +57,7 @@ export function eventPayout(ev: {
     : [];
   return {
     participationCoins: PARTICIPATION_COINS,
-    participationRankPoints: !hasWinner || rewardType === "training" ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0,
+    participationRankPoints: participationRankPointsFor(rewardType, hasWinner),
     placements,
     seriesFinal: seasonBonus.length ? seasonBonus.map(p => ({ place: p.place, coins: p.coins, rankPoints: p.rankPoints })) : null,
   };

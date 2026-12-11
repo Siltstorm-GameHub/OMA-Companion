@@ -58,7 +58,7 @@ async function loadSeriesBase(seriesId: string, eventId: string) {
   const series = await prisma.eventSeries.findUnique({
     where: { id: seriesId },
     select: {
-      id: true, name: true, icon: true, seriesStatConfig: true, legacyStandings: true, placementRewardsJson: true, scheduleMode: true,
+      id: true, name: true, icon: true, seriesStatConfig: true, legacyStandings: true, placementRewardsJson: true, scheduleMode: true, category: true, squadId: true,
       events: {
         // Abgesagte Termine sind ausgeblendet, stehen im Zeitstrahl aber als "fällt aus"
         where: { OR: [{ hidden: false }, { id: eventId }, { status: "cancelled" }] },
@@ -93,7 +93,7 @@ async function loadSeriesBase(seriesId: string, eventId: string) {
   }
   const tableSize = standings.length;
 
-  const finalFirst = eventPayout({ seriesId: series.id, placementRewardsJson: null, series }).seriesFinal?.find(p => p.place === 1) ?? null;
+  const finalFirst = eventPayout({ seriesId: series.id, placementRewardsJson: null, category: series.category, series }).seriesFinal?.find(p => p.place === 1) ?? null;
   const prev = series.events[idx - 1];
   const next = series.events[idx + 1];
 

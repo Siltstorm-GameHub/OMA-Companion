@@ -14,13 +14,14 @@
 // Pro Event:
 //   - Teilnahme: 20 Münzen für jeden Spieler (und bei Specials jeden anwesenden Zuschauer).
 //   - Ohne Sieger: zusätzlich 1 Rang-Punkt fürs Mitmachen (Spieler, nicht Zuschauer).
-//   - Mit Sieger (Turnier, Spieleabend, Special): Platz 1–10 = 10…1 Rang-Punkte, ab Platz 11 nichts;
+//   - Mit Sieger (Turnier, Special): Platz 1–10 = 10…1 Rang-Punkte, ab Platz 11 nichts;
 //     Platz 1–3 = 150/100/50 Münzen (Special: Münzen von Admins anpassbar).
 //     Geteilte Plätze bekommen alle den Wert des besseren Platzes, die Plätze danach rücken nach
 //     (Standard-Wettkampf-Rangfolge: 1, 2, 3, 3, 5 …). Im Team-Modus zählt der Platz des Teams.
-//   - Training mit Sieger: keine Platzierungs-Belohnung, nur 1 Rang-Punkt fürs Mitmachen.
+//   - Spieleabend und Training mit Sieger: keine Platzierungs-Belohnung, nur 1 Rang-Punkt fürs Mitmachen
+//     (der Sieger wird nur angezeigt).
 //   - Umfragen: höchstens 3 je Event. Abstimmen: 10 Münzen einmal pro Event (Special: + 0–2 Rang-Punkte).
-//     Umfrage-Sieger: Turnier und Spieleabend mit Sieger 50 Münzen + 3 Rang-Punkte; Training und
+//     Umfrage-Sieger: Turnier 50 Münzen + 3 Rang-Punkte; Spieleabend, Training und
 //     Events ohne Sieger nichts; Special nach Einstellung (0–150 Münzen, 0–5 Rang-Punkte).
 //     Jeder Sieger jeder Umfrage bekommt den Betrag, bei Gleichstand alle voll; Umfragen mit freien
 //     Antworten haben keinen Gewinner.
@@ -78,6 +79,19 @@ export function rewardEventTypeOf(ev: { category?: string | null; teamBound?: bo
 /** Kategorie, die zu einem Eventtyp gehört (wird beim Anlegen/Bearbeiten automatisch gesetzt). */
 export function categoryForRewardType(type: RewardEventType): "competitive" | "fun" | "training" | "special" {
   return type === "turnier" ? "competitive" : type === "spieleabend" ? "fun" : type;
+}
+
+/**
+ * Bringt die Platzierung (und ein Umfrage-Sieg) bei diesem Eventtyp eine Belohnung? Nur Turnier und Special —
+ * Spieleabend und Training zahlen auch mit Sieger nur die Teilnahme (+ 1 Rang-Punkt fürs Mitmachen).
+ */
+export function rewardsPlacement(type: RewardEventType): boolean {
+  return type === "turnier" || type === "special";
+}
+
+/** Rang-Punkt fürs Mitmachen: ohne Sieger immer, mit Sieger nur, wenn die Platzierung nichts bringt. */
+export function participationRankPointsFor(type: RewardEventType, hasWinner: boolean): number {
+  return !hasWinnerFor(type, hasWinner) || !rewardsPlacement(type) ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0;
 }
 
 /** Turniere haben immer einen Sieger; sonst entscheidet die Einstellung "Gibt es Sieger?". */
@@ -199,7 +213,7 @@ export function placesFromGroups(groups: RankedGroup[]): Map<string, number> {
 
 /** Platzierungs-Belohnung für einen Platz nach Eventtyp (ohne Sieger → nichts). */
 export function placementRewardFor(type: RewardEventType, place: number, special?: SpecialRewards): Reward {
-  if (type === "training") return { coins: 0, rankPoints: 0 };
+  if (!rewardsPlacement(type)) return { coins: 0, rankPoints: 0 };
   const podium = type === "special" ? (special ?? DEFAULT_SPECIAL_REWARDS).podiumCoins : PODIUM_COINS;
   return { coins: place >= 1 && place <= 3 ? podium[place - 1] : 0, rankPoints: placementRankPoints(place) };
 }
@@ -210,7 +224,7 @@ export function pollWinnerRewardFor(type: RewardEventType, hasWinner: boolean, s
     const p = (special ?? DEFAULT_SPECIAL_REWARDS).polls;
     return p.enabled ? { coins: p.winnerCoins, rankPoints: p.winnerRankPoints } : { coins: 0, rankPoints: 0 };
   }
-  if (type === "training" || !hasWinner) return { coins: 0, rankPoints: 0 };
+  if (!rewardsPlacement(type) || !hasWinner) return { coins: 0, rankPoints: 0 };
   return { coins: POLL_WINNER_COINS, rankPoints: POLL_WINNER_RANK_POINTS };
 }
 
@@ -252,8 +266,8 @@ export function computeEventRewards(input: EventRewardInput): EventRewardResult 
   };
   const players = [...new Set(input.players)];
   for (const id of players) out.participationCoins[id] = PARTICIPATION_COINS;
-  // 1 Rang-Punkt fürs Mitmachen: ohne Sieger, und bei Training auch mit Sieger
-  if (!hasWinner || input.type === "training") {
+  // 1 Rang-Punkt fürs Mitmachen: ohne Sieger, und bei Spieleabend/Training auch mit Sieger
+  if (participationRankPointsFor(input.type, hasWinner) > 0) {
     for (const id of players) out.participationRankPoints[id] = NO_WINNER_PARTICIPATION_RANK_POINTS;
   }
   if (input.type === "special") {
@@ -305,14 +319,14 @@ export function describeEventRewards(opts: {
   const hasWinner = hasWinnerFor(type, opts.hasWinner);
   const special = type === "special" ? opts.special ?? DEFAULT_SPECIAL_REWARDS : undefined;
   const lines: string[] = [];
-  const participationRp = !hasWinner || type === "training" ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0;
+  const participationRp = participationRankPointsFor(type, hasWinner);
   lines.push(`Teilnahme: ${rewardText(PARTICIPATION_COINS, participationRp)}`);
   if (type === "special" && opts.spectatorMode) lines.push(`Zuschauer: ${SPECTATOR_COINS} Münzen`);
-  if (hasWinner && type !== "training") {
+  if (hasWinner && rewardsPlacement(type)) {
     const coins = special ? special.podiumCoins : PODIUM_COINS;
     lines.push(`Platz 1–3: ${coins.join(" / ")} Münzen · Rang-Punkte Platz 1–${PLACEMENT_RANK_PLACES}: ${PLACEMENT_RANK_PLACES}…1`);
   } else if (hasWinner) {
-    lines.push("Platzierung ohne Belohnung (Training)");
+    lines.push(`Platzierung ohne Belohnung (${REWARD_EVENT_TYPE_LABEL[type]})`);
   }
   const vote = voteRewardFor(type, special);
   const win = pollWinnerRewardFor(type, hasWinner, special);

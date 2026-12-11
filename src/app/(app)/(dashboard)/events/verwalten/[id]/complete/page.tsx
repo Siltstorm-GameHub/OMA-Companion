@@ -1,5 +1,5 @@
 import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { NO_WINNER_PARTICIPATION_RANK_POINTS, PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, SPECTATOR_COINS, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
+import { PARTICIPATION_COINS, participationRankPointsFor, PLACEMENT_RANK_PLACES, SPECTATOR_COINS, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
@@ -272,7 +272,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   const winnerOn = hasWinnerFor(rewardType, eventHasPlacement(event));
   const rewardsConfig: RewardsConfig = {
     participationCoins: PARTICIPATION_COINS,
-    participationRankPts: !winnerOn || rewardType === "training" ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0,
+    participationRankPts: participationRankPointsFor(rewardType, winnerOn),
     placements: Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
       .filter(p => p.coins > 0 || p.rankPoints > 0),
   };

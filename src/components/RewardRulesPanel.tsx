@@ -5,7 +5,7 @@
 import PlaceMedal from "@/components/PlaceMedal";
 import { NumberInput } from "@/components/ui/NumberInput";
 import {
-  MAX_POLLS_PER_EVENT, NO_WINNER_PARTICIPATION_RANK_POINTS, PARTICIPATION_COINS, PLACEMENT_RANK_PLACES,
+  MAX_POLLS_PER_EVENT, PARTICIPATION_COINS, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
   REWARD_EVENT_TYPE_LABEL, SPECIAL_LIMITS, SPECTATOR_COINS, VOTE_COINS,
   hasWinnerFor, placementRankPoints, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor,
   type SeasonBonus, type SpecialRewards,
@@ -51,8 +51,8 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
   const special = p.special;
   const pollWinner = pollWinnerRewardFor(type, hasWinner, special);
   const vote = voteRewardFor(type, special);
-  const showPlacement = hasWinner && type !== "training";
-  const participationRp = !hasWinner || type === "training" ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0;
+  const showPlacement = hasWinner && rewardsPlacement(type);
+  const participationRp = participationRankPointsFor(type, hasWinner);
   const rpList = Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => placementRankPoints(i + 1));
 
   const setSpecial = (patch: Partial<SpecialRewards>) => special && p.onSpecialChange?.({ ...special, ...patch });
@@ -74,7 +74,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
         {isSpecial && p.spectatorMode && <Row label="Jeder Zuschauer" value={`${SPECTATOR_COINS} Münzen`} />}
         {participationRp > 0 && (
           <p className="mt-1 text-xs text-subtle">
-            {type === "training" ? "Training: 1 Rang-Punkt fürs Mitmachen, keine Platzierungsbelohnung." : "Ohne Sieger: 1 Rang-Punkt fürs Mitmachen."}
+            {hasWinner ? `${REWARD_EVENT_TYPE_LABEL[type]}: 1 Rang-Punkt fürs Mitmachen, keine Platzierungsbelohnung.` : "Ohne Sieger: 1 Rang-Punkt fürs Mitmachen."}
           </p>
         )}
       </div>
@@ -111,8 +111,8 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
           {isSpecial && !p.canEditPodium && <p className="text-xs text-subtle">Die Podium-Münzen von Specials stellen Admins ein.</p>}
         </div>
       )}
-      {hasWinner && type === "training" && (
-        <p className="px-1 text-xs text-subtle">Training mit Platzierung: Die Platzierung wird eingetragen, bringt aber keine Münzen und keine Rang-Punkte.</p>
+      {hasWinner && !rewardsPlacement(type) && (
+        <p className="px-1 text-xs text-subtle">{REWARD_EVENT_TYPE_LABEL[type]} mit Sieger: Die Platzierung wird eingetragen und angezeigt, bringt aber keine Münzen und keine Rang-Punkte — auch Umfrage-Sieger bekommen nichts.</p>
       )}
 
       <div className="rounded-control border border-line bg-surface-2 px-4 py-3 space-y-1">
