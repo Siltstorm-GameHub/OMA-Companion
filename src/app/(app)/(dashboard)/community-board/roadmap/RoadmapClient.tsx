@@ -1,6 +1,7 @@
 "use client";
 // ============================================
-// Roadmap als Board: In Prüfung · Wird umgesetzt · Umgesetzt, Filter nach Kategorie, "Neu umgesetzt" als
+// Roadmap mit zwei Ansichten: "Board" und "Neuigkeiten" (RoadmapNews.tsx: Bugfixes, Updates, Infos).
+// Board: In Prüfung · Wird umgesetzt · Umgesetzt, Filter nach Kategorie, "Neu umgesetzt" als
 // Änderungsliste, Abgelehnte eingeklappt mit Begründung. Jeder Punkt hat aufklappbare Infos mit Screenshots.
 // Das Team (Mods/Admins) legt eigene Punkte an, setzt sie auf umgesetzt und postet Infos.
 // ============================================
@@ -13,11 +14,13 @@ import { formatFixed } from "@/lib/format-number";
 import { formatBerlinDate } from "@/lib/time";
 import { IDEA_CATEGORIES, ideaCategoryLabel } from "@/lib/idea-lifecycle";
 import type { RoadmapColumn, RoadmapEntry } from "@/lib/roadmap-service";
+import type { RoadmapNewsDTO } from "@/lib/roadmap-news-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import FileDropZone from "@/components/FileDropZone";
-import { Bell, ChevronDown, ImagePlus, Loader2, Plus, Star, Trash2, Upload, X } from "@/components/icons";
+import { Bell, ChevronDown, ImagePlus, LayoutGrid, Loader2, Newspaper, Plus, Star, Trash2, Upload, X } from "@/components/icons";
 import { markRoadmapVisit, readRoadmapVisit } from "@/components/community/RoadmapNewDot";
+import RoadmapNews, { NewsKindChip, uploadRoadmapImage } from "./RoadmapNews";
 
 interface Update { id: string; bodyMarkdown: string; imageUrls: string[]; createdAt: string; author: { id: string; name: string; image: string | null } }
 
@@ -37,19 +40,36 @@ async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-async function uploadImage(file: File): Promise<string> {
-  const body = new FormData();
-  body.append("file", file);
-  body.append("kind", "community-job-asset");
-  const res = await fetch("/api/upload", { method: "POST", body });
-  const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!res.ok || !data.url) throw new Error(data.error ?? "Upload fehlgeschlagen");
-  return data.url;
-}
+type View = "board" | "news";
 
-export default function RoadmapClient({ entries, isTeam }: {
-  entries: RoadmapEntry[]; isTeam: boolean;
+export default function RoadmapClient({ entries, news, initialView, isTeam }: {
+  entries: RoadmapEntry[]; news: RoadmapNewsDTO[]; initialView: View; isTeam: boolean;
 }) {
+  const [view, setViewState] = useState<View>(initialView);
+  function setView(next: View) {
+    setViewState(next);
+    // Ansicht in der URL merken (Link teilen, Zurück-Taste) — ohne Neuladen
+    const url = new URL(window.location.href);
+    if (next === "news") url.searchParams.set("ansicht", "neuigkeiten");
+    else url.searchParams.delete("ansicht");
+    url.hash = "";
+    window.history.replaceState(null, "", url);
+  }
+  // "zu: Punkt" in einer Neuigkeit → aufs Board wechseln und, sobald es gerendert ist, dorthin springen
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  function showItem(id: string) {
+    setView("board");
+    setJumpTo(id);
+  }
+  useEffect(() => {
+    if (view !== "board" || !jumpTo) return;
+    const el = document.getElementById(`item-${jumpTo}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.classList.add("ring-2", "ring-primary");
+    setTimeout(() => el?.classList.remove("ring-2", "ring-primary"), 1600);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmaliger Sprung, danach zurücksetzen
+    setJumpTo(null);
+  }, [view, jumpTo]);
   const [category, setCategory] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   // Am Handy eine Spalte nach der anderen (Reiter), ab lg alle drei nebeneinander
@@ -69,11 +89,64 @@ export default function RoadmapClient({ entries, isTeam }: {
     .filter(e => e.column === "DONE" && e.at && now - new Date(e.at).getTime() < RECENT_DAYS * 86_400_000)
     .slice(0, 5);
   const rejected = visible.filter(e => e.column === "REJECTED");
+  const newsIsNew = (iso: string) => lastVisit !== null && lastVisit > 0 && new Date(iso).getTime() > lastVisit;
+  const newNewsCount = news.filter(n => newsIsNew(n.createdAt)).length;
+  const latestNews = news.filter(n => now - new Date(n.createdAt).getTime() < RECENT_DAYS * 86_400_000).slice(0, 3);
+  const teamItems = entries.filter(e => e.type === "item").map(e => ({ id: e.id, title: e.title }));
+
+  const tabs = (
+    <div role="tablist" aria-label="Ansicht" className="flex w-fit gap-1 rounded-control border border-line bg-surface-2 p-1">
+      {([["board", "Board", LayoutGrid], ["news", "Neuigkeiten", Newspaper]] as const).map(([key, label, Icon]) => (
+        <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-control px-3.5 text-sm font-semibold transition-colors ${
+            view === key ? "bg-surface-3 text-fg shadow-card" : "text-muted hover:text-fg"
+          }`}>
+          <Icon className="size-4" /> {label}
+          {key === "news" && newNewsCount > 0 && view !== "news" && (
+            <span className="rounded-full bg-primary px-1.5 text-xs font-bold tabular-nums text-primary-ink" aria-label={`${newNewsCount} neu`}>{newNewsCount}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === "news") {
+    return (
+      <div className="space-y-6">
+        {tabs}
+        <RoadmapNews news={news} items={teamItems} isTeam={isTeam} isNew={newsIsNew} onShowItem={showItem} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
+      {tabs}
       {isTeam && <NewItemForm />}
 
+      {(recent.length > 0 || latestNews.length > 0) && (
+      <div className={`grid gap-4 ${recent.length > 0 && latestNews.length > 0 ? "lg:grid-cols-2" : ""}`}>
+      {latestNews.length > 0 && (
+        <section aria-labelledby="latest-news-title" className="rounded-card border border-line bg-surface p-4">
+          <div className="flex items-center gap-2">
+            <h2 id="latest-news-title" className="text-xs font-semibold uppercase tracking-widest text-subtle">Zuletzt</h2>
+            <button type="button" onClick={() => setView("news")} className="ml-auto text-xs font-semibold text-primary-fg hover:underline">Alle Neuigkeiten →</button>
+          </div>
+          <ul className="mt-2 space-y-2">
+            {latestNews.map(n => (
+              <li key={n.id} className="flex items-start gap-2 text-sm">
+                <NewsKindChip kind={n.kind} />
+                <button type="button" onClick={() => setView("news")} className="min-w-0 flex-1 text-left text-fg hover:text-primary-fg">
+                  <span className="line-clamp-2">{n.summary.replace(/[*_`#>]/g, "")}</span>
+                </button>
+                {newsIsNew(n.createdAt)
+                  ? <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">Neu</span>
+                  : <span className="shrink-0 tabular-nums text-xs text-subtle">{formatBerlinDate(n.createdAt, { day: "2-digit", month: "2-digit" })}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {recent.length > 0 && (
         <section aria-labelledby="recent-title" className="rounded-card border border-success/30 bg-success-soft p-4">
           <h2 id="recent-title" className="text-xs font-semibold uppercase tracking-widest text-success">Neu umgesetzt</h2>
@@ -88,6 +161,8 @@ export default function RoadmapClient({ entries, isTeam }: {
             ))}
           </ul>
         </section>
+      )}
+      </div>
       )}
 
       {usedCategories.length > 1 && (
@@ -309,7 +384,7 @@ function UpdateForm({ type, id, onDone }: { type: "idea" | "item"; id: string; o
     setUploading(true);
     try {
       for (const f of Array.from(files).slice(0, MAX_IMAGES - images.length)) {
-        const url = await uploadImage(f);
+        const url = await uploadRoadmapImage(f);
         setImages(cur => [...cur, url].slice(0, MAX_IMAGES));
       }
     } catch (err) { toast.error(err instanceof Error ? err.message : "Upload fehlgeschlagen"); }

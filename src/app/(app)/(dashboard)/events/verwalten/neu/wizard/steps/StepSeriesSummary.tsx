@@ -64,7 +64,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
           {((w.seriesOmaOriginal && !w.isCommunity) || (!w.variousGames && isBlocksGame(w.fixedGame))) && <p className="text-primary-fg font-semibold">OMA Original · Logo auf allen Termin-Covern</p>}
           {seriesHidden && <p className="text-primary-fg">🔒 Unsichtbar – wird nicht veröffentlicht</p>}
           {seriesRegistrationLocked && <p className="text-primary-fg">🔐 Selbst-Anmeldung deaktiviert</p>}
-          {seriesSquadId && <p className="text-primary-fg">🛡️ Nur für Squad: {squads.find(s => s.id === seriesSquadId)?.name}</p>}
+          {seriesSquadId && <p className="text-primary-fg">🛡️ Nur für Team: {squads.find(s => s.id === seriesSquadId)?.name}</p>}
         </div>
       </div>
       <div className="rounded-control p-4 border border-line bg-surface-2 text-sm space-y-1.5 text-muted">

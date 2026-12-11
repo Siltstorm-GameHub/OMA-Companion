@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { canManageSeries, getCaptainedSquadIds, getSessionUser, hasMinRole } from "@/lib/roles";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { APPROVAL_APPROVED, assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
-import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson } from "@/lib/captain-reward-limits";
+import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson, withTeamLimits } from "@/lib/captain-reward-limits";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
@@ -68,8 +68,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Jeder eingeloggte User darf Events erstellen (Community-Events). Nicht-Moderatoren:
-  //   - Squad-Bindung nur an Squads, die sie selbst captainen
-  //   - Termine nur in Reihen, die sie selbst verwalten dürfen (Ersteller oder Squad-Captain)
+  //   - Team-Bindung (squadId) nur an Teams, die sie als Captain/Co-Captain leiten
+  //   - Termine nur in Reihen, die sie selbst angelegt haben
   //   - Mengenlimits (offene Einzel-Events / aktive Reihen) und gekappte Belohnungen
   //   - Discord/Push erst nach Mod-Freigabe (approvalStatus "pending")
   const currentUser = await getSessionUser();
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   const limits = isModerator ? null : await getCommunityLimits();
   if (!isModerator) {
     const captained = await getCaptainedSquadIds(currentUser.id);
-    if (squadId && !captained.includes(squadId)) return NextResponse.json({ error: "Keine Berechtigung für dieses Squad" }, { status: 403 });
+    if (squadId && !captained.includes(squadId)) return NextResponse.json({ error: "Nur Captain oder Co-Captain können Events für dieses Team anlegen" }, { status: 403 });
     if (seriesId && !(await canManageSeries(currentUser, seriesId))) {
       return NextResponse.json({ error: "Keine Berechtigung für diese Eventreihe" }, { status: 403 });
     }
@@ -91,7 +91,8 @@ export async function POST(req: NextRequest) {
     }
   }
   const inSeries = !!(seriesId || body.newSeries);
-  const rewardLimits = limits ? (inSeries ? limits.seriesEvent : limits.standalone) : null;
+  // Team-Events (direkt oder über die Reihe ans Team gebunden): zusätzlich die Team-Grenzen — auch für Mods
+  const rewardLimits = withTeamLimits(limits ? (inSeries ? limits.seriesEvent : limits.standalone) : null, !!(squadId || series?.squadId));
 
   // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt (Einzel-Event bzw.
   // Reihen-Termin, siehe lib/community-event-limits.ts)
@@ -265,8 +266,8 @@ export async function POST(req: NextRequest) {
             name: newSeriesName,
             description: newSeriesDescription,
             category: eventCategory,
-            // Captains brauchen die Squad-Bindung, um die Reihe später selbst verwalten zu können
-            squadId: isModerator ? null : (squadId || null),
+            // Team-Event in neuer Reihe: die ganze Reihe gehört zum Team (Anmeldung nur für Mitglieder)
+            squadId: squadId || null,
             createdById: currentUser.id,
             approvalStatus: initialApprovalStatus(isModerator),
           },

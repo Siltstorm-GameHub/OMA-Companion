@@ -119,7 +119,7 @@ export const EVENT_PERSONAL_RULES: RuleSeed[] = [
   personal({
     key: "game_vote_reminder",
     label: "Spielwahl: endet bald",
-    description: "Wenige Stunden vor dem Ende der Spielwahl an Stammspieler (bzw. das Squad), die noch nicht abgestimmt haben.",
+    description: "Wenige Stunden vor dem Ende der Spielwahl an Stammspieler (bzw. das Team), die noch nicht abgestimmt haben.",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false,
     titleTemplate: "🗳️ Noch {hours} Std.: Welches Spiel bei {eventName}?",
     bodyTemplate: "Du hast noch nicht abgestimmt. Zur Wahl: {games}.",

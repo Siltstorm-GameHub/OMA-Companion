@@ -126,6 +126,7 @@ export default async function NewEventPage({
         fixedFormat: true,
         tournamentTemplateJson: true,
         omaOriginal: true,
+        squadId: true,
         _count: { select: { events: true } },
       },
     }),

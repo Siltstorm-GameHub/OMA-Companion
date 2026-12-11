@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { UserMinus } from "@/components/icons";
-import { UserPlus, Crown, Shield } from "@/components/icons";
+import { UserPlus, Crown } from "@/components/icons";
+import { TEAM_ROLE_LABELS, normalizeTeamRole, type TeamRole } from "@/lib/teams-shared";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 type User = { id: string; name: string | null; username: string | null; image: string | null };
@@ -21,10 +22,8 @@ function Avatar({ u }: { u: User }) {
   );
 }
 
-/** Roster-Verwaltung eines Squads — wiederverwendet im Admin-Bereich (Moderator/Admin) und auf der
- *  öffentlichen Squad-Seite (Captain des jeweiligen Squads). Beide Aufrufer haben die Berechtigung
- *  bereits serverseitig geprüft (requireRole bzw. requireModeratorOrSquadCaptain) — hier keine
- *  weitere Rechteprüfung nötig, nur Rendering + API-Calls. */
+/** Roster-Verwaltung eines Teams im Admin-Bereich (Moderator/Admin). Captains verwalten ihr Team auf
+ *  /teams/[id] (components/teams). Die API prüft die Rechte und das Team-Limit je User. */
 export default function SquadRosterManager({
   squadId, memberships, allUsers,
 }: {
@@ -36,7 +35,7 @@ export default function SquadRosterManager({
   const { confirm, ConfirmDialogElement } = useConfirm();
   const [loading, setLoading] = useState(false);
   const [addUserId, setAddUserId] = useState("");
-  const [addRole, setAddRole]     = useState<"member" | "captain">("member");
+  const [addRole, setAddRole]     = useState<TeamRole>("member");
 
   const memberUserIds = new Set(memberships.map(m => m.userId));
   const addableUsers = allUsers.filter(u => !memberUserIds.has(u.id));
@@ -54,8 +53,7 @@ export default function SquadRosterManager({
     else { const e = await res.json().catch(() => ({})); toast.error(e.error ?? "Fehler beim Hinzufügen"); }
   }
 
-  async function toggleCaptain(m: Membership) {
-    const nextRole = m.role === "captain" ? "member" : "captain";
+  async function setRole(m: Membership, nextRole: TeamRole) {
     setLoading(true);
     const res = await fetch(`/api/admin/squads/${squadId}/members`, {
       method: "PATCH",
@@ -64,13 +62,13 @@ export default function SquadRosterManager({
     });
     setLoading(false);
     if (res.ok) {
-      toast.success(nextRole === "captain" ? `${userName(m.user)} ist jetzt Captain` : `${userName(m.user)} ist kein Captain mehr`);
+      toast.success(`${userName(m.user)} ist jetzt ${TEAM_ROLE_LABELS[nextRole]}`);
       router.refresh();
     } else toast.error("Fehler");
   }
 
   async function removeMember(m: Membership) {
-    if (!(await confirm({ title: "Mitglied entfernen", description: `"${userName(m.user)}" wirklich aus dem Squad entfernen?`, variant: "danger" }))) return;
+    if (!(await confirm({ title: "Mitglied entfernen", description: `"${userName(m.user)}" wirklich aus dem Team entfernen?`, variant: "danger" }))) return;
     setLoading(true);
     const res = await fetch(`/api/admin/squads/${squadId}/members`, {
       method: "DELETE",
@@ -90,20 +88,16 @@ export default function SquadRosterManager({
           <div key={m.id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-surface-2 border border-line">
             <Avatar u={m.user} />
             <span className="text-sm text-white flex-1 truncate">{userName(m.user)}</span>
-            {m.role === "captain" && (
-              <span className="flex items-center gap-1 text-xs font-semibold text-amber-400 shrink-0">
-                <Crown className="w-3 h-3" /> Captain
-              </span>
-            )}
-            <button onClick={() => toggleCaptain(m)} disabled={loading}
-              title={m.role === "captain" ? "Captain-Status entfernen" : "Zum Captain machen"}
-              className={`p-1.5 rounded transition-colors shrink-0 ${
-                m.role === "captain" ? "text-amber-400 hover:text-amber-300" : "text-gray-600 hover:text-amber-400"
-              }`}>
-              <Shield className="w-3.5 h-3.5" />
-            </button>
+            {m.role === "captain" && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+            <select value={normalizeTeamRole(m.role)} disabled={loading} aria-label={`Rolle von ${userName(m.user)}`}
+              onChange={e => setRole(m, e.target.value as TeamRole)}
+              className="rounded-control px-2 py-1 text-xs text-fg outline-none bg-surface-2 border border-line focus:border-primary shrink-0">
+              <option value="member">Mitglied</option>
+              <option value="co_captain">Co-Captain</option>
+              <option value="captain">Captain</option>
+            </select>
             <button onClick={() => removeMember(m)} disabled={loading}
-              title="Aus Squad entfernen"
+              title="Aus Team entfernen"
               className="p-1.5 rounded text-gray-600 hover:text-red-400 transition-colors shrink-0">
               <UserMinus className="w-3.5 h-3.5" />
             </button>
@@ -121,9 +115,10 @@ export default function SquadRosterManager({
           <option value="">– User auswählen –</option>
           {addableUsers.map(u => <option key={u.id} value={u.id}>{userName(u)}</option>)}
         </select>
-        <select value={addRole} onChange={e => setAddRole(e.target.value as "member" | "captain")}
+        <select value={addRole} onChange={e => setAddRole(e.target.value as TeamRole)}
           className="rounded-control px-3 py-2 text-sm text-fg outline-none bg-surface-2 border border-line focus:border-primary transition-colors">
           <option value="member">Mitglied</option>
+          <option value="co_captain">Co-Captain</option>
           <option value="captain">Captain</option>
         </select>
         <button onClick={addMember} disabled={loading || !addUserId}

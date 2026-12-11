@@ -1127,8 +1127,8 @@ export default async function TournamentDetailPage({
             <Lock className="size-4 shrink-0" /> Der Veranstalter trägt die Teilnehmer selbst ein. Frag im Discord nach einem Platz.
           </span>
         ) : (
-          <Link href={`/squads/${restrictedSquadId}`} className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-            <Lock className="size-4 shrink-0" /> Nur für Mitglieder des Squads · zum Squad
+          <Link href={`/teams/${restrictedSquadId}`} className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+            <Lock className="size-4 shrink-0" /> Nur für Mitglieder des Teams · zum Team
           </Link>
         )
       )}
@@ -1633,8 +1633,8 @@ export default async function TournamentDetailPage({
             />
           </div>
         )}
-        {/* Ergebnis-Prüfung direkt auf der Eventseite — nur für Verwalter (Mods/Admins, Ersteller,
-            Squad-Captains), nur solange offene Meldungen da sind. Auch eigene Meldungen. */}
+        {/* Ergebnis-Prüfung direkt auf der Eventseite — nur für Verwalter (Mods/Admins, Ersteller
+            des Events bzw. der Reihe), nur solange offene Meldungen da sind. Auch eigene Meldungen. */}
         {reviewData && reviewData.matches.length > 0 && (
           <div id="ergebnis-pruefen" className="scroll-mt-36 mt-5 space-y-2">
             <div className="flex items-center gap-2 flex-wrap">

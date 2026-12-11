@@ -14,7 +14,7 @@ type Tile = { href: string; label: string; text: string; icon: LucideIcon; tone?
 
 const DESCRIPTIONS: Record<string, string> = {
   "/community-board": "Berichte, Fotos, Ideen und Anleitungen aus den Community-Jobs",
-  "/squads": "Feste Gruppen finden oder gründen",
+  "/teams": "Feste Gruppen finden oder gründen",
   "/clip-galerie": "Clip des Monats, Clip des Jahres und die Galerie",
   "/servers": "Unsere Gameserver und Zugänge",
   "/hub": "Spendenpool, Fanshop, Downloads und Wallpaper-Studio",

@@ -80,8 +80,8 @@ export default function EventCardActions({
       <Lock className="w-3 h-3" /> Veranstalter trägt ein
     </span>
   ) : (
-    <Link href={`/squads/${restrictedSquadId}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-white" title="Nur für Mitglieder dieses Squads. Zum Squad und Beitritt anfragen.">
-      <Lock className="w-3 h-3" /> Nur Squad · ansehen
+    <Link href={`/teams/${restrictedSquadId}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-white" title="Nur für Mitglieder dieses Teams. Zum Team und Beitritt anfragen.">
+      <Lock className="w-3 h-3" /> Nur Team · ansehen
     </Link>
   );
 }

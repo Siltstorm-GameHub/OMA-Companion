@@ -316,7 +316,7 @@ export async function recordCalibrationUse(gameName: string | null | undefined, 
 
 /**
  * Wer darf kalibrieren? Moderatoren/Admins sowie alle, die Events oder Eventreihen verwalten
- * (Ersteller eines Events/einer Reihe oder Captain eines Squads mit Events/Reihen — wie lib/roles.ts).
+ * (Ersteller eines Events/einer Reihe — wie lib/roles.ts).
  */
 export async function canCalibrate(user: { id: string; role: string } | null): Promise<boolean> {
   if (!user) return false;
@@ -325,13 +325,5 @@ export async function canCalibrate(user: { id: string; role: string } | null): P
     prisma.event.findFirst({ where: { createdById: user.id }, select: { id: true } }),
     prisma.eventSeries.findFirst({ where: { createdById: user.id }, select: { id: true } }),
   ]);
-  if (ownEvent || ownSeries) return true;
-  const captainOf = await prisma.squadMembership.findMany({ where: { userId: user.id, role: "captain" }, select: { squadId: true } });
-  if (!captainOf.length) return false;
-  const squadIds = captainOf.map((c) => c.squadId);
-  const [squadEvent, squadSeries] = await Promise.all([
-    prisma.event.findFirst({ where: { squadId: { in: squadIds } }, select: { id: true } }),
-    prisma.eventSeries.findFirst({ where: { squadId: { in: squadIds } }, select: { id: true } }),
-  ]);
-  return Boolean(squadEvent || squadSeries);
+  return Boolean(ownEvent || ownSeries);
 }

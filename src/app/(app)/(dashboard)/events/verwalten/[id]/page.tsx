@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import EventEditClient from "./EventEditClient";
 import ApprovalBanner from "../ApprovalBanner";
 import { getCommunityLimits } from "@/lib/community-event-limits";
+import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { loadGoalStatus } from "@/lib/goal-status";
 import { APPROVAL_PENDING, APPROVAL_REJECTED, isAwaitingApproval, isRejected } from "@/lib/community-events";
 
@@ -51,9 +52,10 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
   ]);
 
   if (!event) notFound();
-  // Mitglieder: Obergrenzen an den Belohnungsfeldern anzeigen (Einzel-Event bzw. Reihen-Termin)
+  // Mitglieder: Obergrenzen an den Belohnungsfeldern anzeigen (Einzel-Event bzw. Reihen-Termin);
+  // Team-Events zusätzlich die Team-Grenzen — auch für Mods
   const limits = isModerator ? null : await getCommunityLimits();
-  const rewardLimits = limits ? (event.seriesId ? limits.seriesEvent : limits.standalone) : null;
+  const rewardLimits = withTeamLimits(limits ? (event.seriesId ? limits.seriesEvent : limits.standalone) : null, !!(event.squadId ?? event.series?.squadId));
 
   const seriesApproval = event.seriesId
     ? await prisma.eventSeries.findUnique({ where: { id: event.seriesId }, select: { approvalStatus: true, approvalNote: true } })

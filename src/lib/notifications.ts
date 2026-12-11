@@ -14,7 +14,9 @@ export type NotificationType =
   | "event_comment"
   // Persönliche Event-Meldungen (Check-in, Auslosung, dein Match, Ergebnis …) — eigener Schalter
   // "Meine Events", getrennt von Ankündigungen neuer Events ("event_start" → Schalter "Neue Events")
-  | "event_personal";
+  | "event_personal"
+  // Teams: Einladungen, Beitrittsanfragen, Aufnahme, Rollenwechsel
+  | "team";
 
 // Mapping von NotificationType auf den Präferenz-Key (auch von notify-dispatch.ts genutzt)
 export const PREF_KEY: Record<NotificationType, string> = {
@@ -30,6 +32,7 @@ export const PREF_KEY: Record<NotificationType, string> = {
   game:         "game", // Spieleliste: Angebote, Matches, GameSwipe-Drop und neue Karten
   event_comment: "eventComment", // Event-Absprachen: neue Nachrichten, Erwähnungen, Status-Meldungen
   event_personal: "myEvent", // Meine Events: Check-in, Auslosung, dein Match, Ergebnisse, Warteliste
+  team: "team", // Teams: Einladungen, Anfragen, Aufnahme
 };
 
 /** Darf dieser User Meldungen dieses Typs bekommen? (Standard: ja) — für Push und In-App gleich */

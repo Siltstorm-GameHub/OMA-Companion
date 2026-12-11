@@ -62,7 +62,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "community", label: "Community", items: [
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
-      { key: "squads", href: "/admin/squads", label: "Squads", icon: "Shield", minRole: "moderator" },
+      { key: "squads", href: "/admin/squads", label: "Teams", icon: "Shield", minRole: "moderator" },
       { key: "jobs", href: JOBS, label: "Community-Jobs", icon: "Briefcase", minRole: "moderator",
         counts: ["jobDisputes"], keywords: ["moderation", "auszahlung", "einspruch", "auffälligkeiten"],
         children: [

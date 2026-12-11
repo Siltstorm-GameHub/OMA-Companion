@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
 import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
+import { capPlacements, TEAM_EVENT_REWARD_LIMITS } from "@/lib/captain-reward-limits";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { deleteEventRecord } from "@/lib/delete-event";
@@ -107,8 +108,11 @@ export async function POST(
     const countedEvents = seasonEvents.filter(e => !leavingIds.has(e.id)).length;
     rewards.placements = capSeasonPlacements(rewards.placements, limits.season, countedEvents);
   }
-  const pollCoins   = Math.max(0, body.pollBonusCoins ?? 0);
-  const pollRankPts = Math.max(0, body.pollBonusRankPoints ?? 0);
+  // Team-Reihe: keine Siegerbelohnungen und keine Rang-Punkte in der Endwertung — auch für Mods
+  const isTeamSeries = !!series.squadId;
+  if (isTeamSeries) rewards.placements = capPlacements(rewards.placements, TEAM_EVENT_REWARD_LIMITS);
+  const pollCoins   = isTeamSeries ? 0 : Math.max(0, body.pollBonusCoins ?? 0);
+  const pollRankPts = isTeamSeries ? 0 : Math.max(0, body.pollBonusRankPoints ?? 0);
   const newPollWinners = [...new Set((body.pollWinnerIds ?? []).filter(id => registeredSet.has(id)))];
   const groupId = series.groupId ?? randomUUID();
 

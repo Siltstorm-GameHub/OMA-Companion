@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole, requireModeratorOrSquadCaptain } from "@/lib/roles";
+import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { normalizeJoinMode } from "@/lib/teams-shared";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireModeratorOrSquadCaptain(id);
+  await requireRole("moderator");
   const squad = await prisma.squad.findUnique({
     where: { id },
     include: {
@@ -18,13 +19,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json(squad);
 }
 
-// Squad-Stammdaten (Name/Spiel/Beschreibung/Icon/Sichtbarkeit) bleiben Admin-Sache — Captains
-// pflegen nur das Roster (siehe members/route.ts), nicht die Squad-Identität selbst.
+// Admin-Bearbeitung inkl. Cover und Sichtbarkeit — Captains ändern Name, Spiel, Beschreibung, Icon und
+// Beitrittsmodus selbst über /api/teams/[id].
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await requireRole("admin");
   const { id } = await params;
   const body = await req.json();
-  const { name, game, description, icon, color, coverImageUrl, hidden } = body;
+  const { name, game, description, icon, color, coverImageUrl, hidden, joinMode } = body;
 
   const squad = await prisma.squad.update({
     where: { id },
@@ -36,6 +37,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(color !== undefined && { color: color || null }),
       ...(coverImageUrl !== undefined && { coverImageUrl: coverImageUrl || null }),
       ...(hidden !== undefined && { hidden }),
+      ...(joinMode !== undefined && { joinMode: normalizeJoinMode(joinMode) }),
     },
   });
   return NextResponse.json(squad);

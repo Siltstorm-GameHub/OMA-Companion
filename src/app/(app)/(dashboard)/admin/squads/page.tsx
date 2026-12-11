@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import SquadsListClient from "./SquadsListClient";
 
 // Nur Moderatoren/Admins (blanket-gated über admin/layout.tsx) — Captains verwalten ihr Roster
-// stattdessen direkt auf der öffentlichen Squad-Seite (/squads/[id]), nicht hier im Admin-Bereich.
+// stattdessen direkt auf der öffentlichen Team-Seite (/teams/[id]), nicht hier im Admin-Bereich.
 export default async function AdminSquadsPage() {
   const user = await requireRole("moderator");
 
@@ -15,11 +15,10 @@ export default async function AdminSquadsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-fg">Squads</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-fg">Teams</h1>
         <p className="text-sm text-gray-400 mt-1">
-          Persistente eSports-Teams (z.B. „Rocket League Team") — Mitglieder können in mehreren Squads
-          gleichzeitig sein. Captains verwalten das Roster ihres eigenen Squads direkt auf der
-          öffentlichen Squad-Seite.
+          Mitglieder gründen und verwalten Teams selbst unter /teams (höchstens 5 Teams je Mitglied).
+          Hier: Moderation, Cover, Sichtbarkeit und Rollen.
         </p>
       </div>
       <SquadsListClient squads={squads} isAdmin={user.role === "admin"} />

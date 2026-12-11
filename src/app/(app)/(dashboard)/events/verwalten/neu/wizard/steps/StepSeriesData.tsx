@@ -170,7 +170,7 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
 
       {squads.length > 0 && (
         <div className="rounded-control p-4 border border-line bg-surface-2">
-          <label className={labelCls}>{forceSquad ? "Squad" : "Nur für Squad (optional)"}</label>
+          <label className={labelCls}>{forceSquad ? "Team" : "Nur für Team (optional)"}</label>
           <select value={seriesSquadId} onChange={e => setSeriesSquadId(e.target.value)}
             className={inputCls} style={inputStyle}>
             {!forceSquad && <option value="">– Für alle offen –</option>}
@@ -178,7 +178,7 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
           </select>
           <p className="text-xs text-subtle mt-1.5">
             Gilt für alle Events der Reihe (auch später generierte) — bleiben für alle sichtbar,
-            aber nur Mitglieder dieses Squads können sich als Spieler anmelden.
+            aber nur Mitglieder dieses Teams können sich als Spieler anmelden.
           </p>
         </div>
       )}

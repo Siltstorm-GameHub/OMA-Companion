@@ -79,7 +79,7 @@ export async function playerRegistrationBlock(
   const restrictedSquadId = event.squadId ?? event.series?.squadId ?? null;
   if (restrictedSquadId) {
     const membership = await prisma.squadMembership.findUnique({ where: { squadId_userId: { squadId: restrictedSquadId, userId } } });
-    if (!membership) return { status: 403, error: "Anmeldung nur für Mitglieder des zugehörigen Squads", reason: "squad" };
+    if (!membership) return { status: 403, error: "Anmeldung nur für Mitglieder des zugehörigen Teams", reason: "squad" };
   }
   if (event.maxPlayers && playerCount >= event.maxPlayers) return { status: 409, error: "Event ist voll. Du kannst dich auf die Warteliste setzen.", reason: "full" };
   return null;

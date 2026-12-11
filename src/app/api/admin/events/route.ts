@@ -7,7 +7,7 @@ import { requireEventManager, hasMinRole, getCaptainedSquadIds, canManageSeries 
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { isPresetCover } from "@/lib/event-cover-presets";
 import { prisma } from "@/lib/prisma";
-import { capCaptainRewardFields, capMatchResultPoints, type RewardLimits } from "@/lib/captain-reward-limits";
+import { capCaptainRewardFields, capMatchResultPoints, withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { publishEvent } from "@/lib/event-publish";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
@@ -48,13 +48,13 @@ export async function PATCH(req: NextRequest) {
   delete data.createdById;
   delete data.approvalStatus;
 
-  // Nicht-Moderatoren dürfen die Squad-Bindung ihres Events nur auf ein Squad setzen, das sie selbst
-  // captainen (nicht entfernen oder auf ein fremdes Squad umbiegen) — sonst könnten sie die
-  // Anmeldebeschränkung faktisch aufheben oder ein fremdes Team betreffen.
+  // Team-Bindung: Nicht-Moderatoren dürfen ihr Event nur an ein Team binden, das sie als Captain/
+  // Co-Captain leiten (oder die Bindung entfernen) — ein fremdes Team dürfen sie nicht betreffen.
   const isModerator = hasMinRole(currentUser.role, "moderator");
-  if (!isModerator && "squadId" in data) {
+  if ("squadId" in data) data.squadId = data.squadId || null;
+  if (!isModerator && data.squadId) {
     const captainedSquadIds = await getCaptainedSquadIds(currentUser.id);
-    if (!data.squadId || !captainedSquadIds.includes(data.squadId)) delete data.squadId;
+    if (!captainedSquadIds.includes(data.squadId)) delete data.squadId;
   }
   // Ebenso darf ein Nicht-Moderator sein Event nur in eine Reihe verschieben, die er selbst verwaltet.
   if (!isModerator && "seriesId" in data && data.seriesId) {
@@ -90,14 +90,19 @@ export async function PATCH(req: NextRequest) {
 
   // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt: Einzel-Event bzw.
   // Reihen-Termin, je nachdem, wo das Event nach dem Speichern liegt (lib/community-event-limits.ts)
+  // Team-Events (direkt oder über die Reihe an ein Team gebunden) zusätzlich auf die Team-Grenzen — auch für Mods.
   let rewardLimits: RewardLimits | null = null;
+  const stored = await prisma.event.findUnique({ where: { id: eventId }, select: { seriesId: true, squadId: true } });
+  const targetSeriesId = "seriesId" in data ? data.seriesId : stored?.seriesId;
   if (!isModerator) {
     const limits = await getCommunityLimits();
-    const targetSeriesId = "seriesId" in data
-      ? data.seriesId
-      : (await prisma.event.findUnique({ where: { id: eventId }, select: { seriesId: true } }))?.seriesId;
     rewardLimits = targetSeriesId ? limits.seriesEvent : limits.standalone;
   }
+  const targetSquadId = "squadId" in data ? data.squadId : stored?.squadId;
+  const seriesSquadId = targetSeriesId
+    ? (await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true } }))?.squadId
+    : null;
+  rewardLimits = withTeamLimits(rewardLimits, !!(targetSquadId || seriesSquadId));
   const rewards = rewardLimits
     ? capCaptainRewardFields({ spectatorRewardJson, pollsConfigJson }, rewardLimits)
     : { spectatorRewardJson, pollsConfigJson };

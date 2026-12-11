@@ -2,7 +2,7 @@ import { resolveEventChannelId } from "@/lib/event-discord-channel";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { capParticipationCoins, capPlacements, capValue } from "@/lib/captain-reward-limits";
+import { capParticipationCoins, capPlacements, capSeriesStatConfig, capValue, TEAM_EVENT_REWARD_LIMITS, withTeamLimits } from "@/lib/captain-reward-limits";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { prisma } from "@/lib/prisma";
@@ -269,14 +269,19 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // lib/community-event-limits.ts.
   body.participationCoins = undefined;
   body.placements = undefined;
+  // Team-Events (direkt oder über die Reihe an ein Team gebunden) werden für alle — auch Mods — auf die
+  // Team-Grenzen gekappt: keine Rang-Punkte, keine Siegerbelohnungen, höchstens 10 Münzen fürs Mitmachen.
   let participationRankPtsCap = (n: number) => n;
-  if (!hasMinRole(currentUser.role, "moderator")) {
-    const limits = await getCommunityLimits();
-    const ev = await prisma.event.findUnique({
-      where: { id: eventId },
-      select: { seriesId: true, placementRewardsJson: true, series: { select: { placementRewardsJson: true } } },
-    });
-    const L = ev?.seriesId ? limits.seriesEvent : limits.standalone;
+  const capEv = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { seriesId: true, squadId: true, placementRewardsJson: true, series: { select: { placementRewardsJson: true, squadId: true } } },
+  });
+  const isTeamEvent = !!(capEv?.squadId ?? capEv?.series?.squadId);
+  const isMod = hasMinRole(currentUser.role, "moderator");
+  if (!isMod || isTeamEvent) {
+    const limits = isMod ? null : await getCommunityLimits();
+    const ev = capEv;
+    const L = withTeamLimits(limits ? (ev?.seriesId ? limits.seriesEvent : limits.standalone) : null, isTeamEvent)!;
     // Ohne Überschreibung gilt die gespeicherte Konfiguration — auch die wird gekappt (falls die
     // Grenzen seit dem Anlegen gesenkt wurden oder die Reihe mehr für ihre Endwertung vorsieht)
     const stored = parseRewards(ev?.placementRewardsJson ?? ev?.series?.placementRewardsJson);
@@ -343,7 +348,11 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // Reihe. Sonst würden rotierende Spiele mit ihren eigenen Punktewerten die seriesweite Reihentabelle
   // verzerren, siehe computeTurnierpunkte.
   const statCfg: SeriesStatConfig = (() => {
-    try { return event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : {}; }
+    try {
+      const cfg = event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : {};
+      // Team-Reihe: Münz-Anteile auf die Team-Grenzen, nichts in die globale Rangliste übertragen
+      return isTeamEvent ? { ...(capSeriesStatConfig(cfg, TEAM_EVENT_REWARD_LIMITS) as SeriesStatConfig), transferToGlobalRanking: false } : cfg;
+    }
     catch { return {} as SeriesStatConfig; }
   })();
 
@@ -628,8 +637,12 @@ async function completeEvent(req: NextRequest, eventId: string) {
           catch { return 0; }
         })();
     const attendedSpectators = (body.spectatorAttendedIds ?? []).filter(id => spectatorIds.includes(id) && !excludedSet.has(id));
+    // Team-Event: Zuschauer wie Spieler höchstens Teilnahme-Münzen, keine Rang-Punkte
+    const spectatorReward = isTeamEvent
+      ? { coins: capValue(spectatorCoins, TEAM_EVENT_REWARD_LIMITS.spectatorCoins), rankPoints: 0 }
+      : { coins: spectatorCoins, rankPoints: spectatorRankPoints };
     for (const userId of attendedSpectators) {
-      newSpectatorRewards[userId] = { coins: spectatorCoins, rankPoints: spectatorRankPoints };
+      newSpectatorRewards[userId] = { ...spectatorReward };
     }
   }
   {

@@ -14,6 +14,8 @@ export type SeriesOption = {
   genre: EventGenre | null;
   placementRewardsJson: string | null;
   fixedFormat?: string | null;
+  /** Team, auf das die Reihe beschränkt ist (Team-Reihe: Team-Belohnungsgrenzen) */
+  squadId?: string | null;
   /** Turniervorlage der Reihe (siehe lib/series-seasons.ts) — füllt Check-in und Punktemodus vor */
   tournamentTemplateJson?: string | null;
   /** OMA Original — Termine der Reihe gelten dann ebenfalls als Original (lib/oma-original.ts) */

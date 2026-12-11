@@ -214,7 +214,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               })()}
               {squads.length > 0 && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-fg/90">Nur für ein Squad</span>
+                  <span className="text-sm text-fg/90">Nur für ein Team</span>
                   <select value={squadId} onChange={e => setSquadId(e.target.value)}
                     className="rounded-control px-2.5 py-1.5 text-xs text-fg outline-none bg-surface-2 border border-line max-w-[55%]">
                     <option value="">Für alle offen</option>

@@ -23,7 +23,7 @@ const QUESTIONS_MAX = 10;
  * Aktionen auf fremden Profilen, passend zur Person:
  *  - Coach (Spezialgebiete, verfügbar oder zuletzt als Coach aktiv): "Hilfe anfragen" + "Bewerten"
  *  - "Interview anfragen" (offene Community-Jobs: jeder darf als Journalist arbeiten)
- *  - "Zu Squad hinzufügen", wenn der Betrachter Captain eines Squads ist, in dem die Person noch fehlt
+ *  - "Ins Team einladen", wenn der Betrachter Captain/Co-Captain eines Teams ist, in dem die Person noch fehlt
  *  - "Mit mir vergleichen"
  */
 export default function ProfileActions({ userId, displayName, isCoach, captainSquads }: {
@@ -66,7 +66,7 @@ export default function ProfileActions({ userId, displayName, isCoach, captainSq
         )}
         <button type="button" className={BTN} onClick={() => setDialog("interview")}><Newspaper className="w-3.5 h-3.5 text-blue-400" /> Interview anfragen</button>
         {captainSquads.length > 0 && (
-          <button type="button" className={BTN} onClick={() => setDialog("squad")}><UserPlus className="w-3.5 h-3.5 text-emerald-400" /> Zu Squad hinzufügen</button>
+          <button type="button" className={BTN} onClick={() => setDialog("squad")}><UserPlus className="w-3.5 h-3.5 text-emerald-400" /> Ins Team einladen</button>
         )}
         <Link href={`/profile/compare/${userId}`} className={BTN}><Swords className="w-3.5 h-3.5 text-primary-fg" /> Mit mir vergleichen</Link>
       </div>
@@ -116,18 +116,18 @@ export default function ProfileActions({ userId, displayName, isCoach, captainSq
         </div>
       </Modal>
 
-      <Modal open={dialog === "squad"} onClose={close} title={`${displayName} zu einem Squad hinzufügen`}>
+      <Modal open={dialog === "squad"} onClose={close} title={`${displayName} in ein Team einladen`}>
         <div className="space-y-3">
-          <select value={squadId} onChange={e => setSquadId(e.target.value)} aria-label="Squad auswählen"
+          <select value={squadId} onChange={e => setSquadId(e.target.value)} aria-label="Team auswählen"
             className="w-full bg-surface-2 border border-line rounded-control px-3 py-2 text-xs text-fg">
             {captainSquads.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <div className="flex justify-end">
             <Button size="sm" loading={busy} disabled={!squadId}
               onClick={async () => {
-                if (await run(() => api(`/api/admin/squads/${squadId}/members`, { method: "POST", body: JSON.stringify({ userId }) }),
-                  `${displayName} ist jetzt im Squad`)) router.refresh();
-              }}>Hinzufügen</Button>
+                if (await run(() => api(`/api/teams/${squadId}/invites`, { method: "POST", body: JSON.stringify({ userId }) }),
+                  `${displayName} ist eingeladen`)) router.refresh();
+              }}>Einladen</Button>
           </div>
         </div>
       </Modal>

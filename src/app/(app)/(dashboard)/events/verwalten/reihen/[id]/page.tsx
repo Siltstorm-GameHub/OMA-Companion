@@ -1,5 +1,6 @@
 import { requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { getCommunityLimits, seriesConfigLimits } from "@/lib/community-event-limits";
+import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import SeriesDetailClient from "./SeriesDetailClient";
@@ -129,9 +130,11 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
     return u ? [{ id: u.id, name: u.username ?? u.name ?? "?", image: u.image, points: r.totalPoints }] : [];
   });
 
+  // Team-Reihe: zusätzlich die Team-Grenzen — auch für Mods
   const allLimits = isModerator ? null : await getCommunityLimits();
-  const memberLimits = allLimits?.seriesEvent ?? null;
-  const rewardLimits = allLimits ? seriesConfigLimits(allLimits) : null;
+  const teamBound = !!series.squadId;
+  const memberLimits = withTeamLimits(allLimits?.seriesEvent ?? null, teamBound);
+  const rewardLimits = withTeamLimits(allLimits ? seriesConfigLimits(allLimits) : null, teamBound);
   const goalLimits = memberLimits ? { coins: memberLimits.goalRewardCoins, seriesPoints: memberLimits.goalSeriesPoints } : null;
 
   return (

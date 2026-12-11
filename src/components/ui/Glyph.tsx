@@ -50,7 +50,7 @@ export function QuestGlyph({ type, className }: { type: string; className?: stri
 /** Benachrichtigungs-Typ → Glyph (Glocken-Panel und /benachrichtigungen) */
 export const NOTIFICATION_GLYPH: Record<string, GlyphName> = {
   badge: "award", quest: "scroll", event_result: "check", event_start: "clock", points: "star",
-  coins: "coins", clip: "clip", admin: "megaphone", game: "gamepad", event_comment: "chat",
+  coins: "coins", clip: "clip", admin: "megaphone", game: "gamepad", event_comment: "chat", team: "users",
 };
 
 export function NotificationGlyph({ type, className }: { type: string; className?: string }) {

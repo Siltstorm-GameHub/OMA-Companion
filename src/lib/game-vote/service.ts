@@ -247,7 +247,7 @@ export async function castBallot(
   if (vote.status === "closed") return { ok: false, status: 409, error: "Die Abstimmung ist schon beendet" };
   if (vote.series.squadId) {
     const member = await prisma.squadMembership.findUnique({ where: { squadId_userId: { squadId: vote.series.squadId, userId } } });
-    if (!member) return { ok: false, status: 403, error: "Abstimmen dürfen nur Mitglieder des Squads dieser Reihe" };
+    if (!member) return { ok: false, status: 403, error: "Abstimmen dürfen nur Mitglieder des Teams dieser Reihe" };
   }
   const valid = new Set(vote.candidates.map(c => c.id));
   const ids = Array.isArray(candidateIdsInput) ? [...new Set(candidateIdsInput.filter((v): v is string => typeof v === "string" && valid.has(v)))] : [];

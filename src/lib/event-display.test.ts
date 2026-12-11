@@ -76,7 +76,7 @@ describe("Dringlichkeit, Relevanz, Ergebnisse", () => {
 
   test("Relevanz-Tags und Empfehlungs-Punkte", () => {
     const ctx = { myGameKeys: new Set(["rocketleague"]), mySquadIds: new Set(["sq1"]) };
-    assert.deepEqual(relevanceTags({ game: "Rocket League ", squadId: "sq1" }, ctx), ["Dein Spiel", "Dein Squad"]);
+    assert.deepEqual(relevanceTags({ game: "Rocket League ", squadId: "sq1" }, ctx), ["Dein Spiel", "Dein Team"]);
     assert.deepEqual(relevanceTags({ game: "CS2", squadId: null }, ctx), []);
     assert.ok(recommendationScore(["Dein Spiel"], false) > recommendationScore([], true));
   });

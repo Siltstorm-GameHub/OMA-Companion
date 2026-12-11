@@ -39,7 +39,7 @@ export default function SquadsListClient({ squads, isAdmin }: { squads: Squad[];
     setLoading(false);
     if (res.ok) {
       const squad = await res.json();
-      toast.success(`Squad "${squad.name}" erstellt`);
+      toast.success(`Team "${squad.name}" erstellt`);
       router.push(`/admin/squads/${squad.id}`);
     } else {
       const e = await res.json().catch(() => ({}));
@@ -71,7 +71,7 @@ export default function SquadsListClient({ squads, isAdmin }: { squads: Squad[];
             <div className="flex items-center gap-2">
               <button onClick={create} disabled={loading || !name.trim()}
                 className="rounded-lg px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-primary-hover transition-colors disabled:opacity-50">
-                {loading ? "Wird erstellt…" : "Squad erstellen"}
+                {loading ? "Wird erstellt…" : "Team erstellen"}
               </button>
               <button onClick={() => setCreating(false)}
                 className="rounded-lg px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors">
@@ -82,13 +82,13 @@ export default function SquadsListClient({ squads, isAdmin }: { squads: Squad[];
         ) : (
           <button onClick={() => setCreating(true)}
             className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-primary-fg border border-primary/30 bg-primary/5 hover:border-primary/50 hover:bg-primary/10 transition-colors">
-            <Plus className="w-4 h-4" /> Neuer Squad
+            <Plus className="w-4 h-4" /> Neues Team
           </button>
         )
       )}
 
       {squads.length === 0 ? (
-        <p className="text-sm text-gray-600 py-8 text-center">Noch keine Squads vorhanden.</p>
+        <p className="text-sm text-gray-600 py-8 text-center">Noch keine Teams vorhanden.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {squads.map(s => (

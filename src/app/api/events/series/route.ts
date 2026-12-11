@@ -4,7 +4,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getSessionUser, requireModeratorOrSquadCaptain, hasMinRole } from "@/lib/roles";
 import { getCommunityLimits, seriesConfigLimits } from "@/lib/community-event-limits";
 import { assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
-import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson } from "@/lib/captain-reward-limits";
+import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson, withTeamLimits } from "@/lib/captain-reward-limits";
 import { parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { SEASON_PLANNED, assignMovedEvents, serializePlannedStart, takeOverPendingMoves } from "@/lib/series-planned-season";
 import { prisma } from "@/lib/prisma";
@@ -28,8 +28,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.json();
-  // Jeder eingeloggte User darf Reihen anlegen (Community-Reihen). Eine Squad-Bindung nur an eigene
-  // Squads (Captain). Nicht-Moderatoren: Limit aktiver Reihen, gekappte Belohnungen, Discord/Push
+  // Jeder eingeloggte User darf Reihen anlegen (Community-Reihen). Eine Team-Bindung nur an Teams, die
+  // er als Captain/Co-Captain leitet. Nicht-Moderatoren: Limit aktiver Reihen, gekappte Belohnungen, Discord/Push
   // erst nach Mod-Freigabe.
   const currentUser = rawBody.squadId ? await requireModeratorOrSquadCaptain(rawBody.squadId) : await getSessionUser();
   if (!currentUser) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
@@ -48,9 +48,13 @@ export async function POST(req: NextRequest) {
   // Belohnungen — die Reihe selbst darf bis zur höchsten Endwertungs-Grenze konfiguriert werden
   // (beim Saisonabschluss nach Terminanzahl skaliert gekappt), jeder Termin bekommt die Reihen-
   // Termin-Grenzen (siehe lib/community-event-limits.ts).
-  const body = limits ? capCaptainRewardFields(rawBody, seriesConfigLimits(limits)) : rawBody;
+  // Team-Reihe (squadId): zusätzlich die Team-Grenzen — auch für Mods (lib/captain-reward-limits.ts)
+  const teamBound = !!rawBody.squadId;
+  const configLimits = withTeamLimits(limits ? seriesConfigLimits(limits) : null, teamBound);
+  const termLimits = withTeamLimits(limits ? limits.seriesEvent : null, teamBound);
+  const body = configLimits ? capCaptainRewardFields(rawBody, configLimits) : rawBody;
   const eventPlacementJson = (json: string | null) =>
-    limits && json ? (capPlacementRewardsJson(json, limits.seriesEvent) as string | null) : json;
+    termLimits && json ? (capPlacementRewardsJson(json, termLimits) as string | null) : json;
   const {
     name, description,
     category, genre, fixedGame, fixedFormat, discordChannelId,
@@ -82,7 +86,7 @@ export async function POST(req: NextRequest) {
   const template = parseTournamentTemplate(
     typeof tournamentTemplateJson === "string" ? tournamentTemplateJson : tournamentTemplateJson ? JSON.stringify(tournamentTemplateJson) : null,
   );
-  if (limits && template.matchResultPoints) template.matchResultPoints = capMatchResultPoints(template.matchResultPoints, limits.seriesEvent);
+  if (termLimits && template.matchResultPoints) template.matchResultPoints = capMatchResultPoints(template.matchResultPoints, termLimits);
   const templateJson = serializeTournamentTemplate(template);
   const templateFields = body.eventType === "tournament"
     ? templateEventFields(template, fixedFormat, seriesEventStatFieldsFromConfig(typeof seriesStatConfig === "string" ? seriesStatConfig : seriesStatConfig ? JSON.stringify(seriesStatConfig) : null))

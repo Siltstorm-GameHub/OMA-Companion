@@ -170,14 +170,14 @@ export default function StepEventData({ w }: { w: EventWizard }) {
 
       {squads.length > 0 && (
         <div className="rounded-control p-4 border border-line bg-surface-2">
-          <label className={labelCls}>{forceSquad ? "Squad" : "Nur für Squad (optional)"}</label>
+          <label className={labelCls}>{forceSquad ? "Team" : "Nur für Team (optional)"}</label>
           <select value={eventSquadId} onChange={e => setEventSquadId(e.target.value)}
             className={inputCls} style={inputStyle}>
             {!forceSquad && <option value="">– Für alle offen –</option>}
             {squads.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <p className="text-xs text-subtle mt-1.5">
-            Event bleibt für alle sichtbar, aber nur Mitglieder dieses Squads können sich als
+            Event bleibt für alle sichtbar, aber nur Mitglieder dieses Teams können sich als
             Spieler anmelden (Zuschauer-Anmeldung bleibt offen).
           </p>
         </div>

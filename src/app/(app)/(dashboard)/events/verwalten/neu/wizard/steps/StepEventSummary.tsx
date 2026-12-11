@@ -54,7 +54,7 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
           )}
           {startInPast && <p className="text-amber-400">⚠️ Start liegt in der Vergangenheit</p>}
           {eventRegistrationLocked && <p className="text-primary-fg">🔐 Selbst-Anmeldung deaktiviert</p>}
-          {eventSquadId && <p className="text-primary-fg">🛡️ Nur für Squad: {squads.find(s => s.id === eventSquadId)?.name}</p>}
+          {eventSquadId && <p className="text-primary-fg">🛡️ Nur für Team: {squads.find(s => s.id === eventSquadId)?.name}</p>}
         </div>
       </div>
       <div className="rounded-control p-4 border border-line bg-surface-2 text-sm space-y-1.5 text-muted">

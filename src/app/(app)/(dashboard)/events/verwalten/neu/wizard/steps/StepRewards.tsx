@@ -23,6 +23,11 @@ export default function StepRewards({ w }: { w: EventWizard }) {
   }
   return (
     <div className="space-y-6">
+      {w.teamBound && (
+        <p className="rounded-control border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+          Team-Event: keine Rang-Punkte und keine Siegerbelohnungen, höchstens 10 Münzen fürs Mitmachen. Höhere Werte werden beim Speichern gekürzt.
+        </p>
+      )}
       <div className="rounded-control p-4 border border-line bg-surface-2">
         <div className="flex items-center gap-2 mb-3">
           <Image src="/Muenze Icon.png" alt="Münzen" width={20} height={20} />

@@ -44,7 +44,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   // Alte Reiter-Links: Vorhersagen und Squads haben eigene Seiten ("duels" = noch älterer Name)
   const { tab } = await searchParams;
   if (tab === "predictions" || tab === "duels") redirect("/events/vorhersagen");
-  if (tab === "squads") redirect("/squads");
+  if (tab === "squads") redirect("/teams");
 
   // Lazy Auto-Aktivierung fälliger Events (nur bei Spieler-Anmeldungen), muss vor dem Event-Fetch
   // unten abgeschlossen sein (siehe src/lib/event-lifecycle.ts).

@@ -160,3 +160,50 @@ export function capCaptainRewardFields<T extends Record<string, unknown>>(payloa
   if ("pointReward" in out && out.pointReward != null) out.pointReward = cap(out.pointReward, L.pointReward);
   return out as T;
 }
+
+// ── Team-Events ──────────────────────────────────────────────────────────────
+// Events und Reihen, die auf ein Team beschränkt sind (squadId direkt oder über die Reihe), dürfen
+// keine Rang-Punkte und keine Siegerbelohnungen vergeben, nur bis zu 10 Münzen fürs Mitmachen
+// (Spieler wie Zuschauer). Das gilt für alle Ersteller — auch für Mods/Admins.
+
+export const TEAM_EVENT_REWARD_LIMITS: RewardLimits = {
+  participationCoins: 10,
+  participationRankPts: 0,
+  placementCoins: [],
+  placementCoinsOther: 0,
+  placementRankPoints: [],
+  spectatorCoins: 10,
+  spectatorRankPoints: 0,
+  pollParticipationCoins: 0,
+  pollWinnerCoins: 0,
+  pollWinnerRankPoints: 0,
+  pollBonusCoins: 0,
+  pollBonusRankPoints: 0,
+  pointReward: 10,
+  dominionCoins: 0,
+  matchWinCoins: 0,
+  matchDrawCoins: 0,
+  goalRewardCoins: 0,
+  goalSeriesPoints: 0,
+};
+
+/** Elementweises Minimum zweier Grenzen (Plätze ohne Eintrag fallen auf placementCoinsOther bzw. 0). */
+export function minRewardLimits(a: RewardLimits, b: RewardLimits): RewardLimits {
+  const places = Math.max(a.placementCoins.length, b.placementCoins.length, a.placementRankPoints.length, b.placementRankPoints.length);
+  const coinsAt = (L: RewardLimits, i: number) => L.placementCoins[i] ?? L.placementCoinsOther;
+  const rankAt = (L: RewardLimits, i: number) => L.placementRankPoints[i] ?? 0;
+  const out = {} as RewardLimits;
+  for (const key of Object.keys(a) as (keyof RewardLimits)[]) {
+    if (key === "placementCoins" || key === "placementRankPoints") continue;
+    (out as unknown as Record<string, number>)[key] = Math.min(a[key] as number, b[key] as number);
+  }
+  out.placementCoins = Array.from({ length: places }, (_, i) => Math.min(coinsAt(a, i), coinsAt(b, i)));
+  out.placementRankPoints = Array.from({ length: places }, (_, i) => Math.min(rankAt(a, i), rankAt(b, i)));
+  return out;
+}
+
+/** Anzuwendende Grenzen: bei Team-Events zusätzlich die Team-Grenzen (auch wenn `limits` null = Mod ist). */
+export function withTeamLimits(limits: RewardLimits | null, teamBound: boolean): RewardLimits | null {
+  if (!teamBound) return limits;
+  return limits ? minRewardLimits(limits, TEAM_EVENT_REWARD_LIMITS) : TEAM_EVENT_REWARD_LIMITS;
+}

@@ -24,7 +24,7 @@ import { parseTournamentTemplate, type TournamentTemplate } from "@/lib/series-s
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { clearDraft, useInitialDraft, writeDraft } from "./draft";
-import type { RewardLimits } from "@/lib/captain-reward-limits";
+import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type PlacementReward, type StatRow, type SeasonPrefill } from "./shared";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
@@ -210,9 +210,14 @@ export function useEventWizard({
   // Wird dieses Event Teil einer Reihe? Dann kommen Teilnahme-/Zuschauer-Münzen seriesweit
   // fest aus der Reihentabellen-Konfiguration der Reihe, nicht aus den Event-Belohnungen hier.
   const belongsToSeries = isSeriesMode || (isEventMode && seriesMode !== "none");
-  // Obergrenzen, die an den Belohnungsfeldern angezeigt werden (nur Mitglieder, siehe StepRewards)
-  const rewardLimits: RewardLimits | null = communityLimits ? (belongsToSeries ? communityLimits.seriesEvent : communityLimits.standalone) : null;
   const selectedSeries = series.find(s => s.id === selectedSeriesId);
+  // Team-Event (direkt oder über eine bestehende Team-Reihe): Team-Grenzen — auch für Mods
+  const teamBound = isSeriesMode
+    ? !!seriesSquadId
+    : !!eventSquadId || (seriesMode === "existing" && !!selectedSeries?.squadId);
+  // Obergrenzen, die an den Belohnungsfeldern angezeigt werden (Mitglieder bzw. Team-Events, siehe StepRewards)
+  const rewardLimits: RewardLimits | null = withTeamLimits(
+    communityLimits ? (belongsToSeries ? communityLimits.seriesEvent : communityLimits.standalone) : null, teamBound);
   // Bestehende Reihe mit festem Turnierformat: das Format der Reihe gilt (der Server überschreibt es)
   const seriesFixedFormat = seriesMode === "existing" ? (selectedSeries?.fixedFormat ?? null) : null;
   const formatObj  = FORMATS.find(f => f.value === (seriesFixedFormat ?? format));
@@ -720,6 +725,7 @@ export function useEventWizard({
     forceSquad,
     isCommunity,
     rewardLimits,
+    teamBound,
     initialSquadId,
     initialMode,
     seasonPrefill,

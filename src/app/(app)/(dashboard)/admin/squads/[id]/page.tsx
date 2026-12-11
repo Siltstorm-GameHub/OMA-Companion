@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import SquadDetailClient from "./SquadDetailClient";
 
 // Nur Moderatoren/Admins (blanket-gated über admin/layout.tsx) — Captains landen für ihr Roster
-// auf der öffentlichen Squad-Seite (/squads/[id]), nicht hier.
+// auf der öffentlichen Team-Seite (/teams/[id]), nicht hier.
 export default async function AdminSquadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireRole("moderator");

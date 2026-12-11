@@ -100,7 +100,9 @@ model User {
   tournamentParticipants      TournamentParticipant[]
   teamMemberships             TeamMember[]
   squadMemberships            SquadMembership[]
-  matchEntries                MatchEntry[]
+  squadJoinRequests           SquadJoinRequest[]           @relation("SquadJoinRequestUser")
+  squadInvitesSent            SquadJoinRequest[]           @relation("SquadJoinRequestInviter")
+  matchEntries               MatchEntry[]
   matchResultSubmissions      MatchResultSubmission[]      @relation("MatchResultSubmitter")
   questProgress               UserQuestProgress[]
   lulEntries                  LulEntry[]
@@ -142,6 +144,7 @@ model User {
   ideaInterests               IdeaInterest[]
   roadmapItems                RoadmapItem[]
   roadmapUpdates              RoadmapUpdate[]
+  roadmapNews                 RoadmapNews[]
   eventProposals              EventProposal[]              @relation("EventProposalAuthor")
   organizedProposals          EventProposal[]              @relation("EventProposalOrganizer")
   eventProposalInterests      EventProposalInterest[]
@@ -920,24 +923,49 @@ model Squad {
   color         String? // Hex-Farbe für Badges — Fallback über resolveSeriesColor(icon)
   coverImageUrl String? // Eigenes Squad-Bild (Vercel Blob), z.B. Team-Foto/Banner — analog zu EventSeries.coverImageUrl
   hidden        Boolean  @default(false) // true = nur im Admin sichtbar
+  // In der Oberfläche heißen Squads „Teams“. Seit dem Teams-Umbau gründen User sie selbst (lib/teams.ts).
+  // Beitritt: "open" = sofort Mitglied | "request" = Anfrage, Captain/Co-Captain nimmt an | "invite" = nur mit Einladung
+  joinMode      String   @default("request")
+  // Einladungslink /teams/beitreten/<inviteCode> — wer ihn hat, tritt ohne Anfrage bei. null = kein Link.
+  inviteCode    String?  @unique
+  createdById   String?
   createdAt     DateTime @default(now())
 
-  memberships SquadMembership[]
-  events      Event[]
-  eventSeries EventSeries[]
+  memberships  SquadMembership[]
+  joinRequests SquadJoinRequest[]
+  events       Event[]
+  eventSeries  EventSeries[]
 }
 
 model SquadMembership {
   id       String   @id @default(cuid())
   squadId  String
   userId   String
-  role     String   @default("member") // "member" | "captain"
+  role     String   @default("member") // "member" | "co_captain" | "captain"
   joinedAt DateTime @default(now())
 
   squad Squad @relation(fields: [squadId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([squadId, userId])
+}
+
+/// Offene Beitrittsanfrage (User → Team, kind "request") oder Einladung (Team → User, kind "invite").
+/// Je Team und User höchstens eine; beim Annehmen entsteht die SquadMembership und die Zeile verschwindet.
+model SquadJoinRequest {
+  id          String   @id @default(cuid())
+  squadId     String
+  userId      String
+  kind        String // "request" | "invite"
+  invitedById String?
+  createdAt   DateTime @default(now())
+
+  squad     Squad @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  user      User  @relation("SquadJoinRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("SquadJoinRequestInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([squadId, userId])
+  @@index([userId])
 }
 
 model TeamMember {
@@ -2091,6 +2119,25 @@ model RoadmapUpdate {
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([itemType, itemId])
+}
+
+/// Neuigkeiten auf der Roadmap (Team): kleine Meldungen zu Bugfixes, Updates und Infos — ein, zwei Sätze,
+/// optional mit Details (Markdown) und Screenshots, optional einem Roadmap-Punkt zugeordnet.
+model RoadmapNews {
+  id           String   @id @default(cuid())
+  kind         String   @default("update") // fix | update | info
+  summary      String
+  bodyMarkdown String?
+  imageUrls    String[] @default([])
+  /// Optional: gehört zu diesem RoadmapItem (kein FK, Punkt kann gelöscht werden)
+  itemId       String?
+  authorId     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
 }
 
 /// Event-Vorschlag im Community-Board: jemand wünscht sich ein Event, andere sagen "Ich wäre dabei",

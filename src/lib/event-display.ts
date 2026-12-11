@@ -152,7 +152,7 @@ export function urgencyHint(
   return null;
 }
 
-export type RelevanceTag = "Dein Spiel" | "Dein Squad";
+export type RelevanceTag = "Dein Spiel" | "Dein Team";
 
 /**
  * Warum das Event zu dir passt — Spiel "Am Start" (GameSwipe/Reaktionen) oder Squad-Event.
@@ -164,7 +164,7 @@ export function relevanceTags(
 ): RelevanceTag[] {
   const tags: RelevanceTag[] = [];
   if (ev.game && ctx.myGameKeys.has(gameNameKey(ev.game))) tags.push("Dein Spiel");
-  if (ev.squadId && ctx.mySquadIds.has(ev.squadId)) tags.push("Dein Squad");
+  if (ev.squadId && ctx.mySquadIds.has(ev.squadId)) tags.push("Dein Team");
   return tags;
 }
 
@@ -173,7 +173,7 @@ export function relevanceTags(
  * bei Gleichstand gewinnt das frühere Event (Sortierung macht der Aufrufer).
  */
 export function recommendationScore(tags: RelevanceTag[], urgent: boolean): number {
-  return (tags.includes("Dein Spiel") ? 3 : 0) + (tags.includes("Dein Squad") ? 3 : 0) + (urgent ? 1 : 0);
+  return (tags.includes("Dein Spiel") ? 3 : 0) + (tags.includes("Dein Team") ? 3 : 0) + (urgent ? 1 : 0);
 }
 
 // ── Ergebnisse ─────────────────────────────────────────────────────────────

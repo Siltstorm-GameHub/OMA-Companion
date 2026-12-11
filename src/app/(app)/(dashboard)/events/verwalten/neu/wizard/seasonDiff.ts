@@ -117,7 +117,7 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   // Sichtbarkeit & Anmeldung
   if (prev.seriesHidden !== cur.seriesHidden) out.push(`Sichtbarkeit: ${prev.seriesHidden ? "unsichtbar" : "sichtbar"} → ${cur.seriesHidden ? "unsichtbar" : "sichtbar"}`);
   if (prev.seriesRegistrationLocked !== cur.seriesRegistrationLocked) out.push(`Selbst-Anmeldung: ${prev.seriesRegistrationLocked ? "gesperrt" : "offen"} → ${cur.seriesRegistrationLocked ? "gesperrt" : "offen"}`);
-  if (prev.seriesSquadId !== cur.seriesSquadId) out.push("Squad-Beschränkung geändert");
+  if (prev.seriesSquadId !== cur.seriesSquadId) out.push("Team-Beschränkung geändert");
 
   return out;
 }

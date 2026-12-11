@@ -3,6 +3,7 @@
  *  - Ideen erscheinen über ihren Team-Status: In Prüfung · Wird umgesetzt · Umgesetzt (Abgelehnt eingeklappt mit Begründung)
  *  - Eigene Punkte des Teams (RoadmapItem): "in Arbeit" (PLANNED) oder "umgesetzt" (DONE)
  *  - Zu jedem Punkt kann das Team Infos mit Screenshots posten (RoadmapUpdate)
+ *  - Daneben "Neuigkeiten": kleine Meldungen zu Bugfixes/Updates/Infos (RoadmapNews, lib/roadmap-news.ts)
  * Die frühere Spiele-Wunschliste ist entfallen (Spiele-Wünsche laufen über OMA GameSwipe).
  */
 
@@ -211,17 +212,18 @@ export async function setFollowItem(userId: string, itemId: string, on: boolean)
   return { ok: true };
 }
 
-/** Jüngste Änderung auf der Roadmap (umgesetzt, neuer Status, neue Info) — für "Neu seit deinem letzten Besuch" */
+/** Jüngste Änderung auf der Roadmap (umgesetzt, neuer Status, neue Info, neue Neuigkeit) — für "Neu seit deinem letzten Besuch" */
 export async function latestRoadmapChange(): Promise<string | null> {
-  const [item, idea, update] = await Promise.all([
+  const [item, idea, update, news] = await Promise.all([
     prisma.roadmapItem.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
     prisma.communityIdea.findFirst({
       where: { hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE"] }, lifecycleAt: { not: null } },
       orderBy: { lifecycleAt: "desc" }, select: { lifecycleAt: true },
     }),
     prisma.roadmapUpdate.findFirst({ orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+    prisma.roadmapNews.findFirst({ orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
   ]);
-  const times = [item?.updatedAt, idea?.lifecycleAt, update?.createdAt].filter((d): d is Date => !!d).map(d => d.getTime());
+  const times = [item?.updatedAt, idea?.lifecycleAt, update?.createdAt, news?.createdAt].filter((d): d is Date => !!d).map(d => d.getTime());
   return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
 }
 

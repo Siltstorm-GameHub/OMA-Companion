@@ -46,9 +46,9 @@ export const COMMUNITY_JOBS: CommunityJobDef[] = [
     key: "coach",
     label: "Coach/Manager",
     emoji: "🎓",
-    description: "Hilft neuen oder unerfahrenen Spielern, unabhängig von Squad-Teamleadern.",
+    description: "Hilft neuen oder unerfahrenen Spielern, unabhängig von Team-Teamleadern.",
     officeGuideMarkdown:
-      "Du hilfst neuen oder unerfahrenen Spielern, unabhängig von Squad-Teamleadern. " +
+      "Du hilfst neuen oder unerfahrenen Spielern, unabhängig von Team-Teamleadern. " +
       "Andere bewerten dich auf deinem Profil oder nach einem Training (4–5 Sterne bringen einen Punkt, 3 sind neutral, 1–2 ziehen einen ab). Auch Daumen auf deine Anleitungen zählen.\n\n" +
       "**Hilfe anbieten**\n" +
       "- **Termine:** Trainings mit Datum, Plätzen, Event-Bezug und Meeting-Link, auf Wunsch wöchentlich wiederholt. Es gibt eine Warteliste, Erinnerungen und Duplizieren mit einer Woche Abstand.\n" +

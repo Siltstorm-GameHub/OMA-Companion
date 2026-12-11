@@ -590,7 +590,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     toast.success(data.added ? `${role === "spectator" ? "Zuschauer" : "Teilnehmer"} hinzugefügt` : "Bereits angemeldet");
     // Hinweise vom Server: über der Höchstzahl bzw. nicht im Squad eingetragen
     if (data.overCapacity > 0) toast.warning(`Jetzt ${data.overCapacity} über der Höchstzahl von ${event.maxPlayers} Spielern`);
-    if (data.notInSquad > 0) toast.warning(`${data.notInSquad} davon ${data.notInSquad === 1 ? "ist" : "sind"} nicht im Squad, für das das Event gedacht ist`);
+    if (data.notInSquad > 0) toast.warning(`${data.notInSquad} davon ${data.notInSquad === 1 ? "ist" : "sind"} nicht im Team, für das das Event gedacht ist`);
     setLoading(false);
     router.refresh();
   }
@@ -623,7 +623,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     toast.success(`${data.added} hinzugefügt${data.skipped ? `, ${data.skipped} bereits dabei` : ""}`);
     // Hinweise vom Server: über der Höchstzahl bzw. nicht im Squad eingetragen
     if (data.overCapacity > 0) toast.warning(`Jetzt ${data.overCapacity} über der Höchstzahl von ${event.maxPlayers} Spielern`);
-    if (data.notInSquad > 0) toast.warning(`${data.notInSquad} davon ${data.notInSquad === 1 ? "ist" : "sind"} nicht im Squad, für das das Event gedacht ist`);
+    if (data.notInSquad > 0) toast.warning(`${data.notInSquad} davon ${data.notInSquad === 1 ? "ist" : "sind"} nicht im Team, für das das Event gedacht ist`);
     setBulkSelected([]);
     setLoading(false);
     router.refresh();

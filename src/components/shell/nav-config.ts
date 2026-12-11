@@ -89,7 +89,7 @@ export const MAIN_NAV: NavItem[] = [
 
 export const COMMUNITY_NAV: NavItem[] = [
   { href: "/community-board", label: "Community-Board", icon: Lightbulb, alsoActiveOn: COMMUNITY_BOARD_PATHS, children: BOARD_SUBNAV },
-  { href: "/squads", label: "Squads", icon: Users },
+  { href: "/teams", label: "Teams", icon: Users },
   { href: "/clip-galerie", label: "Clips", icon: Clapperboard, alsoActiveOn: CLIP_PATHS },
   { href: "/servers", label: "Gameserver", icon: Server },
   { href: "/hub", label: "OMA Hub", icon: Heart, children: HUB_SUBNAV },
@@ -103,7 +103,7 @@ export const MOBILE_NAV: NavItem[] = [
     href: "/community",
     label: "Community",
     icon: Handshake,
-    alsoActiveOn: ["/leaderboard", "/community-board", "/squads", "/clip-galerie", "/servers", "/hub", ...CLIP_PATHS, ...COMMUNITY_BOARD_PATHS],
+    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/clip-galerie", "/servers", "/hub", ...CLIP_PATHS, ...COMMUNITY_BOARD_PATHS],
   },
   { href: "/profile", label: "Ich", icon: User, alsoActiveOn: ["/quests", "/points", "/benachrichtigungen"] },
 ];

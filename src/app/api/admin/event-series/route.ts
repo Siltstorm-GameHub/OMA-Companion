@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { requireRole, requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { capCaptainRewardFields, capMatchResultPoints, capSpectatorRewardJson } from "@/lib/captain-reward-limits";
+import { capCaptainRewardFields, capMatchResultPoints, capSpectatorRewardJson, withTeamLimits } from "@/lib/captain-reward-limits";
 import { parseTermTemplate, sanitizeTermTemplate, templateTermFields } from "@/lib/series-term-template";
 import { mergeTermStatFields, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseStatAliases, parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
@@ -89,17 +89,23 @@ export async function PATCH(req: NextRequest) {
   if (!seriesId) return NextResponse.json({ error: "seriesId fehlt" }, { status: 400 });
 
   const currentUser = await requireSeriesManager(seriesId);
-  // Captains dürfen die Squad-Bindung ihrer Reihe nur auf ein eigenes Squad setzen, nicht entfernen
-  // oder auf ein fremdes Squad umbiegen.
-  if (!hasMinRole(currentUser.role, "moderator") && "squadId" in fields) {
+  // Team-Bindung: Nicht-Moderatoren nur an Teams, die sie als Captain/Co-Captain leiten (oder entfernen).
+  if ("squadId" in fields) fields.squadId = fields.squadId || null;
+  if (!hasMinRole(currentUser.role, "moderator") && fields.squadId) {
     const captainedSquadIds = await getCaptainedSquadIds(currentUser.id);
-    if (!fields.squadId || !captainedSquadIds.includes(fields.squadId)) delete fields.squadId;
+    if (!captainedSquadIds.includes(fields.squadId)) delete fields.squadId;
   }
   // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt (Reihen-Konfiguration,
   // siehe lib/community-event-limits.ts). Ankündigungskanal und Freigabe bleiben Mods vorbehalten.
   const limits = hasMinRole(currentUser.role, "moderator") ? null : await getCommunityLimits();
+  // Team-Reihe: zusätzlich die Team-Grenzen — auch für Mods (lib/captain-reward-limits.ts)
+  const teamBound = "squadId" in fields
+    ? !!fields.squadId
+    : !!(await prisma.eventSeries.findUnique({ where: { id: seriesId }, select: { squadId: true } }))?.squadId;
+  const configLimits = withTeamLimits(limits ? seriesConfigLimits(limits) : null, teamBound);
+  if (configLimits) Object.assign(fields, capCaptainRewardFields(fields, configLimits));
+  const termLimits = withTeamLimits(limits ? limits.seriesEvent : null, teamBound);
   if (limits) {
-    Object.assign(fields, capCaptainRewardFields(fields, seriesConfigLimits(limits)));
     delete fields.discordChannelId;
     delete fields.omaOriginal;
     // Cover: nur Vorlagen (oder entfernen) — eine eigene URL bleibt unverändert stehen
@@ -147,7 +153,7 @@ export async function PATCH(req: NextRequest) {
   // Turniervorlage für neue Termine — normalisiert, für Captains auf die Standard-Obergrenzen gekappt
   if (fields.tournamentTemplateJson !== undefined) {
     const t = parseTournamentTemplate(fields.tournamentTemplateJson);
-    if (limits && t.matchResultPoints) t.matchResultPoints = capMatchResultPoints(t.matchResultPoints, limits.seriesEvent);
+    if (termLimits && t.matchResultPoints) t.matchResultPoints = capMatchResultPoints(t.matchResultPoints, termLimits);
     fields.tournamentTemplateJson = serializeTournamentTemplate(t);
   }
 
@@ -156,8 +162,8 @@ export async function PATCH(req: NextRequest) {
     let raw: unknown = fields.termTemplateJson;
     if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = null; } }
     const tpl = sanitizeTermTemplate(raw);
-    if (tpl && limits) {
-      const capped = capSpectatorRewardJson(JSON.stringify(tpl.spectatorReward), limits.seriesEvent);
+    if (tpl && termLimits) {
+      const capped = capSpectatorRewardJson(JSON.stringify(tpl.spectatorReward), termLimits);
       if (typeof capped === "string") tpl.spectatorReward = sanitizeTermTemplate({ spectatorReward: JSON.parse(capped) })!.spectatorReward;
     }
     fields.termTemplateJson = tpl ? JSON.stringify(tpl) : null;

@@ -55,14 +55,14 @@ export default function SquadDetailClient({
 
   async function deleteSquad() {
     if (!(await confirm({
-      title: "Squad löschen",
-      description: `„${squad.name}" wirklich löschen? Alle Mitgliedschaften werden entfernt. Events, die diesem Squad zugeordnet sind, bleiben bestehen, verlieren aber die Team-Beschränkung.`,
+      title: "Team löschen",
+      description: `„${squad.name}" wirklich löschen? Alle Mitgliedschaften werden entfernt. Events, die diesem Team zugeordnet sind, bleiben bestehen, verlieren aber die Team-Beschränkung.`,
       variant: "danger",
     }))) return;
     setLoading(true);
     const res = await fetch(`/api/admin/squads/${squad.id}`, { method: "DELETE" });
     setLoading(false);
-    if (res.ok) { toast.success("Squad gelöscht"); router.push("/admin/squads"); }
+    if (res.ok) { toast.success("Team gelöscht"); router.push("/admin/squads"); }
     else toast.error("Fehler beim Löschen");
   }
 
@@ -73,12 +73,12 @@ export default function SquadDetailClient({
       {/* Breadcrumb */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <Link href="/admin/squads" className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-300 transition-colors">
-          <ChevronLeft className="w-4 h-4" /> Squads
+          <ChevronLeft className="w-4 h-4" /> Teams
         </Link>
         {isAdmin && (
           <button onClick={deleteSquad} disabled={loading}
             className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-400 hover:bg-red-900/20 px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 max-lg:min-h-10">
-            <Trash2 className="w-3.5 h-3.5" /> Squad löschen
+            <Trash2 className="w-3.5 h-3.5" /> Team löschen
           </button>
         )}
       </div>
@@ -124,8 +124,8 @@ export default function SquadDetailClient({
             value={coverImageUrl}
             onChange={setCoverImageUrl}
             kind="event-cover"
-            label="Squad-Cover (optional)"
-            hint="Team-Foto oder Banner — erscheint auf der Dashboard-Kachel und der öffentlichen Squad-Seite. Ohne Cover zeigt die Kachel das Icon. Empfohlen: 1200×630."
+            label="Team-Cover (optional)"
+            hint="Team-Foto oder Banner — erscheint auf der Dashboard-Kachel und der öffentlichen Team-Seite. Ohne Cover zeigt die Kachel das Icon. Empfohlen: 1200×630."
             previewAspect="1200/630"
           />
           <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -133,7 +133,7 @@ export default function SquadDetailClient({
               className="w-4 h-4 rounded accent-violet-500" />
             <span className="text-xs text-gray-300 flex items-center gap-1">
               {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              Ausgeblendet (nur im Admin sichtbar, keine öffentliche Squad-Seite)
+              Ausgeblendet (nur im Admin sichtbar, keine öffentliche Team-Seite)
             </span>
           </label>
           <button onClick={saveSquad} disabled={saving || !name.trim()}

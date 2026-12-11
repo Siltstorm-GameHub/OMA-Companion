@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
 import { getCommunityLimits } from "@/lib/community-event-limits";
-import { capParticipationCoins, capPlacements, capValue } from "@/lib/captain-reward-limits";
+import { capParticipationCoins, capPlacements, capValue, withTeamLimits } from "@/lib/captain-reward-limits";
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
@@ -70,6 +70,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
             placementRewardsJson: true,
             pollConfigJson: true,
             seriesStandingsJson: true,
+            squadId: true,
           },
         },
         registrations: { select: { userId: true, role: true, checkedInAt: true } },
@@ -270,9 +271,11 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   // (gleiche Kappung wie /api/admin/events/[id]/complete)
   const isMod = hasMinRole(currentUser.role, "moderator");
   let rewardsCapped = false;
-  if (!isMod) {
-    const all = await getCommunityLimits();
-    const L = event.seriesId ? all.seriesEvent : all.standalone;
+  // Team-Events (auch von Mods): Team-Grenzen — keine Rang-Punkte, keine Siegerbelohnungen
+  const isTeamEvent = !!(event.squadId ?? event.series?.squadId);
+  if (!isMod || isTeamEvent) {
+    const all = isMod ? null : await getCommunityLimits();
+    const L = withTeamLimits(all ? (event.seriesId ? all.seriesEvent : all.standalone) : null, isTeamEvent)!;
     const capped = {
       participationCoins: capParticipationCoins(rewardsConfig.participationCoins, L),
       participationRankPts: capValue(rewardsConfig.participationRankPts ?? 0, L.participationRankPts),

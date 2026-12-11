@@ -61,10 +61,10 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
               </button>
               {squads.length > 0 && (
                 <select value={squadId} disabled={squadIdBusy} onChange={e => saveSquadId(e.target.value)}
-                  aria-label="Anmeldung auf ein Squad beschränken"
+                  aria-label="Anmeldung auf ein Team beschränken"
                   className="text-xs rounded-control px-2.5 py-1.5 border outline-none bg-surface-2 border-line text-fg disabled:opacity-50">
                   <option value="">Für alle offen</option>
-                  {squads.map(s => <option key={s.id} value={s.id}>Nur Squad: {s.name}</option>)}
+                  {squads.map(s => <option key={s.id} value={s.id}>Nur Team: {s.name}</option>)}
                 </select>
               )}
             </div>

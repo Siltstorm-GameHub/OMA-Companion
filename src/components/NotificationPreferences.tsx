@@ -13,6 +13,7 @@ type Prefs = {
   admin:     boolean;
   game:      boolean;
   eventComment: boolean;
+  team:      boolean;
   discordDm: boolean;
 };
 
@@ -20,6 +21,7 @@ const CATEGORIES: { key: keyof Prefs; label: string; desc: string; icon: GlyphNa
   { key: "myEvent", label: "Meine Events",   desc: "Events, bei denen du dabei bist: Erinnerung, Check-in, Auslosung, dein nächstes Match, Nachrücken, Ergebnis. Als Veranstalter auch: Ergebnisse prüfen, kurzfristige Abmeldungen.", icon: "target" },
   { key: "event",  label: "Neue Events",     desc: "Ankündigungen neuer Events für alle Mitglieder. Abschalten betrifft nicht deine eigenen Events.", icon: "calendar" },
   { key: "eventComment", label: "Event-Absprachen", desc: "Neue Nachrichten, Erwähnungen & „komme später“ bei deinen Events", icon: "chat" },
+  { key: "team",   label: "Teams",            desc: "Einladungen, Beitrittsanfragen und Neuigkeiten aus deinen Teams", icon: "users" },
   { key: "badge",  label: "Battle Cards",     desc: "Stufenaufstieg deiner Community-Karte",         icon: "award" },
   { key: "quest",  label: "Quests",           desc: "Quest abgeschlossen & Belohnung erhalten",      icon: "star" },
   { key: "points", label: "Punkte & Münzen",  desc: "Münzen oder Rang-Punkte erhalten",              icon: "coins" },

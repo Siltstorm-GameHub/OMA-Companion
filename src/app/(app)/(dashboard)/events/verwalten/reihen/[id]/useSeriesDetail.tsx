@@ -364,7 +364,7 @@ export function useSeriesDetail({
     setSquadIdBusy(false);
     if (res.ok) {
       setSquadId(next);
-      toast.success(next ? "Reihe auf Squad beschränkt" : "Squad-Beschränkung entfernt");
+      toast.success(next ? "Reihe auf Team beschränkt" : "Team-Beschränkung entfernt");
     } else {
       toast.error("Fehler");
     }

@@ -13,6 +13,7 @@ const DEFAULT_PREFS = {
   server:    true,
   game:      true,
   eventComment: true,
+  team:      true,
   discordDm: true,
 };
 

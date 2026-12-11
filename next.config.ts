@@ -40,6 +40,9 @@ const nextConfig: NextConfig = {
       // Desktop-App öffnen noch /hub/studio?code=… — die Weiterleitung behält den Code bei.
       { source: "/hub/studio", destination: "/profile/overlay/studio", permanent: false },
       { source: "/blocks", destination: "/games/blocks", permanent: false },
+      // Squads heißen seit 2026-12 „Teams“ (im Code weiterhin Squad)
+      { source: "/squads", destination: "/teams", permanent: true },
+      { source: "/squads/:id", destination: "/teams/:id", permanent: true },
       // Bis 2026-11 lag der Hub unter /gems — OMA Blocks zieht mit, alles andere landet in der Übersicht.
       { source: "/gems/blocks", destination: "/games/blocks/solo", permanent: true },
       { source: "/gems/blocks/:path+", destination: "/games/blocks/:path+", permanent: true },

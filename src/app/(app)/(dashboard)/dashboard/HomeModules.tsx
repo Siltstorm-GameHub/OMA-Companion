@@ -270,11 +270,11 @@ export function SquadsModule({ squads }: { squads: HomeSquad[] }) {
   if (squads.length === 0) return null;
   const mine = squads.some((s) => s.mine);
   return (
-    <section aria-label="Squads">
-      <ModuleHeader title={mine ? "Deine Squads" : "Squads"} href="/squads" />
+    <section aria-label="Teams">
+      <ModuleHeader title={mine ? "Deine Teams" : "Teams"} href="/teams" />
       <div className={`${CARD} divide-y divide-line overflow-hidden`}>
         {squads.map((s) => (
-          <GateLink key={s.id} href={`/squads/${s.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
+          <GateLink key={s.id} href={`/teams/${s.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
             <span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-sm font-extrabold text-primary-fg">
               {s.name[0]?.toUpperCase()}
             </span>

@@ -10,11 +10,11 @@ export default function SquadsSection({ squads }: { squads: ProfileSquad[] }) {
   return (
     <section>
       <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
-        <Shield className="w-3.5 h-3.5" /> Squads
+        <Shield className="w-3.5 h-3.5" /> Teams
       </h2>
       <div className="glass card-shine rounded-2xl p-4 flex flex-wrap gap-2">
         {squads.map(s => (
-          <Link key={s.id} href={`/squads/${s.id}`}
+          <Link key={s.id} href={`/teams/${s.id}`}
             className="flex items-center gap-1.5 rounded-full pl-2 pr-3 py-1.5 border border-line bg-surface-2 hover:border-line-strong transition-colors">
             <SeriesIcon name={s.icon} className="w-4 h-4 shrink-0" />
             <span className="text-xs font-medium text-white">{s.name}</span>
