@@ -1,4 +1,7 @@
 import { prisma } from "./prisma";
+import { RANK_PREFIX } from "./points";
+import { bookedEventRankPoints } from "./reward-recalc";
+import { summarizeRankHistory } from "./rank-history";
 import { getBerlinDateParts, formatBerlinDate } from "./time";
 import { parseFavoriteGames, steamCoverUrl } from "./favorite-games";
 import { IN_WHERE, favoriteMatchesGame } from "./games/service";
@@ -36,7 +39,7 @@ export async function loadProfileData(userId: string) {
     }),
     prisma.eventRegistration.findMany({
       where: { userId },
-      include: { event: { select: { id: true, title: true, startAt: true, game: true, status: true, finalRankingJson: true } } },
+      include: { event: { select: { id: true, title: true, startAt: true, game: true, status: true, finalRankingJson: true, completionData: true } } },
       orderBy: { joinedAt: "desc" }, take: 6,
     }),
     prisma.eventRegistration.count({ where: { userId } }),
@@ -145,6 +148,28 @@ export async function loadProfileData(userId: string) {
     };
   });
 
+  // Rang-Punkte je Event (laut Abschluss-Ledger) und Herkunft aller Rang-Punkte (Buchungen)
+  const recentEvents = eventRegs.map(r => {
+    const { completionData, ...event } = r.event;
+    let rankPoints = 0;
+    if (completionData) {
+      try { rankPoints = bookedEventRankPoints(JSON.parse(completionData), { dominionToRanking: false })[userId] ?? 0; } catch { /* kaputt → 0 */ }
+    }
+    return { ...r, event, rankPoints };
+  });
+  const rankTxs = await prisma.pointTransaction.findMany({
+    where: {
+      userId,
+      OR: [
+        { reason: { startsWith: RANK_PREFIX } },
+        { AND: [{ reason: { startsWith: "[Korrektur]" } }, { reason: { contains: "Rang-Punkte" } }] },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, amount: true, reason: true, createdAt: true },
+  });
+  const rankHistory = summarizeRankHistory(rankTxs);
+
   return {
     user,
     displayName: user.username ?? user.name ?? "Unbekannt",
@@ -156,7 +181,7 @@ export async function loadProfileData(userId: string) {
     reputation: { level: user.reputationLevel, points: user.reputationPoints, peakLevel: user.reputationPeakLevel },
     // Kosmetik-Shop: Rahmen/Aura (Avatar), Hintergrund (Kopfkarte), Namensfarbe, Titel
     look: resolveLook(parseEquipped(user.equippedCosmeticsJson), user.reputationPeakLevel),
-    eventRegs, eventCount, eventWins,
+    eventRegs: recentEvents, eventCount, eventWins, rankHistory,
     pollMasterCount: pollWinsFromEvents + lulPollWins,
     topGames,
     questsWithProgress,

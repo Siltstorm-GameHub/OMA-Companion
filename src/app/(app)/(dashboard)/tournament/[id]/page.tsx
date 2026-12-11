@@ -89,6 +89,7 @@ import LigaView from "./LigaView";
 import GroupKnockoutView from "./GroupKnockoutView";
 import BlocksEventSection from "@/components/blocks/BlocksEventSection";
 import { eventPayout } from "@/lib/placement-rewards";
+import { bookedEventRankPoints, type RecalcCompletion } from "@/lib/reward-recalc";
 import { buildEventScoringSummary } from "@/lib/event-scoring-summary";
 import { DEFAULT_ADVANCE_PER_GROUP, GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeLeagueStandings, groupLetter, groupMembers, knockoutRoundLabel, leagueMemberIds, parseGroupStageConfig, resolveGroupCount } from "@/lib/tournaments/groupStage";
 import NextMatches, { type UpcomingMatch } from "./NextMatches";
@@ -553,6 +554,8 @@ export default async function TournamentDetailPage({
   const pollBonusRankPts  = completionData.pollBonusRankPoints ?? null;
   const rankingGroups     = eventHasPlacement(event) ? (completionData.finalRankingGroups ?? null) : null;
   const gamePhaseComplete   = completionData.gamePhaseComplete === true;
+  // Gebuchte Rang-Punkte je User laut Abschluss-Ledger — stehen in der Ergebnistabelle unter dem Platz
+  const rankPointsByUser    = gamePhaseComplete ? bookedEventRankPoints(completionData as RecalcCompletion, { dominionToRanking: false }) : {};
   const pollPhaseComplete   = completionData.pollPhaseComplete === true;
   const hasPendingPoll      = gamePhaseComplete && !pollPhaseComplete && !!pollLabel;
   const pollExcludedUserIds = new Set(completionData.pollExcludedUserIds ?? []);
@@ -728,8 +731,7 @@ export default async function TournamentDetailPage({
   // daher aus der Abstimmungs-Übersicht (PollsSection) ausschließen, um Doppelanzeige zu vermeiden
   const completedPollIds = new Set(completedPolls.map(p => p.id));
 
-  // Was DIESES Event auszahlt — bei Reihen-Terminen Teilnahme + "Platzierungs-Bonus je Event" aus der
-  // Reihentabelle; die Platzierungs-Belohnungen der Reihe gibt es erst zur Endwertung (lib/placement-rewards.ts)
+  // Was DIESES Event auszahlt — feste Regeln (lib/placement-rewards.ts → lib/reward-rules.ts)
   const payout = eventPayout(event);
   const participationCoins = payout.participationCoins;
 
@@ -877,8 +879,7 @@ export default async function TournamentDetailPage({
   const canStreamRegister = canRegister && !isPartnerStreamer;
   const partnerUserIds = new Set(streamingPartners.map(sp => sp.partner.user?.id).filter(Boolean));
   const filteredCommunityStreamers = communityStreamers.filter(cs => !partnerUserIds.has(cs.user.id));
-  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (Event-, sonst Reihen-Konfiguration)
-  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (Reihen-Termin: Bonus je Event)
+  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (feste Regeln)
   const firstPlace = payout.placements.find(p => p.place === 1);
   const heroFirstPlaceCoins    = firstPlace?.coins ?? 0;
   const heroFirstPlaceRankPts  = firstPlace?.rankPoints ?? 0;
@@ -1251,8 +1252,7 @@ export default async function TournamentDetailPage({
           )}
         </span>,
         hasHeroFirstPlace ? (
-          <span className={`${FACT} text-coin`} title={event.seriesId ? "Platzierungs-Bonus je Event: gibt es direkt nach diesem Termin" : "Preis für Platz 1"}>
-            {event.seriesId && <span className="font-semibold">Bonus</span>}
+          <span className={`${FACT} text-coin`} title="Preis für Platz 1 — gibt es direkt nach dem Event">
             <PlaceMedal place={1} className="text-xs" />
             {heroFirstPlaceCoins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin"><CoinIcon size={12} />{heroFirstPlaceCoins}</span>}
             {heroFirstPlaceRankPts > 0 && <span className="flex items-center gap-0.5 font-bold text-primary-fg"><RankPointsIcon size={12} />{heroFirstPlaceRankPts}</span>}
@@ -1272,11 +1272,11 @@ export default async function TournamentDetailPage({
             {spectatorReward && spectatorReward.coins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin">· +{spectatorReward.coins} <CoinIcon size={12} /> fürs Zuschauen</span>}
           </span>
         ) : null,
-        // Reihen-Termin: Preise der Endwertung — erst zum Abschluss der Reihe
+        // Special-Reihe mit Saisonbonus — gibt es erst zum Abschluss der Saison
         event.series && seriesFinalFirst ? (
           <Link href={`/events/series/${event.series.id}#regeln`} className={`${FACT} hover:border-line-strong`}
-            title="Platzierungs-Belohnungen der Reihe: gibt es zum Abschluss der Reihe">
-            Endwertung der Reihe: <PlaceMedal place={1} className="text-xs" />
+            title="Saisonbonus der Reihe: gibt es zum Abschluss der Saison">
+            Saisonbonus der Reihe: <PlaceMedal place={1} className="text-xs" />
             {seriesFinalFirst.coins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin"><CoinIcon size={12} />{seriesFinalFirst.coins}</span>}
             {seriesFinalFirst.rankPoints > 0 && <span className="flex items-center gap-0.5 font-bold text-primary-fg"><RankPointsIcon size={12} />{seriesFinalFirst.rankPoints}</span>}
           </Link>
@@ -1650,6 +1650,7 @@ export default async function TournamentDetailPage({
             userId={meInPlan}
             finalRankingNote={gamePhaseComplete ? event.finalRankingNote : null}
             excludedUserIds={[...excludedUserIds]}
+            rankPointsByUser={rankPointsByUser}
           />
         )}
         {communityGoalProgress && (
@@ -1679,6 +1680,7 @@ export default async function TournamentDetailPage({
             format={format}
             trackMatchWin={(rawSeriesStatCfg.matchWinStatKeys ?? []).length > 0 || standaloneMatchWinUsed || (supportsMatchWin(format) && !!turnierpunkteCfg.matchWinPoints)}
             finalRankingGroups={rankingGroups}
+            rankPointsByUser={rankPointsByUser}
             excludedUserIds={[...excludedUserIds]}
             avgWinnerDirection={avgDirection}
             pollWinnerIds={pollWinnerIds}

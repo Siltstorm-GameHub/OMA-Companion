@@ -6,18 +6,18 @@ import type { PlacementReward } from "@/lib/placement-rewards";
 type StreamingPartner = { partner: { id: string; name: string; twitchLogin: string; logoUrl: string } };
 
 /**
- * Zusatzzeile der Reihen-Kacheln: Streaming-Partner und der "Platzierungs-Bonus je Event"
- * (Reihentabellen-Konfiguration, wird mit jedem Event ausgezahlt). Die Platzierungs-Belohnungen der
- * Endwertung gehören NICHT hierher — die gibt es erst zum Abschluss der Reihe.
+ * Zusatzzeile der Reihen-Kacheln: Streaming-Partner und die Münzen für Platz 1–3 dieses Termins
+ * (feste Regeln, lib/reward-rules.ts — werden direkt nach dem Termin ausgezahlt).
  */
 export default function SeriesEventExtras({
   partners, bonus,
 }: {
   partners: StreamingPartner[];
-  /** eventPayout(ev).placements — nur Münzen, nur Plätze mit Bonus */
+  /** eventPayout(ev).placements — angezeigt werden die Münzen von Platz 1–3 */
   bonus: PlacementReward[];
 }) {
-  if (partners.length === 0 && bonus.length === 0) return null;
+  const coinPlaces = bonus.filter(b => b.coins > 0);
+  if (partners.length === 0 && coinPlaces.length === 0) return null;
 
   return (
     <>
@@ -29,11 +29,10 @@ export default function SeriesEventExtras({
           {sp.partner.name}
         </a>
       ))}
-      {bonus.length > 0 && (
+      {coinPlaces.length > 0 && (
         <span className="flex items-center gap-1.5 text-xs px-1.5 py-0.5 rounded-full bg-coin-soft text-coin font-semibold"
-          title="Platzierungs-Bonus je Event: gibt es direkt nach diesem Termin">
-          <span className="font-semibold">Bonus</span>
-          {bonus.slice(0, 3).map(b => (
+          title="Münzen für Platz 1–3: gibt es direkt nach diesem Termin (dazu Rang-Punkte für Platz 1–10)">
+          {bonus.filter(b => b.coins > 0).slice(0, 3).map(b => (
             <span key={b.place} className="flex items-center gap-0.5">
               <PlaceMedal place={b.place} />
               <Image src="/Muenze Icon.png" alt="Münzen" width={10} height={10} className="object-contain" />

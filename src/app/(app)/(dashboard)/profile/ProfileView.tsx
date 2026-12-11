@@ -176,7 +176,7 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         <FavoriteGamesSection games={data.favoriteGames} current={data.currentGames} inGames={data.inGames}
           sharedIds={relation?.sharedInGameIds} readOnly={!isOwn} displayName={displayName} />
         {(isOwn || data.eventRegs.length > 0) && (
-          <ProfileRecentEvents eventRegs={data.eventRegs} userId={user.id} isOwn={isOwn} />
+          <ProfileRecentEvents eventRegs={data.eventRegs} userId={user.id} isOwn={isOwn} rankHistory={isOwn ? data.rankHistory : undefined} />
         )}
       </div>
       <div className="space-y-5 min-w-0">

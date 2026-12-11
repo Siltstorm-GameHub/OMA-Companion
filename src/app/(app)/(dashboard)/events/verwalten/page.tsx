@@ -86,9 +86,9 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
           where: pendingApprovalEventWhere,
           orderBy: { createdAt: "asc" },
           select: {
-            id: true, title: true, createdAt: true, startAt: true, type: true, maxPlayers: true, seriesId: true, placementRewardsJson: true, pointReward: true,
+            id: true, title: true, createdAt: true, startAt: true, type: true, maxPlayers: true, seriesId: true, placementRewardsJson: true, pointReward: true, category: true, squadId: true,
             createdBy: { select: { name: true, username: true } },
-            series: { select: { seriesStatConfig: true, placementRewardsJson: true } },
+            series: { select: { seriesStatConfig: true, placementRewardsJson: true, squadId: true } },
             _count: { select: { registrations: { where: { role: "player" } } } },
           },
         })

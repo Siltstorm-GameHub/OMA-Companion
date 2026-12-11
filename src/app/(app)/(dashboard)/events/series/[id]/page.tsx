@@ -24,6 +24,7 @@ import SeriesStandingsTable from "./SeriesStandingsTable";
 import SeriesEventList from "./SeriesEventList";
 import SeriesEventExtras from "./SeriesEventExtras";
 import { eventPayout } from "@/lib/placement-rewards";
+import { describeEventRewards, parseSpecialRewards } from "@/lib/reward-rules";
 import PlaceMedal from "@/components/PlaceMedal";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
@@ -475,7 +476,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     if (seriesIsOriginal) card.omaOriginal = false;
     return (
       <EventCard key={ev.id} ev={card} variant="row"
-        extra={<SeriesEventExtras partners={ev.streamingPartners} bonus={eventPayout(ev).placements} />}
+        extra={<SeriesEventExtras partners={ev.streamingPartners} bonus={eventPayout({ ...ev, series }).placements} />}
         actions={<EventCardActions ev={ev} card={card} viewer={viewer} userId={userId} />} />
     );
   };
@@ -512,19 +513,17 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       who: `${statCfg.dominionBonus.threshold}× in Folge`,
     });
   }
-  // Münzen: was es nach JEDEM Termin gibt vs. was erst die Endwertung der Reihe bringt
-  const coinList = (list: { place: number; coins: number; rankPoints?: number }[]) =>
-    list.map(p => `${p.place}. ${p.coins.toLocaleString("de-DE")}${p.rankPoints ? ` +${p.rankPoints} RP` : ""}`).join(" · ");
-  // Dieselbe Quelle wie die Auszahlung (lib/placement-rewards.ts): Reihentabelle bzw. Reihen-Belohnungen
-  const seriesPayout = eventPayout({ seriesId: series.id, placementRewardsJson: null, series });
-  const bonusPerEvent = seriesPayout.placements;
-  if (bonusPerEvent.length > 0) {
-    punkteItems.push({ emoji: "🪙", label: "Platzierungs-Bonus je Event", pts: coinList(bonusPerEvent), who: "Münzen direkt nach jedem Termin" });
-  }
-  const seriesFinalRewards = (seriesPayout.seriesFinal ?? []).sort((a, b) => a.place - b.place);
-  if (seriesFinalRewards.length > 0) {
-    punkteItems.push({ emoji: "🏁", label: "Endwertung der Reihe", pts: coinList(seriesFinalRewards), who: "Münzen zum Abschluss der Reihe" });
-  }
+  // Münzen und Rang-Punkte je Termin: feste Regeln (lib/reward-rules.ts), dieselbe Quelle wie der Abschluss.
+  // Eine Endwertung gibt es nicht mehr — nur Special-Reihen können einen Saisonbonus haben (seriesFinal).
+  const seriesHasWinner = series.events.length > 0 ? series.events.some(e => e.type === "tournament") : true;
+  const seriesPayout = eventPayout({
+    seriesId: series.id, placementRewardsJson: null, category: series.category, squadId: series.squadId,
+    type: seriesHasWinner ? "tournament" : "community", series,
+  });
+  const termRewardLines = describeEventRewards({
+    category: series.category, teamBound: !!series.squadId, hasWinner: seriesHasWinner,
+    spectatorMode: hasSpectatorTracking, special: parseSpecialRewards(series.placementRewardsJson),
+  });
 
   const totalParticipantIds = new Set(series.events.flatMap(e => e.registrations.map(r => r.userId)));
 
@@ -792,9 +791,10 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
 
   const participantCount = totalParticipantIds.size;
 
-  const scoringInfo = punkteItems.length > 0 ? (
+  const scoringInfo = (
     <>
-      <p>So sammelst du Tabellenpunkte für diese Eventreihe. Wer am Ende der Saison vorn liegt, bekommt die Belohnung der Reihe.</p>
+      {punkteItems.length > 0 && (<>
+      <p>So sammelst du Tabellenpunkte für die Tabelle dieser Eventreihe. Sie gelten nur hier und zählen nicht für die Rangliste.</p>
       <div className="flex flex-wrap gap-1.5">
         {punkteItems.map((p, i) => (
           <span key={i} className="flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3" title={p.who}>
@@ -804,9 +804,14 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           </span>
         ))}
       </div>
-      <p className="text-xs text-muted">Tabellenpunkte gelten nur für diese Reihe. Rang-Punkte für die Rangliste gibt es zusätzlich für gute Platzierungen.</p>
+      </>)}
+      <p className="font-semibold text-fg">Je Termin auf dein Konto</p>
+      <ul className="space-y-0.5 text-xs text-muted">
+        {termRewardLines.map(l => <li key={l}>{l}</li>)}
+      </ul>
+      <p className="text-xs text-muted">Diese Münzen und Rang-Punkte gibt es direkt nach jedem Termin — fest, für alle Events gleich. Die Platzierung im Termin entscheidet, nicht die Tabellenpunkte.</p>
     </>
-  ) : null;
+  );
 
   // Belohnungen im Kopf: Endwertung der Reihe (zum Abschluss) + Bonus je Termin (direkt nach jedem Event)
   const finalTop = (seriesPayout.seriesFinal ?? []).slice().sort((a, b) => a.place - b.place).slice(0, 3);
@@ -814,7 +819,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     <div className="rounded-control border border-coin/30 bg-coin-soft px-3 py-2.5 space-y-2">
       {finalTop.length > 0 && (
         <div>
-          <p className="text-xs font-bold text-coin">Belohnung der Eventreihe <span className="font-semibold text-muted">· zum Abschluss</span></p>
+          <p className="text-xs font-bold text-coin">Saisonbonus <span className="font-semibold text-muted">· zum Abschluss der Saison</span></p>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {finalTop.map(r => (
               <span key={r.place} className="flex items-center gap-1 text-sm font-semibold text-fg tabular-nums">
@@ -828,10 +833,12 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       )}
       {seriesPayout.placements.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          <span>Bonus je Termin:</span>
+          <span>Je Termin:</span>
           {seriesPayout.placements.slice(0, 3).map(p => (
             <span key={p.place} className="flex items-center gap-0.5 font-semibold text-coin tabular-nums">
-              <PlaceMedal place={p.place} /><CoinIcon size={11} />{p.coins.toLocaleString("de-DE")}
+              <PlaceMedal place={p.place} />
+              {p.coins > 0 && <><CoinIcon size={11} />{p.coins.toLocaleString("de-DE")}</>}
+              {p.rankPoints > 0 && <span className="flex items-center gap-0.5 text-primary-fg"><RankPointsIcon size={11} />{p.rankPoints}</span>}
             </span>
           ))}
         </p>

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     include: {
       participants: { include: { user: { select: { id: true, name: true, username: true, image: true, rankPoints: true } } } },
       matches: { include: { entries: true }, where: { playedAt: { not: null } } },
-      series: { select: { seriesStatConfig: true, placementRewardsJson: true } },
+      series: { select: { seriesStatConfig: true, placementRewardsJson: true, squadId: true } },
     },
   });
   if (!event) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });

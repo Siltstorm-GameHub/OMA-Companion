@@ -60,7 +60,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
         />
         {eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat)) && (
           <p className="text-xs text-muted rounded-control px-3 py-2 border border-line bg-surface-2">
-            ⚔️ Match Win: Bei Punktewertung und Durchschnittswerten markierst du pro Runde, wer sie gewonnen hat. Setzt du
+            ⚔️ Match Win: Im Skill-Index-Modus und bei Durchschnittswerten markierst du pro Runde, wer sie gewonnen hat. Setzt du
             bei einem Stat (z. B. „Siege“) das ⚔️, zählt jeder Match Win dort +1 und bringt dessen Punkte in Event und Reihentabelle.
           </p>
         )}

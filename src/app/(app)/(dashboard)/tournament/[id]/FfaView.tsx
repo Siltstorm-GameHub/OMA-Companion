@@ -55,6 +55,7 @@ export default function FfaView({
   format = "ffa",
   trackMatchWin = false,
   finalRankingGroups = null,
+  rankPointsByUser = {},
   pollWinnerIds = [],
   pollLabel = null,
   pollWinsByUser = {},
@@ -112,6 +113,8 @@ export default function FfaView({
    *  aufbaut (⚔️ in der Reihentabellen-Konfiguration) — sonst irrelevant für dieses Event. */
   trackMatchWin?: boolean;
   finalRankingGroups?: string[][] | null;
+  /** Nach dem Abschluss: gebuchte Rang-Punkte je User (wird unter dem Platz angezeigt) */
+  rankPointsByUser?: Record<string, number>;
   pollWinnerIds?: string[];
   pollLabel?: string | null;
   /** Gewonnene Umfrage-Labels je User (neues DB-basiertes Multi-Umfrage-System) */
@@ -360,6 +363,7 @@ export default function FfaView({
                     <div className="flex min-h-14 items-center gap-3 px-3 py-2">
                       <span className="w-6 shrink-0 text-center">
                         {!sortKey && place <= 3 ? <span className="text-base">{MEDAL[place - 1]}</span> : <span className="text-sm font-bold text-subtle tabular-nums">{place}</span>}
+                        {rankPointsByUser[r.userId] ? <span className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-primary-fg tabular-nums" title="Rang-Punkte aus diesem Event">+{rankPointsByUser[r.userId]}<RankPointsIcon size={10} /></span> : null}
                       </span>
                       <RankedAvatar userId={r.user.id} src={r.user.image} alt={uname(r.user)} size={28} className="w-7 h-7" />
                       <span className="min-w-0 flex-1">
@@ -437,6 +441,7 @@ export default function FfaView({
                           {place <= 3
                             ? <span className="text-base">{MEDAL[place - 1]}</span>
                             : <span className="text-sm text-subtle">{place}</span>}
+                          {rankPointsByUser[r.userId] ? <span className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-primary-fg tabular-nums" title="Rang-Punkte aus diesem Event">+{rankPointsByUser[r.userId]}<RankPointsIcon size={10} /></span> : null}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
