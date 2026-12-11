@@ -2,7 +2,9 @@
 // Admin: Rang-Punkte rückwirkend nach dem festen Belohnungssystem neu berechnen (/api/admin/reward-recalc).
 // Ablauf: Backup → Probelauf (Vorschau) → Ausführen mit Bestätigung → Protokoll.
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import type { RecalcDetailLine } from "@/lib/reward-recalc";
+import RecalcDetailList from "@/components/RecalcDetailList";
 import { toast } from "sonner";
 import { RefreshCw } from "@/components/icons";
 
@@ -13,10 +15,11 @@ type Preview = {
   skipped: { id: string; title: string; why: string }[];
   blocksCoins: { season: string; userIds: string[] }[];
   legacy?: { eventCount: number; seriesCount: number; oldTotal: number; newTotal: number };
+  userDetails?: Record<string, RecalcDetailLine[]>;
   eventCount: number;
   seriesCount: number;
 };
-type Run = { appliedAt: string; users: Preview["users"] };
+type Run = { appliedAt: string; users: Preview["users"]; userDetails?: Preview["userDetails"] };
 
 const KIND_LABEL = { event: "Event", series: "Reihe", blocks: "OMA Blocks", legacy: "Übernahme" } as const;
 
@@ -29,6 +32,8 @@ export default function RewardRecalcPanel() {
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  /** Aufgeklappte Aufschlüsselung im Probelauf (User-ID) */
+  const [openUser, setOpenUser] = useState<string | null>(null);
 
   async function loadPreview() {
     setLoading(true);
@@ -119,12 +124,22 @@ export default function RewardRecalcPanel() {
                 </thead>
                 <tbody>
                   {changed.map(u => (
-                    <tr key={u.id} className="border-t border-white/5">
-                      <td className="px-2 py-1 text-gray-200">{u.name}</td>
+                    <Fragment key={u.id}>
+                    <tr className="border-t border-white/5 cursor-pointer hover:bg-white/5" onClick={() => setOpenUser(openUser === u.id ? null : u.id)}
+                      title="Aufschlüsselung anzeigen">
+                      <td className="px-2 py-1 text-gray-200">{openUser === u.id ? "▾" : "▸"} {u.name}</td>
                       <td className="px-2 py-1 text-right tabular-nums">{u.before}</td>
                       <td className={`px-2 py-1 text-right tabular-nums ${u.delta > 0 ? "text-emerald-400" : "text-red-400"}`}>{signed(u.delta)}</td>
                       <td className="px-2 py-1 text-right tabular-nums text-white">{u.after}</td>
                     </tr>
+                    {openUser === u.id && (
+                      <tr className="bg-black/20">
+                        <td colSpan={4} className="px-3 py-2">
+                          <RecalcDetailList lines={preview.userDetails?.[u.id] ?? []} />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -153,7 +168,7 @@ export default function RewardRecalcPanel() {
                 className="text-xs px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-medium disabled:opacity-40 max-lg:min-h-10">
                 {loading ? "Bucht…" : "Jetzt ausführen"}
               </button>
-              <span className="text-gray-500">Rechnet beim Ausführen noch einmal frisch.</span>
+              <span className="text-gray-500">Rechnet beim Ausführen noch einmal frisch. Zeile anklicken = Aufschlüsselung.</span>
             </div>
           )}
         </div>
@@ -168,7 +183,14 @@ export default function RewardRecalcPanel() {
               </summary>
               <ul className="mt-1 pl-3 text-gray-400">
                 {r.users.filter(u => u.delta !== 0).map(u => (
-                  <li key={u.id}>{u.name}: {u.before} → {u.after} ({signed(u.delta)})</li>
+                  <li key={u.id}>
+                    {r.userDetails?.[u.id]?.length ? (
+                      <details>
+                        <summary className="cursor-pointer">{u.name}: {u.before} → {u.after} ({signed(u.delta)})</summary>
+                        <div className="py-1"><RecalcDetailList lines={r.userDetails[u.id]} /></div>
+                      </details>
+                    ) : <>{u.name}: {u.before} → {u.after} ({signed(u.delta)})</>}
+                  </li>
                 ))}
               </ul>
             </details>

@@ -27,7 +27,16 @@ export function rankSourceOf(reason: string): RankSource {
   return "other";
 }
 
+export type RankRecalcRun = {
+  appliedAt: string;
+  before: number;
+  after: number;
+  lines: { kind: "event" | "series" | "blocks" | "legacy"; title: string; date: string | null; place: number | null; before: number; after: number }[];
+};
+
 export type RankHistory = {
+  /** Neuberechnungen nach dem festen Belohnungssystem mit Aufschlüsselung (neueste zuerst) */
+  recalcRuns?: RankRecalcRun[];
   totals: { source: RankSource; label: string; amount: number }[];
   recent: { id: string; amount: number; label: string; source: RankSource; createdAt: string }[];
 };

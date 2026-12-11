@@ -4,6 +4,7 @@ import { formatBerlinDate } from "@/lib/time";
 import { placementOf } from "@/lib/event-display";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import type { RankHistory } from "@/lib/rank-history";
+import RecalcDetailList from "@/components/RecalcDetailList";
 
 /**
  * "Letzte Events": eine Liste mit Platzierung (ersetzt die getrennten "Turnier-Ergebnisse").
@@ -97,6 +98,23 @@ export default function ProfileRecentEvents({ eventRegs, userId, isOwn, rankHist
               ))}
             </div>
           )}
+          {/* Neuberechnung nach dem festen Belohnungssystem: was sich je Event/Quelle geändert hat */}
+          {(rankHistory.recalcRuns ?? []).map(run => (
+            <details key={run.appliedAt} className="rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
+              <summary className="cursor-pointer text-xs text-gray-300">
+                Neuberechnung am {fmtDate(run.appliedAt)}: {run.before} → {run.after}{" "}
+                <span className={run.after < run.before ? "text-red-400 font-semibold" : "text-primary-fg font-semibold"}>
+                  ({run.after - run.before > 0 ? "+" : ""}{run.after - run.before})
+                </span>
+                <span className="text-gray-500"> · Details</span>
+              </summary>
+              <p className="mt-1.5 text-[11px] text-gray-500">
+                Seit dem neuen Belohnungssystem gelten feste Rang-Punkte (10…1 für Platz 1–10, 1 fürs Mitmachen ohne Sieger).
+                Rang-Punkte aus übertragenen Tabellenpunkten und für die Endplatzierung einer Reihe gibt es nicht mehr.
+              </p>
+              <div className="mt-1"><RecalcDetailList lines={run.lines} /></div>
+            </details>
+          ))}
           <ul className="divide-y divide-line text-xs">
             {rankHistory.recent.map(t => (
               <li key={t.id} className="flex items-center gap-2 py-1.5">

@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { RANK_PREFIX } from "./points";
 import { bookedEventRankPoints } from "./reward-recalc";
 import { summarizeRankHistory } from "./rank-history";
+import { getUserRecalcRuns } from "./reward-recalc-server";
 import { getBerlinDateParts, formatBerlinDate } from "./time";
 import { parseFavoriteGames, steamCoverUrl } from "./favorite-games";
 import { IN_WHERE, favoriteMatchesGame } from "./games/service";
@@ -168,7 +169,7 @@ export async function loadProfileData(userId: string) {
     orderBy: { createdAt: "desc" },
     select: { id: true, amount: true, reason: true, createdAt: true },
   });
-  const rankHistory = summarizeRankHistory(rankTxs);
+  const rankHistory = { ...summarizeRankHistory(rankTxs), recalcRuns: await getUserRecalcRuns(userId) };
 
   return {
     user,

@@ -17,6 +17,17 @@ import {
 export const RECALC_REASON = "[Korrektur] Neuberechnung neues Belohnungssystem (Rang-Punkte)";
 /** Buchung des Resets v1.0: Rang-Punkte aus den behaltenen Reihen (vor dem Reset) */
 export const LEGACY_TRANSFER_REASON = "[Rang-Punkte] Übernahme aus fortgeführten Reihen (Neustart v1.0)";
+/** Eine Zeile der Aufschlüsselung je User: was eine Quelle vorher und nachher an Rang-Punkten gab */
+export type RecalcDetailLine = {
+  kind: "event" | "series" | "blocks" | "legacy";
+  title: string;
+  /** ISO-Datum der Quelle (Event-Start, Saisonabschluss), falls bekannt */
+  date: string | null;
+  place: number | null;
+  before: number;
+  after: number;
+};
+
 /** Korrektur dieser Übernahme nach den festen Regeln */
 export const LEGACY_RECALC_REASON = "[Korrektur] Neuberechnung Übernahme vor Reset 1.0 (Rang-Punkte)";
 /** Fallback, falls BotConfig app_era_start fehlt: Reset auf v1.0 am 13.11.2026 */
