@@ -16,13 +16,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatFixed } from "@/lib/format-number";
 import { formatBerlinDate } from "@/lib/time";
-import { IDEA_CATEGORIES, ideaCategoryLabel } from "@/lib/idea-lifecycle";
+import { ideaCategoryLabel } from "@/lib/idea-lifecycle";
 import type { RoadmapEntry, RoadmapForYouIdea } from "@/lib/roadmap-service";
 import { newsMonthKey, ROADMAP_NEWS_KINDS, type RoadmapNewsDTO, type RoadmapNewsKind } from "@/lib/roadmap-news-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import FileDropZone from "@/components/FileDropZone";
-import { ArrowRight, Bell, ChevronDown, ImagePlus, Lightbulb, Loader2, Plus, Star, Trash2, Upload, X } from "@/components/icons";
+import { ArrowRight, Bell, ChevronDown, Lightbulb, Loader2, Plus, Star, Trash2, Upload, X } from "@/components/icons";
 import { markRoadmapVisit, readRoadmapVisit } from "@/components/community/RoadmapNewDot";
 import { NewsEntry, NewsForm, TimelineItem, uploadRoadmapImage } from "./RoadmapNews";
 
@@ -41,7 +41,8 @@ async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-type TimelineFilter = "all" | "done" | RoadmapNewsKind;
+/** "update" umfasst auch fertige Roadmap-Punkte — für die Leser ist beides "Neu oder verbessert" */
+type TimelineFilter = "all" | RoadmapNewsKind;
 type TimelineRow = { kind: "entry"; at: string; entry: RoadmapEntry } | { kind: "news"; at: string; news: RoadmapNewsDTO };
 
 const STAGES = [
@@ -114,7 +115,8 @@ export default function RoadmapClient({ entries, news, forYou, isTeam }: {
     ...entries.filter(e => e.column === "DONE").map(e => ({ kind: "entry" as const, at: e.at ?? "", entry: e })),
     ...news.map(n => ({ kind: "news" as const, at: n.createdAt, news: n })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  const matches = (r: TimelineRow) => filter === "all" || (filter === "done" ? r.kind === "entry" : r.kind === "news" && r.news.kind === filter);
+  const kindOf = (r: TimelineRow): RoadmapNewsKind => (r.kind === "entry" ? "update" : r.news.kind);
+  const matches = (r: TimelineRow) => filter === "all" || kindOf(r) === filter;
   const filtered = allRows.filter(matches);
   const shown = filtered.slice(0, limit);
   const months: { key: string; rows: TimelineRow[] }[] = [];
@@ -126,8 +128,9 @@ export default function RoadmapClient({ entries, news, forYou, isTeam }: {
   }
   const filters: { id: TimelineFilter; label: string; n: number }[] = [
     { id: "all", label: "Alles", n: allRows.length },
-    { id: "done", label: "Umgesetzt", n: allRows.filter(r => r.kind === "entry").length },
-    ...ROADMAP_NEWS_KINDS.map(k => ({ id: k.id as TimelineFilter, label: k.plural, n: news.filter(x => x.kind === k.id).length })),
+    ...(["update", "fix", "info"] as const).map(id => ({
+      id, label: ROADMAP_NEWS_KINDS.find(k => k.id === id)!.plural, n: allRows.filter(r => kindOf(r) === id).length,
+    })),
   ];
   const [viewer, setViewer] = useState<string | null>(null);
 
@@ -141,7 +144,7 @@ export default function RoadmapClient({ entries, news, forYou, isTeam }: {
               neu seit deinem letzten Besuch
             </p>
           )}
-          {isTeam && <NewItemForm />}
+          {isTeam && <div className="ml-auto has-[section]:basis-full"><NewsForm items={teamItems} /></div>}
         </div>
       )}
 
@@ -199,7 +202,6 @@ export default function RoadmapClient({ entries, news, forYou, isTeam }: {
 
       <section id="verlauf" aria-labelledby="timeline-title" className="scroll-mt-24 space-y-3">
         <SectionTitle id="timeline-title" hint="Umgesetzt, Bugfixes, Updates">Verlauf</SectionTitle>
-        {isTeam && <NewsForm items={teamItems} />}
         {allRows.length > 0 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Verlauf filtern">
             {filters.filter(f => f.id === "all" || f.n > 0).map(f => (
@@ -426,7 +428,7 @@ function EntryCard({ entry: e, isTeam, isNew }: { entry: RoadmapEntry; isTeam: b
         {isTeam && e.type === "item" && (
           <>
             {e.column === "PLANNED"
-              ? <button type="button" disabled={busy} onClick={() => setItemStatus("DONE")} className={buttonClasses("ghost", "sm")}>Als umgesetzt markieren</button>
+              ? <button type="button" disabled={busy} onClick={() => setItemStatus("DONE")} className={buttonClasses("ghost", "sm")} title="Wandert in den Verlauf, alle Folgenden bekommen Bescheid">Fertig</button>
               : <button type="button" disabled={busy} onClick={() => setItemStatus("PLANNED")} className={buttonClasses("ghost", "sm")}>Zurück auf „in Arbeit“</button>}
             <button type="button" onClick={removeItem} aria-label="Punkt löschen" className="ml-auto grid size-9 place-items-center rounded-control text-subtle hover:text-danger"><Trash2 className="size-4" /></button>
           </>
@@ -559,57 +561,6 @@ function UpdateForm({ type, id, onDone }: { type: "idea" | "item"; id: string; o
       </div>
     </div>
     </FileDropZone>
-  );
-}
-
-// ── Team: eigenen Punkt anlegen ────────────────────────────────────────────────
-
-function NewItemForm() {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("app");
-  const [status, setStatus] = useState<"PLANNED" | "DONE">("PLANNED");
-  const [busy, setBusy] = useState(false);
-  const router = useRouter();
-
-  async function submit() {
-    setBusy(true);
-    try {
-      await api("/api/roadmap/items", { method: "POST", body: JSON.stringify({ title, description, category, status }) });
-      setTitle(""); setDescription(""); setOpen(false);
-      toast.success("Punkt auf der Roadmap");
-      router.refresh();
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Fehlgeschlagen"); }
-    finally { setBusy(false); }
-  }
-
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", "md")}>
-        <Plus className="size-4" /> Punkt hinzufügen
-      </button>
-    );
-  }
-  return (
-    <section aria-label="Punkt hinzufügen" className="space-y-2.5 rounded-card border border-primary/40 bg-surface p-4 shadow-card">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-sm font-bold text-fg"><ImagePlus className="size-4 text-primary-fg" /> Woran arbeitet das Team? Was ist neu?</h2>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Schließen" className="grid size-9 place-items-center rounded-control text-muted hover:text-fg"><X className="size-4" /></button>
-      </div>
-      <input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="Titel, z. B. „Neue Eventliste“" className={FIELD} />
-      <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={2000} placeholder="Kurz beschreiben (optional) — Details und Screenshots danach unter „Infos“" className={`${FIELD} resize-y`} />
-      <div className="flex flex-wrap items-center gap-2">
-        <select value={category} onChange={e => setCategory(e.target.value)} className={`${FIELD} w-auto`} aria-label="Kategorie">
-          {IDEA_CATEGORIES.filter(c => c.id !== "event").map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-        <select value={status} onChange={e => setStatus(e.target.value as "PLANNED" | "DONE")} className={`${FIELD} w-auto`} aria-label="Status">
-          <option value="PLANNED">Wird umgesetzt</option>
-          <option value="DONE">Umgesetzt</option>
-        </select>
-        <button type="button" disabled={busy || !title.trim()} onClick={submit} className={buttonClasses("primary", "md", "ml-auto")}>Hinzufügen</button>
-      </div>
-    </section>
   );
 }
 

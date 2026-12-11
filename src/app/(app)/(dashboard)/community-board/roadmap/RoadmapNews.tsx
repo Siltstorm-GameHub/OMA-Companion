@@ -11,7 +11,6 @@ import { toast } from "sonner";
 import { formatBerlinDate } from "@/lib/time";
 import {
   ROADMAP_NEWS_BODY_MAX,
-  ROADMAP_NEWS_KINDS,
   ROADMAP_NEWS_MAX_IMAGES,
   ROADMAP_NEWS_SUMMARY_MAX,
   roadmapNewsKindLabel,
@@ -21,7 +20,8 @@ import {
 import { buttonClasses } from "@/components/ui/button-styles";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import FileDropZone from "@/components/FileDropZone";
-import { ChevronDown, Info, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, Wrench, X } from "@/components/icons";
+import { IDEA_CATEGORIES } from "@/lib/idea-lifecycle";
+import { ChevronDown, Clock, Info, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, Wrench, X } from "@/components/icons";
 
 const FIELD = "w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-subtle focus:border-primary focus:outline-none";
 
@@ -158,12 +158,25 @@ export function TimelineItem({ id, dot, small, children }: { id?: string; dot: s
   );
 }
 
-// ── Team: Neuigkeit posten / bearbeiten ──────────────────────────────────────
+// ── Team: "Neuer Eintrag" (ein Formular für alles) / Neuigkeit bearbeiten ─────────
+// "In Arbeit" legt einen Roadmap-Punkt an (Folgen, Ideen verknüpfen, Zwischenstände, später "Fertig"),
+// Update/Bugfix/Info eine Neuigkeit direkt im Verlauf. Das Team muss den Unterschied nicht kennen.
+
+type FormKind = RoadmapNewsKind | "work";
+const FORM_KINDS: { id: FormKind; label: string; hint: string; icon: typeof Wrench; chip: string }[] = [
+  { id: "work", label: "In Arbeit", hint: "Daran arbeiten wir gerade", icon: Clock, chip: "bg-warning-soft text-warning" },
+  { id: "update", label: "Update", hint: "Neu oder verbessert", icon: Sparkles, chip: NEWS_KIND_STYLE.update.chip },
+  { id: "fix", label: "Bugfix", hint: "Fehler behoben", icon: Wrench, chip: NEWS_KIND_STYLE.fix.chip },
+  { id: "info", label: "Info", hint: "Hinweis, Wartung, Ankündigung", icon: Info, chip: NEWS_KIND_STYLE.info.chip },
+];
 
 export function NewsForm({ items, initial, onClose }: { items: { id: string; title: string }[]; initial?: RoadmapNewsDTO; onClose?: () => void }) {
   const editing = !!initial;
   const [open, setOpen] = useState(editing);
-  const [kind, setKind] = useState<RoadmapNewsKind>(initial?.kind ?? "fix");
+  const [kind, setKind] = useState<FormKind>(initial?.kind ?? "update");
+  const [category, setCategory] = useState("app");
+  const isWork = kind === "work";
+  const kinds = editing ? FORM_KINDS.filter((k) => k.id !== "work") : FORM_KINDS;
   const [summary, setSummary] = useState(initial?.summary ?? "");
   const [showBody, setShowBody] = useState(!!initial?.bodyMarkdown);
   const [body, setBody] = useState(initial?.bodyMarkdown ?? "");
@@ -196,12 +209,23 @@ export function NewsForm({ items, initial, onClose }: { items: { id: string; tit
   async function submit() {
     setBusy(true);
     try {
-      const payload = JSON.stringify({ kind, summary, bodyMarkdown: showBody ? body : "", imageUrls: images, itemId: itemId || null });
-      if (editing) await api(`/api/roadmap/news/${initial.id}`, { method: "PATCH", body: payload });
-      else await api("/api/roadmap/news", { method: "POST", body: payload });
-      toast.success(editing ? "Gespeichert" : "Neuigkeit veröffentlicht");
+      if (isWork) {
+        // Roadmap-Punkt "in Arbeit"; Screenshots werden seine erste Info (und damit das Vorschaubild)
+        const created = (await api("/api/roadmap/items", {
+          method: "POST", body: JSON.stringify({ title: summary, description: showBody ? body : "", category, status: "PLANNED" }),
+        })) as { id: string };
+        if (images.length > 0) {
+          await api("/api/roadmap/updates", { method: "POST", body: JSON.stringify({ type: "item", id: created.id, body: "", imageUrls: images }) });
+        }
+        toast.success("Steht jetzt unter „Jetzt in Arbeit“");
+      } else {
+        const payload = JSON.stringify({ kind, summary, bodyMarkdown: showBody ? body : "", imageUrls: images, itemId: itemId || null });
+        if (editing) await api(`/api/roadmap/news/${initial.id}`, { method: "PATCH", body: payload });
+        else await api("/api/roadmap/news", { method: "POST", body: payload });
+        toast.success(editing ? "Gespeichert" : "Steht jetzt im Verlauf");
+      }
       if (editing) onClose?.();
-      else reset();
+      else { reset(); setOpen(false); }
       router.refresh();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Fehlgeschlagen"); }
     finally { setBusy(false); }
@@ -210,23 +234,23 @@ export function NewsForm({ items, initial, onClose }: { items: { id: string; tit
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", "md")}>
-        <Plus className="size-4" /> Neuigkeit posten
+        <Plus className="size-4" /> Neuer Eintrag
       </button>
     );
   }
 
   return (
     <FileDropZone onFiles={add} disabled={uploading || images.length >= ROADMAP_NEWS_MAX_IMAGES} label="Screenshots hier ablegen" className="rounded-card">
-      <section aria-label={editing ? "Neuigkeit bearbeiten" : "Neuigkeit posten"}
+      <section aria-label={editing ? "Eintrag bearbeiten" : "Neuer Eintrag"}
         className="space-y-2.5 rounded-card border border-primary/40 bg-surface p-3.5 shadow-card">
         <div className="flex items-center gap-2">
-          <div role="radiogroup" aria-label="Art" className="flex gap-1 rounded-control border border-line bg-surface-2 p-0.5">
-            {ROADMAP_NEWS_KINDS.map((k) => {
-              const Icon = NEWS_KIND_STYLE[k.id].icon;
+          <div role="radiogroup" aria-label="Art des Eintrags" className="flex flex-wrap gap-1 rounded-control border border-line bg-surface-2 p-0.5">
+            {kinds.map((k) => {
+              const Icon = k.icon;
               return (
-                <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)}
+                <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)} title={k.hint}
                   className={`inline-flex min-h-8 items-center gap-1 rounded-[0.45rem] px-2.5 text-xs font-semibold transition-colors ${
-                    kind === k.id ? `${NEWS_KIND_STYLE[k.id].chip} shadow-card` : "text-muted hover:text-fg"
+                    kind === k.id ? `${k.chip} shadow-card` : "text-muted hover:text-fg"
                   }`}>
                   <Icon className="size-3.5" /> {k.label}
                 </button>
@@ -236,15 +260,19 @@ export function NewsForm({ items, initial, onClose }: { items: { id: string; tit
           <button type="button" onClick={close} aria-label="Schließen" className="ml-auto grid size-9 place-items-center rounded-control text-muted hover:text-fg"><X className="size-4" /></button>
         </div>
 
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} maxLength={ROADMAP_NEWS_SUMMARY_MAX} autoFocus={!editing}
-          placeholder={kind === "fix" ? "Was wurde behoben? z. B. „Die Eventliste lädt am Handy wieder vollständig.“"
+        <p className="text-xs text-muted">{FORM_KINDS.find((k) => k.id === kind)?.hint}</p>
+        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={isWork ? 1 : 2}
+          maxLength={isWork ? 120 : ROADMAP_NEWS_SUMMARY_MAX} autoFocus={!editing}
+          placeholder={isWork ? "Woran arbeitet ihr? z. B. „Neue Eventliste“"
+            : kind === "fix" ? "Was wurde behoben? z. B. „Die Eventliste lädt am Handy wieder vollständig.“"
             : kind === "update" ? "Was ist neu oder anders? Ein, zwei Sätze reichen."
             : "Was sollen alle wissen?"}
           className={`${FIELD} resize-y`} aria-label="Kurztext" />
 
         {showBody ? (
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={ROADMAP_NEWS_BODY_MAX}
-            placeholder="Details (optional, aufklappbar) — Markdown: **fett**, Listen mit -, Links …" className={`${FIELD} resize-y`} aria-label="Details" />
+            placeholder={isWork ? "Kurz beschreiben (optional) — Zwischenstände postet ihr später über „Infos“ am Eintrag"
+              : "Details (optional, aufklappbar) — Markdown: **fett**, Listen mit -, Links …"} className={`${FIELD} resize-y`} aria-label="Details" />
         ) : null}
 
         {images.length > 0 && (
@@ -270,9 +298,14 @@ export function NewsForm({ items, initial, onClose }: { items: { id: string; tit
               <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(ev) => { add(ev.target.files); ev.target.value = ""; }} />
             </label>
           )}
-          {items.length > 0 && (
+          {isWork ? (
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Kategorie"
+              className={`${FIELD.replace("w-full ", "")} min-h-9 w-auto py-1 text-xs`}>
+              {IDEA_CATEGORIES.filter((c) => c.id !== "event").map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          ) : items.length > 0 && (
             <select value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Gehört zu Roadmap-Punkt"
-              className={`${FIELD} min-h-9 w-auto max-w-[16rem] py-1 text-xs`}>
+              className={`${FIELD.replace("w-full ", "")} min-h-9 w-auto max-w-[16rem] py-1 text-xs`}>
               <option value="">Kein Roadmap-Punkt</option>
               {items.map((i) => <option key={i.id} value={i.id}>zu: {i.title}</option>)}
             </select>
@@ -280,7 +313,14 @@ export function NewsForm({ items, initial, onClose }: { items: { id: string; tit
           <button type="button" disabled={busy || uploading || !summary.trim()} onClick={submit}
             className={buttonClasses("primary", "sm", "ml-auto")}>{busy ? "Speichert …" : editing ? "Speichern" : "Posten"}</button>
         </div>
-        {!editing && <p className="text-xs text-subtle">Screenshots kannst du auch hineinziehen oder mit Strg+V einfügen. Neuigkeiten schicken keine Benachrichtigung.</p>}
+        {!editing && (
+          <p className="text-xs text-subtle">
+            {isWork
+              ? "Erscheint unter „Jetzt in Arbeit“. Andere können folgen; seid ihr fertig, klickt am Eintrag auf „Fertig“ — dann wandert er in den Verlauf und alle Folgenden bekommen Bescheid."
+              : "Erscheint direkt im Verlauf, ohne Benachrichtigung."}
+            {" "}Screenshots kannst du auch hineinziehen oder mit Strg+V einfügen.
+          </p>
+        )}
       </section>
     </FileDropZone>
   );
