@@ -3,6 +3,8 @@
 // stellen Mods die Umfrage-Belohnungen ein, Admins zusätzlich die Podium-Münzen und (bei Reihen) den
 // Saisonbonus. Alles andere ist fest; der Server setzt dieselben Werte durch (lib/event-rules-guard.ts).
 import PlaceMedal from "@/components/PlaceMedal";
+import CoinIcon from "@/components/CoinIcon";
+import RankPointsIcon from "@/components/RankPointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
 import {
   MAX_POLLS_PER_EVENT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
@@ -172,13 +174,19 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
               {p.seasonBonus.map((b, i) => (
                 <div key={b.place} className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs text-subtle"><PlaceMedal place={b.place} /> Platz {b.place}</div>
-                  <NumberInput min="0" max={SPECIAL_LIMITS.seasonBonusCoins} value={b.coins} aria-label={`Saisonbonus Münzen Platz ${b.place}`}
-                    onChange={e => p.onSeasonBonusChange?.(p.seasonBonus!.map((x, j) => j === i ? { ...x, coins: Math.min(SPECIAL_LIMITS.seasonBonusCoins, Math.max(0, Math.round(Number(e.target.value) || 0))) } : x))}
-                    className={inputCls} />
-                  <NumberInput min="0" max={SPECIAL_LIMITS.seasonBonusRankPoints} value={b.rankPoints} aria-label={`Saisonbonus Rang-Punkte Platz ${b.place}`}
-                    onChange={e => p.onSeasonBonusChange?.(p.seasonBonus!.map((x, j) => j === i ? { ...x, rankPoints: Math.min(SPECIAL_LIMITS.seasonBonusRankPoints, Math.max(0, Math.round(Number(e.target.value) || 0))) } : x))}
-                    className={inputCls} />
-                  <p className="text-[11px] text-subtle">Münzen · Rang-Punkte</p>
+                  <div className="flex items-center gap-1.5" title="Münzen">
+                    <span className="shrink-0"><CoinIcon size={16} /></span>
+                    <NumberInput min="0" max={SPECIAL_LIMITS.seasonBonusCoins} value={b.coins} aria-label={`Saisonbonus Münzen Platz ${b.place}`}
+                      onChange={e => p.onSeasonBonusChange?.(p.seasonBonus!.map((x, j) => j === i ? { ...x, coins: Math.min(SPECIAL_LIMITS.seasonBonusCoins, Math.max(0, Math.round(Number(e.target.value) || 0))) } : x))}
+                      className={inputCls} />
+                  </div>
+                  <div className="flex items-center gap-1.5" title="Rang-Punkte">
+                    <span className="shrink-0"><RankPointsIcon size={16} /></span>
+                    <NumberInput min="0" max={SPECIAL_LIMITS.seasonBonusRankPoints} value={b.rankPoints} aria-label={`Saisonbonus Rang-Punkte Platz ${b.place}`}
+                      onChange={e => p.onSeasonBonusChange?.(p.seasonBonus!.map((x, j) => j === i ? { ...x, rankPoints: Math.min(SPECIAL_LIMITS.seasonBonusRankPoints, Math.max(0, Math.round(Number(e.target.value) || 0))) } : x))}
+                      className={inputCls} />
+                  </div>
+                  <p className="text-[11px] text-subtle">ausgezahlt: {seasonBonusPayout([b])[0].coins} Münzen · {seasonBonusPayout([b])[0].rankPoints} RP</p>
                 </div>
               ))}
             </div>
