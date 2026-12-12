@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Info, Trophy } from "@/components/icons";
+import PointsInfographic from "@/components/PointsInfographic";
 import CoinIcon from "@/components/CoinIcon";
 import { Modal } from "@/components/ui/Modal";
 import {
@@ -99,8 +100,17 @@ export default function PointsInfoModal() {
         Info
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Punktesystem" size="sm">
+      <Modal open={open} onClose={() => setOpen(false)} title="Punktesystem" size="lg">
             <div className="space-y-5">
+
+              <PointsInfographic />
+
+              <details className="group rounded-xl border border-line">
+                <summary className="cursor-pointer select-none px-3 py-2.5 text-sm font-semibold text-muted hover:text-fg list-none flex items-center justify-between">
+                  Alle Werte im Detail
+                  <span className="text-subtle transition-transform group-open:rotate-180">▾</span>
+                </summary>
+                <div className="space-y-5 p-3 pt-1">
 
               {/* Zwei Währungen */}
               <div className="grid grid-cols-2 gap-3">
@@ -159,6 +169,9 @@ export default function PointsInfoModal() {
                   Die Werte sind für alle Events fest — bei Specials gilt der Special-Bonus (oben).
                 </p>
               </div>
+
+                </div>
+              </details>
 
             </div>
       </Modal>

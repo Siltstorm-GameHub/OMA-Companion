@@ -18,6 +18,8 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
   const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints } = w;
   const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
   const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
+  // Eventpunkte wirken nur, wenn ihre Summe (oder niemand) den Sieger bestimmt — sonst sind die Punkte reine Tabellenpunkte
+  const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
   return (
     <div className="space-y-6">
       <div>
@@ -33,9 +35,11 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
       <div className="rounded-control p-4 border border-warning/30 bg-amber-500/5 space-y-2">
         <p className="text-sm font-medium text-amber-300">Statistiken</p>
         <p className="text-xs text-subtle">
-          Diese Werte trägst du <strong className="text-muted">in jedem Event</strong> ein. Die Punkte pro Einheit
-          gelten für die Eventpunkte im Event <em>und</em> für die Reihentabelle — mit ⇄ kannst du für die
-          Reihentabelle einen eigenen Wert festlegen. „Teilnahme“ wird automatisch gezählt.
+          Diese Werte trägst du <strong className="text-muted">in jedem Event</strong> ein.{" "}
+          {eventPointsUsed
+            ? <>Die Punkte pro Einheit sind <strong className="text-muted">Eventpunkte</strong> (ihre Summe entscheidet den Platz im Termin) und zählen gleichzeitig als <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle — mit ⇄ legst du eigene Tabellenpunkte fest.</>
+            : <>Den Platz im Termin entscheidet „{winnerStatField}“ (Sieger-Ermittlung unten), daher sind die Punkte pro Einheit reine <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle.</>}
+          {" "}„Teilnahme“ wird automatisch gezählt.
         </p>
         {variousGames && (
           <p className="text-xs text-muted rounded-control px-3 py-2 border border-line bg-surface-2">
@@ -53,6 +57,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
           // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (bzw. wechselnden Spielen/Formaten)
           showMatchWinToggle={eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat))}
           showLeagueOverride
+          eventPointsUsed={eventPointsUsed}
           showLatestToggle
           accentClassName="text-amber-400 hover:text-amber-300"
           inputClassName={inputCls}
@@ -124,14 +129,14 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
         </div>
       )}
 
-      {/* Dominion Bonus — nur Turnier und Special, nur Eventpunkte (lib/event-rules-guard.ts) */}
+      {/* Dominion Bonus — nur Turnier und Special, nur Tabellenpunkte (lib/event-rules-guard.ts) */}
       {(w.ruleCategoryValue === "competitive" || w.ruleCategoryValue === "special") && (
       <div className="rounded-control p-4 border border-coin/40 bg-coin-soft space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium text-coin">⚡ Dominion Bonus</p>
             <p className="text-xs text-subtle mt-0.5">
-              Eventpunkte für Spieler, die einen Auslöser mehrmals in Folge erreichen (z.B. 3× Eventsieg). Keine Münzen, keine Rang-Punkte — die Punkte zählen in der Tabelle des Termins.
+              Tabellenpunkte für Spieler, die einen Auslöser mehrmals in Folge erreichen (z.B. 3× Eventsieg). Keine Münzen, keine Rang-Punkte — die Punkte zählen in der Reihentabelle.
             </p>
           </div>
           <button type="button" onClick={() => setDominionEnabled(p => !p)}
@@ -189,7 +194,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
                       onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); setDominionCoins(0); }}
                       className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-coin/60 bg-coin-soft text-coin" : "border-line-strong text-muted"}`}>
                       <span className="block text-sm font-semibold">{n}er-Bonus</span>
-                      {n}× in Folge → {n} Eventpunkte
+                      {n}× in Folge → {n} Tabellenpunkte
                     </button>
                   );
                 })}
@@ -197,7 +202,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             </div>
             {dominionTriggerStats.length > 0 && (
               <p className="text-xs text-coin">
-                Bei {dominionThreshold}× mind. eine von [{dominionTriggerStats.join(", ")}] in Folge: +{dominionSeriesPoints} Eventpunkte. Wird in der Reihentabelle als „Dominion Bonus“ gezählt.
+                Bei {dominionThreshold}× mind. eine von [{dominionTriggerStats.join(", ")}] in Folge: +{dominionSeriesPoints} Tabellenpunkte. Wird in der Reihentabelle als „Dominion Bonus“ gezählt.
               </p>
             )}
           </div>

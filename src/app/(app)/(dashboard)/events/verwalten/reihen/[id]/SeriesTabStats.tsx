@@ -15,6 +15,9 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
   const { fixedFormat, isTournamentSeries, isModerator, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
   const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
+  // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
+  // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
+  const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
   return (
     <>
           {lockedNotice}
@@ -23,9 +26,10 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               Event und (gleich oder mit ⇄ abweichend) für die Reihentabelle */}
           <Section title="Statistiken">
             <p className="text-xs text-subtle mb-2">
-              Werden in jedem Event der Reihe erfasst. Die Punkte gelten im Event (Eventpunkte) und in der
-              Reihentabelle — mit ⇄ legst du für die Reihentabelle eigene Punkte fest. Zusatz-Stats nur für ein
-              einzelnes Event ergänzt du dort im Reiter „Spielplan“.
+              {eventPointsUsed
+                ? <>Werden in jedem Event der Reihe erfasst. Die Punkte sind <strong className="text-muted">Eventpunkte</strong> (ihre Summe entscheidet den Platz im Termin) und zählen gleichzeitig als <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle — mit ⇄ legst du eigene Tabellenpunkte fest.</>
+                : <>Werden in jedem Event der Reihe erfasst. Den Platz im Termin entscheidet „{winnerStatField}“ (Sieger-Ermittlung), daher sind die Punkte hier reine <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle.</>}
+              {" "}Zusatz-Stats nur für ein einzelnes Event ergänzt du dort im Reiter „Spielplan“.
             </p>
             <StatRowsEditor
               rows={statRows}
@@ -34,6 +38,7 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                 if (winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT && !deriveEventStatFields(rows).includes(winnerStatField)) setWinnerStatField("");
               }}
               showLeagueOverride
+              eventPointsUsed={eventPointsUsed}
               showLatestToggle
               // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (ohne festes Format: je Termin möglich)
               showMatchWinToggle={isTournamentSeries && (!fixedFormat || supportsMatchWin(fixedFormat))}
@@ -54,7 +59,7 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
             </Section>
           )}
 
-          {/* Dominion Bonus — nur Turnier und Special, nur Eventpunkte (lib/event-rules-guard.ts) */}
+          {/* Dominion Bonus — nur Turnier und Special, nur Tabellenpunkte (lib/event-rules-guard.ts) */}
           {(ruleCat === "competitive" || ruleCat === "special" || dominionEnabled) && (
           <Section title="Dominion Bonus">
             <div className="space-y-3">
@@ -100,17 +105,17 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                           onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); setDominionCoins(0); }}
                           className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-warning/50 bg-amber-500/10 text-amber-300" : "border-line text-subtle hover:border-line-strong"}`}>
                           <span className="block text-sm font-semibold">{n}er-Bonus</span>
-                          {n}× in Folge → {n} Eventpunkte
+                          {n}× in Folge → {n} Tabellenpunkte
                         </button>
                       );
                     })}
                   </div>
                   {!((dominionThreshold === 3 || dominionThreshold === 5) && dominionSeriesPoints === dominionThreshold) && (
                     <p className="text-xs text-amber-200/80">
-                      Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Eventpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
+                      Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Tabellenpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
                     </p>
                   )}
-                  <p className="text-xs text-subtle">Nur Eventpunkte für die Reihentabelle — keine Münzen und keine Rang-Punkte.</p>
+                  <p className="text-xs text-subtle">Nur Tabellenpunkte für die Reihentabelle — keine Münzen und keine Rang-Punkte.</p>
                 </div>
               )}
             </div>

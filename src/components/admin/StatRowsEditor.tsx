@@ -22,6 +22,7 @@ export default function StatRowsEditor({
   showMatchWinToggle = true,
   showLeagueOverride = false,
   showLatestToggle = false,
+  eventPointsUsed = true,
   accentClassName = "text-primary hover:text-primary-fg",
   inputClassName = "rounded-lg px-3 py-2 text-sm text-white outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors",
   inputStyle,
@@ -34,6 +35,9 @@ export default function StatRowsEditor({
   showLeagueOverride?: boolean;
   /** Pro Zeile "⟳ neuester Wert statt Summe" anbieten (nur bei Eventreihen) */
   showLatestToggle?: boolean;
+  /** false = ein Sieger-Stat entscheidet den Platz, Eventpunkte wirken nicht: die Punkte sind dann reine
+   *  Tabellenpunkte, ⇄ entfällt (bestehende abweichende Werte bleiben sichtbar) */
+  eventPointsUsed?: boolean;
   accentClassName?: string;
   inputClassName?: string;
   /** Für Hosts mit eigenem inline-Style statt reiner Tailwind-Klassen (z.B. der Erstellungs-Wizard). */
@@ -67,16 +71,20 @@ export default function StatRowsEditor({
     }
   }
 
+  // ⇄ nur, wenn Eventpunkte überhaupt wirken — oder eine Zeile schon abweicht (nicht still verwerfen)
+  const overrideAvailable = (r: StatRow) => showLeagueOverride && (eventPointsUsed || isDivergent(r));
+  const anyOverride = rows.some(overrideAvailable);
+
   const toggleCls = (on: boolean) => `shrink-0 text-base transition-opacity ${on ? "opacity-100" : "opacity-30 hover:opacity-60"}`;
 
   return (
     <div className="space-y-1.5">
       {rows.length > 0 && (
         <p className="text-xs text-gray-500">
-          Feldname → Punkte pro Einheit
+          {showLeagueOverride && !eventPointsUsed ? "Feldname → Tabellenpunkte pro Einheit" : showLeagueOverride ? "Feldname → Eventpunkte pro Einheit (gelten auch als Tabellenpunkte)" : "Feldname → Punkte pro Einheit"}
           {showWinnerToggle && " — 🏆 = +1 bei Event-Sieg"}
           {showMatchWinToggle && " — ⚔️ = +1 pro Match Win aus einzelnen Runden"}
-          {showLeagueOverride && " — ⇄ = eigene Punkte für die Reihentabelle"}
+          {anyOverride && " — ⇄ = eigene Tabellenpunkte für die Reihentabelle"}
           {showLatestToggle && " — ⟳ = in der Reihentabelle der neueste Wert statt Summe"}
         </p>
       )}
@@ -102,7 +110,7 @@ export default function StatRowsEditor({
                 onChange={e => setEventPoints(i, Number(e.target.value))}
                 placeholder="Pkt./Einheit"
                 aria-label="Punkte pro Einheit"
-                title={isDivergent(row) ? "Punkte im Event (Eventpunkte)" : "Punkte im Event und in der Reihentabelle"}
+                title={isDivergent(row) ? "Eventpunkte (nur im Event)" : showLeagueOverride && !eventPointsUsed ? "Tabellenpunkte (Reihentabelle)" : "Eventpunkte im Event und Tabellenpunkte in der Reihentabelle"}
                 className={`${inputClassName} w-full text-center`}
                 style={inputStyle}
               />
@@ -123,7 +131,7 @@ export default function StatRowsEditor({
                 ⚔️
               </button>
             )}
-            {showLeagueOverride && (
+            {overrideAvailable(row) && (
               <button type="button"
                 title={isDivergent(row) ? "Reihentabelle wieder mit denselben Punkten wie im Event" : "Eigene Punkte für die Reihentabelle festlegen"}
                 aria-pressed={isDivergent(row)}
@@ -157,13 +165,13 @@ export default function StatRowsEditor({
           {showLeagueOverride && isDivergent(row) && (
             <div className="flex items-center gap-2 pl-3">
               <span className="flex-1 text-xs text-indigo-300/80 text-right">
-                Punkte in der Reihentabelle
+                Tabellenpunkte (Reihentabelle)
               </span>
               <div className="w-20 shrink-0">
                 <NumberInput
                   value={row.pointsPer}
                   onChange={e => update(i, { pointsPer: Number(e.target.value) })}
-                  aria-label="Punkte in der Reihentabelle"
+                  aria-label="Tabellenpunkte in der Reihentabelle"
                   className={`${inputClassName} w-full text-center`}
                   style={inputStyle}
                 />

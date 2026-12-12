@@ -189,6 +189,9 @@ export function useEventWizard({
   const [createFirstEvent, setCreateFirstEvent] = useState(true);
   const [statParticipationPts, setStatParticipationPts] = useState(seasonPrefill?.statParticipationPts ?? 5);
   const [statSpectatorParticipationPts, setStatSpectatorParticipationPts] = useState(seasonPrefill?.statSpectatorParticipationPts ?? 3);
+  // Tabellenpunkte je Platz im Termin (Platz 1–3), siehe complete/route.ts → eventPlacementPoints
+  const [eventPlacementPoints, setEventPlacementPoints] = useState<{ place: number; points: number }[]>(() =>
+    [1, 2, 3].map(place => ({ place, points: seasonPrefill?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0 })));
   // Eventpunkte je gespieltem Match (Standard für jedes Event der Reihe, siehe computeTurnierpunkte)
   const [statMatchParticipationPts, setStatMatchParticipationPts] = useState(seasonPrefill?.statMatchParticipationPts ?? 0);
   const [statPtsToGlobalRanking, setStatPtsToGlobalRanking] = useState(seasonPrefill?.statPtsToGlobalRanking ?? false);
@@ -330,6 +333,7 @@ export function useEventWizard({
     createFirstEvent,
     statParticipationPts,
     statSpectatorParticipationPts,
+    eventPlacementPoints,
     statMatchParticipationPts,
     statPtsToGlobalRanking,
     statRows,
@@ -408,6 +412,13 @@ export function useEventWizard({
     createFirstEvent: setCreateFirstEvent,
     statParticipationPts: setStatParticipationPts,
     statSpectatorParticipationPts: setStatSpectatorParticipationPts,
+    eventPlacementPoints: (v: unknown) => {
+      if (!Array.isArray(v)) return;
+      setEventPlacementPoints([1, 2, 3].map(place => {
+        const hit = v.find((p: { place?: unknown }) => p && p.place === place) as { points?: unknown } | undefined;
+        return { place, points: Math.max(0, Math.round(Number(hit?.points) || 0)) };
+      }));
+    },
     statMatchParticipationPts: setStatMatchParticipationPts,
     statPtsToGlobalRanking: setStatPtsToGlobalRanking,
     statRows: setStatRows,
@@ -654,7 +665,8 @@ export function useEventWizard({
     if (!seriesName.trim()) return;
     setLoading(true);
 
-    const hasStandingsConfig = eventType === "tournament" && (statParticipationPts > 0 || statRows.length > 0 || statMatchParticipationPts !== 0);
+    const placementPointsSet = eventType === "tournament" && eventPlacementPoints.some(p => p.points > 0);
+    const hasStandingsConfig = eventType === "tournament" && (statParticipationPts > 0 || statRows.length > 0 || statMatchParticipationPts !== 0 || placementPointsSet);
     const hasEventConfig = eventStatFields.length > 0;
     const hasParticipationConfig = statParticipationPts > 0 || participationCoins > 0;
     const hasSpectatorConfig = spectatorMode && (statSpectatorParticipationPts > 0 || spectatorCoins > 0);
@@ -667,6 +679,7 @@ export function useEventWizard({
           participationPoints: statParticipationPts,
           participationCoins,
           spectatorParticipationPoints: spectatorMode ? statSpectatorParticipationPts : 0,
+          ...(placementPointsSet && { eventPlacementPoints }),
           ...(eventType === "tournament" && statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),
           spectatorParticipationCoins: spectatorMode ? spectatorCoins : 0,
           transferToGlobalRanking: statPtsToGlobalRanking,
@@ -871,6 +884,8 @@ export function useEventWizard({
     statSpectatorParticipationPts,
     statMatchParticipationPts,
     setStatSpectatorParticipationPts,
+    eventPlacementPoints,
+    setEventPlacementPoints,
     setStatMatchParticipationPts,
     statPtsToGlobalRanking,
     setStatPtsToGlobalRanking,

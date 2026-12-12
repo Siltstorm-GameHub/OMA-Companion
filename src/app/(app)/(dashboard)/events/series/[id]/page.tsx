@@ -40,7 +40,7 @@ import { EVENT_CARD_INCLUDE, toEventCardData } from "@/lib/event-card-data";
 import { getCommentCounts } from "@/lib/event-comments";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import FullStandingsToggle from "./FullStandingsToggle";
-import type { DeltaInfo } from "./SeriesStandingsTable";
+import type { DeltaInfo, SeasonBonusInfo } from "./SeriesStandingsTable";
 import { computeEventPoints, computeStatStandings, latestStatFields, resolveWinnerTargetKeys, type StatConfig } from "@/lib/series-event-points";
 import {
   ALL_TIME_COLS, buildAllTimeStandings, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
@@ -702,6 +702,24 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       value: showPoints ? `${r.totalPoints.toLocaleString("de-DE")} Punkte` : `${r.participations} ${r.participations === 1 ? "Teilnahme" : "Teilnahmen"}`,
     }];
   });
+  // Saisonbonus in der Tabelle: nach dem Abschluss die gebuchten Beträge, vorher die aktuell Führenden
+  // (Platz 1–3 nach Tabellenpunkten) mit dem eingestellten Saisonbonus
+  const seasonBonusByUser: Record<string, SeasonBonusInfo> = {};
+  {
+    const paid = parseSeriesCompletion(series.seriesCompletionData).placementRewards ?? null;
+    if (series.status === "archived" && paid) {
+      for (const r of paid) if (r.coins > 0 || r.rankPoints > 0) seasonBonusByUser[r.userId] = { place: r.place, coins: r.coins, rankPoints: r.rankPoints, paid: true };
+    } else if (!isArchived && showPoints && seriesPayout.seriesFinal) {
+      let place = 1;
+      for (let i = 0; i < standings.length && place <= 3; i++) {
+        // Gleichstand: gleicher Platz wie der Vordermann (wie beim Abschluss)
+        if (i > 0 && standings[i].totalPoints !== standings[i - 1].totalPoints) place = i + 1;
+        if (place > 3 || standings[i].totalPoints <= 0) break;
+        const b = seriesPayout.seriesFinal.find(p => p.place === place);
+        if (b) seasonBonusByUser[standings[i].userId] = { place, coins: b.coins, rankPoints: b.rankPoints, paid: false };
+      }
+    }
+  }
   const seasonTable = (
     <div className="space-y-3">
       {podiumEntries.length === 3 && (
@@ -726,6 +744,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         dominionThreshold={statCfg.dominionBonus?.threshold}
         fallbackStatField={fallbackStatField}
         badges={isArchived ? undefined : standingBadges}
+        seasonBonus={seasonBonusByUser}
         mode="compact"
       />
       {standings.length === 0 && (
@@ -748,6 +767,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           dominionStreaks={dominionStreaks}
           dominionThreshold={statCfg.dominionBonus?.threshold}
           badges={standingBadges}
+          seasonBonus={seasonBonusByUser}
         />
       )}
     </div>

@@ -2,6 +2,7 @@
 import { Plus, Trash2 } from "@/components/icons";
 import { PollConfig, inputCls, inputStyle, labelCls } from "../shared";
 import RewardRulesPanel from "@/components/RewardRulesPanel";
+import PlaceMedal from "@/components/PlaceMedal";
 import { MAX_POLLS_PER_EVENT } from "@/lib/reward-rules";
 import { goalAllowance, ruleCategory } from "@/lib/event-rules-guard";
 import type { EventWizard } from "../useEventWizard";
@@ -78,6 +79,22 @@ export default function StepRewards({ w }: { w: EventWizard }) {
               </div>
             )}
           </div>
+          {eventType === "tournament" && (
+            <div>
+              <label className={labelCls}>Tabellenpunkte je Platz im Termin <span className="text-subtle font-normal">(Reihentabelle, 0 = keine)</span></label>
+              <div className="grid grid-cols-3 gap-2">
+                {w.eventPlacementPoints.map(p => (
+                  <div key={p.place} className="flex items-center gap-1.5">
+                    <PlaceMedal place={p.place} />
+                    <NumberInput min="0" value={p.points} aria-label={`Tabellenpunkte Platz ${p.place}`}
+                      onChange={e => w.setEventPlacementPoints(prev => prev.map(x => x.place === p.place ? { ...x, points: Math.max(0, Math.round(Number(e.target.value) || 0)) } : x))}
+                      className={inputCls} style={inputStyle} />
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-subtle mt-1">Für die Endplatzierung im jeweiligen Termin, bei Gleichstand bekommen alle den Wert ihres Platzes.</p>
+            </div>
+          )}
           <p className="text-xs text-subtle">
             Tabellenpunkte zählen nur in der Reihentabelle. Rang-Punkte gibt es pro Termin nach Platzierung (siehe oben).
           </p>

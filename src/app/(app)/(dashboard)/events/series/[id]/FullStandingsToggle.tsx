@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { BarChart2 } from "@/components/icons";
-import SeriesStandingsTable, { type DeltaInfo } from "./SeriesStandingsTable";
+import SeriesStandingsTable, { type DeltaInfo, type SeasonBonusInfo } from "./SeriesStandingsTable";
 
 type StandingRow = {
   userId: string;
@@ -39,6 +39,8 @@ interface Props {
   dominionThreshold?: number;
   /** Abzeichen je User (z.B. Titelverteidiger) */
   badges?: Record<string, string>;
+  /** Saisonbonus je User (Platz 1–3) */
+  seasonBonus?: Record<string, SeasonBonusInfo>;
 }
 
 export default function FullStandingsToggle({ defaultExpanded, ...props }: Props) {

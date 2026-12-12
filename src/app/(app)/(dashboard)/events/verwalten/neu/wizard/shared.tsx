@@ -81,6 +81,8 @@ export type SeasonPrefill = {
   spectatorRankPts: number;
   statParticipationPts: number;
   statSpectatorParticipationPts: number;
+  /** Tabellenpunkte je Platz im Termin (seriesStatConfig.eventPlacementPoints) */
+  eventPlacementPoints?: { place: number; points: number }[];
   /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
   statMatchParticipationPts?: number;
   statPtsToGlobalRanking: boolean;
