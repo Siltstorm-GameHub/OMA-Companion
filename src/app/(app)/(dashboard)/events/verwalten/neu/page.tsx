@@ -118,6 +118,11 @@ export default async function NewEventPage({
         tournamentTemplateJson: true,
         omaOriginal: true,
         squadId: true,
+        // Werte, die ein neuer Termin aus der Reihe übernimmt (lib/series-term-template.ts)
+        fixedGame: true,
+        rules: true,
+        discordChannelId: true,
+        termTemplateJson: true,
         _count: { select: { events: true } },
       },
     }),

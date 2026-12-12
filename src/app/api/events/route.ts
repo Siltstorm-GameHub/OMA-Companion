@@ -7,6 +7,7 @@ import { canManageSeries, getCaptainedSquadIds, getSessionUser, hasMinRole } fro
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { APPROVAL_APPROVED, assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
 import { parseTeamModeFields } from "@/lib/teams-shared";
+import { parseTermTemplate, seriesInheritKeys, templateTeamFields } from "@/lib/series-term-template";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
   const body = await req.json();
   const {
-    title, description, game, genre, category, startAt, endAt, maxPlayers, type, seriesId,
+    title, description, game: bodyGame, genre, category, startAt, endAt, maxPlayers: bodyMaxPlayers, type, seriesId,
     discordChannelId, spectatorMode, hidden, registrationLocked, squadId,
     format: bodyFormat, statFields: bodyStatFields, statConfig: bodyStatConfig,
   } = body;
@@ -55,10 +56,15 @@ export async function POST(req: NextRequest) {
   const series = seriesId
     ? await prisma.eventSeries.findUnique({
         where: { id: seriesId },
-        select: { fixedFormat: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true, category: true },
+        select: { fixedFormat: true, fixedGame: true, discordChannelId: true, termTemplateJson: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true, category: true },
       })
     : null;
   if (seriesId && !series) return NextResponse.json({ error: "Eventreihe nicht gefunden" }, { status: 400 });
+  // Termin einer Reihe: was nicht ausdrücklich abweicht, kommt aus der Reihe (lib/series-term-template.ts)
+  const inherit = seriesInheritKeys(series ? body.inheritFromSeries : null);
+  const termTpl = inherit.has("players") ? parseTermTemplate(series?.termTemplateJson) : null;
+  const game: string | null | undefined = inherit.has("game") && series?.fixedGame ? series.fixedGame : bodyGame;
+  const maxPlayers = termTpl ? (termTpl.team ? null : termTpl.maxPlayers) : bodyMaxPlayers;
   if (series?.status === "archived") {
     return NextResponse.json({ error: "Diese Saison ist abgeschlossen — neue Termine gehören in die aktuelle Saison." }, { status: 409 });
   }
@@ -130,7 +136,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Max. Spieler muss eine ganze Zahl ab 2 sein" }, { status: 400 });
   }
   // Team-Modus (lib/team-entries.ts): nur bei Turnieren; maxPlayers entfällt, stattdessen maxTeams
-  const teamFields = parseTeamModeFields(body, eventType === "tournament");
+  const teamFields = termTpl && eventType === "tournament" ? templateTeamFields(termTpl) : parseTeamModeFields(body, eventType === "tournament");
   if ("error" in teamFields) return NextResponse.json({ error: teamFields.error }, { status: 400 });
 
   if (category && !(Object.values(EventCategory) as string[]).includes(category)) {
@@ -164,7 +170,7 @@ export async function POST(req: NextRequest) {
   if (registrationClosesDate && isNaN(registrationClosesDate.getTime())) {
     return NextResponse.json({ error: "Ungültiger Anmeldeschluss" }, { status: 400 });
   }
-  const eventRules = typeof body.rules === "string" && body.rules.trim() ? body.rules.trim().slice(0, 10_000) : null;
+  const eventRules = !inherit.has("rules") && typeof body.rules === "string" && body.rules.trim() ? body.rules.trim().slice(0, 10_000) : null;
   // Streaming-Partner legen nur Mods fest (wie in den Event-Einstellungen)
   const partnerIds = isModerator && Array.isArray(body.partnerIds)
     ? (await prisma.partner.findMany({
@@ -299,7 +305,7 @@ export async function POST(req: NextRequest) {
       type:            eventType,
       seriesId:        seriesId || createdSeriesId,
       // Ankündigungskanal legen nur Mods fest (Community-Events landen im Standardkanal)
-      discordChannelId: isModerator ? (discordChannelId || null) : null,
+      discordChannelId: inherit.has("discord") ? (series?.discordChannelId ?? null) : isModerator ? (discordChannelId || null) : null,
       createdById:     currentUser.id,
       approvalStatus,
       // Mit geplanter Veröffentlichung in der Zukunft immer erst unsichtbar

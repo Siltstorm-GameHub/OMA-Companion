@@ -5,10 +5,12 @@ import AppIcon from "@/components/AppIcon";
 import Image from "next/image";
 import Link from "next/link";
 import { Repeat } from "@/components/icons";
-import { Trophy, AlertTriangle, AlertCircle, Tv2, Clapperboard } from "@/components/icons";
+import { Trophy, AlertTriangle, Tv2, Clapperboard } from "@/components/icons";
 import { EventCategory } from "@prisma/client";
 import GameNameInput from "@/components/GameNameInput";
-import DiscordChannelSelect from "@/components/DiscordChannelSelect";
+import DiscordChannelSelect, { useDiscordChannelName } from "@/components/DiscordChannelSelect";
+import SeriesOverrideField from "@/components/SeriesOverrideField";
+import { useState } from "react";
 import ImageUploadField from "@/components/ImageUploadField";
 import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import OmaOriginalToggle from "@/components/OmaOriginalToggle";
@@ -26,6 +28,10 @@ import { CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_L
 import type { EventEdit } from "./useEventEdit";
 import TeamModeFields from "@/components/teams/TeamModeFields";
 
+function ChannelName({ id }: { id: string }) {
+  return <>{useDiscordChannelName(id) ?? "Kanal der Reihe"}</>;
+}
+
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
   const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
@@ -36,6 +42,18 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
   // Mitglieder: von einem Mod ausgeblendet → nicht selbst einblendbar; wartet auf Freigabe → keine Ankündigung
   const lockedByMod = !isModerator && !!(event.hiddenByModAt || event.series?.hiddenByModAt);
   const awaitingApproval = event.approvalStatus === "pending" || event.series?.approvalStatus === "pending";
+  // Reihen-Termin: Regelwerk, Spielerzahl und Kanal kommen aus der Reihe — Eingabe nur als Abweichung
+  const seriesRules = event.series?.rules?.trim() || null;
+  const [rulesOpenState, setRulesOpen] = useState(false);
+  const rulesOpen = rulesOpenState || !!rules.trim();
+  const seriesTplMax = (() => {
+    const t = event.series ? parseTermTemplate(event.series.termTemplateJson) : null;
+    return t && !t.team ? (t.maxPlayers?.toString() ?? "") : null;
+  })();
+  const [playersOpenState, setPlayersOpen] = useState(false);
+  const playersOpen = playersOpenState || (seriesTplMax !== null && maxPlayers !== seriesTplMax);
+  const [discordOpenState, setDiscordOpen] = useState(false);
+  const discordOpen = discordOpenState || (!!discordChannelId && discordChannelId !== seriesDiscord);
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] items-start">
           <div className="space-y-4 min-w-0">
@@ -148,17 +166,20 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                     <textarea value={description} onChange={e => setDescription(e.target.value)}
                       rows={3} placeholder="Wird auch im Discord angezeigt" className={`${inputCls} resize-none`} />
                   </div>
+                  {seriesRules ? (
+                    <SeriesOverrideField label="Regelwerk" labelCls={labelCls} seriesValue={seriesRules.split("\n")[0].slice(0, 80)}
+                      open={rulesOpen} onOpen={() => { setRulesOpen(true); if (!rules.trim()) setRules(seriesRules); }}
+                      onReset={() => { setRulesOpen(false); setRules(""); }}>
+                      <textarea value={rules} onChange={e => setRules(e.target.value)}
+                        rows={4} placeholder="Regelwerk nur für diesen Termin" className={`${inputCls} resize-none`} />
+                    </SeriesOverrideField>
+                  ) : (
                   <div>
-                    <label className={`${labelCls} flex items-center justify-between`}>
-                      <span>Regelwerk</span>
-                      {event.series?.rules && (
-                        <SeriesValueHint seriesId={event.series.id} tab="general" differs={!!rules.trim() && rules.trim() !== event.series.rules.trim()}
-                          onReset={() => setRules("")} />
-                      )}
-                    </label>
+                    <label className={labelCls}>Regelwerk</label>
                     <textarea value={rules} onChange={e => setRules(e.target.value)}
-                      rows={4} placeholder={event.series?.rules ? "Leer = es gelten die Regeln der Reihe" : "Wird über dem Punktesystem angezeigt"} className={`${inputCls} resize-none`} />
+                      rows={4} placeholder="Wird über dem Punktesystem angezeigt" className={`${inputCls} resize-none`} />
                   </div>
+                  )}
                   {event.series && titleDescChanged && (
                     <label className="flex items-center gap-2 cursor-pointer text-sm">
                       <input type="checkbox" checked={propagateTitleDesc} onChange={e => setPropagateTitleDesc(e.target.checked)}
@@ -185,10 +206,17 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   <input type="datetime-local" value={endAt} onChange={e => setEndAt(e.target.value)} className={inputCls} />
                 </div>
                 {!isSeriesEvent && !(event.type === "tournament" && !isBlocksEvent) && (
+                  seriesTplMax !== null ? (
+                    <SeriesOverrideField label="Max. Spieler" labelCls={labelCls} seriesValue={seriesTplMax ? `max. ${seriesTplMax} Spieler` : "unbegrenzt"}
+                      open={playersOpen} onOpen={() => setPlayersOpen(true)} onReset={() => { setPlayersOpen(false); setMaxPlayers(seriesTplMax); }}>
+                      <NumberInput min={2} value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)} placeholder="unbegrenzt" className={inputCls} />
+                    </SeriesOverrideField>
+                  ) : (
                   <div>
                     <label className={labelCls}>Max. Spieler</label>
                     <NumberInput min={2} value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)} placeholder="unbegrenzt" className={inputCls} />
                   </div>
+                  )
                 )}
               </div>
               {(event.type === "tournament" && !isBlocksEvent) && (
@@ -372,18 +400,17 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               </div>
               )}
               {isModerator && !isSeriesEvent && (
+                seriesDiscord ? (
+                  <SeriesOverrideField label="Discord-Kanal" labelCls={labelCls} seriesValue={<ChannelName id={seriesDiscord} />}
+                    open={discordOpen} onOpen={() => setDiscordOpen(true)} onReset={() => { setDiscordOpen(false); setDiscordChannelId(""); }}>
+                    <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId} emptyLabel="Wie Eventreihe" />
+                  </SeriesOverrideField>
+                ) : (
                 <div>
-                  <label className={`${labelCls} flex items-center justify-between`}>
-                    <span>Discord-Kanal</span>
-                    {seriesDiscord && discordChannelId && seriesDiscord !== discordChannelId && (
-                      <span className="flex items-center gap-1 text-amber-400 text-xs">
-                        <AlertCircle className="w-3 h-3" /> Abweichend von Reihe
-                      </span>
-                    )}
-                  </label>
-                  <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId}
-                    emptyLabel={seriesDiscord ? "Wie Eventreihe" : "Standard (News-Kanal)"} />
+                  <label className={labelCls}>Discord-Kanal</label>
+                  <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId} emptyLabel="Standard (News-Kanal)" />
                 </div>
+                )
               )}
               <p className="text-xs text-subtle">Duplizieren und {isUpcoming ? "Absagen" : "Löschen"} findest du oben im ⋯-Menü.</p>
             </Panel>

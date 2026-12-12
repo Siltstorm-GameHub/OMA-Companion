@@ -4,6 +4,7 @@ import { normalizeCategory } from "@/lib/event-category";
 import { DEFAULT_GAME_VOTE_CONFIG, sanitizeGameVoteConfig, type GameVoteConfig } from "@/lib/game-vote/rules";
 import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { SERIES_INHERIT_KEYS, seriesTermDefaults, type SeriesInheritKey } from "@/lib/series-term-template";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EventCategory, EventGenre } from "@prisma/client";
@@ -113,13 +114,16 @@ export function useEventWizard({
   const [startAt, setStartAt]         = useState(tpl?.startAt ?? "");
   // Generisches, optionales Event-Ende — für alle Event-Typen sichtbar (Event.endAt).
   const [endAt, setEndAt]             = useState(tpl?.endAt ?? "");
-  const [game, setGame]               = useState(tpl?.game ?? gamePrefill?.name ?? proposalPrefill?.game ?? "");
+  // Reihe, die beim Öffnen schon feststeht (Duplikat eines Termins oder "Neuer Termin" aus der Reihe)
+  const presetSeries = series.find(s => s.id === ([tpl?.seriesId, initialSeriesId].find(id => id && series.some(x => x.id === id)) ?? ""));
+  const presetDefaults = presetSeries ? seriesTermDefaults(presetSeries) : null;
+  const [game, setGame]               = useState(tpl?.game ?? presetDefaults?.game ?? gamePrefill?.name ?? proposalPrefill?.game ?? "");
   const [genre, setGenre]             = useState<EventGenre | null>(tpl?.genre ?? gamePrefill?.genre ?? null);
-  const [maxPlayers, setMaxPlayers]   = useState(tpl?.maxPlayers ?? "");
+  const [maxPlayers, setMaxPlayers]   = useState(tpl?.maxPlayers ?? presetDefaults?.maxPlayers ?? "");
   // Team-Modus (lib/team-entries.ts): Teams mit Lineup statt Einzelspieler. maxPlayers gilt dann als "Max. Teams".
-  const [teamMode, setTeamMode]           = useState(false);
-  const [teamSize, setTeamSize]           = useState("");
-  const [teamMaxRoster, setTeamMaxRoster] = useState("");
+  const [teamMode, setTeamMode]           = useState(!tpl && !!presetDefaults?.teamMode);
+  const [teamSize, setTeamSize]           = useState(tpl ? "" : presetDefaults?.teamSize ?? "");
+  const [teamMaxRoster, setTeamMaxRoster] = useState(tpl ? "" : presetDefaults?.teamMaxRoster ?? "");
   const [description, setDescription] = useState(tpl?.description ?? proposalPrefill?.description ?? "");
   // Eigenes Cover (Upload, URL oder Vorlage aus EVENT_COVER_PRESETS) — leer = Spiel-Cover bzw. Standard-Motiv
   const [eventCoverUrl, setEventCoverUrl] = useState(tpl?.coverImageUrl ?? "");
@@ -132,6 +136,14 @@ export function useEventWizard({
   const presetSeriesId = [tpl?.seriesId, initialSeriesId].find(id => id && series.some(s => s.id === id)) ?? "";
   const [seriesMode, setSeriesMode]   = useState<"none" | "existing" | "new">(presetSeriesId ? "existing" : "none");
   const [selectedSeriesId, setSelectedSeriesId] = useState(presetSeriesId);
+  // Termin einer Reihe: welche Werte weichen von der Reihe ab? Beim Duplizieren gilt ein abweichender
+  // Wert des Vorlage-Termins als Abweichung, sonst kommt alles aus der Reihe.
+  const [seriesOverrides, setSeriesOverrides] = useState<Record<SeriesInheritKey, boolean>>(() => ({
+    game:    !!tpl && !!presetDefaults && !!tpl.game && tpl.game !== presetDefaults.game,
+    players: !!tpl && !!presetDefaults && (tpl.maxPlayers ?? "") !== presetDefaults.maxPlayers,
+    rules:   !!tpl && !!tpl.rules?.trim(),
+    discord: !!tpl && !!tpl.discordChannelId && tpl.discordChannelId !== (presetSeries?.discordChannelId ?? ""),
+  }));
   const [newSeriesName, setNewSeriesName] = useState("");
   const [newSeriesDesc, setNewSeriesDesc] = useState("");
   const [format, setFormat]           = useState(tpl?.format ?? "single_elimination");
@@ -429,7 +441,9 @@ export function useEventWizard({
   // Reihe gewählt: Check-in und Punktemodus aus ihrer Turniervorlage vorbelegen (bleiben änderbar)
   function chooseSeries(id: string) {
     setSelectedSeriesId(id);
-    const t = parseTournamentTemplate(series.find(s => s.id === id)?.tournamentTemplateJson);
+    const s = series.find(x => x.id === id);
+    if (s) applySeriesDefaults(s);
+    const t = parseTournamentTemplate(s?.tournamentTemplateJson);
     if (t.checkInEnabled) {
       setCheckInEnabled(true);
     }
@@ -438,6 +452,39 @@ export function useEventWizard({
       setResultWinPts(t.matchResultPoints.win);
       setResultDrawPts(t.matchResultPoints.draw);
     }
+  }
+
+  /** Spiel, Spielerzahl, Regelwerk und Kanal aus der Reihe übernehmen (alle oder nur ein Wert) */
+  function applySeriesDefaults(s: SeriesOption, only?: SeriesInheritKey) {
+    const d = seriesTermDefaults(s);
+    if ((!only || only === "game") && d.game) setGame(d.game);
+    if (!only || only === "players") {
+      setMaxPlayers(d.maxPlayers); setTeamMode(d.teamMode); setTeamSize(d.teamSize); setTeamMaxRoster(d.teamMaxRoster);
+    }
+    if (!only || only === "rules") setEventRules("");
+    if (!only || only === "discord") setDiscordChannelId("");
+    setSeriesOverrides(o => only ? { ...o, [only]: false } : { game: false, players: false, rules: false, discord: false });
+  }
+  function openSeriesOverride(key: SeriesInheritKey) {
+    setSeriesOverrides(o => ({ ...o, [key]: true }));
+    // Regelwerk: Text der Reihe als Ausgangspunkt für die Abweichung
+    if (key === "rules" && selectedSeries?.rules && !eventRules.trim()) setEventRules(selectedSeries.rules);
+  }
+  function resetSeriesOverride(key: SeriesInheritKey) {
+    if (selectedSeries) applySeriesDefaults(selectedSeries, key);
+  }
+  /** Bestehende Reihe gewählt: Werte kommen aus ihr, solange nicht abgewichen wird */
+  const inSeries = seriesMode === "existing" && !!selectedSeries;
+  // Nur was die Reihe auch vorgibt: festes Spiel, Regelwerk und Kanal sind optional
+  const seriesProvides: Record<SeriesInheritKey, boolean> = {
+    game: inSeries && !!selectedSeries?.fixedGame,
+    players: inSeries,
+    rules: inSeries && !!selectedSeries?.rules?.trim(),
+    discord: inSeries && !!selectedSeries?.discordChannelId,
+  };
+  function changeSeriesMode(m: "none" | "existing" | "new") {
+    setSeriesMode(m);
+    if (m === "existing" && selectedSeries) applySeriesDefaults(selectedSeries);
   }
 
   function restoreDraft() {
@@ -554,6 +601,8 @@ export function useEventWizard({
       type: ruleEventType,
       seriesId,
       newSeries,
+      // Was nicht abweicht, setzt der Server aus der Reihe (lib/series-term-template.ts)
+      ...(inSeries && { inheritFromSeries: SERIES_INHERIT_KEYS.filter(k => seriesProvides[k] && !seriesOverrides[k]) }),
       ...(proposalPrefill && { proposalId: proposalPrefill.id }),
       discordChannelId: discordChannelId || null,
       hidden: publishMode === "hidden",
@@ -797,7 +846,12 @@ export function useEventWizard({
     discordChannelId,
     setDiscordChannelId,
     seriesMode,
-    setSeriesMode,
+    setSeriesMode: changeSeriesMode,
+    inSeries,
+    seriesProvides,
+    seriesOverrides,
+    openSeriesOverride,
+    resetSeriesOverride,
     selectedSeriesId,
     setSelectedSeriesId: chooseSeries,
     newSeriesName,

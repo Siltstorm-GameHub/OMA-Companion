@@ -92,3 +92,28 @@ export function templateTermFields(t: TermTemplate): {
     spectatorRewardJson: t.spectatorMode ? JSON.stringify(t.spectatorReward) : null,
   };
 }
+
+/** Werte eines Reihen-Termins, die aus der Reihe kommen, solange der Termin nicht ausdrücklich abweicht:
+ *  Spiel (feste Spiel der Reihe), Spielerzahl/Team-Modus (Termin-Vorlage), Regelwerk, Discord-Kanal. */
+export const SERIES_INHERIT_KEYS = ["game", "players", "rules", "discord"] as const;
+export type SeriesInheritKey = (typeof SERIES_INHERIT_KEYS)[number];
+
+/** Liste aus dem Request ("inheritFromSeries") → gültige Schlüssel; alles andere wird ignoriert. */
+export function seriesInheritKeys(raw: unknown): Set<SeriesInheritKey> {
+  if (!Array.isArray(raw)) return new Set();
+  return new Set(raw.filter((k): k is SeriesInheritKey => (SERIES_INHERIT_KEYS as readonly unknown[]).includes(k)));
+}
+
+/** Formularwerte eines neuen Termins aus der Reihe (Wizard) — Zahlen als Text wie in den Eingabefeldern. */
+export function seriesTermDefaults(s: { fixedGame?: string | null; termTemplateJson?: string | null }): {
+  game: string | null; maxPlayers: string; teamMode: boolean; teamSize: string; teamMaxRoster: string;
+} {
+  const t = parseTermTemplate(s.termTemplateJson);
+  return {
+    game: s.fixedGame ?? null,
+    maxPlayers: t?.maxPlayers != null ? String(t.maxPlayers) : "",
+    teamMode: !!t?.team,
+    teamSize: t?.team ? String(t.team.size) : "",
+    teamMaxRoster: t?.team?.maxRoster != null ? String(t.team.maxRoster) : "",
+  };
+}

@@ -20,6 +20,11 @@ export type SeriesOption = {
   tournamentTemplateJson?: string | null;
   /** OMA Original — Termine der Reihe gelten dann ebenfalls als Original (lib/oma-original.ts) */
   omaOriginal?: boolean;
+  /** Werte, die ein neuer Termin aus der Reihe übernimmt, solange er nicht abweicht */
+  fixedGame?: string | null;
+  rules?: string | null;
+  discordChannelId?: string | null;
+  termTemplateJson?: string | null;
   _count: { events: number };
 };
 
