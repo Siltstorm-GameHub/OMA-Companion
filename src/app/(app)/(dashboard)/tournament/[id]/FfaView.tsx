@@ -829,7 +829,10 @@ function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; av
       {table && <ScoringRows title="Tabellenpunkte" note="für die Tabelle der Eventreihe" rows={table} unit="TP" />}
       {rewards.length > 0 && (
         <div>
-          <p className="text-xs font-bold text-fg">Belohnungen</p>
+          <p className="text-xs font-bold text-fg">
+            Belohnungen
+            {summary.bonusFactor > 1 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">⭐ Special-Bonus ×{summary.bonusFactor} eingerechnet</span>}
+          </p>
           <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
             {rewards.map(r => (
               <li key={r.label} className="contents">

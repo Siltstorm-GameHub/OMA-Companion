@@ -4,7 +4,7 @@
 import { eventHasPlacement } from "./event-placement";
 import {
   participationCoinsFor, participationRankPointsFor, seasonBonusPayout, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
-  parseSpecialRewards, placementRewardFor, rewardEventTypeOf,
+  parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, rewardFactor, spectatorRewardFor, voteRewardFor,
 } from "./reward-rules";
 
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
@@ -29,6 +29,10 @@ export interface EventPayout {
   placements: PlacementReward[];
   /** Nur Special-Reihen: Saisonbonus Platz 1–3 zum Abschluss der Reihe (sonst null) */
   seriesFinal: PlacementReward[] | null;
+  /** Special-Bonus: Faktor, der in allen Werten oben schon steckt (Special 2, sonst 1) */
+  bonusFactor?: number;
+  /** Belohnung je anwesendem Zuschauer (nur Specials, sonst 0/0) */
+  spectator?: { coins: number; rankPoints: number };
 }
 
 /**
@@ -60,6 +64,8 @@ export function eventPayout(ev: {
     participationRankPoints: participationRankPointsFor(rewardType, hasWinner),
     placements,
     seriesFinal: seasonBonus.length ? seasonBonus.map(p => ({ place: p.place, coins: p.coins, rankPoints: p.rankPoints })) : null,
+    bonusFactor: rewardFactor(rewardType),
+    spectator: spectatorRewardFor(rewardType),
   };
 }
 
@@ -69,3 +75,29 @@ export function payoutForPlace(payout: EventPayout, place: number): { coins: num
   return { coins: hit?.coins ?? 0, rankPoints: hit?.rankPoints ?? 0 };
 }
 
+
+/**
+ * Umfrage-Belohnungen eines Events nach den festen Regeln — genau wie der Abschluss
+ * (/api/admin/events/[id]/complete). Die an einer EventPoll gespeicherten Münzen/Rang-Punkte sind Altwerte
+ * und werden nicht mehr ausgezahlt; EventPoll.winnerRankPoints sind Tabellenpunkte der Reihentabelle.
+ */
+export function eventPollRewards(ev: Parameters<typeof eventPayout>[0]): {
+  vote: { coins: number; rankPoints: number };
+  winner: { coins: number; rankPoints: number };
+} {
+  const rewardType = rewardEventTypeOf({ category: ev.category ?? ev.series?.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) });
+  const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
+  const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
+  return { vote: voteRewardFor(rewardType, special), winner: pollWinnerRewardFor(rewardType, hasWinner, special) };
+}
+
+/** Feste Umfrage-Werte für die Anzeige einer einzelnen Umfrage (eigene Antworten: kein Sieger). */
+export function pollRewardView(rewards: ReturnType<typeof eventPollRewards>, poll: { answerType: string; winnerRankPoints: number }) {
+  const noWinner = poll.answerType === "custom";
+  return {
+    participationCoins: rewards.vote.coins,
+    winnerCoins: noWinner ? 0 : rewards.winner.coins,
+    winnerRankPoints: noWinner ? 0 : rewards.winner.rankPoints,
+    winnerTablePoints: poll.winnerRankPoints,
+  };
+}

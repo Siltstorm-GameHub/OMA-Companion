@@ -1,17 +1,15 @@
 "use client";
 import { ChevronRight } from "@/components/icons";
-import { Plus, X, Coins, MessageSquare } from "@/components/icons";
-import RankPointsIcon from "@/components/RankPointsIcon";
+import { Plus, X, MessageSquare } from "@/components/icons";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, PollConfig, DEFAULT_POLL_ITEM, Section } from "./series-shared";
-import { LimitHint } from "../../neu/wizard/shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import { eventVoteReward, withVoteReward } from "@/lib/poll-vote-reward";
 
 /** Reiter "Umfragen" der Reihe. */
 export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
-  const { rewardLimits, isArchived, polls, setPolls, expandedPoll, setExpandedPoll, lockedNotice } = ctx;
+  const { isArchived, polls, setPolls, expandedPoll, setExpandedPoll, lockedNotice } = ctx;
   return (
     <>
           {lockedNotice}
@@ -19,9 +17,9 @@ export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
           {/* Poll-Konfiguration */}
           <Section title="Umfragen">
             <div className="space-y-2">
-              <PollVoteRewardFields polls={polls} inputCls={inputCls} coinLimit={rewardLimits?.pollParticipationCoins}
-                onChange={patch => setPolls(prev => withVoteReward(prev, patch))}
-                limitHint={(value, max) => <LimitHint value={value} max={max} />} />
+              <p className="text-xs text-subtle">Münzen und Rang-Punkte fürs Abstimmen und für Umfragesieger stellst du im Reiter „Belohnungen“ ein.</p>
+              <PollVoteRewardFields polls={polls} inputCls={inputCls} tablePointsOnly
+                onChange={patch => setPolls(prev => withVoteReward(prev, patch))} />
               {polls.map((p, i) => (
                 <div key={i} className="rounded-control border border-line bg-surface-2 overflow-hidden">
                   {/* Header */}
@@ -106,24 +104,15 @@ export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
                           onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, startOffsetHours: 0, endOffsetHours: Math.max(1, Number(e.target.value)) } : x))}
                           className={inputCls} />
                         <p className="text-xs text-subtle mt-1">
-                          Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf). Bei Gleichstand bekommen alle
-                          Gleichplatzierten die volle Sieger-Belohnung.
+                          Startet, sobald die Spielphase abgeschlossen ist (oder per Widget-Knopf).
                         </p>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs text-subtle mb-1 flex items-center gap-1"><Coins className="w-3 h-3 text-amber-400" /> Sieger-Münzen</label>
-                          <NumberInput min={0} value={p.winnerCoins}
-                            onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, winnerCoins: Number(e.target.value) } : x))}
-                            className={inputCls} />
-                          <LimitHint value={p.winnerCoins} max={rewardLimits?.pollWinnerCoins} />
-                        </div>
-                        <div>
-                          <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={12} /> Sieger-Rang-Punkte</label>
-                          <NumberInput min={0} value={p.winnerRankPoints}
-                            onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, winnerRankPoints: Number(e.target.value) } : x))}
-                            className={inputCls} />
-                        </div>
+                      <div>
+                        <label className="text-xs text-subtle mb-1 block">Tabellenpunkte für den Umfragesieg</label>
+                        <NumberInput min={0} value={p.winnerRankPoints}
+                          onChange={e => setPolls(prev => prev.map((x, j) => j === i ? { ...x, winnerRankPoints: Number(e.target.value) } : x))}
+                          className={inputCls} />
+                        <p className="text-xs text-subtle mt-1">Zählen nur in der Tabelle dieser Reihe. Bei Gleichstand bekommen alle Sieger die vollen Punkte.</p>
                       </div>
                     </div>
                   )}

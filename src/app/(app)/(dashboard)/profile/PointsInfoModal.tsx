@@ -6,7 +6,8 @@ import { Modal } from "@/components/ui/Modal";
 import {
   BLOCKS_MONTH_PARTICIPATION_COINS, DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS,
   PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, PODIUM_COINS, POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS, SPECIAL_BONUS_FACTOR, SPECTATOR_COINS,
-  VOTE_COINS, blocksMonthPlaceReward, placementRankPoints,
+  VOTE_COINS, blocksMonthPlaceReward, participationCoinsFor, placementRankPoints, placementRewardFor, spectatorRewardFor,
+  voteRewardFor,
 } from "@/lib/reward-rules";
 
 type Source = { label: string; note: string; value: string };
@@ -16,15 +17,15 @@ const COIN_SOURCES: { group: string; items: Source[] }[] = [
   {
     group: "🏆 Events",
     items: [
-      { label: "Mitmachen",            note: "Je Event, auch als Zuschauer bei Specials", value: String(PARTICIPATION_COINS) },
-      { label: "Platz 1 / 2 / 3",      note: "Turnier (und Special)", value: PODIUM_COINS.join(" / ") },
+      { label: "Mitmachen",            note: "Je Event (Special ×2)", value: String(PARTICIPATION_COINS) },
+      { label: "Platz 1 / 2 / 3",      note: "Turnier (Special ×2)", value: PODIUM_COINS.join(" / ") },
       { label: "Umfrage gewonnen",     note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_COINS) },
     ],
   },
   {
     group: "🗳️ Abstimmen",
     items: [
-      { label: "Abstimmen",            note: "Einmal je Event, Tagesumfrage, Spielwahl, Clip-Contest und Beitrags-Umfrage", value: String(VOTE_COINS) },
+      { label: "Abstimmen",            note: "Einmal je Event, Tagesumfrage, Spielwahl, Clip-Contest und Beitrags-Umfrage (Special-Event ×2)", value: String(VOTE_COINS) },
     ],
   },
   {
@@ -52,10 +53,19 @@ const COIN_SOURCES: { group: string; items: Source[] }[] = [
 ];
 
 const RANK_SOURCES: Source[] = [
-  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier und Special", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
-  { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger), Events ohne Sieger und Zuschauer bei Specials", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
+  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier (Special ×2)", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
+  { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger), Events ohne Sieger und Zuschauer bei Specials (Special ×2)", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
   { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_RANK_POINTS) },
   { label: `OMA Blocks Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Monatswertung, zum Monatsende", value: `${blocksMonthPlaceReward(1).rankPoints} … ${blocksMonthPlaceReward(PLACEMENT_RANK_PLACES).rankPoints}` },
+];
+
+// Special-Bonus: was bei Special-Events und -Reihen ausgezahlt wird (Standardwerte, ×SPECIAL_BONUS_FACTOR)
+const SPECIAL_SOURCES: Source[] = [
+  { label: "Mitmachen", note: "Je Spieler · ohne Sieger zusätzlich Rang-Punkte", value: `${participationCoinsFor("special")} Münzen` },
+  { label: "Zuschauer", note: "Immer, auch mit Sieger", value: `${spectatorRewardFor("special").coins} Münzen · ${spectatorRewardFor("special").rankPoints} RP` },
+  { label: "Platz 1 / 2 / 3", note: "Münzen (Standard, Admins können sie anpassen)", value: [1, 2, 3].map(p => placementRewardFor("special", p).coins).join(" / ") },
+  { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Rang-Punkte", value: `${placementRewardFor("special", 1).rankPoints} … ${placementRewardFor("special", PLACEMENT_RANK_PLACES).rankPoints}` },
+  { label: "Abstimmen", note: "Einmal je Event", value: `${voteRewardFor("special").coins} Münzen` },
 ];
 
 function SourceList({ items, color }: { items: Source[]; color: string }) {
@@ -109,6 +119,16 @@ export default function PointsInfoModal() {
                 </div>
               </div>
 
+              {/* Special-Bonus */}
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-3 space-y-2">
+                <p className="text-sm font-bold text-amber-300">⭐ Special-Bonus: alles ×{SPECIAL_BONUS_FACTOR}</p>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  Bei Special-Events und Special-Reihen wird jede Belohnung verdoppelt — Münzen und Rang-Punkte. Das gilt auch
+                  für Umfrage-Sieger und den Saisonbonus einer Special-Reihe, wenn Admins sie eingestellt haben.
+                </p>
+                <SourceList items={SPECIAL_SOURCES} color="text-amber-300" />
+              </div>
+
               {/* Münzen verdienen */}
               <div>
                 <div className="flex items-center gap-2 mb-2">
@@ -135,7 +155,7 @@ export default function PointsInfoModal() {
                 <p className="text-xs text-gray-600 mt-2 leading-relaxed">
                   Geteilte Plätze bekommen den Wert des besseren Platzes. In Team-Events zählt der Platz deines Teams.
                   Training mit Platzierung gibt nur den Punkt fürs Mitmachen. Zuschauer bei Specials bekommen {SPECTATOR_COINS} Münzen und den Punkt fürs Mitmachen.
-                  Die Werte sind für alle Events fest. <span className="text-amber-300/90">⭐ Special-Bonus: Bei Special-Events und -Reihen wird alles verdoppelt (×{SPECIAL_BONUS_FACTOR}).</span>
+                  Die Werte sind für alle Events fest — bei Specials gilt der Special-Bonus (oben).
                 </p>
               </div>
 

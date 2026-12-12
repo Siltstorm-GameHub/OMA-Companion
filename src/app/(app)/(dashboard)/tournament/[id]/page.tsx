@@ -88,7 +88,7 @@ import { resolveEventGoal } from "@/lib/event-goal";
 import LigaView from "./LigaView";
 import GroupKnockoutView from "./GroupKnockoutView";
 import BlocksEventSection from "@/components/blocks/BlocksEventSection";
-import { eventPayout } from "@/lib/placement-rewards";
+import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
 import { bookedEventRankPoints, type RecalcCompletion } from "@/lib/reward-recalc";
 import { buildEventScoringSummary } from "@/lib/event-scoring-summary";
 import { DEFAULT_ADVANCE_PER_GROUP, GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeLeagueStandings, groupLetter, groupMembers, knockoutRoundLabel, leagueMemberIds, parseGroupStageConfig, resolveGroupCount } from "@/lib/tournaments/groupStage";
@@ -661,11 +661,13 @@ export default async function TournamentDetailPage({
   // Ergebnis — offiziell vom Admin bestätigt (rewardsPaid + winnerIds), sonst sobald die Umfrage
   // beendet ist aus den Stimmen ermittelt (auch bei Gleichstand mit mehreren Siegern), damit der/die
   // Sieger auch angezeigt werden wenn die Belohnung noch nicht manuell ausgezahlt wurde.
+  // Feste Umfrage-Belohnungen (lib/placement-rewards.ts → eventPollRewards), nicht die Altwerte der Umfrage
+  const pollRewards = eventPollRewards(event);
   type PollDisplay = {
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: Date; endAt: Date; rewardsPaid: boolean;
     participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number }[] | null;
     excludedUserIds: string[];
@@ -712,8 +714,8 @@ export default async function TournamentDetailPage({
       voterEligibility: poll.voterEligibility, answerType: poll.answerType,
       customAnswers, startAt: poll.startAt, endAt: poll.endAt,
       rewardsPaid: poll.rewardsPaid,
-      participationCoins: poll.participationCoins, participationSeriesPoints: poll.participationSeriesPoints,
-      winnerCoins: poll.winnerCoins, winnerRankPoints: poll.winnerRankPoints,
+      participationSeriesPoints: poll.participationSeriesPoints,
+      ...pollRewardView(pollRewards, poll),
       voteCounts, myVote, answerOptions, excludedUserIds: [...excludedSet], effectiveWinnerIds,
     };
   });
@@ -896,7 +898,7 @@ export default async function TournamentDetailPage({
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: string; endAt: string; rewardsPaid: boolean;
     winnerIds: string[] | null; participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number }[] | null;
     excludedUserIds: string[];
@@ -909,7 +911,7 @@ export default async function TournamentDetailPage({
       customAnswers: p.customAnswers, startAt: p.startAt.toISOString(), endAt: p.endAt.toISOString(),
       rewardsPaid: p.rewardsPaid, winnerIds: null,
       participationCoins: p.participationCoins, participationSeriesPoints: p.participationSeriesPoints,
-      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints,
+      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints, winnerTablePoints: p.winnerTablePoints,
       voteCounts: p.voteCounts, myVote: p.myVote, answerOptions: p.answerOptions, excludedUserIds: p.excludedUserIds,
     }));
 
@@ -974,13 +976,9 @@ export default async function TournamentDetailPage({
   const playerCount = event.registrations.filter(r => r.role !== "spectator").length;
   const spectatorCount = event.registrations.length - playerCount;
   // Belohnung fürs Zuschauen (wer beim Abschluss als anwesend markiert ist)
-  const spectatorReward: { coins: number; rankPoints: number } | null = (() => {
-    if (!event.spectatorMode || !event.spectatorRewardJson) return null;
-    try {
-      const r = JSON.parse(event.spectatorRewardJson) as { coins?: number; rankPoints?: number };
-      return (r.coins ?? 0) > 0 || (r.rankPoints ?? 0) > 0 ? { coins: r.coins ?? 0, rankPoints: r.rankPoints ?? 0 } : null;
-    } catch { return null; }
-  })();
+  // Feste Regeln (lib/reward-rules.ts): nur Specials, inkl. Special-Bonus — nicht mehr aus spectatorRewardJson
+  const spectatorReward: { coins: number; rankPoints: number } | null =
+    event.spectatorMode && payout.spectator && (payout.spectator.coins > 0 || payout.spectator.rankPoints > 0) ? payout.spectator : null;
   const phaseInfo = eventPhase({
     status: event.status, startAt: event.startAt, endAt: event.endAt, maxPlayers: event.maxPlayers,
     playerCount, isRegistered, gameVoteOpen: gameVote?.status === "open",
@@ -1100,7 +1098,7 @@ export default async function TournamentDetailPage({
       return {
         tone: "teal", glyph: "eye", title: "Du schaust zu",
         text: spectatorReward && spectatorReward.coins > 0
-          ? `+${spectatorReward.coins} Münzen, wenn du beim Abschluss als anwesend eingetragen bist.`
+          ? `+${spectatorReward.coins} Münzen${spectatorReward.rankPoints > 0 ? ` und ${spectatorReward.rankPoints} Rang-Punkte` : ""}, wenn du beim Abschluss als anwesend eingetragen bist.`
           : isPrePhase(pagePhase) && startsIn ? `Startet ${startsIn}` : undefined,
       };
     }

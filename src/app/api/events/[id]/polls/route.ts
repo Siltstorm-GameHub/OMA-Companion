@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ineligibleCandidates } from "@/lib/event-polls-shared";
+import { eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
 
 export async function GET(
   _req: NextRequest,
@@ -27,10 +28,24 @@ export async function GET(
         user: { select: { id: true, name: true, username: true, image: true } },
       },
     }),
-    prisma.event.findUnique({ where: { id: eventId }, select: { completionData: true } }),
+    prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        completionData: true, category: true, type: true, squadId: true, placementRewardsJson: true,
+        series: { select: { category: true, squadId: true, placementRewardsJson: true } },
+      },
+    }),
   ]);
   // Beim Abschluss "nicht da" bzw. ausgeschlossen: keine wählbaren Kandidaten
   const ineligible = ineligibleCandidates(eventRow?.completionData);
+
+  // Belohnungen nach den festen Regeln (lib/reward-rules.ts) — wie beim Abschluss
+  // (/api/admin/events/[id]/complete). Die an der Umfrage gespeicherten Münzen/Rang-Punkte sind Altwerte.
+  // poll.winnerRankPoints sind Tabellenpunkte für die Reihentabelle, keine Rang-Punkte.
+  const rewards = eventPollRewards({
+    seriesId: null, category: eventRow?.series?.category ?? eventRow?.category, type: eventRow?.type,
+    squadId: eventRow?.squadId, placementRewardsJson: eventRow?.placementRewardsJson ?? null, series: eventRow?.series,
+  });
 
   const result = polls.map(poll => {
     let excludedUserIds: string[] = [];
@@ -77,10 +92,8 @@ export async function GET(
       endAt: poll.endAt,
       rewardsPaid: poll.rewardsPaid,
       winnerIds: parsedWinnerIds,
-      participationCoins: poll.participationCoins,
       participationSeriesPoints: poll.participationSeriesPoints,
-      winnerCoins: poll.winnerCoins,
-      winnerRankPoints: poll.winnerRankPoints,
+      ...pollRewardView(rewards, poll),
       voteCounts,
       myVote,
       answerOptions,

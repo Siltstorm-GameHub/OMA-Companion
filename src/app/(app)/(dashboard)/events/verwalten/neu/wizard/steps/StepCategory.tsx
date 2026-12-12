@@ -15,7 +15,7 @@ const PRESETS: { key: string; emoji: string; label: string; desc: string; kind: 
   { key: "tournament", emoji: "🏆", label: "Turnier",     desc: "Um den Sieg spielen — immer mit Platzierung",  kind: "tournament", category: "competitive" },
   { key: "gamenight",  emoji: "🎮", label: "Spieleabend", desc: "Zusammen zocken, mit oder ohne Platzierung",   kind: "community",  category: "fun" },
   { key: "training",   emoji: "🎓", label: "Training",    desc: "Üben und voneinander lernen",                  kind: "community",  category: "training" },
-  { key: "special",    emoji: "⭐", label: "Special",     desc: "Besonderer Anlass (nur Mods)",                 kind: null,         category: "special", modOnly: true },
+  { key: "special",    emoji: "⭐", label: "Special",     desc: "Besonderer Anlass (nur Mods) · alle Belohnungen ×2", kind: null,         category: "special", modOnly: true },
 ];
 
 // ── Schritt 1: Was für ein Event? Vorlage → Typ (Turnier / Freies Spiel) und Kategorie ─────────────

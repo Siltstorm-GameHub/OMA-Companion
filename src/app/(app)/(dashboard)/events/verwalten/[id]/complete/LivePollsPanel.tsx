@@ -22,7 +22,10 @@ type PublicPoll = {
   participationCoins: number;
   participationSeriesPoints: number;
   winnerCoins: number;
+  /** Rang-Punkte für den Sieger (feste Regeln) */
   winnerRankPoints: number;
+  /** Tabellenpunkte für den Sieger (nur Reihentabelle) */
+  winnerTablePoints?: number;
 };
 
 type AdminPoll = {
@@ -309,7 +312,7 @@ export default function LivePollsPanel({ eventId, isAdmin, isMod, readOnly = fal
               </div>
 
               {/* Belohnungs-Hinweis */}
-              {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0 || poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
+              {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0 || poll.winnerCoins > 0 || poll.winnerRankPoints > 0 || (poll.winnerTablePoints ?? 0) > 0) && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-subtle">
                   {(poll.participationCoins > 0 || poll.participationSeriesPoints > 0) && (
                     <span>
@@ -319,13 +322,15 @@ export default function LivePollsPanel({ eventId, isAdmin, isMod, readOnly = fal
                       {poll.participationSeriesPoints > 0 && <span className="text-primary font-medium">{poll.participationSeriesPoints} Tabellenpunkte</span>}
                     </span>
                   )}
-                  {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
+                  {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0 || (poll.winnerTablePoints ?? 0) > 0) && (
                     <span className="flex items-center gap-1">
                       <Trophy className="w-3 h-3 text-amber-400" />
                       Gewinner:{" "}
-                      {poll.winnerCoins > 0 && <span className="text-amber-400 font-medium">{poll.winnerCoins} Münzen</span>}
-                      {poll.winnerCoins > 0 && poll.winnerRankPoints > 0 && " + "}
-                      {poll.winnerRankPoints > 0 && <span className="text-purple-400 font-medium">{poll.winnerRankPoints} Rang-Punkte</span>}
+                      {[
+                        poll.winnerCoins > 0 ? <span key="c" className="text-amber-400 font-medium">{poll.winnerCoins} Münzen</span> : null,
+                        poll.winnerRankPoints > 0 ? <span key="r" className="text-purple-400 font-medium">{poll.winnerRankPoints} Rang-Punkte</span> : null,
+                        (poll.winnerTablePoints ?? 0) > 0 ? <span key="t" className="text-primary font-medium">{poll.winnerTablePoints} Tabellenpunkte</span> : null,
+                      ].filter(Boolean).flatMap((n, i) => i === 0 ? [n] : [" + ", n])}
                     </span>
                   )}
                 </div>

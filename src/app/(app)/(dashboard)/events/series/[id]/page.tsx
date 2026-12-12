@@ -23,7 +23,7 @@ import PollsSection from "@/app/(app)/(dashboard)/tournament/[id]/PollsSection";
 import SeriesStandingsTable from "./SeriesStandingsTable";
 import SeriesEventList from "./SeriesEventList";
 import SeriesEventExtras from "./SeriesEventExtras";
-import { eventPayout } from "@/lib/placement-rewards";
+import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
 import { describeEventRewards, parseSpecialRewards } from "@/lib/reward-rules";
 import PlaceMedal from "@/components/PlaceMedal";
 import CoinIcon from "@/components/CoinIcon";
@@ -196,12 +196,14 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   });
   const eventTitleMap = new Map(series.events.map(e => [e.id, e.title]));
   const eventRegsMap  = new Map(series.events.map(e => [e.id, e.registrations]));
+  // Feste Umfrage-Belohnungen je Termin (nicht die Altwerte an der Umfrage)
+  const eventPollRewardsMap = new Map(series.events.map(e => [e.id, eventPollRewards({ ...e, series })]));
   type ActivePollAnswerOption = { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number };
   type ActivePoll = {
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: string; endAt: string; rewardsPaid: boolean;
     winnerIds: string[] | null; participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: ActivePollAnswerOption[] | null;
     excludedUserIds: string[];
@@ -238,8 +240,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     group.polls.push({
       id: p.id, label: p.label, question: p.question, voterEligibility: p.voterEligibility, answerType: p.answerType,
       customAnswers, startAt: p.startAt.toISOString(), endAt: p.endAt.toISOString(), rewardsPaid: p.rewardsPaid, winnerIds,
-      participationCoins: p.participationCoins, participationSeriesPoints: p.participationSeriesPoints,
-      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints, voteCounts, myVote, answerOptions, excludedUserIds,
+      participationSeriesPoints: p.participationSeriesPoints,
+      ...pollRewardView(eventPollRewardsMap.get(p.eventId) ?? eventPollRewards({ seriesId: series.id, category: series.category, placementRewardsJson: null, series }), p),
+      voteCounts, myVote, answerOptions, excludedUserIds,
     });
     activePollGroupsMap.set(p.eventId, group);
   }
