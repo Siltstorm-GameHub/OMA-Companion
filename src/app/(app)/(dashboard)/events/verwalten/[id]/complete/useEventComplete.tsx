@@ -268,9 +268,9 @@ export function useEventComplete({
   // (Münzen + Rang-Punkte) kommt erst bei Abschluss der gesamten Reihe anhand der Endplatzierung.
   function getPlacementReward(place: number): PlacementReward | undefined {
     if (seriesId) {
-      const coins = seriesStatConfig?.eventPlacementCoins?.find(p => p.place === place)?.coins ?? 0;
+      // Termine einer Reihe: nur Tabellenpunkte je Platz (Münzen dafür gibt es nicht mehr, lib/reward-rules.ts)
       const tablePoints = seriesStatConfig?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0;
-      return coins > 0 || tablePoints > 0 ? { place, coins, rankPoints: 0, tablePoints } : undefined;
+      return tablePoints > 0 ? { place, coins: 0, rankPoints: 0, tablePoints } : undefined;
     }
     return rewardsConfig.placements.find(p => p.place === place);
   }

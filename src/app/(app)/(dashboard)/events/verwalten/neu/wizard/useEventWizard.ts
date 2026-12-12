@@ -25,9 +25,9 @@ import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
-import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type PlacementReward, type StatRow, type SeasonPrefill } from "./shared";
+import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type StatRow, type SeasonPrefill } from "./shared";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
-import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
+import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, participationCoinsFor, placementRewardFor, rewardEventTypeOf, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
 import { teamModeProblem } from "@/lib/teams-shared";
 
 export type EventWizardProps = {
@@ -149,8 +149,9 @@ export function useEventWizard({
   // Turnier-Optionen direkt im Wizard (vorher erst nachträglich im Reiter "Turnier")
   const [playHomeAway, setPlayHomeAway] = useState(tpl?.playHomeAway ?? false);
   const [pointsMode, setPointsMode]     = useState<"placement" | "matchResult">(tpl?.matchResultPoints ? "matchResult" : "placement");
-  const [coinsWin, setCoinsWin]         = useState(tpl?.matchResultPoints?.win ?? 30);
-  const [coinsDraw, setCoinsDraw]       = useState(tpl?.matchResultPoints?.draw ?? 10);
+  // Liga-Modus: Tabellenpunkte im Turnier für Sieg/Unentschieden (keine Münzen)
+  const [resultWinPts, setResultWinPts]         = useState(tpl?.matchResultPoints?.win ?? 30);
+  const [resultDrawPts, setResultDrawPts]       = useState(tpl?.matchResultPoints?.draw ?? 10);
   const [checkInEnabled, setCheckInEnabled] = useState(tpl?.checkInEnabled ?? false);
   const [eventRegistrationLocked, setEventRegistrationLocked] = useState(tpl?.registrationLocked ?? false);
   const [eventOmaOriginal, setEventOmaOriginal] = useState(tpl?.omaOriginal ?? false);
@@ -194,7 +195,6 @@ export function useEventWizard({
     [1, 2, 3].map(place => ({ place, points: seasonPrefill?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0 })));
   // Eventpunkte je gespieltem Match (Standard für jedes Event der Reihe, siehe computeTurnierpunkte)
   const [statMatchParticipationPts, setStatMatchParticipationPts] = useState(seasonPrefill?.statMatchParticipationPts ?? 0);
-  const [statPtsToGlobalRanking, setStatPtsToGlobalRanking] = useState(seasonPrefill?.statPtsToGlobalRanking ?? false);
   // Statistiken der Reihe: EINE Liste. Was je Event erfasst wird (eventStatFields), wird daraus
   // abgeleitet — vorher eine zweite, von Hand gleichnamig zu pflegende Liste. Event-only-Felder einer
   // Vorsaison bleiben als Zeilen mit 0 Punkten erhalten (zählen nicht für die Reihentabelle).
@@ -215,19 +215,9 @@ export function useEventWizard({
   const [dominionEnabled, setDominionEnabled]       = useState(seasonPrefill?.dominion.enabled ?? false);
   const [dominionTriggerStats, setDominionTriggerStats] = useState<string[]>(seasonPrefill?.dominion.triggerStats ?? []);
   const [dominionThreshold, setDominionThreshold]   = useState(seasonPrefill?.dominion.threshold ?? 3);
-  const [dominionCoins, setDominionCoins]           = useState(seasonPrefill?.dominion.coins ?? 0);
   const [dominionSeriesPoints, setDominionSeriesPoints] = useState(seasonPrefill?.dominion.seriesPoints ?? 5);
 
-  // ── Shared rewards ───────────────────────────────────────────────────────────
-  const [participationCoins, setParticipationCoins] = useState(seasonPrefill?.participationCoins ?? tpl?.participationCoins ?? 10);
-  const [participationRankPts, setParticipationRankPts] = useState(seasonPrefill?.participationRankPts ?? tpl?.participationRankPts ?? 0);
-  const [placements, setPlacements] = useState<PlacementReward[]>(seasonPrefill?.placements ?? tpl?.placements ?? [
-    { place: 1, coins: 500, rankPoints: 3 },
-    { place: 2, coins: 250, rankPoints: 2 },
-    { place: 3, coins: 100, rankPoints: 1 },
-  ]);
-  const [spectatorCoins, setSpectatorCoins]     = useState(seasonPrefill?.spectatorCoins ?? tpl?.spectatorCoins ?? 5);
-  const [spectatorRankPts, setSpectatorRankPts] = useState(seasonPrefill?.spectatorRankPts ?? tpl?.spectatorRankPts ?? 0);
+  // ── Umfragen (Münzen und Rang-Punkte sind fest, lib/reward-rules.ts) ─────────
   const [polls, setPolls] = useState<PollConfig[]>(seasonPrefill?.polls ?? tpl?.polls ?? []);
   // Turniervorlage der Reihe (nur Reihen-Modus) — neue Termine übernehmen sie, siehe lib/series-seasons.ts
   const [tournamentTemplate, setTournamentTemplate] = useState<TournamentTemplate>(seasonPrefill?.tournamentTemplate ?? {});
@@ -249,6 +239,12 @@ export function useEventWizard({
     : (["competitive", "fun", "training", "special"] as string[]).includes(category) ? category : "fun";
   const ruleEventType: "community" | "tournament" = ruleCategoryValue === "competitive" ? "tournament" : eventType;
   const ruleSpectatorMode = ruleCategoryValue === "special" && spectatorMode;
+  // Feste Belohnungen für die Vorschau (lib/reward-rules.ts) — einstellen lassen sie sich nicht mehr
+  const rewardType = rewardEventTypeOf({ category: ruleCategoryValue, teamBound });
+  const previewRewards = {
+    participationCoins: participationCoinsFor(rewardType),
+    firstPlaceCoins: ruleEventType === "tournament" ? placementRewardFor(rewardType, 1, specialRewards).coins : 0,
+  };
   // Obergrenzen, die an den Belohnungsfeldern angezeigt werden (Mitglieder bzw. Team-Events, siehe StepRewards)
   const rewardLimits: RewardLimits | null = withTeamLimits(
     communityLimits ? (belongsToSeries ? communityLimits.seriesEvent : communityLimits.standalone) : null, teamBound);
@@ -309,8 +305,8 @@ export function useEventWizard({
     publishAt,
     playHomeAway,
     pointsMode,
-    coinsWin,
-    coinsDraw,
+    resultWinPts,
+    resultDrawPts,
     checkInEnabled,
     eventRegistrationLocked,
     eventOmaOriginal,
@@ -335,7 +331,6 @@ export function useEventWizard({
     statSpectatorParticipationPts,
     eventPlacementPoints,
     statMatchParticipationPts,
-    statPtsToGlobalRanking,
     statRows,
     seriesHidden,
     seriesRegistrationLocked,
@@ -345,13 +340,7 @@ export function useEventWizard({
     dominionEnabled,
     dominionTriggerStats,
     dominionThreshold,
-    dominionCoins,
     dominionSeriesPoints,
-    participationCoins,
-    participationRankPts,
-    placements,
-    spectatorCoins,
-    spectatorRankPts,
     polls,
   };
   const draftSetters: Record<string, (value: never) => void> = {
@@ -387,8 +376,8 @@ export function useEventWizard({
     publishAt: setPublishAt,
     playHomeAway: setPlayHomeAway,
     pointsMode: setPointsMode,
-    coinsWin: setCoinsWin,
-    coinsDraw: setCoinsDraw,
+    resultWinPts: setResultWinPts,
+    resultDrawPts: setResultDrawPts,
     checkInEnabled: setCheckInEnabled,
     eventRegistrationLocked: setEventRegistrationLocked,
     eventOmaOriginal: setEventOmaOriginal,
@@ -420,7 +409,6 @@ export function useEventWizard({
       }));
     },
     statMatchParticipationPts: setStatMatchParticipationPts,
-    statPtsToGlobalRanking: setStatPtsToGlobalRanking,
     statRows: setStatRows,
     seriesHidden: setSeriesHidden,
     seriesRegistrationLocked: setSeriesRegistrationLocked,
@@ -430,13 +418,7 @@ export function useEventWizard({
     dominionEnabled: setDominionEnabled,
     dominionTriggerStats: setDominionTriggerStats,
     dominionThreshold: setDominionThreshold,
-    dominionCoins: setDominionCoins,
     dominionSeriesPoints: setDominionSeriesPoints,
-    participationCoins: setParticipationCoins,
-    participationRankPts: setParticipationRankPts,
-    placements: setPlacements,
-    spectatorCoins: setSpectatorCoins,
-    spectatorRankPts: setSpectatorRankPts,
     polls: setPolls,
   };
   const draftJson = JSON.stringify(draftValues);
@@ -456,8 +438,8 @@ export function useEventWizard({
     }
     if (t.matchResultPoints) {
       setPointsMode("matchResult");
-      setCoinsWin(t.matchResultPoints.win);
-      setCoinsDraw(t.matchResultPoints.draw);
+      setResultWinPts(t.matchResultPoints.win);
+      setResultDrawPts(t.matchResultPoints.draw);
     }
   }
 
@@ -526,8 +508,8 @@ export function useEventWizard({
       startOffsetHours: 0,
       endOffsetHours: 24,
       // Belohnung fürs Abstimmen gilt event-weit (einmal pro Event) — neue Umfragen übernehmen sie
-      ...(p.length > 0 ? eventVoteReward(p) : { participationCoins: 5, participationSeriesPoints: 0 }),
-      winnerCoins: 50,
+      ...(p.length > 0 ? eventVoteReward(p) : { participationCoins: 0, participationSeriesPoints: 0 }),
+      winnerCoins: 0,
       winnerRankPoints: 0,
     }]);
   }
@@ -550,11 +532,6 @@ export function useEventWizard({
     const newSeries = seriesMode === "new"
       ? { name: newSeriesName.trim(), description: newSeriesDesc.trim() || null }
       : null;
-
-    // Community-Events: keine Platzierung → keine Platzierungs-Belohnungen (lib/event-placement.ts);
-    // Teilnahme gibt Münzen und Rang-Punkte
-    const effectiveParticipationRankPts = participationRankPts;
-    const effectivePlacements = eventType === "community" ? [] : placements;
 
     const body: Record<string, unknown> = {
       title: title.trim(),
@@ -592,13 +569,12 @@ export function useEventWizard({
       ...(ruleCategoryValue === "special" && { specialRewards }),
       pollsConfigJson: polls.length > 0 ? polls.slice(0, MAX_POLLS_PER_EVENT) : null,
     };
-    void effectiveParticipationRankPts; void effectivePlacements;
 
     if (eventType === "tournament" && !isBlocksEvent) {
       const chosenFormat = seriesFixedFormat ?? format;
       // "liga" bleibt intern der gespeicherte Wert für Liga mit Hin-/Rückrunde
       body.format = !seriesFixedFormat && format === "round_robin" && playHomeAway ? "liga" : chosenFormat;
-      if (isRoundRobinFamily && pointsMode === "matchResult") body.matchResultPoints = { win: coinsWin, draw: coinsDraw };
+      if (isRoundRobinFamily && pointsMode === "matchResult") body.matchResultPoints = { win: resultWinPts, draw: resultDrawPts };
       if (checkInEnabled) {
         body.checkInEnabled = true;
       }
@@ -668,8 +644,8 @@ export function useEventWizard({
     const placementPointsSet = eventType === "tournament" && eventPlacementPoints.some(p => p.points > 0);
     const hasStandingsConfig = eventType === "tournament" && (statParticipationPts > 0 || statRows.length > 0 || statMatchParticipationPts !== 0 || placementPointsSet);
     const hasEventConfig = eventStatFields.length > 0;
-    const hasParticipationConfig = statParticipationPts > 0 || participationCoins > 0;
-    const hasSpectatorConfig = spectatorMode && (statSpectatorParticipationPts > 0 || spectatorCoins > 0);
+    const hasParticipationConfig = statParticipationPts > 0;
+    const hasSpectatorConfig = spectatorMode && statSpectatorParticipationPts > 0;
     const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
     // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (oder wechselnden Formaten) — sonst nicht speichern
     const matchWinAllowed = eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat));
@@ -677,12 +653,9 @@ export function useEventWizard({
     const seriesStatConfig = (hasStandingsConfig || hasEventConfig || hasParticipationConfig || hasSpectatorConfig || dominionEnabled)
       ? JSON.stringify({
           participationPoints: statParticipationPts,
-          participationCoins,
           spectatorParticipationPoints: spectatorMode ? statSpectatorParticipationPts : 0,
           ...(placementPointsSet && { eventPlacementPoints }),
           ...(eventType === "tournament" && statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),
-          spectatorParticipationCoins: spectatorMode ? spectatorCoins : 0,
-          transferToGlobalRanking: statPtsToGlobalRanking,
           stats: statRows.filter(r => r.field.trim()).map(r => ({ ...r, field: r.field.trim() })),
           ...(eventStatFields.length > 0 && { eventStatFields }),
           ...(winnerStatField && (eventStatFields.includes(winnerStatField) || winnerStatField === TURNIERPUNKTE_STAT) && { winnerStatField }),
@@ -693,7 +666,6 @@ export function useEventWizard({
               enabled: true,
               triggerStats: dominionTriggerStats,
               threshold: dominionThreshold,
-              coins: dominionCoins,
               seriesPoints: dominionSeriesPoints,
             },
           }),
@@ -768,7 +740,7 @@ export function useEventWizard({
     gamePrefill,
     proposalPrefill,
     publishMode, setPublishMode, publishAt, setPublishAt,
-    playHomeAway, setPlayHomeAway, pointsMode, setPointsMode, coinsWin, setCoinsWin, coinsDraw, setCoinsDraw,
+    playHomeAway, setPlayHomeAway, pointsMode, setPointsMode, resultWinPts, setResultWinPts, resultDrawPts, setResultDrawPts,
     checkInEnabled, setCheckInEnabled,
     isRoundRobinFamily, startInPast, pendingDraft, restoreDraft, discardDraft,
     series,
@@ -887,8 +859,6 @@ export function useEventWizard({
     eventPlacementPoints,
     setEventPlacementPoints,
     setStatMatchParticipationPts,
-    statPtsToGlobalRanking,
-    setStatPtsToGlobalRanking,
     statRows,
     setStatRows,
     seriesHidden,
@@ -908,21 +878,10 @@ export function useEventWizard({
     setDominionTriggerStats,
     dominionThreshold,
     setDominionThreshold,
-    dominionCoins,
-    setDominionCoins,
     dominionSeriesPoints,
     setDominionSeriesPoints,
-    participationCoins,
-    setParticipationCoins,
-    participationRankPts,
-    setParticipationRankPts,
-    placements,
-    setPlacements,
-    spectatorCoins,
-    setSpectatorCoins,
-    spectatorRankPts,
-    setSpectatorRankPts,
     polls,
+    previewRewards,
     setPolls,
     isEventMode,
     isSeriesMode,

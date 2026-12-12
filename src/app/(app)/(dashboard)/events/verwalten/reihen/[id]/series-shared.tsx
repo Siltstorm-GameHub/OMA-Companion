@@ -82,9 +82,10 @@ export const DEFAULT_POLL_ITEM: PollConfig = {
   customAnswers: [],
   startOffsetHours: 0,
   endOffsetHours: 24,
-  participationCoins: 10,
+  // Münzen fürs Abstimmen und den Umfragesieg sind fest (lib/reward-rules.ts)
+  participationCoins: 0,
   participationSeriesPoints: 0,
-  winnerCoins: 100,
+  winnerCoins: 0,
   winnerRankPoints: 0,
 };
 export const STATUS_CONFIG: Record<string, { label: string; cls: string }> = {

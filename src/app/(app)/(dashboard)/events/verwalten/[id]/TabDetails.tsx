@@ -27,7 +27,7 @@ import TeamModeFields from "@/components/teams/TeamModeFields";
 
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
-  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, participationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
+  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
   // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, Team-Events immer Training,
   // Turnier immer mit Sieger, Zuschauer nur bei Special
   const teamBound = !!(squadId || event.series?.squadId);
@@ -323,7 +323,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                 <p className="px-2.5 py-2 text-xs text-muted">
                   {startAt ? formatBerlinDate(fromDatetimeLocalBerlin(startAt), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "kein Termin"}
                   {" · "}{playerCount}{maxPlayers ? `/${maxPlayers}` : ""} Spieler
-                  {!event.series && participationCoins > 0 && <> · +{participationCoins} Münzen</>}
+                  {previewParticipationCoins > 0 && <> · +{previewParticipationCoins} Münzen</>}
                 </p>
               </div>
               {!coverImageUrl && <p className="text-xs text-subtle">Ohne eigenes Bild zeigt die App das Spiel-Cover.</p>}

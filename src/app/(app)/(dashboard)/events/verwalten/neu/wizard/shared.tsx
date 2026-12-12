@@ -77,21 +77,15 @@ export type SeasonPrefill = {
   rules?: string;
   maxPlayers?: string;
   spectatorMode: boolean;
-  spectatorCoins: number;
-  spectatorRankPts: number;
   statParticipationPts: number;
   statSpectatorParticipationPts: number;
   /** Tabellenpunkte je Platz im Termin (seriesStatConfig.eventPlacementPoints) */
   eventPlacementPoints?: { place: number; points: number }[];
   /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
   statMatchParticipationPts?: number;
-  statPtsToGlobalRanking: boolean;
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
-  participationCoins: number;
-  participationRankPts: number;
-  placements: PlacementReward[];
   polls: PollConfig[];
   /** Turniervorlage der Vorsaison (Gruppenphase, Check-in, Punktemodus) */
   tournamentTemplate: TournamentTemplate;
@@ -99,7 +93,6 @@ export type SeasonPrefill = {
     enabled: boolean;
     triggerStats: string[];
     threshold: number;
-    coins: number;
     seriesPoints: number;
   };
 };
@@ -155,11 +148,6 @@ export type EventTemplate = {
   /** OMA Original (nur das Event selbst, nicht über die Reihe geerbt) */
   omaOriginal?: boolean;
   spectatorMode: boolean;
-  spectatorCoins: number;
-  spectatorRankPts: number;
-  participationCoins: number;
-  participationRankPts: number;
-  placements: PlacementReward[];
   polls: PollConfig[];
   format: string;
   playHomeAway: boolean;

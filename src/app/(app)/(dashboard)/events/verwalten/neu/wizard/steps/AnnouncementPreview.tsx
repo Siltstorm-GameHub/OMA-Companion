@@ -10,7 +10,8 @@ type Preview = { title: string; description: string; fields: { name: string; val
  * (inkl. Benachrichtigungs-Vorlage) erzeugt wie die echte Nachricht, siehe buildNewEventEmbed().
  */
 export default function AnnouncementPreview({ w }: { w: EventWizard }) {
-  const { title, game, genre, startAt, maxPlayers, participationCoins, publishMode, eventType, format, seriesFixedFormat, playHomeAway } = w;
+  const { title, game, genre, startAt, maxPlayers, previewRewards, publishMode, eventType, format, seriesFixedFormat, playHomeAway } = w;
+  const participationCoins = previewRewards.participationCoins;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [failed, setFailed] = useState(false);
   const effectiveFormat = eventType !== "tournament" ? null

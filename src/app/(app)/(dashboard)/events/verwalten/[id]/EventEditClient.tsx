@@ -5,7 +5,7 @@ import { Save, Trophy, CheckCircle2, ExternalLink } from "@/components/icons";
 import SeriesIcon from "@/components/SeriesIcon";
 import EventCategoryBadge from "@/components/EventCategoryBadge";
 import { LIFECYCLE_STEPS } from "@/lib/event-manage";
-import { HeaderMenu, SNAPSHOT_TAB, type EventEditProps, type PlacementReward, type TabKey } from "./edit-shared";
+import { HeaderMenu, SNAPSHOT_TAB, type EventEditProps, type TabKey } from "./edit-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { useEventEdit } from "./useEventEdit";
 import TabDetails from "./TabDetails";
@@ -21,7 +21,7 @@ import TabGoal from "./TabGoal";
 export default function EventEditClient(props: EventEditProps) {
   const ctx = useEventEdit(props);
   const { event, isSeriesEvent, loading, activeTab, setActiveTab, ConfirmDialogElement, dirty, changedCount, discardChanges, handleSave, isUpcoming, canDelete, deleteEvent, tabs, bracketTournament, step, statusLine, nextStep, backHref,
-    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart, rewardLimits, participationCoins, participationRankPts, placements } = ctx;
+    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart } = ctx;
   const overview = props.overview ?? null;
 
   // (7) Ungespeicherte Änderungen je Reiter
@@ -33,17 +33,10 @@ export default function EventEditClient(props: EventEditProps) {
       if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) dirtyTabs.add(SNAPSHOT_TAB[k] ?? "details");
     }
   }
-  // (6) Belohnungen über dem Limit (Mitglieder-Events)
-  const overLimit = !!rewardLimits && (
-    Number(participationCoins) > rewardLimits.participationCoins
-    || Number(participationRankPts) > rewardLimits.participationRankPts
-    || placements.some((p: PlacementReward) => p.coins > (rewardLimits.placementCoins[p.place - 1] ?? rewardLimits.placementCoinsOther))
-  );
   const readyCount = [...registeredIds].filter(id => checkedInIds.has(id)).length;
   const tabBadge = (key: TabKey): { text: string; tone: "count" | "alert" | "warn" } | null => {
     if (key === "participants") return { text: String(event._count.registrations), tone: "count" };
     if ((key === "tournament" || key === "bracket") && overview?.pendingReports) return { text: `${overview.pendingReports} offen`, tone: "alert" };
-    if (key === "rewards" && overLimit) return { text: "über Limit", tone: "warn" };
     return null;
   };
   // (5) Kennzahlen der Übersicht — jede führt dorthin, wo man etwas tun kann

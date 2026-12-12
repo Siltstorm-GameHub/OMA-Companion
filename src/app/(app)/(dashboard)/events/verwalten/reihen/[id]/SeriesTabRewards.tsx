@@ -72,7 +72,7 @@ function TablePointsOverview({ ctx }: { ctx: SeriesDetail }) {
 
 /** Reiter "Belohnungen": feste Belohnungen (lib/reward-rules.ts), Special-Werte nach Rolle, Tabellenpunkte. */
 export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
-  const { series, isArchived, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, eventPlacementCoins, eventPlacementPoints, updateEventPlacementPoints, lockedNotice } = ctx;
+  const { series, isArchived, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, eventPlacementPoints, updateEventPlacementPoints, lockedNotice } = ctx;
   return (
     <>
           {lockedNotice}
@@ -135,12 +135,12 @@ export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
               Tabellenpunkte für die Platzierung im jeweiligen Termin (nur Reihentabelle)
             </p>
             <div className="space-y-1.5">
-              {eventPlacementCoins.map(r => (
+              {eventPlacementPoints.map(r => (
                 <div key={r.place} className="flex items-center gap-2">
                   <span className="text-sm text-fg/90 flex items-center gap-1.5 w-24 shrink-0">
                     <PlaceMedal place={r.place} /> {r.place}. Platz
                   </span>
-                  <NumberInput min={0} value={eventPlacementPoints.find(p => p.place === r.place)?.points ?? 0}
+                  <NumberInput min={0} value={r.points}
                     onChange={e => updateEventPlacementPoints(r.place, Number(e.target.value))}
                     className={numCls} />
                 </div>

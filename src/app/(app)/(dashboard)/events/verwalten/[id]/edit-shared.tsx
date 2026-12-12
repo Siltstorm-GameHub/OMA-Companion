@@ -14,7 +14,6 @@ import { type CommunityGoal } from "@/lib/community-goal";
 /* ── Types ── */
 export type User = { id: string; name: string | null; username: string | null; image: string | null };
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
-export type RewardsConfig   = { participationCoins: number; participationRankPts?: number; placements: PlacementReward[] };
 export type PollConfig = {
   label: string;
   question: string;
@@ -27,14 +26,6 @@ export type PollConfig = {
   participationSeriesPoints: number;
   winnerCoins: number;
   winnerRankPoints: number;
-};
-export const DEFAULT_REWARDS: RewardsConfig = {
-  participationCoins: 10,
-  placements: [
-    { place: 1, coins: 500, rankPoints: 3 },
-    { place: 2, coins: 250, rankPoints: 2 },
-    { place: 3, coins: 100, rankPoints: 1 },
-  ],
 };
 // Punkt 3: zentrale Format-Liste (siehe @/lib/tournament-formats) statt eigener Kopie —
 // verhindert, dass dieser Reiter, TournamentManager.tsx und der Erstellungs-Wizard auseinanderlaufen.
@@ -194,10 +185,6 @@ export const STATUS_STYLES: Record<string, string> = {
 export const inputCls = "w-full rounded-control px-3 py-2 text-sm text-fg outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors";
 export const numCls   = "w-24 rounded-control px-3 py-2 text-sm text-fg outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors";
 export const labelCls = "text-xs text-subtle mb-1 block";
-export function parseRewards(json: string | null | undefined): RewardsConfig {
-  if (!json) return DEFAULT_REWARDS;
-  try { return { ...DEFAULT_REWARDS, ...JSON.parse(json) }; } catch { return DEFAULT_REWARDS; }
-}
 /** Normalisiert einen Poll-Eintrag auf das moderne Format (voterEligibility/answerType/...),
  * da ältere gespeicherte Konfigurationen noch das Legacy-Format (coins/rankPoints/type) nutzen. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -225,11 +212,6 @@ export function parsePolls(json: string | null | undefined): PollConfig[] {
     if (parsed.enabled) return [normalizePoll({ label: parsed.question ?? "MVP", question: parsed.question ?? "", coins: parsed.coins ?? 250, rankPoints: parsed.rankPoints ?? 3 })];
     return [];
   } catch { return []; }
-}
-export function parseSpectatorReward(json: string | null | undefined) {
-  if (!json) return { coins: 5, rankPoints: 0 };
-  try { return JSON.parse(json) as { coins: number; rankPoints: number }; }
-  catch { return { coins: 5, rankPoints: 0 }; }
 }
 export type TabKey = "details" | "rewards" | "tournament" | "bracket" | "participants" | "series" | "goal";
 export type SquadOption = { id: string; name: string };
@@ -297,8 +279,7 @@ export type EventEditProps = {
 
 /** Welche Einstellungen gehören zu welchem Reiter (für den Punkt "ungespeichert" am Reiter) */
 export const SNAPSHOT_TAB: Record<string, TabKey> = {
-  eventKind: "rewards", participationCoins: "rewards", participationRankPts: "rewards", placements: "rewards", polls: "rewards",
-  spectatorCoins: "rewards", spectatorRankPts: "rewards",
+  eventKind: "rewards", polls: "rewards",
   seriesWinnerMode: "series", seriesWinnerStatField: "series",
   goal: "goal",
 };

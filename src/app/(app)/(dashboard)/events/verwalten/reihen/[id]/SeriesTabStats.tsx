@@ -13,7 +13,7 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isModerator, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isModerator, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
   const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
   // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
   // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
@@ -102,7 +102,7 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                       const on = dominionThreshold === n && dominionSeriesPoints === n;
                       return (
                         <button key={n} type="button" aria-pressed={on}
-                          onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); setDominionCoins(0); }}
+                          onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); }}
                           className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-warning/50 bg-amber-500/10 text-amber-300" : "border-line text-subtle hover:border-line-strong"}`}>
                           <span className="block text-sm font-semibold">{n}er-Bonus</span>
                           {n}× in Folge → {n} Tabellenpunkte

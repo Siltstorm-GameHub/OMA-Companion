@@ -11,7 +11,6 @@ import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { MAX_END_COUNT, nextSeasonSchedule, parseSchedule, planUpcoming, suggestSchedule } from "@/lib/series-schedule";
 
 type StatRow = { field: string; pointsPer: number; eventPointsPer?: number; isWinnerStat?: boolean; isMatchWinStat?: boolean };
-type PlacementReward = { place: number; coins: number; rankPoints: number };
 type PollConfig = {
   label: string;
   question: string;
@@ -31,9 +30,6 @@ type StatConfig = {
   participationPoints?: number;
   spectatorParticipationPoints?: number;
   matchParticipationPoints?: number;
-  participationCoins?: number;
-  spectatorParticipationCoins?: number;
-  transferToGlobalRanking?: boolean;
   stats?: StatRow[];
   winnerStatKeys?: string[];
   matchWinStatKeys?: string[];
@@ -106,19 +102,13 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
   const sampleEvent = await prisma.event.findFirst({
     where: { seriesId: id },
     orderBy: { startAt: "desc" },
-    select: { type: true, spectatorMode: true, spectatorRewardJson: true },
+    select: { type: true, spectatorMode: true },
   });
 
   const statCfg: StatConfig = (() => {
     try { return series.seriesStatConfig ? JSON.parse(series.seriesStatConfig) : {}; } catch { return {}; }
   })();
-  const rewards: { participationCoins?: number; placements?: PlacementReward[] } = (() => {
-    try { return series.placementRewardsJson ? JSON.parse(series.placementRewardsJson) : {}; } catch { return {}; }
-  })();
   const polls = parsePollConfigs(series.pollsConfigJson ?? series.pollConfigJson);
-  const spectatorReward: { coins?: number; rankPoints?: number } = (() => {
-    try { return sampleEvent?.spectatorRewardJson ? JSON.parse(sampleEvent.spectatorRewardJson) : {}; } catch { return {}; }
-  })();
 
   const winnerStatKeySet = new Set(statCfg.winnerStatKeys ?? []);
   const matchWinStatKeySet = new Set(statCfg.matchWinStatKeys ?? []);
@@ -164,30 +154,19 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     rules: series.rules ?? "",
     maxPlayers: parseTermTemplate(series.termTemplateJson)?.maxPlayers ? String(parseTermTemplate(series.termTemplateJson)!.maxPlayers) : "",
     spectatorMode: sampleEvent?.spectatorMode ?? false,
-    spectatorCoins: spectatorReward.coins ?? 5,
-    spectatorRankPts: spectatorReward.rankPoints ?? 0,
     statParticipationPts: statCfg.participationPoints ?? 5,
     statSpectatorParticipationPts: statCfg.spectatorParticipationPoints ?? 3,
     eventPlacementPoints: statCfg.eventPlacementPoints,
     statMatchParticipationPts: statCfg.matchParticipationPoints ?? 0,
-    statPtsToGlobalRanking: statCfg.transferToGlobalRanking ?? false,
     statRows,
     eventStatFields: statCfg.eventStatFields ?? [],
     winnerStatField: statCfg.winnerStatField ?? "",
-    participationCoins: statCfg.participationCoins ?? rewards.participationCoins ?? 10,
-    participationRankPts: 0,
-    placements: rewards.placements ?? [
-      { place: 1, coins: 500, rankPoints: 3 },
-      { place: 2, coins: 250, rankPoints: 2 },
-      { place: 3, coins: 100, rankPoints: 1 },
-    ],
     polls,
     tournamentTemplate: parseTournamentTemplate(series.tournamentTemplateJson),
     dominion: {
       enabled: statCfg.dominionBonus?.enabled ?? false,
       triggerStats: statCfg.dominionBonus?.triggerStats ?? [],
       threshold: statCfg.dominionBonus?.threshold ?? 3,
-      coins: statCfg.dominionBonus?.coins ?? 0,
       seriesPoints: statCfg.dominionBonus?.seriesPoints ?? 5,
     },
   };

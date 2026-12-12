@@ -3,7 +3,7 @@
 import type { TournamentTemplate } from "@/lib/series-seasons";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
 import { MODE_LABEL, describeSchedule, type SeriesSchedule } from "@/lib/series-schedule";
-import type { PlacementReward, PollConfig, SeasonPrefill, StatRow } from "./shared";
+import type { PollConfig, SeasonPrefill, StatRow } from "./shared";
 
 export type SeasonState = {
   name: string;
@@ -23,10 +23,10 @@ export type SeasonState = {
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
-  participationCoins: number;
-  placements: PlacementReward[];
+  /** Tabellenpunkte je Platz im Termin (seriesStatConfig.eventPlacementPoints) */
+  eventPlacementPoints?: { place: number; points: number }[];
   polls: PollConfig[];
-  dominion: { enabled: boolean; triggerStats: string[]; threshold: number; coins: number; seriesPoints: number };
+  dominion: { enabled: boolean; triggerStats: string[]; threshold: number; seriesPoints: number };
   seriesHidden: boolean;
   seriesRegistrationLocked: boolean;
   seriesSquadId: string;
@@ -86,14 +86,8 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   changed("Sieger über", prev.winnerStatField, cur.winnerStatField);
 
   // Belohnungen
-  changed("Teilnahme-Münzen", prev.participationCoins, cur.participationCoins);
-  const places = [...new Set([...prev.placements, ...cur.placements].map(p => p.place))].sort((a, b) => a - b);
-  for (const place of places) {
-    const p = prev.placements.find(x => x.place === place);
-    const c = cur.placements.find(x => x.place === place);
-    const fmt = (r?: PlacementReward) => (r ? `${r.coins} Münzen${r.rankPoints > 0 ? ` + ${r.rankPoints} RP` : ""}` : "–");
-    if (fmt(p) !== fmt(c)) out.push(`Endplatzierung ${place}.: ${fmt(p)} → ${fmt(c)}`);
-  }
+  const placePts = (list: { place: number; points: number }[] | undefined, place: number) => list?.find(x => x.place === place)?.points ?? 0;
+  for (const place of [1, 2, 3]) changed(`Tabellenpunkte für Platz ${place} im Termin`, placePts(prev.eventPlacementPoints, place), placePts(cur.eventPlacementPoints, place));
   const prevPolls = new Set(prev.polls.map(p => p.label));
   const curPolls = new Set(cur.polls.map(p => p.label));
   for (const l of curPolls) if (!prevPolls.has(l)) out.push(`+ Umfrage „${l}“`);
@@ -104,7 +98,6 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   else if (cur.dominion.enabled) {
     changed("Dominion-Schwelle", prev.dominion.threshold, cur.dominion.threshold);
     changed("Dominion-Tabellenpunkte", prev.dominion.seriesPoints, cur.dominion.seriesPoints);
-    changed("Dominion-Münzen", prev.dominion.coins, cur.dominion.coins);
   }
 
   // Turniervorlage
