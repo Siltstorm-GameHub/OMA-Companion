@@ -47,7 +47,6 @@ function templateLabel(t: TournamentTemplate): string[] {
       + (gs.thirdPlaceMatch ? ", Spiel um Platz 3" : ""));
   }
   if (t.checkInEnabled) out.push(`Check-in ${CHECK_IN_MINUTES} Min.`);
-  if (t.matchResultPoints) out.push(`Liga ${t.matchResultPoints.win}/${t.matchResultPoints.draw} Münzen je Sieg/Remis`);
   return out;
 }
 

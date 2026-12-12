@@ -2,7 +2,7 @@ import { resolveEventChannelId } from "@/lib/event-discord-channel";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireEventManager } from "@/lib/roles";
-import { computeEventRewards, hasWinnerFor, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
+import { computeEventRewards, hasWinnerFor, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOfEvent, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -289,8 +289,9 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // Eventtyp für die Belohnungsregeln: interne Team-Events (direkt oder über die Reihe an ein Team
   // gebunden) zählen immer als Training.
   const isTeamEvent = !!(event.squadId ?? event.series?.squadId);
-  const rewardType = rewardEventTypeOf({ category: event.category, teamBound: isTeamEvent });
-  const specialRewards = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson) : undefined;
+  // Termine einer Reihe: Eventtyp der Reihe (rewardEventTypeOfEvent), Special-Werte notfalls aus der Reihe
+  const rewardType = rewardEventTypeOfEvent(event);
+  const specialRewards = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson) : undefined;
 
   // Community-Events haben keine Platzierung (lib/event-placement.ts): Rangliste, Sieger und
   // Platzierungs-Belohnungen aus dem Request werden verworfen — es gibt nur Teilnahme-Belohnungen.

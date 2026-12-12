@@ -160,10 +160,7 @@ export function useEventWizard({
   const [publishAt, setPublishAt]     = useState("");
   // Turnier-Optionen direkt im Wizard (vorher erst nachträglich im Reiter "Turnier")
   const [playHomeAway, setPlayHomeAway] = useState(tpl?.playHomeAway ?? false);
-  const [pointsMode, setPointsMode]     = useState<"placement" | "matchResult">(tpl?.matchResultPoints ? "matchResult" : "placement");
-  // Liga-Modus: Tabellenpunkte im Turnier für Sieg/Unentschieden (keine Münzen)
-  const [resultWinPts, setResultWinPts]         = useState(tpl?.matchResultPoints?.win ?? 30);
-  const [resultDrawPts, setResultDrawPts]       = useState(tpl?.matchResultPoints?.draw ?? 10);
+  // Liga-Modus: die Tabelle wertet immer Sieg/Unentschieden/Niederlage — ohne Münzen pro Match
   const [checkInEnabled, setCheckInEnabled] = useState(tpl?.checkInEnabled ?? false);
   const [eventRegistrationLocked, setEventRegistrationLocked] = useState(tpl?.registrationLocked ?? false);
   const [eventOmaOriginal, setEventOmaOriginal] = useState(tpl?.omaOriginal ?? false);
@@ -317,9 +314,6 @@ export function useEventWizard({
     publishMode,
     publishAt,
     playHomeAway,
-    pointsMode,
-    resultWinPts,
-    resultDrawPts,
     checkInEnabled,
     eventRegistrationLocked,
     eventOmaOriginal,
@@ -386,9 +380,6 @@ export function useEventWizard({
     publishMode: setPublishMode,
     publishAt: setPublishAt,
     playHomeAway: setPlayHomeAway,
-    pointsMode: setPointsMode,
-    resultWinPts: setResultWinPts,
-    resultDrawPts: setResultDrawPts,
     checkInEnabled: setCheckInEnabled,
     eventRegistrationLocked: setEventRegistrationLocked,
     eventOmaOriginal: setEventOmaOriginal,
@@ -446,11 +437,6 @@ export function useEventWizard({
     const t = parseTournamentTemplate(s?.tournamentTemplateJson);
     if (t.checkInEnabled) {
       setCheckInEnabled(true);
-    }
-    if (t.matchResultPoints) {
-      setPointsMode("matchResult");
-      setResultWinPts(t.matchResultPoints.win);
-      setResultDrawPts(t.matchResultPoints.draw);
     }
   }
 
@@ -596,7 +582,8 @@ export function useEventWizard({
       description: description || null,
       ...(eventCoverUrl.trim() && { coverImageUrl: eventCoverUrl.trim() }),
       rules: eventRules.trim() || null,
-      registrationClosesAt: registrationClosesAt && !eventRegistrationLocked ? fromDatetimeLocalBerlin(registrationClosesAt).toISOString() : null,
+      // Turnier mit Check-in: Anmeldung bis zum Start, kein eigener Schluss
+      registrationClosesAt: registrationClosesAt && !eventRegistrationLocked && !(eventType === "tournament" && !isBlocksEvent && checkInEnabled) ? fromDatetimeLocalBerlin(registrationClosesAt).toISOString() : null,
       ...(!isCommunity && partnerIds.length > 0 && { partnerIds }),
       type: ruleEventType,
       seriesId,
@@ -620,7 +607,6 @@ export function useEventWizard({
       const chosenFormat = seriesFixedFormat ?? format;
       // "liga" bleibt intern der gespeicherte Wert für Liga mit Hin-/Rückrunde
       body.format = !seriesFixedFormat && format === "round_robin" && playHomeAway ? "liga" : chosenFormat;
-      if (isRoundRobinFamily && pointsMode === "matchResult") body.matchResultPoints = { win: resultWinPts, draw: resultDrawPts };
       if (checkInEnabled) {
         body.checkInEnabled = true;
       }
@@ -786,7 +772,7 @@ export function useEventWizard({
     gamePrefill,
     proposalPrefill,
     publishMode, setPublishMode, publishAt, setPublishAt,
-    playHomeAway, setPlayHomeAway, pointsMode, setPointsMode, resultWinPts, setResultWinPts, resultDrawPts, setResultDrawPts,
+    playHomeAway, setPlayHomeAway, 
     checkInEnabled, setCheckInEnabled,
     isRoundRobinFamily, startInPast, pendingDraft, restoreDraft, discardDraft,
     series,

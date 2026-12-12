@@ -39,7 +39,7 @@ import {
 } from "@/lib/community-goal";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { capValue, withTeamLimits } from "@/lib/captain-reward-limits";
-import { rewardEventTypeOf } from "@/lib/reward-rules";
+import { rewardEventTypeOfEvent } from "@/lib/reward-rules";
 import { dispatchEventNotification } from "@/lib/notify-dispatch";
 import { parseEntryStats } from "@/lib/avg-stats";
 import { mayHaveGoalWhere, resolveEventGoal } from "@/lib/event-goal";
@@ -176,7 +176,7 @@ export async function checkCommunityGoal(eventId: string, opts: { silent?: boole
       const allLimits = isCommunity ? await getCommunityLimits() : null;
       const limits = withTeamLimits(allLimits ? (ev.seriesId ? allLimits.seriesEvent : allLimits.standalone) : null, !!(ev.squadId ?? ev.series?.squadId));
       // Training (auch interne Team-Events) gibt bei Community-Zielen nie Münzen (lib/reward-rules.ts)
-      const isTraining = rewardEventTypeOf({ category: ev.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) }) === "training";
+      const isTraining = rewardEventTypeOfEvent(ev) === "training";
       const cap = (coins: number) => isTraining ? 0 : limits ? capValue(coins, limits.goalRewardCoins) : coins;
       const coins = cap(goal.rewardCoins ?? 0);
       const seriesPointsPer = limits ? capValue(goal.rewardSeriesPoints ?? 0, limits.goalSeriesPoints) : (goal.rewardSeriesPoints ?? 0);

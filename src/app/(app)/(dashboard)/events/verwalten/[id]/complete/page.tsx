@@ -1,5 +1,5 @@
 import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { participationCoinsFor, participationRankPointsFor, PLACEMENT_RANK_PLACES, spectatorRewardFor, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
+import { participationCoinsFor, participationRankPointsFor, PLACEMENT_RANK_PLACES, spectatorRewardFor, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOfEvent } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
@@ -67,6 +67,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
             name: true,
             icon: true,
             seriesStatConfig: true,
+            category: true,
             placementRewardsJson: true,
             pollConfigJson: true,
             seriesStandingsJson: true,
@@ -266,8 +267,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   })();
 
   // Feste Belohnungen (lib/reward-rules.ts) — genau die Werte, die /api/admin/events/[id]/complete auszahlt
-  const isTeamEvent = !!(event.squadId ?? event.series?.squadId);
-  const rewardType = rewardEventTypeOf({ category: event.category, teamBound: isTeamEvent });
+  const rewardType = rewardEventTypeOfEvent(event);
   const special = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson) : undefined;
   const winnerOn = hasWinnerFor(rewardType, eventHasPlacement(event));
   const rewardsConfig: RewardsConfig = {

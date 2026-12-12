@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { gameVoteDrawBlock } from "@/lib/game-vote/service";
-import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { capMatchResultPoints } from "@/lib/captain-reward-limits";
+import { requireEventManager } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { generateBracket, generateRoundRobin } from "@/lib/tournaments/generate";
 import { withSanitizedGoal } from "@/lib/community-goal";
@@ -11,14 +10,15 @@ export async function POST(req: NextRequest) {
   // Community-Ziel nur bei Skill-Index und nur mit vorhandenen Stat-Feldern, siehe lib/community-goal.ts
   const statConfig = withSanitizedGoal(rawStatConfig, format ?? "single_elimination", statFields);
   if (!eventId) return NextResponse.json({ error: "eventId ist Pflicht" }, { status: 400 });
-  const currentUser = await requireEventManager(eventId);
+  await requireEventManager(eventId);
   // Spielwahl: Turnier erst starten, wenn Spiel gewählt und Regeln freigegeben sind (lib/game-vote)
   if (autoGenerate || status !== "pending") {
     const block = await gameVoteDrawBlock(eventId);
     if (block) return NextResponse.json({ error: block }, { status: 409 });
   }
-  // Squad-Captains: Münzen pro Match-Ergebnis auf die Obergrenze kappen (captain-reward-limits.ts)
-  const pointsConfig = hasMinRole(currentUser.role, "moderator") ? rawPointsConfig : capMatchResultPoints(rawPointsConfig);
+  // Feste Belohnungsregeln: keine Münzen pro Match (pointsConfig { win, draw }) für neue Turniere
+  void rawPointsConfig;
+  const pointsConfig = null;
 
   const existing = await prisma.event.findUnique({
     where: { id: eventId },

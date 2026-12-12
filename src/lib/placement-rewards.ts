@@ -4,7 +4,7 @@
 import { eventHasPlacement } from "./event-placement";
 import {
   participationCoinsFor, participationRankPointsFor, seasonBonusPayout, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
-  parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, rewardFactor, spectatorRewardFor, voteRewardFor,
+  parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOfEvent, rewardFactor, spectatorRewardFor, voteRewardFor,
 } from "./reward-rules";
 
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
@@ -49,7 +49,7 @@ export function eventPayout(ev: {
   squadId?: string | null;
   series?: { seriesStatConfig?: string | null; placementRewardsJson?: string | null; squadId?: string | null; category?: string | null } | null;
 }): EventPayout {
-  const rewardType = rewardEventTypeOf({ category: ev.category ?? ev.series?.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) });
+  const rewardType = rewardEventTypeOfEvent(ev);
   const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
   const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
   const placements: PlacementReward[] = hasWinner
@@ -85,7 +85,7 @@ export function eventPollRewards(ev: Parameters<typeof eventPayout>[0]): {
   vote: { coins: number; rankPoints: number };
   winner: { coins: number; rankPoints: number };
 } {
-  const rewardType = rewardEventTypeOf({ category: ev.category ?? ev.series?.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) });
+  const rewardType = rewardEventTypeOfEvent(ev);
   const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
   const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
   return { vote: voteRewardFor(rewardType, special), winner: pollWinnerRewardFor(rewardType, hasWinner, special) };

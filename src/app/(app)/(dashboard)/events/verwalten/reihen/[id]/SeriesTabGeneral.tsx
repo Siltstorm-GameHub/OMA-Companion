@@ -1,7 +1,6 @@
 "use client";
 import { ruleCategory } from "@/lib/event-rules-guard";
-import { GENRES } from "@/lib/app-icons";
-import AppIcon from "@/components/AppIcon";
+import GenreField from "@/components/GenreField";
 import { Hash } from "@/components/icons";
 import { Gamepad2, Swords, Monitor, Eye, EyeOff, Lock, Unlock } from "@/components/icons";
 import ImageUploadField from "@/components/ImageUploadField";
@@ -117,19 +116,9 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
             <Field label={<><Swords className="w-3 h-3" /> Festes Turnierformat</>}>
               <FormatSelect value={fixedFormat} onChange={setFixedFormat} className={inputCls} noneLabel="– Kein festes Format –" />
             </Field>
-            <Field label="Genre">
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {GENRES.map(g => (
-                  <button key={g.value} type="button" onClick={() => setGenre(genre === g.value ? "" : g.value)}
-                    className={`flex flex-col items-center gap-1.5 rounded-control p-2 border transition-all ${
-                      genre === g.value ? "border-primary/60 bg-primary/10" : "border-line bg-surface-2 hover:border-line-strong"
-                    }`}>
-                    <AppIcon kind="genre" name={g.value} size={32} />
-                    <span className={`text-xs font-medium leading-tight text-center ${genre === g.value ? "text-primary-fg" : "text-subtle"}`}>{g.label}</span>
-                  </button>
-                ))}
-              </div>
-            </Field>
+            {/* Genre: aus der Spieleliste, Auswahl nur für Spiele außerhalb der Liste */}
+            <GenreField game={fixedGame} value={genre || null} onChange={v => setGenre(v ?? "")} label="Genre"
+              labelCls="text-xs text-subtle mb-1.5" iconSize={32} allowWithoutGame />
             <Field label={<><Monitor className="w-3 h-3" /> Plattform</>}>
               <div className="flex gap-2 flex-wrap">
                 {PLATFORMS.map(p => {

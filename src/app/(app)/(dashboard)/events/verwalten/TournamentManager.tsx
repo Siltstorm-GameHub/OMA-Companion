@@ -351,7 +351,7 @@ export default function TournamentManager({
   };
   // Draw-Eingabe hängt am tatsächlich konfigurierten Punktemodus (win/draw-Keys), nicht mehr
   // am Format-String — round_robin kann jetzt ebenfalls mit Sieg/Unentschieden-Münzen laufen.
-  const supportsDraw = "win" in pointsConfigRaw || "draw" in pointsConfigRaw;
+  const supportsDraw = tournament.format === "round_robin" || tournament.format === "liga" || "win" in pointsConfigRaw || "draw" in pointsConfigRaw;
   const rounds = tournament.matches.length ? Math.max(...tournament.matches.map(m => m.round)) : 0;
   // Label (inkl. gespeichertem Altwert "liga") aus der zentralen Format-Liste
   const formatLabel = centralFormatLabel(tournament.format);

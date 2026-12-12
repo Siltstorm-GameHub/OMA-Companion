@@ -84,6 +84,18 @@ export const SPECIAL_LIMITS = {
  * Eventtyp eines Events/einer Reihe. Interne Team-Events (auf ein Team beschränkt) sind immer Training.
  * Altwerte casual/community_event gelten als Spieleabend.
  */
+/** Eventtyp eines Events für die Belohnungen: Termine einer Reihe haben immer den Eventtyp der Reihe
+ *  (event.category kann bei älteren Terminen noch abweichen); an ein Team gebunden → Training. */
+export function rewardEventTypeOfEvent(ev: {
+  category?: string | null; squadId?: string | null;
+  series?: { category?: string | null; squadId?: string | null } | null;
+}): RewardEventType {
+  return rewardEventTypeOf({
+    category: ev.series ? (ev.series.category ?? ev.category) : ev.category,
+    teamBound: !!(ev.squadId ?? ev.series?.squadId),
+  });
+}
+
 export function rewardEventTypeOf(ev: { category?: string | null; teamBound?: boolean }): RewardEventType {
   if (ev.teamBound) return "training";
   switch (ev.category) {

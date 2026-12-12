@@ -38,18 +38,6 @@ export const CATEGORIES: { value: EventCategory; label: string; emoji: string }[
   { value: "training",        label: "Training",    emoji: "🎓" },
   { value: "special",         label: "Special",     emoji: "⭐" },
 ];
-/** Sieg/Unentschieden-Münzen pro Match (Liga-Modus "Sieg/Unentschieden-Münzen") aus pointsConfig.
- *  Platzierungsbelohnungen stehen NICHT mehr in pointsConfig, sondern im Reiter "Belohnungen"
- *  (placementRewardsJson, siehe lib/placement-rewards.ts). */
-export function parseTmtConfig(pc: string | null) {
-  const d = { win: 30, draw: 10 };
-  if (!pc) return d;
-  try {
-    const p = JSON.parse(pc) as Record<string, unknown>;
-    const n = (v: unknown, fb: number) => (typeof v === "number" ? v : fb);
-    return { win: n(p["win"], 30), draw: n(p["draw"], 10) };
-  } catch { return d; }
-}
 /** Leitet die Statistik-Felder aus den Eventreihen-Wizard-Einstellungen (seriesStatConfig) ab. */
 export function deriveStatFieldsFromSeries(series: { seriesStatConfig?: string | null } | null | undefined): string[] | null {
   if (!series?.seriesStatConfig) return null;

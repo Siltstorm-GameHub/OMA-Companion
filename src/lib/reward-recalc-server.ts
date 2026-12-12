@@ -22,7 +22,7 @@ import { COIN_PREFIX, RANK_PREFIX } from "./points";
 import { seasonLabel } from "./month-season";
 import {
   BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward, parseSeasonBonus, parseSpecialRewards, seasonBonusPayout,
-  pollWinnerRewardFor, rewardEventTypeOf,
+  pollWinnerRewardFor, rewardEventTypeOf, rewardEventTypeOfEvent,
 } from "./reward-rules";
 import {
   LEGACY_RECALC_REASON, LEGACY_TRANSFER_REASON, RECALC_FALLBACK_START, RECALC_REASON, RECALC_REST_REASON, bookedEventRankPoints, diffMaps,
@@ -104,7 +104,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     const dominionToRanking = !!statCfg.transferToGlobalRanking;
     if (ev.series && dominionToRanking) transferSeries.set(ev.series.id, ev.series.seriesStatConfig);
 
-    const type = rewardEventTypeOf({ category: ev.category, teamBound: !!(ev.squadId ?? ev.series?.squadId) });
+    const type = rewardEventTypeOfEvent(ev);
     const hasWinner = eventHasPlacement(ev);
     const inTournament = new Set(ev.participants.map(p => p.userId));
     const noShowIds = ev.checkInEnabled && ev._count.matches > 0

@@ -19,7 +19,7 @@ import { goalFieldsFor, supportsCommunityGoal } from "@/lib/community-goal";
 import { resolveEventGoal } from "@/lib/event-goal";
 import { applyEventStatOverride, eventPointsActive, resolveRankStatField } from "@/lib/series-event-points";
 import { confirmEventTiming } from "@/lib/event-timing-warning";
-import { type EventEditProps, type User, type PollConfig, parseTmtConfig, deriveStatFieldsFromSeries, seriesEventStatRows, type EventStatConfigForm, parseEventStatConfig, buildEventStatConfig, parsePolls, type TabKey } from "./edit-shared";
+import { type EventEditProps, type User, type PollConfig, deriveStatFieldsFromSeries, seriesEventStatRows, type EventStatConfigForm, parseEventStatConfig, buildEventStatConfig, parsePolls, type TabKey } from "./edit-shared";
 
 /** Zustand, abgeleitete Werte und Aktionen von EventEditClient (aufgeteilt in Hook + Reiter-Komponenten). */
 export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits = null, goalStatus = null }: EventEditProps) {
@@ -100,10 +100,6 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   // weiterhin der gespeicherte Format-String für Hin-/Rückrunde-Turniere (unverändertes Backend).
   const [tmtFormat, setTmtFormat]       = useState<string>(initialTmtFormat === "liga" ? "round_robin" : initialTmtFormat);
   const [tmtPlayHomeAway, setTmtPlayHomeAway] = useState<boolean>(initialTmtFormat === "liga");
-  const [tmtPointsMode, setTmtPointsMode] = useState<"placement" | "matchResult">(initialTmtFormat === "liga" ? "matchResult" : "placement");
-  const [tmtPoints, setTmtPoints]       = useState(() =>
-    parseTmtConfig(event.pointsConfig)
-  );
   // Reihen-Stats sind in jedem Event der Reihe fest dabei; das Event kann nur Zusatz-Stats ergänzen
   const seriesStatRows = seriesEventStatRows(event.series);
   const seriesStatFieldSet = new Set(seriesStatRows.map(r => r.field));
@@ -157,7 +153,6 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const hasStat       = ["ffa", "coop_stats", "avg_stats"].includes(tmtFormat);
   const isRoundRobinFamily = tmtFormat === "round_robin";
   const isLiga        = isRoundRobinFamily && tmtPlayHomeAway;
-  const usesMatchResultPoints = isRoundRobinFamily && tmtPointsMode === "matchResult";
   const resolvedTmtFormat = isLiga ? "liga" : tmtFormat;
 
   // Sichtbarkeit, Selbst-Anmeldung, Squad und OMA Original laufen (wie alle Formularfelder) über
@@ -504,9 +499,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     if (startStatus === "active" && event.tournamentStatus !== "active"
       && !(await confirmEventTiming(confirm, "activate", formTiming()))) return;
     setTmtLoading(true);
-    // pointsConfig nur noch für Sieg/Unentschieden-Münzen pro Match — Platzierungen zahlt der
-    // Event-Abschluss aus dem Reiter "Belohnungen"
-    const config = usesMatchResultPoints ? { win: tmtPoints.win, draw: tmtPoints.draw } : null;
+    // Keine Münzen pro Match mehr (feste Belohnungsregeln) — Liga-Tabellen werten Ergebnisse ohnehin
+    const config = null;
     // Event-eigene Stat-Punkte-Konfiguration nur bei coop_stats — überschreibt für dieses Event die
     // Reihen-weite seriesStatConfig (nötig, wenn sich das Spiel/die Stat-Felder von Event zu Event
     // ändern und daher kein seriesweit fixes Punktesystem greifen kann).
@@ -803,7 +797,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const backHref = event.series ? `/events/verwalten/reihen/${event.series.id}` : "/events/verwalten";
 
   return {
-    event, squads, rewardLimits, previewParticipationCoins, router, specialRewards, setSpecialRewards, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, usesMatchResultPoints, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
+    event, squads, rewardLimits, previewParticipationCoins, router, specialRewards, setSpecialRewards, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
   };
 }
 

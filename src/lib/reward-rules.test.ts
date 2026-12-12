@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward,
   computeEventRewards, normalizeSeasonBonus, normalizeSpecialRewards, parseSpecialRewards, placementRankPoints,
-  placesFromGroups, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor,
+  placesFromGroups, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor, rewardEventTypeOfEvent,
 } from "./reward-rules";
 
 const g = (...ids: string[]) => ({ userIds: ids, units: ids.length });
@@ -130,4 +130,13 @@ test("OMA Blocks: Monatsabschluss fest", () => {
   assert.deepEqual(blocksMonthPlaceReward(10), { coins: 0, rankPoints: 1 });
   assert.deepEqual(blocksMonthPlaceReward(11), { coins: 0, rankPoints: 0 });
   assert.equal(BLOCKS_MONTH_PARTICIPATION_COINS, 20);
+});
+
+describe("Eventtyp eines Reihen-Termins", () => {
+  test("Reihe gibt den Eventtyp vor, auch wenn der Termin noch einen alten hat", () => {
+    assert.equal(rewardEventTypeOfEvent({ category: "fun", series: { category: "special" } }), "special");
+    assert.equal(rewardEventTypeOfEvent({ category: "special", series: null }), "special");
+    assert.equal(rewardEventTypeOfEvent({ category: "competitive", series: { category: null } }), "turnier");
+    assert.equal(rewardEventTypeOfEvent({ category: "special", series: { category: "special", squadId: "t1" } }), "training");
+  });
 });

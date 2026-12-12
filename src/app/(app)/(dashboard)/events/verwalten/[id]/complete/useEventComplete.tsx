@@ -263,16 +263,14 @@ export function useEventComplete({
   const effectiveParticipationCoins = rewardsConfig.participationCoins;
   const effectiveSpectatorCoins = spectatorRewardJson?.coins ?? 0;
 
-  // Platzierungs-Belohnung für dieses einzelne Event: bei Events innerhalb einer Reihe gibt es hier
-  // höchstens die seriesweit konfigurierten Bonus-Münzen (keine Rang-Punkte) — die volle Belohnung
-  // (Münzen + Rang-Punkte) kommt erst bei Abschluss der gesamten Reihe anhand der Endplatzierung.
+  // Platzierungs-Belohnung: jeder Termin einer Reihe zählt wie ein Event (lib/reward-rules.ts) —
+  // dieselben Münzen und Rang-Punkte, dazu die Tabellenpunkte der Reihe für diesen Platz.
   function getPlacementReward(place: number): PlacementReward | undefined {
-    if (seriesId) {
-      // Termine einer Reihe: nur Tabellenpunkte je Platz (Münzen dafür gibt es nicht mehr, lib/reward-rules.ts)
-      const tablePoints = seriesStatConfig?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0;
-      return tablePoints > 0 ? { place, coins: 0, rankPoints: 0, tablePoints } : undefined;
-    }
-    return rewardsConfig.placements.find(p => p.place === place);
+    const reward = rewardsConfig.placements.find(p => p.place === place);
+    if (!seriesId) return reward;
+    const tablePoints = seriesStatConfig?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0;
+    if (!reward && tablePoints <= 0) return undefined;
+    return { place, coins: reward?.coins ?? 0, rankPoints: reward?.rankPoints ?? 0, ...(tablePoints > 0 && { tablePoints }) };
   }
 
   /* ── Prüfung des Gewinner-Stats (Vergleich mit dem Stat der Reihe, fehlende Werte) ── */

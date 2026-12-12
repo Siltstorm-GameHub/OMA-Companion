@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { CHECK_IN_MINUTES } from "@/lib/checkin";
 import ImageUploadField from "@/components/ImageUploadField";
 import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
 import GameNameInput from "@/components/GameNameInput";
@@ -32,6 +34,17 @@ function SeriesChannelName({ id }: { id: string }) {
 // ── Step 1 (Event): Grunddaten ────────────────────────────────────────────────
 export default function StepEventData({ w }: { w: EventWizard }) {
   const { series, squads, forceSquad, setEventType, title, setTitle, startAt, setStartAt, endAt, setEndAt, game, setGame, maxPlayers, setMaxPlayers, description, setDescription, discordChannelId, setDiscordChannelId, seriesMode, setSeriesMode, selectedSeriesId, setSelectedSeriesId, newSeriesName, setNewSeriesName, newSeriesDesc, setNewSeriesDesc, publishMode, setPublishMode, publishAt, setPublishAt, startInPast, eventRegistrationLocked, setEventRegistrationLocked, eventSquadId, setEventSquadId, eventDataProblem, inSeries, seriesProvides, seriesOverrides, openSeriesOverride, resetSeriesOverride, selectedSeries } = w;
+  // Turnier mit Check-in: der Anmeldeschluss ergibt sich von selbst (bis zum Start, Check-in davor)
+  const checkInAuto = w.eventType === "tournament" && !w.isBlocksEvent && w.checkInEnabled;
+  const squadName = squads.find(s => s.id === eventSquadId)?.name;
+  const publishSummary = [
+    publishMode === "now" ? "Sofort veröffentlichen" : publishMode === "hidden" ? "Unsichtbar erstellen" : "Zu einem Zeitpunkt veröffentlichen",
+    eventRegistrationLocked ? "Teilnehmer trägst du selbst ein"
+      : w.registrationClosesAt && !checkInAuto ? "Anmeldung bis zum Anmeldeschluss" : "Anmeldung offen bis zum Start",
+    ...(!forceSquad && squadName ? [`nur Team ${squadName}`] : []),
+  ].join(" · ");
+  // Offen, wenn schon etwas vom Standard abweicht (Vorlage, Entwurf)
+  const [publishOpen, setPublishOpen] = useState(() => publishMode !== "now" || eventRegistrationLocked || !!w.registrationClosesAt || (!forceSquad && !!eventSquadId));
   return (
     <div className="space-y-4">
       <div className="rounded-control p-3 space-y-3" style={{ background: "var(--color-surface-2)", border: "1px solid color-mix(in srgb, var(--color-primary) 10%, transparent)" }}>
@@ -216,7 +229,34 @@ export default function StepEventData({ w }: { w: EventWizard }) {
         />
       )}
 
-      <div className="rounded-control p-4 border border-line bg-surface-2 space-y-2">
+      {forceSquad && squads.length > 0 && (
+        <div className="rounded-control p-4 border border-line bg-surface-2">
+          <label className={labelCls}>{forceSquad ? "Team" : "Nur für Team (optional)"}</label>
+          <select value={eventSquadId} onChange={e => setEventSquadId(e.target.value)}
+            className={inputCls} style={inputStyle}>
+            {!forceSquad && <option value="">– Für alle offen –</option>}
+            {squads.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <p className="text-xs text-subtle mt-1.5">
+            Event bleibt für alle sichtbar, aber nur Mitglieder dieses Teams können sich als
+            Spieler anmelden (Zuschauer-Anmeldung bleibt offen).
+          </p>
+        </div>
+      )}
+
+      {/* Veröffentlichung und Anmeldung: Standard ist "sofort, offene Anmeldung bis zum Start" */}
+      <div className="rounded-control border border-line bg-surface-2">
+        <button type="button" onClick={() => setPublishOpen(o => !o)} aria-expanded={publishOpen}
+          className="flex w-full items-center justify-between gap-3 p-4 text-left">
+          <span>
+            <span className="block text-sm text-fg">Veröffentlichung und Anmeldung</span>
+            <span className="block text-xs text-subtle mt-0.5">{publishSummary}</span>
+          </span>
+          <span className="text-xs text-primary shrink-0">{publishOpen ? "Schließen" : "Ändern"}</span>
+        </button>
+        {publishOpen && (
+        <div className="space-y-4 border-t border-line p-4">
+        <div className="space-y-2">
         <p className="text-sm text-fg">Veröffentlichung</p>
         {(w.isCommunity ? [
           // Mitglieder: angekündigt wird erst nach der Mod-Freigabe (lib/community-events.ts)
@@ -242,8 +282,7 @@ export default function StepEventData({ w }: { w: EventWizard }) {
             className={inputCls} style={inputStyle} />
         )}
       </div>
-
-      <div className="rounded-control p-4 border border-line bg-surface-2">
+        <div>
         <label className="flex items-start gap-3 cursor-pointer select-none">
           <input type="checkbox" checked={eventRegistrationLocked} onChange={e => setEventRegistrationLocked(e.target.checked)}
             className="w-4 h-4 mt-0.5 rounded accent-primary shrink-0" />
@@ -255,7 +294,10 @@ export default function StepEventData({ w }: { w: EventWizard }) {
             </p>
           </div>
         </label>
-        {!eventRegistrationLocked && (
+        {!eventRegistrationLocked && checkInAuto && (
+          <p className="mt-3 text-xs text-subtle">Anmeldeschluss: Mit Check-in läuft die Anmeldung bis zum Start, ab {CHECK_IN_MINUTES} Minuten vorher checken die Spieler ein. Ein eigener Schluss ist nicht nötig.</p>
+        )}
+        {!eventRegistrationLocked && !checkInAuto && (
           <div className="mt-3">
             <label className={labelCls}>Anmeldeschluss (optional)</label>
             <input type="datetime-local" value={w.registrationClosesAt} onChange={e => w.setRegistrationClosesAt(e.target.value)}
@@ -264,9 +306,8 @@ export default function StepEventData({ w }: { w: EventWizard }) {
           </div>
         )}
       </div>
-
-      {squads.length > 0 && (
-        <div className="rounded-control p-4 border border-line bg-surface-2">
+      {!forceSquad && squads.length > 0 && (
+        <div>
           <label className={labelCls}>{forceSquad ? "Team" : "Nur für Team (optional)"}</label>
           <select value={eventSquadId} onChange={e => setEventSquadId(e.target.value)}
             className={inputCls} style={inputStyle}>
@@ -279,6 +320,9 @@ export default function StepEventData({ w }: { w: EventWizard }) {
           </p>
         </div>
       )}
+        </div>
+        )}
+      </div>
 
       {eventDataProblem() && (title || startAt) && (
         <p className="text-xs text-amber-400">{eventDataProblem()}</p>

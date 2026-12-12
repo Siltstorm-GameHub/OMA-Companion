@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   if (!name?.trim()) return NextResponse.json({ error: "Name fehlt" }, { status: 400 });
   // Genre aus der Spieleliste, wenn keins gesetzt ist; Kategorie-Altwerte → Fun
-  const seriesGenre = genre || (await eventGenreForGameName(fixedGame)) || null;
+  const seriesGenre = (await eventGenreForGameName(fixedGame)) || genre || null;
   void category;
   const seriesCategory: EventCategory = ruleCat;
   const statCfgSanitized = sanitizeStatConfigForRules(rawStatConfig, ruleCat, null);

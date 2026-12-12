@@ -30,7 +30,6 @@ export default function TournamentTemplateEditor({
 }) {
   const anyFormat = !format;
   const showGroups = anyFormat || format === GROUP_KNOCKOUT_FORMAT;
-  const showPoints = anyFormat || format === "round_robin" || format === "liga";
   const gs = value.groupStage ?? null;
   const setGs = (patch: Partial<NonNullable<TournamentTemplate["groupStage"]>>) => onChange({
     ...value,
@@ -102,30 +101,6 @@ export default function TournamentTemplateEditor({
           {value.checkInEnabled && <span className="text-xs text-gray-500">(öffnet {CHECK_IN_MINUTES} Min. vor Start)</span>}
         </label>
       </div>
-
-      {showPoints && (
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
-            <input type="checkbox" className="accent-primary" checked={!!value.matchResultPoints}
-              onChange={e => onChange({ ...value, matchResultPoints: e.target.checked ? { win: 30, draw: 10 } : null })} />
-            Liga: Münzen je Sieg/Unentschieden statt Platzierung{anyFormat && <span className="text-gray-600">(nur Liga-Modus)</span>}
-          </label>
-          {value.matchResultPoints && (
-            <div className="pl-6 flex flex-wrap gap-4">
-              <label className="text-xs text-gray-500 space-y-1">
-                <span className="block">Münzen je Sieg</span>
-                <NumberInput min={0} value={value.matchResultPoints.win} className={numCls}
-                  onChange={e => onChange({ ...value, matchResultPoints: { ...value.matchResultPoints!, win: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />
-              </label>
-              <label className="text-xs text-gray-500 space-y-1">
-                <span className="block">Münzen je Unentschieden</span>
-                <NumberInput min={0} value={value.matchResultPoints.draw} className={numCls}
-                  onChange={e => onChange({ ...value, matchResultPoints: { ...value.matchResultPoints!, draw: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />
-              </label>
-            </div>
-          )}
-        </div>
-      )}
 
       {!hideGoal && <SeriesGoalEditor format={format} value={value} onChange={onChange} statFields={statFields}
         rewardLimit={goalRewardLimit} seriesPointsLimit={goalSeriesPointsLimit} />}

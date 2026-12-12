@@ -147,7 +147,8 @@ export async function POST(req: NextRequest) {
   }
   // Genre kommt aus der Spieleliste, wenn keins gesetzt ist (der Assistent fragt es nicht mehr ab);
   // Kategorie: Altwerte Casual/Community → Fun (lib/event-category.ts)
-  const eventGenre: EventGenre | null = genre || (await eventGenreForGameName(game));
+  // Steht das Spiel in der Spieleliste, gilt deren Genre — die Auswahl gibt es nur für andere Spiele
+  const eventGenre: EventGenre | null = (await eventGenreForGameName(game)) || genre || null;
   const eventCategory: EventCategory = ruleCat;
   const newSeriesName = typeof body.newSeries?.name === "string" ? body.newSeries.name.trim() : "";
   const newSeriesDescription = typeof body.newSeries?.description === "string" ? body.newSeries.description.trim() || null : null;

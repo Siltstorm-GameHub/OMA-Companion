@@ -205,8 +205,8 @@ export async function PATCH(req: NextRequest) {
   if (twitchClipUrl !== undefined) data.twitchClipUrl = twitchClipUrl || null;
   if (discordChannelId !== undefined && isModerator) data.discordChannelId = discordChannelId;
   if (genre !== undefined) data.genre = genre || null;
-  // Spiel gewechselt und kein Genre gesetzt → Genre aus der Spieleliste (lib/games/event-genre-server.ts)
-  if (typeof data.game === "string" && !genre) {
+  // Spiel gewechselt → steht es in der Spieleliste, gilt deren Genre (lib/games/event-genre-server.ts)
+  if (typeof data.game === "string") {
     const derived = await eventGenreForGameName(data.game);
     if (derived) data.genre = derived;
   }

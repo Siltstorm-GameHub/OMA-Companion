@@ -1,7 +1,6 @@
 "use client";
 import { ruleCategory } from "@/lib/event-rules-guard";
-import { GENRES } from "@/lib/app-icons";
-import AppIcon from "@/components/AppIcon";
+import GenreField from "@/components/GenreField";
 import Image from "next/image";
 import Link from "next/link";
 import { Repeat } from "@/components/icons";
@@ -145,22 +144,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                     <BlocksEventSettings value={blocks} onChange={setBlocks} kindLocked={blocksKindLocked}
                       lockedReason={blocksLockedReason} inputCls={inputCls} labelCls={labelCls} />
                   )}
-                  {game && (
-                    <div>
-                      <label className={labelCls}>Genre</label>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {GENRES.map(g => (
-                          <button key={g.value} type="button" onClick={() => setGenre(genre === g.value ? null : g.value)}
-                            className={`flex flex-col items-center gap-1.5 rounded-control p-2 border transition-all ${
-                              genre === g.value ? "border-primary/60 bg-primary/10" : "border-line bg-surface-2 hover:border-line-strong"
-                            }`}>
-                            <AppIcon kind="genre" name={g.value} size={28} />
-                            <span className={`text-xs font-medium leading-tight text-center ${genre === g.value ? "text-primary-fg" : "text-subtle"}`}>{g.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <GenreField game={game} value={genre} onChange={setGenre} label="Genre" labelCls={labelCls} />
                   <div>
                     <label className={labelCls}>Beschreibung</label>
                     <textarea value={description} onChange={e => setDescription(e.target.value)}
@@ -229,7 +213,10 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               {isSeriesEvent && event.series?.scheduleMode && (
                 <p className="text-xs text-subtle">Spieler-Limit legst du in der Reihe fest (<Link href={`/events/verwalten/reihen/${event.series!.id}?tab=schedule`} className="text-primary-fg hover:underline">Reiter „Termine“ → Vorlage</Link>).</p>
               )}
-              {!registrationLocked && (
+              {!registrationLocked && ctx.checkInEnabled && event.type === "tournament" && !registrationClosesAt && (
+                <p className="text-xs text-subtle">Anmeldeschluss: Mit Check-in läuft die Anmeldung bis zum Start, die Spieler checken vorher ein.</p>
+              )}
+              {!registrationLocked && !(ctx.checkInEnabled && event.type === "tournament" && !registrationClosesAt) && (
                 <div>
                   <label className={labelCls}>Anmeldeschluss (optional)</label>
                   <input type="datetime-local" value={registrationClosesAt} onChange={e => setRegistrationClosesAt(e.target.value)} className={inputCls} />

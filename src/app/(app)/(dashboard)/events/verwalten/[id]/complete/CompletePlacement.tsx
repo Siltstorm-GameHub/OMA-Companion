@@ -27,26 +27,53 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
     setPickIdx(null);
   }
   const { absentPlayers, toggleAbsent, seriesId, registeredUsers, tournamentStatFields, winnerStatFieldOptions, userStats, userAvgScore, currentDominionStreaks, isAvgFormat, isPollOnly, isFinishedSummary, winnerLocked, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, setRankingDirty, excludedUsers, toggleExcluded, seriesStatFields, dominionCfg, dominionTriggerLabel, placementMap, previewWinners, effectiveParticipationCoins, getPlacementReward, winnerCheck, autoSort, toggleTied, moveUp, moveDown, stepNo, winnerSourceText, nameOf } = ctx;
+  // Sieger-Wertung kommt aus Format und Einstellungen von Event/Reihe — hier nur prüfen.
+  // "Korrigieren" öffnet die Auswahl; ohne Vorgabe (kein Gewinner-Stat) muss gewählt werden.
+  const [winnerEditing, setWinnerEditing] = useState(false);
+  const hasWinnerPreset = isAvgFormat || !!winnerStatField;
+  const showWinnerInputs = !winnerLocked && (winnerEditing || !hasWinnerPreset);
   return (
     <section id="schritt-platzierung" aria-label="Platzierung" className="space-y-3 scroll-mt-20">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
           <span className="w-5 h-5 rounded-full bg-primary/15 text-primary-fg text-xs flex items-center justify-center">{stepNo("Platzierung")}</span>
-          Platzierung festlegen
+          Platzierung prüfen
         </h2>
 
         {/* Gewinner-Stat: bewusst prominent — ein falscher Stat hat schon zu falschen Platzierungen geführt */}
         {(tournamentStatFields.length > 0 || isAvgFormat) && (
-          <div className={`rounded-control border p-4 space-y-3 ${winnerLocked ? "border-line bg-surface-2" : "border-warning/30 bg-warning-soft"}`}>
+          <div className={`rounded-control border p-4 space-y-3 ${showWinnerInputs ? "border-warning/30 bg-warning-soft" : "border-line bg-surface-2"}`}>
             <div className="flex items-center gap-2 flex-wrap">
               <Trophy className="w-4 h-4 text-amber-400" />
-              <span className="text-sm font-semibold text-fg">Gewinner-Stat</span>
+              <span className="text-sm font-semibold text-fg">Sieger-Wertung</span>
               {winnerLocked ? (
                 <span className="flex items-center gap-1 text-xs text-subtle"><Lock className="w-3 h-3" /> steht fest</span>
               ) : (
                 <span className="text-xs text-subtle">{winnerSourceText}</span>
               )}
+              {!winnerLocked && hasWinnerPreset && (
+                <button type="button" onClick={() => setWinnerEditing(e => !e)}
+                  className="ml-auto text-xs font-medium text-primary hover:text-primary-fg max-lg:min-h-10">
+                  {winnerEditing ? "Fertig" : "Korrigieren"}
+                </button>
+              )}
             </div>
 
+            {!showWinnerInputs && (
+              <div className="space-y-1 text-sm text-fg/90">
+                <p>
+                  {isAvgFormat
+                    ? <>Gewinnt: {avgDirection === "high" ? "höchster" : "niedrigster"} Durchschnitt pro Runde</>
+                    : <>Gewinnt: wer am meisten „{statDisplayName(winnerStatField)}“ hat</>}
+                </p>
+                {seriesStatFields.length > 0 && (
+                  <p className="text-xs text-subtle">
+                    Reihen-Tabelle: {seriesWinnerTargetField ? <>Sieg zählt als „{seriesWinnerTargetField}“</> : "Sieg wird nicht gezählt"}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {showWinnerInputs && (
             <div className="grid gap-3 sm:grid-cols-2">
               {isAvgFormat ? (
                 <div>
@@ -92,6 +119,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Gewinner-Vorschau */}
             {previewWinners.length > 0 && (isAvgFormat || winnerStatField) && (
@@ -171,8 +199,8 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
 
             {seriesId && (
               <p className="text-xs text-subtle">
-                Fließt in die Tabelle der Eventreihe ein. Die großen Platzierungs-Belohnungen der Reihe gibt es erst
-                zum Abschluss der ganzen Reihe, hier nur den Bonus je Termin (falls eingestellt).
+                Jeder Termin zählt wie ein Event: Die Platzierungs-Belohnungen gibt es hier. Zusätzlich fließt der Platz
+                in die Tabelle der Eventreihe ein.
               </p>
             )}
 

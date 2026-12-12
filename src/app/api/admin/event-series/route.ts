@@ -222,7 +222,8 @@ export async function PATCH(req: NextRequest) {
 
   // Festes Spiel gewechselt und kein Genre gesetzt → Genre aus der Spieleliste
   const gameChanged = fields.fixedGame !== undefined && (fields.fixedGame || null) !== (current.fixedGame ?? null);
-  const derivedGenre = gameChanged && fields.fixedGame && !fields.genre ? await eventGenreForGameName(fields.fixedGame) : null;
+  // Steht das Spiel in der Spieleliste, gilt deren Genre (auch wenn eins mitgeschickt wurde)
+  const derivedGenre = gameChanged && fields.fixedGame ? await eventGenreForGameName(fields.fixedGame) : null;
 
   // 1) Reihe selbst aktualisieren
   const series = await prisma.eventSeries.update({
