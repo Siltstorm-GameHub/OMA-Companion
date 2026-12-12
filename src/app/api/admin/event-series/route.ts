@@ -341,13 +341,22 @@ export async function PATCH(req: NextRequest) {
     });
   }
 
-  // 2b) Kategorie und Genre der Reihe auf die offenen Termine übertragen (Übersicht und Filter lesen die des Termins)
+  // 2b) Eventtyp (Kategorie) der Reihe auf ALLE Termine übertragen — auch abgeschlossene, damit Anzeige und
+  //     Neuberechnung (lib/reward-recalc-server.ts) den richtigen Typ sehen. Genre nur auf offene Termine.
+  //     Termine mit abweichendem Typ werden ebenfalls angeglichen (z.B. nach einem versehentlichen Wechsel).
   const categoryChanged = fields.category !== undefined && series.category !== current.category;
+  const categorySet = fields.category !== undefined && !!series.category;
   const genreChanged = series.genre !== current.genre;
-  if (categoryChanged || genreChanged) {
+  if (categoryChanged || categorySet) {
+    await prisma.event.updateMany({
+      where: { seriesId, category: { not: series.category } },
+      data: { category: series.category },
+    });
+  }
+  if (genreChanged) {
     await prisma.event.updateMany({
       where: { seriesId, status: OPEN_EVENT_STATUS_FILTER },
-      data: { ...(categoryChanged && { category: series.category }), ...(genreChanged && { genre: series.genre }) },
+      data: { genre: series.genre },
     });
   }
 

@@ -27,6 +27,10 @@ export async function PATCH(req: NextRequest) {
   const {
     eventId, removeUserId, seriesScope, discordChannelId, category, genre, spectatorMode, spectatorRewardJson,
     pollsConfigJson, twitchClipUrl, seriesEventConfigJson, endAt, blocks: blocksBody,
+    // Special-Werte werden unten über body.specialRewards in placementRewardsJson übernommen — kein DB-Feld
+    // (stand es in data, brach das Speichern jedes Special-Events mit einem Prisma-Fehler ab)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    specialRewards: _specialRewards,
     // Felder der entfernten OMA-Gems-Turniere — von alten offenen Tabs evtl. noch mitgeschickt, ignorieren.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     gemsDifficulty: _gemsDifficulty, gemsMaxAttempts: _gemsMaxAttempts, gemsMonsterIds: _gemsMonsterIds,
