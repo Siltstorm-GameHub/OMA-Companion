@@ -100,7 +100,7 @@ export default function StepCategory({ w }: { w: EventWizard }) {
               <span className="block text-sm font-medium text-fg">
                 {isSeriesMode ? "Zuschauer zulassen (Standard für neue Termine)" : "Zuschauer zulassen"}
               </span>
-              <span className="block text-xs text-subtle">Mitglieder können sich auch als Zuschauer anmelden und bekommen dafür 20 Münzen.</span>
+              <span className="block text-xs text-subtle">Mitglieder können sich auch als Zuschauer anmelden und bekommen dafür 40 Münzen und 2 Rang-Punkte (Special-Bonus ×2).</span>
             </span>
           </label>
         </div>

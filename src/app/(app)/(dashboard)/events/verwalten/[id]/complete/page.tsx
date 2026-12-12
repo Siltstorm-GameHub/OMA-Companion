@@ -1,5 +1,5 @@
 import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { PARTICIPATION_COINS, participationRankPointsFor, PLACEMENT_RANK_PLACES, SPECTATOR_COINS, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
+import { participationCoinsFor, participationRankPointsFor, PLACEMENT_RANK_PLACES, spectatorRewardFor, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
@@ -271,7 +271,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   const special = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson) : undefined;
   const winnerOn = hasWinnerFor(rewardType, eventHasPlacement(event));
   const rewardsConfig: RewardsConfig = {
-    participationCoins: PARTICIPATION_COINS,
+    participationCoins: participationCoinsFor(rewardType),
     participationRankPts: participationRankPointsFor(rewardType, winnerOn),
     placements: Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
       .filter(p => p.coins > 0 || p.rankPoints > 0),
@@ -295,9 +295,9 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
 
   // Spectator reward config
   const spectatorRewardJson: { coins: number; rankPoints: number } | null = (() => {
-    // Zuschauer gibt es nur bei Specials, immer 20 Münzen (lib/reward-rules.ts)
+    // Zuschauer gibt es nur bei Specials: Münzen + Rang-Punkt fürs Mitmachen, mit Special-Bonus (lib/reward-rules.ts)
     if (rewardType !== "special" || !event.spectatorMode) return null;
-    return { coins: SPECTATOR_COINS, rankPoints: 0 };
+    return spectatorRewardFor(rewardType);
   })();
 
   // Completion data for re-edit

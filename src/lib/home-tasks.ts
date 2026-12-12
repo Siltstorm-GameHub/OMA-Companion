@@ -37,12 +37,16 @@ export function addHiddenResults(current: string[], ids: string[]): string[] {
   return [...current.filter(id => !ids.includes(id)), ...ids].slice(-RESULTS_HIDE_MAX);
 }
 
+/** Tagesbonus bei GameSwipe: heute entschiedene Spiele, Ziel, schon geholt?, Münzen */
+export type SwipeDaily = { done: number; goal: number; claimed: boolean; coins: number };
+
 export interface HomeTaskInput {
   loggedIn: boolean;
   spunToday: boolean;
   /** Höchster Münz-Gewinn am Glücksrad (aus der Shop-Konfiguration) */
   spinMaxCoins?: number;
-  swipe: { open: number; drop: { open: number } | null } | null;
+  /** GameSwipe: offene Karten und Tagesbonus-Stand (lib/games/deck.ts getSwipeSummary) */
+  swipe: { open: number; daily: SwipeDaily } | null;
   /** Laufende Event-Abstimmungen, in denen deine Stimme fehlt (wer zuerst endet zuerst) */
   pollsOpen?: { id: string; title: string; href: string; endsAt: string | Date }[];
   clipVotingOpen: boolean;
@@ -187,12 +191,18 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     });
   }
 
-  const drop = input.swipe?.drop?.open ?? 0;
-  if (drop > 0) {
-    tasks.push({ key: "swipe", label: "Drop der Woche", sub: `${drop} neue${drop === 1 ? "s Spiel" : " Spiele"} swipen`, href: "/spiele", tone: "orange" });
-  } else if ((input.swipe?.open ?? 0) > 0) {
-    const n = input.swipe!.open;
-    tasks.push({ key: "swipe", label: "GameSwipe", sub: `${n} ${n === 1 ? "Spiel" : "Spiele"} bewerten`, href: "/spiele", tone: "orange" });
+  // GameSwipe: nur der Tagesbonus — solange er heute noch offen ist und genug Karten dafür übrig sind
+  const daily = input.swipe?.daily;
+  if (daily && !daily.claimed) {
+    const left = Math.max(0, daily.goal - daily.done);
+    if (left > 0 && input.swipe!.open >= left) {
+      tasks.push({
+        key: "swipe", label: "GameSwipe-Tagesbonus", href: "/spiele", tone: "orange", coins: daily.coins,
+        sub: daily.done > 0
+          ? `Noch ${left} ${left === 1 ? "Spiel" : "Spiele"} swipen · +${daily.coins}`
+          : `${daily.goal} Spiele swipen · +${daily.coins}`,
+      });
+    }
   }
 
   const hidden = new Set(input.hiddenResultIds ?? []);

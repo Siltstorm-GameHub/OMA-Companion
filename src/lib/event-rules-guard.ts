@@ -32,6 +32,14 @@ export function ruleCategory(category: unknown, teamBound: boolean): RuleCategor
   return categoryForRewardType(rewardEventTypeOf({ category: typeof category === "string" ? category : null, teamBound }));
 }
 
+/**
+ * Eventtyp eines Events: Termine einer Reihe haben immer den Typ der Reihe (der mitgeschickte Wert zählt
+ * dann nicht), Einzel-Events den eigenen. Team-Events sind immer Training.
+ */
+export function eventRuleCategory(opts: { requested: unknown; seriesCategory?: string | null; inSeries: boolean; teamBound: boolean }): RuleCategory {
+  return ruleCategory(opts.inSeries ? opts.seriesCategory : opts.requested, opts.teamBound);
+}
+
 /** Darf diese Rolle ein Event/eine Reihe dieser Kategorie anlegen? */
 export function mayUseCategory(category: RuleCategory, role: string): boolean {
   return category !== "special" || isMod(role);

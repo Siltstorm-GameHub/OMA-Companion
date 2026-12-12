@@ -16,24 +16,30 @@ describe("Aufgabenleiste der Startseite", () => {
     const now = new Date("2026-11-16T12:00:00Z").getTime();
     const tasks = buildHomeTasks({
       ...base, now, spunToday: false, spinMaxCoins: 200, clipVotingOpen: true, clipVotingEndsAt: "2026-11-18T12:00:00Z",
-      swipe: { open: 4, drop: null },
+      swipe: { open: 40, daily: { done: 6, goal: 15, claimed: false, coins: 10 } },
       recentResults: [{ id: "x", title: "Valorant Clash", href: "/tournament/x" }, { id: "b", title: "B", href: "/b" }],
       quests: [{ title: "Voice 3 Std", current: 2, target: 3, completed: false, reward: 50 }],
     });
     assert.deepEqual(tasks.map(t => [t.key, t.label, t.sub]), [
       ["spin", "Glücksrad drehen", "Täglich gratis · bis 200 Münzen"],
       ["clip", "Clip des Monats wählen", "Voting endet in 2 Tagen"],
-      ["swipe", "GameSwipe", "4 Spiele bewerten"],
+      ["swipe", "GameSwipe-Tagesbonus", "Noch 9 Spiele swipen · +10"],
       ["results", "Ergebnisse sind da", "Valorant Clash +1 weitere"],
       ["quest", "Quest fast geschafft", "Voice 3 Std 2/3 · +50"],
     ]);
-    assert.equal(homeTaskCoins(tasks), 250);
+    assert.equal(homeTaskCoins(tasks), 260);
     assert.ok(Math.abs(tasks[4].progress! - 2 / 3) < 1e-9);
   });
 
-  test("Drop schlägt normale GameSwipe-Karten, abgestimmt = keine Clip-Kachel", () => {
-    const t = buildHomeTasks({ ...base, swipe: { open: 9, drop: { open: 1 } }, clipVotingOpen: true, clipVoted: true });
-    assert.deepEqual(t.map(x => [x.label, x.sub]), [["Drop der Woche", "1 neues Spiel swipen"]]);
+  test("GameSwipe: nur der Tagesbonus, abgestimmt = keine Clip-Kachel", () => {
+    const t = buildHomeTasks({ ...base, swipe: { open: 30, daily: { done: 0, goal: 15, claimed: false, coins: 10 } }, clipVotingOpen: true, clipVoted: true });
+    assert.deepEqual(t.map(x => [x.label, x.sub]), [["GameSwipe-Tagesbonus", "15 Spiele swipen · +10"]]);
+  });
+
+  test("GameSwipe: kein Hinweis, wenn der Bonus geholt ist oder zu wenig Karten übrig sind", () => {
+    assert.equal(buildHomeTasks({ ...base, swipe: { open: 30, daily: { done: 15, goal: 15, claimed: true, coins: 10 } } }).length, 0);
+    assert.equal(buildHomeTasks({ ...base, swipe: { open: 5, daily: { done: 2, goal: 15, claimed: false, coins: 10 } } }).length, 0);
+    assert.equal(buildHomeTasks({ ...base, swipe: { open: 13, daily: { done: 2, goal: 15, claimed: false, coins: 10 } } })[0]?.sub, "Noch 13 Spiele swipen · +10");
   });
 
   test("Clip des Jahres steht wie die Monatswahl in der Leiste, bis abgestimmt ist", () => {
@@ -117,7 +123,7 @@ test("Community: Event-Vorschlag, Ideen kurz vor dem Ziel, Neu umgesetzt (wegkli
 
   test("höchstens HOME_TASKS_MAX Kacheln", () => {
     const tasks = buildHomeTasks({
-      ...base, spunToday: false, clipVotingOpen: true, swipe: { open: 3, drop: null },
+      ...base, spunToday: false, clipVotingOpen: true, swipe: { open: 30, daily: { done: 0, goal: 15, claimed: false, coins: 10 } },
       recentResults: [{ id: "x", title: "X", href: "/x" }],
       quests: [{ title: "Q", current: 9, target: 10, completed: false }],
       proposalOpen: { id: "p", title: "P", interested: 2 },

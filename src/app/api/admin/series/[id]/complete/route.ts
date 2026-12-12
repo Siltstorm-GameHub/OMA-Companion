@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
-import { parseSeasonBonus, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOf } from "@/lib/reward-rules";
+import { parseSeasonBonus, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusPayout } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { deleteEventRecord } from "@/lib/delete-event";
@@ -88,7 +88,8 @@ export async function POST(
   const seriesType = rewardEventTypeOf({ category: series.category, teamBound: !!series.squadId });
   const rewards = {
     placements: seriesType === "special"
-      ? parseSeasonBonus(series.placementRewardsJson).filter(p => p.coins > 0 || p.rankPoints > 0)
+      // Special-Bonus: eingestellter Saisonbonus × 2
+      ? seasonBonusPayout(parseSeasonBonus(series.placementRewardsJson)).filter(p => p.coins > 0 || p.rankPoints > 0)
       : [],
   };
   // Saison-Umfrage: Sieger-Belohnung nach denselben Regeln wie Event-Umfragen

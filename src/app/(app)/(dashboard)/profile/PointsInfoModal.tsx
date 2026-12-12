@@ -5,7 +5,7 @@ import CoinIcon from "@/components/CoinIcon";
 import { Modal } from "@/components/ui/Modal";
 import {
   BLOCKS_MONTH_PARTICIPATION_COINS, DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS,
-  PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, PODIUM_COINS, POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS, SPECTATOR_COINS,
+  PARTICIPATION_COINS, PLACEMENT_RANK_PLACES, PODIUM_COINS, POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS, SPECIAL_BONUS_FACTOR, SPECTATOR_COINS,
   VOTE_COINS, blocksMonthPlaceReward, placementRankPoints,
 } from "@/lib/reward-rules";
 
@@ -53,7 +53,7 @@ const COIN_SOURCES: { group: string; items: Source[] }[] = [
 
 const RANK_SOURCES: Source[] = [
   { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier und Special", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
-  { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger) sowie Events ohne Sieger", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
+  { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger), Events ohne Sieger und Zuschauer bei Specials", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
   { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_RANK_POINTS) },
   { label: `OMA Blocks Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Monatswertung, zum Monatsende", value: `${blocksMonthPlaceReward(1).rankPoints} … ${blocksMonthPlaceReward(PLACEMENT_RANK_PLACES).rankPoints}` },
 ];
@@ -134,8 +134,8 @@ export default function PointsInfoModal() {
                 <SourceList items={RANK_SOURCES} color="text-primary-fg" />
                 <p className="text-xs text-gray-600 mt-2 leading-relaxed">
                   Geteilte Plätze bekommen den Wert des besseren Platzes. In Team-Events zählt der Platz deines Teams.
-                  Training mit Platzierung gibt nur den Punkt fürs Mitmachen. Zuschauer bekommen {SPECTATOR_COINS} Münzen, aber keine Rang-Punkte.
-                  Die Werte sind für alle Events fest.
+                  Training mit Platzierung gibt nur den Punkt fürs Mitmachen. Zuschauer bei Specials bekommen {SPECTATOR_COINS} Münzen und den Punkt fürs Mitmachen.
+                  Die Werte sind für alle Events fest. <span className="text-amber-300/90">⭐ Special-Bonus: Bei Special-Events und -Reihen wird alles verdoppelt (×{SPECIAL_BONUS_FACTOR}).</span>
                 </p>
               </div>
 

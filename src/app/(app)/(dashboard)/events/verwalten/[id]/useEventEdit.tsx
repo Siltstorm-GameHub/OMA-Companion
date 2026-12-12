@@ -39,7 +39,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const [rules, setRules]             = useState<string>(event.rules ?? "");
   const [game, setGame]               = useState<string>(event.game ?? "");
   const [genre, setGenre]             = useState<EventGenre | null>(event.genre ?? null);
-  const [category, setCategory]       = useState<EventCategory>(normalizeCategory(event.category) ?? "fun");
+  // Reihen-Termine: immer der Eventtyp der Reihe (der Server erzwingt das ebenfalls)
+  const [category, setCategory]       = useState<EventCategory>(normalizeCategory(event.series?.category ?? event.category) ?? "fun");
   const [startAt, setStartAt]         = useState<string>(toDatetimeLocalBerlin(event.startAt));
   // Generisches, optionales Event-Ende — für alle Event-Typen sichtbar.
   const [endAt, setEndAt] = useState<string>(event.endAt ? toDatetimeLocalBerlin(event.endAt) : "");

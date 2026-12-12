@@ -5,9 +5,9 @@
 import PlaceMedal from "@/components/PlaceMedal";
 import { NumberInput } from "@/components/ui/NumberInput";
 import {
-  MAX_POLLS_PER_EVENT, PARTICIPATION_COINS, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
-  REWARD_EVENT_TYPE_LABEL, SPECIAL_LIMITS, SPECTATOR_COINS, VOTE_COINS,
-  hasWinnerFor, placementRankPoints, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor,
+  MAX_POLLS_PER_EVENT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
+  REWARD_EVENT_TYPE_LABEL, SPECIAL_BONUS_FACTOR, SPECIAL_LIMITS,
+  hasWinnerFor, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusPayout, spectatorRewardFor, voteRewardFor,
   type SeasonBonus, type SpecialRewards,
 } from "@/lib/reward-rules";
 
@@ -53,7 +53,9 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
   const vote = voteRewardFor(type, special);
   const showPlacement = hasWinner && rewardsPlacement(type);
   const participationRp = participationRankPointsFor(type, hasWinner);
-  const rpList = Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => placementRankPoints(i + 1));
+  // Ausgezahlte Werte (bei Specials bereits ×2)
+  const rpList = Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => placementRewardFor(type, i + 1, special).rankPoints);
+  const spectator = spectatorRewardFor(type);
 
   const setSpecial = (patch: Partial<SpecialRewards>) => special && p.onSpecialChange?.({ ...special, ...patch });
   const setPolls = (patch: Partial<SpecialRewards["polls"]>) => special && setSpecial({ polls: { ...special.polls, ...patch } });
@@ -66,12 +68,18 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
           Die Werte gelten für alle Events dieses Typs und werden beim Abschluss automatisch ausgezahlt.
           {isSpecial ? " Bei Specials sind einzelne Werte einstellbar (siehe unten)." : " Sie lassen sich nicht ändern."}
         </p>
+        {isSpecial && (
+          <p className="mt-1.5 text-xs font-semibold text-amber-300">
+            ⭐ Special-Bonus: Alle Münzen und Rang-Punkte werden beim Auszahlen ×{SPECIAL_BONUS_FACTOR} genommen — auch die eingestellten Werte.
+            Die Zahlen unten zeigen, was ausgezahlt wird; Eingabefelder zeigen den Wert vor dem Bonus.
+          </p>
+        )}
       </div>
 
       <div className="rounded-control border border-line bg-surface-2 px-4 py-3">
         <p className="mb-1 text-sm font-semibold text-fg">Mitmachen</p>
-        <Row label="Jeder Spieler" value={fmt(PARTICIPATION_COINS, participationRp)} />
-        {isSpecial && p.spectatorMode && <Row label="Jeder Zuschauer" value={`${SPECTATOR_COINS} Münzen`} />}
+        <Row label="Jeder Spieler" value={fmt(participationCoinsFor(type), participationRp)} />
+        {isSpecial && p.spectatorMode && <Row label="Jeder Zuschauer" value={fmt(spectator.coins, spectator.rankPoints)} />}
         {participationRp > 0 && (
           <p className="mt-1 text-xs text-subtle">
             {hasWinner ? `${REWARD_EVENT_TYPE_LABEL[type]}: 1 Rang-Punkt fürs Mitmachen, keine Platzierungsbelohnung.` : "Ohne Sieger: 1 Rang-Punkt fürs Mitmachen."}
@@ -85,6 +93,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
           <div className="grid grid-cols-3 gap-2">
             {[0, 1, 2].map(i => {
               const coins = isSpecial && special ? special.podiumCoins[i] : [150, 100, 50][i];
+              const paid = placementRewardFor(type, i + 1, special);
               return (
                 <div key={i} className="rounded-control border border-line bg-surface px-2.5 py-2">
                   <div className="flex items-center gap-1.5 text-xs text-subtle"><PlaceMedal place={i + 1} /> Platz {i + 1}</div>
@@ -96,10 +105,11 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
                         setSpecial({ podiumCoins: next });
                       }}
                       className={`${inputCls} mt-1`} />
-                  ) : (
-                    <p className="mt-0.5 text-sm font-medium text-fg">{coins} Münzen</p>
-                  )}
-                  <p className="text-xs text-subtle">+ {placementRankPoints(i + 1)} Rang-Punkte</p>
+                  ) : null}
+                  {isSpecial && p.canEditPodium && special
+                    ? <p className="mt-0.5 text-xs text-subtle">ausgezahlt: {paid.coins} Münzen</p>
+                    : <p className="mt-0.5 text-sm font-medium text-fg">{paid.coins} Münzen</p>}
+                  <p className="text-xs text-subtle">+ {paid.rankPoints} Rang-Punkte</p>
                 </div>
               );
             })}
@@ -117,7 +127,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
 
       <div className="rounded-control border border-line bg-surface-2 px-4 py-3 space-y-1">
         <p className="mb-1 text-sm font-semibold text-fg">Umfragen <span className="font-normal text-subtle">(höchstens {MAX_POLLS_PER_EVENT})</span></p>
-        <Row label="Abstimmen (einmal pro Event)" value={fmt(VOTE_COINS, vote.rankPoints)} />
+        <Row label="Abstimmen (einmal pro Event)" value={fmt(vote.coins, vote.rankPoints)} />
         <Row label="Sieger jeder Umfrage" value={pollWinner.coins + pollWinner.rankPoints > 0 ? fmt(pollWinner.coins, pollWinner.rankPoints) : "keine Belohnung"} />
         <p className="text-xs text-subtle">Bei Gleichstand bekommen alle Sieger den vollen Betrag. Umfragen mit eigenen Antworten haben keinen Sieger.</p>
 
@@ -127,6 +137,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
               <input type="checkbox" checked={special.polls.enabled} onChange={e => setPolls({ enabled: e.target.checked })} className="w-4 h-4 accent-primary" />
               Umfragen belohnen (Sieger und Abstimmen)
             </label>
+            <p className="text-xs text-subtle">Werte vor dem Special-Bonus — ausgezahlt wird ×{SPECIAL_BONUS_FACTOR}.</p>
             {special.polls.enabled && (
               <div className="grid grid-cols-3 gap-2">
                 <div>
@@ -155,7 +166,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
 
       {isSpecial && p.isSeries && p.seasonBonus && (
         <div className="rounded-control border border-amber-500/25 bg-amber-500/5 px-4 py-3 space-y-2">
-          <p className="text-sm font-semibold text-fg">Saisonbonus <span className="font-normal text-subtle">(Endtabelle der Reihe)</span></p>
+          <p className="text-sm font-semibold text-fg">Saisonbonus <span className="font-normal text-subtle">(Endtabelle der Reihe{p.canEditPodium ? `, Eingabe vor dem Bonus — ausgezahlt ×${SPECIAL_BONUS_FACTOR}` : ""})</span></p>
           {p.canEditPodium ? (
             <div className="grid grid-cols-3 gap-2">
               {p.seasonBonus.map((b, i) => (
@@ -174,7 +185,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
           ) : (
             <p className="text-sm text-muted">
               {p.seasonBonus.some(b => b.coins + b.rankPoints > 0)
-                ? p.seasonBonus.map(b => `Platz ${b.place}: ${fmt(b.coins, b.rankPoints)}`).join(" · ")
+                ? seasonBonusPayout(p.seasonBonus).map(b => `Platz ${b.place}: ${fmt(b.coins, b.rankPoints)}`).join(" · ")
                 : "Kein Saisonbonus"} <span className="text-xs text-subtle">— stellen Admins ein.</span>
             </p>
           )}

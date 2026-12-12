@@ -1,7 +1,7 @@
 import { parseTeamModeFields } from "@/lib/teams-shared";
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
 import {
-  buildPlacementRewardsJson, eventTypeFor, mayUseCategory, ruleCategory, sanitizePollsForRules, spectatorModeFor,
+  buildPlacementRewardsJson, eventRuleCategory, eventTypeFor, mayUseCategory, sanitizePollsForRules, spectatorModeFor,
 } from "@/lib/event-rules-guard";
 import { NextRequest, NextResponse, after } from "next/server";
 import { promoteFromWaitlist } from "@/lib/event-waitlist";
@@ -120,13 +120,17 @@ export async function PATCH(req: NextRequest) {
   });
   const targetSeriesId = "seriesId" in data ? data.seriesId : stored?.seriesId;
   const targetSquadId = "squadId" in data ? data.squadId : stored?.squadId;
-  const seriesSquadId = targetSeriesId
-    ? (await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true } }))?.squadId
+  const targetSeries = targetSeriesId
+    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true } })
     : null;
-  const teamBound = !!(targetSquadId || seriesSquadId);
-  const ruleCat = ruleCategory(category !== undefined ? category : stored?.category, teamBound);
-  const categoryTouched = category !== undefined || "squadId" in data || "seriesId" in data;
-  if (category !== undefined && ruleCat !== stored?.category && !mayUseCategory(ruleCat, currentUser.role)) {
+  const teamBound = !!(targetSquadId || targetSeries?.squadId);
+  // Reihen-Termine haben immer den Eventtyp der Reihe — auch beim Verschieben in eine Reihe
+  const inSeries = !!targetSeries;
+  const ruleCat = eventRuleCategory({
+    requested: category !== undefined ? category : stored?.category, seriesCategory: targetSeries?.category, inSeries, teamBound,
+  });
+  const categoryTouched = category !== undefined || "squadId" in data || "seriesId" in data || (inSeries && ruleCat !== stored?.category);
+  if (!inSeries && category !== undefined && ruleCat !== stored?.category && !mayUseCategory(ruleCat, currentUser.role)) {
     return NextResponse.json({ error: "Special-Events können nur Mods und Admins anlegen" }, { status: 403 });
   }
   if (categoryTouched) data.category = ruleCat;

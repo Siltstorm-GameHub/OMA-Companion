@@ -76,15 +76,23 @@ describe("Event-Belohnungen", () => {
     assert.equal(r.placementRewards.a, undefined);
     assert.deepEqual(r.placementRewards.b, { coins: 100, rankPoints: 9 });
   });
-  test("Special: Zuschauer 20 Münzen, Podium-Münzen einstellbar", () => {
+  test("Special: alles ×2 — Zuschauer 40 Münzen + 2 RP, eingestellte Podium-Münzen ×2", () => {
     const special = normalizeSpecialRewards({ podiumCoins: [300, 0, 10] });
     const r = computeEventRewards({
       type: "special", hasWinner: true, players: ["a", "b"], spectators: ["s", "a"],
       ranking: [g("a"), g("b")], special,
     });
-    assert.deepEqual(r.spectatorRewards, { s: { coins: 20, rankPoints: 0 } });
-    assert.deepEqual(r.placementRewards.a, { coins: 300, rankPoints: 10 });
-    assert.deepEqual(r.placementRewards.b, { coins: 0, rankPoints: 9 });
+    assert.deepEqual(r.spectatorRewards, { s: { coins: 40, rankPoints: 2 } }, "Zuschauer: Münzen und Rang-Punkt fürs Mitmachen, auch mit Sieger");
+    assert.deepEqual(r.participationCoins, { a: 40, b: 40 });
+    assert.deepEqual(r.participationRankPoints, {}, "Spieler mit Sieger: kein Rang-Punkt fürs Mitmachen");
+    assert.deepEqual(r.placementRewards.a, { coins: 600, rankPoints: 20 });
+    assert.deepEqual(r.placementRewards.b, { coins: 0, rankPoints: 18 });
+  });
+  test("Special ohne Sieger: 40 Münzen + 2 Rang-Punkte fürs Mitmachen", () => {
+    const r = computeEventRewards({ type: "special", hasWinner: false, players: ["a"], spectators: ["s"], ranking: [] });
+    assert.deepEqual(r.participationCoins, { a: 40 });
+    assert.deepEqual(r.participationRankPoints, { a: 2 });
+    assert.deepEqual(r.spectatorRewards, { s: { coins: 40, rankPoints: 2 } });
   });
 });
 
@@ -96,8 +104,8 @@ describe("Umfragen", () => {
     assert.deepEqual(pollWinnerRewardFor("training", true), { coins: 0, rankPoints: 0 });
     assert.deepEqual(pollWinnerRewardFor("special", true), { coins: 0, rankPoints: 0 }, "Special ohne Freigabe der Umfrage-Belohnung");
     const special = normalizeSpecialRewards({ polls: { enabled: true, winnerCoins: 999, winnerRankPoints: 9, voteRankPoints: 5 } });
-    assert.deepEqual(pollWinnerRewardFor("special", false, special), { coins: 150, rankPoints: 5 }, "auf die Grenzen gekappt");
-    assert.deepEqual(voteRewardFor("special", special), { coins: 10, rankPoints: 2 });
+    assert.deepEqual(pollWinnerRewardFor("special", false, special), { coins: 300, rankPoints: 10 }, "auf die Grenzen gekappt, dann ×2");
+    assert.deepEqual(voteRewardFor("special", special), { coins: 20, rankPoints: 4 });
   });
   test("Abstimmen: immer 10 Münzen", () => {
     assert.deepEqual(voteRewardFor("training"), { coins: 10, rankPoints: 0 });

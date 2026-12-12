@@ -3,7 +3,7 @@
 
 import { eventHasPlacement } from "./event-placement";
 import {
-  PARTICIPATION_COINS, participationRankPointsFor, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
+  participationCoinsFor, participationRankPointsFor, seasonBonusPayout, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
   parseSpecialRewards, placementRewardFor, rewardEventTypeOf,
 } from "./reward-rules";
 
@@ -53,10 +53,10 @@ export function eventPayout(ev: {
         .filter(p => p.coins > 0 || p.rankPoints > 0)
     : [];
   const seasonBonus = ev.seriesId && rewardType === "special"
-    ? parseSeasonBonus(ev.series?.placementRewardsJson).filter(p => p.coins > 0 || p.rankPoints > 0)
+    ? seasonBonusPayout(parseSeasonBonus(ev.series?.placementRewardsJson)).filter(p => p.coins > 0 || p.rankPoints > 0)
     : [];
   return {
-    participationCoins: PARTICIPATION_COINS,
+    participationCoins: participationCoinsFor(rewardType),
     participationRankPoints: participationRankPointsFor(rewardType, hasWinner),
     placements,
     seriesFinal: seasonBonus.length ? seasonBonus.map(p => ({ place: p.place, coins: p.coins, rankPoints: p.rankPoints })) : null,

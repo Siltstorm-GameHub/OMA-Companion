@@ -10,7 +10,7 @@
 // sauber gegen die neuen Werte rechnen (und eine zweite Neuberechnung nichts mehr bucht).
 
 import {
-  computeEventRewards, pollWinnerRewardFor, voteRewardFor,
+  computeEventRewards, pollWinnerRewardFor, spectatorRewardFor, voteRewardFor,
   type RankedGroup, type Reward, type RewardEventType, type SpecialRewards,
 } from "./reward-rules";
 
@@ -214,8 +214,14 @@ export function recalcEvent(cd: RecalcCompletion, input: EventRecalcInput): Even
     const rp = computed.placementRewards[id]?.rankPoints ?? 0;
     if (coins !== 0 || rp !== 0) placementRewards[id] = { coins, rankPoints: rp };
   }
+  // Zuschauer: Münzen wie gebucht, Rang-Punkt fürs Mitmachen nach den neuen Regeln (nur Specials, ×2)
   const spectatorRewards: RewardMap = {};
-  for (const [id, r] of Object.entries(L.spectatorRewards ?? {})) if (r.coins) spectatorRewards[id] = { coins: r.coins, rankPoints: 0 };
+  const spectatorRp = spectatorRewardFor(input.type).rankPoints;
+  for (const [id, r] of Object.entries(L.spectatorRewards ?? {})) {
+    if (!r.coins || excluded.has(id)) continue;
+    spectatorRewards[id] = { coins: r.coins, rankPoints: spectatorRp };
+    if (spectatorRp) add(rankPoints, id, spectatorRp);
+  }
 
   // Umfragen: bisher gebuchte Münzen übernehmen, Rang-Punkte nach den neuen Regeln
   const oldPoll = L.version === 2

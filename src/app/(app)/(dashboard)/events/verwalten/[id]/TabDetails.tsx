@@ -95,14 +95,16 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                     <div>
                       <label className={`${labelCls} flex items-center justify-between`}>
                         <span>Eventtyp</span>
-                        {event.series?.category && (
-                          <SeriesValueHint seriesId={event.series.id} tab="general" differs={category !== event.series.category}
-                            seriesLabel={CATEGORIES.find(c => c.value === event.series!.category)?.label ?? null}
-                            onReset={() => setCategory(event.series!.category as EventCategory)} />
-                        )}
                       </label>
                       {teamBound ? (
                         <p className="py-1.5 text-sm text-fg">🎓 Training <span className="text-xs text-subtle">— Team-Events sind immer Training</span></p>
+                      ) : event.series ? (
+                        // Reihen-Termine haben immer den Eventtyp der Reihe (serverseitig erzwungen)
+                        <p className="py-1.5 text-sm text-fg">
+                          {(() => { const c = CATEGORIES.find(x => x.value === ruleCategory(event.series!.category, false)); return c ? `${c.emoji} ${c.label}` : "—"; })()}
+                          <span className="text-xs text-subtle"> — wird in der Reihe eingestellt · </span>
+                          <Link href={`/events/verwalten/reihen/${event.series.id}?tab=general`} className="text-xs text-primary hover:text-primary-fg">Reihe bearbeiten →</Link>
+                        </p>
                       ) : (
                         <select value={ruleCat} disabled={kindLocked}
                           onChange={e => { const c = e.target.value as EventCategory; setCategory(c); if (c === "competitive") setEventKind("tournament"); if (c !== "special") setSpectatorMode(false); }}
@@ -224,7 +226,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               {ruleCat === "special" && (
               <Switch checked={spectatorMode} onChange={setSpectatorMode}
                 label="Zuschauer erlauben"
-                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (20 Münzen)" : "Nur Spieler"} />
+                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (40 Münzen + 2 Rang-Punkte)" : "Nur Spieler"} />
               )}
               {(() => {
                 // Reihe mit Vorlage für neue Termine: Zuschauer kommen von dort

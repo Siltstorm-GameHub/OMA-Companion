@@ -17,7 +17,7 @@ import { BLOCKS_GAME, sanitizeBlocksEventConfig } from "@/lib/blocks/event-confi
 import { RESULT_SCORE_FIELD, isResultGoalFormat, sanitizeCommunityGoal, supportsCommunityGoal } from "@/lib/community-goal";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import {
-  applyGoalAllowance, buildPlacementRewardsJson, eventTypeFor, goalAllowance, mayUseCategory, ruleCategory,
+  applyGoalAllowance, buildPlacementRewardsJson, eventTypeFor, goalAllowance, mayUseCategory, eventRuleCategory,
   sanitizePollsForRules, spectatorModeFor,
 } from "@/lib/event-rules-guard";
 
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   const series = seriesId
     ? await prisma.eventSeries.findUnique({
         where: { id: seriesId },
-        select: { fixedFormat: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true },
+        select: { fixedFormat: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true, category: true },
       })
     : null;
   if (seriesId && !series) return NextResponse.json({ error: "Eventreihe nicht gefunden" }, { status: 400 });
@@ -83,8 +83,9 @@ export async function POST(req: NextRequest) {
   // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, interne Team-Events immer Training,
   // Special nur für Mods/Admins, Turnier immer mit Sieger, Zuschauer nur bei Special
   const teamBound = !!(squadId || series?.squadId);
-  const ruleCat = ruleCategory(category, teamBound);
-  if (!mayUseCategory(ruleCat, currentUser.role)) {
+  // Termine einer Reihe bekommen immer den Eventtyp der Reihe
+  const ruleCat = eventRuleCategory({ requested: category, seriesCategory: series?.category, inSeries: !!series, teamBound });
+  if (!series && !mayUseCategory(ruleCat, currentUser.role)) {
     return NextResponse.json({ error: "Special-Events können nur Mods und Admins anlegen" }, { status: 403 });
   }
   const eventType = eventTypeFor(ruleCat, type);

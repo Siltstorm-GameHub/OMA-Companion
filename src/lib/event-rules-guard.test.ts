@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyGoalAllowance, buildPlacementRewardsJson, eventTypeFor, goalAllowance, mayUseCategory, ruleCategory,
+  applyGoalAllowance, buildPlacementRewardsJson, eventRuleCategory, eventTypeFor, goalAllowance, mayUseCategory, ruleCategory,
   sanitizePollsForRules, sanitizeStatConfigForRules, spectatorModeFor,
 } from "./event-rules-guard";
 
@@ -84,4 +84,11 @@ describe("Community-Ziele", () => {
     assert.deepEqual(applyGoalAllowance(goal, "no_coins"), { title: "x", rewardCoins: 0, streakBonus: { length: 3, coins: 0 } });
     assert.equal(applyGoalAllowance(goal, "none"), null);
   });
+});
+
+test("Reihen-Termine haben immer den Eventtyp der Reihe", () => {
+  assert.equal(eventRuleCategory({ requested: "fun", seriesCategory: "special", inSeries: true, teamBound: false }), "special");
+  assert.equal(eventRuleCategory({ requested: "special", seriesCategory: "competitive", inSeries: true, teamBound: false }), "competitive");
+  assert.equal(eventRuleCategory({ requested: "special", seriesCategory: "special", inSeries: true, teamBound: true }), "training");
+  assert.equal(eventRuleCategory({ requested: "competitive", seriesCategory: null, inSeries: false, teamBound: false }), "competitive");
 });

@@ -1,6 +1,6 @@
 "use client";
 import { ruleCategory } from "@/lib/event-rules-guard";
-import { SPECTATOR_COINS } from "@/lib/reward-rules";
+import { spectatorRewardFor } from "@/lib/reward-rules";
 import TournamentTemplateEditor from "@/components/TournamentTemplateEditor";
 import { Section, inputCls } from "./series-shared";
 import TeamModeFields from "@/components/teams/TeamModeFields";
@@ -47,12 +47,12 @@ export default function TermTemplateEditor({ ctx, termLabel }: { ctx: SeriesDeta
               className={`${inputCls} mt-1`} />
           </label>
         )}
-        {/* Zuschauer nur bei Specials, immer 20 Münzen (lib/reward-rules.ts) */}
+        {/* Zuschauer nur bei Specials: Münzen + Rang-Punkt fürs Mitmachen, ×2 (lib/reward-rules.ts → spectatorRewardFor) */}
         {ruleCategory(ctx.category, !!ctx.squadId) === "special" && (
           <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">
             <input type="checkbox" checked={tpl.spectatorMode} className="rounded mt-0.5"
               onChange={e => setTpl(t => ({ ...t, spectatorMode: e.target.checked }))} />
-            <span>Zuschauer können sich anmelden <span className="block text-xs text-subtle">Zuschauer bekommen fest {SPECTATOR_COINS} Münzen.</span></span>
+            <span>Zuschauer können sich anmelden <span className="block text-xs text-subtle">Zuschauer bekommen fest {spectatorRewardFor("special").coins} Münzen und {spectatorRewardFor("special").rankPoints} Rang-Punkte (mit Special-Bonus).</span></span>
           </label>
         )}
         <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">

@@ -21,7 +21,7 @@ import { eventHasPlacement } from "./event-placement";
 import { COIN_PREFIX, RANK_PREFIX } from "./points";
 import { seasonLabel } from "./month-season";
 import {
-  BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward, parseSeasonBonus, parseSpecialRewards,
+  BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward, parseSeasonBonus, parseSpecialRewards, seasonBonusPayout,
   pollWinnerRewardFor, rewardEventTypeOf,
 } from "./reward-rules";
 import {
@@ -152,7 +152,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     const newRp: NumMap = {};
     const oldPlacements = (cd.placementRewards as { userId: string; place: number; coins: number; rankPoints: number }[] | null) ?? [];
     for (const p of oldPlacements) oldRp[p.userId] = (oldRp[p.userId] ?? 0) + (p.rankPoints ?? 0);
-    const bonus = type === "special" ? parseSeasonBonus(s.placementRewardsJson) : [];
+    const bonus = type === "special" ? seasonBonusPayout(parseSeasonBonus(s.placementRewardsJson)) : [];
     const newPlacements = oldPlacements.map(p => {
       const rp = bonus.find(b => b.place === p.place)?.rankPoints ?? 0;
       newRp[p.userId] = (newRp[p.userId] ?? 0) + rp;

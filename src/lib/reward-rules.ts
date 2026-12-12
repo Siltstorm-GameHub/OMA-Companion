@@ -25,6 +25,10 @@
 //     Events ohne Sieger nichts; Special nach Einstellung (0–150 Münzen, 0–5 Rang-Punkte).
 //     Jeder Sieger jeder Umfrage bekommt den Betrag, bei Gleichstand alle voll; Umfragen mit freien
 //     Antworten haben keinen Gewinner.
+//   - Special-Bonus: Bei Specials (Events und Reihen) wird beim Auszahlen ALLES verdoppelt (SPECIAL_BONUS_FACTOR):
+//     Teilnahme, Zuschauer, Platzierung (auch die eingestellten Podium-Münzen), Abstimmen, Umfrage-Sieger
+//     und Saisonbonus. Die Einstellungen (inkl. SPECIAL_LIMITS) gelten VOR der Verdopplung.
+//   - Zuschauer (nur Specials): bekommen immer den Rang-Punkt fürs Mitmachen (mit Bonus 2), auch mit Sieger.
 //   - Eventreihen: jeder Termin zählt wie ein Event. Keine Endwertung — außer Special-Reihen mit einem
 //     von Admins eingestellten Saisonbonus für Platz 1–3.
 
@@ -52,7 +56,15 @@ export const POLL_WINNER_COINS = 50;
 export const POLL_WINNER_RANK_POINTS = 3;
 export const MAX_POLLS_PER_EVENT = 3;
 
-/** Grenzen der einstellbaren Special-Werte */
+/** Special-Bonus: alles wird beim Auszahlen mit diesem Faktor multipliziert */
+export const SPECIAL_BONUS_FACTOR = 2;
+
+/** Bonus-Faktor eines Eventtyps (Special ×2, sonst ×1). */
+export function rewardFactor(type: RewardEventType): number {
+  return type === "special" ? SPECIAL_BONUS_FACTOR : 1;
+}
+
+/** Grenzen der einstellbaren Special-Werte (vor dem Special-Bonus) */
 export const SPECIAL_LIMITS = {
   placementCoins: 1000,
   pollWinnerCoins: 150,
@@ -89,9 +101,26 @@ export function rewardsPlacement(type: RewardEventType): boolean {
   return type === "turnier" || type === "special";
 }
 
-/** Rang-Punkt fürs Mitmachen: ohne Sieger immer, mit Sieger nur, wenn die Platzierung nichts bringt. */
+/** Rang-Punkt fürs Mitmachen: ohne Sieger immer, mit Sieger nur, wenn die Platzierung nichts bringt (Special ×2). */
 export function participationRankPointsFor(type: RewardEventType, hasWinner: boolean): number {
-  return !hasWinnerFor(type, hasWinner) || !rewardsPlacement(type) ? NO_WINNER_PARTICIPATION_RANK_POINTS : 0;
+  return !hasWinnerFor(type, hasWinner) || !rewardsPlacement(type) ? NO_WINNER_PARTICIPATION_RANK_POINTS * rewardFactor(type) : 0;
+}
+
+/** Münzen fürs Mitspielen (Special ×2). */
+export function participationCoinsFor(type: RewardEventType): number {
+  return PARTICIPATION_COINS * rewardFactor(type);
+}
+
+/** Belohnung je anwesendem Zuschauer — nur Specials: Münzen + immer der Rang-Punkt fürs Mitmachen (×2). */
+export function spectatorRewardFor(type: RewardEventType): Reward {
+  if (type !== "special") return { coins: 0, rankPoints: 0 };
+  const f = rewardFactor(type);
+  return { coins: SPECTATOR_COINS * f, rankPoints: NO_WINNER_PARTICIPATION_RANK_POINTS * f };
+}
+
+/** Saisonbonus einer Special-Reihe so, wie er ausgezahlt wird (eingestellte Werte × Special-Bonus). */
+export function seasonBonusPayout(bonus: SeasonBonus): SeasonBonus {
+  return bonus.map(b => ({ ...b, coins: b.coins * SPECIAL_BONUS_FACTOR, rankPoints: b.rankPoints * SPECIAL_BONUS_FACTOR }));
 }
 
 /** Turniere haben immer einen Sieger; sonst entscheidet die Einstellung "Gibt es Sieger?". */
@@ -215,14 +244,16 @@ export function placesFromGroups(groups: RankedGroup[]): Map<string, number> {
 export function placementRewardFor(type: RewardEventType, place: number, special?: SpecialRewards): Reward {
   if (!rewardsPlacement(type)) return { coins: 0, rankPoints: 0 };
   const podium = type === "special" ? (special ?? DEFAULT_SPECIAL_REWARDS).podiumCoins : PODIUM_COINS;
-  return { coins: place >= 1 && place <= 3 ? podium[place - 1] : 0, rankPoints: placementRankPoints(place) };
+  const f = rewardFactor(type);
+  return { coins: (place >= 1 && place <= 3 ? podium[place - 1] : 0) * f, rankPoints: placementRankPoints(place) * f };
 }
 
 /** Belohnung je Umfrage-Sieger nach Eventtyp. */
 export function pollWinnerRewardFor(type: RewardEventType, hasWinner: boolean, special?: SpecialRewards): Reward {
   if (type === "special") {
     const p = (special ?? DEFAULT_SPECIAL_REWARDS).polls;
-    return p.enabled ? { coins: p.winnerCoins, rankPoints: p.winnerRankPoints } : { coins: 0, rankPoints: 0 };
+    const f = rewardFactor(type);
+    return p.enabled ? { coins: p.winnerCoins * f, rankPoints: p.winnerRankPoints * f } : { coins: 0, rankPoints: 0 };
   }
   if (!rewardsPlacement(type) || !hasWinner) return { coins: 0, rankPoints: 0 };
   return { coins: POLL_WINNER_COINS, rankPoints: POLL_WINNER_RANK_POINTS };
@@ -231,7 +262,8 @@ export function pollWinnerRewardFor(type: RewardEventType, hasWinner: boolean, s
 /** Belohnung fürs Abstimmen (einmal pro Event). */
 export function voteRewardFor(type: RewardEventType, special?: SpecialRewards): Reward {
   const p = (special ?? DEFAULT_SPECIAL_REWARDS).polls;
-  return { coins: VOTE_COINS, rankPoints: type === "special" && p.enabled ? p.voteRankPoints : 0 };
+  const f = rewardFactor(type);
+  return { coins: VOTE_COINS * f, rankPoints: type === "special" && p.enabled ? p.voteRankPoints * f : 0 };
 }
 
 export type EventRewardInput = {
@@ -265,15 +297,16 @@ export function computeEventRewards(input: EventRewardInput): EventRewardResult 
     participationCoins: {}, participationRankPoints: {}, spectatorRewards: {}, placementRewards: {}, places: {},
   };
   const players = [...new Set(input.players)];
-  for (const id of players) out.participationCoins[id] = PARTICIPATION_COINS;
+  for (const id of players) out.participationCoins[id] = participationCoinsFor(input.type);
   // 1 Rang-Punkt fürs Mitmachen: ohne Sieger, und bei Spieleabend/Training auch mit Sieger
-  if (participationRankPointsFor(input.type, hasWinner) > 0) {
-    for (const id of players) out.participationRankPoints[id] = NO_WINNER_PARTICIPATION_RANK_POINTS;
+  const participationRp = participationRankPointsFor(input.type, hasWinner);
+  if (participationRp > 0) {
+    for (const id of players) out.participationRankPoints[id] = participationRp;
   }
   if (input.type === "special") {
     for (const id of new Set(input.spectators)) {
       if (players.includes(id)) continue;
-      out.spectatorRewards[id] = { coins: SPECTATOR_COINS, rankPoints: 0 };
+      out.spectatorRewards[id] = spectatorRewardFor(input.type);
     }
   }
   if (hasWinner) {
@@ -320,11 +353,16 @@ export function describeEventRewards(opts: {
   const special = type === "special" ? opts.special ?? DEFAULT_SPECIAL_REWARDS : undefined;
   const lines: string[] = [];
   const participationRp = participationRankPointsFor(type, hasWinner);
-  lines.push(`Teilnahme: ${rewardText(PARTICIPATION_COINS, participationRp)}`);
-  if (type === "special" && opts.spectatorMode) lines.push(`Zuschauer: ${SPECTATOR_COINS} Münzen`);
+  const f = rewardFactor(type);
+  if (f > 1) lines.push(`Special-Bonus: alles ×${f}`);
+  lines.push(`Teilnahme: ${rewardText(participationCoinsFor(type), participationRp)}`);
+  if (type === "special" && opts.spectatorMode) {
+    const sp = spectatorRewardFor(type);
+    lines.push(`Zuschauer: ${rewardText(sp.coins, sp.rankPoints)}`);
+  }
   if (hasWinner && rewardsPlacement(type)) {
-    const coins = special ? special.podiumCoins : PODIUM_COINS;
-    lines.push(`Platz 1–3: ${coins.join(" / ")} Münzen · Rang-Punkte Platz 1–${PLACEMENT_RANK_PLACES}: ${PLACEMENT_RANK_PLACES}…1`);
+    const coins = [1, 2, 3].map(pl => placementRewardFor(type, pl, special).coins);
+    lines.push(`Platz 1–3: ${coins.join(" / ")} Münzen · Rang-Punkte Platz 1–${PLACEMENT_RANK_PLACES}: ${placementRewardFor(type, 1, special).rankPoints}…${placementRewardFor(type, PLACEMENT_RANK_PLACES, special).rankPoints}`);
   } else if (hasWinner) {
     lines.push(`Platzierung ohne Belohnung (${REWARD_EVENT_TYPE_LABEL[type]})`);
   }
