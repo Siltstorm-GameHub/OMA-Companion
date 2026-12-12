@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { X } from "@/components/icons";
 
@@ -39,8 +39,12 @@ export function Modal({ open, onClose, title, size = "md", children, panelClassN
   // Render eine neue Funktionsreferenz rein (z.B. ConfirmDialog bei jedem Tastendruck im
   // Eingabefeld) — mit onClose als Dependency würde der Effekt dann erneut laufen und
   // panelRef.current?.focus() den Fokus aus dem Eingabefeld zurück aufs Panel reißen.
+  // Aktualisiert wird der Ref nach dem Rendern (Layout-Effekt läuft vor den übrigen Effekten und
+  // vor jedem Tastendruck), nicht während des Renderns — das verlangt die React-Regel react-hooks/refs.
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
