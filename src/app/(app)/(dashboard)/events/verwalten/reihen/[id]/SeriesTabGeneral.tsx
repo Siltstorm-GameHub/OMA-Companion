@@ -12,7 +12,7 @@ import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
 import GameNameInput from "@/components/GameNameInput";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
 import IconPicker from "@/components/IconPicker";
-import { SERIES_FORMAT_OPTIONS } from "@/lib/tournament-formats";
+import { FormatSelect } from "@/components/FormatPicker";
 import { inputCls, PLATFORMS, Section, Field } from "./series-shared";
 import GameVoteSettings from "./GameVoteSettings";
 import type { SeriesDetail } from "./useSeriesDetail";
@@ -115,10 +115,7 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
               {!isArchived && <GameCoverPresetHint game={fixedGame} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
             </Field>
             <Field label={<><Swords className="w-3 h-3" /> Festes Turnierformat</>}>
-              <select value={fixedFormat} onChange={e => setFixedFormat(e.target.value)} className={inputCls}>
-                <option value="">– Kein festes Format –</option>
-                {SERIES_FORMAT_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              </select>
+              <FormatSelect value={fixedFormat} onChange={setFixedFormat} className={inputCls} noneLabel="– Kein festes Format –" />
             </Field>
             <Field label="Genre">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">

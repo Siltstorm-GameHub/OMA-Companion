@@ -420,7 +420,18 @@ async function completeEvent(req: NextRequest, eventId: string) {
   let eventWinnerId: string | undefined;       // compat: erster Gewinner
   let eventWinnerIds: string[] = [];
 
-  const effectiveWinnerMode = seriesEventCfg?.winnerMode ?? ((body.winnerStatField || body.avgWinnerDirection) ? "stat" : "manual");
+  // Termine einer Reihe mit K.O.-Format: ohne eigene (ältere) Einstellung gewinnt der Bracket-Sieger.
+  // Ist das Bracket noch nicht fertig, zählt wie bisher die beim Abschluss übermittelte Platzierung.
+  const bracketFormat = event.format === "single_elimination" || event.format === "double_elimination" || event.format === "group_knockout";
+  const autoBracket = !seriesEventCfg?.winnerMode && !!event.seriesId && bracketFormat;
+  const effectiveWinnerMode = seriesEventCfg?.winnerMode
+    ?? (autoBracket ? "bracket" : (body.winnerStatField || body.avgWinnerDirection) ? "stat" : "manual");
+  // Manuelle Wahl: body.finalRanking[0] oder body.mvpUserId. Nur angemeldete Spieler — sonst ließe sich per
+  // API jemand Nicht-Angemeldetes als Sieger eintragen.
+  const manualWinnerOf = () => {
+    const isPlayer = (id: string | undefined) => !!id && event.registrations.some(r => r.userId === id && r.role !== "spectator");
+    return [body.finalRanking?.[0], body.mvpUserId].find(isPlayer);
+  };
 
   if (effectiveWinnerMode === "bracket") {
     // winner = first entry of finalRankingJson
@@ -432,6 +443,9 @@ async function completeEvent(req: NextRequest, eventId: string) {
       // Team-Modus: Sieger sind alle Spieler im Lineup des Sieger-Teams
       eventWinnerIds = teamLineups.get(finalRanking[0]) ?? [finalRanking[0]];
       eventWinnerId = eventWinnerIds[0];
+    } else if (autoBracket) {
+      const manualWinner = manualWinnerOf();
+      if (manualWinner) { eventWinnerId = manualWinner; eventWinnerIds = [manualWinner]; }
     }
   } else if (effectiveWinnerMode === "stat" && event.format === "avg_stats") {
     // Durchschnittswerte: kombinierter Ø pro Runde über alle Stat-Felder entscheidet (nicht die Summe)
@@ -470,10 +484,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
       }
     }
   } else {
-    // manual: use body.finalRanking[0] or body.mvpUserId as winner
-    // Nur angemeldete Spieler — sonst ließe sich per API jemand Nicht-Angemeldetes als Sieger eintragen
-    const isPlayer = (id: string | undefined) => !!id && event.registrations.some(r => r.userId === id && r.role !== "spectator");
-    const manualWinner = [body.finalRanking?.[0], body.mvpUserId].find(isPlayer);
+    const manualWinner = manualWinnerOf();
     if (manualWinner) {
       eventWinnerId = manualWinner;
       eventWinnerIds = [manualWinner];
@@ -840,8 +851,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   }
   // ── Series-Standings (optional, nur wenn Event in einer Reihe ist) ──────────
   let updatedStandings: SeriesStandings | null = null;
-  let appliedAggregatedStats: Record<string, Record<string, number>> = {};
-  let pollParticipationSeriesReward: { userId: string; points: number }[] = [];
+  const appliedAggregatedStats: Record<string, Record<string, number>> = {};
+  const pollParticipationSeriesReward: { userId: string; points: number }[] = [];
   let seriesContrib: {
     participations: string[];
     statFieldsByUser: Record<string, Record<string, number>>;

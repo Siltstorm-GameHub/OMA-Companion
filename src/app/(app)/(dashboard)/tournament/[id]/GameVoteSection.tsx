@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Check, Trash2, Trophy } from "@/components/icons";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import type { GameVoteView } from "@/lib/game-vote/service";
-import { SERIES_FORMAT_OPTIONS } from "@/lib/tournament-formats";
+import { FormatSelect } from "@/components/FormatPicker";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
@@ -333,9 +333,7 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
       {format && (
         <label className="block text-xs text-muted space-y-1">
           <span>Format</span>
-          <select value={fmtValue} onChange={e => setFmtValue(e.target.value)} className={input}>
-            {SERIES_FORMAT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <FormatSelect value={fmtValue} onChange={setFmtValue} className={input} />
         </label>
       )}
       <label className="block text-xs text-muted space-y-1">

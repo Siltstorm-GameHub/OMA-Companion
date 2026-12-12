@@ -1,7 +1,6 @@
 "use client";
 import ScheduleEditor from "@/components/ScheduleEditor";
-import { FORMATS } from "../shared";
-import { supportsCommunityGoal } from "@/lib/community-goal";
+import FormatPicker from "@/components/FormatPicker";
 import type { EventWizard } from "../useEventWizard";
 
 // ── Step 2 (Series): Ablaufart und Termine ────────────────────────────────────
@@ -35,18 +34,8 @@ export default function StepSchedule({ w }: { w: EventWizard }) {
         <div>
           <h2 className="text-base font-semibold text-fg mb-1">Format</h2>
           <p className="text-xs text-subtle mb-3">Standard-Format für alle Termine dieser Reihe</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {FORMATS.map(f => (
-              <button key={f.value} type="button" onClick={() => setSeriesFormat(f.value)}
-                className={`flex flex-col items-start gap-1 rounded-control p-3 border-2 transition-all text-left ${
-                  seriesFormat === f.value ? "border-warning/30 bg-amber-500/10" : "border-line bg-surface-2 hover:border-line-strong"
-                }`}>
-                <span className={`text-sm font-semibold ${seriesFormat === f.value ? "text-amber-300" : "text-fg/90"}`}>{f.label}</span>
-                <span className="text-xs text-subtle">{f.desc}</span>
-                {supportsCommunityGoal(f.value) && <span className="text-xs font-medium text-primary-fg">🎯 Ziel möglich</span>}
-              </button>
-            ))}
-          </div>
+          <FormatPicker value={seriesFormat} onChange={setSeriesFormat}
+            homeAway={{ checked: seriesFormat === "liga", onChange: on => setSeriesFormat(on ? "liga" : "round_robin") }} />
           {schedule.mode === "runden" && (
             <p className="text-xs text-subtle mt-2">
               Challenge-Reihe: Jede Runde hat genau ein Match. Teilnehmer tragen ihre Werte selbst ein — eine neue Meldung ersetzt die vorige.

@@ -61,7 +61,7 @@ describe("Special-Werte", () => {
 });
 
 describe("Reihentabelle", () => {
-  test("Münzen und Übertragung entfallen, Dominion als 3er/5er-Bonus", () => {
+  test("Münzen und Übertragung entfallen, Dominion als feste Regel", () => {
     const out = sanitizeStatConfigForRules({
       participationCoins: 20, eventPlacementCoins: [{ place: 1, coins: 5 }], transferToGlobalRanking: true,
       dominionBonus: { enabled: true, threshold: 4, coins: 50, seriesPoints: 10, triggerStats: ["Sieg"] },
@@ -75,6 +75,13 @@ describe("Reihentabelle", () => {
     const current = JSON.stringify({ dominionBonus: { enabled: true, threshold: 4, seriesPoints: 10 } });
     const out = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 4, coins: 50, seriesPoints: 10 } }, "special", current) as Record<string, unknown>;
     assert.deepEqual(out.dominionBonus, { enabled: true, threshold: 4, coins: 0, seriesPoints: 10 });
+  });
+  test("neue oder geänderte Schwelle wird zur festen Regel (3× in Folge → 3)", () => {
+    const current = JSON.stringify({ dominionBonus: { enabled: true, threshold: 5, seriesPoints: 5 } });
+    const out = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 4, seriesPoints: 5 } }, "competitive", current) as Record<string, unknown>;
+    assert.deepEqual(out.dominionBonus, { enabled: true, threshold: 3, coins: 0, seriesPoints: 3 });
+    const fresh = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 5, seriesPoints: 5 } }, "competitive") as Record<string, unknown>;
+    assert.deepEqual(fresh.dominionBonus, { enabled: true, threshold: 3, coins: 0, seriesPoints: 3 });
   });
   test("Dominion nur bei Turnier und Special", () => {
     const out = sanitizeStatConfigForRules({ dominionBonus: { enabled: true, threshold: 5 } }, "fun") as { dominionBonus: { enabled: boolean } };

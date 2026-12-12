@@ -16,7 +16,7 @@
 //     Turnier/Special, als 3er- oder 5er-Bonus (3 bzw. 5 in Folge → 3 bzw. 5 Eventpunkte).
 //   - Community-Ziele: nur Mods (Münzen frei); bei Training auch Captain/Co-Captain des Teams — dort nie Münzen.
 
-import {
+import { DOMINION_POINTS, DOMINION_STREAK,
   categoryForRewardType, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, normalizeSpecialRewards, rewardEventTypeOf,
   type SeasonBonus, type SpecialRewards,
 } from "@/lib/reward-rules";
@@ -125,14 +125,10 @@ export function buildPlacementRewardsJson(opts: {
 
 type DominionCfg = { enabled?: boolean; threshold?: number; coins?: number; seriesPoints?: number; [k: string]: unknown };
 
-/** 3er- oder 5er-Bonus aus einer beliebigen Schwelle (≥ 5 → 5, sonst 3). */
-export function dominionLevel(threshold: unknown): 3 | 5 {
-  return Number(threshold) >= 5 ? 5 : 3;
-}
 
 /**
  * Reihentabellen-Konfiguration (seriesStatConfig): keine Münzen, keine Übertragung auf die Rangliste.
- * Dominion-Bonus nur bei Turnier/Special, als 3er/5er-Bonus ohne Münzen. Eine laufende Reihe behält ihre
+ * Dominion-Bonus nur bei Turnier/Special, als feste Regel (DOMINION_STREAK in Folge → DOMINION_POINTS) ohne Münzen. Eine laufende Reihe behält ihre
  * bisherige Schwelle, solange sie nicht geändert wird (die Tabelle wird über die ganze Saison neu
  * durchgerechnet — eine neue Schwelle würde frühere Termine verändern).
  * Eingabeform (String/Objekt) bleibt erhalten.
@@ -163,8 +159,7 @@ export function sanitizeStatConfigForRules(input: unknown, category: RuleCategor
       if (unchanged) {
         out.dominionBonus = { ...dom, coins: 0 };
       } else {
-        const level = dominionLevel(dom.threshold);
-        out.dominionBonus = { ...dom, threshold: level, seriesPoints: level, coins: 0 };
+        out.dominionBonus = { ...dom, threshold: DOMINION_STREAK, seriesPoints: DOMINION_POINTS, coins: 0 };
       }
     }
   }

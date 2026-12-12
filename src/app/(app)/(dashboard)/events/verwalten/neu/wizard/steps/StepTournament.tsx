@@ -4,7 +4,8 @@ import StatPointsTable from "@/components/StatPointsTable";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
 import { RESULT_SCORE_FIELD, isResultGoalFormat, supportsCommunityGoal } from "@/lib/community-goal";
-import { FORMATS, inputCls, inputStyle } from "../shared";
+import { inputCls, inputStyle } from "../shared";
+import FormatPicker from "@/components/FormatPicker";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
 
@@ -28,18 +29,7 @@ export default function StepTournament({ w }: { w: EventWizard }) {
           Ein gemeinsames Community-Ziel (z. B. „1.000 Tore zusammen“) gibt es bei Formaten mit „🎯 Ziel möglich“. Ganz ohne
           Sieger geht es auch: wähle in Schritt 1 „Freies Spiel“.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {FORMATS.map(f => (
-            <button key={f.value} type="button" onClick={() => setFormat(f.value)}
-              className={`flex flex-col items-start gap-1 rounded-control p-3 border-2 transition-all text-left ${
-                format === f.value ? "border-warning/30 bg-amber-500/10" : "border-line bg-surface-2 hover:border-line-strong"
-              }`}>
-              <span className={`text-sm font-semibold ${format === f.value ? "text-amber-300" : "text-fg/90"}`}>{f.label}</span>
-              <span className="text-xs text-subtle">{f.desc}</span>
-              {supportsCommunityGoal(f.value) && <span className="text-xs font-medium text-primary-fg">🎯 Ziel möglich</span>}
-            </button>
-          ))}
-        </div>
+        <FormatPicker value={format} onChange={setFormat} />
       </div>
       )}
 

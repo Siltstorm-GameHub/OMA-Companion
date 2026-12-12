@@ -59,6 +59,12 @@ export const MAX_POLLS_PER_EVENT = 3;
 /** Special-Bonus: alles wird beim Auszahlen mit diesem Faktor multipliziert */
 export const SPECIAL_BONUS_FACTOR = 2;
 
+/** Dominion-Bonus (Reihentabelle): feste Regel — wer einen Auslöser so oft in Folge erreicht, bekommt so
+ *  viele Tabellenpunkte. Einstellbar sind nur an/aus und die Auslöser. Laufende Reihen mit einer älteren
+ *  Schwelle behalten sie, bis sie geändert wird (lib/event-rules-guard.ts). */
+export const DOMINION_STREAK = 3;
+export const DOMINION_POINTS = 3;
+
 /** Bonus-Faktor eines Eventtyps (Special ×2, sonst ×1). */
 export function rewardFactor(type: RewardEventType): number {
   return type === "special" ? SPECIAL_BONUS_FACTOR : 1;

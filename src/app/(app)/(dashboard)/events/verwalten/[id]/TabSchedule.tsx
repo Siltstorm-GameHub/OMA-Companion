@@ -9,7 +9,8 @@ import CheckInPanel from "./CheckInPanel";
 import { supportsCommunityGoal } from "@/lib/community-goal";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import { NumberInput } from "@/components/ui/NumberInput";
-import { TMT_FORMATS, inputCls, labelCls } from "./edit-shared";
+import { inputCls, labelCls } from "./edit-shared";
+import FormatPicker from "@/components/FormatPicker";
 import type { EventEdit } from "./useEventEdit";
 
 /** Reiter "Spielplan" (Einzel-Event): Check-in, Format, Wertung und Turnierbaum. */
@@ -34,17 +35,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
           {!hasTournament && (
           <div>
             <label className={labelCls}>Format</label>
-            <div className="grid grid-cols-2 gap-2">
-              {TMT_FORMATS.map(f => (
-                <button key={f.value} type="button" onClick={() => setTmtFormat(f.value)}
-                  className={`text-left px-3 py-2.5 rounded-control border transition-colors ${
-                    tmtFormat === f.value ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 bg-gray-800 text-muted hover:border-line-strong"
-                  }`}>
-                  <p className="text-xs font-medium leading-tight">{f.label}</p>
-                  <p className="text-xs text-subtle mt-0.5 leading-tight">{f.desc}</p>
-                </button>
-              ))}
-            </div>
+            <FormatPicker value={tmtFormat} onChange={setTmtFormat} />
           </div>
           )}
 

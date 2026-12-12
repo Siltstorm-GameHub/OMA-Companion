@@ -1,4 +1,5 @@
 "use client";
+import { DOMINION_POINTS, DOMINION_STREAK } from "@/lib/reward-rules";
 import { ruleCategory } from "@/lib/event-rules-guard";
 import SeriesTabLegacy from "./SeriesTabLegacy";
 import { Vote, Flame, Trophy } from "@/components/icons";
@@ -97,23 +98,18 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                       ))}
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    {([3, 5] as const).map(n => {
-                      const on = dominionThreshold === n && dominionSeriesPoints === n;
-                      return (
-                        <button key={n} type="button" aria-pressed={on}
-                          onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); }}
-                          className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-warning/50 bg-amber-500/10 text-amber-300" : "border-line text-subtle hover:border-line-strong"}`}>
-                          <span className="block text-sm font-semibold">{n}er-Bonus</span>
-                          {n}× in Folge → {n} Tabellenpunkte
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!((dominionThreshold === 3 || dominionThreshold === 5) && dominionSeriesPoints === dominionThreshold) && (
-                    <p className="text-xs text-amber-200/80">
-                      Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Tabellenpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
-                    </p>
+                  {dominionThreshold === DOMINION_STREAK && dominionSeriesPoints === DOMINION_POINTS ? (
+                    <p className="text-xs text-amber-300">Feste Regel: {DOMINION_STREAK}× in Folge → {DOMINION_POINTS} Tabellenpunkte.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-amber-200/80">
+                        Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Tabellenpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
+                      </p>
+                      <button type="button" onClick={() => { setDominionThreshold(DOMINION_STREAK); setDominionSeriesPoints(DOMINION_POINTS); }}
+                        className="text-xs rounded-control border border-warning/30 px-2.5 py-1.5 text-amber-300 hover:bg-amber-500/10 max-lg:min-h-10">
+                        Auf feste Regel umstellen ({DOMINION_STREAK}× → {DOMINION_POINTS} Tabellenpunkte)
+                      </button>
+                    </div>
                   )}
                   <p className="text-xs text-subtle">Nur Tabellenpunkte für die Reihentabelle — keine Münzen und keine Rang-Punkte.</p>
                 </div>

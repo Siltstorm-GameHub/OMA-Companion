@@ -15,7 +15,7 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 // den Punkten für den Skill-Index im Event und — gleich oder mit ⇄ abweichend — für die
 // Reihentabelle. Einzelne Events können im Reiter "Turnier" eigene Zusatz-Stats ergänzen.
 export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
-  const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints } = w;
+  const { statMatchParticipationPts, setStatMatchParticipationPts, eventType, seriesFormat, tournamentTemplate, setTournamentTemplate, spectatorMode, variousGames, statRows, setStatRows, polls, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, dominionSeriesPoints } = w;
   const winnerStatKeys = statRows.filter(r => r.isWinnerStat).map(r => r.field);
   const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
   // Eventpunkte wirken nur, wenn ihre Summe (oder niemand) den Sieger bestimmt — sonst sind die Punkte reine Tabellenpunkte
@@ -184,22 +184,7 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
                 );
               })()}
             </div>
-            <div>
-              <label className={labelCls}>Bonus</label>
-              <div className="flex gap-2">
-                {([3, 5] as const).map(n => {
-                  const on = dominionThreshold === n;
-                  return (
-                    <button key={n} type="button" aria-pressed={on}
-                      onClick={() => { setDominionThreshold(n); setDominionSeriesPoints(n); }}
-                      className={`flex-1 rounded-control border px-3 py-2 text-xs text-left transition-colors ${on ? "border-coin/60 bg-coin-soft text-coin" : "border-line-strong text-muted"}`}>
-                      <span className="block text-sm font-semibold">{n}er-Bonus</span>
-                      {n}× in Folge → {n} Tabellenpunkte
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="text-xs text-subtle">Feste Regel: {dominionThreshold}× in Folge → {dominionSeriesPoints} Tabellenpunkte.</p>
             {dominionTriggerStats.length > 0 && (
               <p className="text-xs text-coin">
                 Bei {dominionThreshold}× mind. eine von [{dominionTriggerStats.join(", ")}] in Folge: +{dominionSeriesPoints} Tabellenpunkte. Wird in der Reihentabelle als „Dominion Bonus“ gezählt.

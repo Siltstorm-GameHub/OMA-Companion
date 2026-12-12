@@ -43,3 +43,18 @@ export function formatLabel(format: string | null | undefined): string {
 
 /** Werte, die die API beim Anlegen eines Events akzeptiert. */
 export const VALID_FORMAT_VALUES: string[] = [...TOURNAMENT_FORMATS.map(f => f.value), LEGACY_LIGA_OPTION.value, "ffa"];
+
+/** Vorfrage bei der Formatwahl: erst "gegeneinander oder Werte sammeln?", dann nur die passenden Formate.
+ *  Mögliche spätere Vereinfachung: Skill-Index und Durchschnittswerte zu einem Format "Werte sammeln"
+ *  mit Schalter Summe/Durchschnitt zusammenlegen. */
+export type FormatGroupKey = "versus" | "stats";
+export const FORMAT_GROUPS: { key: FormatGroupKey; label: string; desc: string; formats: TournamentFormatValue[] }[] = [
+  { key: "versus", label: "Gegeneinander spielen", desc: "Matches mit Gewinner: K.O., Gruppen oder Liga", formats: ["single_elimination", "group_knockout", "round_robin"] },
+  { key: "stats",  label: "Werte sammeln",         desc: "Alle tragen Werte ein, die beste Wertung gewinnt", formats: ["coop_stats", "avg_stats"] },
+];
+
+/** Gruppe eines gespeicherten Formats ("liga" gehört zum Liga-Modus). */
+export function formatGroupOf(format: string | null | undefined): FormatGroupKey | null {
+  if (format === "liga") return "versus";
+  return FORMAT_GROUPS.find(g => (g.formats as string[]).includes(format ?? ""))?.key ?? null;
+}

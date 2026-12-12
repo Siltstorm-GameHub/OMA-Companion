@@ -13,7 +13,6 @@ import TabRewards from "./TabRewards";
 import TabSchedule from "./TabSchedule";
 import TabBracket from "./TabBracket";
 import TabParticipants from "./TabParticipants";
-import TabSeries from "./TabSeries";
 import TabGoal from "./TabGoal";
 
 /** Bearbeiten-Seite eines Events: Kopf, Ablauf-Leiste, Reiter und Speicherleiste. Zustand und Aktionen
@@ -168,9 +167,6 @@ export default function EventEditClient(props: EventEditProps) {
       {/* ── Tab: Teilnehmer ── */}
       {activeTab === "participants" && <TabParticipants ctx={ctx} waitlist={overview?.waitlist ?? []} />}
 
-      {/* ── Tab: Reihe ── */}
-      {activeTab === "series" && event.series &&
-        (event.format === "single_elimination" || event.format === "double_elimination" || event.format === "group_knockout") && <TabSeries ctx={ctx} />}
       {activeTab === "goal" && <TabGoal ctx={ctx} />}
 
       {/* ── Speicherleiste: erscheint bei ungespeicherten Änderungen (alle Einstellungen, siehe formSnapshot) ── */}

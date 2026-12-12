@@ -21,13 +21,14 @@ import GameCover from "@/components/GameCover";
 import { EVENT_KIND_LABEL, type EventKind } from "@/lib/event-placement";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { parseTermTemplate } from "@/lib/series-term-template";
-import { TMT_FORMATS, CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
+import FormatPicker from "@/components/FormatPicker";
+import { CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
 import type { EventEdit } from "./useEventEdit";
 import TeamModeFields from "@/components/teams/TeamModeFields";
 
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
-  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
+  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
   // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, Team-Events immer Training,
   // Turnier immer mit Sieger, Zuschauer nur bei Special
   const teamBound = !!(squadId || event.series?.squadId);
@@ -48,17 +49,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   Dieser Termin hat kein Format, deshalb fehlt der Reiter „Spielplan“. Format wählen und erstellen,
                   um ihn wiederherzustellen. Vorherige Matches und Ergebnisse lassen sich dabei nicht wiederherstellen.
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {TMT_FORMATS.map(f => (
-                    <button key={f.value} type="button" onClick={() => setTmtFormat(f.value)}
-                      className={`text-left px-3 py-2.5 rounded-control border transition-colors ${
-                        tmtFormat === f.value ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 bg-gray-800 text-muted hover:border-line-strong"
-                      }`}>
-                      <p className="text-xs font-medium leading-tight">{f.label}</p>
-                      <p className="text-xs text-subtle mt-0.5 leading-tight">{f.desc}</p>
-                    </button>
-                  ))}
-                </div>
+                <FormatPicker value={tmtFormat} onChange={setTmtFormat} homeAway={{ checked: tmtPlayHomeAway, onChange: setTmtPlayHomeAway }} />
                 <button onClick={() => saveTmtSettings()} disabled={tmtLoading}
                   className="w-full flex items-center justify-center gap-2 rounded-control py-2.5 text-sm font-semibold text-fg bg-red-700 hover:bg-red-600 transition-colors disabled:opacity-50">
                   <Trophy className="w-4 h-4" />

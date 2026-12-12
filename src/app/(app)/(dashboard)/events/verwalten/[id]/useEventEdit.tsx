@@ -174,15 +174,6 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   // Feste Teilnahme-Münzen (lib/reward-rules.ts) — nur für die Vorschau-Karte im Reiter "Details"
   const previewParticipationCoins = participationCoinsFor(rewardEventTypeOf({ category, teamBound: !!squadId }));
 
-  /* ── Series config state ── */
-  const initialSeriesCfg = (() => {
-    try { return event.seriesEventConfigJson ? JSON.parse(event.seriesEventConfigJson) as { winnerMode?: string; winnerStatField?: string } : null; }
-    catch { return null; }
-  })();
-  const [seriesWinnerMode, setSeriesWinnerMode] = useState<"manual" | "bracket" | "stat">(
-    (initialSeriesCfg?.winnerMode as "manual" | "bracket" | "stat") ?? "manual"
-  );
-  const [seriesWinnerStatField, setSeriesWinnerStatField] = useState<string>(initialSeriesCfg?.winnerStatField ?? "");
 
   // ── Check-in vor Turnierstart ──
   const [checkInEnabled, setCheckInEnabled] = useState<boolean>(event.checkInEnabled ?? false);
@@ -314,7 +305,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     eventKind, polls, twitchClipUrl, coverImageUrl,
     blocks: isBlocksEvent ? blocks : null, hidden, registrationLocked, spectatorMode, squadId, omaOriginal,
     partners: [...selectedPartnerIds].sort(),
-    checkInEnabled, seriesWinnerMode, seriesWinnerStatField,
+    checkInEnabled,
     goal: goalCapable ? { mode: goalMode, form: goalMode === "override" ? goalForm : null } : null,
   });
   const [savedSnapshot, setSavedSnapshot] = useState(formSnapshot);
@@ -347,7 +338,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     setTwitchClipUrl(s.twitchClipUrl); setCoverImageUrl(s.coverImageUrl); if (s.blocks) setBlocks(s.blocks);
     setHidden(s.hidden); setRegistrationLocked(s.registrationLocked); setSpectatorMode(s.spectatorMode); setSquadId(s.squadId); setOmaOriginal(s.omaOriginal);
     setSelectedPartnerIds(s.partners); setPropagateTitleDesc(false);
-    setCheckInEnabled(s.checkInEnabled); setSeriesWinnerMode(s.seriesWinnerMode); setSeriesWinnerStatField(s.seriesWinnerStatField);
+    setCheckInEnabled(s.checkInEnabled);
     const g = s.goal as { mode: "inherit" | "override" | "off"; form: CommunityGoalForm | null } | null;
     if (g) { setGoalMode(g.mode); if (g.form) setGoalForm(g.form); }
   }
@@ -378,9 +369,6 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         ...(isModerator && omaOriginal !== before.omaOriginal && { omaOriginal }),
         ...(eventKind !== before.eventKind && { type: eventKind }),
         ...(checkInEnabled !== before.checkInEnabled && { checkInEnabled }),
-        ...((seriesWinnerMode !== before.seriesWinnerMode || seriesWinnerStatField !== before.seriesWinnerStatField) && {
-          seriesEventConfigJson: JSON.stringify({ winnerMode: seriesWinnerMode, ...(seriesWinnerMode === "stat" ? { winnerStatField: seriesWinnerStatField } : {}) }),
-        }),
         status,
         title,
         description: description || null,
@@ -711,11 +699,6 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         // Turnier-Einstellungen und Turnierbaum sind ein gemeinsamer Reiter
         ...(hasTournament || event.type === "tournament" ? [{ key: "tournament" as TabKey, label: "Spielplan" }] : []),
         ...goalTab,
-        // Sieger-Ermittlung ist nur bei Bracket-Formaten relevant — bei allen anderen Reihen
-        // gewinnt am Ende schlicht, wer die meisten Rang-Punkte gesammelt hat.
-        ...(event.series && (event.format === "single_elimination" || event.format === "double_elimination" || event.format === "group_knockout")
-          ? [{ key: "series" as TabKey, label: "Reihe" }]
-          : []),
       ];
 
   /* ── Turnierbaum-Daten (für Inline-Tab, analog zur admin/events/[id]/bracket-Seite) ── */
@@ -820,7 +803,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const backHref = event.series ? `/events/verwalten/reihen/${event.series.id}` : "/events/verwalten";
 
   return {
-    event, squads, rewardLimits, previewParticipationCoins, router, specialRewards, setSpecialRewards, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, usesMatchResultPoints, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, initialSeriesCfg, seriesWinnerMode, setSeriesWinnerMode, seriesWinnerStatField, setSeriesWinnerStatField, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
+    event, squads, rewardLimits, previewParticipationCoins, router, specialRewards, setSpecialRewards, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, usesMatchResultPoints, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
   };
 }
 

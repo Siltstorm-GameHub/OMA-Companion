@@ -27,7 +27,7 @@ import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type StatRow, type SeasonPrefill } from "./shared";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
-import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, participationCoinsFor, placementRewardFor, rewardEventTypeOf, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
+import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, participationCoinsFor, placementRewardFor, rewardEventTypeOf, DOMINION_POINTS, DOMINION_STREAK, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
 import { teamModeProblem } from "@/lib/teams-shared";
 
 export type EventWizardProps = {
@@ -214,8 +214,9 @@ export function useEventWizard({
   // ── Dominion Bonus ───────────────────────────────────────────────────────────
   const [dominionEnabled, setDominionEnabled]       = useState(seasonPrefill?.dominion.enabled ?? false);
   const [dominionTriggerStats, setDominionTriggerStats] = useState<string[]>(seasonPrefill?.dominion.triggerStats ?? []);
-  const [dominionThreshold, setDominionThreshold]   = useState(seasonPrefill?.dominion.threshold ?? 3);
-  const [dominionSeriesPoints, setDominionSeriesPoints] = useState(seasonPrefill?.dominion.seriesPoints ?? 5);
+  // Feste Regel (lib/reward-rules.ts) — auch eine neue Saison startet damit
+  const dominionThreshold = DOMINION_STREAK;
+  const dominionSeriesPoints = DOMINION_POINTS;
 
   // ── Umfragen (Münzen und Rang-Punkte sind fest, lib/reward-rules.ts) ─────────
   const [polls, setPolls] = useState<PollConfig[]>(seasonPrefill?.polls ?? tpl?.polls ?? []);
@@ -339,8 +340,6 @@ export function useEventWizard({
     winnerStatField,
     dominionEnabled,
     dominionTriggerStats,
-    dominionThreshold,
-    dominionSeriesPoints,
     polls,
   };
   const draftSetters: Record<string, (value: never) => void> = {
@@ -417,8 +416,6 @@ export function useEventWizard({
     winnerStatField: setWinnerStatField,
     dominionEnabled: setDominionEnabled,
     dominionTriggerStats: setDominionTriggerStats,
-    dominionThreshold: setDominionThreshold,
-    dominionSeriesPoints: setDominionSeriesPoints,
     polls: setPolls,
   };
   const draftJson = JSON.stringify(draftValues);
@@ -877,9 +874,7 @@ export function useEventWizard({
     dominionTriggerStats,
     setDominionTriggerStats,
     dominionThreshold,
-    setDominionThreshold,
     dominionSeriesPoints,
-    setDominionSeriesPoints,
     polls,
     previewRewards,
     setPolls,
