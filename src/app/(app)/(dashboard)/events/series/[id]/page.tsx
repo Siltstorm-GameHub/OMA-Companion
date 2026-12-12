@@ -517,7 +517,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     });
   }
   // Münzen und Rang-Punkte je Termin: feste Regeln (lib/reward-rules.ts), dieselbe Quelle wie der Abschluss.
-  // Eine Endwertung gibt es nicht mehr — nur Special-Reihen können einen Saisonbonus haben (seriesFinal).
+  // Eine Endwertung gibt es nicht mehr — nur Turnier- und Special-Reihen können einen optionalen Saisonbonus haben (seriesFinal).
   const seriesHasWinner = series.events.length > 0 ? series.events.some(e => e.type === "tournament") : true;
   const seriesPayout = eventPayout({
     seriesId: series.id, placementRewardsJson: null, category: series.category, squadId: series.squadId,

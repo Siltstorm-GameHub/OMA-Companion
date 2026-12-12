@@ -9,7 +9,7 @@ import { NumberInput } from "@/components/ui/NumberInput";
 import {
   MAX_POLLS_PER_EVENT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
   REWARD_EVENT_TYPE_LABEL, SPECIAL_BONUS_FACTOR, SPECIAL_LIMITS,
-  hasWinnerFor, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusPayout, spectatorRewardFor, voteRewardFor,
+  hasWinnerFor, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusAllowed, seasonBonusPayout, spectatorRewardFor, voteRewardFor,
   type SeasonBonus, type SpecialRewards,
 } from "@/lib/reward-rules";
 
@@ -22,11 +22,11 @@ export type RewardRulesPanelProps = {
   /** Antwort auf "Gibt es Sieger?" (Turnier: immer ja) */
   hasWinner: boolean;
   spectatorMode?: boolean;
-  /** Reihe (zeigt den Saisonbonus bei Specials) */
+  /** Reihe (zeigt den Saisonbonus bei Turnier- und Special-Reihen) */
   isSeries?: boolean;
   /** Mods/Admins: Umfrage-Belohnungen bei Specials */
   canEditPolls?: boolean;
-  /** Admins: Podium-Münzen und Saisonbonus bei Specials */
+  /** Admins: Podium-Münzen bei Specials, Saisonbonus bei Turnier- und Special-Reihen */
   canEditPodium?: boolean;
   special?: SpecialRewards;
   onSpecialChange?: (next: SpecialRewards) => void;
@@ -166,9 +166,10 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
         )}
       </div>
 
-      {isSpecial && p.isSeries && p.seasonBonus && (
+      {seasonBonusAllowed(type) && p.isSeries && p.seasonBonus && (
         <div className="rounded-control border border-amber-500/25 bg-amber-500/5 px-4 py-3 space-y-2">
-          <p className="text-sm font-semibold text-fg">Saisonbonus <span className="font-normal text-subtle">(Endtabelle der Reihe{p.canEditPodium ? `, Eingabe vor dem Bonus — ausgezahlt ×${SPECIAL_BONUS_FACTOR}` : ""})</span></p>
+          <p className="text-sm font-semibold text-fg">Saisonbonus <span className="font-normal text-subtle">(optional, für Platz 1–3 der Endtabelle{isSpecial && p.canEditPodium ? `, Eingabe vor dem Bonus — ausgezahlt ×${SPECIAL_BONUS_FACTOR}` : ""})</span></p>
+          {p.canEditPodium && <p className="text-xs text-subtle">Wird beim Abschluss der Reihe ausgezahlt. Alles auf 0 lassen = kein Saisonbonus.</p>}
           {p.canEditPodium ? (
             <div className="grid grid-cols-3 gap-2">
               {p.seasonBonus.map((b, i) => (
@@ -186,20 +187,20 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
                       onChange={e => p.onSeasonBonusChange?.(p.seasonBonus!.map((x, j) => j === i ? { ...x, rankPoints: Math.min(SPECIAL_LIMITS.seasonBonusRankPoints, Math.max(0, Math.round(Number(e.target.value) || 0))) } : x))}
                       className={inputCls} />
                   </div>
-                  <p className="text-[11px] text-subtle">ausgezahlt: {seasonBonusPayout([b])[0].coins} Münzen · {seasonBonusPayout([b])[0].rankPoints} RP</p>
+                  <p className="text-[11px] text-subtle">ausgezahlt: {seasonBonusPayout([b], type)[0].coins} Münzen · {seasonBonusPayout([b], type)[0].rankPoints} RP</p>
                 </div>
               ))}
             </div>
           ) : (
             <p className="text-sm text-muted">
               {p.seasonBonus.some(b => b.coins + b.rankPoints > 0)
-                ? seasonBonusPayout(p.seasonBonus).map(b => `Platz ${b.place}: ${fmt(b.coins, b.rankPoints)}`).join(" · ")
+                ? seasonBonusPayout(p.seasonBonus, type).map(b => `Platz ${b.place}: ${fmt(b.coins, b.rankPoints)}`).join(" · ")
                 : "Kein Saisonbonus"} <span className="text-xs text-subtle">— stellen Admins ein.</span>
             </p>
           )}
         </div>
       )}
-      {!isSpecial && p.isSeries && (
+      {!seasonBonusAllowed(type) && p.isSeries && (
         <p className="px-1 text-xs text-subtle">Reihen: Jeder Termin zählt wie ein eigenes Event, es gibt keinen Saisonbonus.</p>
       )}
     </div>

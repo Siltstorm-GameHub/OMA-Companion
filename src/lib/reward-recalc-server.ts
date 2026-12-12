@@ -3,7 +3,7 @@
 // ============================================
 // Rechnet ab dem Reset (BotConfig app_era_start, sonst 13.11.2026) nach den festen Regeln neu:
 //   1. Events: Abschluss-Ledger alt gegen neu (lib/reward-recalc.ts)
-//   2. Reihen-Abschlüsse: Endplatzierung/Saison-Umfrage (neu nur noch Saisonbonus bei Special-Reihen)
+//   2. Reihen-Abschlüsse: Endplatzierung/Saison-Umfrage (neu nur noch Saisonbonus bei Turnier- und Special-Reihen)
 //   3. OMA Blocks: abgeschlossene Monate seit dem Reset — 10…1 Rang-Punkte für Platz 1–10,
 //      Teilnahme-Münzen (20) für alle mit gewertetem Spiel werden nachgezahlt
 //   4. Übernahme vor dem Reset: Die Termine (und Abschlüsse) der behaltenen Reihen VOR dem Reset werden ebenso
@@ -152,7 +152,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     const newRp: NumMap = {};
     const oldPlacements = (cd.placementRewards as { userId: string; place: number; coins: number; rankPoints: number }[] | null) ?? [];
     for (const p of oldPlacements) oldRp[p.userId] = (oldRp[p.userId] ?? 0) + (p.rankPoints ?? 0);
-    const bonus = type === "special" ? seasonBonusPayout(parseSeasonBonus(s.placementRewardsJson)) : [];
+    const bonus = seasonBonusPayout(parseSeasonBonus(s.placementRewardsJson), type);
     const newPlacements = oldPlacements.map(p => {
       const rp = bonus.find(b => b.place === p.place)?.rankPoints ?? 0;
       newRp[p.userId] = (newRp[p.userId] ?? 0) + rp;

@@ -708,6 +708,8 @@ export function useEventWizard({
           : (eventType === "community" && tournamentTemplate.communityGoal) ? "coop_stats" : null,
         discordChannelId: seriesDiscordId || null,
         ...(ruleCategoryValue === "special" && { specialRewards: { ...specialRewards, seasonBonus } }),
+        // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins)
+        ...(ruleCategoryValue === "competitive" && { specialRewards: { seasonBonus } }),
         pollsConfigJson: polls.length > 0 ? polls.slice(0, MAX_POLLS_PER_EVENT) : null,
         seriesStatConfig,
         schedule,

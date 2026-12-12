@@ -27,7 +27,7 @@ export interface EventPayout {
   participationRankPoints: number;
   /** Was die Platzierung in DIESEM Event bringt (Münzen und Rang-Punkte, nur Plätze mit Belohnung) */
   placements: PlacementReward[];
-  /** Nur Special-Reihen: Saisonbonus Platz 1–3 zum Abschluss der Reihe (sonst null) */
+  /** Turnier- und Special-Reihen: optionaler Saisonbonus Platz 1–3 zum Abschluss der Reihe (sonst null) */
   seriesFinal: PlacementReward[] | null;
   /** Special-Bonus: Faktor, der in allen Werten oben schon steckt (Special 2, sonst 1) */
   bonusFactor?: number;
@@ -56,8 +56,8 @@ export function eventPayout(ev: {
     ? Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
         .filter(p => p.coins > 0 || p.rankPoints > 0)
     : [];
-  const seasonBonus = ev.seriesId && rewardType === "special"
-    ? seasonBonusPayout(parseSeasonBonus(ev.series?.placementRewardsJson)).filter(p => p.coins > 0 || p.rankPoints > 0)
+  const seasonBonus = ev.seriesId
+    ? seasonBonusPayout(parseSeasonBonus(ev.series?.placementRewardsJson), rewardType).filter(p => p.coins > 0 || p.rankPoints > 0)
     : [];
   return {
     participationCoins: participationCoinsFor(rewardType),

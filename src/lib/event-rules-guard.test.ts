@@ -47,6 +47,14 @@ describe("Special-Werte", () => {
     assert.deepEqual(admin.special.podiumCoins, [500, 0, 0]);
     assert.deepEqual(admin.seasonBonus[0], { place: 1, coins: 100, rankPoints: 5 });
   });
+  test("Turnier-Reihen: optionaler Saisonbonus, nur Admins", () => {
+    const input = { podiumCoins: [500, 0, 0], seasonBonus: [{ coins: 300, rankPoints: 8 }] };
+    const admin = JSON.parse(buildPlacementRewardsJson({ category: "competitive", role: "admin", input, currentJson: null, isSeries: true })!);
+    assert.deepEqual(admin, { seasonBonus: [{ place: 1, coins: 300, rankPoints: 8 }, { place: 2, coins: 0, rankPoints: 0 }, { place: 3, coins: 0, rankPoints: 0 }] });
+    assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "moderator", input, currentJson: null, isSeries: true }), null, "Mods dürfen ihn nicht setzen");
+    assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "admin", input: { seasonBonus: [] }, currentJson: null, isSeries: true }), null, "alles 0 = kein Saisonbonus");
+    assert.equal(buildPlacementRewardsJson({ category: "fun", role: "admin", input, currentJson: null, isSeries: true }), null, "Spieleabend-Reihen: keiner");
+  });
   test("Nicht-Specials speichern keine Belohnungswerte", () => {
     assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "admin", input: { podiumCoins: [1, 1, 1] }, currentJson: null, isSeries: false }), null);
   });

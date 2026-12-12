@@ -91,8 +91,9 @@ function parseStored(json: string | null | undefined): StoredPlacementJson {
 }
 
 /**
- * placementRewardsJson für Specials: { special: { podiumCoins, polls }, seasonBonus? }. Was die Rolle
- * nicht ändern darf, bleibt beim gespeicherten Wert (bzw. Standard). Nicht-Specials: null.
+ * placementRewardsJson für Specials: { special: { podiumCoins, polls }, seasonBonus? }; Turnier-Reihen:
+ * { seasonBonus } (nur wenn eingestellt). Was die Rolle nicht ändern darf, bleibt beim gespeicherten Wert
+ * (bzw. Standard). Sonst: null.
  */
 export function buildPlacementRewardsJson(opts: {
   category: RuleCategory;
@@ -101,8 +102,16 @@ export function buildPlacementRewardsJson(opts: {
   currentJson: string | null | undefined;
   isSeries: boolean;
 }): string | null {
-  if (opts.category !== "special") return null;
   const stored = parseStored(opts.currentJson);
+  const seasonBonus = () => isAdmin(opts.role) && opts.input?.seasonBonus !== undefined
+    ? normalizeSeasonBonus(opts.input.seasonBonus)
+    : normalizeSeasonBonus(stored.seasonBonus);
+  // Turnier-Reihen: nur der optionale Saisonbonus
+  if (opts.category === "competitive" && opts.isSeries) {
+    const bonus = seasonBonus();
+    return bonus.some(b => b.coins > 0 || b.rankPoints > 0) ? JSON.stringify({ seasonBonus: bonus }) : null;
+  }
+  if (opts.category !== "special") return null;
   const current = normalizeSpecialRewards(stored.special);
   const requested = normalizeSpecialRewards({ podiumCoins: opts.input?.podiumCoins, polls: opts.input?.polls });
   const special: SpecialRewards = {
@@ -110,11 +119,7 @@ export function buildPlacementRewardsJson(opts: {
     polls: isMod(opts.role) && opts.input?.polls !== undefined ? requested.polls : current.polls,
   };
   const out: { special: SpecialRewards; seasonBonus?: SeasonBonus } = { special };
-  if (opts.isSeries) {
-    out.seasonBonus = isAdmin(opts.role) && opts.input?.seasonBonus !== undefined
-      ? normalizeSeasonBonus(opts.input.seasonBonus)
-      : normalizeSeasonBonus(stored.seasonBonus);
-  }
+  if (opts.isSeries) out.seasonBonus = seasonBonus();
   return JSON.stringify(out);
 }
 

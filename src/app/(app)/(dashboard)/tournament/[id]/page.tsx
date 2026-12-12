@@ -1270,7 +1270,7 @@ export default async function TournamentDetailPage({
             {spectatorReward && spectatorReward.coins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin">· +{spectatorReward.coins} <CoinIcon size={12} /> fürs Zuschauen</span>}
           </span>
         ) : null,
-        // Special-Reihe mit Saisonbonus — gibt es erst zum Abschluss der Saison
+        // Turnier-/Special-Reihe mit Saisonbonus — gibt es erst zum Abschluss der Saison
         event.series && seriesFinalFirst ? (
           <Link href={`/events/series/${event.series.id}#regeln`} className={`${FACT} hover:border-line-strong`}
             title="Saisonbonus der Reihe: gibt es zum Abschluss der Saison">

@@ -30,6 +30,13 @@ describe("Auszahlung je Event (feste Regeln)", () => {
     assert.deepEqual(team.placements, []);
   });
 
+  test("Turnier-Reihe: Saisonbonus ohne Verdopplung, Spieleabend-Reihe ohne", () => {
+    const json = JSON.stringify({ seasonBonus: [{ place: 1, coins: 300, rankPoints: 8 }] });
+    const t = eventPayout({ seriesId: "s1", placementRewardsJson: null, category: "competitive", type: "tournament", series: { placementRewardsJson: json } });
+    assert.deepEqual(t.seriesFinal, [{ place: 1, coins: 300, rankPoints: 8 }]);
+    const f = eventPayout({ seriesId: "s1", placementRewardsJson: null, category: "fun", type: "tournament", series: { placementRewardsJson: json } });
+    assert.equal(f.seriesFinal, null);
+  });
   test("Special-Reihe: alles ×2, Saisonbonus als seriesFinal", () => {
     const json = JSON.stringify({ special: { podiumCoins: [200, 100, 50] }, seasonBonus: [{ place: 1, coins: 500, rankPoints: 5 }] });
     const p = eventPayout({ seriesId: "s1", placementRewardsJson: null, category: "special", type: "tournament", series: { placementRewardsJson: json } });

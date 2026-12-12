@@ -83,14 +83,12 @@ export async function POST(
   const registeredSet = new Set([...registrations.map(r => r.userId), ...legacyUserIds]);
 
   // Feste Regeln (lib/reward-rules.ts): Reihen haben keine Endwertung mehr — jeder Termin zahlt wie ein
-  // Event aus. Einzige Ausnahme: Special-Reihen mit einem von Admins eingestellten Saisonbonus für
+  // Event aus. Einzige Ausnahme: Turnier- und Special-Reihen mit einem von Admins eingestellten Saisonbonus für
   // Platz 1–3. Interne Team-Reihen zählen als Training (nie Special).
   const seriesType = rewardEventTypeOf({ category: series.category, teamBound: !!series.squadId });
   const rewards = {
-    placements: seriesType === "special"
-      // Special-Bonus: eingestellter Saisonbonus × 2
-      ? seasonBonusPayout(parseSeasonBonus(series.placementRewardsJson)).filter(p => p.coins > 0 || p.rankPoints > 0)
-      : [],
+    // Optionaler Saisonbonus bei Turnier- und Special-Reihen (Special ×2), siehe seasonBonusPayout
+    placements: seasonBonusPayout(parseSeasonBonus(series.placementRewardsJson), seriesType).filter(p => p.coins > 0 || p.rankPoints > 0),
   };
   // Saison-Umfrage: Sieger-Belohnung nach denselben Regeln wie Event-Umfragen
   const seasonPollReward = pollWinnerRewardFor(seriesType, true, seriesType === "special" ? parseSpecialRewards(series.placementRewardsJson) : undefined);

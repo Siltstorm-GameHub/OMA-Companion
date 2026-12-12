@@ -1,5 +1,5 @@
 "use client";
-import { describeEventRewards, SPECIAL_BONUS_FACTOR, seasonBonusPayout } from "@/lib/reward-rules";
+import { describeEventRewards, rewardEventTypeOf, SPECIAL_BONUS_FACTOR, seasonBonusPayout } from "@/lib/reward-rules";
 import { isBlocksGame } from "@/lib/oma-original";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
@@ -73,8 +73,8 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
         {describeEventRewards({ category: w.ruleCategoryValue, teamBound: w.teamBound, hasWinner: w.ruleEventType === "tournament", spectatorMode: w.ruleSpectatorMode, special: w.specialRewards }).map(line => (
           <p key={line}>{line}</p>
         ))}
-        {w.ruleCategoryValue === "special" && w.seasonBonus.some(b => b.coins + b.rankPoints > 0) && (
-          <p>🏆 Saisonbonus (mit Special-Bonus ×{SPECIAL_BONUS_FACTOR}): {seasonBonusPayout(w.seasonBonus).map(b => `Platz ${b.place}: ${b.coins} Münzen + ${b.rankPoints} RP`).join(" · ")}</p>
+        {(w.ruleCategoryValue === "special" || w.ruleCategoryValue === "competitive") && !w.teamBound && w.seasonBonus.some(b => b.coins + b.rankPoints > 0) && (
+          <p>🏆 Saisonbonus{w.ruleCategoryValue === "special" ? ` (mit Special-Bonus ×${SPECIAL_BONUS_FACTOR})` : ""}: {seasonBonusPayout(w.seasonBonus, rewardEventTypeOf({ category: w.ruleCategoryValue, teamBound: w.teamBound })).map(b => `Platz ${b.place}: ${b.coins} Münzen + ${b.rankPoints} RP`).join(" · ")}</p>
         )}
         {polls.length > 0 && <p>📊 {polls.map((poll, i) => poll.label || `Umfrage ${i + 1}`).join(", ")}</p>}
         {isSeriesMode && statRows.some(r => r.field.trim()) && (

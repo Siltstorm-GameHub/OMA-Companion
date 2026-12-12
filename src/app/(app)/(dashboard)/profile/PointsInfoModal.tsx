@@ -56,6 +56,7 @@ const RANK_SOURCES: Source[] = [
   { label: `Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Turnier (Special ×2)", value: `${placementRankPoints(1)} … ${placementRankPoints(PLACEMENT_RANK_PLACES)}` },
   { label: "Mitmachen", note: "Spieleabend und Training (auch mit Sieger), Events ohne Sieger und Zuschauer bei Specials (Special ×2)", value: String(NO_WINNER_PARTICIPATION_RANK_POINTS) },
   { label: "Umfrage gewonnen",      note: "Je Umfrage, bei Turnieren", value: String(POLL_WINNER_RANK_POINTS) },
+  { label: "Saisonbonus einer Reihe", note: "Platz 1–3 der Endtabelle, bei Turnier- und Special-Reihen, wenn Admins ihn eingestellt haben (Special ×2)", value: "variabel" },
   { label: `OMA Blocks Platz 1 bis ${PLACEMENT_RANK_PLACES}`, note: "Monatswertung, zum Monatsende", value: `${blocksMonthPlaceReward(1).rankPoints} … ${blocksMonthPlaceReward(PLACEMENT_RANK_PLACES).rankPoints}` },
 ];
 

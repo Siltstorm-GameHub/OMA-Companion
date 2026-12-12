@@ -29,8 +29,8 @@
 //     Teilnahme, Zuschauer, Platzierung (auch die eingestellten Podium-Münzen), Abstimmen, Umfrage-Sieger
 //     und Saisonbonus. Die Einstellungen (inkl. SPECIAL_LIMITS) gelten VOR der Verdopplung.
 //   - Zuschauer (nur Specials): bekommen immer den Rang-Punkt fürs Mitmachen (mit Bonus 2), auch mit Sieger.
-//   - Eventreihen: jeder Termin zählt wie ein Event. Keine Endwertung — außer Special-Reihen mit einem
-//     von Admins eingestellten Saisonbonus für Platz 1–3.
+//   - Eventreihen: jeder Termin zählt wie ein Event. Keine Endwertung — außer einem optionalen, von Admins
+//     eingestellten Saisonbonus für Platz 1–3 der Endtabelle (Turnier- und Special-Reihen; Special ×2).
 
 /** Eventtyp für die Belohnungsregeln. */
 export type RewardEventType = "turnier" | "spieleabend" | "training" | "special";
@@ -118,9 +118,15 @@ export function spectatorRewardFor(type: RewardEventType): Reward {
   return { coins: SPECTATOR_COINS * f, rankPoints: NO_WINNER_PARTICIPATION_RANK_POINTS * f };
 }
 
-/** Saisonbonus einer Special-Reihe so, wie er ausgezahlt wird (eingestellte Werte × Special-Bonus). */
-export function seasonBonusPayout(bonus: SeasonBonus): SeasonBonus {
-  return bonus.map(b => ({ ...b, coins: b.coins * SPECIAL_BONUS_FACTOR, rankPoints: b.rankPoints * SPECIAL_BONUS_FACTOR }));
+/** Optionaler Saisonbonus (Platz 1–3 der Endtabelle): nur Turnier- und Special-Reihen. */
+export function seasonBonusAllowed(type: RewardEventType): boolean {
+  return type === "turnier" || type === "special";
+}
+
+/** Saisonbonus so, wie er ausgezahlt wird (eingestellte Werte × Bonus-Faktor; andere Reihentypen: 0). */
+export function seasonBonusPayout(bonus: SeasonBonus, type: RewardEventType): SeasonBonus {
+  const f = seasonBonusAllowed(type) ? rewardFactor(type) : 0;
+  return bonus.map(b => ({ ...b, coins: b.coins * f, rankPoints: b.rankPoints * f }));
 }
 
 /** Turniere haben immer einen Sieger; sonst entscheidet die Einstellung "Gibt es Sieger?". */
@@ -192,7 +198,7 @@ export function parseSpecialRewards(placementRewardsJson: string | null | undefi
   }
 }
 
-// ── Saisonbonus (nur Special-Reihen) ─────────────────────────────────────────
+// ── Saisonbonus (Turnier- und Special-Reihen) ─────────────────────────────────────────
 
 export type SeasonBonus = { place: 1 | 2 | 3; coins: number; rankPoints: number }[];
 

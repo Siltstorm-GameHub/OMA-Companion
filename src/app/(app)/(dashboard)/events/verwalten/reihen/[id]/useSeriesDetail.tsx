@@ -133,7 +133,7 @@ export function useSeriesDetail({
 
   // Placement rewards
   const initialRewards = parseRewards(series.placementRewardsJson);
-  // Special-Reihen: Podium-Münzen/Saisonbonus (Admins), Umfrage-Belohnungen (Mods) — lib/reward-rules.ts
+  // Special-Reihen: Podium-Münzen (Admins), Umfrage-Belohnungen (Mods); Saisonbonus (Admins) auch bei Turnier-Reihen — lib/reward-rules.ts
   const [specialRewards, setSpecialRewards] = useState<SpecialRewards>(() => parseSpecialRewards(series.placementRewardsJson));
   const [seasonBonus, setSeasonBonus] = useState<SeasonBonus>(() => parseSeasonBonus(series.placementRewardsJson));
   const [placementRewards, setPlacementRewards] = useState<PlacementReward[]>(initialRewards.placements);
@@ -250,6 +250,8 @@ export function useSeriesDetail({
         }),
         legacyStandings:     JSON.stringify(legacyRows),
         ...(category === "special" && { specialRewards: { ...specialRewards, seasonBonus } }),
+        // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins)
+        ...(category === "competitive" && { specialRewards: { seasonBonus } }),
         pollsConfigJson:      JSON.stringify(polls),
         }),
   };
