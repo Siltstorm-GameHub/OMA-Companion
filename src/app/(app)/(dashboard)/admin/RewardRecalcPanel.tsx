@@ -16,6 +16,7 @@ type Preview = {
   blocksCoins: { season: string; userIds: string[] }[];
   legacy?: { eventCount: number; seriesCount: number; oldTotal: number; newTotal: number };
   userDetails?: Record<string, RecalcDetailLine[]>;
+  categoryFixes?: { id: string; title: string; seriesName: string; changes: string[]; completed: boolean }[];
   eventCount: number;
   seriesCount: number;
 };
@@ -59,7 +60,7 @@ export default function RewardRecalcPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(data.error ?? "Neuberechnung fehlgeschlagen"); return; }
-      toast.success(`Neuberechnung gebucht: ${data.changed} User geändert`);
+      toast.success(`Neuberechnung gebucht: ${data.changed} User geändert${data.categoryFixed ? `, ${data.categoryFixed} Reihen-Termine angeglichen` : ""}`);
       setConfirmText("");
       setPreview(null);
       await loadLog();
@@ -68,6 +69,7 @@ export default function RewardRecalcPanel() {
 
   const changed = preview?.users.filter(u => u.delta !== 0) ?? [];
   const blocksCoinCount = preview?.blocksCoins.reduce((n, b) => n + b.userIds.length, 0) ?? 0;
+  const categoryFixes = preview?.categoryFixes ?? [];
 
   return (
     <div className="glass card-shine rounded-2xl p-4 border border-amber-500/15 space-y-3">
@@ -111,6 +113,24 @@ export default function RewardRecalcPanel() {
               bisher <strong className="text-white">{preview.legacy.oldTotal}</strong> Rang-Punkte übernommen,
               nach den festen Regeln <strong className="text-white">{preview.legacy.newTotal}</strong>.
             </p>
+          )}
+          {categoryFixes.length > 0 && (
+            <details className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-2 py-1.5">
+              <summary className="cursor-pointer text-amber-200">
+                {categoryFixes.length} Reihen-Termine mit abweichendem Eventtyp — werden beim Ausführen an ihre Reihe angeglichen
+              </summary>
+              <ul className="mt-1 space-y-0.5 text-gray-400">
+                {categoryFixes.map(f => (
+                  <li key={f.id}>
+                    {f.seriesName} · {f.title}: {f.changes.join(", ")}{f.completed && <span className="text-gray-500"> (abgeschlossen)</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-gray-500">
+                Die Belohnungen rechnen schon mit dem Typ der Reihe. Rang-Punkte bucht diese Neuberechnung; fehlende Münzen
+                (z.B. Special-Bonus) bucht „Ergebnisse bestätigen“ beim jeweiligen Termin.
+              </p>
+            </details>
           )}
           {preview.skipped.length > 0 && (
             <p className="text-amber-200/80">
@@ -161,7 +181,7 @@ export default function RewardRecalcPanel() {
               </ul>
             </details>
           )}
-          {(changed.length > 0 || blocksCoinCount > 0) && (
+          {(changed.length > 0 || blocksCoinCount > 0 || categoryFixes.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <input value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder="NEUBERECHNEN eingeben"
                 className="rounded-lg bg-black/30 border border-white/10 px-2 py-1.5 text-xs text-white w-48" />

@@ -13,9 +13,11 @@
 //      OMA-Blocks-Challenges und -Monatsziele zählen als zugeordnet und bleiben unverändert.
 // Eine zweite Ausführung bucht nichts doppelt (Ledger und Buchungen stehen dann auf den neuen Werten).
 // Münzen werden sonst nicht angefasst.
+// Außerdem: Reihen-Termine mit abweichendem Eventtyp werden an ihre Reihe angeglichen (series-category-align.ts).
 // Ergebnis: je User eine Korrekturbuchung RECALC_REASON und ein Protokoll (vorher/nachher) in BotConfig.
 
 import { prisma } from "./prisma";
+import { applySeriesCategoryFixes, planSeriesCategoryFixes, type SeriesCategoryFix } from "./series-category-align";
 import { getAppEraStart } from "./app-era";
 import { eventHasPlacement } from "./event-placement";
 import { COIN_PREFIX, RANK_PREFIX } from "./points";
@@ -52,6 +54,8 @@ export type RecalcPlan = {
   users: { id: string; name: string; before: number; after: number; delta: number }[];
   /** Aufschlüsselung je geändertem User: jede Quelle mit vorher/nachher */
   userDetails: Record<string, RecalcDetailLine[]>;
+  /** Reihen-Termine, deren gespeicherter Eventtyp von der Reihe abweicht (werden beim Ausführen angeglichen) */
+  categoryFixes: SeriesCategoryFix[];
   // intern für die Ausführung
   eventLedgers: { id: string; completionData: string }[];
   seriesCompletions: { id: string; seriesCompletionData: string; seriesStatConfig: string | null }[];
@@ -310,6 +314,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
       })
       .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)),
     userDetails,
+    categoryFixes: await planSeriesCategoryFixes(prisma),
     eventLedgers,
     seriesCompletions,
   };
@@ -330,6 +335,7 @@ export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
   const restDelta = plan.sources.find(s => s.kind === "rest")?.delta ?? {};
 
   await prisma.$transaction(async tx => {
+    await applySeriesCategoryFixes(tx, plan.categoryFixes);
     for (const u of plan.users) {
       if (u.delta === 0) continue;
       // Blocks-Anteil getrennt buchen (eigene Begründung, damit eine zweite Neuberechnung ihn erkennt)
@@ -377,7 +383,7 @@ export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
       }
     }
     // Protokoll (vorher/nachher) — ohne die internen Ledger-Kopien
-    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins, legacy: plan.legacy, userDetails: plan.userDetails };
+    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins, legacy: plan.legacy, userDetails: plan.userDetails, categoryFixes: plan.categoryFixes.map(({ data: _data, ...f }) => f) };
     const prev = await tx.botConfig.findUnique({ where: { key: LOG_KEY } });
     let runs: unknown[] = [];
     try { runs = prev ? JSON.parse(prev.value) : []; } catch { runs = []; }

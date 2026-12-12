@@ -1,5 +1,6 @@
 // Rückwirkende Rang-Punkte-Neuberechnung nach dem festen Belohnungssystem (nur Admins).
 //   GET  → Probelauf: Vorschau je User (vorher/nachher) und je Quelle, bucht nichts. ?log=1 → Protokoll
+//   Beide prüfen auch Reihen-Termine mit abweichendem Eventtyp (lib/series-category-align.ts), POST gleicht sie an.
 //   POST → Ausführen (Body { confirm: "NEUBERECHNEN" }): bucht je User eine Korrektur und schreibt das Protokoll
 // Vorher ein Backup ziehen (/api/admin/export). Siehe lib/reward-recalc-server.ts.
 
@@ -31,5 +32,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Bitte zur Bestätigung NEUBERECHNEN eingeben" }, { status: 400 });
   }
   const plan = await applyRecalcPlan(user.id);
-  return NextResponse.json({ ok: true, users: plan.users.length, changed: plan.users.filter(u => u.delta !== 0).length });
+  return NextResponse.json({ ok: true, users: plan.users.length, changed: plan.users.filter(u => u.delta !== 0).length, categoryFixed: plan.categoryFixes.length });
 }
