@@ -25,7 +25,6 @@ import { RANK_PREFIX } from "@/lib/points";
 import { fromDatetimeLocalBerlin, getBerlinDateParts } from "@/lib/time";
 import { monthlyRanking, myStanding, overallRanking, rankDelta, windowAround, type RankEntry } from "@/lib/leaderboard";
 import PointsInfoModal from "../profile/PointsInfoModal";
-import PointsInfographic from "@/components/PointsInfographic";
 
 const LIST_SIZE = 50;
 
@@ -331,20 +330,6 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       )}
 
       <GuestMoreCta message={`Die komplette Rangliste gibt's nach dem Login`} />
-
-      {/* ── So bekommst du Punkte: Übersichtsgrafik, zugeklappt, damit die Rangliste oben bleibt ── */}
-      <details className="group rounded-card border border-line bg-surface">
-        <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-          <span>
-            <span className="block text-sm font-bold text-fg">So bekommst du Punkte &amp; Belohnungen</span>
-            <span className="block text-xs text-muted mt-0.5">Münzen, Rang-Punkte und Tabellenpunkte auf einen Blick</span>
-          </span>
-          <span className="text-subtle transition-transform group-open:rotate-180" aria-hidden>▾</span>
-        </summary>
-        <div className="px-3 pb-4 sm:px-5 sm:pb-5">
-          <PointsInfographic sizes="(max-width: 940px) 100vw, 860px" />
-        </div>
-      </details>
 
       {/* Deine Position bleibt beim Scrollen sichtbar (über der unteren Leiste am Handy) */}
       {mine && (
