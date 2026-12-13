@@ -373,7 +373,13 @@ function buildFfaRanking(
   // Nur die Platzierung je Runde wird erfasst, sonst kein Stat: Dann ist die Ø-Platzierung der Wert,
   // um den es geht (Reihenfolge wie in der App: Eventpunkte aus den Platz-Punkten, sonst Ø-Platz).
   const placementOnly = !isAvg && nonCoopStatFields.length === 0 && [...totals.values()].some(t => t.placementRounds > 0);
-  const pointsLabel = (uid: string) => `${formatDecimal(eventPointsByUser[uid] ?? 0, 2)} Eventpunkte`;
+  // Eventpunkte legen die Platzierung fest (wie FfaView; avg_stats wertet immer den Ø): Dann sind
+  // sie der Hauptwert jeder Zeile, Stats und Ø-Platz stehen nur noch zur Erklärung darunter.
+  const byEventPoints = hasEventPoints && !isAvg;
+  const placeLabel = (t: Total) => {
+    const place = avgPlace(t);
+    return place !== null ? `Ø Platz ${formatDecimal(place, 2)}` : "–";
+  };
 
   return participants
     .map(p => {
@@ -386,10 +392,13 @@ function buildFfaRanking(
       if (isCoop) statLines.push(`${t.stats["Match Win"] ?? 0} Siege`);
       let secondary = "";
 
-      if (placementOnly) {
-        const place = avgPlace(t);
-        primary = place !== null ? `Ø Platz ${formatDecimal(place, 2)}` : "–";
-        secondary = hasEventPoints ? pointsLabel(p.userId) : `${t.matchCount} ${t.matchCount === 1 ? "Match" : "Matches"}`;
+      if (byEventPoints) {
+        primary = `${formatDecimal(eventPointsByUser[p.userId] ?? 0, 2)} Eventpunkte`;
+        if (placementOnly) secondary = placeLabel(t);
+        else statLines.push(...nonCoopStatFields.map(f => `${formatDecimal(t.stats[f] ?? 0, 2)} ${f}`));
+      } else if (placementOnly) {
+        primary = placeLabel(t);
+        secondary = `${t.matchCount} ${t.matchCount === 1 ? "Match" : "Matches"}`;
       } else if (isAvg) {
         const avg = avgTotals?.get(p.userId);
         primary = avg?.combined != null ? `Ø ${fmt1(avg.combined)}` : "–";
@@ -404,7 +413,6 @@ function buildFfaRanking(
         // oder verschwanden optisch ganz.
         primary = "";
         statLines.push(...nonCoopStatFields.map(f => `${t.stats[f] ?? 0} ${f}`));
-        if (hasEventPoints) secondary = pointsLabel(p.userId);
       } else {
         primary = isCoop ? "" : `${t.matchCount} Matches`;
       }

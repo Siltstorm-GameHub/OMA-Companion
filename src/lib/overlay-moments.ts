@@ -10,6 +10,7 @@
 import { GROUP_KNOCKOUT_FORMAT, groupLabel, knockoutRoundLabel } from "@/lib/tournaments/groupStage";
 import { compareAvg, entryAvg, type AvgDirection } from "@/lib/avg-stats";
 import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
+import { formatDecimal } from "@/lib/format-number";
 
 /** Ausschnitt aus EventOverlayState — so klein gehalten, dass Tests ihn leicht bauen können. */
 export type MomentEntry = { id: string; userId: string | null; placement: number | null; score: number | null; statsJson: string | null };
@@ -20,7 +21,11 @@ export type MomentMatch = {
   entries: MomentEntry[];
   groupIndex?: number | null; isThirdPlace?: boolean; leg?: number | null; startedAt?: string | Date | null;
 };
-export type MomentState = { format: string | null; statFields: string | null; avgDirection?: AvgDirection; matches: MomentMatch[] };
+export type MomentState = {
+  format: string | null; statFields: string | null; avgDirection?: AvgDirection; matches: MomentMatch[];
+  /** Eventpunkte je User, falls sie die Platzierung festlegen (leer/fehlt = nicht). */
+  eventPointsByUser?: Record<string, number>;
+};
 
 const ELIMINATION_FORMATS = ["single_elimination", "double_elimination"];
 
@@ -243,7 +248,14 @@ export function buildMyStatus(
 
   if (order) {
     const where = order.group != null ? `${groupLabel(order.group)} · ` : "";
-    return { headline: `${where}Platz ${order.position} von ${order.of}`, detail: detail ?? "Alle Spiele gespielt", live };
+    // Legen Eventpunkte die Platzierung fest, gehören die eigenen Punkte direkt zum Platz.
+    const points = state.format !== "avg_stats" ? state.eventPointsByUser?.[userId] : undefined;
+    const pointsText = points !== undefined ? `${formatDecimal(points, 2)} Eventpunkte` : null;
+    return {
+      headline: `${where}Platz ${order.position} von ${order.of}`,
+      detail: [pointsText, detail ?? (pointsText ? "alle Spiele gespielt" : "Alle Spiele gespielt")].filter(Boolean).join(" · "),
+      live,
+    };
   }
   const stageMatch = next ?? waiting;
   if (stageMatch && isKnockoutMatch(stageMatch, state.format)) {

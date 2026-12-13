@@ -173,3 +173,11 @@ describe("Overlay-Momente: Mein Turnier", () => {
     assert.equal(buildMyStatus(s, "me", names, { position: 1, of: 2, group: null }).detail, "Als Nächstes: Match 3");
   });
 });
+
+test("Mein Turnier: Eventpunkte stehen beim Platz", () => {
+  const s = { format: "ffa", statFields: "[]", matches: [], eventPointsByUser: { me: 12.5 } };
+  const st = buildMyStatus(s, "me", () => "?", { position: 2, of: 8, group: null });
+  assert.equal(st.headline, "Platz 2 von 8");
+  assert.equal(st.detail, "12,5 Eventpunkte · alle Spiele gespielt");
+  assert.equal(buildMyStatus({ ...s, eventPointsByUser: {} }, "me", () => "?", { position: 2, of: 8, group: null }).detail, "Alle Spiele gespielt");
+});
