@@ -91,7 +91,7 @@ export default function EventCompleteClient(props: Props) {
             <div className="min-w-[14rem] flex-1">
               <p className="font-semibold text-fg">Kein Match eingetragen</p>
               <p className="text-xs text-subtle mt-0.5">
-                Ist niemand gekommen oder wurde nicht gespielt? Dann schließ das Event ohne Ergebnis ab — ohne Belohnungen und ohne Ergebnis-Meldungen.
+                Ist niemand gekommen oder wurde nicht gespielt? Dann schließ das Event ohne Ergebnis ab: ohne Belohnungen, ohne Umfrage und ohne Ergebnis-Meldungen.
               </p>
             </div>
             <button type="button" onClick={completeNotHeld} disabled={loading}

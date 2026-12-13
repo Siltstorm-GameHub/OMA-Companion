@@ -386,7 +386,7 @@ export function useEventComplete({
   async function completeNotHeld() {
     if (!(await confirm({
       title: "Als „Fand nicht statt“ abschließen",
-      description: `„${eventTitle}“ wird ohne Ergebnis abgeschlossen: alle Angemeldeten gelten als nicht da, es gibt keine Münzen, Rang-Punkte oder Tabellenpunkte und keine Ergebnis-Meldungen.${seriesId ? " In der Reihe steht der Termin als „fand nicht statt“." : ""} Fand es doch statt, kannst du es später normal abschließen.`,
+      description: `„${eventTitle}“ wird ohne Ergebnis abgeschlossen: alle Angemeldeten gelten als nicht da, niemand bekommt Münzen, Rang-Punkte oder Tabellenpunkte, es startet keine Umfrage und es gibt keine Ergebnis-Meldungen.${seriesId ? " In der Reihe steht der Termin als „fand nicht statt“." : ""} Fand es doch statt, kannst du es später normal abschließen.`,
       confirmLabel: "Fand nicht statt",
     }))) return;
     setLoading(true);

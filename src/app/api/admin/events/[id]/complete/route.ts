@@ -390,7 +390,16 @@ async function completeEvent(req: NextRequest, eventId: string) {
   //    Event-Start angelegt (siehe event-series/route.ts). Läuft die Spielphase länger als geplant, ist
   //    dieses Fenster beim tatsächlichen Abschluss schon abgelaufen, ohne dass je jemand abstimmen
   //    konnte. Diese toten Umfragen werden verworfen und mit korrektem Zeitfenster neu angelegt.
-  if (!isReEdit) {
+  // "Fand nicht statt": keine Umfrage starten — nie genutzte Umfragen (0 Stimmen) verwerfen, statt sie
+  // anzulegen; solche mit Stimmen werden unten nur geschlossen, nicht ausgewertet
+  if (notHeld) {
+    const unused = event.polls.filter(p => p.votes.length === 0).map(p => p.id);
+    if (unused.length > 0) {
+      await prisma.eventPoll.deleteMany({ where: { id: { in: unused }, rewardsPaid: false } });
+      event.polls = event.polls.filter(p => !unused.includes(p.id));
+    }
+  }
+  if (!isReEdit && !notHeld) {
     const now0 = new Date();
     const existingPolls = event.polls;
     // Noch niemand hat abgestimmt (z.B. früher vorab angelegte Umfragen): nach der aktuellen
@@ -1334,7 +1343,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   }
 
   // Community-Ziel: Abrechnung zum Abschluss der Spielphase (Ø-Ziele, Endstand-Meldung; no-op ohne Ziel, wirft nie)
-  await checkCommunityGoal(eventId);
+  // "Fand nicht statt": ohne Meldung (es gibt keinen Endstand zu verkünden)
+  await checkCommunityGoal(eventId, { silent: notHeld });
 
   // Dominion Bonus: komplette Event-Historie der Reihe chronologisch (event.startAt) neu berechnen —
   // muss NACH der obigen Transaktion laufen, da hier alle Events der Reihe frisch aus der DB gelesen
