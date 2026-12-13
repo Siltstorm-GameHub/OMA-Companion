@@ -135,7 +135,7 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
       </div>
 
       <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6 border-t border-line pt-4">
-        <Stat value={`#${data.leaderboardRank}`} label={`Rang von ${data.totalUsers}`} href="/leaderboard" />
+        <Stat value={`#${data.leaderboardRank}`} label={`Rang von ${data.totalUsers}`} href="/leaderboard?zeitraum=gesamt" />
         <Stat value={data.rankPoints.toLocaleString("de-DE")} label="Punkte" cls={isOwn ? "text-primary-fg" : "text-primary-fg"} />
         <Stat value={data.eventCount} label="Events" />
         <Stat value={data.eventWins} label="Siege" />

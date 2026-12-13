@@ -204,36 +204,47 @@ function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId
   );
 }
 
+/**
+ * Monatsrangliste (Rang-Punkte dieses Monats) — All-Time gibt es auf /leaderboard. "me.rank" null = in diesem Monat
+ * noch keine Rang-Punkte. Pfeil: mehr bzw. weniger Rang-Punkte als im ganzen Vormonat.
+ */
 export function RankingModule({
-  top, me, memberCount, trend, wanderpokale, viewerId,
+  top, me, memberCount, monthLabel, trend, wanderpokale, viewerId,
 }: {
   top: HomeRankRow[];
-  me: { rank: number; rankPoints: number } | null;
+  me: { rank: number | null; rankPoints: number } | null;
+  /** Mitglieder mit Rang-Punkten in diesem Monat */
   memberCount: number;
+  /** "Dezember" */
+  monthLabel: string;
   trend: "up" | "down" | "same";
   wanderpokale: HomeWanderpokale;
   viewerId: string | null;
 }) {
-  if (top.length === 0) return null;
   const rest = top.slice(3);
   return (
-    <section aria-label="Rangliste">
-      <ModuleHeader title="Rangliste" href="/leaderboard" />
+    <section aria-label={`Rangliste ${monthLabel}`}>
+      <ModuleHeader title={`Rangliste ${monthLabel}`} href="/leaderboard" />
       <div className={`${CARD} overflow-hidden`}>
+        {top.length < 3 && (
+          <p className="px-4 pt-4 text-sm text-muted">
+            {top.length === 0 ? `Im ${monthLabel} hat noch niemand Rang-Punkte geholt — mach den Anfang!` : "Der Monat hat gerade erst angefangen."}
+          </p>
+        )}
         {/* Podium */}
-        <Podium size="sm" className="px-3 pt-4"
+        {top.length >= 3 && <Podium size="sm" className="px-3 pt-4"
           entries={top.slice(0, 3).map(u => ({
             id: u.id, name: u.name, image: u.image, href: `/profile/${u.id}`,
             avatar: (size: number) => <RankAvatar u={u} size={size} />,
             value: u.rankPoints.toLocaleString("de-DE"),
-          }))} />
+          }))} />}
         {/* Plätze 4–5 */}
-        {rest.length > 0 && (
+        {(top.length >= 3 ? rest.length > 0 : top.length > 0) && (
           <ol className="divide-y divide-line border-t border-line">
-            {rest.map((u, i) => (
+            {(top.length >= 3 ? rest : top).map((u, i) => (
               <li key={u.id}>
                 <GateLink href={`/profile/${u.id}`} className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-surface-2">
-                  <span className="w-5 shrink-0 text-right text-sm font-extrabold tabular-nums text-subtle">{i + 4}</span>
+                  <span className="w-5 shrink-0 text-right text-sm font-extrabold tabular-nums text-subtle">{i + (top.length >= 3 ? 4 : 1)}</span>
                   <RankAvatar u={u} size={28} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{u.name}</span>
                   <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">{u.rankPoints.toLocaleString("de-DE")}</span>
@@ -244,14 +255,20 @@ export function RankingModule({
         )}
         <div className="space-y-2.5 border-t border-line p-3">
           {me && (
-            <Link href="/points" className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
+            <Link href="/leaderboard" className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
               <span className="font-semibold text-primary-fg">Du</span>
-              <span className="flex items-center gap-1 font-extrabold tabular-nums text-fg">
-                #{me.rank}
-                {trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label="steigend" />}
-                {trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label="fallend" />}
-              </span>
-              <span className="truncate text-xs text-muted">von {memberCount}</span>
+              {me.rank !== null ? (
+                <>
+                  <span className="flex items-center gap-1 font-extrabold tabular-nums text-fg">
+                    #{me.rank}
+                    {trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label="mehr als im Vormonat" />}
+                    {trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label="weniger als im Vormonat" />}
+                  </span>
+                  <span className="truncate text-xs text-muted">von {memberCount}</span>
+                </>
+              ) : (
+                <span className="truncate text-xs text-muted">noch keine Punkte im {monthLabel}</span>
+              )}
               <span className="ml-auto shrink-0 whitespace-nowrap font-bold tabular-nums text-primary-fg">{me.rankPoints.toLocaleString("de-DE")} Pts</span>
             </Link>
           )}
