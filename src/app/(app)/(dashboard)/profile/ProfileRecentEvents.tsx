@@ -5,6 +5,7 @@ import { placementOf } from "@/lib/event-display";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import type { RankHistory } from "@/lib/rank-history";
 import RecalcDetailList from "@/components/RecalcDetailList";
+import { ProfileTabLink } from "./ProfileTabs";
 
 /**
  * "Letzte Events": eine Liste mit Platzierung (ersetzt die getrennten "Turnier-Ergebnisse").
@@ -36,16 +37,30 @@ const PLACE_CLS = [
 
 const fmtDate = (d: string | Date) => formatBerlinDate(d, { day: "2-digit", month: "short" });
 
-export default function ProfileRecentEvents({ eventRegs, userId, isOwn, rankHistory }: {
+const isUpcoming = (reg: ProfileRecentEventEntry) =>
+  !!reg.event.status && reg.event.status !== "finished" && reg.event.status !== "umfrage" && reg.event.status !== "archived" && reg.event.status !== "cancelled";
+
+export default function ProfileRecentEvents({ eventRegs: allRegs, userId, isOwn, rankHistory, hasPlacements }: {
   eventRegs: ProfileRecentEventEntry[]; userId: string; isOwn: boolean; rankHistory?: RankHistory;
+  /** Gibt es Platzierungen? Dann Link "Alle Platzierungen" (Reiter Erfolge) */
+  hasPlacements?: boolean;
 }) {
+  // Die nächsten drei anstehenden und die letzten drei vergangenen — der Rest steht unter "Platzierungen"
+  const t = (r: ProfileRecentEventEntry) => new Date(r.event.startAt).getTime();
+  const eventRegs = [
+    ...allRegs.filter(isUpcoming).sort((a, b) => t(a) - t(b)).slice(0, 3),
+    ...allRegs.filter(r => !isUpcoming(r)).sort((a, b) => t(b) - t(a)).slice(0, 3),
+  ];
   return (
     <section aria-label="Letzte Events">
       <div className="flex items-center justify-between mb-2.5">
         <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
           <CalendarDays className="w-3.5 h-3.5 text-primary/70" /> Letzte Events
         </h2>
-        {isOwn && <Link href="/events?filter=angemeldet" className="text-xs text-primary hover:text-primary-fg">Meine Events →</Link>}
+        <span className="flex items-center gap-3">
+          {hasPlacements && <ProfileTabLink tab="achievements" className="text-xs text-primary hover:text-primary-fg">Alle Platzierungen →</ProfileTabLink>}
+          {isOwn && <Link href="/events?filter=angemeldet" className="text-xs text-primary hover:text-primary-fg">Meine Events →</Link>}
+        </span>
       </div>
       {eventRegs.length === 0 ? (
         <div className="glass rounded-2xl px-4 py-5 text-center">
@@ -56,7 +71,7 @@ export default function ProfileRecentEvents({ eventRegs, userId, isOwn, rankHist
         <div className="glass rounded-2xl overflow-hidden divide-y divide-line">
           {eventRegs.map(reg => {
             const place = reg.place !== undefined ? reg.place : placementOf(reg.event.finalRankingJson, userId);
-            const upcoming = reg.event.status && reg.event.status !== "finished" && reg.event.status !== "umfrage";
+            const upcoming = isUpcoming(reg);
             const badge = place
               ? <span className={`shrink-0 min-w-[2.25rem] text-center text-xs font-bold px-1.5 py-0.5 rounded-md border tabular-nums ${PLACE_CLS[place - 1] ?? "bg-line text-gray-300 border-line"}`}>{place}.</span>
               : <span className="shrink-0 min-w-[2.25rem] text-center text-xs font-medium px-1.5 py-0.5 rounded-md border border-line text-gray-400">

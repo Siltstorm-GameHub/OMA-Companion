@@ -71,3 +71,16 @@ export default function ProfileTabs({ panels, initialTab }: {
     </div>
   );
 }
+
+/** Link-Knopf, der einen anderen Reiter der Profilseite öffnet (z.B. "Alle Platzierungen →") */
+export function ProfileTabLink({ tab, children, className }: { tab: ProfileTabKey; children: ReactNode; className?: string }) {
+  return (
+    <button type="button" className={className}
+      onClick={() => {
+        window.dispatchEvent(new CustomEvent(PROFILE_SHOW_TAB_EVENT, { detail: tab }));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}>
+      {children}
+    </button>
+  );
+}
