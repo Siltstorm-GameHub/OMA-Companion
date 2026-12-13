@@ -7,14 +7,15 @@ import { appBaseUrl } from "@/lib/brand";
 /**
  * Optionaler Twitch-Login des Streamers ("Mit Twitch anmelden" im Profil) — zusätzlich zum bloßen
  * Kanalnamen. Nur damit sind Follower, Subs, Bits und Raids fürs Overlay (Letzter Follower/Sub,
- * Follower-Ziel, Alerts) zugänglich. Berechtigungen: nur lesen, nichts im Namen des Streamers tun.
+ * Follower-Ziel, Alerts) zugänglich. Berechtigungen: lesen – und Streamtitel/Kategorie ändern, aber nur auf
+ * Knopfdruck des Streamers in OMA Hub Studio (lib/studio/broadcast.ts). OMA postet nichts.
  *
  * Ereignisse kommen per EventSub-Webhook (/api/twitch/eventsub) in Echtzeit; ohne öffentliche URL
  * (lokal) oder falls Twitch die Abos widerruft, fragt lib/twitch-events.ts die Follower ab.
  * Tokens liegen AES-256-GCM-verschlüsselt in TwitchBroadcaster (Schlüssel aus AUTH_SECRET).
  */
 
-export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read"];
+export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast"];
 export const BROADCASTER_STATE_COOKIE = "oma_twitch_bc_state";
 
 const CLIENT_ID = process.env.TWITCH_CLIENT_ID ?? "";
@@ -138,6 +139,45 @@ export async function broadcasterToken(userId: string): Promise<{ token: string;
     },
   });
   return { token: fresh.access_token, twitchUserId: row.twitchUserId };
+}
+
+/** Titel und Kategorie des eigenen Kanals (Helix "Get Channel Information"). canEdit = Recht zum Ändern erteilt. */
+export async function fetchChannelInfo(userId: string): Promise<
+  { connected: false } | { connected: true; login: string; canEdit: boolean; title: string; gameId: string; gameName: string }
+> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { login: true, scopes: true } });
+  if (!row) return { connected: false };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { connected: false };
+  const res = await fetch(`https://api.twitch.tv/helix/channels?broadcaster_id=${auth.twitchUserId}`, {
+    headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${auth.token}` }, cache: "no-store",
+  }).catch(() => null);
+  if (!res?.ok) throw new Error("Twitch antwortet nicht");
+  const c = ((await res.json()) as { data?: { title?: string; game_id?: string; game_name?: string }[] }).data?.[0] ?? {};
+  return {
+    connected: true, login: row.login, canEdit: row.scopes.split(" ").includes("channel:manage:broadcast"),
+    title: c.title ?? "", gameId: c.game_id ?? "", gameName: c.game_name ?? "",
+  };
+}
+
+/** Titel und/oder Kategorie setzen (Helix "Modify Channel Information"). */
+export async function updateChannelInfo(userId: string, patch: { title?: string; gameId?: string }): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  if (!row.scopes.split(" ").includes("channel:manage:broadcast")) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Ändern von Titel und Spiel fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const body: Record<string, string> = {};
+  if (patch.title !== undefined) body.title = patch.title;
+  if (patch.gameId !== undefined) body.game_id = patch.gameId;
+  const res = await fetch(`https://api.twitch.tv/helix/channels?broadcaster_id=${auth.twitchUserId}`, {
+    method: "PATCH", cache: "no-store",
+    headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (res?.status === 204 || res?.ok) return { ok: true };
+  const msg = res ? (((await res.json().catch(() => ({}))) as { message?: string }).message ?? `Twitch: Fehler ${res.status}`) : "Twitch nicht erreichbar";
+  return { error: msg, status: res?.status === 400 ? 400 : 502 };
 }
 
 /** Follower-Zahl und neuester Follower (Helix "Get Channel Followers", braucht moderator:read:followers). */

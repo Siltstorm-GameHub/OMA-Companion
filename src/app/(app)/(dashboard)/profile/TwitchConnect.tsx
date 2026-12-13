@@ -96,7 +96,7 @@ export function TwitchConnectChoice({ status, onDisconnect }: { status: TwitchCo
       <div className={card(connected)}>
         <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-200"><Zap className="w-3.5 h-3.5 text-[#bf94ff]" /> Mit Twitch anmelden</p>
         <p className="text-xs text-gray-500 mt-1">
-          Zusätzlich Letzter Follower/Sub, Follower-Ziel und Alerts im Overlay. Nur Lesezugriff auf Follower, Subs und Bits – OMA postet nichts.
+          Zusätzlich Letzter Follower/Sub, Follower-Ziel und Alerts im Overlay, und in OMA Hub Studio Streamtitel und Spiel ändern. Liest Follower, Subs und Bits – OMA postet nichts.
         </p>
         {status === null ? (
           <Loader2 className="w-3.5 h-3.5 mt-2 animate-spin text-gray-500" />
@@ -104,6 +104,11 @@ export function TwitchConnectChoice({ status, onDisconnect }: { status: TwitchCo
           <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span className="flex items-center gap-1 text-xs text-teal-300"><Check className="w-3.5 h-3.5" /> angemeldet als {status.login}</span>
             {!status.realtime && <span className="text-[11px] text-amber-300/80">Abfrage-Modus (Follower mit kurzer Verzögerung)</span>}
+            {status.missingScopes.length > 0 && (
+              <a href={LOGIN_URL} className="text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2">
+                Neu anmelden – für Titel &amp; Spiel aus OMA Hub Studio
+              </a>
+            )}
             <button
               type="button"
               disabled={busy}
