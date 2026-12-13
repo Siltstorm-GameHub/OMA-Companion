@@ -24,6 +24,7 @@ import SquadsSection from "./SquadsSection";
 import FavoriteGamesSection from "./FavoriteGamesSection";
 import ProfileQuestsAndTournaments from "./ProfileQuestsAndTournaments";
 import ProfileRecentEvents from "./ProfileRecentEvents";
+import ProfilePlacements from "./ProfilePlacements";
 import ProfileTabs, { type ProfileTabKey } from "./ProfileTabs";
 import ProfileEditButton from "./ProfileEditButton";
 import ReputationCard from "./ReputationCard";
@@ -205,6 +206,9 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
           </div>
         ))}
       </div>
+
+      {/* Platzierungen in vergangenen Events (auch auf fremden Profilen) */}
+      <ProfilePlacements placements={data.placements} isOwn={isOwn} displayName={displayName} />
 
       {!hasAnyAchievement && isOwn && (
         <EmptyInvite text="Noch keine Erfolge. Gewinn ein Event, hol dir einen Wanderpokal oder werd zum MVP gewählt." href="/events" cta="Zu den Events" />

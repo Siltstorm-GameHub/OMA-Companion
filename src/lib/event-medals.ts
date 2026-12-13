@@ -54,3 +54,42 @@ export function medalCounts(completions: (string | null)[]): Map<string, Medals>
   }
   return out;
 }
+
+type PlaceCompletion = Completion & { excludedUserIds?: string[] | null; absentPlayerIds?: string[] | null; notHeld?: boolean };
+
+/**
+ * Platz EINES Users in EINEM Event — dieselbe Logik wie die Medaillen der Rangliste (eventMedalPlaces):
+ * Sieger (eventWinnerIds …) sind Platz 1, sonst zählt die Endplatzierung mit Gleichstand wie im Sport.
+ * Team-Events speichern die Platzierung je Team: teamId = die Team-Meldung des Users.
+ * null = nicht platziert (keine Platzierung, nicht da, ausgeschlossen, "Fand nicht statt").
+ * total = Anzahl gewerteter Plätze (Spieler bzw. Teams).
+ */
+export function userEventPlace(data: PlaceCompletion, userId: string, teamId?: string | null): { place: number; total: number } | null {
+  if (!data || data.notHeld === true) return null;
+  if (data.excludedUserIds?.includes(userId) || data.absentPlayerIds?.includes(userId)) return null;
+  const groups = Array.isArray(data.finalRankingGroups) && data.finalRankingGroups.length
+    ? data.finalRankingGroups.filter(g => Array.isArray(g) && g.length > 0)
+    : (Array.isArray(data.finalRanking) ? data.finalRanking : []).map(id => [id]);
+  const total = groups.reduce((n, g) => n + g.length, 0);
+  const winners: string[] | null = data.eventWinnerIds ?? (data.eventWinnerId ? [data.eventWinnerId] : null);
+  if (winners?.includes(userId)) return { place: 1, total: Math.max(total, 1) };
+  let pos = 1;
+  for (const g of groups) {
+    if (g.includes(userId) || (!!teamId && g.includes(teamId))) {
+      // Bestimmt ein Wert den Sieger, ist der Erste der Liste nicht automatisch Sieger
+      return { place: winners && pos === 1 ? 2 : pos, total };
+    }
+    pos += g.length;
+  }
+  return null;
+}
+
+/** Siege eines Users über viele Events (wie Gold in der Rangliste) */
+export function userWinCount(completions: (string | null)[], userId: string): number {
+  let n = 0;
+  for (const raw of completions) {
+    if (!raw) continue;
+    try { if (eventMedalPlaces(JSON.parse(raw)).get(userId) === 1) n++; } catch { /* kaputt */ }
+  }
+  return n;
+}

@@ -16,6 +16,8 @@ export interface ProfileRecentEventEntry {
   role?: string;
   /** Rang-Punkte aus diesem Event (laut Abschluss) */
   rankPoints?: number;
+  /** Platz laut Abschluss (lib/event-medals.ts → userEventPlace); fehlt = aus finalRankingJson */
+  place?: number | null;
   event: {
     id: string;
     title: string;
@@ -53,7 +55,7 @@ export default function ProfileRecentEvents({ eventRegs, userId, isOwn, rankHist
       ) : (
         <div className="glass rounded-2xl overflow-hidden divide-y divide-line">
           {eventRegs.map(reg => {
-            const place = placementOf(reg.event.finalRankingJson, userId);
+            const place = reg.place !== undefined ? reg.place : placementOf(reg.event.finalRankingJson, userId);
             const upcoming = reg.event.status && reg.event.status !== "finished" && reg.event.status !== "umfrage";
             const badge = place
               ? <span className={`shrink-0 min-w-[2.25rem] text-center text-xs font-bold px-1.5 py-0.5 rounded-md border tabular-nums ${PLACE_CLS[place - 1] ?? "bg-line text-gray-300 border-line"}`}>{place}.</span>

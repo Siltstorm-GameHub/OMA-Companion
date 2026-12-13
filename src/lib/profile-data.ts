@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { RANK_PREFIX } from "./points";
 import { bookedEventRankPoints } from "./reward-recalc";
+import { userEventPlace, userWinCount } from "./event-medals";
 import { summarizeRankHistory } from "./rank-history";
 import { getUserRecalcRuns } from "./reward-recalc-server";
 import { getBerlinDateParts, formatBerlinDate } from "./time";
@@ -14,6 +15,12 @@ import { WANDERPOKAL_MODELS, WANDERPOKAL_MODEL_DEFAULT } from "./trophy-models";
 import { parseEquipped, resolveLook } from "./cosmetics/catalog";
 import type { Trophy3DItem } from "@/components/Trophy3DViewer";
 import type { WanderpocalHolderInfo } from "@/components/WanderpocalSection";
+
+/** Eine Platzierung im Profil ("Platzierungen") */
+export type ProfilePlacement = {
+  eventId: string; title: string; startAt: string; game: string | null; seriesName: string | null;
+  place: number; total: number;
+};
 
 /**
  * Gemeinsamer Daten-Loader für die eigene Profilseite (/profile) und fremde Profile
@@ -76,7 +83,7 @@ export async function loadProfileData(userId: string) {
   if (!user || user.deletedAt) return null;
 
   // Rang + Wanderpokal-Ränge brauchen die Werte von oben — zweite (kleine) Runde, ebenfalls parallel.
-  const [higherRanked, wanderpocalRankEntries] = await Promise.all([
+  const [higherRanked, wanderpocalRankEntries, placementRegs] = await Promise.all([
     prisma.user.count({ where: { rankPoints: { gt: user.rankPoints ?? 0 }, deletedAt: null } }),
     Promise.all(wanderpocalStats.map(async stat => {
       const above = await prisma.wanderpocalStat.count({
@@ -84,12 +91,37 @@ export async function loadProfileData(userId: string) {
       });
       return [`${stat.scopeType}:${stat.scopeValue}`, above + 1] as const;
     })),
+    // Platzierungen (öffentlich, auch auf fremden Profilen): abgeschlossene, sichtbare Events als Spieler
+    prisma.eventRegistration.findMany({
+      where: {
+        userId, role: { not: "spectator" },
+        event: {
+          completionData: { not: null }, status: { in: ["finished", "umfrage", "archived"] }, hidden: false,
+          OR: [{ seriesId: null }, { series: { hidden: false } }],
+        },
+      },
+      select: {
+        teamEntryId: true,
+        event: { select: { id: true, title: true, startAt: true, game: true, completionData: true, series: { select: { id: true, name: true } } } },
+      },
+      orderBy: { event: { startAt: "desc" } },
+      take: 300,
+    }),
   ]);
+  const placements: ProfilePlacement[] = [];
+  for (const r of placementRegs) {
+    let cd: Parameters<typeof userEventPlace>[0];
+    try { cd = JSON.parse(r.event.completionData as string); } catch { continue; }
+    const res = userEventPlace(cd, userId, r.teamEntryId);
+    if (!res) continue;
+    placements.push({
+      eventId: r.event.id, title: r.event.title, startAt: r.event.startAt.toISOString(), game: r.event.game,
+      seriesName: r.event.series?.name ?? null, place: res.place, total: res.total,
+    });
+  }
 
-  const eventWins = startedEvents.filter(e => {
-    try { const r = JSON.parse(e.finalRankingJson ?? "[]"); return Array.isArray(r) && r[0] === userId; }
-    catch { return false; }
-  }).length;
+  // Wie Gold in der Rangliste (lib/event-medals.ts): geteilter Platz 1, Team-Siege, Sieger per Wert
+  const eventWins = userWinCount(startedEvents.map(e => e.completionData), userId);
   const pollWinsFromEvents = startedEvents.filter(e => {
     try { const ids: string[] = (e.completionData ? JSON.parse(e.completionData) : {}).pollWinnerIds ?? []; return ids.includes(userId); }
     catch { return false; }
@@ -153,10 +185,15 @@ export async function loadProfileData(userId: string) {
   const recentEvents = eventRegs.map(r => {
     const { completionData, ...event } = r.event;
     let rankPoints = 0;
+    let place: number | null = null;
     if (completionData) {
-      try { rankPoints = bookedEventRankPoints(JSON.parse(completionData), { dominionToRanking: false })[userId] ?? 0; } catch { /* kaputt → 0 */ }
+      try {
+        const cd = JSON.parse(completionData);
+        rankPoints = bookedEventRankPoints(cd, { dominionToRanking: false })[userId] ?? 0;
+        place = userEventPlace(cd, userId, r.teamEntryId)?.place ?? null;
+      } catch { /* kaputt → 0 */ }
     }
-    return { ...r, event, rankPoints };
+    return { ...r, event, rankPoints, place };
   });
   const rankTxs = await prisma.pointTransaction.findMany({
     where: {
@@ -183,6 +220,8 @@ export async function loadProfileData(userId: string) {
     // Kosmetik-Shop: Rahmen/Aura (Avatar), Hintergrund (Kopfkarte), Namensfarbe, Titel
     look: resolveLook(parseEquipped(user.equippedCosmeticsJson), user.reputationPeakLevel),
     eventRegs: recentEvents, eventCount, eventWins, rankHistory,
+    /** Platzierungen in vergangenen Events, neueste zuerst (lib/event-medals.ts → userEventPlace) */
+    placements,
     pollMasterCount: pollWinsFromEvents + lulPollWins,
     topGames,
     questsWithProgress,

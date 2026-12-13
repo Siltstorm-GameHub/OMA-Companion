@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { userWinCount } from "./event-medals";
 import { getYearActivity } from "./activity-year";
 import { getBerlinDateParts } from "./time";
 
@@ -81,7 +82,7 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
     }),
     prisma.eventRegistration.findMany({
       where:   { userId, event: { startAt: { gte: yearStart, lt: yearEnd } } },
-      select:  { event: { select: { game: true, finalRankingJson: true } } },
+      select:  { event: { select: { game: true, finalRankingJson: true, completionData: true } } },
     }),
     prisma.tournamentParticipant.findMany({
       where:  { userId, event: { startAt: { gte: yearStart, lt: yearEnd } } },
@@ -112,12 +113,8 @@ export async function buildYearReview(userId: string, year: number): Promise<Yea
   const rankPointsBefore = rankPointsBeforeAgg._sum.amount ?? 0;
   const rankPointsThrough = rankPointsThroughAgg._sum.amount ?? 0;
 
-  const eventWins = eventRegs.filter(r => {
-    try {
-      const ranking = JSON.parse(r.event.finalRankingJson ?? "[]");
-      return Array.isArray(ranking) && ranking[0] === userId;
-    } catch { return false; }
-  }).length;
+  // Wie Gold in der Rangliste (lib/event-medals.ts): geteilter Platz 1, Team-Siege, Sieger per Wert
+  const eventWins = userWinCount(eventRegs.map(r => r.event.completionData), userId);
   const gameCounts: Record<string, number> = {};
   for (const r of eventRegs) if (r.event.game) gameCounts[r.event.game] = (gameCounts[r.event.game] ?? 0) + 1;
   const topGames = Object.entries(gameCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);
