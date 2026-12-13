@@ -55,7 +55,7 @@ export default function StreamerOverlayClient({
     const announcement = payload.mode === "event" ? payload.event.control.announcement : null;
     return withTwitch(
       <>
-        <PauseView payload={payload} />
+        <PauseView payload={payload} userId={userId} token={token} />
         {announcement && (
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             <TopCenterStack><AnnouncementBanner announcement={announcement} /></TopCenterStack>

@@ -275,6 +275,8 @@ export type StreamerOverlayPayload = (
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */
   togetherHint: boolean;
+  /** Andere Community-Mitglieder, die gerade live sind (Raid-Tipps fürs Outro), höchstens 4. */
+  raidTips: LiveMember[];
   /** Twitch-Daten (nur mit Twitch-Login im Profil, sonst null). */
   twitch: OverlayTwitch | null;
   twitchLayout: OverlayLayout<TwitchElementKey>;

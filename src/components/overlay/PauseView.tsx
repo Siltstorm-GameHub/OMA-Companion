@@ -9,7 +9,8 @@ import { CommunityTile, LiveMembersTile } from "./ProfileOverlayView";
 import { PanelShell, TwitchGlyph, pickTickerMatch } from "./tiles";
 import { DEFAULT_PAUSE_TEXT, displayName, type StreamerOverlayPayload, type UpcomingEvent, type OverlayUser } from "./types";
 import { isEliminationFormat } from "./layout";
-import { PAUSE_ELEMENT_KEYS, PAUSE_ELEMENT_SIZE, type PauseElementKey } from "./sceneLayouts";
+import { DEFAULT_PAUSE_POSITIONS, PAUSE_ELEMENT_KEYS, PAUSE_ELEMENT_SIZE, type PauseElementKey } from "./sceneLayouts";
+import { ClipCaption, ClipScreen, useClipLoop } from "./ClipPlayer";
 import PauseBackground from "./PauseBackground";
 import SceneLayout from "./SceneLayout";
 
@@ -19,8 +20,10 @@ import SceneLayout from "./SceneLayout";
  * stehen dort, wo der Streamer sie im Layout der Pausen-Szene platziert hat.
  *   - Event-Modus: Tabelle bzw. Turnierbaum, Live-Info, nächstes Match, Reihentabelle.
  *   - Profil-Modus: kommende Community-Events, Clips-Kachel, gerade live streamende Mitglieder.
+ *   - Baustein "Community-Clips": der Clip-Loop mitten in der Pause. Hat die Pause sonst nichts zu
+ *     zeigen (keine Events, Umfragen, Live-Mitglieder), springt er auch ohne Einschalten ein.
  */
-export default function PauseView({ payload }: { payload: StreamerOverlayPayload }) {
+export default function PauseView({ payload, userId, token }: { payload: StreamerOverlayPayload; userId: string; token: string }) {
   const { streamer, lite } = payload;
   const text = payload.pauseText ?? DEFAULT_PAUSE_TEXT;
   const event = payload.mode === "event" ? eventContent(payload) : null;
@@ -28,14 +31,22 @@ export default function PauseView({ payload }: { payload: StreamerOverlayPayload
   const together = payload.togetherHint && payload.together?.partners.length ? payload.together : null;
   const sized = (key: PauseElementKey, node: React.ReactNode) => <div style={{ width: PAUSE_ELEMENT_SIZE[key].width }}>{node}</div>;
 
+  // Sonst leere Pause: Clips automatisch an ihren Standardplatz, damit nicht nur der Titel steht.
+  const nothingElse = !event && !(profile && (profile.upcomingEvents.length || profile.community.length || profile.liveMembers.length));
+  const layout = nothingElse && !payload.pauseLayout.elements.clips
+    ? { ...payload.pauseLayout, elements: { ...payload.pauseLayout.elements, clips: { ...DEFAULT_PAUSE_POSITIONS.clips } } }
+    : payload.pauseLayout;
+  const loop = useClipLoop({ userId, token, clipSkip: payload.clipSkip, enabled: !!layout.elements.clips });
+
   const render = (key: PauseElementKey): React.ReactNode => {
     switch (key) {
       case "title":
         return (
           <div style={{ width: PAUSE_ELEMENT_SIZE.title.width, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-            <img src={BRAND_LOGO} alt="" width={84} height={84} style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(20,184,166,0.5))" }} />
-            <h1 className="oma-anim-breathe" style={{ margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center" }}>
+            <img src={BRAND_LOGO} alt="" width={84} height={84} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(20,184,166,0.5))" }} />
+            {/* Kein Atmen auf dem Text: abgeblendet wirkte der Pausentext auf hellen Hintergründen grau. */}
+            <h1 style={{ margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center" }}>
               {text}
             </h1>
             <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "#c4a3ff", fontWeight: 600 }}>
@@ -70,6 +81,16 @@ export default function PauseView({ payload }: { payload: StreamerOverlayPayload
           : null;
       case "live":
         return profile && profile.liveMembers.length > 0 ? sized(key, <LiveMembersTile members={profile.liveMembers} />) : null;
+      case "clips": {
+        const { width } = PAUSE_ELEMENT_SIZE.clips;
+        const playerHeight = Math.round(width * 9 / 16);
+        return (
+          <div style={{ width, display: "flex", flexDirection: "column", gap: 12 }}>
+            <ClipScreen loop={loop} width={width} height={playerHeight} muted={payload.clips.muted} compactText />
+            <ClipCaption loop={loop} width={width} height={56} small />
+          </div>
+        );
+      }
       case "footer":
         return (
           <div style={{ width: PAUSE_ELEMENT_SIZE.footer.width, textAlign: "center", fontSize: 18, fontWeight: 600, letterSpacing: "0.08em", color: "#5eead4" }}>
@@ -85,7 +106,7 @@ export default function PauseView({ payload }: { payload: StreamerOverlayPayload
   return (
     <OverlayStage lite={lite}>
       <PauseBackground backgroundKey={payload.pauseBackground} lite={lite} />
-      <SceneLayout layout={payload.pauseLayout} order={PAUSE_ELEMENT_KEYS} render={render} />
+      <SceneLayout layout={layout} order={PAUSE_ELEMENT_KEYS} render={render} />
     </OverlayStage>
   );
 }

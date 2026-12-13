@@ -406,6 +406,16 @@ function getUpcomingEvents() {
   });
 }
 
+/** Raid-Tipps: andere live streamende Mitglieder, gleiches Spiel wie der Streamer zuerst, dann nach Zuschauern. */
+function pickRaidTips(live: Map<string, LiveMember>, userId: string): LiveMember[] {
+  const currentGame = live.get(userId)?.game || null;
+  const sameAsMine = (m: LiveMember) => Number(!!currentGame && sameGame(currentGame, m.game));
+  return [...live.values()]
+    .filter(m => m.userId !== userId)
+    .sort((a, b) => sameAsMine(b) - sameAsMine(a) || b.viewers - a.viewers)
+    .slice(0, 4);
+}
+
 export function getProfileOverlayState(userId: string): Promise<ProfileOverlayState | null> {
   return profileCache.get(userId, PROFILE_TTL_MS, async () => {
     const user = await prisma.user.findUnique({
@@ -422,12 +432,7 @@ export function getProfileOverlayState(userId: string): Promise<ProfileOverlaySt
       .sort((a, b) => Number(b.matchesCurrentGame) - Number(a.matchesCurrentGame))
       .slice(0, 3);
 
-    // Raid-Tipps: andere live streamende Mitglieder, gleiches Spiel zuerst, dann nach Zuschauern.
-    const sameAsMine = (m: LiveMember) => Number(!!currentGame && sameGame(currentGame, m.game));
-    const liveMembers = [...live.values()]
-      .filter(m => m.userId !== user.id)
-      .sort((a, b) => sameAsMine(b) - sameAsMine(a) || b.viewers - a.viewers)
-      .slice(0, 4);
+    const liveMembers = pickRaidTips(live, user.id);
 
     return {
       ...user,
@@ -545,11 +550,13 @@ export async function getStreamerOverlayPayload(
 ): Promise<StreamerOverlayPayload | null> {
   const control = preview ? { ...EMPTY_CONTROL } : liveControl;
   // Vorschau: immer die automatische Wahl (unabhängig von der Event-Auswahl der Live-Steuerung).
-  const [realEventId, streamer, twitch] = await Promise.all([
+  const [realEventId, streamer, twitch, raidTips] = await Promise.all([
     getStreamerActiveEventId(userId, preview ? null : liveControl.eventChoice),
     getOverlayStreamer(userId),
     // Vorschau: Beispieldaten, damit sich die Twitch-Kacheln auch ohne Login platzieren lassen.
     preview ? Promise.resolve(demoTwitchOverlayState(config.followGoal)) : getTwitchOverlayState(userId, config.followGoal).catch(() => null),
+    // Raid-Tipps fürs Outro — in jedem Modus (auch während eines Events), Twitch-Abfrage ist gecacht.
+    getCommunityLive().then(live => pickRaidTips(live, userId)).catch(() => []),
   ]);
   if (!streamer) return null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
@@ -560,7 +567,7 @@ export async function getStreamerOverlayPayload(
     countdownUntil: control.countdownUntil, clipSkip: control.clipSkip,
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
-    together: null, togetherHint: config.togetherHint,
+    together: null, togetherHint: config.togetherHint, raidTips,
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
