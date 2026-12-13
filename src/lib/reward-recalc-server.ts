@@ -383,7 +383,7 @@ export async function applyRecalcPlan(adminId: string): Promise<RecalcPlan> {
       }
     }
     // Protokoll (vorher/nachher) — ohne die internen Ledger-Kopien
-    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins, legacy: plan.legacy, userDetails: plan.userDetails, categoryFixes: plan.categoryFixes.map(({ data: _data, ...f }) => f) };
+    const log = { appliedAt: new Date().toISOString(), appliedBy: adminId, since: plan.since, users: plan.users, sources: plan.sources, skipped: plan.skipped, blocksCoins: plan.blocksCoins, legacy: plan.legacy, userDetails: plan.userDetails, categoryFixes: plan.categoryFixes.map(f => ({ id: f.id, title: f.title, seriesName: f.seriesName, changes: f.changes, completed: f.completed })) };
     const prev = await tx.botConfig.findUnique({ where: { key: LOG_KEY } });
     let runs: unknown[] = [];
     try { runs = prev ? JSON.parse(prev.value) : []; } catch { runs = []; }
