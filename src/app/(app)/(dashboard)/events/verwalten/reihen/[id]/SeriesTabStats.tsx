@@ -1,7 +1,6 @@
 "use client";
 import { DOMINION_POINTS, DOMINION_STREAK } from "@/lib/reward-rules";
 import { ruleCategory } from "@/lib/event-rules-guard";
-import SeriesTabLegacy from "./SeriesTabLegacy";
 import { Vote, Flame, Trophy } from "@/components/icons";
 import { dominionTriggerOptions, DOMINION_SPECTATOR } from "@/lib/dominion-triggers";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
@@ -12,16 +11,15 @@ import { inputCls, Section } from "./series-shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
-/** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
+/** Teil des Reiters "Wertung" (SeriesTabScoring): Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isModerator, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
   const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
   // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
   // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
   const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
   return (
     <>
-          {lockedNotice}
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
           {/* Statistiken — EINE Liste: wird in jedem Event erfasst, Punkte gelten für den Skill-Index im
               Event und (gleich oder mit ⇄ abweichend) für die Reihentabelle */}
@@ -121,15 +119,6 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
           </fieldset>
           {aliasSection}
 
-          {/* Selten gebraucht: Altstand aus der Zeit vor der App (nur Mods) — eingeklappt */}
-          {isModerator && (
-            <details className="rounded-control border border-line bg-surface-2/50">
-              <summary className="cursor-pointer select-none px-4 py-2.5 text-xs font-semibold text-subtle uppercase tracking-wider">
-                Erweitert: Altstand (Legacy)
-              </summary>
-              <div className="p-3"><SeriesTabLegacy ctx={ctx} /></div>
-            </details>
-          )}
           </>
   );
 }

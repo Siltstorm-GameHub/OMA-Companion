@@ -17,8 +17,12 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   const { id } = await params;
   const { tab } = await searchParams;
   // (Werte aus series-shared.tsx — das ist ein Client-Modul, daher hier als Liste)
-  const TAB_KEYS: SettingsTabKey[] = ["general", "schedule", "goal", "rewards", "polls", "stats"];
-  const initialTab = TAB_KEYS.find(k => k === tab);
+  // Alte Namen (rewards, stats, goal, polls) aus bestehenden Links führen zum neuen Reiter
+  const TAB_KEYS: Record<string, SettingsTabKey> = {
+    general: "general", schedule: "schedule", scoring: "scoring", extras: "extras",
+    rewards: "scoring", stats: "scoring", goal: "extras", polls: "extras",
+  };
+  const initialTab = tab ? TAB_KEYS[tab] : undefined;
   const user = await requireSeriesManager(id);
   const isModerator = hasMinRole(user.role, "moderator");
   const captainedSquadIds = isModerator ? null : await getCaptainedSquadIds(user.id);

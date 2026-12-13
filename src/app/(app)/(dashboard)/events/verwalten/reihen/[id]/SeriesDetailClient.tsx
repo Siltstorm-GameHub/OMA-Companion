@@ -1,29 +1,68 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus } from "@/components/icons";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Repeat } from "@/components/icons";
-import { RefreshCw, Save, Coins, ExternalLink, Archive, Vote, Trash2, EyeOff, Clock, Lock, CalendarClock } from "@/components/icons";
+import { RefreshCw, Save, Coins, ExternalLink, Archive, Vote, Trash2, EyeOff, Clock, Lock, CalendarClock, Settings, ChevronDown } from "@/components/icons";
 import { toast } from "sonner";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import SeriesIcon from "@/components/SeriesIcon";
 import { formatBerlinDate } from "@/lib/time";
-import { InstantBadge, inputCls, SETTINGS_TABS, needsAttention, eventDot, STATUS_CONFIG, EventHiddenToggle, type SeriesEvent, type SeriesDetailProps } from "./series-shared";
+import { inputCls, SETTINGS_TABS, NOT_ACTIVE_STATUSES, needsAttention, eventDot, STATUS_CONFIG, EventHiddenToggle, type SeriesEvent, type SeriesDetailProps } from "./series-shared";
 import { Podium } from "@/components/ui/Podium";
 import { useSeriesDetail } from "./useSeriesDetail";
 import SeriesTabGeneral from "./SeriesTabGeneral";
 import SeriesTabSchedule from "./SeriesTabSchedule";
-import SeriesTabGoal from "./SeriesTabGoal";
-import SeriesTabRewards from "./SeriesTabRewards";
-import SeriesTabPolls from "./SeriesTabPolls";
-import SeriesTabStats from "./SeriesTabStats";
+import SeriesTabScoring from "./SeriesTabScoring";
+import SeriesTabExtras from "./SeriesTabExtras";
+
+const BTN = "flex items-center gap-1.5 text-xs rounded-control border px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10";
+const BTN_QUIET = `${BTN} text-subtle hover:text-fg/90 border-line hover:border-line-strong`;
+
+/** "⋯"-Menü für seltene Schritte (nächste Saison vorbereiten, vorzeitig abschließen) */
+function MoreMenu({ items }: { items: { href: string; label: string; icon: React.ReactNode }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  if (items.length === 0) return null;
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-label="Weitere Aktionen" aria-expanded={open}
+        className={`${BTN_QUIET} px-2.5`}>⋯</button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-control border border-line-strong bg-surface-2 shadow-xl">
+          {items.map((it, i) => (
+            <Link key={it.href} role="menuitem" href={it.href}
+              className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fg hover:bg-line ${i > 0 ? "border-t border-line" : ""}`}>
+              {it.icon} {it.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Kurzes Datum: "Sa 14.12. · 20:00", das Jahr nur, wenn es nicht das aktuelle ist */
+function termDate(d: string | Date, thisYear: string): string {
+  const sameYear = formatBerlinDate(d, { year: "numeric" }) === thisYear;
+  const day = formatBerlinDate(d, { weekday: "short", day: "numeric", month: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+  return `${day} · ${formatBerlinDate(d, { hour: "2-digit", minute: "2-digit" })}`;
+}
 
 /** Verwaltung einer Eventreihe: Kopf, Einstellungs-Reiter, Termine. Zustand und Aktionen in
  *  ./useSeriesDetail.tsx, die Reiter in ./SeriesTab*.tsx, gemeinsame Bausteine in ./series-shared.tsx. */
 export default function SeriesDetailClient(props: SeriesDetailProps) {
   const ctx = useSeriesDetail(props);
-  const { series, hasActiveSibling, isModerator, canUndoCompletion, isArchived, undoConfirm, setUndoConfirm, undoing, saving, activeSettingsTab, setActiveSettingsTab, generatingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, description, icon, seriesColor, scheduleMode, schedule, hidden, registrationLocked, sortedSeriesEvents, saveSettings, openGenerateModal, generateNextEvent, undoCompletion, deleteSeries, ConfirmDialogElement, settingsDirty, discardSettings, confirm } = ctx;
+  const { series, hasActiveSibling, isModerator, canUndoCompletion, isArchived, undoConfirm, setUndoConfirm, undoing, saving, activeSettingsTab, setActiveSettingsTab, settingsOpen, setSettingsOpen, generatingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, description, icon, seriesColor, scheduleMode, schedule, hidden, registrationLocked, sortedSeriesEvents, saveSettings, openGenerateModal, generateNextEvent, undoCompletion, deleteSeries, ConfirmDialogElement, settingsDirty, discardSettings, confirm } = ctx;
   // Mitglieder dürfen ihre Reihe löschen, solange kein Termin abgeschlossen ist (api/admin/series/[id])
   // (12) Übersicht: Fortschritt, nächster Termin, offene Abschlüsse, Top 3
   const evs = series.events as (SeriesEvent & { startAt: string | Date; status: string })[];
@@ -52,6 +91,61 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
     toast.success(`Saison gestartet${data.eventsCreated > 0 ? ` – ${data.eventsCreated} Termin${data.eventsCreated === 1 ? "" : "e"} angelegt` : ""}`);
     ctx.router.refresh();
   }
+  // Saison zu Ende gespielt (alle Termine durch oder letzter Termin vorbei): dann ist "Reihe abschließen" der nächste Schritt
+  const seasonDue = (evs.length > 0 && evs.every(e => NOT_ACTIVE_STATUSES.includes(e.status)))
+    || (!!seasonEndsAt && new Date(seasonEndsAt).getTime() < nowMs);
+  const canComplete = isModerator && series.status === "active";
+  const menuItems = [
+    ...(canComplete && !seasonLink?.planned && !seasonEndingSoon
+      ? [{ href: `/events/verwalten/reihen/${series.id}/new-season`, label: "Nächste Saison vorbereiten", icon: <Repeat className="w-3.5 h-3.5 text-subtle" /> }] : []),
+    ...(canComplete && !seasonDue
+      ? [{ href: `/events/verwalten/reihen/${series.id}/complete`, label: "Reihe vorzeitig abschließen", icon: <Archive className="w-3.5 h-3.5 text-subtle" /> }] : []),
+  ];
+  const thisYear = formatBerlinDate(new Date(nowMs), { year: "numeric" });
+  const openEvents = sortedSeriesEvents.filter(e => e.status !== "finished");
+  const doneEvents = sortedSeriesEvents.filter(e => e.status === "finished");
+  const [showDone, setShowDone] = useState(false);
+  const statusTags = [
+    isPlanned && "Vorbereitet · noch nicht gestartet",
+    !isPlanned && hidden && "Ausgeblendet",
+    !isPlanned && registrationLocked && "Anmeldung gesperrt",
+  ].filter(Boolean) as string[];
+
+  const eventRow = (ev: SeriesEvent, first: boolean) => {
+    const st = STATUS_CONFIG[ev.status] ?? { label: ev.status, cls: "text-subtle" };
+    const isFinished = ev.status === "finished";
+    const attention = needsAttention(ev);
+    const dot = eventDot(ev, !!attention);
+    return (
+      <div key={ev.id}
+        className={`flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2 transition-colors ${first ? "" : "border-t border-line"} ${
+          isFinished || ev.hidden ? "opacity-70 hover:opacity-100" : ""}`}>
+        <span className={`size-2.5 shrink-0 rounded-full ${dot.cls}`} title={dot.label} aria-label={dot.label} />
+        <Link href={`/events/verwalten/${ev.id}`} className="flex-1 min-w-0 group">
+          <p className="text-sm text-fg truncate group-hover:text-primary-fg">
+            {ev.slotIndex != null && scheduleMode && (
+              <span className="mr-1.5 text-xs font-semibold text-primary-fg">{scheduleMode === "runden" ? "Runde" : "Termin"} {ev.slotIndex + 1}</span>
+            )}
+            {ev.title}
+          </p>
+          <p className="text-xs text-subtle truncate">
+            {termDate(ev.startAt, thisYear)} · {ev._count.registrations}{ev.maxPlayers ? `/${ev.maxPlayers}` : ""} Spieler
+            {ev.hidden && <span className="ml-1.5 inline-flex items-center gap-1 text-amber-500"><EyeOff className="w-2.5 h-2.5" /> ausgeblendet</span>}
+          </p>
+        </Link>
+        {attention ? (
+          <Link href={attention.href} title={attention.label}
+            className="flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-warning/30 rounded px-1.5 py-0.5 shrink-0 hover:bg-amber-500/20">
+            <Clock className="w-2.5 h-2.5" /> {attention.label}
+          </Link>
+        ) : !isFinished && (
+          <span className={`text-xs px-2 py-0.5 rounded-full border shrink-0 ${st.cls}`}>{st.label}</span>
+        )}
+        <EventHiddenToggle id={ev.id} hidden={ev.hidden} />
+      </div>
+    );
+  };
+
   const memberCanDelete = !isModerator && series.status === "active"
     && !(series.events as { status: string }[]).some(e => e.status === "finished" || e.status === "umfrage");
 
@@ -142,61 +236,52 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         </div>
       )}
 
-      {/* Header */}
+      {/* Header: Name, nur abweichender Status; rechts Einstellungen, Ansehen und der eine Schritt, der gerade dran ist */}
       <div className="relative flex items-start justify-between gap-4 flex-wrap pl-4">
         <div className="absolute left-0 top-0.5 bottom-0.5 w-1 rounded-r-full" style={{ background: seriesColor }} />
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-control flex items-center justify-center shrink-0 mt-0.5"
             style={{ background: `${seriesColor}1a`, border: `1px solid ${seriesColor}40` }}>
             <SeriesIcon name={icon} className="w-5 h-5" />
           </div>
           <div className="space-y-1 min-w-0">
-            {/* Name, Beschreibung und Regeln bearbeitest du im Reiter "Allgemein" */}
+            {/* Name, Beschreibung und Regeln bearbeitest du in den Einstellungen, Reiter "Allgemein" */}
             <h1 className="text-2xl font-bold break-words" style={{ color: seriesColor }}>{name || series.name}</h1>
             {description && <p className="text-sm text-subtle">{description}</p>}
-            <p className="text-xs text-subtle">
-              {isPlanned ? "Vorbereitet · noch nicht gestartet" : <>{hidden ? "Ausgeblendet" : "Sichtbar"} · {registrationLocked ? "Anmeldung gesperrt" : "Anmeldung offen"}</>}
-            </p>
+            {statusTags.length > 0 && (
+              <p className="flex flex-wrap gap-1">
+                {statusTags.map(t => (
+                  <span key={t} className="rounded-full border border-warning/30 bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">{t}</span>
+                ))}
+              </p>
+            )}
           </div>
         </div>
-        {/* Sichtbarkeit, Anmeldung und Squad: Reiter "Allgemein" (wirken sofort) */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-pressed={settingsOpen}
+            className={settingsOpen ? `${BTN} text-primary-fg border-primary/40 bg-primary-soft` : BTN_QUIET}>
+            {settingsOpen ? <><ChevronLeft className="w-3.5 h-3.5" /> Zur Übersicht</> : <><Settings className="w-3.5 h-3.5" /> Einstellungen</>}
+          </button>
           {!isPlanned && (
-          <Link
-            href={`/events/series/${series.id}`}
-            className="flex items-center gap-1.5 text-xs text-subtle hover:text-fg/90 border border-line hover:border-line-strong rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
-          >
-            <ExternalLink className="w-3.5 h-3.5" /> Öffentlich ansehen
-          </Link>
-          )}
-          {/* Nächste Saison vorbereiten — jederzeit während der laufenden Saison (Mods) */}
-          {isModerator && series.status === "active" && !seasonLink?.planned && !seasonEndingSoon && (
-            <Link
-              href={`/events/verwalten/reihen/${series.id}/new-season`}
-              className="flex items-center gap-1.5 text-xs text-subtle hover:text-fg/90 border border-line hover:border-line-strong rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
-            >
-              <Repeat className="w-3.5 h-3.5" /> Nächste Saison vorbereiten
+            <Link href={`/events/series/${series.id}`} className={BTN_QUIET}>
+              <ExternalLink className="w-3.5 h-3.5" /> Öffentlich ansehen
             </Link>
           )}
-          {/* Saisonabschluss (Endwertung, Auszahlung) machen nur Mods */}
-          {!isModerator || isPlanned ? null : series.status === "archived" ? (
-            <Link
-              href={`/events/verwalten/reihen/${series.id}/complete`}
-              className="flex items-center gap-1.5 text-xs text-primary-fg hover:text-primary-fg border border-primary/35 hover:border-primary/35 rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
-            >
+          {/* Saisonabschluss (Endwertung, Auszahlung) machen nur Mods — sichtbar, sobald er dran ist */}
+          {isModerator && series.status === "archived" ? (
+            <Link href={`/events/verwalten/reihen/${series.id}/complete`} className={`${BTN} text-primary-fg border-primary/35`}>
               <Vote className="w-3.5 h-3.5" /> Abschluss bearbeiten
             </Link>
-          ) : (
-            <Link
-              href={`/events/verwalten/reihen/${series.id}/complete`}
-              className="flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 border border-warning/30 hover:border-warning/30 rounded-control px-3 py-1.5 transition-all whitespace-nowrap shrink-0 max-lg:min-h-10"
-            >
+          ) : canComplete && seasonDue && (
+            <Link href={`/events/verwalten/reihen/${series.id}/complete`} className={`${BTN} text-amber-400 hover:text-amber-300 border-warning/30`}>
               <Archive className="w-3.5 h-3.5" /> Reihe abschließen
             </Link>
           )}
+          <MoreMenu items={menuItems} />
         </div>
       </div>
 
+      {!settingsOpen && (<>
       {/* ── Übersicht ── */}
       <section aria-label="Übersicht" className="rounded-card border border-line bg-surface shadow-card p-3 sm:p-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:items-end">
@@ -232,62 +317,19 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         </div>
       </section>
 
-      {/* Two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-        {/* ── Left column: Settings ── */}
-        <div className="space-y-4">
-
-          {/* Settings-Tabs */}
-          <div className="flex gap-1 border-b border-line overflow-x-auto">
-            {SETTINGS_TABS.map(tab => (
-              <button key={tab.key} type="button" onClick={() => setActiveSettingsTab(tab.key)}
-                className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
-                  activeSettingsTab === tab.key
-                    ? "text-primary-fg border-b-2 border-primary -mb-px"
-                    : "text-subtle hover:text-fg/90"
-                }`}>
-                {!isModerator && tab.key === "stats" ? "Mehr" : tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Speicherart einheitlich: alles über die Speicherleiste, außer Bereichen mit "Wirkt sofort" */}
-          <p className="text-xs text-subtle">
-            Änderungen sicherst du unten mit „Speichern“. Bereiche mit <InstantBadge /> speichern direkt.
-          </p>
-
-          {/* ── Tab: Allgemein ── */}
-          {activeSettingsTab === "general" && <SeriesTabGeneral ctx={ctx} />}
-          {activeSettingsTab === "schedule" && <SeriesTabSchedule ctx={ctx} />}
-          {activeSettingsTab === "goal" && <SeriesTabGoal ctx={ctx} />}
-
-          {/* ── Tab: Belohnungen ── */}
-          {activeSettingsTab === "rewards" && <SeriesTabRewards ctx={ctx} />}
-
-          {/* ── Tab: Umfragen ── */}
-          {activeSettingsTab === "polls" && <SeriesTabPolls ctx={ctx} />}
-
-          {/* ── Tab: Stats & Bonus ── */}
-          {activeSettingsTab === "stats" && <SeriesTabStats ctx={ctx} />}
-
-        </div>
-
-        {/* ── Right column: Events ── */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-extrabold text-fg">
-              Termine dieser Reihe
-            </h2>
-            {isArchived ? (
-              <span className="flex items-center gap-1.5 text-xs text-subtle">
-                <Lock className="w-3 h-3" /> Saison abgeschlossen — keine neuen Termine
-              </span>
-            ) : isPlanned ? (
-              <span className="text-xs text-subtle">Termine entstehen beim Saisonstart</span>
-            ) : scheduleMode === "runden" ? (
-              <span className="text-xs text-subtle">Runden entstehen automatisch</span>
-            ) : (
+      {/* ── Termine: anstehende oben, gespielte eingeklappt ── */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold text-fg">Termine</h2>
+          {isArchived ? (
+            <span className="flex items-center gap-1.5 text-xs text-subtle">
+              <Lock className="w-3 h-3" /> Saison abgeschlossen — keine neuen Termine
+            </span>
+          ) : isPlanned ? (
+            <span className="text-xs text-subtle">Termine entstehen beim Saisonstart</span>
+          ) : scheduleMode === "runden" ? (
+            <span className="text-xs text-subtle">Runden entstehen automatisch</span>
+          ) : (
             <button
               onClick={openGenerateModal} disabled={generatingNext}
               className="flex items-center gap-1.5 text-xs text-primary-fg hover:text-fg border border-primary/40 hover:bg-primary-hover rounded-control px-3 py-1.5 transition-all disabled:opacity-50 max-lg:min-h-10"
@@ -295,73 +337,57 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
               <CalendarPlus className="w-3.5 h-3.5" />
               {generatingNext ? "Erstellt…" : schedule?.rhythm ? "Sondertermin" : "Termin hinzufügen"}
             </button>
-            )}
-          </div>
-
-          {series.events.length === 0 ? (
-            <div className="text-center py-8 text-subtle text-sm border border-line rounded-control">
-              {isPlanned ? "Die Termine entstehen, sobald die Saison startet" : "Noch keine Events in dieser Reihe"}
-            </div>
-          ) : (
-            <div className="rounded-control overflow-hidden border border-line">
-              {sortedSeriesEvents.map((ev, i) => {
-                const st = STATUS_CONFIG[ev.status] ?? { label: ev.status, cls: "text-subtle" };
-                const isFinished = ev.status === "finished";
-                const isFirstFinished = isFinished && sortedSeriesEvents[i - 1]?.status !== "finished";
-                const date = formatBerlinDate(ev.startAt, {
-                  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-                });
-                const attention = needsAttention(ev);
-                const dot = eventDot(ev, !!attention);
-                return (
-                  <div
-                    key={ev.id}
-                    className={`flex items-center gap-3 px-4 py-3 hover:bg-surface-2 transition-colors ${
-                      i > 0 ? "border-t border-line" : ""
-                    } ${isFirstFinished ? "border-t-2 border-t-line" : ""} ${
-                      isFinished ? "opacity-60 hover:opacity-90" : ""
-                    } ${ev.hidden ? "opacity-60" : ""}`}
-                  >
-                    <span className={`size-2.5 shrink-0 rounded-full ${dot.cls}`} title={dot.label} aria-label={dot.label} />
-                    <Link href={`/events/verwalten/${ev.id}`} className="flex-1 min-w-0 group">
-                      <p className="text-sm text-fg truncate flex items-center gap-2 flex-wrap group-hover:text-primary-fg">
-                        {ev.slotIndex != null && scheduleMode && (
-                          <span className="text-xs font-semibold text-primary-fg shrink-0">{scheduleMode === "runden" ? "Runde" : "Termin"} {ev.slotIndex + 1}</span>
-                        )}
-                        {ev.title}
-                        <span className="text-subtle font-normal"> · {formatBerlinDate(ev.startAt, { day: "numeric", month: "numeric", year: "numeric" })}</span>
-                        {ev.hidden && (
-                          <span className="text-xs text-amber-500 bg-amber-500/10 border border-warning/30 rounded px-1.5 py-0.5 shrink-0 flex items-center gap-1">
-                            <EyeOff className="w-2.5 h-2.5" /> ausgeblendet
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-subtle">{date}</p>
-                    </Link>
-                    {attention && (
-                      <Link href={attention.href} title={attention.label}
-                        className="flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-warning/30 rounded px-1.5 py-0.5 shrink-0 hover:bg-amber-500/20">
-                        <Clock className="w-2.5 h-2.5" /> {attention.label}
-                      </Link>
-                    )}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs text-subtle">
-                        {ev._count.registrations}{ev.maxPlayers ? `/${ev.maxPlayers}` : ""} Spieler
-                      </span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full border ${st.cls}`}>
-                        {st.label}
-                      </span>
-                      <EventHiddenToggle id={ev.id} hidden={ev.hidden} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           )}
         </div>
+
+        {series.events.length === 0 ? (
+          <div className="text-center py-8 text-subtle text-sm border border-line rounded-control">
+            {isPlanned ? "Die Termine entstehen, sobald die Saison startet" : "Noch keine Termine in dieser Reihe"}
+          </div>
+        ) : (
+          <div className="rounded-control overflow-hidden border border-line">
+            {openEvents.map((ev, i) => eventRow(ev, i === 0))}
+            {openEvents.length === 0 && (
+              <p className="px-4 py-3 text-sm text-subtle">Kein offener Termin.</p>
+            )}
+            {doneEvents.length > 0 && (
+              <>
+                <button type="button" onClick={() => setShowDone(v => !v)} aria-expanded={showDone}
+                  className="flex w-full items-center gap-2 border-t border-line bg-surface-2/50 px-4 py-2.5 text-left text-xs font-semibold text-subtle hover:text-fg">
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDone ? "rotate-180" : ""}`} />
+                  {doneEvents.length} {doneEvents.length === 1 ? "gespielter Termin" : "gespielte Termine"}
+                </button>
+                {showDone && doneEvents.map(ev => eventRow(ev, false))}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      </>)}
+
+      {settingsOpen && (<>
+      {/* ── Einstellungen ── */}
+      <div className="space-y-4 max-w-3xl">
+        <div className="flex gap-1 border-b border-line overflow-x-auto">
+          {SETTINGS_TABS.map(tab => (
+            <button key={tab.key} type="button" onClick={() => setActiveSettingsTab(tab.key)}
+              className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                activeSettingsTab === tab.key
+                  ? "text-primary-fg border-b-2 border-primary -mb-px"
+                  : "text-subtle hover:text-fg/90"
+              }`}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeSettingsTab === "general" && <SeriesTabGeneral ctx={ctx} />}
+        {activeSettingsTab === "schedule" && <SeriesTabSchedule ctx={ctx} />}
+        {activeSettingsTab === "scoring" && <SeriesTabScoring ctx={ctx} />}
+        {activeSettingsTab === "extras" && <SeriesTabExtras ctx={ctx} />}
       </div>
 
-      {/* Danger Zone — Löschen bleibt Moderatoren/Admins vorbehalten, auch für Captains ihres eigenen Squads */}
+      {/* Danger Zone (in den Einstellungen) — Löschen bleibt Moderatoren/Admins vorbehalten, auch für Captains ihres eigenen Squads */}
       {(isModerator || memberCanDelete) && (
       <div className="rounded-control border border-red-900/30 bg-danger-soft p-4 space-y-3">
         <p className="text-xs font-semibold text-danger uppercase tracking-widest">Danger Zone</p>
@@ -479,6 +505,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         )}
       </div>
       )}
+      </>)}
 
       {showGenerateModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-4">

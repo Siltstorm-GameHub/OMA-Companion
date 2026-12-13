@@ -259,6 +259,8 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   const [approving, setApproving] = useState<string | null>(null);
   // Filter "Anstehend" nach einer Reihe ("" = alle Events) — gesetzt per Klick auf eine Reihe
   const [seriesFilter, setSeriesFilter] = useState("");
+  // Abgeschlossene Saisons stehen eingeklappt unter den laufenden Reihen
+  const [showArchived, setShowArchived] = useState(false);
   const upcomingRef = useRef<HTMLDivElement>(null);
 
   const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null }));
@@ -448,40 +450,40 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
           {seriesShown.length > 0 && (
             <Section title="Eventreihen" count={seriesShown.length} className="lg:sticky lg:top-[5.5rem]"
               extra={<span className="ml-auto text-xs text-subtle">Klick filtert die Termine</span>}>
-              <ul className="mt-2 space-y-1">
-                {seriesShown.map((s) => {
+              {(() => {
+                const row = (s: ManageSeriesDTO) => {
                   const color = resolveSeriesColor(s.icon);
                   const pct = s.total > 0 ? Math.round((s.played / s.total) * 100) : 0;
                   const on = seriesFilter === s.id;
+                  // Rechts in der Zeile: der nächste Termin oder, was als Nächstes ansteht
+                  const side = s.archived ? `${s.total} Termine`
+                    : s.seasonDone ? (isStaff ? "Endwertung offen" : "Saison gespielt")
+                    : s.next ? formatBerlinDate(s.next, { weekday: "short", day: "numeric", month: "numeric" })
+                    : s.total > 0 ? "kein Termin" : "noch leer";
                   return (
                     <li key={s.id} className={`flex items-center gap-1 rounded-control border transition-colors ${
                       on ? "border-primary/40 bg-primary-soft" : "border-transparent hover:bg-surface-2"
                     }`}>
                       <button type="button" onClick={() => pickSeries(s.id)} aria-pressed={on}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 text-left">
-                        <span className="w-1 h-10 rounded-full shrink-0" style={{ background: color }} />
+                        className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left">
+                        <SeriesIcon name={s.icon} className="size-4 shrink-0" />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            <SeriesIcon name={s.icon} className="size-4 shrink-0" />
+                          <span className="flex items-baseline gap-2 min-w-0">
                             <span className={`truncate text-sm font-bold ${on ? "text-primary-fg" : "text-fg"}`}>{s.name}</span>
+                            <span className={`ml-auto shrink-0 text-xs tabular-nums ${s.seasonDone && isStaff ? "font-semibold text-warning" : "text-subtle"}`}>{side}</span>
                           </span>
-                          <span className="block truncate text-xs text-subtle">
-                            {s.archived ? `Saison abgeschlossen · ${s.total} Termine` : s.total > 0 ? `${s.played} von ${s.total} gespielt` : "Noch keine Termine"}
-                            {s.archived ? "" : s.seasonDone ? (isStaff ? " · Endwertung offen" : " · ein Mod schließt die Saison ab")
-                              : s.next ? ` · nächster ${formatBerlinDate(s.next, { weekday: "short", day: "numeric", month: "numeric" })}`
-                              : s.total > 0 ? " · kein Termin geplant" : ""}
-                          </span>
-                          {(s.awaitingApproval || s.rejected || s.hidden || s.nextSeasonPlanned) && (
-                            <span className="mt-1 flex flex-wrap gap-1">
-                              {s.nextSeasonPlanned && <Tag tone="teal">Nächste Saison vorbereitet</Tag>}
-                              {s.awaitingApproval && <Tag tone="amber">Freigabe offen</Tag>}
-                              {s.rejected && <Tag tone="rose">Abgelehnt</Tag>}
-                              {s.hidden && !s.rejected && <Tag tone="rose">Ausgeblendet</Tag>}
+                          {!s.archived && s.total > 0 && (
+                            <span className="mt-1 block h-1 w-full rounded-full bg-surface-3 overflow-hidden" aria-label={`${s.played} von ${s.total} gespielt`}>
+                              <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
                             </span>
                           )}
-                          <span className="mt-1.5 block h-1 w-full rounded-full bg-surface-3 overflow-hidden" aria-hidden>
-                            <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-                          </span>
+                          {/* Tags nur bei Handlungsbedarf */}
+                          {(s.awaitingApproval || s.rejected) && (
+                            <span className="mt-1 flex flex-wrap gap-1">
+                              {s.awaitingApproval && <Tag tone="amber">Freigabe offen</Tag>}
+                              {s.rejected && <Tag tone="rose">Abgelehnt</Tag>}
+                            </span>
+                          )}
                         </span>
                       </button>
                       <Link href={`/events/verwalten/reihen/${s.id}`} aria-label={`${s.name} bearbeiten`} className={`${ICON_BTN} mr-1`}>
@@ -489,8 +491,28 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                       </Link>
                     </li>
                   );
-                })}
-              </ul>
+                };
+                const running = seriesShown.filter((s) => !s.archived);
+                const archived = seriesShown.filter((s) => s.archived);
+                // Bei einer Suche alles zeigen, sonst die abgeschlossenen eingeklappt
+                const archivedOpen = showArchived || !!q || archived.some((s) => s.id === seriesFilter);
+                return (
+                  <>
+                    <ul className="mt-2 space-y-0.5">{running.map(row)}</ul>
+                    {running.length === 0 && <p className="mt-2 text-sm text-muted">Keine laufende Reihe.</p>}
+                    {archived.length > 0 && (
+                      <>
+                        <button type="button" onClick={() => setShowArchived((v) => !v)} aria-expanded={archivedOpen}
+                          className="mt-2 flex w-full items-center gap-1.5 px-2 py-1 text-left text-xs font-semibold text-subtle hover:text-fg">
+                          <ChevronDown className={`size-3.5 transition-transform ${archivedOpen ? "rotate-180" : ""}`} />
+                          {archived.length} {archived.length === 1 ? "abgeschlossene Reihe" : "abgeschlossene Reihen"}
+                        </button>
+                        {archivedOpen && <ul className="mt-1 space-y-0.5 opacity-80">{archived.map(row)}</ul>}
+                      </>
+                    )}
+                  </>
+                );
+              })()}
             </Section>
           )}
 

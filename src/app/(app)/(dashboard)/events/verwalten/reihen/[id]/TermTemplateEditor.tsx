@@ -70,7 +70,7 @@ export default function TermTemplateEditor({ ctx, termLabel }: { ctx: SeriesDeta
               Check-in, Gruppenphase und Liga-Punkte. Änderungen gelten auch für kommende Termine, die noch nicht ausgelost sind.
             </p>
             <TournamentTemplateEditor format={fixedFormat} value={tournamentTemplate} onChange={setTournamentTemplate} statFields={eventStatFields} disabled={isArchived} hideGoal />
-            <button type="button" onClick={() => setActiveSettingsTab("goal")} className="text-xs font-semibold text-primary-fg hover:text-primary-fg">
+            <button type="button" onClick={() => setActiveSettingsTab("extras")} className="text-xs font-semibold text-primary-fg hover:text-primary-fg">
               🎯 Community-Ziel der Reihe einstellen →
             </button>
           </div>

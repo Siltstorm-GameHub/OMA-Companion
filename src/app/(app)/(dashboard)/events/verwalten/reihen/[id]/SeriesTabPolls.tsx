@@ -7,17 +7,16 @@ import type { SeriesDetail } from "./useSeriesDetail";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import { eventVoteReward, withVoteReward } from "@/lib/poll-vote-reward";
 
-/** Reiter "Umfragen" der Reihe. */
+/** Teil des Reiters "Ziel & Umfragen" (SeriesTabExtras): Umfragen der Reihe. */
 export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
-  const { isArchived, polls, setPolls, expandedPoll, setExpandedPoll, lockedNotice } = ctx;
+  const { isArchived, polls, setPolls, expandedPoll, setExpandedPoll } = ctx;
   return (
     <>
-          {lockedNotice}
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
           {/* Poll-Konfiguration */}
           <Section title="Umfragen">
             <div className="space-y-2">
-              <p className="text-xs text-subtle">Münzen und Rang-Punkte fürs Abstimmen und für Umfragesieger stellst du im Reiter „Belohnungen“ ein.</p>
+              <p className="text-xs text-subtle">Münzen und Rang-Punkte fürs Abstimmen und für Umfragesieger stellst du im Reiter „Wertung“ ein.</p>
               <PollVoteRewardFields polls={polls} inputCls={inputCls} tablePointsOnly
                 onChange={patch => setPolls(prev => withVoteReward(prev, patch))} />
               {polls.map((p, i) => (

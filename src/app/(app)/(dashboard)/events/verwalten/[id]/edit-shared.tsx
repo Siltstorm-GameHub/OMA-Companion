@@ -293,7 +293,7 @@ export type GoalStatus = {
 export function SeriesValueHint({ seriesId, tab, differs, seriesLabel, onReset }: {
   seriesId: string;
   /** Reiter der Reihen-Verwaltung, in dem der Wert gepflegt wird */
-  tab: "general" | "schedule" | "goal" | "rewards" | "polls" | "stats";
+  tab: "general" | "schedule" | "scoring" | "extras";
   differs: boolean;
   /** Wert der Reihe zur Anzeige ("Valorant") */
   seriesLabel?: string | null;
