@@ -102,7 +102,7 @@ function eventContent(payload: Extract<StreamerOverlayPayload, { mode: "event" }
     <ElementContent
       elementKey={key} matches={event.matches} userOf={userOf} format={event.format} statFields={event.statFields}
       avgDirection={event.avgDirection} participants={event.participants} streamer={event.streamer} eventTitle={event.title} game={event.game}
-      isLive={isLive} ligaPunkteByUser={event.ligaPunkteByUser} seriesTable={event.seriesTable} compact={false}
+      isLive={isLive} ligaPunkteByUser={event.ligaPunkteByUser} eventPointsByUser={event.eventPointsByUser} seriesTable={event.seriesTable} compact={false}
     />
   );
   return { content, main, hasTicker: !!ticker, hasSeries: (event.seriesTable?.ranking.length ?? 0) > 0 };

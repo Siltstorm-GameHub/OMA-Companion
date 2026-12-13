@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { teamEntriesAsUsers } from "@/lib/team-entries";
-import { computeEventPoints, type StatConfig } from "@/lib/series-event-points";
+import { applyEventStatOverride, computeEventPoints, computeTurnierpunkte, eventPointsActive, type StatConfig } from "@/lib/series-event-points";
 import { resolveAvgDirection } from "@/lib/avg-stats";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { getGameCoverUrl } from "@/lib/game-cover";
@@ -136,7 +136,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     select: {
       id: true, title: true, status: true, format: true, tournamentStatus: true, game: true, statFields: true,
       completionData: true, statConfigJson: true, overlayControlJson: true, seriesId: true, goalStateJson: true,
-      completedAt: true, finalRankingJson: true,
+      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true,
       series: { select: { seriesStatConfig: true } },
       matches: {
         orderBy: [{ round: "asc" }, { position: "asc" }],
@@ -175,10 +175,10 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
   // Tabellenpunkte, die dieses Event je Spieler zur Eventreihe beisteuert — identische Berechnung
   // wie in der Reihentabelle (siehe tournament/[id]/page.tsx). Leer, solange das
   // Event keiner Reihe angehört oder die Spielphase noch nicht abgeschlossen ist.
+  let cfg: StatConfig = { participationPoints: 0, stats: [] };
+  try { if (event.series?.seriesStatConfig) cfg = JSON.parse(event.series.seriesStatConfig); } catch { /* Standard */ }
   let ligaPunkteByUser: Record<string, number> = {};
   if (event.series?.seriesStatConfig) {
-    let cfg: StatConfig;
-    try { cfg = JSON.parse(event.series.seriesStatConfig); } catch { cfg = { participationPoints: 0, stats: [] }; }
     ligaPunkteByUser = computeEventPoints(
       {
         completionData: event.completionData,
@@ -188,6 +188,21 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
       },
       cfg,
     ).pointsByUser;
+  }
+
+  // Eventpunkte (Stats × Punkte + Punkte je Rundenplatz) — bestimmen bei FFA-Formaten die Reihenfolge
+  // des Gesamtrankings, genau wie auf der Turnierseite (tournament/[id]/page.tsx). Leer, wenn das
+  // Event keine vergibt oder ein Sieger-Stat entscheidet.
+  let eventPointsByUser: Record<string, number> = {};
+  if (event.format === "ffa" || event.format === "coop_stats" || event.format === "avg_stats") {
+    const eventCfg = applyEventStatOverride(cfg, event.statConfigJson);
+    let statFieldList: string[] = [];
+    try { statFieldList = event.statFields ? JSON.parse(event.statFields) : []; } catch { /* keine */ }
+    const active = eventPointsActive(eventCfg, {
+      statFields: statFieldList, seriesEventConfigJson: event.seriesEventConfigJson,
+      seriesCfg: cfg as { winnerStatField?: string; defaultWinnerStatField?: string }, completionData: event.completionData,
+    });
+    if (active) eventPointsByUser = computeTurnierpunkte(event.matches, eventCfg, event.format);
   }
 
   // Reihentabelle — über loadSeriesRanking() (dieselbe Funktion wie das
@@ -201,7 +216,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     id: event.id, title: event.title, status: event.status, format: event.format,
     tournamentStatus: event.tournamentStatus, game: event.game, statFields: event.statFields,
     avgDirection: resolveAvgDirection(event.completionData, event.statConfigJson),
-    matches: event.matches, participants, ligaPunkteByUser, seriesTable,
+    matches: event.matches, participants, ligaPunkteByUser, eventPointsByUser, seriesTable,
     control: parseEventOverlayControl(event.overlayControlJson),
     completedAt: event.completedAt,
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),

@@ -59,8 +59,8 @@ export default function EventOverlayView({
 
   // Live-Momente: Ergebnis-/Phasen-Banner, Platzwechsel, Siegerehrung (siehe EventMoments.tsx).
   const positions = useMemo(
-    () => computeTablePositions(state.matches, state.participants, state.format, state.statFields, state.avgDirection),
-    [state.matches, state.participants, state.format, state.statFields, state.avgDirection],
+    () => computeTablePositions(state.matches, state.participants, state.format, state.statFields, state.avgDirection, state.eventPointsByUser),
+    [state.matches, state.participants, state.format, state.statFields, state.avgDirection, state.eventPointsByUser],
   );
   const ceremonyActive = useCeremonyActive(state);
   const { moment, movement } = useEventMoments(state, positions, ceremonyActive);
@@ -100,7 +100,7 @@ export default function EventOverlayView({
     <ElementContent
       elementKey={key} matches={matches} userOf={userOf} format={state.format} statFields={state.statFields}
       avgDirection={state.avgDirection} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
-      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} seriesTable={state.seriesTable} compact={compact}
+      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} eventPointsByUser={state.eventPointsByUser} seriesTable={state.seriesTable} compact={compact}
       together={together} highlightUserId={myId} movement={movement} myStatus={myStatus}
     />
   );
@@ -157,7 +157,7 @@ export function EventPauseScreen({ eventId, state, lite = false }: { eventId: st
     <ElementContent
       elementKey={key} matches={state.matches} userOf={userOf} format={state.format} statFields={state.statFields}
       avgDirection={state.avgDirection} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
-      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} seriesTable={state.seriesTable} compact={false}
+      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} eventPointsByUser={state.eventPointsByUser} seriesTable={state.seriesTable} compact={false}
     />
   );
   return (
@@ -230,7 +230,7 @@ function ZoomBanner({ eventId, eventTitle, game, isLive }: { eventId: string; ev
 /** Dispatcher fürs neue, vollständig generalisierte Stapel-System — analog zu PanelContent,
  *  nur über den kompletten stapelbaren Elementsatz statt nur Bracket/Table/Participants. */
 export function ElementContent({
-  elementKey, matches, userOf, format, statFields, avgDirection, participants, streamer, eventTitle, game, isLive, ligaPunkteByUser,
+  elementKey, matches, userOf, format, statFields, avgDirection, participants, streamer, eventTitle, game, isLive, ligaPunkteByUser, eventPointsByUser,
   seriesTable, compact = true, together, highlightUserId, movement, myStatus,
 }: {
   elementKey: ElementKey;
@@ -245,6 +245,7 @@ export function ElementContent({
   game: string | null;
   isLive: boolean;
   ligaPunkteByUser: Record<string, number>;
+  eventPointsByUser?: Record<string, number>;
   seriesTable?: SeriesTable | null;
   /** false nur in der Vollbild-Zoom-Ansicht: zeigt bei Tabelle/Reihentabelle alle getrackten
    *  Stats statt nur der jeweils entscheidenden — in der kleinen, stapelbaren Standardkachel
@@ -266,7 +267,7 @@ export function ElementContent({
       return match ? <MatchTicker match={match} userOf={userOf} format={format} statFields={statFields} /> : null;
     }
     case "bracket":      return <BracketPanel matches={matches} userOf={userOf} highlightUserId={highlightUserId} />;
-    case "table":        return <TablePanel matches={matches} participants={participants} format={format} statFields={statFields} avgDirection={avgDirection} ligaPunkteByUser={ligaPunkteByUser} compact={compact} highlightUserId={highlightUserId} movement={movement} />;
+    case "table":        return <TablePanel matches={matches} participants={participants} format={format} statFields={statFields} avgDirection={avgDirection} ligaPunkteByUser={ligaPunkteByUser} eventPointsByUser={eventPointsByUser} compact={compact} highlightUserId={highlightUserId} movement={movement} />;
     case "seriesTable":  return seriesTable ? <SeriesTablePanel seriesTable={seriesTable} compact={compact} /> : null;
     case "participants": return <ParticipantsPanel participants={participants} highlightUserId={highlightUserId} />;
     default:              return null;
