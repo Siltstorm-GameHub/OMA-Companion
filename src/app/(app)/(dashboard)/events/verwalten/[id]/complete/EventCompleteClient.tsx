@@ -15,7 +15,7 @@ import CompletePolls from "./CompletePolls";
  *  Zustand und Aktionen in ./useEventComplete.tsx, die Abschnitte in ./Complete*.tsx, Bausteine in ./complete-shared.tsx. */
 export default function EventCompleteClient(props: Props) {
   const ctx = useEventComplete(props);
-  const { lines, effectiveSpectatorCoins } = ctx;
+  const { lines, effectiveSpectatorCoins, notHeld, noMatchPlayed, completeNotHeld } = ctx;
   const { eventId, pendingSubmissions, matchCheck, predictionInfo, rewardHistory, rewardsCapped, absentPlayers, actionSummary, pollAutoEnd, eventTitle, seriesId, seriesIcon, registeredUsers, spectatorUsers, spectatorRewardJson, isMod, hasPlacement, ConfirmDialogElement, timingWarning, isPollOnly, isFinishedSummary, mvpUserId, spectatorAttended, rankingDirty, excludedUsers, loading, pollWinners, canDeferPoll, pollPhasePending, totals, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, steps, noRanking, mainLabel, nameOf } = ctx;
 
   return (
@@ -84,6 +84,39 @@ export default function EventCompleteClient(props: Props) {
           <Link href={`/events/verwalten/${eventId}`} className="shrink-0 text-xs font-semibold text-amber-200 underline hover:text-fg">Zum Spielplan</Link>
         </div>
       )}
+      {/* Fand nicht statt: kein Match gespielt bzw. niemand da — abschließen ohne Ergebnis */}
+      {!isFinishedSummary && !isPollOnly && (
+        noMatchPlayed && hasPlacement ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-control px-4 py-3 border border-line-strong bg-surface-2 text-sm">
+            <div className="min-w-[14rem] flex-1">
+              <p className="font-semibold text-fg">Kein Match eingetragen</p>
+              <p className="text-xs text-subtle mt-0.5">
+                Ist niemand gekommen oder wurde nicht gespielt? Dann schließ das Event ohne Ergebnis ab — ohne Belohnungen und ohne Ergebnis-Meldungen.
+              </p>
+            </div>
+            <button type="button" onClick={completeNotHeld} disabled={loading}
+              className="shrink-0 rounded-control border border-line-strong px-3 py-2 text-xs font-semibold text-fg hover:bg-line disabled:opacity-50 max-lg:min-h-10">
+              Fand nicht statt
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs text-subtle">
+            Niemand war da?{" "}
+            <button type="button" onClick={completeNotHeld} disabled={loading} className="font-semibold text-primary-fg hover:underline disabled:opacity-50">
+              Als „Fand nicht statt“ abschließen
+            </button>
+          </p>
+        )
+      )}
+      {isFinishedSummary && notHeld && (
+        <p className="flex items-start gap-2 rounded-control border border-line-strong bg-surface-2 px-4 py-3 text-xs text-muted">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-subtle" />
+          <span>
+            Als <b className="text-fg">„Fand nicht statt“</b> abgeschlossen: kein Ergebnis, keine Belohnungen{seriesId ? ", in der Reihe als nicht stattgefunden markiert" : ""}.
+            Fand es doch statt, markiere die Anwesenden unten wieder als da, trag die Platzierung ein und bestätige.
+          </span>
+        </p>
+      )}
       {/* Sieger-Tipps: der festgelegte Sieger verteilt den Pott */}
       {predictionInfo && !isPollOnly && (
         <p className="rounded-control border border-violet-500/20 bg-violet-500/5 px-4 py-2.5 text-xs text-violet-200">
@@ -115,7 +148,7 @@ export default function EventCompleteClient(props: Props) {
           </span>
         </p>
       )}
-      {isFinishedSummary && (
+      {isFinishedSummary && !notHeld && (
         <p className="flex items-start gap-2 rounded-control border border-line bg-surface-2 px-4 py-3 text-xs text-fg/90">
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
           <span>

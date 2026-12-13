@@ -18,6 +18,7 @@ export type SeriesEvent = {
   id: string; title: string; startAt: Date | string; endAt?: Date | string | null; status: string; slotIndex?: number | null;
   maxPlayers: number | null; hidden: boolean; tournamentStatus: string | null;
   _count: { registrations: number };
+  completionData?: string | null;
 };
 // "closed" heißt nur "voll" und braucht nach dem Termin trotzdem einen Abschluss
 export const NOT_ACTIVE_STATUSES = ["finished", "archived", "cancelled"];

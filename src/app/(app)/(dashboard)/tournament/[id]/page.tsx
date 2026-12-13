@@ -554,6 +554,8 @@ export default async function TournamentDetailPage({
   const pollBonusRankPts  = completionData.pollBonusRankPoints ?? null;
   const rankingGroups     = eventHasPlacement(event) ? (completionData.finalRankingGroups ?? null) : null;
   const gamePhaseComplete   = completionData.gamePhaseComplete === true;
+  // "Fand nicht statt" (lib/event-completion.ts): abgeschlossen ohne Ergebnis — keine Ergebnis-Abschnitte
+  const notHeld = (completionData as { notHeld?: boolean }).notHeld === true;
   // Gebuchte Rang-Punkte je User laut Abschluss-Ledger — stehen in der Ergebnistabelle unter dem Platz
   const rankPointsByUser    = gamePhaseComplete ? bookedEventRankPoints(completionData as RecalcCompletion, { dominionToRanking: false }) : {};
   const pollPhaseComplete   = completionData.pollPhaseComplete === true;
@@ -1191,7 +1193,7 @@ export default async function TournamentDetailPage({
       )}
       {/* Bildkarte zum Teilen: vorher "Ich bin dabei" bzw. Einladung, nach dem Abschluss das Ergebnis —
           schon in der Umfragephase, dann mit Seite 2 "Umfrage" (laufende Abstimmung bzw. Gewählte) */}
-      {!event.hidden && userId && (
+      {!event.hidden && userId && !notHeld && (
         event.status === "finished" || (event.status === "umfrage" && finalRanking.length > 0)
           ? <ShareCardButton kind="result" id={event.id} label={event.status === "umfrage" ? "Platzierungen teilen" : "Ergebnis teilen"}
               text={event.status === "umfrage" ? `Ergebnis von ${event.title} – jetzt wird abgestimmt:` : `Ergebnis von ${event.title}:`}
@@ -1319,7 +1321,7 @@ export default async function TournamentDetailPage({
   const myParticipationReward = isCommunityDone ? participationRewardOf(event.completionData, userId) : null;
 
   // ── Ergebnis (Podest, dein Platz, Sieger der Abstimmungen) ──
-  const showResults = isCommunityDone || podium.length > 0 || !!winner || pollWinnerCards.length > 0;
+  const showResults = !notHeld && (isCommunityDone || podium.length > 0 || !!winner || pollWinnerCards.length > 0);
   const resultsNode = showResults ? (
     <EventResults
       userId={userId}
@@ -1768,7 +1770,7 @@ export default async function TournamentDetailPage({
   );
 
   // ── Dein Ergebnis (nach dem Abschluss der Spielphase) ──
-  const myResultNode = gamePhaseComplete && myReg ? (
+  const myResultNode = gamePhaseComplete && myReg && !notHeld ? (
     <MyEventResult
       place={myFinalPlace > 0 ? myFinalPlace : null}
       total={finalRanking.length}
@@ -1855,6 +1857,17 @@ export default async function TournamentDetailPage({
             <span className="font-semibold text-primary-fg">Der Zeitraum dieser Runde ist vorbei.</span>{" "}
             Ergebnisse kannst du noch nachreichen, bis die Runde abgeschlossen wird.
             {!isRegistered && " Dafür einfach nachträglich einsteigen."}
+          </p>
+        </div>
+      )}
+
+      {/* ── Fand nicht statt (abgeschlossen ohne Ergebnis) ── */}
+      {notHeld && (
+        <div className="rounded-card px-4 py-3 mb-5 border border-line-strong bg-surface-2">
+          <p className="text-sm text-fg">
+            <span className="font-semibold">{event.series ? "Dieser Termin" : "Dieses Event"} hat nicht stattgefunden.</span>{" "}
+            Es gibt kein Ergebnis und keine Belohnungen.
+            {event.series && <> Die nächsten Termine findest du in der <Link href={`/events/series/${event.series.id}`} className="font-semibold text-primary-fg hover:underline">Reihe</Link>.</>}
           </p>
         </div>
       )}

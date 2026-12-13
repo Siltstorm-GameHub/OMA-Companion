@@ -175,6 +175,8 @@ export default function TournamentManager({
 
 
   // ── Panel visibility ──────────────────────────────────────────────────
+  // Zeitpunkt beim Laden (für "schon vorbei?" — Date.now() im Rendern ist nicht erlaubt)
+  const [loadedAt] = useState(() => Date.now());
   const [showParticipants, setShowParticipants] = useState(false);
   const [showAdd, setShowAdd]               = useState(false);
   // Stat-Formate: Live-Tabelle oder Runden-Liste
@@ -1590,6 +1592,9 @@ export default function TournamentManager({
     else { setMScheduled(nowForDatetimeLocal()); setShowAdd(true); }
     setTimeout(() => addRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   };
+  const eventEnd = event.endAt ?? event.startAt;
+  const noMatchPlayedAfterEnd = !!eventEnd && new Date(eventEnd).getTime() < loadedAt
+    && !tournament.matches.some(m => m.playedAt && !(m.winnerId && (!m.player1Id || !m.player2Id)));
   const allPlayed = dp ? dp.total > 0 && dp.played === dp.total : sp ? sp.total > 0 && sp.played === sp.total : false;
   const focusNext = () => {
     const box = [...document.querySelectorAll<HTMLElement>("[data-tm-next]")].find(el => el.offsetParent !== null);
@@ -1600,6 +1605,9 @@ export default function TournamentManager({
     ? { label: `Meldungen prüfen (${pendingCount})`, href: `${resultsHref}?modus=pruefen`, tone: "warning" }
     : allPlayed
       ? { label: "Turnier abschließen", href: `/events/verwalten/${event.id}/complete` }
+      // Vorbei, aber kein Match gespielt (niemand da): ohne Ergebnis abschließen ("Fand nicht statt")
+      : noMatchPlayedAfterEnd
+        ? { label: "Abschließen", href: `/events/verwalten/${event.id}/complete` }
       : (nextDuels.length > 0 || sp?.next)
         ? { label: "Nächstes Match eintragen", onClick: focusNext }
         : null;

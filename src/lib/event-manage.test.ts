@@ -26,6 +26,20 @@ describe("Verwalten: Aktionen", () => {
     assert.equal(actionFor(ev({ startAt: at(-24), endAt: at(24) }), NOW), null);
   });
 
+  test("Turnier vorbei ohne gespieltes Match: abschließen statt Spielplan", () => {
+    const a = actionFor(ev({ tournamentStatus: "active", startAt: at(-5), playedMatches: 0 }), NOW);
+    assert.equal(a?.kind, "complete");
+    assert.equal(a?.label, "Vorbei, kein Match eingetragen");
+    // mit gespieltem Match, unbekannter Zahl oder noch nicht vorbei bleibt es beim Spielplan
+    assert.equal(actionFor(ev({ tournamentStatus: "active", startAt: at(-5), playedMatches: 2 }), NOW)?.button, "Spielplan");
+    assert.equal(actionFor(ev({ tournamentStatus: "active", startAt: at(-5) }), NOW)?.button, "Spielplan");
+    assert.equal(actionFor(ev({ tournamentStatus: "pending", startAt: at(5), playedMatches: 0 }), NOW)?.button, "Spielplan");
+  });
+
+  test("Fand nicht statt", () => {
+    assert.equal(statusText(ev({ status: "finished", startAt: at(-5), completed: true, notHeld: true }), NOW), "Fand nicht statt");
+  });
+
   test("Status in Klartext", () => {
     assert.equal(statusText(ev({}), NOW), "Anmeldung offen");
     assert.equal(statusText(ev({ maxPlayers: 4, players: 4 }), NOW), "Voll");

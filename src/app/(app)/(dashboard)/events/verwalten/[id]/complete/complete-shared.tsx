@@ -90,7 +90,7 @@ export interface Props {
   /** Screenshot-/Ergebnis-Meldungen, die noch auf Prüfung warten */
   pendingSubmissions?: number;
   /** Spiele ohne Ergebnis (open) bzw. nur vorläufig eingetragen (provisional) */
-  matchCheck?: { open: number; provisional: number } | null;
+  matchCheck?: { open: number; provisional: number; played?: number } | null;
   /** Sieger-Tipps zu diesem Event: Anzahl, Pott, schon einmal ausgewertet? */
   predictionInfo?: { count: number; pot: number; resolved: boolean } | null;
   /** Zuschauer: Aktivität beim Event (z.B. ["Absprachen", "abgestimmt"]) — Hinweis bei der Anwesenheit */

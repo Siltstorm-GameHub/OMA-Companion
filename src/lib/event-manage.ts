@@ -20,6 +20,10 @@ export type ManageEvent = {
   /** null = von Mods angelegt; "pending" | "approved" = Community-Event */
   approvalStatus: string | null;
   completed: boolean;
+  /** Abgeschlossen als "Fand nicht statt" (lib/event-completion.ts → isNotHeld) */
+  notHeld?: boolean;
+  /** Gespielte Matches (ohne Freilose); fehlt = unbekannt */
+  playedMatches?: number;
   series: { id: string; name: string; icon: string | null; index: number; total: number } | null;
   /** Ersteller bei Community-Events (für Mods), sonst null */
   createdBy: string | null;
@@ -40,6 +44,14 @@ const isEnded = (e: Pick<ManageEvent, "startAt" | "endAt">, now: Date) => (e.end
 /** Braucht dieses Event gerade eine Handlung? (Turnier, Umfragephase, vorbei und nicht abgeschlossen) */
 export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction | null {
   if (CLOSED.includes(e.status)) return null;
+  // Turnier, aber vorbei und kein einziges Match gespielt: abschließen ("Fand nicht statt")
+  if ((e.tournamentStatus === "active" || e.tournamentStatus === "pending") && e.playedMatches === 0 && isEnded(e, now)) {
+    const since = e.endAt ?? e.startAt;
+    return {
+      kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since, late: isLate(since, now),
+      label: "Vorbei, kein Match eingetragen",
+    };
+  }
   if (e.tournamentStatus === "active" || e.tournamentStatus === "pending") {
     return {
       kind: "tournament", button: "Spielplan", href: `/events/verwalten/${e.id}/bracket`, since: null, late: false,
@@ -65,7 +77,7 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
 /** Status in Klartext statt Admin-Begriffen (open/active/closed …) */
 export function statusText(e: ManageEvent, now: Date = new Date()): string {
   if (e.status === "cancelled") return "Fällt aus";
-  if (e.status === "finished" || e.status === "archived") return e.completed ? "Abgeschlossen" : "Beendet";
+  if (e.status === "finished" || e.status === "archived") return e.notHeld ? "Fand nicht statt" : e.completed ? "Abgeschlossen" : "Beendet";
   if (e.status === "umfrage") return "Umfragephase";
   if (e.startAt <= now && !isEnded(e, now)) return "Läuft";
   if (e.status === "closed" || (e.maxPlayers != null && e.players >= e.maxPlayers)) return "Voll";

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import SeriesIcon from "@/components/SeriesIcon";
 import { formatBerlinDate } from "@/lib/time";
+import { isNotHeld } from "@/lib/event-completion";
 import { inputCls, SETTINGS_TABS, NOT_ACTIVE_STATUSES, needsAttention, eventDot, STATUS_CONFIG, EventHiddenToggle, type SeriesEvent, type SeriesDetailProps } from "./series-shared";
 import { Podium } from "@/components/ui/Podium";
 import { useSeriesDetail } from "./useSeriesDetail";
@@ -66,7 +67,8 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
   // Mitglieder dürfen ihre Reihe löschen, solange kein Termin abgeschlossen ist (api/admin/series/[id])
   // (12) Übersicht: Fortschritt, nächster Termin, offene Abschlüsse, Top 3
   const evs = series.events as (SeriesEvent & { startAt: string | Date; status: string })[];
-  const doneCount = evs.filter(e => e.status === "finished").length;
+  // "Fand nicht statt" (lib/event-completion.ts) zählt nicht als gespielt
+  const doneCount = evs.filter(e => e.status === "finished" && !isNotHeld(e.completionData)).length;
   const [nowMs] = useState(() => Date.now());
   const nextEv = [...evs].filter(e => e.status !== "finished" && new Date(e.startAt).getTime() > nowMs)
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())[0] ?? null;
@@ -114,6 +116,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
   const eventRow = (ev: SeriesEvent, first: boolean) => {
     const st = STATUS_CONFIG[ev.status] ?? { label: ev.status, cls: "text-subtle" };
     const isFinished = ev.status === "finished";
+    const notHeld = isNotHeld(ev.completionData);
     const attention = needsAttention(ev);
     const dot = eventDot(ev, !!attention);
     return (
@@ -138,6 +141,8 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
             className="flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-warning/30 rounded px-1.5 py-0.5 shrink-0 hover:bg-amber-500/20">
             <Clock className="w-2.5 h-2.5" /> {attention.label}
           </Link>
+        ) : notHeld ? (
+          <span className="text-xs px-2 py-0.5 rounded-full border border-dashed border-line-strong text-subtle shrink-0">Fand nicht statt</span>
         ) : !isFinished && (
           <span className={`text-xs px-2 py-0.5 rounded-full border shrink-0 ${st.cls}`}>{st.label}</span>
         )}
@@ -355,7 +360,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
                 <button type="button" onClick={() => setShowDone(v => !v)} aria-expanded={showDone}
                   className="flex w-full items-center gap-2 border-t border-line bg-surface-2/50 px-4 py-2.5 text-left text-xs font-semibold text-subtle hover:text-fg">
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDone ? "rotate-180" : ""}`} />
-                  {doneEvents.length} {doneEvents.length === 1 ? "gespielter Termin" : "gespielte Termine"}
+                  {doneEvents.length} {doneEvents.length === 1 ? "vergangener Termin" : "vergangene Termine"}
                 </button>
                 {showDone && doneEvents.map(ev => eventRow(ev, false))}
               </>

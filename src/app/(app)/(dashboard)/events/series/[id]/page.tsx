@@ -46,7 +46,7 @@ import {
   ALL_TIME_COLS, buildAllTimeStandings, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
   resolveStatAlias, seasonPlacements, seasonStandings,
 } from "@/lib/series-seasons";
-import { getEventEndedAt, isRecentlyFinished } from "@/lib/event-completion";
+import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
 import EventWanderpokalCard from "@/components/EventWanderpokalCard";
 import { loadEventWanderpokal } from "@/lib/wanderpokal-event";
 import { FORMAT_LABELS } from "@/lib/tournament-formats";
@@ -371,7 +371,8 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const gamePhaseCompleteEvents = series.events
     .filter(e => {
       if (!e.completionData) return false;
-      try { return (JSON.parse(e.completionData) as { gamePhaseComplete?: boolean }).gamePhaseComplete === true; }
+      // "Fand nicht statt": kein Ergebnis, zählt nicht als letzter gespielter Termin
+      try { const cd = JSON.parse(e.completionData) as { gamePhaseComplete?: boolean; notHeld?: boolean }; return cd.gamePhaseComplete === true && cd.notHeld !== true; }
       catch { return false; }
     })
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
@@ -433,8 +434,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     .sort((a, b) => getEventEndedAt(b).getTime() - getEventEndedAt(a).getTime());
   // Kürzlich beendete Events bleiben eine Zeit lang oben bei den anstehenden Events sichtbar,
   // bevor sie in die eingeklappten "Vergangenen Events" wandern.
-  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e));
-  const finishedEvents = finishedEventsAll.filter(e => !isRecentlyFinished(e));
+  // "Fand nicht statt" hat kein Ergebnis — nicht oben hervorheben, gleich zu den vergangenen
+  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e) && !isNotHeld(e.completionData));
+  const finishedEvents = finishedEventsAll.filter(e => !recentlyFinishedEvents.includes(e));
   // Max. 5 kommende Termine (laufende zuerst)
   const upcomingEventIds = [
     ...recentlyFinishedEvents,
@@ -667,7 +669,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const gamePhaseDoneIds = new Set(gamePhaseCompleteEvents.map(e => e.id));
   // Abgesagte Termine sind ausgeblendet, stehen im Verlauf aber als "fällt aus"
   const timelineSource = [...series.events].filter(e => !e.hidden || e.status === "cancelled").sort(byStart);
-  const timelineStateList = timelineStates(timelineSource.map(e => ({ status: e.status, gamePhaseDone: gamePhaseDoneIds.has(e.id) })));
+  const timelineStateList = timelineStates(timelineSource.map(e => ({ status: e.status, gamePhaseDone: gamePhaseDoneIds.has(e.id), notHeld: isNotHeld(e.completionData) })));
   const timelineEvents: TimelineEvent[] = timelineSource.map((e, i) => {
     const state = timelineStateList[i];
     const winnerId = state === "done" && eventHasPlacement(e) ? parseRanking(e.finalRankingJson)[0] : undefined;

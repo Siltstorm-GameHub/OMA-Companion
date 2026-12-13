@@ -133,6 +133,8 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     open: event.matches.filter(m => !m.playedAt && !isByeMatch(m)
       && (m.entries.length > 0 || (!!m.player1Id && !!m.player2Id))).length,
     provisional: event.matches.filter(m => !!m.playedAt && !m.resultConfirmed).length,
+    // Gespielte Matches (ohne Freilose): 0 → Abschluss "Fand nicht statt" anbieten
+    played: event.matches.filter(m => !!m.playedAt && !isByeMatch(m)).length,
   };
 
   // Separate players and spectators

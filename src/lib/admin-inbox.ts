@@ -113,7 +113,10 @@ export async function loadAdminInbox(now: Date = new Date()) {
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
     loadAdminCounts(now),
-    prisma.event.findMany({ where: tournamentWhere, orderBy: { startAt: "asc" }, select: { id: true, title: true, startAt: true, tournamentStatus: true } }),
+    prisma.event.findMany({ where: tournamentWhere, orderBy: { startAt: "asc" }, select: {
+      id: true, title: true, startAt: true, endAt: true, tournamentStatus: true,
+      _count: { select: { matches: { where: { playedAt: { not: null } } } } },
+    } }),
     prisma.event.findMany({
       where: { status: "umfrage" }, orderBy: { startAt: "asc" },
       select: { id: true, title: true, polls: { orderBy: { endAt: "desc" }, select: { endAt: true }, take: 1 } },
@@ -165,10 +168,21 @@ export async function loadAdminInbox(now: Date = new Date()) {
 
   // ── Dringend ──
   const urgent: InboxItem[] = [
-    ...tournaments.map((e): InboxItem => ({
-      key: `t-${e.id}`, tone: "amber", icon: "Trophy", title: e.title, href: `/events/verwalten/${e.id}/bracket`, since: e.startAt,
-      hint: e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start", action: "Öffnen",
-    })),
+    ...tournaments.map((e): InboxItem => {
+      // Vorbei und kein Match gespielt: abschließen ("Fand nicht statt") statt Spielplan
+      const since = e.endAt ?? e.startAt;
+      if (e._count.matches === 0 && since < now) {
+        const late = isLate(since, now);
+        return {
+          key: `t-${e.id}`, tone: late ? "red" : "blue", icon: "CalendarClock", title: e.title, href: `/events/verwalten/${e.id}/complete`,
+          since, late, action: "Abschließen", hint: "Vorbei, kein Match eingetragen",
+        };
+      }
+      return {
+        key: `t-${e.id}`, tone: "amber", icon: "Trophy", title: e.title, href: `/events/verwalten/${e.id}/bracket`, since: e.startAt,
+        hint: e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start", action: "Öffnen",
+      };
+    }),
     ...pollEvents.map((e): InboxItem => {
       const pollEnd = e.polls[0]?.endAt ?? null;
       const open = !!pollEnd && pollEnd > now;

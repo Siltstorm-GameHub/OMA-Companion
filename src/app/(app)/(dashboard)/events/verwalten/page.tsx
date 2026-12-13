@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isNotHeld } from "@/lib/event-completion";
 import { requireEventArea, eventScopeWhere, seriesScopeWhere } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { Plus, Repeat } from "@/components/icons";
@@ -63,7 +64,7 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
     id: true, title: true, status: true, startAt: true, endAt: true, game: true, maxPlayers: true,
     tournamentStatus: true, hidden: true, approvalStatus: true, completionData: true, seriesId: true,
     createdBy: { select: { name: true, username: true } },
-    _count: { select: { registrations: { where: { role: "player" } } } },
+    _count: { select: { registrations: { where: { role: "player" } }, matches: { where: { playedAt: { not: null } } } } },
   } as const;
 
   const [limits, usage, openEvents, pastEvents, series, pendingEvents, pendingSeries] = await Promise.all([
@@ -131,7 +132,8 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
   const toDTO = (e: (typeof openEvents)[number]): ManageEventDTO => ({
     id: e.id, title: e.title, status: e.status, startAt: e.startAt.toISOString(), endAt: e.endAt?.toISOString() ?? null,
     game: e.game, maxPlayers: e.maxPlayers, players: e._count.registrations, tournamentStatus: e.tournamentStatus,
-    hidden: e.hidden, approvalStatus: e.approvalStatus, completed: !!e.completionData,
+    hidden: e.hidden, approvalStatus: e.approvalStatus, completed: !!e.completionData, notHeld: isNotHeld(e.completionData),
+    playedMatches: e._count.matches,
     series: seriesInfo.get(e.id) ?? null,
     createdBy: isStaff && e.approvalStatus ? who(e.createdBy) : null,
     goal: goalById.get(e.id) ?? null,

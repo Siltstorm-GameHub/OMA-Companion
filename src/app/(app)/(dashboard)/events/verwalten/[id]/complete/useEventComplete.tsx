@@ -380,6 +380,35 @@ export function useEventComplete({
   // Admins (die sie sonst beim Speichern automatisch mit abschließen). Damit können Änderungen an der
   // Finalen Platzierung/Begründung während der Umfragephase gesichert werden, ohne das Event dadurch
   // schon komplett abzuschließen.
+  /* ── "Fand nicht statt": niemand da bzw. kein Match gespielt — abschließen ohne Ergebnis ── */
+  const notHeld = (initialData as { notHeld?: boolean } | null)?.notHeld === true;
+  const noMatchPlayed = !!matchCheck && (matchCheck.played ?? 0) === 0;
+  async function completeNotHeld() {
+    if (!(await confirm({
+      title: "Als „Fand nicht statt“ abschließen",
+      description: `„${eventTitle}“ wird ohne Ergebnis abgeschlossen: alle Angemeldeten gelten als nicht da, es gibt keine Münzen, Rang-Punkte oder Tabellenpunkte und keine Ergebnis-Meldungen.${seriesId ? " In der Reihe steht der Termin als „fand nicht statt“." : ""} Fand es doch statt, kannst du es später normal abschließen.`,
+      confirmLabel: "Fand nicht statt",
+    }))) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/events/${eventId}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notHeld: true, finalRanking: [], finalRankingGroups: [], absentPlayerIds: [] }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error((err as { error?: string }).error ?? "Fehler beim Abschließen");
+        return;
+      }
+      setRankingDirty(false);
+      toast.success(`"${eventTitle}" als „Fand nicht statt“ abgeschlossen`);
+      router.push(`/events/verwalten/${eventId}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleConfirm(pollOnly = false, keepPollOpen = false) {
     // Erster Abschluss vor Start bzw. vor eingetragenem Ende → Warnung (Korrekturen später nicht mehr)
     if (!isReEdit && !(await confirmEventTiming(confirm, "complete", { startAt: eventStartAt, endAt: eventEndAt }))) return;
@@ -490,7 +519,7 @@ export function useEventComplete({
     ? openEventPolls.map(p => p.endAt).sort().at(-1) ?? null
     : null;
 
-  return { rankUsers, pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf };
+  return { notHeld, noMatchPlayed, completeNotHeld, rankUsers, pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf };
 }
 
 export type EventComplete = ReturnType<typeof useEventComplete>;

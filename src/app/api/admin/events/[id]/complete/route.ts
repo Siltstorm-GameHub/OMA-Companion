@@ -247,6 +247,10 @@ async function completeEvent(req: NextRequest, eventId: string) {
      *  Umfragen werden in diesem Durchlauf bewusst NICHT ausgewertet/ausgezahlt, damit sich an ihrem
      *  Zustand nichts ändert; es werden nur Finale Platzierung/Begründung/Ausschluss gespeichert. */
     keepPollOpen?: boolean;
+    /** "Fand nicht statt": niemand war da bzw. kein Match wurde gespielt. Alle Angemeldeten gelten als
+     *  nicht da, keine Platzierung, keine Belohnungen, keine Ergebnis-Meldungen; offene Umfragen werden
+     *  ohne Auswertung geschlossen. Ein späterer normaler Abschluss hebt das wieder auf. */
+    notHeld?: boolean;
   };
 
   // Belohnungsbeträge kommen nie aus dem Request: seit 2026-12 gelten feste Regeln je Eventtyp
@@ -298,6 +302,24 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // Leere Liste statt undefined, damit eine früher gespeicherte Rangliste beim Re-Edit gelöscht und
   // bereits gebuchte Platzierungs-Belohnungen über den Ledger-Diff zurückgebucht werden.
   const hasPlacement = hasWinnerFor(rewardType, eventHasPlacement(event));
+  const notHeld = body.notHeld === true;
+  if (notHeld) {
+    body.finalRanking = [];
+    body.finalRankingGroups = [];
+    body.placements = [];
+    body.winnerStatField = undefined;
+    body.avgWinnerDirection = undefined;
+    body.rankingManual = undefined;
+    body.mvpUserId = undefined;
+    body.pollWinnerIds = undefined;
+    body.pollResults = undefined;
+    body.keepPollOpen = undefined;
+    body.closeOpenPolls = true;
+    body.excludedUserIds = [];
+    body.spectatorAttendedIds = [];
+    // Alle angemeldeten Spieler gelten als nicht da (Zuschauer gibt es ohne Event auch nicht)
+    body.absentPlayerIds = event.registrations.filter(r => r.role !== "spectator").map(r => r.userId);
+  }
   if (!hasPlacement) {
     body.finalRanking = [];
     body.finalRankingGroups = [];
@@ -399,7 +421,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // — selbst wenn zufällig schon Umfrage-Ergebnisse in derselben Anfrage mitgeschickt wurden. Die
   // Umfragephase muss immer eigenständig bestätigt (oder angepasst) werden, siehe Nutzer-Vorgabe.
   const eventHasAnyPollConfigured = legacyPollConfigured || event.polls.length > 0;
-  const forcePollPhase = event.status === "active" && eventHasAnyPollConfigured;
+  // "Fand nicht statt": keine Umfragephase
+  const forcePollPhase = !notHeld && event.status === "active" && eventHasAnyPollConfigured;
 
   // Per-User-Stats aus Match-Einträgen
   const userStats: Record<string, Record<string, number>> = {};
@@ -776,7 +799,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // keepPollOpen: Umfragen in diesem Durchlauf bewusst nicht auswerten (auch nicht bereits technisch
   // abgelaufene) und die Umfragephase so behandeln, als wäre noch etwas offen — nur so bleibt der
   // Event-Status trotz "Nur Änderungen speichern"-Button zuverlässig auf "umfrage".
-  const unpaidPolls = (body.keepPollOpen || forcePollPhase) ? [] : allUnpaidPolls.filter(p => new Date(p.endAt) <= now);
+  // "Fand nicht statt": Umfragen werden nur geschlossen, nicht ausgewertet
+  const unpaidPolls = (body.keepPollOpen || forcePollPhase || notHeld) ? [] : allUnpaidPolls.filter(p => new Date(p.endAt) <= now);
   const hasOpenEventPoll = (body.keepPollOpen || forcePollPhase) ? true : allUnpaidPolls.some(p => new Date(p.endAt) > now);
   const eventPollRewards: Array<{
     pollId: string; winnerIds: string[]; voterIds: string[];
@@ -1195,8 +1219,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // Spielergebnisse (und damit die Tabellenpunkte daraus) bereits final sind. Erst wenn die Umfrage
   // abgeschlossen ist, wechselt der Status auf "finished" (zusammen mit den Umfrage-Tabellenpunkten).
   // Echte DB-Umfragen (EventPoll) werden ausschließlich über hasOpenEventPoll erkannt.
-  const legacyPollResolved = !legacyPollConfigured || newPollWinners.length > 0;
-  const hasPendingPollPhase = hasOpenEventPoll || !legacyPollResolved;
+  const legacyPollResolved = notHeld || !legacyPollConfigured || newPollWinners.length > 0;
+  const hasPendingPollPhase = !notHeld && (hasOpenEventPoll || !legacyPollResolved);
   // Wird im Client gespeichert/gelesen, um zwischen "nur noch Umfrage ausstehend" (isPollOnly) und
   // "alles abgeschlossen" zu unterscheiden — muss daher exakt hasPendingPollPhase widerspiegeln.
   const pollPhaseComplete = !hasPendingPollPhase;
@@ -1270,6 +1294,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
     // dominionChanges wird NICHT hier gesetzt — recomputeSeriesDominionBonus() unten schreibt es
     // (chronologisch über die ganze Reihe neu berechnet) direkt in die DB, siehe dominion-bonus.ts.
     lockedAt:                new Date().toISOString(),
+    // "Fand nicht statt" (lib/event-completion.ts → isNotHeld)
+    ...(notHeld && { notHeld: true }),
   };
 
   // Punkte-Buchungen und Ledger gehen gemeinsam raus — entweder beides oder nichts.
@@ -1370,7 +1396,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // Nur beim tatsächlichen Übergang von "aktiv" in die Umfrage-/Ergebnisphase benachrichtigen —
   // damit ist die Spielphase abgeschlossen und erste Ergebnisse stehen fest. Bei erneutem
   // Abschließen/Korrigieren eines Events, das schon "umfrage" oder "finished" war, keine erneute Meldung.
-  if (firstCompletion && !isEventHidden(event)) {
+  // "Fand nicht statt": keine Ergebnis-Meldungen (Push, In-App, Discord)
+  if (firstCompletion && !notHeld && !isEventHidden(event)) {
     // "Meine Events": Push und In-App nur, wenn der Teilnehmer das nicht abgeschaltet hat
     sendPushForType(participantIds, "event_personal", { title: eventNotifTitle, body: eventNotifBody, url: resultUrl }).catch(() => {});
     createNotificationForUsers(participantIds, { type: "event_personal", title: eventNotifTitle, body: eventNotifBody, url: resultUrl }).catch(() => {});
@@ -1390,7 +1417,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // (sonst würde der Kanal bei jeder nachträglichen Korrektur erneut zugespammt).
   // Stilles Beenden ohne Teilnehmer: kein Discord-Ergebnis-Post, wenn keine einzige
   // Spieler-Anmeldung existiert (Zuschauer zählen nicht) — es gibt schlicht nichts zu verkünden.
-  if (!hasPendingPollPhase && firstCompletion && event.registrations.some(r => r.role === "player")
+  if (!hasPendingPollPhase && firstCompletion && !notHeld && event.registrations.some(r => r.role === "player")
       && !isEventHidden(event) && !blockedByApproval) {
     (async () => {
       const winners = eventWinnerIds.length > 0

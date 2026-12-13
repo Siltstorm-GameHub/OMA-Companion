@@ -113,6 +113,8 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
     // gesetzt (undefined) und sollen wie bisher als abgeschlossen gelten, sonst würde deren fehlendes
     // Feld die komplette chronologische Streak-Berechnung ab dort einfrieren.
     if (cd.pollPhaseComplete === false) continue;
+    // "Fand nicht statt" (lib/event-completion.ts): zählt nicht als Termin, unterbricht also keine Serie
+    if (cd.notHeld === true) continue;
 
     const excludedSet = new Set<string>((cd.excludedUserIds as string[] | undefined) ?? []);
     const userStats: Record<string, Record<string, number>> = {};

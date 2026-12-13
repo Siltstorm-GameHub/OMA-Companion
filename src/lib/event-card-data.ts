@@ -2,6 +2,7 @@
 // Server-seitig — Status, Datum, Relevanz und Dringlichkeit kommen aus lib/event-display.ts.
 
 import type { Prisma } from "@prisma/client";
+import { isNotHeld } from "@/lib/event-completion";
 import { eventKindOf } from "@/lib/event-placement";
 import type { EventCardData } from "@/components/events/EventCard";
 import { categoryLabel } from "@/components/EventCategoryBadge";
@@ -60,10 +61,13 @@ export function toEventCardData(
 ): EventCardData {
   const players = playersOf(ev);
   const isRegistered = isUserRegistered(ev, userId);
-  const phase = eventPhase({
+  const basePhase = eventPhase({
     status: ev.status, startAt: ev.startAt, endAt: ev.endAt, maxPlayers: ev.maxPlayers,
     playerCount: players.length, isRegistered, gameVoteOpen: ev.gameVote?.status === "open",
   }, now);
+  // Abgeschlossen als "Fand nicht statt" (lib/event-completion.ts)
+  const phase = basePhase.phase === "finished" && ev.status === "finished" && isNotHeld(ev.completionData)
+    ? { ...basePhase, label: "Fand nicht statt" } : basePhase;
 
   const others = players.map(p => p.user).filter(u => u.id !== userId);
   const sorted = friendsFirst(others, viewer.friendIds);

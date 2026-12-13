@@ -9,7 +9,7 @@ import { cachedInMemory } from "@/lib/memory-cache";
 import Link from "next/link";
 import LiveStreamsBanner from "@/components/LiveStreamsBanner";
 import WatchTogetherTeaser from "@/components/watch/WatchTogetherTeaser";
-import { getEventEndedAt, isRecentlyFinished } from "@/lib/event-completion";
+import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
 import { getBerlinDateParts, fromDatetimeLocalBerlin, formatBerlinDate } from "@/lib/time";
 import { monthlyRanking, myStanding } from "@/lib/leaderboard";
 import { RANK_PREFIX } from "@/lib/points";
@@ -304,7 +304,7 @@ export default async function DashboardPage() {
   const recentResultEvents: RecentResultEvent[] = recentlyFinishedCandidates
     // completionData wird nur beim Abschluss-Flow (Turnierbaum/Ergebnisse eintragen) gesetzt —
     // ein Event, das nur manuell auf "finished" gesetzt wurde, hat hier keine Ergebnisse zu zeigen.
-    .filter(ev => ev.completionData && isRecentlyFinished(ev, now))
+    .filter(ev => ev.completionData && !isNotHeld(ev.completionData) && isRecentlyFinished(ev, now))
     .sort((a, b) => getEventEndedAt(b).getTime() - getEventEndedAt(a).getTime())
     .map(ev => ({
       id:    ev.id,
@@ -513,6 +513,8 @@ export default async function DashboardPage() {
       ? prisma.event.findMany({
           where: {
             hidden: false, status: "finished", type: "community",
+            // "Fand nicht statt" (lib/event-completion.ts): kein "Danke fürs Mitmachen"
+            NOT: { completionData: { contains: '"notHeld":true' } },
             completedAt: { gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
             registrations: { some: { userId, role: "player" } },
           },
