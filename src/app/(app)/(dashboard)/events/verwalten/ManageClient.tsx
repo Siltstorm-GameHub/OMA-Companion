@@ -17,14 +17,12 @@ import { groupManageEvents, matchesQuery, statusText, type ManageAction, type Ma
 import { formatBerlinDate } from "@/lib/time";
 import { RejectControl } from "./ApprovalBanner";
 
-export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt"> & { startAt: string; endAt: string | null };
+export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt" | "pollEndsAt"> & { startAt: string; endAt: string | null; pollEndsAt?: string | null };
 export type ManageSeriesDTO = {
   id: string; name: string; icon: string | null; hidden: boolean; awaitingApproval: boolean; rejected: boolean;
   played: number; total: number; next: string | null; seasonDone: boolean; createdBy: string | null;
   /** Saison abgeschlossen, keine Folgesaison */
   archived: boolean;
-  /** Mods: Saison kürzlich abgeschlossen, an neue Saison erinnern */
-  newSeasonDue: boolean;
   /** Laufende Saison: die nächste ist schon vorbereitet (startet mit dem Abschluss) */
   nextSeasonPlanned?: boolean;
 };
@@ -234,7 +232,7 @@ function AttentionRow({ icon, tone, title, href, hint, hintTone, children }: {
 
 /**
  * Events → Verwalten: Kopf (Anlegen, Ansichten), "Braucht dich" (gegliedert: Überfällig, Freigaben,
- * Turniere & Umfragen, Abschließen, Saisons), Eventreihen (Klick filtert "Anstehend"), "Anstehend"
+ * Turniere, Umfragen, Abschließen, Saisonabschluss), Eventreihen (Klick filtert "Anstehend"), "Anstehend"
  * (Läuft gerade / Heute / Diese Woche / Später) und Beendete — mit gemeinsamer Suche.
  * Logik in lib/event-manage.ts.
  */
@@ -263,18 +261,18 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   const [showArchived, setShowArchived] = useState(false);
   const upcomingRef = useRef<HTMLDivElement>(null);
 
-  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null }));
+  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null, pollEndsAt: e.pollEndsAt ? new Date(e.pollEndsAt) : null }));
   const q = query.trim().toLowerCase();
   const groups = groupManageEvents(all.filter((e) => matchesQuery(e, query)), now);
   const seriesShown = series.filter((s) => !q || s.name.toLowerCase().includes(q) || (s.createdBy ?? "").toLowerCase().includes(q));
   const approvalsShown = approvals.filter((a) => !q || a.title.toLowerCase().includes(q) || a.by.toLowerCase().includes(q));
   // Saisonabschluss (Endwertung, Auszahlung) machen nur Mods — Mitglieder sehen den Stand in der Reihen-Liste
   const seasonsDone = isStaff ? seriesShown.filter((s) => s.seasonDone) : [];
-  const newSeasons = seriesShown.filter((s) => s.newSeasonDue);
   const late = groups.action.filter((a) => a.action.late);
-  const running = groups.action.filter((a) => !a.action.late && a.action.kind !== "complete");
+  const running = groups.action.filter((a) => !a.action.late && a.action.kind === "tournament");
+  const polls = groups.action.filter((a) => !a.action.late && a.action.kind === "poll");
   const toComplete = groups.action.filter((a) => !a.action.late && a.action.kind === "complete");
-  const attentionCount = approvalsShown.length + seasonsDone.length + newSeasons.length + groups.action.length;
+  const attentionCount = approvalsShown.length + seasonsDone.length + groups.action.length;
   const filterSeries = series.find((s) => s.id === seriesFilter) ?? null;
   const inFilter = (ev: ManageEvent) => !filterSeries || ev.series?.id === filterSeries.id;
   const upcoming = Object.fromEntries(
@@ -410,8 +408,15 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
 
           {running.length > 0 && (
             <>
-              <SubHead>Turniere &amp; Umfragen</SubHead>
+              <SubHead>Turniere</SubHead>
               <ul className="divide-y divide-line">{running.map(({ ev, action }) => actionRow(ev, action))}</ul>
+            </>
+          )}
+
+          {polls.length > 0 && (
+            <>
+              <SubHead>Umfragen</SubHead>
+              <ul className="divide-y divide-line">{polls.map(({ ev, action }) => actionRow(ev, action))}</ul>
             </>
           )}
 
@@ -422,7 +427,7 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
             </>
           )}
 
-          {(seasonsDone.length > 0 || newSeasons.length > 0) && (
+          {seasonsDone.length > 0 && (
             <>
               <SubHead>Saisons</SubHead>
               <ul className="divide-y divide-line">
@@ -430,12 +435,6 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                   <AttentionRow key={`s-${s.id}`} icon={<Flag className="size-5" />} tone="bg-violet-500/15 text-violet-300"
                     title={s.name} hint={`Alle ${s.total} Termine gespielt · Endwertung offen`}>
                     <Link href={`/events/verwalten/reihen/${s.id}/complete`} className={buttonClasses("secondary", "sm")}>Saison abschließen</Link>
-                  </AttentionRow>
-                ))}
-                {newSeasons.map((s) => (
-                  <AttentionRow key={`n-${s.id}`} icon={<Flag className="size-5" />} tone="bg-primary-soft text-primary-fg"
-                    title={s.name} hint="Saison abgeschlossen · noch keine neue Saison">
-                    <Link href={`/events/verwalten/reihen/${s.id}/new-season`} className={buttonClasses("secondary", "sm")}>Neue Saison</Link>
                   </AttentionRow>
                 ))}
               </ul>

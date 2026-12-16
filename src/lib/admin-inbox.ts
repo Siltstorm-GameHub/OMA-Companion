@@ -5,6 +5,7 @@ import type { AdminCounts } from "./admin-nav";
 import { eventScopeWhere, type EventScope } from "./roles";
 import { coinsAwarded, isLate, pulse, type PulseValue } from "./admin-overview";
 import { getReadyServerCandidates } from "./games/server-candidates-server";
+import { leftLabel, ROUND_ENDING_MS } from "./event-manage";
 
 /*
  * Admin: offene Aufgaben für die Zähler in der Seitenleiste (/api/admin/nav-counts) und die
@@ -28,11 +29,20 @@ function overdueWhere(now: Date) {
     OR: [{ endAt: null, startAt: { lt: now } }, { endAt: { lt: now } }],
   };
 }
-const tournamentWhere = { tournamentStatus: { in: ["pending", "active"] }, status: { notIn: [...NOT_ACTIVE, "umfrage"] } };
+/**
+ * Turniere, die gerade etwas brauchen. Dauer-Events mit Zeitraum (Zyklen) erst in den letzten 24 Std
+ * vor dem Rundenende — vorher laufen sie nur mit (gleiche Regel wie lib/event-manage.ts → roundEndingSoon).
+ */
+function tournamentWhere(now: Date) {
+  return {
+    tournamentStatus: { in: ["pending", "active"] }, status: { notIn: [...NOT_ACTIVE, "umfrage"] },
+    OR: [{ endAt: null }, { startAt: { gt: now } }, { endAt: { lte: new Date(now.getTime() + ROUND_ENDING_MS) } }],
+  };
+}
 
 export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCounts> {
   const [tournaments, polls, overdue, pendingEvents, pendingSeries, servers, games, d1, d2, d3, studioClips] = await Promise.all([
-    prisma.event.count({ where: tournamentWhere }),
+    prisma.event.count({ where: tournamentWhere(now) }),
     prisma.event.count({ where: { status: "umfrage" } }),
     prisma.event.count({ where: overdueWhere(now) }),
     prisma.event.count({ where: pendingEventWhere }),
@@ -62,7 +72,7 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
 export async function loadManageAttentionCount(scope: EventScope, now: Date = new Date()): Promise<number> {
   const inScope = eventScopeWhere(scope);
   const [tournaments, polls, overdue, approvals] = await Promise.all([
-    prisma.event.count({ where: { AND: [inScope, tournamentWhere] } }),
+    prisma.event.count({ where: { AND: [inScope, tournamentWhere(now)] } }),
     prisma.event.count({ where: { AND: [inScope, { status: "umfrage" }] } }),
     prisma.event.count({ where: { AND: [inScope, overdueWhere(now)] } }),
     scope
@@ -113,7 +123,7 @@ export async function loadAdminInbox(now: Date = new Date()) {
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
     loadAdminCounts(now),
-    prisma.event.findMany({ where: tournamentWhere, orderBy: { startAt: "asc" }, select: {
+    prisma.event.findMany({ where: tournamentWhere(now), orderBy: { startAt: "asc" }, select: {
       id: true, title: true, startAt: true, endAt: true, tournamentStatus: true,
       _count: { select: { matches: { where: { playedAt: { not: null } } } } },
     } }),
@@ -178,9 +188,12 @@ export async function loadAdminInbox(now: Date = new Date()) {
           since, late, action: "Abschließen", hint: "Vorbei, kein Match eingetragen",
         };
       }
+      const roundEnds = e.endAt && e.startAt <= now && e.endAt > now ? e.endAt : null;
       return {
         key: `t-${e.id}`, tone: "amber", icon: "Trophy", title: e.title, href: `/events/verwalten/${e.id}/bracket`, since: e.startAt,
-        hint: e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start", action: "Öffnen",
+        hint: roundEnds ? `Runde endet bald (${leftLabel(roundEnds, now)}), Ergebnisse eintragen`
+          : e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start",
+        action: "Öffnen",
       };
     }),
     ...pollEvents.map((e): InboxItem => {
@@ -189,7 +202,7 @@ export async function loadAdminInbox(now: Date = new Date()) {
       return {
         key: `p-${e.id}`, tone: "teal", icon: "Vote", title: e.title, href: `/events/verwalten/${e.id}/complete`,
         since: open ? null : pollEnd, late: !open && !!pollEnd && isLate(pollEnd, now),
-        hint: open ? "Umfragephase läuft, danach abschließen" : "Umfragephase vorbei, jetzt abschließen", action: "Abschließen",
+        hint: open ? `Umfrage läuft, ${leftLabel(pollEnd!, now)} · danach abschließen` : "Umfragephase vorbei, jetzt abschließen", action: "Abschließen",
       };
     }),
     ...overdue.map((e): InboxItem => {

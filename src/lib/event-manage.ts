@@ -29,6 +29,8 @@ export type ManageEvent = {
   createdBy: string | null;
   /** Community-Ziel (eigen oder von der Reihe): Fortschritt in %, erreicht, abgerechnet — fehlt = kein Ziel */
   goal?: { percent: number; reached: boolean; settled: boolean } | null;
+  /** Umfragephase: Ende der (letzten) Umfrage — fehlt = unbekannt */
+  pollEndsAt?: Date | null;
 };
 
 export type ManageAction = { kind: "tournament" | "poll" | "complete"; label: string; button: string; href: string; since: Date | null; late: boolean };
@@ -40,6 +42,27 @@ const CLOSED = ["finished", "archived", "cancelled"];
 const LATE_MS = 2 * 24 * 60 * 60 * 1000;
 const isLate = (since: Date, now: Date) => now.getTime() - since.getTime() >= LATE_MS;
 const isEnded = (e: Pick<ManageEvent, "startAt" | "endAt">, now: Date) => (e.endAt ? e.endAt < now : e.startAt < now);
+
+/**
+ * Laufende Runde eines Dauer-Events (Zeitraum-Turnier, Challenge mit Zyklen): erst in den letzten 24 Std
+ * vor dem Rundenende unter "Braucht dich" — vorher läuft es nur mit (Anstehend → Läuft gerade).
+ * Gleiche Regel in lib/admin-inbox.ts (Admin-Übersicht und Zähler).
+ */
+export const ROUND_ENDING_MS = 24 * 60 * 60 * 1000;
+export function roundEndingSoon(e: Pick<ManageEvent, "startAt" | "endAt">, now: Date): boolean {
+  if (!e.endAt || e.startAt > now) return true;
+  return e.endAt.getTime() - now.getTime() <= ROUND_ENDING_MS;
+}
+
+/** "noch 5 Std" / "noch 2 Tage" / "noch 20 Min" */
+export function leftLabel(until: Date, now: Date): string {
+  const ms = until.getTime() - now.getTime();
+  const min = Math.max(1, Math.round(ms / 60_000));
+  if (min < 60) return `noch ${min} Min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `noch ${h} Std`;
+  return `noch ${Math.round(h / 24)} Tage`;
+}
 
 /** Braucht dieses Event gerade eine Handlung? (Turnier, Umfragephase, vorbei und nicht abgeschlossen) */
 export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction | null {
@@ -53,13 +76,24 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
     };
   }
   if (e.tournamentStatus === "active" || e.tournamentStatus === "pending") {
+    // Dauer-Event mitten in der Runde: noch nichts zu tun
+    if (!roundEndingSoon(e, now)) return null;
+    const runningRound = !!e.endAt && e.startAt <= now;
     return {
       kind: "tournament", button: "Spielplan", href: `/events/verwalten/${e.id}/bracket`, since: null, late: false,
-      label: e.tournamentStatus === "active" ? "Läuft, Ergebnisse eintragen" : "Spielplan bereit zum Start",
+      label: runningRound
+        ? `Runde endet bald (${leftLabel(e.endAt!, now)}), Ergebnisse eintragen`
+        : e.tournamentStatus === "active" ? "Läuft, Ergebnisse eintragen" : "Spielplan bereit zum Start",
     };
   }
   if (e.status === "umfrage") {
-    return { kind: "poll", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since: null, late: false, label: "Umfragephase, danach abschließen" };
+    // Laufende Umfrage: mit Restzeit; danach abschließen
+    const open = !!e.pollEndsAt && e.pollEndsAt > now;
+    return {
+      kind: "poll", button: open ? "Ansehen" : "Abschließen", href: open ? `/tournament/${e.id}` : `/events/verwalten/${e.id}/complete`,
+      since: open ? null : e.pollEndsAt ?? null, late: !open && !!e.pollEndsAt && isLate(e.pollEndsAt, now),
+      label: open ? `Umfrage läuft, ${leftLabel(e.pollEndsAt!, now)} · danach abschließen` : e.pollEndsAt ? "Umfrage vorbei, jetzt abschließen" : "Umfragephase, danach abschließen",
+    };
   }
   if (!e.tournamentStatus && isEnded(e, now)) {
     const since = e.endAt ?? e.startAt;

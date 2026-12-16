@@ -50,6 +50,31 @@ describe("Verwalten: Aktionen", () => {
   });
 });
 
+describe("Verwalten: Dauer-Events und Umfragen", () => {
+  test("Laufende Runde erst in den letzten 24 Std unter Braucht dich", () => {
+    // Runde läuft noch 3 Tage → nichts zu tun, steht unter Läuft gerade
+    const long = ev({ id: "cyc", tournamentStatus: "active", startAt: at(-48), endAt: at(72) });
+    assert.equal(actionFor(long, NOW), null);
+    assert.deepEqual(groupManageEvents([long], NOW).upcoming.running.map((e) => e.id), ["cyc"]);
+    // endet in 5 Std → Spielplan mit Restzeit
+    const soon = actionFor(ev({ tournamentStatus: "active", startAt: at(-48), endAt: at(5) }), NOW);
+    assert.equal(soon?.button, "Spielplan");
+    assert.match(soon?.label ?? "", /Runde endet bald \(noch 5 Std\)/);
+    // Turnier ohne Zeitraum bleibt wie bisher
+    assert.equal(actionFor(ev({ tournamentStatus: "active", startAt: at(-1) }), NOW)?.label, "Läuft, Ergebnisse eintragen");
+  });
+
+  test("Laufende Umfrage mit Restzeit, danach abschließen", () => {
+    const open = actionFor(ev({ status: "umfrage", startAt: at(-30), pollEndsAt: at(20) }), NOW);
+    assert.equal(open?.kind, "poll");
+    assert.equal(open?.button, "Ansehen");
+    assert.match(open?.label ?? "", /Umfrage läuft, noch 20 Std/);
+    const over = actionFor(ev({ status: "umfrage", startAt: at(-90), pollEndsAt: at(-60) }), NOW);
+    assert.equal(over?.button, "Abschließen");
+    assert.equal(over?.late, true);
+  });
+});
+
 describe("Verwalten: Gruppen", () => {
   test("Braucht dich, Läuft gerade, Heute/Woche/Später, Beendet", () => {
     const g = groupManageEvents([
