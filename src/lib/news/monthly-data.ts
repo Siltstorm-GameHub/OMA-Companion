@@ -304,7 +304,7 @@ async function buildMonthData(year: number, month: number): Promise<MonthData> {
 export async function loadPersonalMonth(userId: string, year: number, month: number): Promise<PersonalMonth | null> {
   const { start, end } = monthBounds(year, month);
   const [user, regs, coins, rankGains, quests] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: personSelect }),
     prisma.eventRegistration.findMany({
       where: { userId, role: "player", event: { ...visibleEvent, completedAt: { not: null }, startAt: { gte: start, lt: end } } },
       select: { event: { select: { completionData: true } } },
@@ -322,6 +322,7 @@ export async function loadPersonalMonth(userId: string, year: number, month: num
   const mine = ranking.find(r => r.id === userId);
   return {
     name: (user.name ?? user.username ?? "du").split(" ")[0],
+    person: toPerson(user),
     events: regs.length, wins, coins: Math.round(coins._sum.amount ?? 0),
     rankPoints: Math.round(mine?.points ?? 0), rank: mine?.rank ?? null, quests,
   };

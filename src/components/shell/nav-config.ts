@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { OmaProduct } from "@/components/OmaWordmark";
 import {
-  CalendarDays, Clapperboard, Gamepad2, Handshake, Heart, Home, History, Lightbulb, Server, Sparkles, Trophy, User, Users,
+  CalendarDays, Gamepad2, Handshake, Heart, Home, Lightbulb, Trophy, User, Users,
 } from "@/components/icons";
 
 /**
@@ -55,12 +55,16 @@ export const GAMES_SUBNAV: NavChild[] = [
   { href: "/games", label: "Übersicht", exact: true },
   { href: "/spiele", label: "GameSwipe", brand: "gameSwipe" },
   { href: "/games/blocks", label: "Blocks", brand: "blocks" },
+  { href: "/servers", label: "Gameserver" },
   { href: "/shop", label: "Shop" },
 ];
 
 /** Unterseiten des Community-Boards (Seitenleiste; am Handy: components/community/BoardSectionNav) */
+// Clips (Clip des Monats/Jahres, Galerie, einzelne Clips) und Funktionen gehören seit 2026-12 zum Board.
 export const BOARD_SUBNAV: NavChild[] = [
   { href: "/community-board", label: "Feed", exact: true, alsoActiveOn: ["/community-board/report", "/community-board/idea", "/community-board/album", "/interviews"] },
+  { href: "/clip-galerie", label: "Clips", alsoActiveOn: ["/clip-des-monats", "/clip-des-jahres", "/community-board/clip"] },
+  { href: "/funktionen", label: "Funktionen", auth: true, count: "roadmapNew" },
   { href: "/community-board/buero", label: "Büro", auth: true, count: "boardOffice" },
 ];
 
@@ -78,36 +82,34 @@ export function isChildActive(pathname: string, child: NavChild): boolean {
   return (child.alsoActiveOn ?? []).some(hit);
 }
 
-const CLIP_PATHS = ["/clip-des-monats", "/clip-des-jahres"];
-const COMMUNITY_BOARD_PATHS = ["/interviews"];
+const CLIP_PATHS = ["/clip-galerie", "/clip-des-monats", "/clip-des-jahres"];
+const COMMUNITY_BOARD_PATHS = ["/interviews", "/funktionen", ...CLIP_PATHS];
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/dashboard", label: "Übersicht", icon: Home },
   { href: "/events", label: "Events", icon: CalendarDays, alsoActiveOn: ["/tournament"], pollBadge: true, children: EVENTS_SUBNAV },
-  { href: "/games", label: "Games", icon: Gamepad2, alsoActiveOn: ["/spiele", "/shop"], children: GAMES_SUBNAV },
+  { href: "/games", label: "Games", icon: Gamepad2, alsoActiveOn: ["/spiele", "/shop", "/servers"], children: GAMES_SUBNAV },
   { href: "/leaderboard", label: "Rangliste", icon: Trophy },
 ];
 
+// Aufgeräumt 2026-12: Clips und Funktionen stehen unter dem Board, Gameserver unter Games. OMA Rewind hat keinen
+// eigenen Eintrag (monatliche Ausgabe — Kachel auf der Übersicht, Push, am Handy "Gerade los" auf /community).
 export const COMMUNITY_NAV: NavItem[] = [
-  { href: "/community-board", label: "Community-Board", icon: Lightbulb, alsoActiveOn: COMMUNITY_BOARD_PATHS, children: BOARD_SUBNAV },
+  // newDot: neue Einträge im Änderungsprotokoll (Funktionen) — sichtbar, solange das Board zugeklappt ist
+  { href: "/community-board", label: "Community-Board", icon: Lightbulb, alsoActiveOn: COMMUNITY_BOARD_PATHS, children: BOARD_SUBNAV, newDot: true },
   { href: "/teams", label: "Teams", icon: Users },
-  { href: "/rewind", label: "OMA Rewind", icon: History, alsoActiveOn: ["/replay"] },
-  { href: "/clip-galerie", label: "Clips", icon: Clapperboard, alsoActiveOn: CLIP_PATHS },
-  { href: "/servers", label: "Gameserver", icon: Server },
   { href: "/hub", label: "OMA Hub", icon: Heart, children: HUB_SUBNAV },
-  // Ersetzt die Roadmap (2026-12): alle Funktionen, Änderungsprotokoll und Feedback
-  { href: "/funktionen", label: "Funktionen", icon: Sparkles, newDot: true },
 ];
 
 export const MOBILE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Übersicht", icon: Home },
   { href: "/events", label: "Events", icon: CalendarDays, alsoActiveOn: ["/tournament"], pollBadge: true },
-  { href: "/games", label: "Games", icon: Gamepad2, alsoActiveOn: ["/spiele", "/shop"] },
+  { href: "/games", label: "Games", icon: Gamepad2, alsoActiveOn: ["/spiele", "/shop", "/servers"] },
   {
     href: "/community",
     label: "Community",
     icon: Handshake,
-    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/rewind", "/replay", "/clip-galerie", "/servers", "/hub", "/funktionen", ...CLIP_PATHS, ...COMMUNITY_BOARD_PATHS],
+    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/rewind", "/replay", "/hub", ...COMMUNITY_BOARD_PATHS],
   },
   { href: "/profile", label: "Ich", icon: User, alsoActiveOn: ["/quests", "/points", "/benachrichtigungen"] },
 ];

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Sparkles } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
+import BoardSectionNav from "@/components/community/BoardSectionNav";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { feedbackCounts, syncChangelogFixes } from "@/lib/funktionen/feedback";
 import { listWorkInProgress } from "@/lib/funktionen/work";
@@ -22,6 +23,7 @@ export default async function FunktionenPage() {
 
   return (
     <div className="px-4 pb-8 pt-0 sm:p-6 max-w-6xl mx-auto w-full min-w-0 space-y-5 animate-fade-in">
+      <BoardSectionNav active="roadmap" />
       <PageHeader
         title={<span className="flex items-center gap-2"><Sparkles className="size-6 text-primary" /> Funktionen</span>}
         description="Alles, was die App kann, was sich zuletzt getan hat — und dein Feedback dazu."

@@ -4,6 +4,7 @@ import { Images, Monitor, Trophy } from "@/components/icons";
 import TwitchClipEmbed from "@/components/TwitchClipEmbed";
 import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
+import BoardSectionNav from "@/components/community/BoardSectionNav";
 import { clipYearOf } from "@/lib/clip-order";
 
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -58,7 +59,8 @@ export default async function ClipGaleriePage() {
   const sortedYears = [...years.entries()].sort((a, b) => b[0] - a[0]);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+    <div className="px-4 pb-4 pt-0 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+      <BoardSectionNav active="clips" />
       <ClipsNav active="galerie" />
 
       {studioClips.length > 0 && (

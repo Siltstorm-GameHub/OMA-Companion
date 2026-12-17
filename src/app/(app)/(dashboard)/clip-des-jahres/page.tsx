@@ -6,6 +6,7 @@ import { Trophy, Clapperboard, ChevronRight } from "@/components/icons";
 import ClipVotingClient from "../clip-des-monats/ClipVotingClient";
 import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
+import BoardSectionNav from "@/components/community/BoardSectionNav";
 import ClipVoteHeader from "@/components/clips/ClipVoteHeader";
 import { seededShuffle } from "@/lib/clip-order";
 
@@ -59,7 +60,8 @@ export default async function ClipDesJahresPage() {
   const nominations = activeContest ? seededShuffle(activeNominations, `${userId ?? "gast"}:${activeContest.id}`) : [];
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+    <div className="px-4 pb-4 pt-0 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+      <BoardSectionNav active="clips" />
       <ClipsNav active="jahr" />
 
       {/* ── Laufende Jahreswahl ── */}

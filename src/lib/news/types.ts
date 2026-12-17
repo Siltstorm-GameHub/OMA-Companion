@@ -28,6 +28,20 @@ export interface NewsPerson {
   hidden?: boolean;
   /** Kleine Zeile unter dem Namen, z. B. "+42 Rang-Punkte". */
   note?: string;
+  /** Profildesign aus dem Kosmetik-Shop (Rahmen, Aura, Namensfarbe, Titel) — fehlt bei anonymisierten Personen. */
+  look?: NewsLook;
+  /** Platz in einer Rangliste (Standard: Reihenfolge) */
+  place?: number;
+  /** Hervorheben (z. B. "Du" in der Rangliste) */
+  me?: boolean;
+}
+
+/** Ausgerüstete Kosmetik-IDs einer Person (lib/cosmetics/catalog.ts). */
+export interface NewsLook {
+  frame?: string;
+  aura?: string;
+  nameColor?: string;
+  title?: string;
 }
 
 export interface NewsStat {

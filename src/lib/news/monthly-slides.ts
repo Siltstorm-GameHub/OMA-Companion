@@ -121,6 +121,8 @@ export interface MonthData {
 
 export interface PersonalMonth {
   name: string;
+  /** Profilbild und -design auf der Folie "Dein Monat" */
+  person?: NewsPerson;
   events: number;
   wins: number;
   coins: number;
@@ -151,7 +153,7 @@ const ACCENT = {
 /** Öffentliche Fassung: abgeschaltete Personen anonymisieren. */
 export function publicPerson(p: NewsPerson, audience: "member" | "public"): NewsPerson {
   if (audience === "member" || !p.hidden) return p;
-  return { ...p, id: "", name: "Mitglied", image: null };
+  return { ...p, id: "", name: "Mitglied", image: null, look: undefined };
 }
 
 export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts: MonthlySlideOptions): NewsSlide[] {
@@ -376,6 +378,7 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
       title: p.rank ? `Platz ${p.rank} im ${monthName}` : `Stark, ${p.name}!`,
       text: p.rank && p.rank <= 3 ? "Ganz vorne mit dabei!" : "Danke, dass du dabei warst.",
       accent: ACCENT.violet, stats, memberOnly: true, score: 90,
+      ...(p.person ? { people: [{ ...p.person, note: p.rank ? `Platz ${p.rank}` : undefined }] } : {}),
     });
   }
 

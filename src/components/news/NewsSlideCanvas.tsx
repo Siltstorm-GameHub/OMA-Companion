@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- wird auch von Satori (next/og) gerendert */
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
+import { nameStyle, StaticLookAvatar } from "./look-avatar";
 import { NEWS_BRAND, NEWS_FORMATS, type NewsFormat, type NewsItem, type NewsPerson, type NewsSlide } from "@/lib/news/types";
 
 /**
@@ -199,8 +200,18 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
   }
 
   if (slide.stats && slide.stats.length > 0) {
+    const me = slide.kind === "personal" ? slide.people?.[0] : undefined;
     return (
       <div style={{ display: "flex", flexWrap: "wrap", width, gap: 24 }}>
+        {me && (
+          <div {...a("pop", { display: "flex", alignItems: "center", gap: 30, width, marginBottom: 12 })}>
+            <Avatar person={me} size={portrait ? 170 : 140} ring={accent} />
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", fontSize: portrait ? 50 : 42, fontWeight: 800, ...nameStyle(me.look, true) }}>{cut(me.name, 18)}</div>
+              {me.note && <div style={{ display: "flex", fontSize: portrait ? 30 : 26, color: "rgba(255,255,255,0.6)", marginTop: 6 }}>{me.note}</div>}
+            </div>
+          </div>
+        )}
         {slide.stats.slice(0, 6).map((s, i) => (
           <div key={i} {...a("in", {
             display: "flex", flexDirection: "column", width: (width - 24) / 2, padding: portrait ? "30px 34px" : "26px 30px", borderRadius: 30,
@@ -243,7 +254,7 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
               <div style={{ display: "flex", width: 60, justifyContent: "center", fontSize: 52, fontWeight: 800, color: ["#fbbf24", "#d1d5db", "#d97706"][i] ?? "#fff" }}>{String(i + 1)}</div>
               <Avatar person={p} size={portrait ? 104 : 92} ring={["#fbbf24", "#d1d5db", "#d97706"][i] ?? accent} />
               <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ display: "flex", fontSize: portrait ? 44 : 38, fontWeight: 800 }}>{cut(p.name, 18)}</div>
+                <div style={{ display: "flex", fontSize: portrait ? 44 : 38, fontWeight: 800, ...nameStyle(p.look, true) }}>{cut(p.name, 18)}</div>
                 {p.note && <div style={{ display: "flex", fontSize: portrait ? 28 : 24, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{p.note}</div>}
               </div>
             </div>
@@ -258,7 +269,7 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
         {slide.people.slice(0, 6).map((p, i) => (
           <div key={i} {...a("pop", { display: "flex", flexDirection: "column", alignItems: "center", width: avatar + 40 })}>
             <Avatar person={p} size={avatar} ring={accent} />
-            <div style={{ display: "flex", fontSize: big ? 44 : 32, fontWeight: 800, marginTop: 18, textAlign: "center" }}>{cut(p.name, big ? 18 : 12)}</div>
+            <div style={{ display: "flex", fontSize: big ? 44 : 32, fontWeight: 800, marginTop: big ? 34 : 24, textAlign: "center", ...nameStyle(p.look, true) }}>{cut(p.name, big ? 18 : 12)}</div>
             {p.note && <div style={{ display: "flex", fontSize: 26, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{p.note}</div>}
           </div>
         ))}
@@ -306,15 +317,5 @@ function ItemRow({ item, portrait, accent, a }: { item: NewsItem; portrait: bool
 }
 
 function Avatar({ person, size, ring }: { person: NewsPerson; size: number; ring: string }) {
-  const border = Math.max(3, Math.round(size / 26));
-  return person.image ? (
-    <img src={person.image} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: size / 2, border: `${border}px solid ${ring}`, objectFit: "cover" }} />
-  ) : (
-    <div style={{
-      display: "flex", alignItems: "center", justifyContent: "center", width: size, height: size, borderRadius: size / 2,
-      background: "rgba(255,255,255,0.08)", border: `${border}px solid ${ring}`, fontSize: Math.round(size * 0.42), fontWeight: 800, color: "rgba(255,255,255,0.85)",
-    }}>
-      {person.name.slice(0, 1).toUpperCase()}
-    </div>
-  );
+  return <StaticLookAvatar person={person} size={size} ring={ring} />;
 }

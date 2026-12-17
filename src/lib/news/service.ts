@@ -3,6 +3,7 @@ import { awardPoints } from "@/lib/points";
 import { getBerlinDateParts } from "@/lib/time";
 import { collectGameNews, parseGamesJson } from "./games";
 import { loadMonthData, loadPersonalMonth, previousMonth } from "./monthly-data";
+import { withLooks } from "./looks";
 import { activeGameNews, buildMonthlySlides, featuredUserIds } from "./monthly-slides";
 import { newsLabel, newsSlug, type NewsIssueData } from "./types";
 
@@ -63,9 +64,9 @@ export async function buildIssue(issue: IssueRow, viewerId: string | null, opts:
     audience === "member" && viewerId ? loadPersonalMonth(viewerId, issue.year, issue.month).catch(() => null) : null,
     issueNumber(issue),
   ]);
-  const slides = buildMonthlySlides(data, activeGameNews(parseGamesJson(issue.gamesJson), new Date()), {
+  const slides = await withLooks(buildMonthlySlides(data, activeGameNews(parseGamesJson(issue.gamesJson), new Date()), {
     audience, personal, hiddenKeys: opts.withHidden ? [] : issue.hiddenSlides, yearReview: yearReviewFor(issue), issueNumber: number,
-  });
+  }));
   return {
     slug: newsSlug(issue.year, issue.month), year: issue.year, month: issue.month,
     label: newsLabel(issue.year, issue.month), number, publishedAt: issue.publishedAt.toISOString(), slides,
