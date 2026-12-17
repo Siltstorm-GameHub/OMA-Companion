@@ -13,11 +13,13 @@ export const metadata: Metadata = { title: "Community | OMA" };
 type Tile = { href: string; label: string; text: string; icon: LucideIcon; tone?: "live" | "coin" };
 
 const DESCRIPTIONS: Record<string, string> = {
-  "/community-board": "Berichte, Fotos, Ideen und Anleitungen aus den Community-Jobs",
+  "/community-board": "Berichte, Fotos, Eventvorschläge und Anleitungen",
   "/teams": "Feste Gruppen finden oder gründen",
+  "/rewind": "Der Monat der Community als Story – jeden 1. um 18 Uhr",
   "/clip-galerie": "Clip des Monats, Clip des Jahres und die Galerie",
   "/servers": "Unsere Gameserver und Zugänge",
   "/hub": "Spendenpool, Fanshop, Downloads und Wallpaper-Studio",
+  "/funktionen": "Alles, was die App kann, Neuigkeiten und dein Feedback",
 };
 
 // Rangliste und Support stehen am Desktop in Menü bzw. Seitenleiste — am Handy sammelt diese Seite sie.

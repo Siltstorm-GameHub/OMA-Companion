@@ -26,8 +26,8 @@ import { loadEventViewerContext } from "@/lib/event-viewer";
 import { friendsFirst, parseRanking, rankingWithTies, relevanceTags, startsInLabel } from "@/lib/event-display";
 import { buildHomeTasks, closestQuests, parseHiddenResults, pickWanderpokalTask, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
 import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
-import { loadWeeklyRecap, RECAP_HIDE_COOKIE } from "@/lib/weekly-recap";
-import WeeklyRecap from "./WeeklyRecap";
+import { loadHomeNewsTiles } from "@/lib/news/home";
+import NewsHomeTiles from "@/components/news/NewsHomeTiles";
 import QuietRefresh from "@/components/QuietRefresh";
 import { cookies, headers } from "next/headers";
 import { getShopConfig } from "@/lib/shop-config";
@@ -322,7 +322,7 @@ export default async function DashboardPage() {
     spunToday,
     swipe,
     communityTasks,
-    weeklyRecap,
+    newsTiles,
   ] = await Promise.all([
     getHomeGlobals(month, year),
     userId
@@ -362,8 +362,8 @@ export default async function DashboardPage() {
     userId ? getSwipeSummary(userId).catch(() => null) : null,
     // Ideen kurz vor dem Ziel, Event-Vorschlag sucht Organisator, Neu umgesetzt, Blocks-Monatsende
     loadCommunityTaskInputs(userId, now),
-    // Montags/dienstags: Rückblick auf die letzte Woche (wegklickbar)
-    (async () => loadWeeklyRecap(userId, now, (await cookies()).get(RECAP_HIDE_COOKIE)?.value).catch(() => null))(),
+    // News: Monatsausgabe (14 Tage nach Erscheinen) und "Deine Woche" (Mo–Mi, ersetzt den Wochenrückblick)
+    (async () => { const jar = await cookies(); return loadHomeNewsTiles(userId ?? null, now, name => jar.get(name)?.value).catch(() => ({ monthly: null, week: null })); })(),
   ]);
 
   const {
@@ -817,7 +817,7 @@ export default async function DashboardPage() {
           <GuestWelcome />
         )}
 
-        {weeklyRecap && <WeeklyRecap data={weeklyRecap} />}
+        <NewsHomeTiles tiles={newsTiles} loggedIn={!!userId} />
 
         {/* ── Mitteilung des Teams (nur wenn es eine gibt, wegklickbar) ── */}
         {activeDailyMessage && (

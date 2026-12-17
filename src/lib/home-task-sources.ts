@@ -8,6 +8,7 @@
 
 import { prisma } from "./prisma";
 import { countSupporters, IDEA_SUPPORT_THRESHOLD, SUPPORT_KINDS } from "./idea-lifecycle";
+import { IDEAS_OPEN } from "./visionaer-service";
 
 export interface CommunityTaskInputs {
   ideasNearGoal: { count: number; href: string } | null;
@@ -18,6 +19,7 @@ export interface CommunityTaskInputs {
 const DAY = 86_400_000;
 
 async function ideasNearGoal(userId: string, now: Date): Promise<CommunityTaskInputs["ideasNearGoal"]> {
+  if (!IDEAS_OPEN) return null; // Ideen sind seit 2026-12 geschlossen (Wünsche auf /funktionen)
   const ideas = await prisma.communityIdea.findMany({
     where: { lifecycle: "OPEN", hiddenByAdminAt: null, createdAt: { gte: new Date(now.getTime() - 60 * DAY) }, authorId: { not: userId } },
     select: { id: true, interests: { select: { userId: true, kind: true } } },
@@ -53,7 +55,7 @@ async function roadmapNew(now: Date): Promise<CommunityTaskInputs["roadmapNew"]>
   ]);
   if (!item && !idea) return null;
   if (item && (!idea || (item.doneAt?.getTime() ?? 0) >= (idea.lifecycleAt?.getTime() ?? 0))) {
-    return { key: `rm-item-${item.id}`, title: item.title, href: `/community-board/roadmap#item-${item.id}` };
+    return { key: `rm-item-${item.id}`, title: item.title, href: "/funktionen" };
   }
   return { key: `rm-idea-${idea!.id}`, title: idea!.title, href: `/community-board/idea/${idea!.id}` };
 }

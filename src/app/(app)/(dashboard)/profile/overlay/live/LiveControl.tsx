@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { usePolling } from "@/lib/usePolling";
 import {
-  Eye, EyeOff, Maximize2, X, Smartphone, Settings, Radio, Loader2, Timer, Swords, Moon, Rocket, Clapperboard, LogOut, LayoutGrid, Tv2,
+  Eye, EyeOff, Maximize2, X, Smartphone, Settings, Radio, Loader2, Timer, Swords, Moon, Rocket, Clapperboard, LogOut, LayoutGrid, Tv2, History,
   ArrowRight as SkipForward, Trophy,
 } from "@/components/icons";
 import { SCENE_LABELS, type OverlayControl, type OverlayScene } from "@/components/overlay/types";
@@ -37,6 +37,7 @@ const SCENES: { key: OverlayScene; icon: typeof Swords; hint: string }[] = [
   { key: "intro",    icon: Rocket,       hint: "Clips + Countdown" },
   { key: "clips",    icon: Clapperboard, hint: "Community-Clips" },
   { key: "outro",    icon: LogOut,       hint: "Clips zum Schluss" },
+  { key: "rewind",   icon: History,      hint: "OMA Rewind im Loop" },
 ];
 const CLIP_SCENES: OverlayScene[] = ["intro", "clips", "outro"];
 

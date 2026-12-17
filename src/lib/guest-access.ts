@@ -6,9 +6,13 @@
 // /community ist nur die Kachel-Übersicht der unteren Leiste (Handy) — reine Links.
 export const GUEST_ALLOWED_PATHS = ["/dashboard", "/events", "/leaderboard", "/clip-galerie", "/community"];
 
+// OMA Rewind: das Archiv und jede Monatsausgabe (Artikel und Story) sind öffentlich — "Dein Replay"
+// (/replay) ist persönlich und bleibt hinter dem Login.
+const GUEST_NEWS_PATH = /^\/rewind(\/\d{4}-\d{2}(\/story)?)?$/;
+
 export function isGuestAllowedPath(href: string): boolean {
   const path = href.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
-  return GUEST_ALLOWED_PATHS.includes(path);
+  return GUEST_ALLOWED_PATHS.includes(path) || GUEST_NEWS_PATH.test(path);
 }
 
 // Teaser-Limits für Gäste: genug, um Lust auf mehr zu machen, der Rest

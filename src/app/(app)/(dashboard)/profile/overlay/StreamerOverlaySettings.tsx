@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   Tv2, Check, RefreshCw, Loader2, Radio, Move, Zap,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -114,6 +114,7 @@ export default function StreamerOverlaySettings({
   const introUrl = sceneUrl("intro");
   const clipsUrl = sceneUrl("clips");
   const outroUrl = sceneUrl("outro");
+  const rewindUrl = sceneUrl("rewind");
   // Chat-Quelle: eigener Pfad mit demselben Token (siehe overlay/streamer/[userId]/chat).
   const chatUrl = (() => { const u = new URL(overlayUrl); u.pathname = `${u.pathname.replace(/\/$/, "")}/chat`; return u.toString(); })();
 
@@ -419,6 +420,7 @@ export default function StreamerOverlaySettings({
                 <SceneLink icon={Rocket} label="Intro" hint="Clips + Countdown" url={introUrl} dragUrl={obsDragUrl(introUrl, "OMA Intro")} />
                 <SceneLink icon={Clapperboard} label="Clips" hint="Clip-Pause" url={clipsUrl} dragUrl={obsDragUrl(clipsUrl, "OMA Clips")} />
                 <SceneLink icon={LogOut} label="Outro" hint="Clips zum Schluss" url={outroUrl} dragUrl={obsDragUrl(outroUrl, "OMA Outro")} />
+                <SceneLink icon={History} label="Rewind" hint="OMA Rewind – als Intro, Pause oder Outro" url={rewindUrl} dragUrl={obsDragUrl(rewindUrl, "OMA Rewind")} />
               </div>
             </div>}
             {streamingEvents.filter(e => e.id !== activeEvent?.id).length > 0 && (

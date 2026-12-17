@@ -1,0 +1,356 @@
+/**
+ * Funktionen-Katalog (/funktionen): alle Funktionen der App plus Erklärungen ("So funktioniert OMA").
+ * Ersetzt die frühere Roadmap. Gepflegt im Code — wer eine Funktion baut oder spürbar ändert, passt
+ * den Eintrag hier an und schreibt eine Zeile ins Änderungsprotokoll (changelog.ts). Siehe AGENTS.md.
+ *
+ * Bewusst ohne Imports (kein prisma): wird von Server- und Client-Komponenten genutzt.
+ * Slugs nie umbenennen — Feedback in der Datenbank hängt daran (FeatureFeedback.feature).
+ */
+
+export const FEATURE_AREAS = [
+  { key: "grundlagen", label: "So funktioniert OMA" },
+  { key: "events", label: "Events" },
+  { key: "community", label: "Community" },
+  { key: "games", label: "Games" },
+  { key: "streaming", label: "Streaming" },
+  { key: "hub", label: "OMA Hub" },
+  { key: "profil", label: "Profil und App" },
+] as const;
+
+export type FeatureArea = (typeof FEATURE_AREAS)[number]["key"];
+
+/** Name eines Icons aus components/icons.tsx (die Seite löst ihn auf) */
+export type FeatureIcon =
+  | "Award" | "BookOpen" | "Bell" | "Briefcase" | "CalendarDays" | "CalendarPlus" | "CheckSquare" | "Clapperboard"
+  | "Coins" | "Crown" | "Download" | "Gamepad2" | "Gem" | "Gift" | "Handshake" | "Heart" | "History" | "Home"
+  | "ImagePlus" | "Lightbulb" | "Megaphone" | "MessageSquare" | "Monitor" | "Puzzle" | "Radio" | "Repeat"
+  | "Server" | "ShoppingBag" | "Sparkles" | "Star" | "Swords" | "Target" | "Trophy" | "Tv2" | "User" | "Users"
+  | "Vote" | "Wand2";
+
+export interface FeatureDef {
+  slug: string;
+  /** "guide" = Erklärung (Punkte, Münzen, Ansehen), "feature" = Funktion der App */
+  kind: "feature" | "guide";
+  area: FeatureArea;
+  title: string;
+  icon: FeatureIcon;
+  /** Ein Satz für die Kachel */
+  summary: string;
+  /** Ausführliche Vorstellung (Markdown, MarkdownLite) */
+  body: string;
+  /** "So geht's" — kurze Schritte */
+  steps?: string[];
+  /** "Öffnen" führt hierhin */
+  href?: string;
+  /** Seiten, die zu dieser Funktion gehören (Präfixe) — für den Feedback-Knopf */
+  routes: string[];
+  /** Seit wann es die Funktion gibt (YYYY-MM-DD) — die ersten 30 Tage gilt sie als "Neu" */
+  since?: string;
+  /** Nur für eingeloggte Mitglieder nutzbar (Gäste sehen die Vorstellung trotzdem) */
+  membersOnly?: boolean;
+}
+
+export const FEATURES: FeatureDef[] = [
+  // ── So funktioniert OMA ─────────────────────────────────────────────────────
+  {
+    slug: "rang-punkte", kind: "guide", area: "grundlagen", title: "Rang-Punkte und Rangliste", icon: "Trophy",
+    summary: "Wofür es Rang-Punkte gibt und wie die Rangliste entsteht.",
+    href: "/leaderboard", routes: ["/leaderboard"],
+    body:
+      "Rang-Punkte zeigen, wie erfolgreich du bei OMA-Events bist. Sie bestimmen deinen Platz in der **Rangliste** — " +
+      "gesamt und im aktuellen Monat. Ausgeben kann man sie nicht.\n\n" +
+      "**So bekommst du Rang-Punkte**\n" +
+      "- **Turniere:** Platz 1 bis 10 bekommen 10 bis 1 Rang-Punkte. Bei geteilten Plätzen bekommen alle den Wert des besseren Platzes.\n" +
+      "- **Mitmachen:** Bei Events ohne Sieger — und bei Spieleabenden und Trainings — gibt es 1 Rang-Punkt fürs Mitspielen.\n" +
+      "- **Umfragen:** Liegst du bei einer Turnier-Umfrage richtig, gibt es 3 Rang-Punkte.\n" +
+      "- **Specials:** Bei Special-Events zählt alles doppelt.\n" +
+      "- **Eventreihen:** Jeder Termin zählt wie ein eigenes Event. Für die Endtabelle kann es einen Saisonbonus geben.\n\n" +
+      "Im Team-Modus zählt der Platz deines Teams. Woher deine Rang-Punkte kommen, siehst du im Profil unter „Letzte Events“.",
+  },
+  {
+    slug: "muenzen", kind: "guide", area: "grundlagen", title: "Münzen", icon: "Coins",
+    summary: "Wie du Münzen verdienst und wofür du sie ausgeben kannst.",
+    href: "/points", routes: ["/points"],
+    body:
+      "Münzen sind die Belohnung fürs Mitmachen. Deinen Kontostand, die Wochenbilanz und den ganzen Verlauf findest du auf der Seite **Münzen**.\n\n" +
+      "**So verdienst du Münzen**\n" +
+      "- **Events:** 20 Münzen für jede Teilnahme. Bei Turnieren gibt es für Platz 1 bis 3 zusätzlich 150, 100 und 50 Münzen.\n" +
+      "- **Abstimmen:** 10 Münzen, wenn du bei einem Event abstimmst. Wer eine Turnier-Umfrage gewinnt, bekommt 50 Münzen.\n" +
+      "- **Specials:** Bei Special-Events wird alles verdoppelt.\n" +
+      "- **Discord:** 10 Münzen für jede volle Stunde im Sprachkanal, höchstens 2 Stunden am Tag.\n" +
+      "- **Quests:** Tägliche und wöchentliche Aufgaben bringen Münzen.\n" +
+      "- **Glücksrad:** Einmal am Tag drehen im Shop.\n" +
+      "- **Profil:** Je 500 Münzen einmalig für Bio, Geburtstag, Banner, Twitch-Kanal und Lieblingsspiele.\n" +
+      "- **Community-Jobs:** Wochengehalt je nach Bewertung deiner Beiträge (siehe „Ansehen“).\n" +
+      "- **Kleinigkeiten:** Mitglieder einladen, Geburtstag, GameSwipe-Serien, OMA Rewind ansehen und das Bewerten von Beiträgen.\n\n" +
+      "**Wofür du Münzen ausgibst**\n" +
+      "Im **Shop** tauschst du Münzen gegen Profilrahmen, Auren, Profil-Hintergründe, Titel und Namensfarben.",
+  },
+  {
+    slug: "ansehen", kind: "guide", area: "grundlagen", title: "Ansehen im Community-Board", icon: "Award",
+    summary: "Wie dein Ansehen (Bronze bis Platin) aus deinen Beiträgen entsteht.",
+    href: "/community-board/buero", routes: ["/community-board/buero"],
+    body:
+      "Das **Ansehen** zeigt, wie viel du zur Community beiträgst. Es gibt vier Stufen: **Bronze, Silber, Gold und Platin**. " +
+      "Alle starten auf Bronze.\n\n" +
+      "**Wie es entsteht**\n" +
+      "- Im Community-Board übst du **Community-Jobs** aus, zum Beispiel als Content Creator mit Beiträgen oder als Coach mit Trainings und Anleitungen.\n" +
+      "- Die Community bewertet deine Beiträge mit Daumen oder Sternen. Daraus ergibt sich jede Woche deine **Gehaltsstufe** — und dein Wochengehalt in Münzen.\n" +
+      "- Jede Woche bringt dir 0 bis 3 Ansehens-Punkte. Gezählt werden die letzten 8 Wochen.\n" +
+      "- Daumen auf deine Kommentare zählen auch: je 5 Daumen ein Punkt, höchstens einer pro Woche.\n" +
+      "- Ab 4 Punkten bist du Silber, ab 10 Gold, ab 18 Platin. Bist du eine Weile weniger aktiv, kann die Stufe wieder sinken.\n\n" +
+      "**Was es bringt**\n" +
+      "- Einen passenden **Profilrahmen** und **Titel** — freigeschaltet bleibt immer die höchste Stufe, die du je erreicht hast.\n" +
+      "- Eine **Discord-Rolle** in der Farbe deiner aktuellen Stufe.",
+  },
+
+  // ── Events ──────────────────────────────────────────────────────────────────
+  {
+    slug: "events", kind: "feature", area: "events", title: "Events", icon: "CalendarDays",
+    summary: "Alle kommenden Events finden und dich mit einem Klick anmelden.",
+    href: "/events", routes: ["/events"],
+    body:
+      "In der Eventliste stehen alle Turniere, Spieleabende, Trainings und Specials der Community. " +
+      "Du siehst Spiel, Termin, freie Plätze und wer schon dabei ist, und meldest dich direkt an. " +
+      "Vor dem Start erinnern dich die App und der Discord-Bot.",
+    steps: ["Event in der Liste antippen", "„Anmelden“ drücken", "Vor dem Start einchecken", "Mitspielen und Ergebnisse ansehen"],
+  },
+  {
+    slug: "turniere", kind: "feature", area: "events", title: "Turniere und Ergebnisse", icon: "Swords",
+    summary: "Turnierbaum, Gruppen, Matches und Ergebnisse jedes Events.",
+    href: "/events", routes: ["/tournament"],
+    body:
+      "Jedes Event hat eine eigene Seite mit Teilnehmern, Check-in, Turnierbaum oder Gruppenphase, Umfragen und Ergebnissen. " +
+      "Spieler melden ihre Match-Ergebnisse selbst, die Event-Leitung bestätigt sie. Nach dem Abschluss stehen Platzierungen, " +
+      "Belohnungen und Beiträge zum Event auf derselben Seite.",
+    steps: ["Event öffnen", "Rechtzeitig einchecken", "Nach jedem Match das Ergebnis melden", "Am Ende Platzierung und Belohnung ansehen"],
+  },
+  {
+    slug: "eventreihen", kind: "feature", area: "events", title: "Eventreihen", icon: "Repeat",
+    summary: "Wiederkehrende Events mit gemeinsamer Tabelle über alle Termine.",
+    href: "/events", routes: ["/events/series"],
+    body:
+      "Eine Eventreihe fasst mehrere Termine zusammen, zum Beispiel einen wöchentlichen Spieleabend oder eine Turnier-Saison. " +
+      "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus.",
+  },
+  {
+    slug: "vorhersagen", kind: "feature", area: "events", title: "Vorhersagen", icon: "Target",
+    summary: "Tippe vor dem Start, wer ein Turnier gewinnt.",
+    href: "/events/vorhersagen", routes: ["/events/vorhersagen"], membersOnly: true,
+    body: "Bei vielen Events kannst du vorher tippen, wie es ausgeht, und Münzen darauf setzen. Liegst du richtig, gewinnst du Münzen dazu — mit einer Serie richtiger Tipps noch mehr.",
+  },
+  {
+    slug: "events-verwalten", kind: "feature", area: "events", title: "Events erstellen und leiten", icon: "CalendarPlus",
+    summary: "Eigene Events anlegen, Teilnehmer einchecken und Ergebnisse eintragen.",
+    href: "/events/verwalten", routes: ["/events/verwalten"], membersOnly: true,
+    body:
+      "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
+      "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat.",
+    steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
+  },
+  {
+    slug: "teams", kind: "feature", area: "events", title: "Teams", icon: "Users",
+    summary: "Feste Teams mit Lineup gründen und gemeinsam bei Events antreten.",
+    href: "/teams", routes: ["/teams"], since: "2026-12-11",
+    body:
+      "Gründe ein Team mit deinen Leuten, lege ein Lineup fest und meldet euch gemeinsam für Team-Events an. " +
+      "Im Team-Modus zählt die Platzierung des Teams. Interne Team-Events laufen als Training.",
+  },
+
+  // ── Community ───────────────────────────────────────────────────────────────
+  {
+    slug: "rangliste", kind: "feature", area: "community", title: "Rangliste", icon: "Crown",
+    summary: "Wer bei OMA vorne liegt — gesamt und in diesem Monat.",
+    href: "/leaderboard", routes: [],
+    body: "Die Rangliste sortiert alle Mitglieder nach Rang-Punkten, mit Monatswertung, Trend und Medaillen für Podiumsplätze. Wie die Punkte entstehen, steht unter „Rang-Punkte und Rangliste“.",
+  },
+  {
+    slug: "community-board", kind: "feature", area: "community", title: "Community-Board", icon: "MessageSquare",
+    summary: "Beiträge, Fotos, Clips und Anleitungen aus der Community.",
+    href: "/community-board", routes: ["/community-board", "/interviews"],
+    body:
+      "Im Feed teilen Mitglieder Beiträge zu Events, Fotos, Clips, Berichte, Interviews und Anleitungen zu Spielen. " +
+      "Mit Daumen und Kommentaren zeigst du, was dir gefällt — das fließt in Gehalt und Ansehen der Verfasser ein.",
+  },
+  {
+    slug: "eventvorschlaege", kind: "feature", area: "community", title: "Eventvorschläge", icon: "Lightbulb",
+    summary: "Wünsch dir ein Event — und finde Leute, die es mit dir organisieren.",
+    href: "/community-board?neu=vorschlag", routes: [],
+    body: "Du hättest gern ein bestimmtes Event? Schlag es im Community-Board vor. Andere sagen „Ich wäre dabei“, jemand übernimmt die Organisation und legt daraus ein echtes Event an.",
+  },
+  {
+    slug: "community-jobs", kind: "feature", area: "community", title: "Community-Jobs und Büro", icon: "Briefcase",
+    summary: "Als Content Creator oder Coach mitarbeiten und dafür Gehalt bekommen.",
+    href: "/community-board/buero", routes: [], membersOnly: true,
+    body:
+      "Jeder kann einen Community-Job ausüben — ohne Bewerbung. **Content Creator** machen die Community mit Beiträgen sichtbar, " +
+      "**Coaches** helfen neuen Spielern mit Trainings und Anleitungen. Im **Büro** findest du Empfehlungen, was gerade gebraucht wird, " +
+      "und deine Wochenbilanz. Wie gut deine Beiträge ankommen, bestimmt Wochengehalt und Ansehen.",
+  },
+  {
+    slug: "clips", kind: "feature", area: "community", title: "Clips", icon: "Clapperboard",
+    summary: "Die besten Clips der Community, mit Clip des Monats und des Jahres.",
+    href: "/clip-galerie", routes: ["/clip-galerie", "/clip-des-monats", "/clip-des-jahres"],
+    body: "Reiche deine besten Momente ein. Jeden Monat wählt die Community den Clip des Monats, am Ende des Clip-Jahres den Clip des Jahres. In der Galerie bleiben alle Sieger sichtbar.",
+  },
+  {
+    slug: "rewind", kind: "feature", area: "community", title: "OMA Rewind", icon: "History",
+    summary: "Der Monatsrückblick der Community — und dein persönliches Replay der Woche.",
+    href: "/rewind", routes: ["/rewind", "/replay"], since: "2026-12-17",
+    body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen.",
+  },
+  {
+    slug: "gameserver", kind: "feature", area: "community", title: "Gameserver", icon: "Server",
+    summary: "Die Gameserver der Community — mit Status und Abstimmung über neue.",
+    href: "/servers", routes: ["/servers"],
+    body: "Hier siehst du alle Gameserver der Community mit Adresse und Status. Neue Server werden als Kandidaten vorgeschlagen, die Community stimmt ab.",
+  },
+
+  // ── Games ───────────────────────────────────────────────────────────────────
+  {
+    slug: "gameswipe", kind: "feature", area: "games", title: "OMA GameSwipe", icon: "Gamepad2",
+    summary: "Spiele nach links oder rechts wischen — und herausfinden, was alle spielen wollen.",
+    href: "/spiele", routes: ["/spiele"],
+    body:
+      "Wische durch Spiele: rechts gefällt dir, links nicht. Aus allen Swipes entsteht, worauf die Community Lust hat. " +
+      "Unter **„Was zocken wir?“** findest du mit deiner Gruppe das Spiel, das allen gefällt. Tägliches Swipen und Serien bringen Münzen.",
+  },
+  {
+    slug: "blocks", kind: "feature", area: "games", title: "OMA Blocks", icon: "Puzzle",
+    summary: "Das Puzzlespiel der Community — solo oder im Duell.",
+    href: "/games/blocks", routes: ["/games/blocks"],
+    body: "Spiele OMA Blocks allein oder im Versus gegen andere. Es gibt Ranglisten, Blocks-Events und Belohnungen.",
+  },
+  {
+    slug: "quests", kind: "feature", area: "games", title: "Quests", icon: "CheckSquare",
+    summary: "Tägliche und wöchentliche Aufgaben, die Münzen bringen.",
+    href: "/quests", routes: ["/quests"], membersOnly: true,
+    body: "Quests sind kleine Aufgaben — ein Event besuchen, im Sprachkanal sein, swipen und mehr. Zu jeder Quest steht, wie sie zählt und wo du sie gerade erledigen kannst.",
+  },
+  {
+    slug: "shop", kind: "feature", area: "games", title: "Shop und Glücksrad", icon: "ShoppingBag",
+    summary: "Münzen gegen Profilrahmen, Auren, Titel und mehr tauschen.",
+    href: "/shop", routes: ["/shop"], membersOnly: true,
+    body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge oder dein Ansehen frei. Einmal am Tag drehst du das **Glücksrad**.",
+  },
+
+  // ── Streaming ───────────────────────────────────────────────────────────────
+  {
+    slug: "obs-overlay", kind: "feature", area: "streaming", title: "OBS-Overlay", icon: "Tv2",
+    summary: "Deine OMA-Stats, Events und Alerts live im Stream.",
+    href: "/profile/overlay", routes: ["/profile/overlay"], membersOnly: true,
+    body:
+      "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts im OMA-Design. " +
+      "Du stellst es in der App ein und fügst es als Browserquelle in OBS ein. In der **Live-Steuerung** schaltest du während des Streams um.",
+    steps: ["Profil → OBS-Overlay öffnen", "Aussehen und Inhalte wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],
+  },
+  {
+    slug: "hub-studio", kind: "feature", area: "streaming", title: "OMA Hub Studio", icon: "Monitor",
+    summary: "Die Desktop-App für Streamer — mit deinem OMA-Konto verbunden.",
+    href: "/profile/overlay/studio", routes: ["/profile/overlay/studio", "/studio"], membersOnly: true, since: "2026-12-01",
+    body:
+      "OMA Hub Studio ist die Desktop-App zum Streamen: Overlay gestalten, Streamtitel und Spiel ändern, Multichat, Clips einreichen " +
+      "und Events direkt aus der App leiten. Du verbindest die App einmal mit deinem Konto unter Profil → OBS-Overlay. Herunterladen kannst du sie im OMA Hub unter Downloads.",
+  },
+  {
+    slug: "zusammen-ansehen", kind: "feature", area: "streaming", title: "Zusammen ansehen", icon: "Radio",
+    summary: "Bis zu vier Streams aus der Community nebeneinander.",
+    href: "/zusammen", routes: ["/zusammen"],
+    body: "Schau mehreren Streamern gleichzeitig zu — etwa allen, die gerade bei einem Event live sind. Streamer teilen dafür einen festen Einladungslink aus ihrer Live-Steuerung.",
+  },
+
+  // ── OMA Hub ─────────────────────────────────────────────────────────────────
+  {
+    slug: "spendenpool", kind: "feature", area: "hub", title: "Spendenpool", icon: "Heart",
+    summary: "OMA unterstützen und sehen, wofür das Geld verwendet wird.",
+    href: "/hub", routes: ["/hub"],
+    body: "Mit einer Spende hilfst du, Server, Preise und die App zu finanzieren. Der Spendenpool zeigt offen, wie viel zusammengekommen ist und wofür es ausgegeben wird. Wer im laufenden Monat unterstützt, wird als Unterstützer angezeigt.",
+  },
+  {
+    slug: "fanshop", kind: "feature", area: "hub", title: "Fanshop", icon: "ShoppingBag",
+    summary: "Merch der Community.",
+    href: "/hub/fanshop", routes: ["/hub/fanshop"],
+    body: "Im Fanshop findest du Merch mit OMA-Design.",
+  },
+  {
+    slug: "downloads", kind: "feature", area: "hub", title: "Downloads", icon: "Download",
+    summary: "Wallpaper, Setup-Dateien, OMA Hub Studio und das Stream-Deck-Plugin.",
+    href: "/hub/downloads", routes: ["/hub/downloads"], since: "2026-12-05",
+    body: "Alles zum Herunterladen an einem Ort. Bei Wallpapern wählst du erst das Motiv und dann das Format: 4K, Ultrawide oder fürs Handy.",
+  },
+  {
+    slug: "wallpaper-studio", kind: "feature", area: "hub", title: "Wallpaper-Studio", icon: "Wand2",
+    summary: "Eigene Hintergründe mit OMA-Logo gestalten.",
+    href: "/hub/wallpaper", routes: ["/hub/wallpaper"], since: "2026-12-05",
+    body: "Nimm ein Motiv aus den Downloads oder ein eigenes Bild, setze das OMA-Logo darauf und lade dein Wallpaper herunter.",
+  },
+
+  // ── Profil und App ──────────────────────────────────────────────────────────
+  {
+    slug: "uebersicht", kind: "feature", area: "profil", title: "Übersicht", icon: "Home",
+    summary: "Deine Startseite: was heute ansteht und was gerade passiert.",
+    href: "/dashboard", routes: ["/dashboard", "/community"],
+    body: "Die Übersicht zeigt dir auf einen Blick deine nächsten Events, offene Aufgaben, neue Ergebnisse und was in der Community los ist.",
+  },
+  {
+    slug: "profil", kind: "feature", area: "profil", title: "Profil", icon: "User",
+    summary: "Dein Auftritt in der Community — mit Stats, Rahmen und Twitch-Verknüpfung.",
+    href: "/profile", routes: ["/profile"], membersOnly: true,
+    body: "Im Profil stehen deine Events, Rang-Punkte, Medaillen und dein Ansehen. Du gestaltest es mit Bio, Banner, Lieblingsspielen und Artikeln aus dem Shop und verknüpfst deinen Twitch-Kanal. Für jedes ausgefüllte Feld gibt es einmalig Münzen.",
+  },
+  {
+    slug: "jahresrueckblick", kind: "feature", area: "profil", title: "Jahresrückblick", icon: "Sparkles",
+    summary: "Dein OMA-Jahr als Story zum Teilen.",
+    href: "/profile/rueckblick", routes: ["/profile/rueckblick"], membersOnly: true,
+    body: "Zum Jahreswechsel fasst der Rückblick dein Jahr bei OMA zusammen — Events, Erfolge, Lieblingsspiele — als Story, die du teilen kannst.",
+  },
+  {
+    slug: "benachrichtigungen", kind: "feature", area: "profil", title: "Benachrichtigungen", icon: "Bell",
+    summary: "Erinnerungen und Neuigkeiten in der App, per Push oder Discord.",
+    href: "/benachrichtigungen", routes: ["/benachrichtigungen"], membersOnly: true,
+    body: "Die App erinnert dich an Events, meldet Ergebnisse und Antworten auf dein Feedback. Du entscheidest, was du per Push oder Discord bekommen willst.",
+  },
+  {
+    slug: "funktionen", kind: "feature", area: "profil", title: "Funktionen und Feedback", icon: "Lightbulb",
+    summary: "Diese Seite: alle Funktionen, was sich getan hat — und dein Feedback dazu.",
+    href: "/funktionen", routes: ["/funktionen"], since: "2026-12-17",
+    body:
+      "Hier steht alles, was die App kann, und was sich zuletzt geändert hat. Zu jeder Funktion kannst du **Probleme melden**, " +
+      "**Wünsche** äußern, **Fragen** stellen oder einfach **Lob** dalassen. Hast du eine Idee für etwas ganz Neues, wünsch sie dir unter „Neue Funktion“.",
+  },
+];
+
+/** Sammelstelle für Wünsche, die zu keiner bestehenden Funktion passen (kein Eintrag im Katalog) */
+export const NEW_FEATURE_SLUG = "neue-funktion";
+
+export const FEATURE_NEW_DAYS = 30;
+
+export function featureBySlug(slug: string): FeatureDef | undefined {
+  return FEATURES.find((f) => f.slug === slug);
+}
+
+export function isFeedbackTarget(slug: string): boolean {
+  return slug === NEW_FEATURE_SLUG || FEATURES.some((f) => f.slug === slug);
+}
+
+export function featureTitle(slug: string): string {
+  return slug === NEW_FEATURE_SLUG ? "Neue Funktion" : featureBySlug(slug)?.title ?? slug;
+}
+
+/** "Neu": seit weniger als FEATURE_NEW_DAYS Tagen da */
+export function isFeatureNew(f: FeatureDef, now = Date.now()): boolean {
+  if (!f.since) return false;
+  const t = Date.parse(`${f.since}T00:00:00Z`);
+  return now >= t && now - t < FEATURE_NEW_DAYS * 86_400_000;
+}
+
+/** Funktion zu einer Seite — längster passender Pfad gewinnt (/profile/overlay vor /profile) */
+export function featureForPath(pathname: string): FeatureDef | undefined {
+  let best: { f: FeatureDef; len: number } | undefined;
+  for (const f of FEATURES) {
+    for (const r of f.routes) {
+      if ((pathname === r || pathname.startsWith(`${r}/`)) && (!best || r.length > best.len)) best = { f, len: r.length };
+    }
+  }
+  return best?.f;
+}

@@ -67,6 +67,7 @@ const KINDS = {
   "battle-card-avatar":  { minRole: "admin",     maxBytes: 8_000_000 },
   "tactic-card-art":     { minRole: "admin",     maxBytes: 8_000_000 },
   "match-proof":         { minRole: "user",      maxBytes: 4_000_000 }, // Ergebnis-Nachweis (Screenshots) für Match-Meldungen
+  "feedback-shot":       { minRole: "user",      maxBytes: 6_000_000 }, // Screenshots zu Feedback auf /funktionen
   "community-job-asset": { minRole: "user",      maxBytes: 6_000_000 }, // Fotograf-Uploads (Clips-Standbild/Collage/Screenshot/Banner/Grafik)
 } as const;
 

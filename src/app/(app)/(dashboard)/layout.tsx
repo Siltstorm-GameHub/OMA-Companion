@@ -9,7 +9,7 @@ import { allocatePool } from "@/lib/donation-pool";
 import { getBerlinDateParts } from "@/lib/time";
 import DashboardChrome from "./DashboardChrome";
 import PartnerFooter from "@/components/PartnerFooter";
-import { GUEST_ALLOWED_PATHS } from "@/lib/guest-access";
+import { isGuestAllowedPath } from "@/lib/guest-access";
 import type { SupportGlobal } from "@/components/shell/Sidebar";
 import WanderpokalMoment from "@/components/WanderpokalMoment";
 import { loadWanderpokalMoments } from "@/lib/wanderpokal-moment";
@@ -85,7 +85,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // Echte (nicht eingeloggte) Besucher dürfen ein paar Übersichtsseiten sehen —
     // die Seiten selbst blenden dort Inhalte aus/hinter Login-Overlays, alles
     // andere (Profil, Quests, Server, Turnier-Detail, …) bleibt hinter dem Login.
-    const isGuestAllowed = GUEST_ALLOWED_PATHS.includes(pathnameHdr);
+    const isGuestAllowed = isGuestAllowedPath(pathnameHdr);
     // Nach dem Login samt Query zurück (z. B. ?code=… beim Verbinden der Studio-App)
     const back = pathnameHdr ? pathnameHdr + ((await headers()).get("x-search") ?? "") : "/dashboard";
     if (!isGuestAllowed) redirect(`/login?notice=login_required&callbackUrl=${encodeURIComponent(back)}`);

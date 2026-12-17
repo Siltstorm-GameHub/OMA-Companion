@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { OmaProduct } from "@/components/OmaWordmark";
 import {
-  CalendarDays, Clapperboard, Gamepad2, Handshake, Heart, Home, Lightbulb, Server, Trophy, User, Users,
+  CalendarDays, Clapperboard, Gamepad2, Handshake, Heart, Home, History, Lightbulb, Server, Sparkles, Trophy, User, Users,
 } from "@/components/icons";
 
 /**
@@ -20,6 +20,8 @@ export interface NavItem {
   alsoActiveOn?: string[];
   /** Abzeichen für offene Umfragen anzeigen (nur Events). */
   pollBadge?: boolean;
+  /** Punkt "Neu seit deinem letzten Besuch" (nur Funktionen — neue Einträge im Änderungsprotokoll) */
+  newDot?: boolean;
   /** Unterseiten — klappen in der Seitenleiste (ab lg) unter dem Eintrag auf, sobald der Bereich aktiv ist.
    *  Am Handy stehen dieselben Unterseiten als Reiter oben auf der Seite. */
   children?: NavChild[];
@@ -60,7 +62,6 @@ export const GAMES_SUBNAV: NavChild[] = [
 export const BOARD_SUBNAV: NavChild[] = [
   { href: "/community-board", label: "Feed", exact: true, alsoActiveOn: ["/community-board/report", "/community-board/idea", "/community-board/album", "/interviews"] },
   { href: "/community-board/buero", label: "Büro", auth: true, count: "boardOffice" },
-  { href: "/community-board/roadmap", label: "Roadmap", count: "roadmapNew" },
 ];
 
 /** Unterseiten des OMA Hubs (Seitenleiste; am Handy: components/hub/HubSectionNav) */
@@ -90,9 +91,12 @@ export const MAIN_NAV: NavItem[] = [
 export const COMMUNITY_NAV: NavItem[] = [
   { href: "/community-board", label: "Community-Board", icon: Lightbulb, alsoActiveOn: COMMUNITY_BOARD_PATHS, children: BOARD_SUBNAV },
   { href: "/teams", label: "Teams", icon: Users },
+  { href: "/rewind", label: "OMA Rewind", icon: History, alsoActiveOn: ["/replay"] },
   { href: "/clip-galerie", label: "Clips", icon: Clapperboard, alsoActiveOn: CLIP_PATHS },
   { href: "/servers", label: "Gameserver", icon: Server },
   { href: "/hub", label: "OMA Hub", icon: Heart, children: HUB_SUBNAV },
+  // Ersetzt die Roadmap (2026-12): alle Funktionen, Änderungsprotokoll und Feedback
+  { href: "/funktionen", label: "Funktionen", icon: Sparkles, newDot: true },
 ];
 
 export const MOBILE_NAV: NavItem[] = [
@@ -103,7 +107,7 @@ export const MOBILE_NAV: NavItem[] = [
     href: "/community",
     label: "Community",
     icon: Handshake,
-    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/clip-galerie", "/servers", "/hub", ...CLIP_PATHS, ...COMMUNITY_BOARD_PATHS],
+    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/rewind", "/replay", "/clip-galerie", "/servers", "/hub", "/funktionen", ...CLIP_PATHS, ...COMMUNITY_BOARD_PATHS],
   },
   { href: "/profile", label: "Ich", icon: User, alsoActiveOn: ["/quests", "/points", "/benachrichtigungen"] },
 ];

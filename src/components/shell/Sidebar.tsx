@@ -83,7 +83,7 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
   // Zahl am Untermenü "Büro" des Community-Boards — nur, wenn das Board offen ist
   const boardOpen = props.items.some(i => i.children?.some(c => c.count === "boardOffice") && isActive(props.pathname, i));
   const officeCount = useOfficeCount(boardOpen && loggedIn);
-  const roadmapNew = useRoadmapNew(boardOpen && loggedIn);
+  const roadmapNew = useRoadmapNew(loggedIn && props.items.some(i => i.newDot));
   useEffect(() => {
     if (!eventsOpen || !loggedIn) return;
     let cancelled = false;
@@ -112,6 +112,7 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
               {item.pollBadge && <PollBadge />}
             </span>
             {item.label}
+            {item.newDot && roadmapNew && !active && <span className="ml-auto size-2 rounded-full bg-primary" aria-label="Neu seit deinem letzten Besuch" />}
           </GateLink>
           {/* Unterseiten des aktiven Bereichs (statt Reitern oben auf der Seite) */}
           {children.length > 0 && (

@@ -296,8 +296,9 @@ export type OverlayTogether = {
 };
 
 /** Szenen des festen Streamer-Links (`&scene=…`) — je OBS-Szene eine eigene Browser-Quelle. */
-export type OverlayScene = "gameplay" | "pause" | "intro" | "clips" | "outro";
-export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "intro", "clips", "outro"];
+// "rewind": die neueste Ausgabe von OMA Rewind als Folien-Schleife (components/news/NewsOverlayView.tsx)
+export type OverlayScene = "gameplay" | "pause" | "intro" | "clips" | "outro" | "rewind";
+export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "intro", "clips", "outro", "rewind"];
 export const DEFAULT_PAUSE_TEXT = "Gleich geht's weiter";
 export const DEFAULT_INTRO_TEXT = "Stream startet gleich";
 export const DEFAULT_OUTRO_TEXT = "Danke fürs Zuschauen!";
@@ -307,7 +308,7 @@ export type ClipSource = "all" | "top" | "recent" | "game";
 export const CLIP_SOURCES: ClipSource[] = ["all", "top", "recent", "game"];
 
 export const SCENE_LABELS: Record<OverlayScene, string> = {
-  gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro",
+  gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro", rewind: "Rewind",
 };
 
 export type ClipSceneConfig = {

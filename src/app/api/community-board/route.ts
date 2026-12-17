@@ -57,7 +57,8 @@ export async function GET(req: NextRequest) {
     ...(since ? { [field]: { gte: since } } : {}),
   });
   const wantReports = !kind || kind === "post" || kind === "media";
-  const wantIdeas = !kind || kind === "idea";
+  // Ideen für die App laufen seit 2026-12 als Wünsche über /funktionen — alte Ideen bleiben nur über ihren Link erreichbar
+  const wantIdeas = false;
   const wantGuides = !kind || kind === "guide";
   const wantProposals = !kind || kind === "proposal";
 

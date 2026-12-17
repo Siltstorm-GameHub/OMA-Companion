@@ -6,6 +6,7 @@ import { eventScopeWhere, type EventScope } from "./roles";
 import { coinsAwarded, isLate, pulse, type PulseValue } from "./admin-overview";
 import { getReadyServerCandidates } from "./games/server-candidates-server";
 import { leftLabel, ROUND_ENDING_MS } from "./event-manage";
+import { featureTitle } from "./funktionen/catalog";
 
 /*
  * Admin: offene Aufgaben für die Zähler in der Seitenleiste (/api/admin/nav-counts) und die
@@ -116,6 +117,15 @@ export async function loadAdminInbox(now: Date = new Date()) {
   const disputeQuery = { where: DISPUTED, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } };
   // Server-Kandidaten mit genug Zusagen — parallel zu den übrigen Abfragen
   const readyServersP = getReadyServerCandidates().catch(err => { console.error("[admin] Server-Kandidaten", err); return []; });
+  // Offenes Feedback von /funktionen (Probleme und Fragen ohne Team-Reaktion, neue Wünsche)
+  const feedbackWhere = { status: "open", hiddenAt: null, kind: { in: ["problem", "question", "wish"] } };
+  const feedbackP = Promise.all([
+    prisma.featureFeedback.findMany({
+      where: feedbackWhere, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
+      select: { id: true, kind: true, body: true, feature: true, createdAt: true, author: { select: { name: true, username: true } }, _count: { select: { votes: true } } },
+    }),
+    prisma.featureFeedback.count({ where: feedbackWhere }),
+  ]).catch(err => { console.error("[admin] Feedback", err); return [[], 0] as const; });
 
   const [
     counts, tournaments, pollEvents, overdue, pendingEvents, pendingSeries, applications, games,
@@ -247,6 +257,15 @@ export async function loadAdminInbox(now: Date = new Date()) {
     title: `Spiel vorgeschlagen: ${g.name}`, hint: g.addedBy ? `von ${who(g.addedBy)}` : "für die Spieleliste freischalten",
   });
   more(games.length, counts.gameSuggestions, "Vorschläge", "/admin/spiele", "Gamepad2");
+  const [feedback, feedbackCount] = await feedbackP;
+  const FEEDBACK_LABEL: Record<string, string> = { problem: "Problem", question: "Frage", wish: "Wunsch" };
+  for (const f of feedback) review.push({
+    key: `fb-${f.id}`, tone: f.kind === "problem" ? "red" : "teal", icon: "Flag", href: `/funktionen/${f.feature}#feedback-${f.id}`,
+    since: f.createdAt, action: f.kind === "question" ? "Antworten" : "Ansehen",
+    title: `${FEEDBACK_LABEL[f.kind] ?? "Feedback"} #${f.id}: ${f.body.length > 70 ? `${f.body.slice(0, 70)}…` : f.body}`,
+    hint: `${featureTitle(f.feature)} · von ${who(f.author)}${f._count.votes > 0 ? ` · ${f._count.votes}× „Ich auch“` : ""}`,
+  });
+  more(feedback.length, feedbackCount, "Feedback", "/admin/feedback", "Flag");
   if (counts.jobDisputes > 0) {
     const oldest = [d1[0]?.createdAt, d2[0]?.createdAt, d3[0]?.createdAt]
       .filter((d): d is Date => !!d)

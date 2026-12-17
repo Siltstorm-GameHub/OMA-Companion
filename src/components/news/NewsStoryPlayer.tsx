@@ -1,0 +1,193 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { X } from "@/components/icons";
+import ShareCardButton from "@/components/share/ShareCardButton";
+import type { NewsSlide } from "@/lib/news/types";
+import ScaledSlide from "./ScaledSlide";
+
+/** Teilen aus der Story: OMA Rewind teilt die gerade gezeigte Folie, Dein Replay die ganze Woche als Bild. */
+export interface StoryShare {
+  kind: "rewind" | "replay";
+  /** Ausgabe ("2026-11") bzw. Woche ("2026-12-07") */
+  id: string;
+  /** Je Folie ein eigenes Bild (Parameter s = Folien-Schlüssel) */
+  perSlide: boolean;
+  /** Text, der beim Teilen mitgeht (WhatsApp, Discord …) */
+  text: string;
+}
+
+/** Anzeigedauer je Folie; Folien mit Listen etwas länger. Die letzte bleibt stehen. */
+const SLIDE_MS = 7000;
+const LIST_SLIDE_MS = 9000;
+/** Kürzer gedrückt = Tippen (vor/zurück), länger = Halten (Pause). */
+const TAP_MS = 250;
+
+/**
+ * Story-Player von „OMA Rewind“ (Monat) und „Dein Replay“ (Woche): bildschirmfüllende Folien wie
+ * bei Instagram. Tippen rechts = weiter, links = zurück, gedrückt halten = Pause, Wischen nach unten
+ * oder Esc = schließen, Pfeiltasten/Leertaste am PC. Die Folien selbst: components/news/NewsSlideCanvas.
+ *
+ * Wer bis zur letzten Folie kommt, löst `completeUrl` aus (Monatsausgabe: einmal 10 Münzen).
+ */
+export default function NewsStoryPlayer({
+  slides, title, backHref, completeUrl, seenCookie, articleHref, share,
+}: {
+  slides: NewsSlide[];
+  title: string;
+  backHref: string;
+  /** POST beim Erreichen der letzten Folie (Belohnung). */
+  completeUrl?: string;
+  /** Cookie, das beim Öffnen gesetzt wird ("schon angesehen"), z. B. für die Wochen-Story. */
+  seenCookie?: { name: string; value: string };
+  /** "Als Artikel lesen" */
+  articleHref?: string;
+  /** Teilen-Knopf oben und auf der letzten Folie */
+  share?: StoryShare;
+}) {
+  const router = useRouter();
+  const [index, setIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const elapsed = useRef(0);
+  const pressStart = useRef(0);
+  const pressY = useRef(0);
+  const completed = useRef(false);
+  const slide = slides[index];
+  const last = index === slides.length - 1;
+  const paused = held || last || sharing;
+  const duration = (slide.items?.length ?? 0) > 1 || (slide.stats?.length ?? 0) > 2 ? LIST_SLIDE_MS : SLIDE_MS;
+
+  const go = useCallback((n: number) => {
+    elapsed.current = 0;
+    setProgress(0);
+    setIndex(Math.max(0, Math.min(slides.length - 1, n)));
+  }, [slides.length]);
+
+  const close = useCallback(() => router.push(backHref), [router, backHref]);
+
+  useEffect(() => {
+    if (!seenCookie) return;
+    document.cookie = `${seenCookie.name}=${seenCookie.value}; path=/; max-age=${14 * 86_400}; samesite=lax`;
+  }, [seenCookie]);
+
+  // Letzte Folie erreicht → einmal melden
+  useEffect(() => {
+    if (!last || !completeUrl || completed.current) return;
+    completed.current = true;
+    fetch(completeUrl, { method: "POST" })
+      .then(r => (r.ok ? r.json() : null))
+      .then((res: { rewarded?: boolean; coins?: number } | null) => {
+        if (res?.rewarded) toast.success(`+${res.coins ?? 10} Münzen fürs Ansehen von OMA Rewind!`);
+      })
+      .catch(() => null);
+  }, [last, completeUrl]);
+
+  // Zeitleiste
+  useEffect(() => {
+    if (paused) return;
+    let raf = 0;
+    let prev = performance.now();
+    const tick = (t: number) => {
+      elapsed.current += t - prev;
+      prev = t;
+      if (elapsed.current >= duration) { go(index + 1); return; }
+      setProgress(elapsed.current / duration);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [paused, index, go, duration]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (sharing) return;
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(index + 1); }
+      else if (e.key === "ArrowLeft") go(index - 1);
+      else if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; };
+  }, [index, go, close, sharing]);
+
+  const onPointerDown = (e: React.PointerEvent) => { pressStart.current = Date.now(); pressY.current = e.clientY; setHeld(true); };
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    setHeld(false);
+    if (e.clientY - pressY.current > 120) { close(); return; } // nach unten gewischt
+    if (Date.now() - pressStart.current > TAP_MS) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    go(e.clientX - rect.left < rect.width / 3 ? index - 1 : index + 1);
+  };
+  const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onPointerUp: (e: React.PointerEvent) => e.stopPropagation() };
+  const external = slide.cta && /^https?:\/\//.test(slide.cta.href);
+  const shareButton = (big: boolean) => share && (
+    <ShareCardButton
+      kind={share.kind} id={share.id} params={share.perSlide ? { s: slide.key } : undefined} text={share.text}
+      label={big ? (share.perSlide ? "Diese Folie teilen" : "Mein Replay teilen") : "Teilen"}
+      iconOnly={!big} variant={big ? "secondary" : "ghost"} size={big ? "md" : "sm"}
+      className={big ? "flex-1" : "text-white/80 hover:text-white"} onOpenChange={setSharing}
+    />
+  );
+
+  return (
+    <div className="fixed inset-0 z-[100] flex justify-center bg-black" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="relative flex h-full w-full max-w-md select-none flex-col overflow-hidden bg-[#06080f]"
+        onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => setHeld(false)}>
+        <div className="flex gap-1 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          {slides.map((s, i) => (
+            <div key={s.key} className="h-1 flex-1 overflow-hidden rounded-full bg-white/20">
+              <div className="h-full rounded-full bg-white" style={{ width: `${i < index ? 100 : i === index ? (last ? 100 : progress * 100) : 0}%` }} />
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between px-4 pt-2">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-white/70">{title}</p>
+          <div className="flex items-center gap-1" {...stop}>
+            {shareButton(false)}
+            <button type="button" onClick={close} aria-label="Story schließen"
+              className="grid size-10 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white">
+              <X className="size-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative min-h-0 flex-1" aria-live="polite">
+          <ScaledSlide slide={slide} format="portrait" className="absolute inset-0" />
+          <p className="sr-only">{[slide.kicker, slide.title, slide.text].filter(Boolean).join(". ")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2" {...stop}>
+          {slide.cta && (external ? (
+            <a href={slide.cta.href} target="_blank" rel="noopener noreferrer"
+              className="rounded-control bg-primary px-4 py-3 text-center text-sm font-bold text-primary-ink hover:bg-primary-hover">{slide.cta.label}</a>
+          ) : (
+            <Link href={slide.cta.href} className="rounded-control bg-primary px-4 py-3 text-center text-sm font-bold text-primary-ink hover:bg-primary-hover">
+              {slide.cta.label}
+            </Link>
+          ))}
+          {last ? (
+            <div className="flex flex-wrap gap-2">
+              {shareButton(true)}
+              <button type="button" onClick={() => go(0)} className="flex-1 rounded-control border border-white/15 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10">
+                Nochmal ansehen
+              </button>
+              {articleHref && (
+                <Link href={articleHref} className="flex-1 rounded-control border border-white/15 px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-white/10">
+                  Als Artikel lesen
+                </Link>
+              )}
+            </div>
+          ) : (
+            <p className="text-center text-xs text-white/50">Tippen zum Weiterblättern · Halten pausiert</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

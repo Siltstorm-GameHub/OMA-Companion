@@ -4,6 +4,7 @@ import EventOverlayView from "./EventOverlayView";
 import ProfileOverlayView from "./ProfileOverlayView";
 import PauseView from "./PauseView";
 import ClipLoopView from "./ClipLoopView";
+import NewsOverlayView from "@/components/news/NewsOverlayView";
 import { AnnouncementBanner, TopCenterStack } from "./EventMoments";
 import { useOverlayStream } from "./useOverlayStream";
 import { TwitchLayer } from "./TwitchTiles";
@@ -11,7 +12,7 @@ import { AlertLayer } from "./AlertCard";
 import type { OverlayScene, StreamerOverlayPayload } from "./types";
 
 /**
- * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|intro|clips|outro]): einmal in OBS
+ * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|intro|clips|outro|rewind]): einmal in OBS
  * eingerichtet, zeigt er automatisch das Event, das der Streamer gerade streamt, und dazwischen
  * sein Profil-Overlay. Layout, Inhalte und Leicht-Modus kommen live vom Server; die Szene legt
  * die URL fest (je OBS-Szene eine eigene Browser-Quelle).
@@ -45,6 +46,9 @@ export default function StreamerOverlayClient({
       </div>
     </div>
   );
+
+  // OMA Rewind als Folien-Schleife (Intro, Pause oder Outro) — Alerts laufen weiter.
+  if (active === "rewind") return withTwitch(<NewsOverlayView />, false);
 
   // Clip-Szenen (Community-Clip-Loop).
   if (active === "intro" || active === "clips" || active === "outro") {

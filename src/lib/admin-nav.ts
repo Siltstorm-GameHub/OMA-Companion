@@ -74,6 +74,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: `${JOBS}/texte`, label: "Job-Texte" },
           { href: `${JOBS}/ideas`, label: "Ideen" },
         ] },
+      { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
       { key: "donations", href: "/admin/donations", label: "Spendenpool", icon: "Heart", minRole: "moderator", keywords: ["spende", "fixkosten"] },
       { key: "downloads", href: "/admin/downloads", label: "Downloads", icon: "Download", minRole: "moderator", keywords: ["hub", "wallpaper", "setup", "dateien"] },
     ],

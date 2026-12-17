@@ -35,7 +35,7 @@ export function takeCompose(): ComposeRequest | null {
     if (!raw) return null;
     window.sessionStorage.removeItem(KEY);
     const req = JSON.parse(raw) as ComposeRequest;
-    return req && ["post", "idea", "guide", "proposal"].includes(req.kind) ? req : null;
+    return req && ["post", "guide", "proposal"].includes(req.kind) ? req : null; // "idea": seit 2026-12 auf /funktionen
   } catch {
     return null;
   }
@@ -48,7 +48,7 @@ export function composeFromParams(p: URLSearchParams): ComposeRequest | null {
   const neu = p.get("neu");
   if (!neu) return null;
   const kind = KIND_BY_PARAM[neu];
-  if (!kind) return null;
+  if (!kind || kind === "idea") return null;
   const eventId = p.get("event") ?? undefined;
   const tool = TOOL_BY_PARAM[p.get("werkzeug") ?? ""];
   return { kind, eventId, tool };

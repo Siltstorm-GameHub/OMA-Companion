@@ -1,0 +1,96 @@
+/**
+ * Änderungsprotokoll für /funktionen ("Was sich getan hat"). Wird von Claude Code bei jeder für User
+ * sichtbaren Änderung mitgepflegt (Regel in AGENTS.md) und geht mit dem Deploy live — genau dann,
+ * wenn auch die Änderung live ist. Neueste Einträge OBEN anfügen.
+ *
+ * - feature: Slug aus catalog.ts ("allgemein" = betrifft die ganze App)
+ * - kind: "neu" (neue Funktion) · "update" (neu oder verbessert) · "fix" (Fehler behoben)
+ * - text: ein, zwei Sätze für User — was sich für sie ändert, nicht wie es gebaut ist
+ * - details: optional, Markdown, aufklappbar
+ * - fixes: optional, Nummern von Feedback-Meldungen (#42), die damit erledigt sind — nach dem Deploy
+ *   stehen sie automatisch auf "behoben"/"umgesetzt" und die Meldenden bekommen Bescheid
+ *
+ * Bewusst ohne Imports: wird auch von Client-Komponenten genutzt. Ein Test (changelog.test.ts) prüft
+ * Datum, Slugs und Pflichtfelder.
+ */
+
+export type ChangelogKind = "neu" | "update" | "fix";
+
+export interface ChangelogEntry {
+  /** YYYY-MM-DD (Tag des Deploys) */
+  date: string;
+  feature: string;
+  kind: ChangelogKind;
+  text: string;
+  details?: string;
+  fixes?: number[];
+}
+
+export const CHANGELOG_GENERAL = "allgemein";
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: "2026-12-17", feature: "funktionen", kind: "neu",
+    text: "Neue Seite „Funktionen“: alles, was die App kann, was sich zuletzt getan hat — und dein Feedback dazu. Sie ersetzt die Roadmap.",
+    details: "Zu jeder Funktion kannst du Probleme melden, Wünsche äußern, Fragen stellen oder Lob dalassen. Ideen für ganz neue Funktionen wünschst du dir unter „Neue Funktion“.",
+  },
+  {
+    date: "2026-12-17", feature: "community-board", kind: "update",
+    text: "Im Community-Board geht es jetzt um Beiträge, Anleitungen und Eventvorschläge. Ideen für die App wünschst du dir ab sofort unter „Funktionen“ — alte Ideen bleiben über ihren Link lesbar.",
+  },
+  {
+    date: "2026-12-17", feature: "rewind", kind: "neu",
+    text: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war — dazu gibt es „Dein Replay“ mit deiner persönlichen Woche.",
+  },
+  {
+    date: "2026-12-14", feature: "hub-studio", kind: "update",
+    text: "In OMA Hub Studio kannst du jetzt Streamtitel und Spiel ändern, den Multichat mit Kanal-Logos nutzen und Spiele für die Spieleliste vorschlagen.",
+  },
+  {
+    date: "2026-12-12", feature: "rang-punkte", kind: "update",
+    text: "Neues Punktesystem: Münzen und Rang-Punkte werden beim Abschluss eines Events nach festen Regeln verteilt — für alle Events gleich, egal wer sie anlegt.",
+    details: "Teilnahme 20 Münzen, Platz 1–3 im Turnier 150/100/50 Münzen, Platz 1–10 bekommen 10 bis 1 Rang-Punkte. Bei Events ohne Sieger gibt es 1 Rang-Punkt fürs Mitmachen, Specials zählen doppelt. Alles Weitere unter „Rang-Punkte und Rangliste“ und „Münzen“.",
+  },
+  {
+    date: "2026-12-11", feature: "teams", kind: "neu",
+    text: "Teams: Gründe ein festes Team mit Lineup und tritt gemeinsam bei Team-Events an.",
+  },
+  {
+    date: "2026-12-10", feature: "gameswipe", kind: "update",
+    text: "GameSwipe am Handy: Themen öffnen sich als Fenster, „Rückgängig“ sitzt jetzt oben und die Karten passen sich besser an den Bildschirm an.",
+  },
+  {
+    date: "2026-12-07", feature: "downloads", kind: "update",
+    text: "Wallpaper: Erst das Motiv wählen, dann das Format — 4K, Ultrawide oder fürs Handy. Neu dabei ist außerdem das Stream-Deck-Plugin.",
+  },
+  {
+    date: "2026-12-07", feature: CHANGELOG_GENERAL, kind: "fix",
+    text: "Nach dem Login landest du wieder auf der Seite, von der du kamst — auch mit Link-Parametern.",
+  },
+  {
+    date: "2026-12-07", feature: "hub-studio", kind: "update",
+    text: "OMA Hub Studio verbindest du jetzt im Profil unter OBS-Overlay. Verwalter leiten Events direkt aus der App: Check-in, Ergebnisse und Teilnehmerliste.",
+  },
+  {
+    date: "2026-12-07", feature: "clips", kind: "update",
+    text: "Clips aus OMA Hub Studio kannst du jetzt auch als YouTube-Link einreichen.",
+  },
+  {
+    date: "2026-12-07", feature: "spendenpool", kind: "fix",
+    text: "„Du unterstützt OMA“ erscheint nur noch, wenn du im laufenden Monat gespendet hast.",
+  },
+  {
+    date: "2026-12-05", feature: "obs-overlay", kind: "update",
+    text: "Twitch-Login im Profil, Follower- und Sub-Kacheln sowie Alerts im OMA-Design fürs Overlay.",
+  },
+];
+
+/** Einträge einer Funktion (neueste zuerst) */
+export function changelogFor(slug: string): ChangelogEntry[] {
+  return CHANGELOG.filter((e) => e.feature === slug);
+}
+
+/** Stabiler Schlüssel eines Eintrags (für "Neu seit deinem letzten Besuch" und React-Keys) */
+export function changelogKey(e: ChangelogEntry, i: number): string {
+  return `${e.date}-${e.feature}-${i}`;
+}

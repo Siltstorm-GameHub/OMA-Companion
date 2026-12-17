@@ -103,7 +103,7 @@ model User {
   squadMemberships            SquadMembership[]
   squadJoinRequests           SquadJoinRequest[]           @relation("SquadJoinRequestUser")
   squadInvitesSent            SquadJoinRequest[]           @relation("SquadJoinRequestInviter")
-  matchEntries               MatchEntry[]
+  matchEntries                MatchEntry[]
   matchResultSubmissions      MatchResultSubmission[]      @relation("MatchResultSubmitter")
   questProgress               UserQuestProgress[]
   lulEntries                  LulEntry[]
@@ -146,6 +146,9 @@ model User {
   roadmapItems                RoadmapItem[]
   roadmapUpdates              RoadmapUpdate[]
   roadmapNews                 RoadmapNews[]
+  featureFeedback             FeatureFeedback[]
+  featureFeedbackVotes        FeatureFeedbackVote[]
+  featureFeedbackReplies      FeatureFeedbackReply[]
   eventProposals              EventProposal[]              @relation("EventProposalAuthor")
   organizedProposals          EventProposal[]              @relation("EventProposalOrganizer")
   eventProposalInterests      EventProposalInterest[]
@@ -193,6 +196,7 @@ model User {
   gamesAdded                  Game[]                       @relation("GameAddedBy")
   gameEdits                   GameEdit[]
   studioClips                 StudioClip[]                 @relation("StudioClipUser")
+  newsViews                   NewsIssueView[]
 }
 
 // ── Pokale ───────────────────────────────────────────────────────────────────
@@ -348,29 +352,29 @@ model EventSeries {
 }
 
 model Event {
-  id                   String        @id @default(cuid())
+  id                   String           @id @default(cuid())
   title                String
   description          String?
   rules                String? // Regelwerk, wird Usern über dem Punktesystem angezeigt
   game                 String?
   genre                EventGenre?
-  category             EventCategory @default(fun)
+  category             EventCategory    @default(fun)
   startAt              DateTime
   endAt                DateTime? // Optionales Ende (Datum/Uhrzeit) — generisch für alle Event-Typen, siehe formatBerlinRange
   maxPlayers           Int?
-  pointReward          Int           @default(50)
-  spectatorMode        Boolean       @default(false)
+  pointReward          Int              @default(50)
+  spectatorMode        Boolean          @default(false)
   spectatorRewardJson  String? // JSON: { coins: number, rankPoints: number }
-  type                 String        @default("community")
-  status               String        @default("open")
-  hidden               Boolean       @default(false) // true = nur im Admin sichtbar
-  registrationLocked   Boolean       @default(false) // true = User können sich nicht selbst anmelden, nur Admins tragen Teilnehmer ein
+  type                 String           @default("community")
+  status               String           @default("open")
+  hidden               Boolean          @default(false) // true = nur im Admin sichtbar
+  registrationLocked   Boolean          @default(false) // true = User können sich nicht selbst anmelden, nur Admins tragen Teilnehmer ein
   // Optionaler Anmeldeschluss vor dem Start (z.B. 1 Std vorher für die Auslosung). null = bis zum Start.
   registrationClosesAt DateTime?
   // Check-in vor Turnierstart: Fenster öffnet checkInMinutes vor startAt und schließt mit der Auslosung.
   // Ist es aktiv, werden nur eingecheckte Spieler (EventRegistration.checkedInAt) ausgelost.
-  checkInEnabled       Boolean       @default(false)
-  checkInMinutes       Int           @default(30)
+  checkInEnabled       Boolean          @default(false)
+  checkInMinutes       Int              @default(30)
   // Geplante Veröffentlichung: unsichtbare Events (hidden) werden zu diesem Zeitpunkt per Cron sichtbar
   // geschaltet und angekündigt (Discord, Push). null = keine Planung.
   publishAt            DateTime?
@@ -381,10 +385,10 @@ model Event {
   // Wenn gesetzt (oder über die Reihe geerbt): Spieler-Selbst-Anmeldung nur für Mitglieder dieses
   // Squads. Event bleibt für alle sichtbar, Zuschauer-Anmeldung bleibt offen.
   squadId              String?
-  squad                Squad?        @relation(fields: [squadId], references: [id])
+  squad                Squad?           @relation(fields: [squadId], references: [id])
   // Team-Modus (lib/team-entries.ts): Spieler treten in Teams an. Captain/Co-Captain melden ein Team mit
   // Lineup (inkl. Ersatz) an; im Turnierbaum stehen dann die Team-Meldungen (EventTeamEntry.id) statt Spielern.
-  teamMode             Boolean       @default(false)
+  teamMode             Boolean          @default(false)
   teamSize             Int? // Spieler je Team im Match (z. B. 3 bei 3v3)
   teamMaxRoster        Int? // höchstens so viele Spieler im Lineup inkl. Ersatz (null = keine Grenze)
   maxTeams             Int? // höchstens so viele Teams (null = unbegrenzt)
@@ -392,10 +396,10 @@ model Event {
   coverImageUrl        String? // Eigenes Event-Bild (Vercel Blob). Leer = Spiel-Cover, sonst EventCoverDefault
   // OMA Original (nur Mods): Logo-Siegel auf dem Cover. Termine einer Original-Reihe gelten auch ohne
   // dieses Feld als Original (lib/oma-original.ts).
-  omaOriginal          Boolean       @default(false)
+  omaOriginal          Boolean          @default(false)
   // Token für die öffentliche OBS-Overlay-Route (/overlay/[id]?token=…). Wird lazy bei der
   // ersten Streamer-Anmeldung erzeugt, ein Event hat höchstens einen Link für alle Streamer.
-  overlayToken         String?       @unique
+  overlayToken         String?          @unique
   // Live-Steuerungszustand des Overlays waehrend des Streams (Touchscreen-Widget) — JSON:
   // { hidden: ElementKey[], zoom: ElementKey | null, scene: "pause" | null,
   //   announcement: { id, text, until, countdown } | null } — scene = "Pause für alle",
@@ -403,7 +407,7 @@ model Event {
   // zur Laufzeit, das per URL festgelegte Standardlayout (Position/Groesse) bleibt Basis.
   // Fehlt das Feld oder ist es leer, verhaelt sich das Overlay exakt wie zuvor (safe default).
   overlayControlJson   String?
-  discordEventId       String?       @unique
+  discordEventId       String?          @unique
   discordMessageId     String? // Message-ID der Bot-Ankündigung (zum nachträglichen Löschen)
   discordChannelId     String? // Kanal-ID für Bot-Nachrichten (überschreibt DISCORD_EVENTS_CHANNEL_ID)
   seriesId             String?
@@ -425,7 +429,7 @@ model Event {
   // Zeitpunkt des ERSTEN Abschlusses (bleibt bei Re-Edit stehen). Treibt die Siegerehrung im
   // OBS-Overlay und hält das Event danach kurz im Streamer-Overlay (lib/overlay-active-event.ts).
   completedAt          DateTime?
-  createdAt            DateTime      @default(now())
+  createdAt            DateTime         @default(now())
 
   // Ehem. Tournament-Felder (zusammengeführt)
   format                String? // single_elimination | double_elimination (Legacy, nicht mehr wählbar) | round_robin | liga (= round_robin mit Hin-/Rückrunde) | ffa | coop_stats | avg_stats
@@ -865,17 +869,17 @@ model EventCommunityStreamer {
 }
 
 model EventRegistration {
-  id          String    @id @default(cuid())
+  id          String          @id @default(cuid())
   userId      String
   eventId     String
-  joinedAt    DateTime  @default(now())
-  attended    Boolean   @default(false)
-  role        String    @default("player") // "player" | "spectator"
+  joinedAt    DateTime        @default(now())
+  attended    Boolean         @default(false)
+  role        String          @default("player") // "player" | "spectator"
   checkedInAt DateTime? // Check-in vor Turnierstart (nur relevant bei Event.checkInEnabled)
   // Team-Modus: Spieler im Lineup dieser Team-Meldung (Stamm- oder Ersatzspieler, alle spielberechtigt)
   teamEntryId String?
-  user        User      @relation(fields: [userId], references: [id])
-  event       Event     @relation(fields: [eventId], references: [id])
+  user        User            @relation(fields: [userId], references: [id])
+  event       Event           @relation(fields: [eventId], references: [id])
   teamEntry   EventTeamEntry? @relation(fields: [teamEntryId], references: [id], onDelete: Cascade)
 
   @@unique([userId, eventId])
@@ -969,7 +973,7 @@ model SquadMembership {
 /// Team-Meldung zu einem Event im Team-Modus (Event.teamMode). Das Lineup sind die EventRegistrations mit
 /// teamEntryId. Im Turnierbaum steht die id dieser Zeile als Teilnehmer (Match.player1Id/player2Id/winnerId).
 model EventTeamEntry {
-  id             String    @id @default(cuid())
+  id             String   @id @default(cuid())
   eventId        String
   squadId        String?
   name           String // Teamname beim Anmelden (bleibt stehen, falls das Team später aufgelöst wird)
@@ -977,7 +981,7 @@ model EventTeamEntry {
   registeredById String?
   seed           Int?
   groupIndex     Int? // nur group_knockout: Gruppe (0 = A)
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime @default(now())
 
   event         Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
   squad         Squad?              @relation(fields: [squadId], references: [id], onDelete: SetNull)
@@ -1191,9 +1195,9 @@ model Donation {
 model UserActivityYear {
   userId       String
   year         Int
-  messages     Int  @default(0)
-  voiceMinutes Int  @default(0)
-  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     Int    @default(0)
+  voiceMinutes Int    @default(0)
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, year])
 }
@@ -2137,6 +2141,8 @@ model RoadmapItem {
   title       String
   description String?
   category    String? // wie IDEA_CATEGORIES (feature | app | server | other)
+  /// Funktion aus lib/funktionen/catalog.ts, zu der der Punkt gehört (Anzeige "Jetzt in Arbeit" auf /funktionen)
+  feature     String?
   status      String    @default("PLANNED") // PLANNED (in Arbeit) | DONE (umgesetzt)
   createdById String
   createdAt   DateTime  @default(now())
@@ -2170,6 +2176,8 @@ model RoadmapUpdate {
 
 /// Neuigkeiten auf der Roadmap (Team): kleine Meldungen zu Bugfixes, Updates und Infos — ein, zwei Sätze,
 /// optional mit Details (Markdown) und Screenshots, optional einem Roadmap-Punkt zugeordnet.
+/// Nicht mehr genutzt (2026-12): Neuigkeiten stehen jetzt im Änderungsprotokoll (lib/funktionen/changelog.ts).
+/// Bleibt nur, damit db push die Tabelle mit evtl. vorhandenen Daten nicht löschen will.
 model RoadmapNews {
   id           String   @id @default(cuid())
   kind         String   @default("update") // fix | update | info
@@ -2185,6 +2193,63 @@ model RoadmapNews {
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
+}
+
+/// Feedback zu einer Funktion (/funktionen): Problem, Wunsch, Frage oder Lob. feature = Slug aus
+/// lib/funktionen/catalog.ts (oder "neue-funktion"). id ist die sichtbare Nummer (#42) — "behebe #42" landet
+/// im Änderungsprotokoll (changelog.ts → fixes) und setzt die Meldung nach dem Deploy auf erledigt.
+model FeatureFeedback {
+  id         Int       @id @default(autoincrement())
+  feature    String
+  kind       String // problem | wish | question | praise
+  body       String
+  imageUrls  String[]  @default([])
+  /// problem: open | confirmed | fixed · wish: open | planned | done | declined · question: open | answered · praise: open
+  status     String    @default("open")
+  statusAt   DateTime?
+  /// Begründung/Notiz des Teams zum Status (z. B. warum ein Wunsch abgelehnt wurde)
+  statusNote String?
+  /// Seite, Gerät, Browser (Feedback-Knopf)
+  context    Json?
+  authorId   String
+  hiddenAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  author  User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes   FeatureFeedbackVote[]
+  replies FeatureFeedbackReply[]
+
+  @@index([feature, createdAt])
+  @@index([status])
+}
+
+/// "Ich auch" (Problem) bzw. "Will ich auch" (Wunsch)
+model FeatureFeedbackVote {
+  feedbackId Int
+  userId     String
+  createdAt  DateTime @default(now())
+
+  feedback FeatureFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([feedbackId, userId])
+}
+
+/// Antworten unter einem Feedback (Team-Antworten werden hervorgehoben)
+model FeatureFeedbackReply {
+  id         String    @id @default(cuid())
+  feedbackId Int
+  authorId   String
+  body       String
+  isTeam     Boolean   @default(false)
+  hiddenAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  feedback FeatureFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  author   User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId, createdAt])
 }
 
 /// Event-Vorschlag im Community-Board: jemand wünscht sich ein Event, andere sagen "Ich wäre dabei",
@@ -3076,7 +3141,7 @@ model StudioResultCalibration {
 /// Teilbare Bildkarten (lib/share-card): wie oft geteilt wird und wie viele über geteilte Links kommen.
 model ShareCardEvent {
   id        String   @id @default(cuid())
-  kind      String // event | result | wanderpokal | series | year | week | profile
+  kind      String // event | result | wanderpokal | series | year | week | profile | rewind | replay
   targetId  String?
   userId    String? // wer geteilt hat bzw. wer über den Link kam (falls angemeldet)
   action    String // share | download | copy | visit
@@ -3084,4 +3149,38 @@ model ShareCardEvent {
 
   @@index([kind, createdAt])
   @@index([action, createdAt])
+}
+
+// ── Community-News (lib/news) ────────────────────────────────────────────────
+
+/// Monatsausgabe der Community-News. Erscheint per Cron am 1. um 18 Uhr für den Vormonat.
+/// Die Folien entstehen live aus den Daten (lib/news/monthly-data.ts); eingefroren werden nur die
+/// Games-News, weil sich die externen Feeds danach ändern.
+model NewsIssue {
+  id           String          @id @default(cuid())
+  year         Int
+  month        Int // 1–12, der berichtete Monat
+  publishedAt  DateTime        @default(now())
+  gamesJson    String? // JSON: GameNewsItem[] (lib/news/types.ts), Stand bei Erscheinen
+  hiddenSlides String[]        @default([]) // von Admins ausgeblendete Folien (Folien-Schlüssel)
+  hidden       Boolean         @default(false) // ganze Ausgabe zurückgezogen
+  createdAt    DateTime        @default(now())
+  views        NewsIssueView[]
+
+  @@unique([year, month])
+}
+
+/// Wer eine Monatsausgabe geöffnet bzw. bis zum Ende angesehen hat (Belohnung einmal je Ausgabe).
+model NewsIssueView {
+  id          String    @id @default(cuid())
+  issueId     String
+  userId      String
+  openedAt    DateTime  @default(now())
+  completedAt DateTime?
+  rewardedAt  DateTime?
+  issue       NewsIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issueId, userId])
+  @@index([userId])
 }

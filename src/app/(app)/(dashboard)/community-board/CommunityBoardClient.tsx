@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ThumbsUp, Loader2, Star, Flag, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Lightbulb, Plus, Pencil } from "@/components/icons";
+import { ThumbsUp, Loader2, Star, Flag, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Plus, Pencil } from "@/components/icons";
 import { useRouter } from "next/navigation";
-import { stashCompose } from "./compose";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -527,11 +526,10 @@ function ShareButton({ entry }: { entry: FeedEntry }) {
   );
 }
 
-/** "⋯"-Menü: Idee dazu, Ergänzen, Bearbeiten, Bewertungen ansehen */
+/** "⋯"-Menü: Ergänzen, Bearbeiten, Bewertungen ansehen ("Idee dazu" entfällt seit 2026-12 — Ideen laufen über /funktionen) */
 function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: FeedEntry; mine: boolean; loggedIn: boolean; onContribute: () => void; onRemoved?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -560,12 +558,6 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
   }
   if (!items) return null;
 
-  function ideaFrom() {
-    setOpen(false);
-    stashCompose({ kind: "idea", prefill: { title: `Idee zu \u201e${entry.title ?? "Beitrag"}\u201c`, reportId: entry.id } });
-    router.push("/community-board?neu=1");
-  }
-
   return (
     <div ref={ref} className="relative ml-auto">
       <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Weitere Aktionen"
@@ -576,7 +568,6 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
         <div role="menu" className="absolute right-0 bottom-full z-20 mb-1 w-56 rounded-card border border-line-strong bg-surface-2 p-1 shadow-pop">
           {entry.kind === "report" && loggedIn && (
             <>
-              <button type="button" role="menuitem" onClick={ideaFrom} className={MENU_ITEM}><Lightbulb className="size-4" /> Idee dazu</button>
               <button type="button" role="menuitem" onClick={() => { setOpen(false); onContribute(); }} className={MENU_ITEM}><Plus className="size-4" /> Ergänzen</button>
             </>
           )}
