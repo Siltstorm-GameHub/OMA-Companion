@@ -12,8 +12,8 @@ function parseOcr(json: string | null) {
   if (!json) return null;
   try {
     const o = JSON.parse(json) as { source?: string; edited?: boolean; editedFields?: string[]; lobby?: boolean };
-    if (o.source !== "calibrated" && o.source !== "text") return null;
-    return { source: o.source as "calibrated" | "text", edited: !!o.edited, editedFields: Array.isArray(o.editedFields) ? o.editedFields : [], lobby: !!o.lobby };
+    if (o.source !== "calibrated" && o.source !== "text" && o.source !== "vision") return null;
+    return { source: o.source as "calibrated" | "text" | "vision", edited: !!o.edited, editedFields: Array.isArray(o.editedFields) ? o.editedFields : [], lobby: !!o.lobby };
   } catch { return null; }
 }
 

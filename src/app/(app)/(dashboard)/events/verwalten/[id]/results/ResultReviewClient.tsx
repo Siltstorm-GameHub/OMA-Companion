@@ -19,15 +19,17 @@ type Sub = {
   reviewNote: string | null;
   screenshotUrls: string[];
   original: { score1: number | null; score2: number | null; placement: number | null; score: number | null; statsJson: Record<string, number> | null } | null;
-  /** Aus der Desktop-App: Werte per Texterkennung aus dem Screenshot gelesen (calibrated = über die Kalibrierung des Spiels) */
-  ocr: { source: "calibrated" | "text"; edited: boolean; editedFields: string[]; lobby: boolean } | null;
+  /** Aus der Desktop-App: Werte per Texterkennung aus dem Screenshot gelesen (calibrated = über die Kalibrierung des Spiels,
+   *  vision = vom optionalen Bild-Modell auf dem PC des Melders) */
+  ocr: { source: "calibrated" | "text" | "vision"; edited: boolean; editedFields: string[]; lobby: boolean } | null;
   createdAt: string;
 };
 
 /** Hinweis für die Prüfung: Stammen die Werte aus der Erkennung, und hat der Melder sie danach geändert? */
 function OcrHint({ ocr }: { ocr: Sub["ocr"] }) {
   if (!ocr) return null;
-  const how = ocr.source === "calibrated" ? "über die Kalibrierung des Spiels" : "ohne Kalibrierung (unsicherer)";
+  const how = ocr.source === "calibrated" ? "über die Kalibrierung des Spiels"
+    : ocr.source === "vision" ? "vom Bild-Modell auf dem PC des Melders (unsicherer)" : "ohne Kalibrierung (unsicherer)";
   const lobby = ocr.lobby ? " · für die ganze Lobby eingelesen" : "";
   if (!ocr.edited) {
     return <p className="text-xs text-primary-fg">Aus dem Screenshot gelesen ({how}) und unverändert gemeldet{lobby}.</p>;

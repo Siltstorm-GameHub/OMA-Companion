@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { buildStudioFeed, pickLatestSetup } from "@/lib/hub/studio-feed";
+import { buildStudioFeed, pickLatestSetup, pickVisionFiles } from "@/lib/hub/studio-feed";
 
 /**
  * Öffentliche "Community-Datei" für die Desktop-App OMA Hub Studio (kein Login nötig).
@@ -38,7 +38,7 @@ async function ensureSha256(id: string, fileUrl: string): Promise<string | null>
 }
 
 export async function GET(req: NextRequest) {
-  const [downloads, games] = await Promise.all([
+  const [downloads, games, visionDownloads] = await Promise.all([
     prisma.hubDownload.findMany({
       where: { published: true, category: "setup" },
       select: { id: true, title: true, description: true, version: true, fileName: true, fileSize: true, fileUrl: true, sha256: true, createdAt: true },
@@ -49,12 +49,18 @@ export async function GET(req: NextRequest) {
       take: MAX_GAMES,
       select: { slug: true, name: true, aliases: true, steamAppId: true, coverUrl: true, inCount: true, wishCount: true },
     }),
+    // Optionales Bild-Modell der App (Dateiname entscheidet, siehe VISION_FILE_PATTERN)
+    prisma.hubDownload.findMany({
+      where: { published: true, OR: [{ fileName: { endsWith: ".gguf", mode: "insensitive" } }, { fileName: { startsWith: "llama-", mode: "insensitive" } }] },
+      select: { id: true, fileName: true, fileSize: true, createdAt: true },
+      take: 50,
+    }),
   ]);
 
   const setup = pickLatestSetup(downloads);
   if (setup && !setup.sha256) setup.sha256 = await ensureSha256(setup.id, setup.fileUrl);
 
-  const feed = buildStudioFeed({ origin: req.nextUrl.origin, setup, games });
+  const feed = buildStudioFeed({ origin: req.nextUrl.origin, setup, games, vision: pickVisionFiles(visionDownloads) });
   return NextResponse.json(feed, {
     headers: {
       // ohne Prüfsumme nicht lange cachen, damit sie beim nächsten Abruf nachgereicht wird

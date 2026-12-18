@@ -30,7 +30,8 @@ import { TEAM_KEY, isTeamRelation, teamForReport, teamOf } from "@/lib/tournamen
 function cleanOcr(v: unknown): string | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
-  const source = o.source === "calibrated" || o.source === "text" ? o.source : null;
+  // vision = vom optionalen Bild-Modell auf dem PC des Melders gelesen
+  const source = o.source === "calibrated" || o.source === "text" || o.source === "vision" ? o.source : null;
   if (!source) return null;
   const editedFields = Array.isArray(o.editedFields)
     ? o.editedFields.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 40)).slice(0, 12)
