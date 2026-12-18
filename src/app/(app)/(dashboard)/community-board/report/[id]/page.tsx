@@ -4,6 +4,7 @@ import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { reportFeedInclude, toReportFeedEntry } from "@/lib/report-feed";
 import { getSeriesParts } from "@/lib/journalist-service";
+import { withClipCards } from "@/lib/board-clips";
 import { postDisplayTitle } from "@/lib/post-display";
 import { plainExcerpt } from "@/lib/report-text";
 import BotPreviewShell from "@/components/BotPreviewShell";
@@ -55,7 +56,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   if (report.isDraft && report.authorId !== user.id && !hasMinRole(user.role, "moderator")) notFound();
 
   const parts = report.seriesId ? await getSeriesParts(report.seriesId) : [];
-  const entry = { ...toReportFeedEntry(report), seriesParts: parts };
+  const [withClip] = await withClipCards([toReportFeedEntry(report)]);
+  const entry = { ...withClip, seriesParts: parts };
 
   // Datumsfelder für die Client-Komponente serialisieren.
   return <ReportPageClient entry={JSON.parse(JSON.stringify(entry))} isDraft={report.isDraft} />;

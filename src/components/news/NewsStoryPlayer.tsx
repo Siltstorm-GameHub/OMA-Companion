@@ -158,7 +158,7 @@ export default function NewsStoryPlayer({
         </div>
 
         <div className="relative min-h-0 flex-1" aria-live="polite">
-          <ScaledSlide slide={slide} format="portrait" className="absolute inset-0" />
+          <ScaledSlide slide={slide} format="portrait" className="absolute inset-0" fill />
           <p className="sr-only">{[slide.kicker, slide.title, slide.text].filter(Boolean).join(". ")}</p>
         </div>
 

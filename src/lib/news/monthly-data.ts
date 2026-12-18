@@ -39,7 +39,7 @@ export function previousMonth(year: number, month: number): { year: number; mont
   return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
 }
 
-const personSelect = { id: true, name: true, username: true, image: true, shareCardHidden: true } as const;
+export const personSelect = { id: true, name: true, username: true, image: true, shareCardHidden: true } as const;
 type PersonRow = { id: string; name: string | null; username: string | null; image: string | null; shareCardHidden: boolean };
 
 export function toPerson(u: PersonRow, note?: string): NewsPerson {

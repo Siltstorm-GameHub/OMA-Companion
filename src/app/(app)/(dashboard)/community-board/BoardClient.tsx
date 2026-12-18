@@ -23,7 +23,7 @@ import { composeFromParams, takeCompose, type ComposeKind, type ComposeRequest }
 export interface BoardMe { id: string; name: string; image: string | null }
 
 type Sort = "new" | "top" | "mine" | "goal";
-type KindFilter = "post" | "media" | "idea" | "guide" | "proposal";
+type KindFilter = "post" | "media" | "idea" | "guide" | "proposal" | "clip";
 
 const SORTS: { key: Sort; label: string }[] = [
   { key: "new", label: "Neu" },
@@ -32,7 +32,8 @@ const SORTS: { key: Sort; label: string }[] = [
 ];
 const KINDS: { key: KindFilter; label: string }[] = [
   { key: "post", label: "Beiträge" },
-  { key: "media", label: "Fotos & Clips" },
+  { key: "media", label: "Bilder & Videos" },
+  { key: "clip", label: "Clips" },
   { key: "proposal", label: "Event-Vorschläge" },
   { key: "guide", label: "Anleitungen" },
 ];

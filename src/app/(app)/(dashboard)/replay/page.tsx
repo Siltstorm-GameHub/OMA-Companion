@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/roles";
 import { loadWeekData, WEEK_STORY_SEEN_COOKIE } from "@/lib/news/weekly-data";
 import { buildWeeklySlides } from "@/lib/news/weekly-slides";
+import { withLooks } from "@/lib/news/looks";
 import NewsStoryPlayer from "@/components/news/NewsStoryPlayer";
 
 export const metadata = { title: "Dein Replay" };
@@ -11,7 +12,8 @@ export default async function ReplayPage() {
   const me = await getSessionUser();
   if (!me) redirect("/login?callbackUrl=%2Freplay");
   const data = await loadWeekData(me.id, new Date(), { full: true });
-  const slides = data ? buildWeeklySlides(data) : null;
+  const built = data ? buildWeeklySlides(data) : null;
+  const slides = built ? await withLooks(built) : null;
   if (!data || !slides) redirect("/dashboard");
 
   return (

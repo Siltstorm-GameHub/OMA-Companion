@@ -6,6 +6,8 @@ import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
 import BoardSectionNav from "@/components/community/BoardSectionNav";
 import { clipYearOf } from "@/lib/clip-order";
+import Link from "next/link";
+import { clipPath, clipPostHref, clipRefOf } from "@/lib/clip-ref";
 
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -80,6 +82,10 @@ export default async function ClipGaleriePage() {
                     von <span className="text-primary-fg">{c.user.name ?? c.user.username ?? "Unbekannt"}</span>
                     {c.game && <> · {c.game}</>}
                     {" · "}{c.createdAt.toLocaleDateString("de-DE", { day: "numeric", month: "short" })}
+                  </p>
+                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    <Link href={clipPath(clipRefOf("studio", c.id))} className="font-semibold text-primary-fg hover:underline">Beiträge zum Clip →</Link>
+                    <Link href={clipPostHref(clipRefOf("studio", c.id))} className="text-muted hover:text-fg">Beitrag schreiben</Link>
                   </p>
                 </div>
               </div>

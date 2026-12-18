@@ -225,6 +225,22 @@ describe("Dein Replay", () => {
     assert.equal(s.at(-1)?.kind, "outlook");
   });
 
+  test("Siege zeigen die gewonnenen Events mit Cover", () => {
+    const s = buildWeeklySlides(week({ wins: 1, wonEvents: [{ id: "e1", title: "Cup", game: "RL", image: "x.jpg" }] }))!;
+    const r = s.find(x => x.key === "week-rank")!;
+    assert.equal(r.items?.[0].badge, "1. Platz");
+    assert.equal(r.image, "x.jpg");
+  });
+
+  test("Aufstieg ohne Sieg zeigt die Rangliste rund um dich", () => {
+    const me = { id: "u1", name: "Anna", image: null, place: 2, me: true };
+    const s = buildWeeklySlides(week({ rank: 2, rankBefore: 4, me, rankWindow: [{ id: "u3", name: "Max", image: null, place: 1 }, me] }))!;
+    const r = s.find(x => x.key === "week-rank")!;
+    assert.equal(r.kind, "ranking");
+    assert.equal(r.people?.length, 2);
+    assert.equal(s[0].people?.[0].id, "u1");
+  });
+
   test("Marke Replay mit Kalenderwoche und Abschiedssatz", () => {
     const s = buildWeeklySlides(week())!;
     assert.match(s[0].kicker, /^REPLAY · KW 50 · /);

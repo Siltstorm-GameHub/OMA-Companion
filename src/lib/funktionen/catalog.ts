@@ -170,7 +170,9 @@ export const FEATURES: FeatureDef[] = [
     href: "/community-board", routes: ["/community-board", "/interviews"],
     body:
       "Im Feed teilen Mitglieder Beiträge zu Events, Fotos, Clips, Berichte, Interviews und Anleitungen zu Spielen. " +
-      "Mit Daumen und Kommentaren zeigst du, was dir gefällt — das fließt in Gehalt und Ansehen der Verfasser ein.",
+      "Mit Daumen und Kommentaren zeigst du, was dir gefällt — das fließt in Gehalt und Ansehen der Verfasser ein. " +
+      "Neue Clips und die Sieger von Clip des Monats und Clip des Jahres erscheinen ebenfalls im Feed. Zu jedem Clip kannst du einen Beitrag schreiben, " +
+      "der Filter „Clips“ zeigt nur Clips und Beiträge dazu.",
   },
   {
     slug: "eventvorschlaege", kind: "feature", area: "community", title: "Eventvorschläge", icon: "Lightbulb",
@@ -190,17 +192,18 @@ export const FEATURES: FeatureDef[] = [
   {
     slug: "clips", kind: "feature", area: "community", title: "Clips", icon: "Clapperboard",
     summary: "Die besten Clips der Community, mit Clip des Monats und des Jahres.",
-    href: "/clip-galerie", routes: ["/clip-galerie", "/clip-des-monats", "/clip-des-jahres"],
-    body: "Reiche deine besten Momente ein. Jeden Monat wählt die Community den Clip des Monats, am Ende des Clip-Jahres den Clip des Jahres. In der Galerie bleiben alle Sieger sichtbar.",
+    href: "/clip-galerie", routes: ["/clip-galerie", "/clip-des-monats", "/clip-des-jahres", "/community-board/clip"],
+    body: "Reiche deine besten Momente ein. Jeden Monat wählt die Community den Clip des Monats, am Ende des Clip-Jahres den Clip des Jahres. In der Galerie bleiben alle Sieger sichtbar. " +
+      "Clips findest du im Community-Board unter „Clips“. Jeder Clip hat eine eigene Seite mit allen Beiträgen dazu — mit „Beitrag schreiben“ ergänzt du deinen eigenen.",
   },
   {
     slug: "rewind", kind: "feature", area: "community", title: "OMA Rewind", icon: "History",
     summary: "Der Monatsrückblick der Community — und dein persönliches Replay der Woche.",
     href: "/rewind", routes: ["/rewind", "/replay"], since: "2026-12-17",
-    body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen.",
+    body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen. Wer vorkommt, erscheint mit seinem Profildesign. Einzelne Folien, „Mein Monat“ und „Mein Replay“ lassen sich als Bild teilen.",
   },
   {
-    slug: "gameserver", kind: "feature", area: "community", title: "Gameserver", icon: "Server",
+    slug: "gameserver", kind: "feature", area: "games", title: "Gameserver", icon: "Server",
     summary: "Die Gameserver der Community — mit Status und Abstimmung über neue.",
     href: "/servers", routes: ["/servers"],
     body: "Hier siehst du alle Gameserver der Community mit Adresse und Status. Neue Server werden als Kandidaten vorgeschlagen, die Community stimmt ab.",

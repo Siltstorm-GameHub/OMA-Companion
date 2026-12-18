@@ -30,6 +30,20 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-18", feature: "clips", kind: "neu",
+    text: "Clips sind jetzt Teil des Community-Boards: Neue Clips und die Sieger von Clip des Monats und des Jahres erscheinen im Feed, und zu jedem Clip kannst du einen Beitrag schreiben.",
+    details: "Jeder Clip hat eine eigene Seite mit allen Beiträgen dazu. Im Feed zeigt der Filter „Clips“ nur Clips und Beiträge dazu. Läuft gerade eine Clip-Abstimmung, steht oben im Board ein Hinweis.",
+  },
+  {
+    date: "2026-12-18", feature: "allgemein", kind: "update",
+    text: "Die Navigation ist aufgeräumt: Clips und Funktionen findest du jetzt im Community-Board, Gameserver unter Games. Die Community-Seite am Handy zeigt oben, was gerade los ist, und die wichtigsten Bereiche mit einem kurzen Stand.",
+  },
+  {
+    date: "2026-12-18", feature: "rewind", kind: "update",
+    text: "OMA Rewind und Dein Replay zeigen jetzt Profilbilder mit Rahmen, Aura und Namensfarbe, dazu Spiel-Cover, Pokale und eine Mini-Rangliste rund um deinen Platz. Die Story füllt auf dem Handy den ganzen Bildschirm.",
+    details: "Einzelne Folien, „Mein Monat“ und „Mein Replay“ kannst du als Bild teilen — mit QR-Code und Link-Vorschau.",
+  },
+  {
     date: "2026-12-17", feature: "funktionen", kind: "neu",
     text: "Neue Seite „Funktionen“: alles, was die App kann, was sich zuletzt getan hat — und dein Feedback dazu. Sie ersetzt die Roadmap.",
     details: "Zu jeder Funktion kannst du Probleme melden, Wünsche äußern, Fragen stellen oder Lob dalassen. Ideen für ganz neue Funktionen wünschst du dir unter „Neue Funktion“.",

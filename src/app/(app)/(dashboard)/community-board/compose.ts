@@ -2,10 +2,12 @@
  * Übergabe an das Verfassen-Feld des Community-Boards (BoardComposer): Wer woanders "Beitrag dazu", "Erstellen"
  * oder "Idee dazu" tippt, landet im Feed mit vorbefülltem Editor. Zwei Wege:
  *  - URL (teilbar, z. B. von der Turnierseite): /community-board?neu=beitrag|idee|anleitung|vorschlag&event=<id>&werkzeug=bild|clip|umfrage|event
+ *    &clip=<Clip-Verweis> (Beitrag zu einem Clip, lib/clip-ref.ts)
  *  - sessionStorage (aus dem Büro, mit allen Vorbelegungen wie Vorlage, Kampagne, Bildwunsch): stashCompose() + /community-board?neu=1
  */
 
 import type { PostEditorPrefill, ReportEditorTool } from "@/components/community-jobs/ReportEditor";
+import { parseClipRef } from "@/lib/clip-ref";
 
 export type ComposeKind = "post" | "idea" | "guide" | "proposal";
 
@@ -51,7 +53,8 @@ export function composeFromParams(p: URLSearchParams): ComposeRequest | null {
   if (!kind || kind === "idea") return null;
   const eventId = p.get("event") ?? undefined;
   const tool = TOOL_BY_PARAM[p.get("werkzeug") ?? ""];
-  return { kind, eventId, tool };
+  const clipRef = kind === "post" && parseClipRef(p.get("clip")) ? p.get("clip")! : undefined;
+  return { kind, eventId, tool, ...(clipRef ? { prefill: { clipRef } } : {}) };
 }
 
 /** Link zum Verfassen-Feld (z. B. "Beitrag dazu erstellen" auf der Turnierseite) */

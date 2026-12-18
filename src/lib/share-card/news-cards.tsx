@@ -5,8 +5,10 @@ import { buildIssue, getIssue } from "@/lib/news/service";
 import { loadWeekData } from "@/lib/news/weekly-data";
 import { NEWS_BRAND, parseNewsSlug, type NewsPerson, type NewsSlide } from "@/lib/news/types";
 import { cardPerson, loadAvatar, loadImage, personSelect } from "./assets";
-import { Avatar, RankRow, StatTile, cut, hexA } from "./frame";
+import { RankRow, StatTile, cut, hexA } from "./frame";
 import type { CardContext, CardResult } from "./cards";
+import { nameStyle, StaticLookAvatar } from "@/components/news/look-avatar";
+import { getUserLook } from "@/lib/cosmetics/service";
 
 /**
  * Teilen-Karten von „OMA Rewind“ und „Dein Replay“ (Rahmen, QR-Code und Link setzt die Share-Route).
@@ -68,7 +70,7 @@ async function slideBody(slide: NewsSlide, story: boolean) {
 
       {slide.kind === "ranking" && people.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 36 }}>
-          {people.map((p, i) => <RankRow key={i} place={i + 1} name={p.name} avatar={p.avatar} value={p.note} />)}
+          {people.map((p, i) => <RankRow key={i} place={p.place ?? i + 1} name={p.name} avatar={p.avatar} value={p.note} />)}
         </div>
       )}
 
@@ -76,8 +78,8 @@ async function slideBody(slide: NewsSlide, story: boolean) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 26, marginTop: 40 }}>
           {people.map((p, i) => (
             <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 200 }}>
-              <Avatar src={p.avatar} name={p.name} size={people.length > 3 ? 130 : 170} ring={accent} />
-              <div style={{ display: "flex", fontSize: 30, fontWeight: 700, marginTop: 12 }}>{cut(p.name, 14)}</div>
+              <StaticLookAvatar person={{ ...p, image: p.avatar }} size={people.length > 3 ? 130 : 170} ring={accent} />
+              <div style={{ display: "flex", fontSize: 30, fontWeight: 700, marginTop: 18, ...nameStyle(p.look, true) }}>{cut(p.name, 14)}</div>
             </div>
           ))}
         </div>
@@ -134,7 +136,7 @@ export async function replayCard({ viewerId, now, format }: CardContext): Promis
   ]);
   if (!week || !user) return null;
   const me = cardPerson(user, viewerId);
-  const avatar = await loadAvatar(me.image);
+  const [avatar, look] = await Promise.all([loadAvatar(me.image), getUserLook(viewerId).catch(() => ({}))]);
   const story = format === "story";
   const tiles = ([
     [week.events, week.events === 1 ? "Event" : "Events"],
@@ -153,9 +155,9 @@ export async function replayCard({ viewerId, now, format }: CardContext): Promis
     body: (
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <Avatar src={avatar} name={me.name} size={story ? 130 : 110} ring={accent} />
+          <StaticLookAvatar person={{ id: viewerId, name: me.name, image: avatar, look }} size={story ? 150 : 124} ring={accent} />
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: BRAND.textDim }}>{cut(me.name, 22)}</div>
+            <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: BRAND.textDim, ...nameStyle(look, true) }}>{cut(me.name, 22)}</div>
             <div style={{ display: "flex", fontSize: story ? 80 : 66, fontWeight: 800, lineHeight: 1.05 }}>Meine Woche</div>
           </div>
         </div>

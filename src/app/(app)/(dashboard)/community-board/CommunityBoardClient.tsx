@@ -21,11 +21,13 @@ import { formatBerlinDate } from "@/lib/time";
 import TrimmedVideo from "@/components/community-jobs/TrimmedVideo";
 import PostPollCard from "@/components/community-jobs/PostPollCard";
 import type { PollView } from "@/lib/post-poll";
+import type { BoardClip } from "@/lib/clip-ref";
+import { ClipFeedCard, ClipMini } from "@/components/clips/BoardClipCards";
 
 interface Author { id: string; username: string | null; name: string | null; image: string | null; rankPoints: number }
 interface SubEntity { id: string; author: Author; upvotes: number; url?: string; caption?: string }
 export interface FeedEntry {
-  kind: "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal";
+  kind: "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal" | "clip";
   id: string;
   publishedAt: string;
   title?: string;
@@ -89,6 +91,11 @@ export interface FeedEntry {
   poll?: PollView | null;
   hasOwnTitle?: boolean;
   template?: string | null;
+  /** Clip (Eintrag "clip") bzw. der Clip, zu dem ein Beitrag geschrieben wurde */
+  clip?: BoardClip | null;
+  clipRef?: string | null;
+  /** Clip: Zahl der Beiträge dazu */
+  postCount?: number;
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -105,7 +112,8 @@ function kindLabel(e: FeedEntry): string {
   if (e.kind === "idea") return "Idee";
   if (e.kind === "guide") return "Anleitung";
   if (e.kind === "proposal") return "Event-Vorschlag";
-  return reportCategoryLabel(e.category) ?? "Beitrag";
+  if (e.kind === "clip") return "Clip";
+  return reportCategoryLabel(e.category) ?? (e.clip ? "Beitrag zum Clip" : "Beitrag");
 }
 
 function authorLabel(a: Author): string {
@@ -432,6 +440,11 @@ export function FeedCard({ entry, currentUserId, isJournalist, onChanged, expand
   const mine = entry.author.id === currentUserId;
   const loggedIn = !!currentUserId && isJournalist;
 
+  // Clip als eigener Eintrag: eigene Karte (Beitrag schreiben, Beiträge dazu, Teilen)
+  if (entry.kind === "clip" && entry.clip) {
+    return <ClipFeedCard clip={entry.clip} publishedAt={entry.publishedAt} postCount={entry.postCount ?? 0} highlight={highlight} />;
+  }
+
   return (
     <article id={`${entry.kind}-${entry.id}`}
       className={`scroll-mt-24 rounded-card border bg-surface p-4 sm:p-5 space-y-3 shadow-card transition-colors duration-700 ${highlight ? "border-primary/60 ring-2 ring-primary/30" : "border-line"}`}>
@@ -455,6 +468,7 @@ export function FeedCard({ entry, currentUserId, isJournalist, onChanged, expand
       {entry.kind === "guide" && <GuideBody entry={entry} />}
       {entry.kind === "proposal" && <ProposalBody entry={entry} currentUserId={currentUserId} onChanged={onChanged} />}
 
+      {entry.kind === "report" && entry.clip && <ClipMini clip={entry.clip} />}
       {(entry.kind === "report" || entry.kind === "proposal") && entry.event?.startAt && <EventMiniCard event={entry.event} />}
 
       {/* Aktionsleiste: gleich für alle Arten */}

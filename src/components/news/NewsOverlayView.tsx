@@ -5,6 +5,7 @@ import { CountUp } from "@/components/CountUp";
 import { BRAND_LOGO } from "@/lib/brand";
 import type { NewsIssueData } from "@/lib/news/types";
 import NewsSlideCanvas from "./NewsSlideCanvas";
+import { domAvatar } from "./ScaledSlide";
 
 /** Anzeigedauer je Folie im Stream und Abstand der Aktualisierung. */
 const SLIDE_MS = 8000;
@@ -53,6 +54,7 @@ export default function NewsOverlayView({ src = "/api/news/latest" }: { src?: st
         slide={issue.slides[i]}
         format="landscape"
         logo={BRAND_LOGO}
+        renderAvatar={domAvatar}
         animate
         position={{ index: i, total: count }}
         fontFamily="var(--font-display, 'Space Grotesk', sans-serif)"

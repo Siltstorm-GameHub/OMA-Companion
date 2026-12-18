@@ -1726,6 +1726,7 @@ model JobReport {
   legacyType           String? // migriert aus: marketing_post | asset_upload — null = als Beitrag/Bericht entstanden
   scheduledAt          DateTime? // Entwurf wird zu diesem Zeitpunkt automatisch veröffentlicht (Cron), null = nicht geplant
   legacyId             String? // ID des migrierten Werbe-Posts bzw. des ersten Bildes der Upload-Gruppe
+  clipRef              String? // Beitrag zu einem Clip: "s-<StudioClip.id>" oder "n-<ClipNomination.id>" (lib/clip-ref.ts), kein FK
 
   author        User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
   event         Event?                  @relation(fields: [eventId], references: [id])
@@ -1744,6 +1745,7 @@ model JobReport {
   @@index([campaignId])
   @@index([legacyId])
   @@index([scheduledAt])
+  @@index([clipRef])
 }
 
 /// Berichtsreihe eines Journalisten (z.B. "Turnier-Rückblick: Teil 1–3").

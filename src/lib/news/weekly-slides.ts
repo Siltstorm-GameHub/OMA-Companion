@@ -1,6 +1,6 @@
 import { BRAND } from "@/lib/brand";
 import { fill, pick, plural } from "./templates";
-import { NEWS_BRAND, type NewsItem, type NewsSlide } from "./types";
+import { NEWS_BRAND, type NewsItem, type NewsPerson, type NewsSlide } from "./types";
 
 /**
  * „Dein Replay“ — persönliche Mini-Story über die Vorwoche, ersetzt den früheren Wochenrückblick der Übersicht.
@@ -16,6 +16,8 @@ export interface WeekData {
   /** "7.–13. Dez." */
   label: string;
   name: string;
+  /** Eigenes Profilbild (mit Profildesign) fürs Cover */
+  me?: NewsPerson;
   events: number;
   wins: number;
   coins: number;
@@ -25,18 +27,22 @@ export interface WeekData {
   /** Platz in der Monatsrangliste jetzt und vor einer Woche */
   rank: number | null;
   rankBefore: number | null;
+  /** Gewonnene Events der Woche (mit Cover) */
+  wonEvents?: { id: string; title: string; game: string | null; image: string | null }[];
+  /** Ausschnitt der Monatsrangliste rund um den eigenen Platz */
+  rankWindow?: NewsPerson[];
   /** Das stärkste Community-Highlight der Woche */
-  highlight: { kicker: string; title: string; text: string; image: string | null; href: string } | null;
+  highlight: { kicker: string; title: string; text: string; image: string | null; href: string; people?: NewsPerson[] } | null;
   /** Eigene angemeldete Events der nächsten 7 Tage */
   upcoming: { id: string; title: string; startAt: string; game: string | null; image: string | null }[];
   /** Kalenderwoche der berichteten Woche (ISO) */
   week: number;
   /** Persönliche Bestwerte der Woche (neuer Blocks-Rekord, Tipp-Serie, gehaltener Pokal …) */
-  bests: { title: string; subtitle?: string }[];
+  bests: { title: string; subtitle?: string; image?: string | null }[];
   /** Neuigkeiten zu den eigenen Spielen (GameSwipe "Am Start"/"Würde ich holen"): Updates, Angebote, Erscheinungen */
   games: NewsItem[];
   /** Was man jetzt noch tun kann (offene Abstimmungen, Quests, Tipps) */
-  todos: { title: string; subtitle?: string; href: string }[];
+  todos: { title: string; subtitle?: string; href: string; image?: string | null }[];
 }
 
 const INTRO = ["Deine Woche bei OMA", "Das war deine Woche", "Kurzer Blick zurück"];
@@ -64,6 +70,7 @@ export function buildWeeklySlides(d: WeekData): NewsSlide[] | null {
   slides.push({
     key: "week-cover", kind: "cover", kicker: `${NEWS_BRAND.replay.short} · KW ${d.week} · ${d.label.toUpperCase()}`,
     title: say("intro", INTRO), text: say("intro-text", INTRO_TEXT), accent: BRAND.tealLight, score: 100, memberOnly: true,
+    ...(d.me ? { people: [d.me] } : {}),
   });
 
   const stats = [
@@ -86,10 +93,16 @@ export function buildWeeklySlides(d: WeekData): NewsSlide[] | null {
     const lines: string[] = [];
     if (d.wins > 0) lines.push(`${plural(d.wins, "Sieg", "Siege")} diese Woche.`);
     if (climbed > 0 && d.rank !== null) lines.push(`${plural(climbed, "Platz", "Plätze")} nach oben – jetzt Platz ${d.rank}.`);
+    const won = d.wins > 0 ? (d.wonEvents ?? []) : [];
+    const ranking = d.wins === 0 && (d.rankWindow?.length ?? 0) > 1;
     slides.push({
-      key: "week-rank", kind: "personal", kicker: d.wins > 0 ? "DEINE SIEGE" : "DEIN AUFSTIEG",
+      key: "week-rank", kind: ranking ? "ranking" : "personal", kicker: d.wins > 0 ? "DEINE SIEGE" : "DEIN AUFSTIEG",
       title: d.wins > 0 ? (d.wins === 1 ? "Sieg!" : `${d.wins} Siege!`) : `Platz ${d.rank}`,
-      text: lines.join(" "), accent: "#fbbf24", value: d.wins > 0 ? d.wins : d.rank ?? undefined, score: 80, memberOnly: true,
+      text: lines.join(" "), accent: "#fbbf24", score: 80, memberOnly: true,
+      // Siege: die gewonnenen Events mit Cover; nur Aufstieg: die Rangliste rund um dich
+      image: won[0]?.image ?? null,
+      ...(won.length > 0 ? { items: won.slice(0, 3).map<NewsItem>(e => ({ title: e.title, subtitle: e.game ?? undefined, image: e.image, badge: "1. Platz", href: `/tournament/${e.id}` })) } : {}),
+      ...(ranking ? { people: d.rankWindow } : won.length === 0 && d.me ? { people: [d.me] } : {}),
       cta: { label: "Zur Rangliste", href: "/leaderboard" },
     });
   }
@@ -99,7 +112,8 @@ export function buildWeeklySlides(d: WeekData): NewsSlide[] | null {
       key: "week-best", kind: "record", kicker: "DEINE BESTWERTE",
       title: d.bests.length === 1 ? d.bests[0].title : say("best", BEST_TITLE),
       text: d.bests.length === 1 ? d.bests[0].subtitle : undefined, accent: "#fb923c",
-      items: d.bests.length > 1 ? d.bests.slice(0, 3).map(b => ({ title: b.title, subtitle: b.subtitle })) : undefined,
+      image: d.bests.find(b => b.image)?.image ?? null,
+      items: d.bests.length > 1 || d.bests[0].image ? d.bests.slice(0, 3).map(b => ({ title: b.title, subtitle: b.subtitle, image: b.image })) : undefined,
       score: 75, memberOnly: true,
     });
   }
@@ -108,6 +122,7 @@ export function buildWeeklySlides(d: WeekData): NewsSlide[] | null {
     slides.push({
       key: "week-highlight", kind: "winners", kicker: d.highlight.kicker, title: d.highlight.title, text: d.highlight.text,
       accent: "#f472b6", image: d.highlight.image, cta: { label: "Ansehen", href: d.highlight.href }, score: 70,
+      ...(d.highlight.people?.length ? { people: d.highlight.people } : {}),
     });
   }
 
@@ -123,7 +138,8 @@ export function buildWeeklySlides(d: WeekData): NewsSlide[] | null {
     slides.push({
       key: "week-todo", kind: "todo", kicker: "NOCH OFFEN FÜR DICH", title: say("todo", TODO_TITLE),
       text: "Hier kannst du noch Münzen holen.", accent: "#34d399",
-      items: d.todos.slice(0, 3).map(t => ({ title: t.title, subtitle: t.subtitle, href: t.href })),
+      image: d.todos.find(t => t.image)?.image ?? null,
+      items: d.todos.slice(0, 3).map(t => ({ title: t.title, subtitle: t.subtitle, href: t.href, image: t.image })),
       cta: { label: "Los geht's", href: d.todos[0].href }, score: 62, memberOnly: true,
     });
   }

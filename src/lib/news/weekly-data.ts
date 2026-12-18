@@ -6,7 +6,9 @@ import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { getWanderpokal } from "@/lib/wanderpocal";
 import { getBerlinDateParts } from "@/lib/time";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
-import { monthBounds } from "./monthly-data";
+import { monthBounds, personSelect, toPerson } from "./monthly-data";
+import { appBaseUrl } from "@/lib/brand";
+import type { NewsPerson } from "./types";
 import { isMinigameEnabled } from "@/lib/minigames-config";
 import { fmt, joinNames } from "./templates";
 import { personalGameNews } from "./games";
@@ -65,10 +67,10 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
   const monthStart = monthBounds(year, month).start;
 
   const [user, regs, coins, rankPoints, reports, ideas, proposals, quests, gainsNow, gainsBefore, weekEvents, reigns, upcoming] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: personSelect }),
     prisma.eventRegistration.findMany({
       where: { userId, role: "player", event: { startAt: range, hidden: false } },
-      select: { event: { select: { completionData: true } } },
+      select: { event: { select: { id: true, title: true, game: true, coverImageUrl: true, completionData: true } } },
     }),
     prisma.pointTransaction.aggregate({ where: { userId, createdAt: range, amount: { gt: 0 }, reason: { startsWith: COIN_PREFIX } }, _sum: { amount: true } }),
     prisma.pointTransaction.aggregate({ where: { userId, createdAt: range, amount: { gt: 0 }, reason: { startsWith: RANK_PREFIX } }, _sum: { amount: true } }),
@@ -93,17 +95,26 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
   ]);
   if (!user) return null;
 
-  let wins = 0;
+  const wonRaw: typeof regs[number]["event"][] = [];
   for (const r of regs) {
-    try { if (r.event.completionData && eventMedalPlaces(JSON.parse(r.event.completionData)).get(userId) === 1) wins++; } catch { /* übersprungen */ }
+    try { if (r.event.completionData && eventMedalPlaces(JSON.parse(r.event.completionData)).get(userId) === 1) wonRaw.push(r.event); } catch { /* übersprungen */ }
   }
+  const wins = wonRaw.length;
+  // Cover und Rangliste braucht nur die Story selbst, nicht die Kachel der Übersicht
+  const wonEvents = !opts.full ? [] : await Promise.all(wonRaw.slice(0, 3).map(async e => ({
+    id: e.id, title: e.title, game: e.game, image: e.coverImageUrl ?? await getGameCoverUrlAsync(e.game),
+  })));
+  const me = toPerson(user);
+  const rankWindow = opts.full ? await loadRankWindow(gainsNow, userId) : [];
   const rankOf = (rows: { userId: string; _sum: { amount: number | null } }[] | null) =>
     rows ? monthlyRanking(new Map(rows.map(g => [g.userId, g._sum.amount ?? 0]))).find(r => r.id === userId)?.rank ?? null : null;
 
   // Community-Highlight: neuer Wanderpokal-Halter, sonst das größte Event mit Sieger
   let highlight: WeekData["highlight"] = null;
+  let highlightPeople: NewsPerson[] = [];
   const nameOf = async (ids: string[]) => {
-    const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true } });
+    const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: personSelect });
+    highlightPeople = ids.map(id => us.find(u => u.id === id)).filter(Boolean).slice(0, 4).map(u => toPerson(u!));
     return joinNames(ids.map(id => us.find(u => u.id === id)).filter(Boolean).map(u => u!.name ?? u!.username ?? "Mitglied"));
   };
   const reign = reigns[0];
@@ -113,6 +124,7 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
       kicker: "WANDERPOKAL", title: `${await nameOf(reign.holderIds)} holt den Pokal`,
       text: `„${trophy.title}“ hat einen neuen Halter.`, image: null, href: "/leaderboard#pokalvitrine",
     };
+    highlight.people = highlightPeople;
   } else {
     const best = weekEvents
       .map(e => {
@@ -128,6 +140,7 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
         text: `${best.e.title}${best.e.game ? ` · ${best.e.game}` : ""} – mit ${best.e._count.registrations} Teilnehmenden.`,
         image: best.e.coverImageUrl ?? await getGameCoverUrlAsync(best.e.game), href: `/tournament/${best.e.id}`,
       };
+      highlight.people = highlightPeople;
     }
   }
 
@@ -145,7 +158,7 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
     : [[], [], []];
 
   return {
-    weekKey, label, week: isoWeek(start), bests, todos, games,
+    weekKey, label, week: isoWeek(start), bests, todos, games, me, wonEvents, rankWindow,
     name: (user.name ?? user.username ?? "du").split(" ")[0],
     events: regs.length, wins,
     coins: Math.round(coins._sum.amount ?? 0), rankPoints: Math.round(rankPoints._sum.amount ?? 0),
@@ -154,6 +167,23 @@ export async function loadWeekData(userId: string, now: Date, opts: { full?: boo
     highlight, upcoming: upcomingEvents,
   };
 }
+
+/** Monatsrangliste rund um den eigenen Platz: einer davor, du, einer danach (oben: die ersten drei). */
+async function loadRankWindow(gains: { userId: string; _sum: { amount: number | null } }[], userId: string): Promise<NewsPerson[]> {
+  const ranking = monthlyRanking(new Map(gains.map(g => [g.userId, g._sum.amount ?? 0])));
+  const i = ranking.findIndex(r => r.id === userId);
+  if (i < 0) return [];
+  const from = Math.max(0, Math.min(i - 1, ranking.length - 3));
+  const slice = ranking.slice(from, from + 3);
+  const users = await prisma.user.findMany({ where: { id: { in: slice.map(r => r.id) } }, select: personSelect });
+  return slice.flatMap(r => {
+    const u = users.find(x => x.id === r.id);
+    return u ? [{ ...toPerson(u, `${fmt(Math.round(r.points))} Rang-Punkte`), place: r.rank, ...(r.id === userId ? { me: true } : {}) }] : [];
+  });
+}
+
+/** Pokal-Symbol als absolute Adresse (Folienbild und Teilen-Karte laden es von außen). */
+const trophyIcon = (icon: string) => (icon.startsWith("http") ? icon : `${appBaseUrl()}${icon}`);
 
 const fmtDay = (d: Date) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin" }).format(d);
 
@@ -176,8 +206,8 @@ async function loadBests(userId: string, start: Date, end: Date, weekKey: string
   for (const r of reigns) {
     const t = getWanderpokal(r.trophy);
     if (!t) continue;
-    if (r.startedAt >= start && r.startedAt < end) out.push({ title: `Pokal geholt: ${t.title}`, subtitle: "Jetzt gilt es, ihn zu verteidigen." });
-    else if (r.defenseEventIds.some(id => defendedThisWeek.has(id))) out.push({ title: `Pokal verteidigt: ${t.title}`, subtitle: `Du hältst ihn seit dem ${fmtDay(r.startedAt)}.` });
+    if (r.startedAt >= start && r.startedAt < end) out.push({ title: `Pokal geholt: ${t.title}`, subtitle: "Jetzt gilt es, ihn zu verteidigen.", image: trophyIcon(t.icon) });
+    else if (r.defenseEventIds.some(id => defendedThisWeek.has(id))) out.push({ title: `Pokal verteidigt: ${t.title}`, subtitle: `Du hältst ihn seit dem ${fmtDay(r.startedAt)}.`, image: trophyIcon(t.icon) });
   }
   return out;
 }
@@ -195,16 +225,16 @@ async function loadTodos(userId: string, now: Date): Promise<WeekData["todos"]> 
     isMinigameEnabled("prediction").catch(() => false),
     prisma.event.findMany({
       where: { type: "tournament", hidden: false, status: { notIn: ["finished", "cancelled", "archived"] }, startAt: { gt: now, lt: weekAhead } },
-      orderBy: { startAt: "asc" }, select: { id: true, title: true },
+      orderBy: { startAt: "asc" }, select: { id: true, title: true, game: true, coverImageUrl: true },
     }),
     prisma.gameVote.findMany({
       where: { status: "open", closesAt: { gt: now }, ballots: { none: { userId } } },
-      orderBy: { closesAt: "asc" }, take: 1, select: { closesAt: true, event: { select: { id: true, title: true } } },
+      orderBy: { closesAt: "asc" }, take: 1, select: { closesAt: true, event: { select: { id: true, title: true, game: true, coverImageUrl: true } } },
     }),
   ]);
   const out: WeekData["todos"] = [];
   if (contest && contest.votes.length === 0) {
-    out.push({ title: "Clip des Monats wählen", subtitle: `Bis ${fmtDay(contest.votingEndsAt)} · +${contest.participationCoins} Münzen`, href: "/clip-des-monats" });
+    out.push({ title: "Clip des Monats wählen", subtitle: `Bis ${fmtDay(contest.votingEndsAt)} · +${contest.participationCoins} Münzen`, href: "/clip-des-monats", image: `${appBaseUrl()}/clip-contest-voting.png` });
   }
   const open = quests.filter(q => q.progress.length === 0);
   if (open.length > 0) {
@@ -221,10 +251,16 @@ async function loadTodos(userId: string, now: Date): Promise<WeekData["todos"]> 
         title: "Sieger tippen",
         subtitle: untipped.length === 1 ? untipped[0].title : `${untipped.length} Turniere in den nächsten 7 Tagen`,
         href: `/tournament/${untipped[0].id}`,
+        image: untipped[0].coverImageUrl ?? await getGameCoverUrlAsync(untipped[0].game),
       });
     }
   }
   const vote = gameVotes[0];
-  if (vote?.event) out.push({ title: "Spiel mitbestimmen", subtitle: `${vote.event.title} · bis ${fmtDay(vote.closesAt)}`, href: `/tournament/${vote.event.id}` });
+  if (vote?.event) {
+    out.push({
+      title: "Spiel mitbestimmen", subtitle: `${vote.event.title} · bis ${fmtDay(vote.closesAt)}`, href: `/tournament/${vote.event.id}`,
+      image: vote.event.coverImageUrl ?? await getGameCoverUrlAsync(vote.event.game),
+    });
+  }
   return out;
 }

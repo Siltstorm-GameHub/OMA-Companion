@@ -8,6 +8,7 @@ import { reportFeedInclude, toReportFeedEntry } from "@/lib/report-feed";
 import { publishDueScheduledPosts } from "@/lib/journalist-service";
 import { resolveDuePolls } from "@/lib/post-poll-service";
 import { proposalFeedInclude, toProposalFeedEntries } from "@/lib/event-proposal-service";
+import { loadFeedClips, withClipCards } from "@/lib/board-clips";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ const TOP_POOL = 150;
  *          "goal" (nur offene Ideen, denen noch Unterstützer fehlen — knappste zuerst, Cursor `offset`)
  *  - mine=1: nur eigene Einträge
  *  - kind: "post" (Beiträge) | "media" (Beiträge mit Bildern/Clips) | "idea" | "guide" | "proposal" (Event-Vorschläge)
+ *          | "clip" (Clips — Studio-Clips und Sieger von Clip des Monats/Jahres — und Beiträge zu Clips)
  * Antwort: { feed, nextCursor } — nextCursor ist null, wenn nichts mehr kommt.
  */
 export async function GET(req: NextRequest) {
@@ -56,7 +58,8 @@ export async function GET(req: NextRequest) {
     ...(before && sort === "new" ? { [field]: { lt: before } } : {}),
     ...(since ? { [field]: { gte: since } } : {}),
   });
-  const wantReports = !kind || kind === "post" || kind === "media";
+  const wantReports = !kind || kind === "post" || kind === "media" || kind === "clip";
+  const wantClips = !kind || kind === "clip";
   // Ideen für die App laufen seit 2026-12 als Wünsche über /funktionen — alte Ideen bleiben nur über ihren Link erreichbar
   const wantIdeas = false;
   const wantGuides = !kind || kind === "guide";
@@ -65,9 +68,10 @@ export async function GET(req: NextRequest) {
   const reportWhere: Prisma.JobReportWhereInput = {
     hiddenByAdminAt: null, isDraft: false, ...author, ...timeFilter("publishedAt"),
     ...(kind === "media" ? { media: { some: {} } } : {}),
+    ...(kind === "clip" ? { clipRef: { not: null } } : {}),
   };
 
-  const [reports, ideas, guides, proposalRows] = await Promise.all([
+  const [reports, ideas, guides, proposalRows, clips] = await Promise.all([
     wantReports
       ? prisma.jobReport.findMany({ where: reportWhere, orderBy: { publishedAt: "desc" }, take, include: reportFeedInclude(user.id) })
       : Promise.resolve([]),
@@ -95,12 +99,15 @@ export async function GET(req: NextRequest) {
           orderBy: { createdAt: "desc" }, take, include: proposalFeedInclude(),
         })
       : Promise.resolve([]),
+    wantClips
+      ? loadFeedClips({ take, before: sort === "new" ? before : null, since, authorId: mine ? user.id : null })
+      : Promise.resolve([]),
   ]);
   const proposals = await toProposalFeedEntries(proposalRows, user.id);
   const ideaEntries = await enrichIdeaEntries(ideas.map(i => toIdeaFeedEntry(i, user.id)));
 
   const all = [
-    ...reports.map(toReportFeedEntry),
+    ...(await withClipCards(reports.map(toReportFeedEntry))),
     ...ideaEntries,
     ...guides.map(g => ({
       kind: "guide" as const,
@@ -114,6 +121,7 @@ export async function GET(req: NextRequest) {
       votedByMe: g.votes.length > 0,
     })),
     ...proposals,
+    ...clips,
   ];
 
   // Kommentarzahl und die zwei neuesten Kommentare je Eintrag (Vorschau unter der Karte)
@@ -155,7 +163,8 @@ export async function GET(req: NextRequest) {
     // Beliebt: Daumen (Beiträge/Anleitungen) bzw. Stimmen (Ideen), bei Gleichstand der neuere zuerst
     const score = (e: (typeof all)[number]) => ("upvotes" in e && typeof e.upvotes === "number" ? e.upvotes : 0)
       + ("voteCount" in e && typeof e.voteCount === "number" ? e.voteCount : 0)
-      + ("interested" in e && typeof e.interested === "number" ? e.interested : 0);
+      + ("interested" in e && typeof e.interested === "number" ? e.interested : 0)
+      + ("postCount" in e && typeof e.postCount === "number" ? e.postCount : 0);
     const sorted = all.sort((a, b) => score(b) - score(a) || b.publishedAt.getTime() - a.publishedAt.getTime());
     const page = await withComments(sorted.slice(offset, offset + limit));
     return NextResponse.json({ feed: page, nextCursor: offset + limit < sorted.length ? String(offset + limit) : null });
@@ -164,7 +173,7 @@ export async function GET(req: NextRequest) {
   const sorted = all.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
   const page = await withComments(sorted.slice(0, limit));
   // Weitere Seite, wenn eine der Quellen ihr Limit ausgeschöpft hat oder zusammen mehr als eine Seite kam
-  const more = sorted.length > limit || reports.length === take || ideas.length === take || guides.length === take || proposalRows.length === take;
+  const more = sorted.length > limit || reports.length === take || ideas.length === take || guides.length === take || proposalRows.length === take || clips.length >= take;
   const last = page[page.length - 1];
   return NextResponse.json({ feed: page, nextCursor: more && last ? last.publishedAt.toISOString() : null });
 }

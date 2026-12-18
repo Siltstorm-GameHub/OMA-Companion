@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- wird auch von Satori (next/og) gerendert */
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-import { nameStyle, StaticLookAvatar } from "./look-avatar";
+import { lookTitle, nameStyle, StaticLookAvatar } from "./look-avatar";
 import { NEWS_BRAND, NEWS_FORMATS, type NewsFormat, type NewsItem, type NewsPerson, type NewsSlide } from "@/lib/news/types";
 
 /**
@@ -31,7 +31,13 @@ export interface NewsSlideCanvasProps {
   position?: { index: number; total: number };
   /** Kurzlink unten rechts */
   footer?: string;
+  /** Hochformat höher als 1920 px zeichnen (Story auf langen Handys füllt so den ganzen Bildschirm) */
+  height?: number;
+  /** Profilbild zeichnen (App: animierter Rahmen + Aura). Ohne: stehendes Bild (Satori). */
+  renderAvatar?: AvatarFn;
 }
+
+export type AvatarFn = (person: NewsPerson, size: number, ring: string) => ReactNode;
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 
@@ -47,10 +53,13 @@ function cut(text: string, max: number): string {
 }
 
 export default function NewsSlideCanvas({
-  slide, format, logo, animate = false, showCta = true, fontFamily = "sans-serif", renderValue, position, footer = "oma-app.de",
+  slide, format, logo, animate = false, showCta = true, fontFamily = "sans-serif", renderValue, position, footer = "oma-app.de", height, renderAvatar,
 }: NewsSlideCanvasProps) {
-  const size = NEWS_FORMATS[format];
   const portrait = format === "portrait";
+  const base = NEWS_FORMATS[format];
+  const size = { width: base.width, height: portrait && height ? Math.max(height, base.height) : base.height };
+  const satori = !renderAvatar;
+  const av: AvatarFn = renderAvatar ?? ((p, sz, ring) => <StaticLookAvatar person={p} size={sz} ring={ring} />);
   const accent = slide.accent;
   const brand = NEWS_BRAND[slide.series ?? "rewind"];
   // Einblenden nacheinander (nur DOM)
@@ -99,7 +108,7 @@ export default function NewsSlideCanvas({
     </div>
   );
 
-  const body = slideBody(slide, portrait, a, renderValue);
+  const body = slideBody(slide, portrait, a, renderValue, av, satori);
   const imageCard = slide.image && !body && (slide.kind === "clip" || slide.kind === "report" || slide.kind === "cover")
     ? (
       <div {...a("in", { display: "flex", width: portrait ? 920 : 820, height: portrait ? 518 : 462, borderRadius: 36, overflow: "hidden", border: `3px solid ${hexA(accent, 0.5)}`, boxShadow: `0 30px 80px ${hexA(accent, 0.25)}` })}>
@@ -177,7 +186,7 @@ export default function NewsSlideCanvas({
 type Anim = (kind: "in" | "pop", style: React.CSSProperties) => { className?: string; style: React.CSSProperties };
 
 /** Inhaltsblock je Folienart (Zahlen-Kacheln, Personen, Listen) — null, wenn die Folie keinen hat. */
-function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (v: number) => ReactNode): ReactNode | null {
+function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue: ((v: number) => ReactNode) | undefined, av: AvatarFn, satori: boolean): ReactNode | null {
   const accent = slide.accent;
   const width = portrait ? 920 : 860;
 
@@ -205,9 +214,10 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
       <div style={{ display: "flex", flexWrap: "wrap", width, gap: 24 }}>
         {me && (
           <div {...a("pop", { display: "flex", alignItems: "center", gap: 30, width, marginBottom: 12 })}>
-            <Avatar person={me} size={portrait ? 170 : 140} ring={accent} />
+            {av(me, portrait ? 170 : 140, accent)}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: portrait ? 50 : 42, fontWeight: 800, ...nameStyle(me.look, true) }}>{cut(me.name, 18)}</div>
+              <div style={{ display: "flex", fontSize: portrait ? 50 : 42, fontWeight: 800, ...nameStyle(me.look, satori) }}>{cut(me.name, 18)}</div>
+              <LookTitle person={me} size={portrait ? 24 : 20} />
               {me.note && <div style={{ display: "flex", fontSize: portrait ? 30 : 26, color: "rgba(255,255,255,0.6)", marginTop: 6 }}>{me.note}</div>}
             </div>
           </div>
@@ -237,7 +247,7 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
   if (slide.items && slide.items.length > 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", width, gap: 20 }}>
-        {slide.items.slice(0, 4).map((it, i) => <ItemRow key={i} item={it} portrait={portrait} accent={accent} a={a} />)}
+        {slide.items.slice(0, 4).map((it, i) => <ItemRow key={i} item={it} portrait={portrait} accent={accent} a={a} av={av} satori={satori} />)}
       </div>
     );
   }
@@ -246,19 +256,24 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
     if (slide.kind === "ranking") {
       return (
         <div style={{ display: "flex", flexDirection: "column", width, gap: 20 }}>
-          {slide.people.map((p, i) => (
+          {slide.people.map((p, i) => {
+            const place = p.place ?? i + 1;
+            const medal = ["#fbbf24", "#d1d5db", "#d97706"][place - 1];
+            const strong = p.me || (!slide.people!.some(x => x.me) && i === 0);
+            return (
             <div key={i} {...a("in", {
               display: "flex", alignItems: "center", gap: 28, padding: "18px 30px", borderRadius: 30,
-              background: i === 0 ? hexA(accent, 0.16) : "rgba(255,255,255,0.05)", border: `2px solid ${i === 0 ? hexA(accent, 0.5) : "rgba(255,255,255,0.08)"}`,
+              background: strong ? hexA(accent, 0.16) : "rgba(255,255,255,0.05)", border: `2px solid ${strong ? hexA(accent, 0.5) : "rgba(255,255,255,0.08)"}`,
             })}>
-              <div style={{ display: "flex", width: 60, justifyContent: "center", fontSize: 52, fontWeight: 800, color: ["#fbbf24", "#d1d5db", "#d97706"][i] ?? "#fff" }}>{String(i + 1)}</div>
-              <Avatar person={p} size={portrait ? 104 : 92} ring={["#fbbf24", "#d1d5db", "#d97706"][i] ?? accent} />
+              <div style={{ display: "flex", width: 70, justifyContent: "center", fontSize: 52, fontWeight: 800, color: medal ?? "#fff" }}>{String(place)}</div>
+              {av(p, portrait ? 104 : 92, medal ?? accent)}
               <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ display: "flex", fontSize: portrait ? 44 : 38, fontWeight: 800, ...nameStyle(p.look, true) }}>{cut(p.name, 18)}</div>
+                <div style={{ display: "flex", fontSize: portrait ? 44 : 38, fontWeight: 800, ...nameStyle(p.look, satori) }}>{cut(p.me ? `${p.name} (du)` : p.name, 22)}</div>
                 {p.note && <div style={{ display: "flex", fontSize: portrait ? 28 : 24, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{p.note}</div>}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       );
     }
@@ -268,8 +283,9 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
       <div style={{ display: "flex", flexWrap: "wrap", width, gap: big ? 56 : 36, justifyContent: portrait ? "flex-start" : "center" }}>
         {slide.people.slice(0, 6).map((p, i) => (
           <div key={i} {...a("pop", { display: "flex", flexDirection: "column", alignItems: "center", width: avatar + 40 })}>
-            <Avatar person={p} size={avatar} ring={accent} />
-            <div style={{ display: "flex", fontSize: big ? 44 : 32, fontWeight: 800, marginTop: big ? 34 : 24, textAlign: "center", ...nameStyle(p.look, true) }}>{cut(p.name, big ? 18 : 12)}</div>
+            {av(p, avatar, accent)}
+            <div style={{ display: "flex", fontSize: big ? 44 : 32, fontWeight: 800, marginTop: big ? 34 : 24, textAlign: "center", ...nameStyle(p.look, satori) }}>{cut(p.name, big ? 18 : 12)}</div>
+            {big && <LookTitle person={p} size={portrait ? 24 : 20} />}
             {p.note && <div style={{ display: "flex", fontSize: 26, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{p.note}</div>}
           </div>
         ))}
@@ -279,7 +295,7 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue?: (
   return null;
 }
 
-function ItemRow({ item, portrait, accent, a }: { item: NewsItem; portrait: boolean; accent: string; a: Anim }) {
+function ItemRow({ item, portrait, accent, a, av, satori }: { item: NewsItem; portrait: boolean; accent: string; a: Anim; av: AvatarFn; satori: boolean }) {
   const thumbW = portrait ? 220 : 190;
   const thumbH = Math.round(thumbW * 9 / 16);
   return (
@@ -300,9 +316,9 @@ function ItemRow({ item, portrait, accent, a }: { item: NewsItem; portrait: bool
         {item.subtitle && <div style={{ display: "flex", fontSize: portrait ? 26 : 23, color: "rgba(255,255,255,0.62)", marginTop: 8 }}>{cut(item.subtitle, 56)}</div>}
         {(item.people?.length || item.badge) && (
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12 }}>
-            {item.people?.slice(0, 3).map((p, i) => <Avatar key={i} person={p} size={44} ring={accent} />)}
+            {item.people?.slice(0, 3).map((p, i) => <div key={i} style={{ display: "flex" }}>{av(p, 52, accent)}</div>)}
             {item.people && item.people.length > 0 && (
-              <div style={{ display: "flex", fontSize: portrait ? 28 : 24, fontWeight: 700, color: accent }}>{cut(item.people.map(p => p.name).join(", "), 32)}</div>
+              <div style={{ display: "flex", fontSize: portrait ? 28 : 24, fontWeight: 700, color: accent, ...(item.people.length === 1 ? nameStyle(item.people[0].look, satori) : {}) }}>{cut(item.people.map(p => p.name).join(", "), 32)}</div>
             )}
             {item.badge && (
               <div style={{ display: "flex", padding: "6px 16px", borderRadius: 999, fontSize: 22, fontWeight: 700, color: accent, background: hexA(accent, 0.16), border: `2px solid ${hexA(accent, 0.45)}` }}>
@@ -316,6 +332,9 @@ function ItemRow({ item, portrait, accent, a }: { item: NewsItem; portrait: bool
   );
 }
 
-function Avatar({ person, size, ring }: { person: NewsPerson; size: number; ring: string }) {
-  return <StaticLookAvatar person={person} size={size} ring={ring} />;
+/** Titel aus dem Kosmetik-Shop unter dem Namen */
+function LookTitle({ person, size }: { person: NewsPerson; size: number }) {
+  const t = lookTitle(person.look);
+  if (!t) return null;
+  return <div style={{ display: "flex", fontSize: size, fontWeight: 700, letterSpacing: 3, color: t.color, marginTop: 6, textTransform: "uppercase" }}>{t.text}</div>;
 }

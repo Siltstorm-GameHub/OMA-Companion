@@ -1,3 +1,4 @@
+import { clipExists } from "./board-clips";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
 import type { ScoreStream } from "./score-engine";
@@ -89,6 +90,8 @@ interface ReportInput {
   template?: string | null; campaignId?: string | null; trainingSessionId?: string | null;
   /** Bildwunsch, den dieser Beitrag erfüllt (erstes Bild wird verknüpft). */
   photoRequestId?: string | null;
+  /** Beitrag zu einem Clip (lib/clip-ref.ts) — nur beim Anlegen, bleibt danach fest. */
+  clipRef?: string | null;
   /** Geplant veröffentlichen: Beitrag bleibt Entwurf und erscheint automatisch zu diesem Zeitpunkt. null = Planung aufheben. */
   scheduledAt?: Date | null;
   /** Umfrage im Beitrag — Objekt = anlegen/ersetzen (solange keine Stimmen), null = entfernen, undefined = unverändert. */
@@ -126,6 +129,7 @@ async function validatePostExtras(authorId: string, data: Partial<ReportInput>):
   if (data.trainingSessionId && !(await prisma.coachTrainingSession.findUnique({ where: { id: data.trainingSessionId }, select: { id: true } }))) {
     return "Trainings-Termin nicht gefunden";
   }
+  if (data.clipRef && !(await clipExists(data.clipRef))) return "Clip nicht gefunden";
   if (data.albumId && !(await prisma.jobMediaAlbum.findFirst({ where: { id: data.albumId, authorId }, select: { id: true } }))) {
     return "Album nicht gefunden";
   }
@@ -204,7 +208,7 @@ export async function createReport(
     const pollError = await validatePoll(data.poll, data.eventId || null);
     if (pollError) return { error: pollError };
   }
-  const hasContent = !!data.bodyMarkdown.trim() || (data.media?.length ?? 0) > 0 || !!data.coverAssetId || !!data.gameCoverUrl || !!data.poll;
+  const hasContent = !!data.bodyMarkdown.trim() || (data.media?.length ?? 0) > 0 || !!data.coverAssetId || !!data.gameCoverUrl || !!data.poll || !!data.clipRef;
   if (!hasContent) return { error: "Schreib einen Text oder füge ein Bild/einen Clip hinzu" };
 
   const report = await prisma.jobReport.create({
@@ -215,7 +219,7 @@ export async function createReport(
       gameCoverUrl: data.gameCoverUrl || null, gameCoverName: data.gameCoverUrl ? data.gameCoverName?.trim() || null : null,
       category: data.category || null, seriesId: data.seriesId || null, isDraft: data.draft === true || !!data.scheduledAt,
       template: data.template || null, campaignId: data.campaignId || null, trainingSessionId: data.trainingSessionId || null,
-      scheduledAt: data.scheduledAt ?? null,
+      scheduledAt: data.scheduledAt ?? null, clipRef: data.clipRef || null,
     },
   });
   const isDraft = data.draft === true || !!data.scheduledAt;
