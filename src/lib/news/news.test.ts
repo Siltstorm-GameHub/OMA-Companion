@@ -4,6 +4,7 @@ import { fill, hashSeed, joinNames, pick, trendOf } from "./templates";
 import { activeGameNews, buildMonthlySlides, crossedMilestone, featuredUserIds, gameSlides, MAX_GAME_SLIDES, MAX_MIDDLE, type MonthData } from "./monthly-slides";
 import { buildWeeklySlides, type WeekData } from "./weekly-slides";
 import { newsSlug, parseNewsSlug, type GameNewsItem } from "./types";
+import { pickSlide, slideFormat } from "./slide-pick";
 
 const anna = { id: "u1", name: "Anna", image: null };
 const ben = { id: "u2", name: "Ben", image: null, hidden: true };
@@ -166,6 +167,28 @@ describe("OMA Rewind: neue Folien", () => {
     assert.equal(m.items?.[0].subtitle, "Anna und Mitglied");
   });
 
+  test("Gesichter der Aktivsten auf Cover, Zahlen und Schluss — öffentlich ohne Opt-out", () => {
+    const c = (id: string, hidden = false) => ({ id, name: id, image: null, hidden });
+    const active = [c("a"), c("b"), c("c", true), c("d")];
+    const pub = buildMonthlySlides(month({ active }), [], { audience: "public" });
+    for (const key of ["cover", "numbers", "outro"]) {
+      const f = pub.find(x => x.key === key)!.faces!;
+      assert.deepEqual(f.map(p => p.id), ["a", "b", "d"]);
+    }
+    const few = buildMonthlySlides(month({ active: active.slice(0, 2) }), [], { audience: "member" });
+    assert.equal(few[0].faces, undefined);
+    assert.ok(!featuredUserIds(pub).has("a"));
+  });
+
+  test("Pokal-Folie mit Pokalbild, Meilenstein mit Event-Cover", () => {
+    const s = buildMonthlySlides(month({
+      trophies: [{ trophy: "racing", title: "Rennlegende", color: "#ef4444", icon: "https://x/racing.png", holders: [anna], kind: "new", defenses: 0 }],
+      milestones: [{ title: "Das 100. Event!", big: true, image: "https://x/cover.jpg" }],
+    }), [], { audience: "member" });
+    assert.equal(s.find(x => x.key === "trophy-racing")!.image, "https://x/racing.png");
+    assert.equal(s.find(x => x.key === "milestones")!.image, "https://x/cover.jpg");
+  });
+
   test("crossedMilestone", () => {
     assert.equal(crossedMilestone(95, 103), 100);
     assert.equal(crossedMilestone(100, 120), null);
@@ -258,5 +281,20 @@ describe("Dein Replay", () => {
     assert.deepEqual(s.map(x => x.key), ["week-cover", "week-stats", "week-best", "week-highlight", "week-games", "week-todo", "week-next"]);
     assert.equal(s.find(x => x.key === "week-best")!.title, "Blocks-Rekord: 9.000 Punkte");
     assert.equal(s.find(x => x.key === "week-todo")!.cta?.href, "/quests");
+  });
+});
+
+describe("Folienbild: Auswahl", () => {
+  const slides = ["cover", "numbers", "personal", "outro"].map(key => ({ key, kind: "cover" as const, kicker: "", title: key, accent: "#fff", score: 1 }));
+  const u = (q: string) => new URL("http://x/slide?" + q);
+  test("per Schlüssel, Nummer und mit fremder Position", () => {
+    assert.equal(pickSlide(slides, u("k=personal"))!.slide.key, "personal");
+    assert.equal(pickSlide(slides, u("i=1"))!.slide.key, "numbers");
+    assert.equal(pickSlide(slides, u("i=99"))!.slide.key, "outro");
+    assert.deepEqual(pickSlide(slides, u("k=outro&pos=8&of=9")), { slide: slides[3], index: 8, total: 9 });
+    assert.equal(pickSlide(slides, u("k=outro&pos=9&of=9"))!.index, 3);
+    assert.equal(pickSlide(slides, u("k=gibtsnicht")), null);
+    assert.equal(slideFormat(u("format=landscape")), "landscape");
+    assert.equal(slideFormat(u("")), "portrait");
   });
 });

@@ -105,6 +105,13 @@ export default function NewsSlideCanvas({
           {cut(slide.text, 170)}
         </div>
       )}
+      {slide.faces && slide.faces.length > 0 && (
+        <div {...a("in", { display: "flex", alignItems: "center", marginTop: 40 })}>
+          {slide.faces.slice(0, portrait ? 8 : 10).map((p, i) => (
+            <div key={i} style={{ display: "flex", marginLeft: i === 0 ? 0 : -(portrait ? 26 : 22) }}>{av(p, portrait ? 104 : 88, accent)}</div>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -116,7 +123,16 @@ export default function NewsSlideCanvas({
       </div>
     )
     : null;
-  const side = body ?? imageCard;
+  // Großer Meilenstein mit Bild (Jubiläums-Event): Bild über der Liste
+  const milestoneCard = slide.kind === "milestone" && slide.image && body ? (
+    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+      <div {...a("in", { display: "flex", width: portrait ? 920 : 860, height: portrait ? 400 : 300, borderRadius: 32, overflow: "hidden", border: `3px solid ${hexA(accent, 0.5)}`, boxShadow: `0 30px 80px ${hexA(accent, 0.25)}` })}>
+        <img src={slide.image} alt="" width={portrait ? 920 : 860} height={portrait ? 400 : 300} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </div>
+      {body}
+    </div>
+  ) : null;
+  const side = milestoneCard ?? body ?? imageCard;
 
   const cta = showCta && slide.cta ? (
     <div {...a("in", { display: "flex", alignItems: "center", padding: portrait ? "22px 40px" : "18px 34px", borderRadius: 999, fontSize: portrait ? 34 : 28, fontWeight: 800, color: "#06080f", background: accent })}>
@@ -139,6 +155,11 @@ export default function NewsSlideCanvas({
       width: size.width, height: size.height, position: "relative", display: "flex", flexDirection: "column", overflow: "hidden",
       background: `linear-gradient(160deg, ${BRAND.coverFrom} 0%, #0f0d1c 55%, ${BRAND.coverTo} 100%)`, color: "#fff", fontFamily,
     }}>
+      {!slide.image && (
+        // Folien ohne Motiv: OMA-Logo groß und dezent als Wasserzeichen
+        <img src={logo} alt="" width={portrait ? 900 : 760} height={portrait ? 900 : 760}
+          style={{ position: "absolute", top: portrait ? 120 : 160, right: portrait ? -260 : -120, width: portrait ? 900 : 760, height: portrait ? 900 : 760, opacity: 0.07, borderRadius: 120 }} />
+      )}
       {slide.image && (
         <img src={slide.image} alt="" width={size.width} height={portrait ? 1000 : size.height}
           style={{ position: "absolute", top: 0, left: 0, width: size.width, height: portrait ? 1000 : size.height, objectFit: "cover", opacity: side === imageCard && imageCard ? 0.22 : 0.3 }} />
@@ -298,6 +319,8 @@ function slideBody(slide: NewsSlide, portrait: boolean, a: Anim, renderValue: ((
 function ItemRow({ item, portrait, accent, a, av, satori }: { item: NewsItem; portrait: boolean; accent: string; a: Anim; av: AvatarFn; satori: boolean }) {
   const thumbW = portrait ? 220 : 190;
   const thumbH = Math.round(thumbW * 9 / 16);
+  // Ohne Bild, aber mit Personen: deren Profilbilder sind das Bild der Zeile
+  const faceThumb = !item.image && (item.people?.length ?? 0) > 0;
   return (
     <div {...a("in", {
       display: "flex", alignItems: "center", gap: 26, padding: 18, borderRadius: 30,
@@ -306,6 +329,12 @@ function ItemRow({ item, portrait, accent, a, av, satori }: { item: NewsItem; po
       {item.image ? (
         <div style={{ display: "flex", width: thumbW, height: thumbH, borderRadius: 20, overflow: "hidden", flexShrink: 0, background: hexA(accent, 0.18) }}>
           <img src={item.image} alt="" width={thumbW} height={thumbH} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </div>
+      ) : faceThumb ? (
+        <div style={{ display: "flex", alignItems: "center", flexShrink: 0, paddingLeft: 6 }}>
+          {item.people!.slice(0, 3).map((p, i) => (
+            <div key={i} style={{ display: "flex", marginLeft: i === 0 ? 0 : -(portrait ? 34 : 30) }}>{av(p, portrait ? 104 : 92, accent)}</div>
+          ))}
         </div>
       ) : (
         // Ohne Bild (App-Neuerung, Meilenstein, offene Aufgabe): schmaler Farbstreifen statt leerer Kachel
@@ -316,8 +345,8 @@ function ItemRow({ item, portrait, accent, a, av, satori }: { item: NewsItem; po
         {item.subtitle && <div style={{ display: "flex", fontSize: portrait ? 26 : 23, color: "rgba(255,255,255,0.62)", marginTop: 8 }}>{cut(item.subtitle, 56)}</div>}
         {(item.people?.length || item.badge) && (
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12 }}>
-            {item.people?.slice(0, 3).map((p, i) => <div key={i} style={{ display: "flex" }}>{av(p, 52, accent)}</div>)}
-            {item.people && item.people.length > 0 && (
+            {!faceThumb && item.people?.slice(0, 3).map((p, i) => <div key={i} style={{ display: "flex" }}>{av(p, 52, accent)}</div>)}
+            {item.people && item.people.length > 0 && !(item.subtitle ?? "").includes(item.people[0].name) && (
               <div style={{ display: "flex", fontSize: portrait ? 28 : 24, fontWeight: 700, color: accent, ...(item.people.length === 1 ? nameStyle(item.people[0].look, satori) : {}) }}>{cut(item.people.map(p => p.name).join(", "), 32)}</div>
             )}
             {item.badge && (

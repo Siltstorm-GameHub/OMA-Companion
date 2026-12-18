@@ -40,8 +40,8 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-18", feature: "rewind", kind: "update",
-    text: "OMA Rewind und Dein Replay zeigen jetzt Profilbilder mit Rahmen, Aura und Namensfarbe, dazu Spiel-Cover, Pokale und eine Mini-Rangliste rund um deinen Platz. Die Story füllt auf dem Handy den ganzen Bildschirm.",
-    details: "Einzelne Folien, „Mein Monat“ und „Mein Replay“ kannst du als Bild teilen — mit QR-Code und Link-Vorschau.",
+    text: "OMA Rewind und Dein Replay zeigen jetzt Profilbilder mit Rahmen, Aura und Namensfarbe, dazu Spiel-Cover, Pokale, die Gesichter der Aktivsten des Monats und eine Mini-Rangliste rund um deinen Platz. Die Story füllt auf dem Handy den ganzen Bildschirm.",
+    details: "Teilen kannst du einzelne Folien, alle Folien auf einmal als Bilderserie für Instagram oder WhatsApp — oder das Ganze als Video für Reels, TikTok und Status. Das Video entsteht direkt auf deinem Gerät.",
   },
   {
     date: "2026-12-17", feature: "funktionen", kind: "neu",

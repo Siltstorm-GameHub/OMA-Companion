@@ -200,7 +200,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "rewind", kind: "feature", area: "community", title: "OMA Rewind", icon: "History",
     summary: "Der Monatsrückblick der Community — und dein persönliches Replay der Woche.",
     href: "/rewind", routes: ["/rewind", "/replay"], since: "2026-12-17",
-    body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen. Wer vorkommt, erscheint mit seinem Profildesign. Einzelne Folien, „Mein Monat“ und „Mein Replay“ lassen sich als Bild teilen.",
+    body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen. Wer vorkommt, erscheint mit seinem Profildesign. Teilen geht als einzelne Folie, als Bilderserie mit allen Folien oder als Video (Hochformat für Reels und Storys, Querformat für YouTube).",
   },
   {
     slug: "gameserver", kind: "feature", area: "games", title: "Gameserver", icon: "Server",

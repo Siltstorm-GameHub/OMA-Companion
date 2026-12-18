@@ -27,7 +27,7 @@ export default async function RewindStoryPage({ params }: { params: Promise<{ sl
       backHref="/rewind"
       completeUrl={me ? `/api/news/${slug}/complete` : undefined}
       articleHref={`/rewind/${slug}`}
-      share={{ kind: "rewind", id: slug, perSlide: true, text: `OMA Rewind #${data.number} – ${data.label}` }}
+      share={{ kind: "rewind", id: slug, text: `OMA Rewind #${data.number} – ${data.label}`, videoName: `oma-rewind-${slug}` }}
     />
   );
 }

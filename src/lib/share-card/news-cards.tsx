@@ -2,7 +2,10 @@
 import { prisma } from "@/lib/prisma";
 import { BRAND } from "@/lib/brand";
 import { buildIssue, getIssue } from "@/lib/news/service";
-import { loadWeekData } from "@/lib/news/weekly-data";
+import { lastWeek, loadWeekData } from "@/lib/news/weekly-data";
+import { loadReplaySlides } from "@/lib/news/replay-slides";
+
+const lastWeekKey = (now: Date) => lastWeek(now).weekKey;
 import { NEWS_BRAND, parseNewsSlug, type NewsPerson, type NewsSlide } from "@/lib/news/types";
 import { cardPerson, loadAvatar, loadImage, personSelect } from "./assets";
 import { RankRow, StatTile, cut, hexA } from "./frame";
@@ -14,7 +17,8 @@ import { getUserLook } from "@/lib/cosmetics/service";
  * Teilen-Karten von „OMA Rewind“ und „Dein Replay“ (Rahmen, QR-Code und Link setzt die Share-Route).
  *  - rewind: eine Folie der Monatsausgabe (?s=<Folien-Schlüssel>, Standard Cover) — immer die
  *    öffentliche Fassung; nur "Dein Monat" (?s=personal) zeigt die eigenen Zahlen der teilenden Person.
- *  - replay: die eigene Woche — nur für die Person selbst (Sitzung), nie für andere abrufbar.
+ *  - replay: die eigene Woche — nur für die Person selbst (Sitzung), nie für andere abrufbar. Ohne ?s die
+ *    Zusammenfassung „Meine Woche“, mit ?s=<Folien-Schlüssel> eine einzelne Folie (Karussell).
  */
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
@@ -128,8 +132,24 @@ export async function rewindCard({ id, params, viewerId, format }: CardContext):
   };
 }
 
-export async function replayCard({ viewerId, now, format }: CardContext): Promise<CardResult | null> {
+export async function replayCard({ viewerId, now, format, params }: CardContext): Promise<CardResult | null> {
   if (!viewerId) return null;
+  // Einzelne Folie (?s=<Schlüssel>) — fürs Karussell „Alle Folien teilen“; ohne s: Zusammenfassung „Meine Woche“
+  const key = params.get("s");
+  if (key && key !== "summary") {
+    const slides = await loadReplaySlides(viewerId, now, { forSharing: true });
+    const slide = slides?.find(x => x.key === key);
+    if (!slide) return null;
+    const week = /KW (\d+)/.exec(slides![0].kicker)?.[1];
+    return {
+      kicker: `DEIN REPLAY${week ? ` · KW ${week}` : ""}`,
+      accent: slide.accent,
+      backdrop: await loadImage(slide.image ?? null),
+      cta: "Spiel mit uns",
+      body: await slideBody(slide, format === "story"),
+      link: { kind: "replay", id: lastWeekKey(now) },
+    };
+  }
   const [week, user] = await Promise.all([
     loadWeekData(viewerId, now, { full: true }),
     prisma.user.findUnique({ where: { id: viewerId }, select: personSelect }),

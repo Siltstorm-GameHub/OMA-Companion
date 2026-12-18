@@ -1,45 +1,28 @@
-import { ImageResponse } from "next/og";
-import NewsSlideCanvas from "@/components/news/NewsSlideCanvas";
-import { loadLogoDataUri } from "@/lib/og";
-import { loadAvatar, loadImage } from "@/lib/share-card/assets";
+import { getSessionUser } from "@/lib/roles";
 import { buildIssue, getIssue } from "@/lib/news/service";
-import { NEWS_FORMATS, parseNewsSlug, type NewsSlide } from "@/lib/news/types";
+import { pickSlide, renderSlideImage, slideFormat } from "@/lib/news/slide-image";
+import { parseNewsSlug } from "@/lib/news/types";
 
 export const runtime = "nodejs";
 
 /**
- * Eine Folie der Monatsausgabe als PNG: /api/news/<slug>/slide?i=<nr>&format=portrait|landscape
- * Öffentliche Fassung (wie Stream-Overlay und Gäste). Grundlage des Video-Exports im Browser
- * (components/news/NewsVideoExport.tsx) — dieselbe Komponente wie die Story, gerendert von Satori.
+ * Eine Folie von OMA Rewind als PNG: /api/news/<slug>/slide?i=<nr>|k=<schlüssel>&format=portrait|landscape
+ * Öffentliche Fassung (wie Stream-Overlay, Gäste und Link-Vorschau). Einzige Ausnahme: k=personal
+ * („Dein Monat“) zeigt die eigenen Zahlen der eingeloggten Person — nur für sie, nicht zwischengespeichert.
+ * Grundlage von Video-Export (Admin) und „Als Video teilen“ (Mitglieder).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const url = new URL(req.url);
-  const format = url.searchParams.get("format") === "landscape" ? "landscape" : "portrait";
   const parsed = parseNewsSlug((await params).slug);
   const issue = parsed ? await getIssue(parsed.year, parsed.month) : null;
   if (!issue) return new Response("Ausgabe nicht gefunden", { status: 404 });
 
-  const data = await buildIssue(issue, null, { audience: "public" });
-  const index = Math.max(0, Math.min(data.slides.length - 1, Number(url.searchParams.get("i") ?? 0) || 0));
-  const [slide, logo] = await Promise.all([inlineImages(data.slides[index]), loadLogoDataUri()]);
-  const size = NEWS_FORMATS[format];
+  const personal = url.searchParams.get("k") === "personal";
+  const me = personal ? await getSessionUser() : null;
+  if (personal && !me) return new Response("Nur für Mitglieder", { status: 401 });
 
-  return new ImageResponse(
-    <NewsSlideCanvas slide={slide} format={format} logo={logo} showCta position={{ index, total: data.slides.length }} />,
-    { width: size.width, height: size.height, headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
-  );
-}
-
-/** Satori lädt nichts selbst nach: alle Bilder als data-URI (fehlgeschlagene fallen weg). */
-async function inlineImages(slide: NewsSlide): Promise<NewsSlide> {
-  const [image, people, items] = await Promise.all([
-    loadImage(slide.image ?? null),
-    Promise.all((slide.people ?? []).map(async p => ({ ...p, image: await loadAvatar(p.image) }))),
-    Promise.all((slide.items ?? []).map(async it => ({
-      ...it,
-      image: await loadImage(it.image ?? null, 200_000),
-      people: it.people ? await Promise.all(it.people.map(async p => ({ ...p, image: await loadAvatar(p.image) }))) : undefined,
-    }))),
-  ]);
-  return { ...slide, image, people: slide.people ? people : undefined, items: slide.items ? items : undefined };
+  const data = await buildIssue(issue, me?.id ?? null, { audience: personal ? "member" : "public" });
+  const picked = pickSlide(data.slides, url);
+  if (!picked) return new Response("Folie nicht gefunden", { status: 404 });
+  return renderSlideImage(picked, slideFormat(url), personal ? "private, no-store" : "public, s-maxage=3600, stale-while-revalidate=86400");
 }

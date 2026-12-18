@@ -33,6 +33,8 @@ export interface MonthTrophy {
   trophy: string;
   title: string;
   color: string;
+  /** Pokal-Bild (absolute Adresse) */
+  icon?: string;
   holders: NewsPerson[];
   /** "new" = neuer Halter, "defended" = im Monat verteidigt */
   kind: "new" | "defended";
@@ -93,6 +95,8 @@ export interface MonthMilestone {
   /** Großer Meilenstein der ganzen Community (Event- bzw. Mitgliederzahl) */
   big?: boolean;
   href?: string;
+  /** Bild, z. B. das Cover des Jubiläums-Events */
+  image?: string | null;
 }
 
 export interface MonthData {
@@ -108,6 +112,8 @@ export interface MonthData {
   clip: MonthClip | null;
   records: MonthRecord[];
   newMembers: NewsPerson[];
+  /** Die Aktivsten des Monats (nach Events) — Gesichter auf Cover, Zahlen und Schluss */
+  active?: NewsPerson[];
   /** Ein aktives Mitglied fürs Spotlight (rotiert, falls niemand neu ist) */
   spotlight: { person: NewsPerson; events: number } | null;
   report: MonthReport | null;
@@ -191,7 +197,7 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
       key: `trophy-${t.trophy}`, kind: "trophy", kicker: "WANDERPOKAL",
       title: t.kind === "new" ? say(`trophy-${t.trophy}`, T.trophyNew, { names: n }) : say(`trophy-${t.trophy}`, T.trophyDefended, { names: n, n: t.defenses }),
       text: say(`trophy-text-${t.trophy}`, T.trophyText, { trophy: t.title }),
-      accent: t.color, people: t.holders.map(person), value: t.kind === "defended" ? t.defenses : undefined,
+      accent: t.color, people: t.holders.map(person), value: t.kind === "defended" ? t.defenses : undefined, image: t.icon ?? null,
       cta: { label: "Zur Pokalvitrine", href: "/leaderboard#pokalvitrine" },
       score: t.kind === "new" ? 78 : 60 + Math.min(20, t.defenses * 4),
     });
@@ -296,7 +302,8 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
       key: "milestones", kind: "milestone", kicker: "MEILENSTEINE",
       title: big ? big.title : say("milestones", T.milestonesTitle),
       text: big ? big.subtitle : say("milestones-text", T.milestonesText),
-      accent: ACCENT.gold,
+      accent: ACCENT.gold, image: big?.image ?? null,
+      ...(big?.people?.length ? { faces: big.people.map(person) } : {}),
       items: data.milestones.filter(m => m !== big).slice(0, 4).map(m => ({
         title: m.title,
         subtitle: m.subtitle ?? (m.people ? names(m.people.slice(0, 3)) + (m.people.length > 3 ? ` und ${m.people.length - 3} weitere` : "") : undefined),
@@ -329,11 +336,14 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
 
   const slides: NewsSlide[] = [];
   const trend = trendOf(data.numbers.events, data.previous?.events);
+  // Gesichter: die Aktivsten, öffentlich ohne die, die Bildkarten abgeschaltet haben
+  const faces = (data.active ?? []).filter(p => opts.audience === "member" || !p.hidden).map(person);
+  const facesOf = (n: number) => (faces.length >= 3 ? { faces: faces.slice(0, n) } : {});
   const issueKicker = `${NEWS_BRAND.rewind.short}${opts.issueNumber ? ` #${opts.issueNumber}` : ""} · ${monthName.toUpperCase()} ${data.year}`;
   slides.push({
     key: "cover", kind: "cover", kicker: issueKicker,
     title: say("cover", T.coverTitle), text: say("cover-text", T.coverText),
-    accent: ACCENT.teal, image: data.topGame?.image ?? null, score: 100,
+    accent: ACCENT.teal, image: data.topGame?.image ?? null, score: 100, ...facesOf(8),
   });
   slides.push({
     key: "numbers", kind: "numbers", kicker: "DER MONAT IN ZAHLEN",
@@ -346,7 +356,8 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
       { value: data.numbers.rankPoints, label: "Rang-Punkte vergeben", delta: null },
     ],
     text: data.topGame ? `Meistgespielt: ${data.topGame.name} (${plural(data.topGame.events, "Event", "Events")})` : undefined,
-    score: 95,
+    image: data.topGame?.image ?? null,
+    score: 95, ...facesOf(10),
   });
   slides.push(...community, ...gameBlock);
 
@@ -386,7 +397,7 @@ export function buildMonthlySlides(data: MonthData, games: GameNewsItem[], opts:
     key: "outro", kind: "outro", kicker: issueKicker,
     title: say("outro", T.outroTitle),
     text: opts.yearReview ? `Und: Dein Jahresrückblick ${opts.yearReview} ist da!` : `${say("outro-text", T.outroText)} ${NEWS_BRAND.rewind.signOff}`,
-    accent: ACCENT.teal,
+    accent: ACCENT.teal, image: data.topGame?.image ?? null, ...facesOf(10),
     cta: opts.yearReview
       ? { label: `Mein Jahr ${opts.yearReview} ansehen`, href: `/profile/rueckblick/story?year=${opts.yearReview}` }
       : opts.audience === "public" ? { label: "Mitglied werden", href: "/login" } : { label: "Zu den Events", href: "/events" },

@@ -5,6 +5,7 @@ import { eventMedalPlaces } from "@/lib/event-medals";
 import { monthlyRanking } from "@/lib/leaderboard";
 import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { getWanderpokal } from "@/lib/wanderpocal";
+import { appBaseUrl } from "@/lib/brand";
 import { clipCredit } from "@/lib/clip-display";
 import { fromDatetimeLocalBerlin, getBerlinDateParts } from "@/lib/time";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
@@ -162,7 +163,9 @@ async function buildMonthData(year: number, month: number): Promise<MonthData> {
   // Spotlight: rotiert jeden Monat durch die aktiven Mitglieder (fester Zufall je Monat)
   const activeIds = [...eventsPerUser.keys()].sort();
   const spotlightId = activeIds.length > 0 ? activeIds[hashSeed(`${year}-${month}:spotlight`) % activeIds.length] : null;
-  for (const id of [topPlayer?.[0], topQuester?.userId, topTipper?.userId, spotlightId]) if (id) ids.add(id);
+  // Gesichter des Monats: wer bei den meisten Events dabei war
+  const faceIds = [...eventsPerUser.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([id]) => id);
+  for (const id of [topPlayer?.[0], topQuester?.userId, topTipper?.userId, spotlightId, ...faceIds]) if (id) ids.add(id);
 
   const users = new Map((await prisma.user.findMany({ where: { id: { in: [...ids] }, deletedAt: null }, select: personSelect })).map(u => [u.id, u]));
   const p = (id: string, note?: string): NewsPerson | null => { const u = users.get(id); return u ? toPerson(u, note) : null; };
@@ -188,7 +191,7 @@ async function buildMonthData(year: number, month: number): Promise<MonthData> {
     const holders = r.holderIds.map(id => p(id)).filter(nonNull);
     if (holders.length === 0) continue;
     seenTrophies.add(r.trophy);
-    trophies.push({ trophy: r.trophy, title: def.title, color: def.color, holders, kind: isNew ? "new" : "defended", defenses: r.defenses });
+    trophies.push({ trophy: r.trophy, title: def.title, color: def.color, icon: def.icon.startsWith("http") ? def.icon : `${appBaseUrl()}${def.icon}`, holders, kind: isNew ? "new" : "defended", defenses: r.defenses });
   }
   trophies.sort((a, b) => Number(b.kind === "new") - Number(a.kind === "new") || b.defenses - a.defenses);
 
@@ -255,9 +258,20 @@ async function buildMonthData(year: number, month: number): Promise<MonthData> {
   // Meilensteine
   const milestones: MonthMilestone[] = [];
   const eventMark = crossedMilestone(eventsBefore, eventsAfter);
-  if (eventMark) milestones.push({ title: `Das ${fmt(eventMark)}. Event!`, subtitle: `So viele Events hat die Community seit dem Start gemeinsam gespielt.`, big: true, href: "/events" });
+  if (eventMark) {
+    // Bild: das Jubiläums-Event selbst
+    const nth = await prisma.event.findFirst({
+      where: { ...visibleEvent, completedAt: { not: null } }, orderBy: { startAt: "asc" }, skip: eventMark - 1,
+      select: { title: true, game: true, coverImageUrl: true },
+    }).catch(() => null);
+    milestones.push({
+      title: `Das ${fmt(eventMark)}. Event!`,
+      subtitle: nth ? `Es war „${nth.title}“ – so viele Events hat die Community seit dem Start gemeinsam gespielt.` : "So viele Events hat die Community seit dem Start gemeinsam gespielt.",
+      big: true, href: "/events", image: nth ? nth.coverImageUrl ?? await getGameCoverUrlAsync(nth.game) : null,
+    });
+  }
   const memberMark = crossedMilestone(membersBefore, membersAfter);
-  if (memberMark) milestones.push({ title: `${fmt(memberMark)} Mitglieder!`, subtitle: "Die Community wächst – danke an alle, die dabei sind.", big: true });
+  if (memberMark) milestones.push({ title: `${fmt(memberMark)} Mitglieder!`, subtitle: "Die Community wächst – danke an alle, die dabei sind.", big: true, people: newUsers.slice(0, 8).map(u => toPerson(u)) });
   const byYears = new Map<number, NewsPerson[]>();
   for (const u of members) {
     const joined = getBerlinMonth(u.createdAt);
@@ -289,6 +303,7 @@ async function buildMonthData(year: number, month: number): Promise<MonthData> {
     clip,
     records,
     newMembers: newUsers.map(u => toPerson(u)),
+    active: faceIds.map(id => p(id)).filter(nonNull),
     spotlight: spotlightId ? (() => { const x = p(spotlightId); return x ? { person: x, events: eventsPerUser.get(spotlightId) ?? 0 } : null; })() : null,
     report: report ? {
       id: report.id, title: report.title, excerpt: excerpt(report.bodyMarkdown),

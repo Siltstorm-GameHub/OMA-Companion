@@ -77,6 +77,8 @@ export interface NewsSlide {
   value?: number;
   stats?: NewsStat[];
   people?: NewsPerson[];
+  /** Gesichter-Leiste unter der Überschrift (z. B. die Aktiven des Monats) — zählt nicht als "kommt vor" */
+  faces?: NewsPerson[];
   items?: NewsItem[];
   cta?: { label: string; href: string };
   /** Nachrichtenwert: bestimmt Reihenfolge und ob die Folie bei Platzmangel rausfällt. */

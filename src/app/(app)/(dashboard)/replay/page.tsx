@@ -22,7 +22,7 @@ export default async function ReplayPage() {
       title={`Dein Replay · KW ${data.week}`}
       backHref="/dashboard"
       seenCookie={{ name: WEEK_STORY_SEEN_COOKIE, value: data.weekKey }}
-      share={{ kind: "replay", id: data.weekKey, perSlide: false, text: `Mein Replay bei OMA – KW ${data.week}` }}
+      share={{ kind: "replay", id: data.weekKey, text: `Mein Replay bei OMA – KW ${data.week}`, summaryLabel: "Meine Woche", videoName: `oma-replay-kw${data.week}` }}
     />
   );
 }

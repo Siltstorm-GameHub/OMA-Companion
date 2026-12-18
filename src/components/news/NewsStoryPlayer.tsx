@@ -6,18 +6,42 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X } from "@/components/icons";
 import ShareCardButton from "@/components/share/ShareCardButton";
-import type { NewsSlide } from "@/lib/news/types";
+import type { NewsFormat, NewsSlide } from "@/lib/news/types";
 import ScaledSlide from "./ScaledSlide";
+import NewsVideoShare from "./NewsVideoShare";
 
-/** Teilen aus der Story: OMA Rewind teilt die gerade gezeigte Folie, Dein Replay die ganze Woche als Bild. */
+/**
+ * Teilen aus der Story (OMA Rewind und Dein Replay):
+ *  - oben: die gerade gezeigte Folie als Bild
+ *  - letzte Folie: alle Folien als Bilderserie (Karussell) und das Ganze als Video
+ */
 export interface StoryShare {
   kind: "rewind" | "replay";
   /** Ausgabe ("2026-11") bzw. Woche ("2026-12-07") */
   id: string;
-  /** Je Folie ein eigenes Bild (Parameter s = Folien-Schlüssel) */
-  perSlide: boolean;
   /** Text, der beim Teilen mitgeht (WhatsApp, Discord …) */
   text: string;
+  /** Erste Seite des Karussells ist eine Zusammenfassung (Replay: „Meine Woche“) statt der ersten Folie */
+  summaryLabel?: string;
+  /** Dateiname des Videos ohne Endung */
+  videoName: string;
+}
+
+/** Instagram nimmt höchstens 10 Bilder je Beitrag. */
+const MAX_PAGES = 10;
+
+/** Kurzer Name einer Folie für die Seitenauswahl im Teilen-Fenster */
+function pageLabel(s: NewsSlide): string {
+  if (s.kind === "cover") return "Cover";
+  const k = s.kicker.split("·").pop()!.trim().toLowerCase();
+  const t = k.charAt(0).toUpperCase() + k.slice(1);
+  return t.length > 16 ? t.slice(0, 15) + "…" : t;
+}
+
+/** Bild-URL einer Folie (öffentliche Fassung bzw. eigene Woche) — Grundlage des Videos */
+function slideImageUrl(share: StoryShare, key: string, format: NewsFormat, pos: number, of: number): string {
+  const base = share.kind === "rewind" ? `/api/news/${share.id}/slide` : "/api/news/replay/slide";
+  return `${base}?k=${encodeURIComponent(key)}&format=${format}&pos=${pos}&of=${of}`;
 }
 
 /** Anzeigedauer je Folie; Folien mit Listen etwas länger. Die letzte bleibt stehen. */
@@ -126,12 +150,30 @@ export default function NewsStoryPlayer({
   };
   const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onPointerUp: (e: React.PointerEvent) => e.stopPropagation() };
   const external = slide.cta && /^https?:\/\//.test(slide.cta.href);
-  const shareButton = (big: boolean) => share && (
+  const shareButton = () => share && (
     <ShareCardButton
-      kind={share.kind} id={share.id} params={share.perSlide ? { s: slide.key } : undefined} text={share.text}
-      label={big ? (share.perSlide ? "Diese Folie teilen" : "Mein Replay teilen") : "Teilen"}
-      iconOnly={!big} variant={big ? "secondary" : "ghost"} size={big ? "md" : "sm"}
-      className={big ? "flex-1" : "text-white/80 hover:text-white"} onOpenChange={setSharing}
+      kind={share.kind} id={share.id} params={{ s: slide.key }} text={share.text}
+      label="Diese Folie teilen" iconOnly variant="ghost" size="sm"
+      className="text-white/80 hover:text-white" onOpenChange={setSharing}
+    />
+  );
+  // Karussell: Replay beginnt mit der Zusammenfassung, Rewind mit dem Cover
+  const pages = share
+    ? share.summaryLabel
+      ? [{ label: share.summaryLabel, params: {} as Record<string, string> }, ...slides.map(s => ({ label: pageLabel(s), params: { s: s.key } }))]
+      : slides.map(s => ({ label: pageLabel(s), params: { s: s.key } }))
+    : [];
+  const shareAll = () => share && pages.length > 0 && (
+    <ShareCardButton
+      kind={share.kind} id={share.id} params={pages[0].params} firstPageLabel={pages[0].label}
+      extraPages={pages.slice(1, MAX_PAGES)} text={share.text}
+      label={pages.length > 1 ? "Alle Folien teilen" : "Teilen"} variant="secondary" size="md" className="flex-1" onOpenChange={setSharing}
+    />
+  );
+  const shareVideo = () => share && (
+    <NewsVideoShare
+      kind={share.kind} id={share.id} text={share.text} fileName={share.videoName} className="flex-1" onOpenChange={setSharing}
+      slideUrls={f => slides.map((s, i) => slideImageUrl(share, s.key, f, i, slides.length))}
     />
   );
 
@@ -149,7 +191,7 @@ export default function NewsStoryPlayer({
         <div className="flex items-center justify-between px-4 pt-2">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-white/70">{title}</p>
           <div className="flex items-center gap-1" {...stop}>
-            {shareButton(false)}
+            {shareButton()}
             <button type="button" onClick={close} aria-label="Story schließen"
               className="grid size-10 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white">
               <X className="size-5" />
@@ -173,7 +215,7 @@ export default function NewsStoryPlayer({
           ))}
           {last ? (
             <div className="flex flex-wrap gap-2">
-              {shareButton(true)}
+              {share && <div className="flex w-full gap-2">{shareAll()}{shareVideo()}</div>}
               <button type="button" onClick={() => go(0)} className="flex-1 rounded-control border border-white/15 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10">
                 Nochmal ansehen
               </button>
