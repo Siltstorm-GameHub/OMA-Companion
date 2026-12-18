@@ -22,11 +22,8 @@ export function isHubDownloadCategory(v: unknown): v is HubDownloadCategory {
 /** Blob-Ordner — der Upload-Token wird nur für Pfade darunter ausgestellt. */
 export const HUB_DOWNLOAD_PREFIX = "hub-downloads/";
 
-/**
- * Obergrenze je Datei. Achtung: der Blob-Speicher des Vercel-Plans ist insgesamt begrenzt.
- * 1,2 GB, weil das optionale Bild-Modell der Desktop-App (Qwen3VL-2B-Instruct-Q4_K_M.gguf) gut 1 GB groß ist.
- */
-export const HUB_DOWNLOAD_MAX_BYTES = 1200 * 1024 * 1024;
+/** Obergrenze je Datei. Achtung: der Blob-Speicher des Vercel-Plans ist insgesamt begrenzt. */
+export const HUB_DOWNLOAD_MAX_BYTES = 500 * 1024 * 1024;
 
 /**
  * Erlaubte MIME-Typen. Browser melden für .exe/.msi/.7z je nach System unterschiedliche

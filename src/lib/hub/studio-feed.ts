@@ -6,8 +6,6 @@
  *              → die App bietet damit das Ein-Klick-Update an und prüft die Datei vor dem Start.
  *  - omaGames: die freigegebenen Spiele der Community (Name, Schreibweisen, Steam-ID, Cover, "Am Start")
  *              → die App ordnet das gerade laufende Spiel zu und zeigt, wie viele Mitglieder es spielen.
- *  - vision:   Dateien des optionalen Bild-Modells (in HUB → Downloads hochgeladen, Dateiname unverändert)
- *              → die App installiert es auf Wunsch und prüft jede Datei gegen fest eingebaute Prüfsummen.
  *
  * Enthält bewusst nur Daten, die ohnehin öffentlich sind (keine Namen von Mitgliedern, keine Events).
  * Reine Funktionen hier, damit sie ohne Datenbank testbar sind (studio-feed.test.ts).
@@ -68,30 +66,12 @@ export function pickLatestSetup<T extends SetupCandidate>(downloads: T[]): (T & 
   return best;
 }
 
-/** Dateien des Bild-Modells: Modell/Projektor (.gguf) und die llama.cpp-Laufzeit (llama-b1234-bin-win-vulkan-x64.zip) */
-export const VISION_FILE_PATTERN = /^(?:[\w.+-]+\.gguf|llama-b\d+-bin-win-[\w-]+\.zip)$/i;
-
-export type VisionCandidate = { id: string; fileName: string; fileSize: number; createdAt: Date };
-
-/** Je Dateiname die neueste veröffentlichte Datei */
-export function pickVisionFiles<T extends VisionCandidate>(downloads: T[]): T[] {
-  const byName = new Map<string, T>();
-  for (const d of downloads) {
-    if (!VISION_FILE_PATTERN.test(d.fileName)) continue;
-    const key = d.fileName.toLowerCase();
-    const prev = byName.get(key);
-    if (!prev || d.createdAt > prev.createdAt) byName.set(key, d);
-  }
-  return [...byName.values()].sort((a, b) => a.fileName.localeCompare(b.fileName));
-}
-
 const isHttps = (u: string | null | undefined): u is string => typeof u === "string" && /^https:\/\/\S+$/i.test(u);
 
-export function buildStudioFeed({ origin, setup, games, vision = [], now = new Date() }: {
+export function buildStudioFeed({ origin, setup, games, now = new Date() }: {
   origin: string;
   setup: (SetupCandidate & { parsedVersion: string }) | null;
   games: FeedGame[];
-  vision?: VisionCandidate[];
   now?: Date;
 }) {
   return {
@@ -107,9 +87,6 @@ export function buildStudioFeed({ origin, setup, games, vision = [], now = new D
           sha256: setup.sha256 && /^[a-f0-9]{64}$/i.test(setup.sha256) ? setup.sha256.toLowerCase() : "",
           size: setup.fileSize,
         }
-      : null,
-    vision: vision.length
-      ? { files: vision.map((d) => ({ name: d.fileName, url: `${origin}/api/hub/downloads/${encodeURIComponent(d.id)}`, size: d.fileSize })) }
       : null,
     omaGames: games.map((g) => ({
       slug: g.slug,
