@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "events-verwalten", kind: "fix",
+    text: "Bei Durchschnittswerten gibt es den Haken „Endplatzierung tracken“ nicht mehr. Er ließ sich setzen, ein Feld zum Eintragen kam aber nie. Für Plätze legst du stattdessen ein Stat-Feld wie „Platz“ an und stellst „niedrigster Ø gewinnt“ ein.",
+  },
+  {
     date: "2026-12-19", feature: "blocks", kind: "neu",
     text: "OMA Blocks hat jetzt Musik und Soundeffekte. Die Musik wird mit jedem Level schneller und voller, und wenn dein Feld eng wird, zieht die Spannung an.",
     details: "Musik und Effekte stellst du in den Spiel-Einstellungen getrennt ein oder schaltest sie ganz ab. Die Musik ist eigens für OMA Blocks gemacht – du kannst also ohne Sorge streamen.",

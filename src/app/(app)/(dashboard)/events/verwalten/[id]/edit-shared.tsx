@@ -143,8 +143,9 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   const stats = isAvg ? [] : fields
     .filter(f => (form.pointsByField[f] ?? 0) !== 0)
     .map(f => ({ field: f, pointsPer: form.pointsByField[f] }));
+  // avg_stats: keine Platzierung je Runde (Haken dort ausgeblendet) — alte Einstellungen beim Speichern verwerfen
   const placementPoints: Record<string, number> = {};
-  if (form.placementEnabled) {
+  if (form.placementEnabled && !isAvg) {
     for (const row of form.placementPoints) {
       if (row.place > 0) placementPoints[String(row.place)] = row.points;
     }

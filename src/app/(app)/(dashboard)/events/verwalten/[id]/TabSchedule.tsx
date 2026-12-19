@@ -178,6 +178,14 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 </p>
               </div>
 
+              {/* Durchschnittswerte: keine Platzierung je Runde (die Platz-Spalte gibt es im Spielplan nur
+                  bei Skill-Index, und die Reihenfolge entscheidet allein der Ø). Platz als Stat anlegen. */}
+              {tmtFormat === "avg_stats" ? (
+                <p className="pt-2 border-t border-line text-xs text-subtle">
+                  Platzierung je Runde: Leg dafür ein Stat-Feld wie „Platz“ an und stell „niedrigster Ø gewinnt“ ein.
+                  Trag dann allen Mitspielern einer Runde einen Platz ein, auch unterhalb der ersten drei. Leere Felder zählen nicht mit.
+                </p>
+              ) : (
               <div className="pt-2 border-t border-line space-y-3">
                 <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">
                   <input type="checkbox" checked={tmtStatConfig.placementEnabled}
@@ -230,6 +238,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
