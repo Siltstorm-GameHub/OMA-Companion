@@ -92,6 +92,8 @@ const longDate = (d: Date, now: Date) => {
 export default function EventsTile({ feature, rows, periodEvents = [], weekCount, nowIso, loggedIn, stage = false }: Props & { stage?: boolean }) {
   const now = new Date(nowIso);
   let media: ReactNode;
+  /** Klick aufs Coverbild: zum Event */
+  let mediaLink: { href: string; label: string } | null = null;
   let main: ReactNode;
   let highlighted = false;
 
@@ -99,6 +101,7 @@ export default function EventsTile({ feature, rows, periodEvents = [], weekCount
     // Community-Event ohne Platzierung: "Du warst dabei" + Teilnahme-Belohnung + Mitspieler
     const r = feature.result;
     highlighted = true;
+    mediaLink = { href: `/tournament/${r.id}`, label: r.title };
     media = (
       <>
         <Cover game={r.game} coverUrl={r.coverUrl} omaOriginal={r.omaOriginal} dim />
@@ -138,6 +141,7 @@ export default function EventsTile({ feature, rows, periodEvents = [], weekCount
   } else if (feature.kind === "result") {
     const r = feature.result;
     highlighted = true;
+    mediaLink = { href: `/tournament/${r.id}`, label: r.title };
     media = (
       <>
         <Cover game={r.game} coverUrl={r.coverUrl} omaOriginal={r.omaOriginal} dim />
@@ -243,6 +247,7 @@ export default function EventsTile({ feature, rows, periodEvents = [], weekCount
       }
     }
 
+    mediaLink = { href, label: ev.title };
     media = (
       <>
         <Cover game={ev.game} coverUrl={ev.coverUrl} omaOriginal={ev.omaOriginal} />
@@ -322,6 +327,8 @@ export default function EventsTile({ feature, rows, periodEvents = [], weekCount
       highlighted={highlighted}
       className="animate-slide-up stagger-1"
       media={media}
+      mediaHref={mediaLink?.href}
+      mediaLabel={mediaLink?.label}
       main={main}
       rows={hubRows}
       placeholderRow={{ label: "Neues Event vorschlagen", href: "/events/verwalten/neu" }}

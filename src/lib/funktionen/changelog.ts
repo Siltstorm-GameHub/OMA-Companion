@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19", feature: "uebersicht", kind: "update",
+    text: "Auf der Übersicht kommst du jetzt auch mit einem Tipp aufs Coverbild der großen Event-Karte direkt zum Event.",
+  },
+  {
     date: "2026-12-18", feature: "clips", kind: "neu",
     text: "Clips sind jetzt Teil des Community-Boards: Neue Clips und die Sieger von Clip des Monats und des Jahres erscheinen im Feed, und zu jedem Clip kannst du einen Beitrag schreiben.",
     details: "Jeder Clip hat eine eigene Seite mit allen Beiträgen dazu. Im Feed zeigt der Filter „Clips“ nur Clips und Beiträge dazu. Läuft gerade eine Clip-Abstimmung, steht oben im Board ein Hinweis.",

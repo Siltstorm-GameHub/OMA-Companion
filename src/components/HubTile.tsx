@@ -25,12 +25,16 @@ export type HubRow = {
 };
 
 export default function HubTile({
-  accent, media, main, rows, placeholderRow, footer, highlighted = false, className = "", ariaLabel, stage = false,
+  accent, media, mediaHref, mediaLabel, main, rows, placeholderRow, footer, highlighted = false, className = "", ariaLabel, stage = false,
 }: {
   /** "Bühne" der Übersicht: ab lg Medium links, Inhalt rechts (statt untereinander) */
   stage?: boolean;
   accent: HubAccent;
   media: ReactNode;
+  /** Klick aufs Bild führt hierhin (z. B. zum Event) */
+  mediaHref?: string;
+  /** Vorgelesener Name des Bild-Links */
+  mediaLabel?: string;
   main: ReactNode;
   rows: HubRow[];
   /** Ersatz, falls weniger als zwei Zeilen da sind */
@@ -47,7 +51,11 @@ export default function HubTile({
   return (
     <section aria-label={ariaLabel}
       className={`surface flex h-full flex-col overflow-hidden rounded-card border ${stage ? "lg:flex-row" : ""} ${highlighted ? a.borderStrong : a.border} shadow-card ${className}`}>
-      <div className={`relative aspect-video shrink-0 overflow-hidden ${stage ? "lg:aspect-auto lg:min-h-[19rem] lg:w-1/2" : ""}`}>{media}</div>
+      <div className={`relative aspect-video shrink-0 overflow-hidden ${stage ? "lg:aspect-auto lg:min-h-[19rem] lg:w-1/2" : ""}`}>
+        {media}
+        {/* Unter Avataren u. Ä. (z-10), über Bild und Abzeichen */}
+        {mediaHref && <Link href={mediaHref} aria-label={mediaLabel} className="absolute inset-0 z-[5]" />}
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
 
