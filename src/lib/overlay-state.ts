@@ -453,20 +453,39 @@ export function invalidateOverlayUser(userId: string) {
 
 // ── Fester Streamer-Link ──────────────────────────────────────────────────────
 
-const configCache = createCache<{ token: string | null; config: StreamerOverlayConfig; control: OverlayControl } | null>();
+type StreamerConfig = { token: string | null; config: StreamerOverlayConfig; control: OverlayControl };
+const configCache = createCache<StreamerConfig | null>();
+/** Zuletzt geladene Einstellungen je User samt Prüfsumme — Grundlage für das Nachladen nur bei Änderung. */
+const configFull = new Map<string, { fp: string; value: StreamerConfig }>();
 
-/** Token, gespeicherte Einstellungen und Live-Steuerung des Streamers — kurz gecacht, damit
- *  Änderungen binnen ~2s in OBS ankommen und ein neu erzeugter Token offene Streams beendet. */
+/**
+ * Token, gespeicherte Einstellungen und Live-Steuerung des Streamers — kurz gecacht, damit
+ * Änderungen binnen ~2s in OBS ankommen und ein neu erzeugter Token offene Streams beendet.
+ *
+ * Datenbank-Traffic (Supabase-Egress): Jede offene OBS-Quelle fragt alle paar Sekunden. Statt jedes
+ * Mal das ganze Layout-JSON (mehrere KB) zu holen, liefert die DB nur Token und eine md5-Prüfsumme;
+ * das JSON kommt nur, wenn sich die Prüfsumme geändert hat.
+ */
 export function getStreamerConfig(userId: string) {
   return configCache.get(userId, STREAMER_CONFIG_TTL_MS, async () => {
+    const rows = await prisma.$queryRaw<{ token: string | null; fp: string }[]>`
+      SELECT "overlayToken" AS token, md5(coalesce("overlayLayoutJson", '') || '|' || coalesce("overlayControlJson", '')) AS fp
+      FROM "User" WHERE id = ${userId}`;
+    const row = rows[0];
+    if (!row) { configFull.delete(userId); return null; }
+    const prev = configFull.get(userId);
+    if (prev && prev.fp === row.fp) return prev.value.token === row.token ? prev.value : { ...prev.value, token: row.token };
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { overlayToken: true, overlayLayoutJson: true, overlayControlJson: true } });
     if (!user) return null;
-    return { token: user.overlayToken, config: parseStreamerConfig(user.overlayLayoutJson), control: parseUserControl(user.overlayControlJson) };
+    const value = { token: user.overlayToken, config: parseStreamerConfig(user.overlayLayoutJson), control: parseUserControl(user.overlayControlJson) };
+    configFull.set(userId, { fp: row.fp, value });
+    return value;
   });
 }
 
 export function invalidateStreamerConfig(userId: string) {
   configCache.delete(userId);
+  configFull.delete(userId);
 }
 
 const activeEventCache = createCache<{ id: string; title: string }[]>();
