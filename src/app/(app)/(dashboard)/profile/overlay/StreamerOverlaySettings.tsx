@@ -32,6 +32,7 @@ import type { AlertConfig } from "@/components/overlay/twitchTypes";
 import type { OverlayTheme } from "@/components/overlay/theme";
 import type { FrameConfig } from "@/components/overlay/frames";
 import type { EventLookPref } from "@/components/overlay/eventLook";
+import type { ThemeRule } from "@/components/overlay/themeRules";
 
 
 /** Reihenfolge nach Häufigkeit: erst das Aussehen im Spiel (Layout), dann die Vollbild-Szenen, Clips,
@@ -55,7 +56,7 @@ const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = 
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialFrames, twitchConnected, embedded = false,
+  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -79,6 +80,10 @@ export default function StreamerOverlaySettings({
   /** Design (Stil-Vorlage + eigene Regler), Reiter "Design". */
   initialTheme: OverlayTheme;
   initialEventLook: EventLookPref;
+  /** Eigene Design-Regeln je Spiel/Eventreihe und die Auswahl dafür. */
+  initialThemeRules: ThemeRule[];
+  gameOptions: string[];
+  seriesOptions: { id: string; name: string }[];
   /** Rahmen-Ebene (Kamera-Format, Rahmen, Namensbanner, Socials). */
   initialFrames: FrameConfig;
   /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
@@ -365,7 +370,7 @@ export default function StreamerOverlaySettings({
           <OverlayLayoutsEditor initial={initialLayouts} initialTab={initialTab} overlayUrl={overlayUrl} initialFrames={initialFrames} />
         </div>
 
-        {tab === "design" && <ThemeSettings initialTheme={initialTheme} initialEventLook={initialEventLook} />}
+        {tab === "design" && <ThemeSettings initialTheme={initialTheme} initialEventLook={initialEventLook} initialThemeRules={initialThemeRules} gameOptions={gameOptions} seriesOptions={seriesOptions} />}
 
         {tab === "alerts" && (
           <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} embedded={embedded} />

@@ -247,6 +247,7 @@ export const FEATURES: FeatureDef[] = [
       "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts. " +
       "Unter **Design** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena, Retro, Brutal, Glitch oder Synthwave) und passt Farben, Schrift, Ecken und Deckkraft an. " +
       "Unter **Layout → Kamera & Rahmen** setzt du einen Kamera-Rahmen, ein Namensbanner und eine Social-Leiste ins Bild – für Spiel und Pause getrennt. " +
+      "Mit eigenen **Regeln** im Design-Reiter bekommt ein Spiel oder eine Eventreihe automatisch einen anderen Stil – beim Spiel auch ohne Event, sobald deine Twitch-Kategorie passt. " +
       "Geben ein Event oder eine Reihe einen eigenen Look vor, legst du unter **Design → Bei Events** fest, ob du ihn übernimmst, nur seine Farben nutzt oder bei deinem Stil bleibst – bei OMA Originals gilt er immer. " +
       "Du stellst es in der App ein und fügst es als Browserquelle in OBS ein. In der **Live-Steuerung** schaltest du während des Streams um.",
     steps: ["Profil → OBS-Overlay öffnen", "Unter Design einen Stil wählen und anpassen", "Inhalte und Layout wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],

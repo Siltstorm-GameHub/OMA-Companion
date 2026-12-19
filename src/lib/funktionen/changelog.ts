@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Eigene Design-Regeln fürs OBS-Overlay: Lege fest, dass ein Spiel oder eine Eventreihe automatisch einen anderen Stil bekommt – etwa Arena bei Rocket League.",
+    details: "Du findest die Regeln oben im Design-Reiter. Eine Spiel-Regel greift bei Events mit diesem Spiel und auch beim normalen Streamen, wenn deine Twitch-Kategorie passt; Reihen-Regeln gehen Spiel-Regeln vor. Gibt ein Event selbst einen Look vor, entscheidet weiter deine Wahl unter „Bei Events“.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
     text: "Events und Eventreihen können jetzt einen eigenen Overlay-Look vorgeben. Wer das Event streamt, bekommt Stil und Farben des Events – bei OMA Originals immer, sonst nach eigener Wahl.",
     details: "Eventleitungen finden den neuen Reiter „Overlay“ in den Event- und Reihen-Einstellungen; Termine einer Reihe übernehmen deren Look, wenn sie keinen eigenen haben. Streamer legen unter Design → Bei Events fest, ob sie den Look ganz, nur seine Farben oder gar nicht übernehmen. Kamera-Rahmen, Namensbanner und Socials bleiben dabei an ihrem Platz.",
   },

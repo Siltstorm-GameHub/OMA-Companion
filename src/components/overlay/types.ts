@@ -95,6 +95,8 @@ export type EventOverlayState = {
   completedAt: string | null;
   /** Overlay-Look des Events bzw. seiner Reihe — null = keiner (siehe eventLook.ts). */
   look?: EventLook | null;
+  /** Eventreihe des Events (für eigene Design-Regeln je Reihe, siehe themeRules.ts). */
+  seriesId?: string | null;
   /** Endergebnis fürs Overlay (Siegerehrung) — null, solange das Event nicht abgeschlossen ist. */
   ceremony: OverlayCeremony | null;
 };

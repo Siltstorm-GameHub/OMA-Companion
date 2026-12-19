@@ -26,6 +26,7 @@ import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
 import { emptyFrameLayout } from "@/components/overlay/frames";
 import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
+import { baseOverlayTheme } from "@/components/overlay/themeRules";
 import { isOmaOriginal } from "@/lib/oma-original";
 import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
 
@@ -225,6 +226,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     completedAt: event.completedAt,
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),
     look: pickEventLook(event.overlayThemeJson, event.series?.overlayThemeJson, isOmaOriginal(event)),
+    seriesId: event.seriesId,
   });
   return { state, seriesId: event.seriesId };
 }
@@ -583,6 +585,8 @@ export async function getStreamerOverlayPayload(
     getCommunityLive().then(live => pickRaidTips(live, userId)).catch(() => []),
   ]);
   if (!streamer) return null;
+  // Twitch-Kategorie des laufenden Streams — für eigene Design-Regeln je Spiel ohne Event (Abruf ist gecacht).
+  const liveGame = preview ? null : (await getCommunityLive().catch(() => null))?.get(userId)?.game ?? null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
   const common = {
     streamer, pauseText: config.pauseText, lite: config.lite, scene: control.scene, pauseBackground: config.pauseBackground,
@@ -592,7 +596,9 @@ export async function getStreamerOverlayPayload(
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint, raidTips,
-    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts, theme: config.theme,
+    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
+    // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
+    theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme,
     frameLayout: config.frameLayout ?? emptyFrameLayout(), pauseFrameLayout: config.pauseFrameLayout ?? emptyFrameLayout(), frames: config.frames,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
@@ -621,7 +627,8 @@ export async function getStreamerOverlayPayload(
         announcement: event.control.announcement,
       };
       // Event-Look: bei Originals verbindlich, sonst nach Wahl des Streamers (components/overlay/eventLook.ts).
-      const design = effectiveOverlayTheme(config.theme, event.look ?? null, config.eventLook);
+      const baseTheme = baseOverlayTheme(config.theme, config.themeRules, { seriesId: event.seriesId, game: event.game }).theme;
+      const design = effectiveOverlayTheme(baseTheme, event.look ?? null, config.eventLook);
       return {
         mode: "event", eventId, event: { ...event, streamer, control: mergedControl },
         layout: adaptEventLayout(base, event.format), ...common, theme: design.theme, themeSource: design.source,
