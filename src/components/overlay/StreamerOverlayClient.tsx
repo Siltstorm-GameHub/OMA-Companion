@@ -9,8 +9,10 @@ import { AnnouncementBanner, TopCenterStack } from "./EventMoments";
 import { useOverlayStream } from "./useOverlayStream";
 import { TwitchLayer } from "./TwitchTiles";
 import { AlertLayer } from "./AlertCard";
-import type { OverlayScene, StreamerOverlayPayload } from "./types";
-import { themeCssVars, DEFAULT_THEME } from "./theme";
+import type { OverlayLayout, OverlayScene, StreamerOverlayPayload } from "./types";
+import { FrameLayer } from "./FrameTiles";
+import type { FrameElementKey } from "./frames";
+import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
 
 /**
  * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|intro|clips|outro|rewind]): einmal in OBS
@@ -36,14 +38,18 @@ export default function StreamerOverlayClient({
   // Intro-/Clip-/Outro-Szenen bleiben unberührt.
   if (active === "gameplay" && payload.mode === "event" && payload.event.control.scene === "pause") active = "pause";
 
-  // Alerts laufen in jeder Szene; die Twitch-Kacheln gehören zur Spiel-Szene. In der
-  // Layout-Vorschau (Einstellungen) keine Alerts — dort gibt es eine eigene Alert-Vorschau.
   // Design (Stil-Vorlage + eigene Regler) als CSS-Variablen — alle Kacheln darunter lesen sie.
   const themeStyle = themeCssVars(payload.theme ?? DEFAULT_THEME) as React.CSSProperties;
-  const withTwitch = (content: React.ReactNode, tiles: boolean) => (
-    <div className={payload.lite ? "oma-lite" : undefined} style={{ position: "relative", width: 1920, height: 1080, ...themeStyle }}>
+  const skin = themeSkin(payload.theme ?? DEFAULT_THEME);
+  // Alerts laufen in jeder Szene; die Twitch-Kacheln gehören zur Spiel-Szene. In der
+  // Layout-Vorschau (Einstellungen) keine Alerts — dort gibt es eine eigene Alert-Vorschau.
+  // `frames`: Rahmen-Ebene der Szene (Kamera-Rahmen, Namensbanner, Socials), null = keine.
+  const withTwitch = (content: React.ReactNode, tiles: boolean, frames: OverlayLayout<FrameElementKey> | null = null) => (
+    <div className={payload.lite ? "oma-lite" : undefined} data-oma-skin={skin} style={{ position: "relative", width: 1920, height: 1080, ...themeStyle }}>
+      {skin && <style>{SKIN_CSS}</style>}
       {content}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff" }}>
+        {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} />}
         {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
         {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} />}
       </div>
@@ -69,7 +75,7 @@ export default function StreamerOverlayClient({
           </div>
         )}
       </>,
-      false,
+      false, payload.pauseFrameLayout,
     );
   }
 
@@ -82,6 +88,6 @@ export default function StreamerOverlayClient({
     payload.mode === "event"
       ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} />
       : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />,
-    true,
+    true, payload.frameLayout,
   );
 }

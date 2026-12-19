@@ -4,6 +4,7 @@ import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEve
 import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
 import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
+import { emptyFrameLayout } from "@/components/overlay/frames";
 
 /**
  * Daten der Overlay-Einstellungen eines Mitglieds — gemeinsam für die Webseite (/profile/overlay)
@@ -42,6 +43,8 @@ export async function loadOverlaySettings(userId: string) {
       pause: config.pauseLayout ?? defaultPauseLayout(),
       clips: config.clipLayout ?? defaultClipLayout(),
       twitch: config.twitchLayout ?? defaultTwitchLayout(),
+      frames: config.frameLayout ?? emptyFrameLayout(),
+      pauseFrames: config.pauseFrameLayout ?? emptyFrameLayout(),
     },
     initialPauseText: config.pauseText,
     initialLite: config.lite,
@@ -54,6 +57,8 @@ export async function loadOverlaySettings(userId: string) {
     eventReason: activeEventId ? null : eventReason,
     initialAlerts: config.alerts,
     initialTheme: config.theme,
+    initialEventLook: config.eventLook,
+    initialFrames: config.frames,
     initialFollowGoal: config.followGoal,
     twitchConnected,
   };

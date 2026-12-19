@@ -7,6 +7,8 @@ import type { SeriesRankingRow } from "@/lib/seriesRanking";
 import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
 import type { OverlayTheme } from "./theme";
+import type { EventLook } from "./eventLook";
+import type { FrameElementKey, FrameConfig } from "./frames";
 
 export type OverlayEntry = {
   id: string;
@@ -91,6 +93,8 @@ export type EventOverlayState = {
   control: EventControl;
   /** Erster Abschluss (ISO) — null, solange das Event läuft. Treibt die Siegerehrung. */
   completedAt: string | null;
+  /** Overlay-Look des Events bzw. seiner Reihe — null = keiner (siehe eventLook.ts). */
+  look?: EventLook | null;
   /** Endergebnis fürs Overlay (Siegerehrung) — null, solange das Event nicht abgeschlossen ist. */
   ceremony: OverlayCeremony | null;
 };
@@ -167,7 +171,8 @@ export type ProfileOverlayState = {
  *  sein statt dauerhaft zu stehen — z.B. um Platz mit dem Gameplay zu teilen, ohne zu stapeln. */
 export type ElementCycle = { onSec: number; offSec: number };
 /** Position in Prozent von 1920×1080 (oben links des Elements), optional Größe und Zyklus. */
-export type LayoutEntry = { x: number; y: number; scale?: number; cycle?: ElementCycle };
+/** `w` = feste Breite in px (nur frei skalierbare Bausteine wie der Kamera-Rahmen; ersetzt `scale`). */
+export type LayoutEntry = { x: number; y: number; scale?: number; cycle?: ElementCycle; w?: number };
 export type LayoutPositions<K extends string> = Partial<Record<K, LayoutEntry>>;
 
 /** Ein vollständiges Layout: welche Elemente wo stehen plus Rotationstakt gestapelter Elemente. */
@@ -286,6 +291,12 @@ export type StreamerOverlayPayload = (
   alerts: AlertConfig;
   /** Design des Overlays (Stil-Vorlage + eigene Regler), siehe theme.ts. */
   theme: OverlayTheme;
+  /** Woher das Design kommt (eigenes, Event-Look, eigener Stil in Event-Farben) — nur zur Anzeige. */
+  themeSource?: "own" | "event" | "colors";
+  /** Rahmen-Ebene (Kamera-Rahmen, Namensbanner, Social-Leiste) der Spiel- und der Pausen-Szene. */
+  frameLayout: OverlayLayout<FrameElementKey>;
+  pauseFrameLayout: OverlayLayout<FrameElementKey>;
+  frames: FrameConfig;
 };
 
 /** Gemeinsames Streamen — Grundlage für den Overlay-Hinweis und die OBS-Chat-Quelle. */

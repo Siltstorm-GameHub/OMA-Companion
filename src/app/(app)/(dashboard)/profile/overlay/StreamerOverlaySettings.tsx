@@ -30,6 +30,8 @@ import ThemeSettings from "./ThemeSettings";
 import { useOverlayAutoSave, SaveStatusBar } from "@/components/overlay/useOverlayAutoSave";
 import type { AlertConfig } from "@/components/overlay/twitchTypes";
 import type { OverlayTheme } from "@/components/overlay/theme";
+import type { FrameConfig } from "@/components/overlay/frames";
+import type { EventLookPref } from "@/components/overlay/eventLook";
 
 
 /** Reihenfolge nach Häufigkeit: erst das Aussehen im Spiel (Layout), dann die Vollbild-Szenen, Clips,
@@ -53,7 +55,7 @@ const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = 
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, twitchConnected, embedded = false,
+  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialFrames, twitchConnected, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -76,6 +78,9 @@ export default function StreamerOverlaySettings({
   initialFollowGoal: number | null;
   /** Design (Stil-Vorlage + eigene Regler), Reiter "Design". */
   initialTheme: OverlayTheme;
+  initialEventLook: EventLookPref;
+  /** Rahmen-Ebene (Kamera-Format, Rahmen, Namensbanner, Socials). */
+  initialFrames: FrameConfig;
   /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
   twitchConnected: boolean;
   /** In die Desktop-App eingebettet (/studio/overlay-editor): ohne OBS-Anleitung, Assistent und Webseiten-Links. */
@@ -357,10 +362,10 @@ export default function StreamerOverlaySettings({
 
         {/* Bleibt beim Reiterwechsel erhalten (nur versteckt), damit nichts verloren geht. */}
         <div hidden={tab !== "layout"}>
-          <OverlayLayoutsEditor initial={initialLayouts} initialTab={initialTab} overlayUrl={overlayUrl} />
+          <OverlayLayoutsEditor initial={initialLayouts} initialTab={initialTab} overlayUrl={overlayUrl} initialFrames={initialFrames} />
         </div>
 
-        {tab === "design" && <ThemeSettings initialTheme={initialTheme} />}
+        {tab === "design" && <ThemeSettings initialTheme={initialTheme} initialEventLook={initialEventLook} />}
 
         {tab === "alerts" && (
           <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} embedded={embedded} />

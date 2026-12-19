@@ -14,6 +14,7 @@ import { inputCls, SETTINGS_TABS, NOT_ACTIVE_STATUSES, needsAttention, eventDot,
 import { Podium } from "@/components/ui/Podium";
 import { useSeriesDetail } from "./useSeriesDetail";
 import SeriesTabGeneral from "./SeriesTabGeneral";
+import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 import SeriesTabSchedule from "./SeriesTabSchedule";
 import SeriesTabScoring from "./SeriesTabScoring";
 import SeriesTabExtras from "./SeriesTabExtras";
@@ -390,6 +391,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         {activeSettingsTab === "schedule" && <SeriesTabSchedule ctx={ctx} />}
         {activeSettingsTab === "scoring" && <SeriesTabScoring ctx={ctx} />}
         {activeSettingsTab === "extras" && <SeriesTabExtras ctx={ctx} />}
+        {activeSettingsTab === "overlay" && <OverlayLookCard seriesId={series.id} />}
       </div>
 
       {/* Danger Zone (in den Einstellungen) — Löschen bleibt Moderatoren/Admins vorbehalten, auch für Captains ihres eigenen Squads */}

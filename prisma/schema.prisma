@@ -276,6 +276,9 @@ model EventSeries {
   // OMA Original: eigene Reihe der Old Masters Allies. Nur Mods setzen es; alle Termine der Reihe
   // gelten dann als Original (Logo-Siegel auf dem Cover, siehe lib/oma-original.ts).
   omaOriginal            Boolean       @default(false)
+  // Overlay-Look der Reihe (OverlayTheme als JSON, components/overlay/eventLook.ts): gilt im Streamer-Overlay
+  // für alle Termine ohne eigenen Look. Bei Originals verbindlich, sonst ein Vorschlag. null = keiner.
+  overlayThemeJson       String?
   fixedGame              String? // Wenn gesetzt: alle Events der Reihe nutzen dieses Spiel
   fixedFormat            String? // Wenn gesetzt: alle Turniere der Reihe nutzen dieses Format
   discordChannelId       String? // Kanal-ID für Bot-Nachrichten aller Events dieser Reihe
@@ -397,6 +400,8 @@ model Event {
   // OMA Original (nur Mods): Logo-Siegel auf dem Cover. Termine einer Original-Reihe gelten auch ohne
   // dieses Feld als Original (lib/oma-original.ts).
   omaOriginal          Boolean          @default(false)
+  // Overlay-Look dieses Events (vor dem der Reihe), siehe EventSeries.overlayThemeJson. null = Reihe/keiner.
+  overlayThemeJson     String?
   // Token für die öffentliche OBS-Overlay-Route (/overlay/[id]?token=…). Wird lazy bei der
   // ersten Streamer-Anmeldung erzeugt, ein Event hat höchstens einen Link für alle Streamer.
   overlayToken         String?          @unique

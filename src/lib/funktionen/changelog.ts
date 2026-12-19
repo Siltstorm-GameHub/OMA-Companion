@@ -31,6 +31,25 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Events und Eventreihen können jetzt einen eigenen Overlay-Look vorgeben. Wer das Event streamt, bekommt Stil und Farben des Events – bei OMA Originals immer, sonst nach eigener Wahl.",
+    details: "Eventleitungen finden den neuen Reiter „Overlay“ in den Event- und Reihen-Einstellungen; Termine einer Reihe übernehmen deren Look, wenn sie keinen eigenen haben. Streamer legen unter Design → Bei Events fest, ob sie den Look ganz, nur seine Farben oder gar nicht übernehmen. Kamera-Rahmen, Namensbanner und Socials bleiben dabei an ihrem Platz.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "fix",
+    text: "Die Markierung deiner eigenen Zeile in Tabelle, Turnierbaum und Teilnehmerliste nimmt jetzt die Zweitfarbe deines Designs an, statt immer lila zu bleiben.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Drei neue Overlay-Stile, die sich deutlich vom OMA-Look abheben: Brutal (schwarze Blöcke, Großbuchstaben, harte Schatten), Glitch (Farbversatz, Scanlines, kurze Störblitze) und Synthwave (80er-Retro mit Gitterboden und Chrom-Schrift).",
+    details: "Du findest sie unter Design. Farben, Schrift, Ecken und Deckkraft lassen sich wie bei allen Stilen anpassen. Im Leicht-Modus laufen die Effekte ohne Dauer-Animation.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Neu im OBS-Overlay: ein Kamera-Rahmen, ein Namensbanner und eine Social-Leiste. Du findest sie unter Layout → Kamera & Rahmen, getrennt einstellbar für Spiel und Pause.",
+    details: "Der Kamera-Rahmen ist innen durchsichtig – deine Kamera legst du in OBS darunter. Die Einstellungen zeigen dir dafür genau Position und Größe in Pixeln. In der Pause spart das Overlay den Hintergrund an dieser Stelle aus. Format (16:9, 4:3, Quadrat, Hochkant) und Rahmen-Stil wählst du selbst, die Farben kommen aus deinem Design. Die Social-Leiste wechselt zwischen bis zu sechs Einträgen (Twitch, YouTube, TikTok, Instagram, X, Discord oder eine eigene Seite).",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
     text: "Dein OBS-Overlay hat jetzt einen eigenen Design-Reiter: Wähle einen Stil – OMA Glas, Neon, Minimal, Arena oder Retro – und passe Hauptfarbe, Zweitfarbe, Schrift, Ecken und Deckkraft an.",
     details: "Die Vorschau zeigt deine Änderungen sofort, offene OBS-Quellen übernehmen sie nach ein, zwei Sekunden. Der Leicht-Modus funktioniert mit jedem Stil.",
   },

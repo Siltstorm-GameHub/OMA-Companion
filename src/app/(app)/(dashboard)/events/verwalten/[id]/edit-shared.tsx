@@ -201,7 +201,7 @@ export function parsePolls(json: string | null | undefined): PollConfig[] {
     return [];
   } catch { return []; }
 }
-export type TabKey = "details" | "rewards" | "tournament" | "bracket" | "participants" | "goal";
+export type TabKey = "details" | "rewards" | "tournament" | "bracket" | "participants" | "goal" | "overlay";
 export type SquadOption = { id: string; name: string };
 export const STATUS_LABELS_DE: Record<string, string> = { open: "Anmeldung offen", active: "Läuft", umfrage: "Umfragephase", finished: "Beendet", cancelled: "Fällt aus" };
 /** Karte einer Formular-Gruppe (Grunddaten, Zeit und Teilnahme, …) */

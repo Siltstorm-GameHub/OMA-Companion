@@ -18,7 +18,7 @@ import {
 
 /* ── Bracket-Panel: Runden nebeneinander, kompakt für Elimination-Formate ── */
 /** Eigene Zeile des Streamers, der selbst mitspielt — in allen Panels gleich markiert. */
-const HIGHLIGHT_STYLE: React.CSSProperties = { background: "rgba(var(--oma-accent2-rgb, 196,163,255),0.16)", boxShadow: "inset 3px 0 0 #c4a3ff" };
+const HIGHLIGHT_STYLE: React.CSSProperties = { background: "rgba(var(--oma-accent2-rgb, 196,163,255),0.16)", boxShadow: "inset 3px 0 0 var(--oma-accent2, #c4a3ff)" };
 
 /** Platzwechsel nach einem neuen Ergebnis (positiv = aufgestiegen) — kurz sichtbar, siehe useEventMoments. */
 function MoveBadge({ delta }: { delta: number | undefined }) {

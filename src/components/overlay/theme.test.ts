@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_THEME, hexToRgb, isDefaultTheme, resolveTheme, sanitizeTheme, themeCssVars, THEME_PRESET_KEYS } from "./theme";
+import { DEFAULT_THEME, hexToRgb, isDefaultTheme, resolveTheme, sanitizeTheme, themeCssVars, themeSkin, THEME_PRESET_KEYS } from "./theme";
 import { parseStreamerConfig } from "./layout";
 
 describe("Overlay-Design", () => {
@@ -39,5 +39,16 @@ describe("Overlay-Design", () => {
   test("Gespeicherte Einstellungen ohne Design bekommen den Standard", () => {
     assert.deepEqual(parseStreamerConfig(JSON.stringify({ lite: true })).theme, DEFAULT_THEME);
     assert.equal(parseStreamerConfig(JSON.stringify({ theme: { preset: "retro" } })).theme.preset, "retro");
+  });
+
+  test("Effekt-Stile: Muster unter der Fläche, eigene Titel-Leiste, Skin an der Wurzel", () => {
+    const glitch = themeCssVars(sanitizeTheme({ preset: "glitch", font: "impact" }));
+    assert.match(glitch["--oma-surface"], /^repeating-linear-gradient\(.*, rgba\(8,8,12,0\.90\)$/);
+    assert.equal(themeSkin(sanitizeTheme({ preset: "glitch" })), "glitch");
+    assert.equal(themeSkin(DEFAULT_THEME), undefined);
+    assert.match(themeCssVars(sanitizeTheme({ preset: "synthwave" }))["--oma-title-bg"], /^linear-gradient/);
+    // Eigene Akzentfarbe gilt auch im Effekt-Stil
+    assert.equal(themeCssVars(sanitizeTheme({ preset: "brutal", accent: "#00ff00" }))["--oma-accent-rgb"], "0,255,0");
+    assert.equal(themeCssVars(sanitizeTheme({ preset: "brutal" }))["--oma-font"].startsWith("'Arial Black'"), true);
   });
 });

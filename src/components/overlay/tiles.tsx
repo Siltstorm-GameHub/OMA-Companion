@@ -228,7 +228,7 @@ function FlipFace({
   children, back, breathe, justify = "flex-start",
 }: { children: React.ReactNode; back?: boolean; breathe?: boolean; justify?: React.CSSProperties["justifyContent"] }) {
   return (
-    <div
+    <div data-oma-tile
       style={{
         position: "absolute", inset: 0,
         backfaceVisibility: "hidden",
@@ -329,7 +329,7 @@ export function TickerTile({
   children, breathe, bodyStyle,
 }: { children: React.ReactNode; breathe?: boolean; bodyStyle?: React.CSSProperties }) {
   return (
-    <div
+    <div data-oma-tile
       className="oma-anim-slidein"
       style={{
         position: "relative",
@@ -426,7 +426,7 @@ export function tileChrome(fallbackAlpha: number, fallbackBlur: string, radius: 
 /* ── Panel-Shell: gemeinsamer Rahmen für Bracket/Tabelle/Teilnehmer ── */
 export function PanelShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div
+    <div data-oma-tile
       style={{
         position: "relative",
         ...tileChrome(0.86, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg),

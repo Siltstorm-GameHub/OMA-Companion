@@ -19,6 +19,8 @@ import {
   TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
 } from "./twitchTypes";
 import { DEFAULT_THEME, sanitizeTheme, type OverlayTheme } from "./theme";
+import { DEFAULT_EVENT_LOOK_PREF, sanitizeEventLookPref, type EventLookPref } from "./eventLook";
+import { DEFAULT_FRAME_CONFIG, FRAME_ELEMENT_KEYS, CAMERA_WIDTH, sanitizeFrameConfig, type FrameConfig, type FrameElementKey } from "./frames";
 
 /** Ausgangspositionen (Prozent von 1920×1080). Alle Kacheln sind gleich breit (TILE_WIDTH):
  *  Turnierbaum, Tabelle, Teilnehmer und Reihentabelle stapeln sich oben rechts zu einer
@@ -84,7 +86,7 @@ export const clampRotateSeconds = (v: unknown) => {
 
 /** Prüft/normalisiert einen einzelnen Layout-Eintrag — gemeinsam für URL-Parameter und
  *  gespeichertes JSON, damit beide Wege exakt dieselben Grenzen haben. */
-function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?: unknown }): LayoutEntry | null {
+function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?: unknown; w?: unknown }): LayoutEntry | null {
   const x = Number(raw.x);
   const y = Number(raw.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -92,6 +94,8 @@ function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?:
   const scale = Number(raw.scale);
   // Nur noch fünf Stufen — ältere, stufenlose Werte rasten auf die nächstgelegene ein.
   if (raw.scale != null && Number.isFinite(scale) && scale > 0) entry.scale = snapScale(scale);
+  const w = Number(raw.w);
+  if (raw.w != null && Number.isFinite(w)) entry.w = Math.round(clamp(w, CAMERA_WIDTH.min, CAMERA_WIDTH.max));
   const cycle = raw.cycle as { onSec?: unknown; offSec?: unknown } | null | undefined;
   if (cycle && typeof cycle === "object") {
     const onSec = Number(cycle.onSec);
@@ -177,6 +181,12 @@ export type StreamerOverlayConfig = {
   alerts: AlertConfig;
   /** Design: Stil-Vorlage und eigene Regler (siehe theme.ts). */
   theme: OverlayTheme;
+  /** Was mit dem Look eines Events passiert (OMA Originals erzwingen ihn immer, siehe eventLook.ts). */
+  eventLook: EventLookPref;
+  /** Rahmen-Ebene der Spiel- bzw. Pausen-Szene, null = leer (siehe frames.ts). */
+  frameLayout: OverlayLayout<FrameElementKey> | null;
+  pauseFrameLayout: OverlayLayout<FrameElementKey> | null;
+  frames: FrameConfig;
 };
 
 export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
@@ -200,10 +210,10 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME } };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG } };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown };
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown };
     return {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
@@ -219,6 +229,10 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       followGoal: sanitizeFollowGoal(parsed.followGoal),
       alerts: sanitizeAlertConfig(parsed.alerts),
       theme: sanitizeTheme(parsed.theme),
+      eventLook: sanitizeEventLookPref(parsed.eventLook),
+      frameLayout: sanitizeLayout(parsed.frameLayout, FRAME_ELEMENT_KEYS),
+      pauseFrameLayout: sanitizeLayout(parsed.pauseFrameLayout, FRAME_ELEMENT_KEYS),
+      frames: sanitizeFrameConfig(parsed.frames),
     };
   } catch {
     return empty;

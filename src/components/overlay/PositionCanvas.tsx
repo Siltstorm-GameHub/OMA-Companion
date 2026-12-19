@@ -5,7 +5,7 @@ import { EDGE_MARGIN } from "./types";
 import type { LucideIcon } from "lucide-react";
 
 /** scale skaliert die gesamte Kachel samt Inhalt (CSS transform) — 1 = Originalgröße. */
-export type Pos = { x: number; y: number; scale?: number }; // Prozent von 1920×1080, oben links des Elements
+export type Pos = { x: number; y: number; scale?: number; w?: number }; // w = feste Breite in px (Kamera-Rahmen); Prozent von 1920×1080, oben links des Elements
 
 export type CanvasElementOption<K extends string> = {
   key: K;
@@ -91,7 +91,10 @@ export default function PositionCanvas<K extends string>({
   const isFixed = (key: K) => optionByKey.get(key)?.fixed ?? false;
 
   function pctSize(key: K): { w: number; h: number } {
-    const scale = positions[key]?.scale ?? 1;
+    const own = positions[key];
+    // Feste Breite (Kamera-Rahmen): Höhe folgt dem Seitenverhältnis aus elementSize, keine Skalierung.
+    if (own?.w) return { w: (own.w / CANVAS_W) * 100, h: ((own.w * elementSize[key].height / elementSize[key].width) / CANVAS_H) * 100 };
+    const scale = own?.scale ?? 1;
     return { w: (elementSize[key].width / 1920) * 100 * scale, h: (elementSize[key].height / 1080) * 100 * scale };
   }
   function overlaps(a: Pos, aKey: K, b: Pos, bKey: K): boolean {
@@ -164,10 +167,12 @@ export default function PositionCanvas<K extends string>({
       setGuides({ x: sx.line, y: sy.line });
 
       const ownScale = positions[drag.key]?.scale;
+      const ownW = positions[drag.key]?.w;
       const candidate: Pos = {
         x: Math.round((sx.pos / CANVAS_W) * 10000) / 100,
         y: Math.round((sy.pos / CANVAS_H) * 10000) / 100,
         ...(ownScale !== undefined ? { scale: ownScale } : {}),
+        ...(ownW !== undefined ? { w: ownW } : {}),
       };
 
       const fixedOthers = others.filter(isFixed);

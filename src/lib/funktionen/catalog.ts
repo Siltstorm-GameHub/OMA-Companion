@@ -145,7 +145,8 @@ export const FEATURES: FeatureDef[] = [
     href: "/events/verwalten", routes: ["/events/verwalten"], membersOnly: true,
     body:
       "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
-      "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat.",
+      "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
+      "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },
   {
@@ -244,7 +245,9 @@ export const FEATURES: FeatureDef[] = [
     href: "/profile/overlay", routes: ["/profile/overlay"], membersOnly: true,
     body:
       "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts. " +
-      "Unter **Design** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena oder Retro) und passt Farben, Schrift, Ecken und Deckkraft an. " +
+      "Unter **Design** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena, Retro, Brutal, Glitch oder Synthwave) und passt Farben, Schrift, Ecken und Deckkraft an. " +
+      "Unter **Layout → Kamera & Rahmen** setzt du einen Kamera-Rahmen, ein Namensbanner und eine Social-Leiste ins Bild – für Spiel und Pause getrennt. " +
+      "Geben ein Event oder eine Reihe einen eigenen Look vor, legst du unter **Design → Bei Events** fest, ob du ihn übernimmst, nur seine Farben nutzt oder bei deinem Stil bleibst – bei OMA Originals gilt er immer. " +
       "Du stellst es in der App ein und fügst es als Browserquelle in OBS ein. In der **Live-Steuerung** schaltest du während des Streams um.",
     steps: ["Profil → OBS-Overlay öffnen", "Unter Design einen Stil wählen und anpassen", "Inhalte und Layout wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],
   },

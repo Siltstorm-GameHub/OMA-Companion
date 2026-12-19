@@ -24,6 +24,9 @@ import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEve
 import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
+import { emptyFrameLayout } from "@/components/overlay/frames";
+import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
+import { isOmaOriginal } from "@/lib/oma-original";
 import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
 
 /**
@@ -86,7 +89,8 @@ const plain = <T,>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
 async function eventFingerprint(eventId: string): Promise<string | null> {
   const rows = await prisma.$queryRaw<{ fp: string | null; exists: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM "Event" WHERE id = ${eventId}) AS "exists", md5(
-      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson")::text FROM "Event" e WHERE e.id = ${eventId}), '')
+      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson", e."overlayThemeJson", e."omaOriginal")::text FROM "Event" e WHERE e.id = ${eventId}), '')
+      || '|' || coalesce((SELECT row(s."overlayThemeJson", s."omaOriginal", s."fixedGame")::text FROM "EventSeries" s JOIN "Event" e ON e."seriesId" = s.id WHERE e.id = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(m.id, m.round, m.position, m.title, m."player1Id", m."player2Id", m."winnerId", m.score1, m.score2, m."playedAt")::text, ',' ORDER BY m.id) FROM "Match" m WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(x.id, x."userId", x."teamId", x.placement, x.score, x."statsJson")::text, ',' ORDER BY x.id) FROM "MatchEntry" x JOIN "Match" m ON m.id = x."matchId" WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(r."userId", r.role)::text, ',' ORDER BY r."userId") FROM "EventRegistration" r WHERE r."eventId" = ${eventId}), '')
@@ -136,8 +140,8 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     select: {
       id: true, title: true, status: true, format: true, tournamentStatus: true, game: true, statFields: true,
       completionData: true, statConfigJson: true, overlayControlJson: true, seriesId: true, goalStateJson: true,
-      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true,
-      series: { select: { seriesStatConfig: true } },
+      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true, overlayThemeJson: true, omaOriginal: true,
+      series: { select: { seriesStatConfig: true, overlayThemeJson: true, omaOriginal: true, fixedGame: true } },
       matches: {
         orderBy: [{ round: "asc" }, { position: "asc" }],
         select: {
@@ -220,6 +224,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     control: parseEventOverlayControl(event.overlayControlJson),
     completedAt: event.completedAt,
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),
+    look: pickEventLook(event.overlayThemeJson, event.series?.overlayThemeJson, isOmaOriginal(event)),
   });
   return { state, seriesId: event.seriesId };
 }
@@ -588,6 +593,7 @@ export async function getStreamerOverlayPayload(
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint, raidTips,
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts, theme: config.theme,
+    frameLayout: config.frameLayout ?? emptyFrameLayout(), pauseFrameLayout: config.pauseFrameLayout ?? emptyFrameLayout(), frames: config.frames,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
   const zoom = activeZoom(control);
@@ -614,9 +620,11 @@ export async function getStreamerOverlayPayload(
         scene: event.control.scene,
         announcement: event.control.announcement,
       };
+      // Event-Look: bei Originals verbindlich, sonst nach Wahl des Streamers (components/overlay/eventLook.ts).
+      const design = effectiveOverlayTheme(config.theme, event.look ?? null, config.eventLook);
       return {
         mode: "event", eventId, event: { ...event, streamer, control: mergedControl },
-        layout: adaptEventLayout(base, event.format), ...common,
+        layout: adaptEventLayout(base, event.format), ...common, theme: design.theme, themeSource: design.source,
       };
     }
   }

@@ -684,6 +684,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         { key: "participants", label: `Teilnehmer (${event._count.registrations})` },
         ...bracketTab,
         ...goalTab,
+        { key: "overlay", label: "Overlay" },
       ]
     : [
         { key: "details",     label: "Details" },
@@ -693,6 +694,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         // Turnier-Einstellungen und Turnierbaum sind ein gemeinsamer Reiter
         ...(hasTournament || event.type === "tournament" ? [{ key: "tournament" as TabKey, label: "Spielplan" }] : []),
         ...goalTab,
+        { key: "overlay", label: "Overlay" },
       ];
 
   /* ── Turnierbaum-Daten (für Inline-Tab, analog zur admin/events/[id]/bracket-Seite) ── */

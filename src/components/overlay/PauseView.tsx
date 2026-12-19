@@ -12,6 +12,7 @@ import { isEliminationFormat } from "./layout";
 import { DEFAULT_PAUSE_POSITIONS, PAUSE_ELEMENT_KEYS, PAUSE_ELEMENT_SIZE, type PauseElementKey } from "./sceneLayouts";
 import { ClipCaption, ClipScreen, useClipLoop } from "./ClipPlayer";
 import PauseBackground from "./PauseBackground";
+import { cameraRect } from "./frames";
 import SceneLayout from "./SceneLayout";
 
 /**
@@ -105,7 +106,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
 
   return (
     <OverlayStage lite={lite}>
-      <PauseBackground backgroundKey={payload.pauseBackground} lite={lite} />
+      <PauseBackground backgroundKey={payload.pauseBackground} lite={lite} hole={payload.frames ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null} />
       <SceneLayout layout={layout} order={PAUSE_ELEMENT_KEYS} render={render} />
     </OverlayStage>
   );

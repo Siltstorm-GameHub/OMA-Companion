@@ -14,6 +14,7 @@ import TabSchedule from "./TabSchedule";
 import TabBracket from "./TabBracket";
 import TabParticipants from "./TabParticipants";
 import TabGoal from "./TabGoal";
+import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 
 /** Bearbeiten-Seite eines Events: Kopf, Ablauf-Leiste, Reiter und Speicherleiste. Zustand und Aktionen
  *  in ./useEventEdit.tsx, die Reiter in ./Tab*.tsx, gemeinsame Bausteine in ./edit-shared.tsx. */
@@ -168,6 +169,8 @@ export default function EventEditClient(props: EventEditProps) {
       {activeTab === "participants" && <TabParticipants ctx={ctx} waitlist={overview?.waitlist ?? []} />}
 
       {activeTab === "goal" && <TabGoal ctx={ctx} />}
+
+      {activeTab === "overlay" && <OverlayLookCard eventId={event.id} />}
 
       {/* ── Speicherleiste: erscheint bei ungespeicherten Änderungen (alle Einstellungen, siehe formSnapshot) ── */}
       {dirty && (

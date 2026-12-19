@@ -9,11 +9,13 @@
  * es absichtlich nicht: Lesbarkeit und Leicht-Modus bleiben so in jedem Stil garantiert.
  */
 
-export type ThemePresetKey = "glass" | "neon" | "flat" | "arena" | "retro";
-export const THEME_PRESET_KEYS: ThemePresetKey[] = ["glass", "neon", "flat", "arena", "retro"];
+export type ThemePresetKey = "glass" | "neon" | "flat" | "arena" | "retro" | "brutal" | "glitch" | "synthwave";
+export const THEME_PRESET_KEYS: ThemePresetKey[] = ["glass", "neon", "flat", "arena", "retro", "brutal", "glitch", "synthwave"];
+/** Stile mit eigener Oberfläche, Typografie und Effekten (SKIN_CSS) – nicht nur andere Farben. */
+export type ThemeSkin = "brutal" | "glitch" | "synthwave";
 
-export type ThemeFont = "grotesk" | "jakarta" | "din" | "mono";
-export const THEME_FONTS: ThemeFont[] = ["grotesk", "jakarta", "din", "mono"];
+export type ThemeFont = "grotesk" | "jakarta" | "din" | "mono" | "black" | "impact";
+export const THEME_FONTS: ThemeFont[] = ["grotesk", "jakarta", "din", "mono", "black", "impact"];
 
 export type ThemeCorners = "round" | "soft" | "sharp" | "cut";
 export const THEME_CORNERS: ThemeCorners[] = ["round", "soft", "sharp", "cut"];
@@ -63,6 +65,12 @@ type ThemePreset = {
   edgeHeight: number;
   /** Deckkraft des OMA-Wasserzeichens in den großen Kacheln. */
   watermark: number;
+  /** Muster über der Kachelfläche (CSS-Hintergrundbild, z. B. Scanlines), sonst keins. */
+  pattern?: string;
+  /** Hintergrund der Titel-Leiste statt der Akzentfarbe (nur bei title "bar"). */
+  titleBg?: string;
+  /** Eigene Oberfläche, Typografie und Effekte, siehe SKIN_CSS. */
+  skin?: ThemeSkin;
 };
 
 const ACCENT_RGB = "var(--oma-accent-rgb)";
@@ -110,6 +118,38 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: "none", edgeHeight: 0,
     watermark: 0.03,
   },
+  brutal: {
+    key: "brutal", label: "Brutal", hint: "Plakativ: schwarze Blöcke, Großbuchstaben, harte Schatten in Signalfarbe",
+    accent: "#ff3b00", accent2: "#ffffff", font: "black", corners: "sharp", opacity: 100,
+    surface: "10,10,10", glass: false, title: "bar",
+    border: "3px solid #ffffff", shadow: `10px 10px 0 rgba(${ACCENT_RGB},1)`,
+    edge: "none", edgeHeight: 0,
+    watermark: 0,
+    skin: "brutal",
+  },
+  glitch: {
+    key: "glitch", label: "Glitch", hint: "Cyber-Look mit Farbversatz, Scanlines und kurzen Störblitzen",
+    accent: "#00f0ff", accent2: "#ff0040", font: "impact", corners: "sharp", opacity: 90,
+    surface: "8,8,12", glass: false, title: "text",
+    border: `1px solid rgba(${ACCENT_RGB},0.45)`,
+    shadow: `-4px 0 0 rgba(${ACCENT2_RGB},0.7), 4px 0 0 rgba(${ACCENT_RGB},0.7), 0 20px 50px rgba(0,0,0,0.6)`,
+    edge: `linear-gradient(90deg, rgba(${ACCENT2_RGB},1) 0 28%, transparent 28% 32%, rgba(${ACCENT_RGB},1) 32% 74%, transparent 74% 76%, rgba(${ACCENT2_RGB},1) 76%)`, edgeHeight: 2,
+    watermark: 0.03,
+    pattern: "repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 4px)",
+    skin: "glitch",
+  },
+  synthwave: {
+    key: "synthwave", label: "Synthwave", hint: "80er-Retro: Sonnenuntergang, Gitterboden und Chrom-Schrift",
+    accent: "#ff2bd6", accent2: "#00e5ff", font: "impact", corners: "soft", opacity: 88,
+    surface: "26,11,46", glass: true, title: "bar",
+    border: `1px solid rgba(${ACCENT_RGB},0.6)`,
+    shadow: `0 0 0 1px rgba(${ACCENT2_RGB},0.2), 0 0 26px rgba(${ACCENT_RGB},0.35), 0 20px 50px rgba(0,0,0,0.55)`,
+    edge: `linear-gradient(90deg, #ffd23f, rgba(${ACCENT_RGB},1) 55%, rgba(${ACCENT2_RGB},1))`, edgeHeight: 3,
+    watermark: 0.03,
+    pattern: `linear-gradient(180deg, transparent 45%, rgba(${ACCENT_RGB},0.16) 100%)`,
+    titleBg: `linear-gradient(90deg, #ffd23f, rgba(${ACCENT_RGB},1))`,
+    skin: "synthwave",
+  },
 };
 
 export const THEME_FONT_LABELS: Record<ThemeFont, { label: string; stack: string }> = {
@@ -118,6 +158,9 @@ export const THEME_FONT_LABELS: Record<ThemeFont, { label: string; stack: string
   // Bahnschrift ist auf jedem Windows ab 10 vorhanden (OBS läuft meist dort) — sonst schmale Systemschrift.
   din: { label: "Kantig", stack: "Bahnschrift, 'DIN Alternate', 'Arial Narrow', sans-serif" },
   mono: { label: "Retro", stack: "'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace" },
+  // Ebenfalls Systemschriften auf jedem Windows (OBS) – nichts muss geladen oder ausgeliefert werden.
+  black: { label: "Extra fett", stack: "'Arial Black', 'Segoe UI Black', 'Helvetica Neue', sans-serif" },
+  impact: { label: "Plakat", stack: "Impact, Haettenschweiler, 'Arial Narrow', sans-serif" },
 };
 
 export const THEME_CORNER_LABELS: Record<ThemeCorners, string> = {
@@ -197,7 +240,7 @@ export function themeCssVars(theme: OverlayTheme): Record<string, string> {
     "--oma-accent2": t.accent2,
     "--oma-accent2-rgb": hexToRgb(t.accent2) ?? "196,163,255",
     "--oma-font": THEME_FONT_LABELS[t.font].stack,
-    "--oma-surface": `rgba(${t.surface},${(t.opacity / 100).toFixed(2)})`,
+    "--oma-surface": `${t.pattern ? `${t.pattern}, ` : ""}rgba(${t.surface},${(t.opacity / 100).toFixed(2)})`,
     "--oma-blur": t.glass ? "blur(18px) saturate(1.4)" : "none",
     "--oma-border": t.border,
     "--oma-shadow": t.shadow,
@@ -208,7 +251,7 @@ export function themeCssVars(theme: OverlayTheme): Record<string, string> {
     "--oma-edge-h": `${t.edgeHeight}px`,
     "--oma-watermark": String(t.watermark),
     "--oma-title-color": t.title === "bar" ? "#0b0b10" : t.accent,
-    "--oma-title-bg": t.title === "bar" ? t.accent : "transparent",
+    "--oma-title-bg": t.title === "bar" ? (t.titleBg ?? t.accent) : "transparent",
     "--oma-title-pad": t.title === "bar" ? "3px 10px" : "0",
   };
 }
@@ -243,3 +286,51 @@ export function accentA(alpha: number, fallbackRgb = "94,234,212"): string {
 export function accent2A(alpha: number): string {
   return `rgba(var(--oma-accent2-rgb, 196,163,255),${alpha})`;
 }
+
+/** Stil mit eigenen Effekten? Kommt als `data-oma-skin` an die Wurzel des Overlays (für SKIN_CSS). */
+export function themeSkin(theme: OverlayTheme): ThemeSkin | undefined {
+  return (THEME_PRESETS[theme.preset] ?? THEME_PRESETS.glass).skin;
+}
+
+const A = (alpha: number) => `rgba(var(--oma-accent-rgb),${alpha})`;
+const A2 = (alpha: number) => `rgba(var(--oma-accent2-rgb),${alpha})`;
+const TILE = (skin: ThemeSkin) => `[data-oma-skin="${skin}"] [data-oma-tile]`;
+
+/**
+ * Was ein Stil über Farben hinaus ändert: Typografie, Effekte und Bewegung der Kacheln (alles mit
+ * `data-oma-tile`). Einmal pro Overlay einbetten; greift nur unter `data-oma-skin`. Leicht-Modus und
+ * „Bewegung reduzieren“ schalten die Dauer-Animationen ab.
+ */
+export const SKIN_CSS = `
+  [data-oma-skin] [data-oma-tile] { isolation: isolate; }
+
+  ${TILE("brutal")} { text-transform: uppercase; letter-spacing: -0.01em; }
+
+  ${TILE("glitch")} { text-transform: uppercase; letter-spacing: 0.03em; text-shadow: -1.5px 0 ${A2(0.75)}, 1.5px 0 ${A(0.75)}; }
+  ${TILE("glitch")}::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 12%; z-index: 2; pointer-events: none;
+    background: ${A(0.22)}; mix-blend-mode: screen; opacity: 0;
+    animation: oma-glitch-tear 7s steps(1, end) infinite;
+  }
+  @keyframes oma-glitch-tear {
+    0%, 86%  { opacity: 0; }
+    87%      { opacity: 1; top: 18%; height: 9%;  transform: translateX(-10px); background: ${A(0.28)}; }
+    88.5%    { opacity: 1; top: 58%; height: 16%; transform: translateX(12px);  background: ${A2(0.26)}; }
+    90%      { opacity: 1; top: 40%; height: 5%;  transform: translateX(-4px);  background: ${A(0.4)}; }
+    91%, 100% { opacity: 0; }
+  }
+
+  ${TILE("synthwave")} { font-style: italic; letter-spacing: 0.02em; text-shadow: 2px 2px 0 ${A(0.55)}; }
+  ${TILE("synthwave")}::after {
+    content: ""; position: absolute; left: -30%; right: -30%; bottom: 0; height: 55%; z-index: -1; pointer-events: none;
+    background-image: linear-gradient(${A(0.4)} 1px, transparent 1px), linear-gradient(90deg, ${A(0.4)} 1px, transparent 1px);
+    background-size: 44px 16px;
+    transform: perspective(90px) rotateX(48deg); transform-origin: bottom;
+    -webkit-mask-image: linear-gradient(transparent, #000 80%); mask-image: linear-gradient(transparent, #000 80%);
+    animation: oma-synth-grid 2.4s linear infinite;
+  }
+  @keyframes oma-synth-grid { from { background-position: 0 0; } to { background-position: 0 16px; } }
+
+  .oma-lite [data-oma-tile]::after { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { [data-oma-tile]::after { animation: none !important; } }
+`;

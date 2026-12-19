@@ -1,11 +1,12 @@
 import {
   Sparkles, Tv2, Swords, LayoutGrid, Table2, Trophy, Users, TrendingUp, CalendarClock, Clapperboard, Radio,
-  Megaphone, Link2, Monitor, Info, Heart, Star, Target,
+  Megaphone, Link2, Monitor, Info, Heart, Star, Target, Camera, User, AtSign,
 } from "@/components/icons";
 import type { EditorElementOption } from "./LayoutEditor";
 import type { ElementKey, ProfileElementKey } from "./types";
 import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
 import type { TwitchElementKey } from "./twitchTypes";
+import { CAMERA_WIDTH, type FrameElementKey } from "./frames";
 
 /** Elemente des Layout-Editors — gemeinsam für Overlay-Einstellungen und Live-Steuerung. */
 
@@ -52,4 +53,11 @@ export const CLIP_EDITOR_OPTIONS: EditorElementOption<ClipElementKey>[] = [
   { key: "caption", label: "Clip-Info",    icon: Info,      hint: "Titel, Kanal, Spiel" },
   { key: "live",    label: "Raid-Tipps",   icon: Radio,     hint: "nur im Outro: wer aus der Community gerade live ist" },
   { key: "footer",  label: "Fußzeile",     icon: Link2,     hint: "nächstes Event, sonst Link zur App" },
+];
+
+/** Rahmen-Ebene (Spiel- und Pausen-Szene) — standardmäßig alles aus. */
+export const FRAME_EDITOR_OPTIONS: EditorElementOption<FrameElementKey>[] = [
+  { key: "camera",    label: "Kamera-Rahmen", icon: Camera, hint: "innen durchsichtig – Kamera in OBS darunter", resizable: CAMERA_WIDTH },
+  { key: "nameplate", label: "Name & Kanal",  icon: User },
+  { key: "socials",   label: "Social-Leiste", icon: AtSign, hint: "Einträge oben festlegen" },
 ];

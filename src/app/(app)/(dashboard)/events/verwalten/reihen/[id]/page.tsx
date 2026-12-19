@@ -19,7 +19,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   // (Werte aus series-shared.tsx — das ist ein Client-Modul, daher hier als Liste)
   // Alte Namen (rewards, stats, goal, polls) aus bestehenden Links führen zum neuen Reiter
   const TAB_KEYS: Record<string, SettingsTabKey> = {
-    general: "general", schedule: "schedule", scoring: "scoring", extras: "extras",
+    general: "general", schedule: "schedule", scoring: "scoring", extras: "extras", overlay: "overlay",
     rewards: "scoring", stats: "scoring", goal: "extras", polls: "extras",
   };
   const initialTab = tab ? TAB_KEYS[tab] : undefined;

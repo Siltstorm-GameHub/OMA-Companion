@@ -22,7 +22,7 @@ export type SeriesEvent = {
 };
 // "closed" heißt nur "voll" und braucht nach dem Termin trotzdem einen Abschluss
 export const NOT_ACTIVE_STATUSES = ["finished", "archived", "cancelled"];
-export type SettingsTabKey = "general" | "schedule" | "scoring" | "extras";
+export type SettingsTabKey = "general" | "schedule" | "scoring" | "extras" | "overlay";
 export const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
   { key: "general",  label: "Allgemein" },
   { key: "schedule", label: "Termine" },
@@ -30,6 +30,8 @@ export const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
   { key: "scoring",  label: "Wertung" },
   // Community-Ziel und Umfragen
   { key: "extras",   label: "Ziel & Umfragen" },
+  // Overlay-Look der Termine (components/overlay/eventLook.ts)
+  { key: "overlay",  label: "Overlay" },
 ];
 
 // Spiegelt die Logik der "Braucht Aufmerksamkeit"-Kacheln im Admin-Dashboard, damit man
