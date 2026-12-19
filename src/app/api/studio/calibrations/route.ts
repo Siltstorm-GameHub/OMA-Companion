@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudioUser } from "@/lib/studio/auth";
 import {
-  CALIBRATION_KINDS, canCalibrate, parseCalibration, putKind, readRow, removeKind, writeRow, type CalibrationKind, type StoredRow,
+  CALIBRATION_KINDS, cachedGameNames, canCalibrate, parseCalibration, putKind, readRow, removeKind, writeRow, type CalibrationKind, type StoredRow,
 } from "@/lib/studio/calibration";
 import { gameKeysMatch, gameNameKey } from "@/lib/games/slug";
 
@@ -12,7 +12,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 /** Spieleliste: Name + alle Schreibweisen als Schlüssel ("RL" = "Rocket League"), um Kalibrierungen zuzuordnen. */
 async function gameIndex() {
-  const games = await prisma.game.findMany({ select: { name: true, nameKey: true, aliases: true } });
+  const games = await cachedGameNames(); // 10 Min. zwischengespeichert, nicht bei jedem Abruf der App
   const byKey = new Map<string, { name: string; key: string; keys: string[] }>();
   for (const g of games) {
     const entry = { name: g.name, key: g.nameKey, keys: [...new Set([g.nameKey, ...g.aliases.map(gameNameKey)].filter(Boolean))] };
