@@ -223,7 +223,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "blocks", kind: "feature", area: "games", title: "OMA Blocks", icon: "Puzzle",
     summary: "Das Puzzlespiel der Community — solo oder im Duell.",
     href: "/games/blocks", routes: ["/games/blocks"],
-    body: "Spiele OMA Blocks allein oder im Versus gegen andere. Es gibt Ranglisten, Blocks-Events und Belohnungen.",
+    body: "Spiele OMA Blocks allein oder im Versus gegen andere. Es gibt Ranglisten, Blocks-Events und Belohnungen. Beim Spielen läuft eigene Musik, die mit dem Level schneller wird. Lautstärke von Musik und Effekten stellst du in den Einstellungen ein.",
   },
   {
     slug: "quests", kind: "feature", area: "games", title: "Quests", icon: "CheckSquare",

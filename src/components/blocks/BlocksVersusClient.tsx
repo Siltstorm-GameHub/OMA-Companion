@@ -16,6 +16,7 @@ import { encodeVisibleBoard, type BlocksEngine, type EngineEvent } from "@/lib/b
 import type { ClientMessage, PublicRoomInfo, RoomState, ServerMessage } from "@/lib/blocks/protocol";
 import { MAX_ROOM_PLAYERS, ROOM_CODE_LENGTH } from "@/lib/blocks/protocol";
 import BlocksPlayfield from "./BlocksPlayfield";
+import { blocksAudio } from "./audio";
 import SettingsPanel from "./SettingsPanel";
 import FullscreenShell, { requestBrowserFullscreen, useIsPhone } from "./FullscreenShell";
 import { drawMiniBoard } from "./render";
@@ -164,12 +165,15 @@ export default function BlocksVersusClient({
         setRunning(false);
         setGame({ seed: msg.seed, round: msg.round, players: msg.players });
         const steps = Math.ceil(msg.countdownMs / 1000);
+        const iPlayThis = !!myIdRef.current && msg.players.includes(myIdRef.current);
         setCountdown(steps);
+        if (iPlayThis) blocksAudio.count(steps);
         for (let i = 1; i <= steps; i++) {
           countdownTimers.current.push(
             setTimeout(() => {
               const left = steps - i;
               setCountdown(left > 0 ? left : null);
+              if (iPlayThis) blocksAudio.count(left);
               if (left <= 0 && myIdRef.current && msg.players.includes(myIdRef.current)) setRunning(true);
             }, (msg.countdownMs / steps) * i),
           );
@@ -194,6 +198,7 @@ export default function BlocksVersusClient({
         setCountdown(null);
         setRunning(false);
         setEnd({ round: msg.round, placements: msg.placements, winnerId: msg.winnerId });
+        if (msg.winnerId && msg.winnerId === myIdRef.current) blocksAudio.win();
         break;
       case "error":
         toast.error(msg.message);

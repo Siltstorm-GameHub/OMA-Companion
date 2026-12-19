@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19", feature: "blocks", kind: "neu",
+    text: "OMA Blocks hat jetzt Musik und Soundeffekte. Die Musik wird mit jedem Level schneller und voller, und wenn dein Feld eng wird, zieht die Spannung an.",
+    details: "Musik und Effekte stellst du in den Spiel-Einstellungen getrennt ein oder schaltest sie ganz ab. Die Musik ist eigens für OMA Blocks gemacht – du kannst also ohne Sorge streamen.",
+  },
+  {
     date: "2026-12-19", feature: "obs-overlay", kind: "neu",
     text: "Eigene Design-Regeln fürs OBS-Overlay: Lege fest, dass ein Spiel oder eine Eventreihe automatisch einen anderen Stil bekommt – etwa Arena bei Rocket League.",
     details: "Du findest die Regeln oben im Design-Reiter. Eine Spiel-Regel greift bei Events mit diesem Spiel und auch beim normalen Streamen, wenn deine Twitch-Kategorie passt; Reihen-Regeln gehen Spiel-Regeln vor. Gibt ein Event selbst einen Look vor, entscheidet weiter deine Wahl unter „Bei Events“.",

@@ -27,6 +27,8 @@ export interface RunnerCallbacks {
   /** ~10× pro Sekunde (HUD aktualisieren, Feld an Gegner senden). */
   onSync?: (engine: BlocksEngine) => void;
   onGameOver?: (result: RunnerResult) => void;
+  /** Nach jeder eigenen Aktion; `changed` = Teil hat sich bewegt/gedreht bzw. Hold hat gegriffen. */
+  onAction?: (action: Action, changed: boolean) => void;
 }
 
 export class BlocksRunner {
@@ -91,7 +93,14 @@ export class BlocksRunner {
       if (this.held.has(action)) return;
       this.held.add(action);
     }
+    const before = this.pieceKey();
     this.apply(io.down);
+    this.callbacks.onAction?.(action, before !== this.pieceKey());
+  }
+
+  private pieceKey(): string {
+    const a = this.engine.active;
+    return a ? `${a.type}:${a.x}:${a.y}:${a.rot}:${this.engine.hold}:${this.engine.stats.pieces}` : "-";
   }
 
   release(action: Action): void {

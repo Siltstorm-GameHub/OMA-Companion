@@ -11,6 +11,7 @@ import Link from "next/link";
 import type { BlocksEngine, EngineStats } from "@/lib/blocks/engine";
 import { FPS } from "@/lib/blocks/engine";
 import BlocksPlayfield from "./BlocksPlayfield";
+import { blocksAudio } from "./audio";
 import SettingsPanel from "./SettingsPanel";
 import FullscreenShell, { requestBrowserFullscreen, useIsPhone } from "./FullscreenShell";
 import { useBlocksSettings } from "./settings";
@@ -80,6 +81,7 @@ export default function BlocksSoloClient({
 
   const start = useCallback(async () => {
     requestBrowserFullscreen();
+    blocksAudio.unlock();
     setPhase("loading");
     setError(null);
     setResult(null);
@@ -101,6 +103,7 @@ export default function BlocksSoloClient({
   // Countdown 3-2-1
   useEffect(() => {
     if (phase !== "countdown") return;
+    blocksAudio.count(countdown);
     if (countdown <= 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPhase("playing");
