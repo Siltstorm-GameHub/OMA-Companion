@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   Tv2, Check, RefreshCw, Loader2, Radio, Move, Zap,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell, Sparkles,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -26,14 +26,17 @@ import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBac
 import MyClipsPanel from "./MyClipsPanel";
 import SceneLink, { obsDragUrl } from "./SceneLink";
 import AlertSettings from "./AlertSettings";
+import ThemeSettings from "./ThemeSettings";
 import { useOverlayAutoSave, SaveStatusBar } from "@/components/overlay/useOverlayAutoSave";
 import type { AlertConfig } from "@/components/overlay/twitchTypes";
+import type { OverlayTheme } from "@/components/overlay/theme";
 
 
 /** Reihenfolge nach Häufigkeit: erst das Aussehen im Spiel (Layout), dann die Vollbild-Szenen, Clips,
  *  Alerts — selten Gebrauchtes (Leicht-Modus, gemeinsam streamen, Links) unter "Allgemein". */
 const TABS: { key: SettingsTab; label: string; icon: typeof Tv2; help: string }[] = [
   { key: "layout",   label: "Layout",        icon: LayoutGrid,   help: "Welche Kacheln wo im Bild stehen – je Szene. Mit einer Vorlage starten, dann per Ziehen anpassen." },
+  { key: "design",   label: "Design",        icon: Sparkles,     help: "Wie deine Kacheln aussehen: Stil-Vorlage, Farben, Schrift, Ecken und Deckkraft." },
   { key: "look",     label: "Pause & Intro", icon: Moon,         help: "Texte und Hintergrund der Vollbild-Szenen Pause, Intro, Clip-Pause und Outro." },
   { key: "clips",    label: "Clips",         icon: Clapperboard, help: "Welche Community-Clips in Intro, Clip-Pause und Outro laufen – und ob deine eigenen dabei sind." },
   { key: "alerts",   label: "Alerts",        icon: Bell,         help: "Follower, Subs, Bits und Raids: Design, Ton, Texte und Follower-Ziel." },
@@ -50,7 +53,7 @@ const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = 
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, twitchConnected, embedded = false,
+  initialSettingsTab = "layout", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, twitchConnected, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -71,6 +74,8 @@ export default function StreamerOverlaySettings({
   /** Alerts und Follower-Ziel (Reiter "Alerts"). */
   initialAlerts: AlertConfig;
   initialFollowGoal: number | null;
+  /** Design (Stil-Vorlage + eigene Regler), Reiter "Design". */
+  initialTheme: OverlayTheme;
   /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
   twitchConnected: boolean;
   /** In die Desktop-App eingebettet (/studio/overlay-editor): ohne OBS-Anleitung, Assistent und Webseiten-Links. */
@@ -233,7 +238,7 @@ export default function StreamerOverlaySettings({
         </>)}
 
         {/* ── Reiter ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {TABS.map(t => (
             <button
               key={t.key}
@@ -354,6 +359,8 @@ export default function StreamerOverlaySettings({
         <div hidden={tab !== "layout"}>
           <OverlayLayoutsEditor initial={initialLayouts} initialTab={initialTab} overlayUrl={overlayUrl} />
         </div>
+
+        {tab === "design" && <ThemeSettings initialTheme={initialTheme} />}
 
         {tab === "alerts" && (
           <AlertSettings initialAlerts={initialAlerts} initialFollowGoal={initialFollowGoal} connected={twitchConnected} embedded={embedded} />

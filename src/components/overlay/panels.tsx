@@ -18,14 +18,14 @@ import {
 
 /* ── Bracket-Panel: Runden nebeneinander, kompakt für Elimination-Formate ── */
 /** Eigene Zeile des Streamers, der selbst mitspielt — in allen Panels gleich markiert. */
-const HIGHLIGHT_STYLE: React.CSSProperties = { background: "rgba(196,163,255,0.16)", boxShadow: "inset 3px 0 0 #c4a3ff" };
+const HIGHLIGHT_STYLE: React.CSSProperties = { background: "rgba(var(--oma-accent2-rgb, 196,163,255),0.16)", boxShadow: "inset 3px 0 0 #c4a3ff" };
 
 /** Platzwechsel nach einem neuen Ergebnis (positiv = aufgestiegen) — kurz sichtbar, siehe useEventMoments. */
 function MoveBadge({ delta }: { delta: number | undefined }) {
   if (!delta) return null;
   const up = delta > 0;
   return (
-    <span key={delta} className="oma-anim-pop" style={{ fontSize: 13, fontWeight: 800, color: up ? "#5eead4" : "#f87171", whiteSpace: "nowrap", flexShrink: 0 }}>
+    <span key={delta} className="oma-anim-pop" style={{ fontSize: 13, fontWeight: 800, color: up ? "var(--oma-accent, #5eead4)" : "#f87171", whiteSpace: "nowrap", flexShrink: 0 }}>
       {up ? "▲" : "▼"}{Math.abs(delta)}
     </span>
   );
@@ -84,7 +84,7 @@ function BracketRow({ match, userOf, highlightUserId }: { match: OverlayMatch; u
 
 function Row({ user, score, winner, mine }: { user: OverlayUser | undefined; score: number | null; winner: boolean; mine?: boolean }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 17, fontWeight: winner ? 700 : 400, color: winner ? "#5eead4" : "rgba(255,255,255,0.85)", borderRadius: 6, margin: "0 -4px", padding: "0 4px", ...(mine ? HIGHLIGHT_STYLE : null) }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 17, fontWeight: winner ? 700 : 400, color: winner ? "var(--oma-accent, #5eead4)" : "rgba(255,255,255,0.85)", borderRadius: 6, margin: "0 -4px", padding: "0 4px", ...(mine ? HIGHLIGHT_STYLE : null) }}>
       <RankedAvatar userId={user?.id} src={user?.image} alt={displayName(user)} size={26} />
       <span style={{ flex: 1 }}>{displayName(user)}</span>
       {score != null && <span>{score}</span>}
@@ -139,28 +139,28 @@ export function TablePanel({
             style={{
               display: "flex", alignItems: "center", gap: 13, width: "100%",
               padding: "5px 8px", borderRadius: 7,
-              background: i < 3 ? "rgba(20,184,166,0.06)" : "transparent",
+              background: i < 3 ? "rgba(var(--oma-accent-rgb, 20,184,166),0.06)" : "transparent",
               ...(p.userId === highlightUserId ? HIGHLIGHT_STYLE : null),
             }}
           >
             <span style={{ width: 22, fontSize: 15, opacity: 0.4, textAlign: "right" }}>{i + 1}</span>
             <MoveBadge delta={movement?.[p.userId]} />
             <RankedAvatar userId={p.user.id} src={p.user.image} alt={displayName(p.user)} size={30} />
-            <span style={{ flex: 1, fontSize: 18, fontWeight: i < 3 ? 700 : 400, color: i < 3 ? "#5eead4" : "#fff" }}>
+            <span style={{ flex: 1, fontSize: 18, fontWeight: i < 3 ? 700 : 400, color: i < 3 ? "var(--oma-accent, #5eead4)" : "#fff" }}>
               {displayName(p.user)}
             </span>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1, minWidth: 84, flexShrink: 0 }}>
               {p.primary && (
-                <span style={{ fontSize: 16, fontWeight: 700, color: i < 3 ? "#5eead4" : "#fff", whiteSpace: "nowrap" }}>{p.primary}</span>
+                <span style={{ fontSize: 16, fontWeight: 700, color: i < 3 ? "var(--oma-accent, #5eead4)" : "#fff", whiteSpace: "nowrap" }}>{p.primary}</span>
               )}
               {p.secondary && <span style={{ fontSize: 13, opacity: 0.5, whiteSpace: "nowrap" }}>{p.secondary}</span>}
               {p.statLines?.map((line, idx) => (
-                <span key={idx} style={{ fontSize: 14, fontWeight: i < 3 ? 700 : 500, color: i < 3 ? "#5eead4" : "#fff", whiteSpace: "nowrap" }}>
+                <span key={idx} style={{ fontSize: 14, fontWeight: i < 3 ? 700 : 500, color: i < 3 ? "var(--oma-accent, #5eead4)" : "#fff", whiteSpace: "nowrap" }}>
                   {line}
                 </span>
               ))}
               {p.ligaPunkte != null && (
-                <span style={{ fontSize: 13, color: "#5eead4", opacity: 0.85, whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: 13, color: "var(--oma-accent, #5eead4)", opacity: 0.85, whiteSpace: "nowrap" }}>
                   +{p.ligaPunkte} Tabellenpunkte
                 </span>
               )}
@@ -217,7 +217,7 @@ function GroupTablesPanel({
             {table.map((s, i) => {
               const user = userById.get(s.userId);
               return (
-                <div key={s.userId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 8px", borderRadius: 7, background: i === 0 ? "rgba(20,184,166,0.06)" : "transparent", ...(s.userId === highlightUserId ? HIGHLIGHT_STYLE : null) }}>
+                <div key={s.userId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 8px", borderRadius: 7, background: i === 0 ? "rgba(var(--oma-accent-rgb, 20,184,166),0.06)" : "transparent", ...(s.userId === highlightUserId ? HIGHLIGHT_STYLE : null) }}>
                   <span style={{ width: 18, fontSize: 14, opacity: 0.4, textAlign: "right" }}>{i + 1}</span>
                   <MoveBadge delta={movement?.[s.userId]} />
                   <RankedAvatar userId={user?.id} src={user?.image} alt={displayName(user)} size={24} />
@@ -263,8 +263,8 @@ export function SeriesTablePanel({
                 display: "flex", flexDirection: "column", gap: 6, width: "100%",
                 padding: compact ? "5px 8px" : "9px 12px",
                 borderRadius: 8,
-                background: i < 3 ? "rgba(20,184,166,0.08)" : "rgba(255,255,255,0.03)",
-                border: i < 3 ? "1px solid rgba(20,184,166,0.22)" : "1px solid transparent",
+                background: i < 3 ? "rgba(var(--oma-accent-rgb, 20,184,166),0.08)" : "rgba(255,255,255,0.03)",
+                border: i < 3 ? "1px solid rgba(var(--oma-accent-rgb, 20,184,166),0.22)" : "1px solid transparent",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 13, width: "100%" }}>
@@ -273,7 +273,7 @@ export function SeriesTablePanel({
                 <span style={{ flex: 1, fontSize: 18, fontWeight: i < 3 ? 700 : 400, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {r.displayName}
                 </span>
-                <span style={{ fontSize: 17, fontWeight: 800, color: i < 3 ? "#5eead4" : "#fff", whiteSpace: "nowrap", flexShrink: 0 }}>
+                <span style={{ fontSize: 17, fontWeight: 800, color: i < 3 ? "var(--oma-accent, #5eead4)" : "#fff", whiteSpace: "nowrap", flexShrink: 0 }}>
                   {Math.round(r.totalPoints)} Pkt.
                 </span>
               </div>

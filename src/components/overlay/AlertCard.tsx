@@ -15,7 +15,7 @@ import {
  */
 
 const EXIT_MS = 650;
-const FONT = "var(--font-display, 'Space Grotesk', sans-serif)";
+const FONT = "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))";
 
 const TYPE_ICON: Record<TwitchEventType, typeof Heart> = { follow: Heart, sub: Star, gift: Gift, cheer: Gem, raid: Rocket };
 

@@ -117,7 +117,7 @@ export function ClipScreen({
     <div
       style={{
         width, height, borderRadius: 18, overflow: "hidden", background: "rgba(6,6,9,0.72)",
-        border: "1px solid rgba(94,234,212,0.28)", boxShadow: "0 0 60px rgba(20,184,166,0.18), 0 20px 60px rgba(0,0,0,0.55)",
+        border: "1px solid rgba(var(--oma-accent-rgb, 94,234,212),0.28)", boxShadow: "0 0 60px rgba(var(--oma-accent-rgb, 20,184,166),0.18), 0 20px 60px rgba(0,0,0,0.55)",
       }}
     >
       {phase === "clip" && current && host ? (
@@ -151,7 +151,7 @@ export function ClipCaption({ loop, width, height, small = false }: { loop: Clip
           {current.title}
         </span>
         <span style={{ fontSize: small ? 14 : 17, color: "rgba(255,255,255,0.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          Clip von <span style={{ color: "#c4a3ff", fontWeight: 600 }}>twitch.tv/{current.channelLogin}</span>
+          Clip von <span style={{ color: "var(--oma-accent2, #c4a3ff)", fontWeight: 600 }}>twitch.tv/{current.channelLogin}</span>
           {current.game && <> · {current.game}</>}
           {current.creator && current.creator.toLowerCase() !== current.channelLogin && <> · geclippt von {current.creator}</>}
         </span>
@@ -164,7 +164,7 @@ function BrandCard({ next, empty, countdownUntil, k }: { next: OverlayClip | nul
   return (
     <div className="oma-anim-pop" style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18 * k }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-      <img src={BRAND_LOGO} alt="" width={(countdownUntil ? 120 : 170) * k} height={(countdownUntil ? 120 : 170) * k} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 28px rgba(20,184,166,0.55))" }} />
+      <img src={BRAND_LOGO} alt="" width={(countdownUntil ? 120 : 170) * k} height={(countdownUntil ? 120 : 170) * k} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 28px rgba(var(--oma-accent-rgb, 20,184,166),0.55))" }} />
       <span style={{ fontSize: 58 * k, fontWeight: 700, letterSpacing: "0.04em", color: "#fff" }}>OLD MASTERS ALLY</span>
       {countdownUntil ? (
         <CountdownBlock until={countdownUntil} size={120 * k} />
@@ -173,7 +173,7 @@ function BrandCard({ next, empty, countdownUntil, k }: { next: OverlayClip | nul
           {empty ? "Gaming-Community · Events, Turniere & mehr" : "Clips aus unserer Community"}
         </span>
       )}
-      <span style={{ fontSize: 34 * k, fontWeight: 700, color: "#5eead4" }}>www.oma-app.de</span>
+      <span style={{ fontSize: 34 * k, fontWeight: 700, color: "var(--oma-accent, #5eead4)" }}>www.oma-app.de</span>
       {next && !empty && <NextLine next={next} size={22 * k} />}
     </div>
   );
@@ -185,7 +185,7 @@ function NextCard({ next, countdownUntil, k }: { next: OverlayClip | null; count
     <div className="oma-anim-pop" style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22 * k }}>
       {countdownUntil && <CountdownBlock until={countdownUntil} size={96 * k} />}
       {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-      {!countdownUntil && <img src={BRAND_LOGO} alt="" width={90 * k} height={90 * k} style={{ display: "block", filter: "drop-shadow(0 0 20px rgba(20,184,166,0.5))" }} />}
+      {!countdownUntil && <img src={BRAND_LOGO} alt="" width={90 * k} height={90 * k} style={{ display: "block", filter: "drop-shadow(0 0 20px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />}
       {next && <NextLine next={next} size={34 * k} />}
     </div>
   );
@@ -194,7 +194,7 @@ function NextCard({ next, countdownUntil, k }: { next: OverlayClip | null; count
 function NextLine({ next, size }: { next: OverlayClip; size: number }) {
   return (
     <span style={{ display: "flex", alignItems: "center", gap: size * 0.45, fontSize: size, color: "rgba(255,255,255,0.8)" }}>
-      Als Nächstes: <TwitchGlyph size={size * 0.9} /> <span style={{ color: "#c4a3ff", fontWeight: 700 }}>{next.channel}</span>
+      Als Nächstes: <TwitchGlyph size={size * 0.9} /> <span style={{ color: "var(--oma-accent2, #c4a3ff)", fontWeight: 700 }}>{next.channel}</span>
     </span>
   );
 }
@@ -220,8 +220,8 @@ export function Countdown({ until, size = 40 }: { until: number; size?: number }
   if (now == null) return null;
   const left = Math.max(0, Math.ceil((until - now) / 1000));
   const style = {
-    fontSize: size, lineHeight: 1, fontWeight: 800, color: "#5eead4", fontVariantNumeric: "tabular-nums" as const,
-    textShadow: "0 0 24px rgba(20,184,166,0.5)",
+    fontSize: size, lineHeight: 1, fontWeight: 800, color: "var(--oma-accent, #5eead4)", fontVariantNumeric: "tabular-nums" as const,
+    textShadow: "0 0 24px rgba(var(--oma-accent-rgb, 20,184,166),0.5)",
   };
   if (left === 0) return <span style={{ ...style, fontSize: size * 0.6 }}>Gleich geht&apos;s los!</span>;
   const mm = String(Math.floor(left / 60)).padStart(2, "0");

@@ -587,7 +587,7 @@ export async function getStreamerOverlayPayload(
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint, raidTips,
-    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
+    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts, theme: config.theme,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
   const zoom = activeZoom(control);

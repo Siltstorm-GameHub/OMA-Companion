@@ -53,6 +53,7 @@ export async function loadOverlaySettings(userId: string) {
     everConnected: presenceCount > 0,
     eventReason: activeEventId ? null : eventReason,
     initialAlerts: config.alerts,
+    initialTheme: config.theme,
     initialFollowGoal: config.followGoal,
     twitchConnected,
   };

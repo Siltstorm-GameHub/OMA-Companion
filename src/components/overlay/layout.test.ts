@@ -10,6 +10,7 @@ import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS } from "./sceneLayouts";
 import { ELEMENT_KEYS, snapScale, type ElementKey } from "./types";
 import { sameGame } from "../../lib/game-match";
 import { DEFAULT_ALERT_CONFIG } from "./twitchTypes";
+import { DEFAULT_THEME } from "./theme";
 
 describe("Overlay-Layout", () => {
   test("URL-Layout: Hin- und Rückweg inkl. Größe und Zyklus", () => {
@@ -57,7 +58,7 @@ describe("Overlay-Layout", () => {
     assert.equal(cfg.pauseText, "Gleich zurück");
     assert.equal(cfg.lite, true);
     assert.equal(cfg.pauseBackground, "dark");
-    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "dark", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG });
+    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "dark", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME });
     // Hinweis "Gemeinsam live mit …": Standard an, nur ein ausdrückliches false schaltet ab.
     assert.equal(cfg.togetherHint, true);
     assert.equal(parseStreamerConfig(JSON.stringify({ togetherHint: false })).togetherHint, false);

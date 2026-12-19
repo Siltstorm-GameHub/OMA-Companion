@@ -28,7 +28,7 @@ export function OverlayStage({ children, lite = false }: { children: React.React
         position: "relative",
         width: "1920px",
         height: "1080px",
-        fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+        fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))",
         color: "#fff",
         overflow: "hidden",
       }}
@@ -165,7 +165,7 @@ export function EventPauseScreen({ eventId, state, lite = false }: { eventId: st
       <PauseBackground backgroundKey={DEFAULT_PAUSE_BACKGROUND} lite={lite} />
       <div style={{ position: "absolute", top: 150, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-        <img src={BRAND_LOGO} alt="" width={84} height={84} style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(20,184,166,0.5))" }} />
+        <img src={BRAND_LOGO} alt="" width={84} height={84} style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
         <h1 className="oma-anim-breathe" style={{ margin: 0, fontSize: 64, fontWeight: 700, color: "#fff", textAlign: "center" }}>{DEFAULT_PAUSE_TEXT}</h1>
         <ZoomBanner eventId={eventId} eventTitle={state.title} game={state.game} isLive={false} />
       </div>
@@ -210,7 +210,7 @@ function ZoomBanner({ eventId, eventTitle, game, isLive }: { eventId: string; ev
           {eventTitle}
         </span>
         {game && (
-          <span style={{ fontSize: 13, color: "rgba(94,234,212,0.8)", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ fontSize: 13, color: "rgba(var(--oma-accent-rgb, 94,234,212),0.8)", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {game}
           </span>
         )}

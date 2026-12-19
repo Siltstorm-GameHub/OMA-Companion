@@ -14,6 +14,7 @@ import {
   displayName, ELEMENT_SIZE, TICKER_ENTRIES_WIDTH,
   type OverlayMatch, type OverlayUser, type OverlayStreamer, type OverlayTogether,
 } from "./types";
+import { THEME_VARS } from "./theme";
 
 export function parseStatFields(json: string | null | undefined): string[] {
   try { return json ? JSON.parse(json) : []; } catch { return []; }
@@ -88,14 +89,14 @@ export function IdentityFlipTile({
   const omaFace = (
     <FlipFace justify="center">
       {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-      <img src={BRAND_LOGO} alt="" width={44} height={44} style={{ display: "block", filter: "drop-shadow(0 0 8px rgba(20,184,166,0.4))" }} />
+      <img src={BRAND_LOGO} alt="" width={44} height={44} style={{ display: "block", filter: "drop-shadow(0 0 8px rgba(var(--oma-accent-rgb, 20,184,166),0.4))" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
         <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#fff" }}>
           Old Masters Ally
         </span>
         {/* Für Zuschauer: schnell erkennbar, wo sie die Community/App finden — ohne diesen
            Hinweis kannte man die URL nur, wenn der Streamer sie mündlich erwähnt. */}
-        <span style={{ fontSize: 15, fontWeight: 500, color: "#5eead4" }}>
+        <span style={{ fontSize: 15, fontWeight: 500, color: "var(--oma-accent, #5eead4)" }}>
           www.oma-app.de
         </span>
       </div>
@@ -129,7 +130,7 @@ export function IdentityFlipTile({
               {name}
             </span>
             {streamer.twitchLogin && (
-              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 500, color: "#c4a3ff" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 500, color: "var(--oma-accent2, #c4a3ff)" }}>
                 <TwitchGlyph size={15} />
                 {streamer.twitchLogin}
               </span>
@@ -147,17 +148,17 @@ function MyStatusFace({ status }: { status: MyStatus }) {
   return (
     <FlipFace back breathe={status.live}>
       {status.live ? <LiveBadge live /> : (
-        <Trophy size={30} style={{ color: "#c4a3ff", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(196,163,255,0.5))" }} />
+        <Trophy size={30} style={{ color: "var(--oma-accent2, #c4a3ff)", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(var(--oma-accent2-rgb, 196,163,255),0.5))" }} />
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>
           Mein Turnier
         </span>
-        <span style={{ fontSize: 19, fontWeight: 700, color: "#c4a3ff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 19, fontWeight: 700, color: "var(--oma-accent2, #c4a3ff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {status.headline}
         </span>
         {status.detail && (
-          <span style={{ fontSize: 14, fontWeight: 500, color: status.live ? "#f87171" : "#5eead4", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 14, fontWeight: 500, color: status.live ? "#f87171" : "var(--oma-accent, #5eead4)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {status.detail}
           </span>
         )}
@@ -173,7 +174,7 @@ function TogetherFace({ together }: { together: OverlayTogether }) {
   const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0];
   return (
     <FlipFace>
-      <Users size={34} style={{ color: "#5eead4", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(20,184,166,0.4))" }} />
+      <Users size={34} style={{ color: "var(--oma-accent, #5eead4)", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(var(--oma-accent-rgb, 20,184,166),0.4))" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>
           Gemeinsam live mit
@@ -181,7 +182,7 @@ function TogetherFace({ together }: { together: OverlayTogether }) {
         <span style={{ fontSize: 18, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {joined}
         </span>
-        <span style={{ fontSize: 14, fontWeight: 500, color: "#5eead4", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 14, fontWeight: 500, color: "var(--oma-accent, #5eead4)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           Alle Streams: {together.link}
         </span>
       </div>
@@ -211,7 +212,7 @@ export function LiveInfoTile({ eventTitle, game, isLive }: { eventTitle: string;
           {eventTitle}
         </span>
         {game && (
-          <span style={{ fontSize: 15, color: "rgba(94,234,212,0.75)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 15, color: "rgba(var(--oma-accent-rgb, 94,234,212),0.75)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {game}
           </span>
         )}
@@ -232,12 +233,7 @@ function FlipFace({
         position: "absolute", inset: 0,
         backfaceVisibility: "hidden",
         transform: back ? "rotateY(180deg)" : undefined,
-        background: "rgba(9,9,14,0.82)",
-        backdropFilter: "blur(18px) saturate(1.4)",
-        WebkitBackdropFilter: "blur(18px) saturate(1.4)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: 14,
-        boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+        ...tileChrome(0.82, "blur(18px) saturate(1.4)", THEME_VARS.radius),
         padding: "0 26px",
         display: "flex",
         alignItems: "center",
@@ -246,7 +242,7 @@ function FlipFace({
         overflow: "hidden",
       }}
     >
-      <TopEdge radius={14} breathe={breathe} />
+      <TopEdge radius={THEME_VARS.radius} breathe={breathe} />
       {children}
     </div>
   );
@@ -266,8 +262,8 @@ export function LiveBadge({ live }: { live: boolean }) {
       <span
         style={{
           position: "relative", width: 10, height: 10, borderRadius: 999,
-          background: live ? "#f87171" : "#2dd4bf",
-          boxShadow: live ? "0 0 10px 2px rgba(248,113,113,0.8)" : "0 0 8px 1px rgba(45,212,191,0.6)",
+          background: live ? "#f87171" : "var(--oma-accent, #2dd4bf)",
+          boxShadow: live ? "0 0 10px 2px rgba(248,113,113,0.8)" : "0 0 8px 1px rgba(var(--oma-accent-rgb, 45,212,191),0.6)",
         }}
       />
     </span>
@@ -316,7 +312,7 @@ export function MatchTicker({
                     style={{ display: "flex", alignItems: "center", gap: 8, paddingLeft: i === 0 ? 0 : 16, flexShrink: 0 }}
                   >
                     <RankedAvatar userId={u?.id} src={u?.image} alt={displayName(u)} size={30} />
-                    <span style={{ fontSize: 16, fontWeight: first ? 700 : 500, color: first ? "#5eead4" : "#fff", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 16, fontWeight: first ? 700 : 500, color: first ? "var(--oma-accent, #5eead4)" : "#fff", whiteSpace: "nowrap" }}>
                       {displayName(u)}{statsLabel ? ` · ${statsLabel}` : ""}
                     </span>
                   </div>
@@ -337,12 +333,7 @@ export function TickerTile({
       className="oma-anim-slidein"
       style={{
         position: "relative",
-        background: "rgba(9,9,14,0.82)",
-        backdropFilter: "blur(18px) saturate(1.4)",
-        WebkitBackdropFilter: "blur(18px) saturate(1.4)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: 14,
-        boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+        ...tileChrome(0.82, "blur(18px) saturate(1.4)", THEME_VARS.radius),
         padding: "0 22px",
         height: "100%",
         boxSizing: "border-box",
@@ -353,7 +344,7 @@ export function TickerTile({
         ...bodyStyle,
       }}
     >
-      <TopEdge radius={14} breathe={breathe} />
+      <TopEdge radius={THEME_VARS.radius} breathe={breathe} />
       {children}
     </div>
   );
@@ -361,13 +352,13 @@ export function TickerTile({
 
 /** Farbverlauf-Kante Teal → Weinrot oben an jeder Kachel — als eigenes Element statt
  *  `border-top`, weil ein CSS-Border keinen Verlauf einzeln je Seite unterstützt. */
-export function TopEdge({ radius, breathe }: { radius: number; breathe?: boolean }) {
+export function TopEdge({ radius = THEME_VARS.radius, breathe }: { radius?: number | string; breathe?: boolean }) {
   return (
     <div
       className={breathe ? "oma-anim-breathe" : undefined}
       style={{
-        position: "absolute", top: 0, left: 0, right: 0, height: 2,
-        background: "linear-gradient(90deg, #14b8a6 0%, #5eead4 20%, #14b8a6 45%, #7a1f3d 75%, #9f2b52 100%)",
+        position: "absolute", top: 0, left: 0, right: 0, height: THEME_VARS.edgeHeight,
+        background: THEME_VARS.edge,
         borderTopLeftRadius: radius, borderTopRightRadius: radius,
       }}
     />
@@ -388,8 +379,8 @@ function PlayerName({
       <span
         style={{
           fontSize: 19, fontWeight: winner ? 700 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-          color: winner ? "#5eead4" : "#fff",
-          textShadow: winner ? "0 0 18px rgba(45,212,191,0.5)" : "none",
+          color: winner ? "var(--oma-accent, #5eead4)" : "#fff",
+          textShadow: winner ? "0 0 18px rgba(var(--oma-accent-rgb, 45,212,191),0.5)" : "none",
         }}
       >
         {name}
@@ -418,18 +409,27 @@ function Score({ score1, score2 }: { score1: number | null; score2: number | nul
   );
 }
 
+/** Gemeinsames Kachel-Aussehen (Fläche, Glas, Rahmen, Ecken, Schatten) aus dem Overlay-Design
+ *  (theme.ts). Die Rückfallwerte sind der bisherige OMA-Look — ohne gewähltes Design bleibt alles gleich. */
+export function tileChrome(fallbackAlpha: number, fallbackBlur: string, radius: string): React.CSSProperties {
+  return {
+    background: THEME_VARS.surface(fallbackAlpha),
+    backdropFilter: THEME_VARS.blur(fallbackBlur),
+    WebkitBackdropFilter: THEME_VARS.blur(fallbackBlur),
+    border: THEME_VARS.border,
+    borderRadius: radius,
+    boxShadow: THEME_VARS.shadow,
+    clipPath: THEME_VARS.clip,
+  };
+}
+
 /* ── Panel-Shell: gemeinsamer Rahmen für Bracket/Tabelle/Teilnehmer ── */
 export function PanelShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div
       style={{
         position: "relative",
-        background: "rgba(9,9,14,0.86)",
-        backdropFilter: "blur(20px) saturate(1.4)",
-        WebkitBackdropFilter: "blur(20px) saturate(1.4)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: 16,
-        boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+        ...tileChrome(0.86, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg),
         padding: "15px 18px",
         overflow: "hidden",
         // Füllt die feste Kachelhöhe (StackedLayout) — ohne feste Höhe einfach so hoch wie der Inhalt.
@@ -437,7 +437,7 @@ export function PanelShell({ title, children }: { title: string; children: React
         boxSizing: "border-box",
       }}
     >
-      <TopEdge radius={16} />
+      <TopEdge radius={THEME_VARS.radiusLg} />
       {/* Wasserzeichen — füllt die Kachel, bleibt aber weit im Hintergrund (niedrige Opacity,
          z-index 0) und stört den eigentlichen Inhalt (z-index 1) nicht beim Lesen. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
@@ -447,12 +447,12 @@ export function PanelShell({ title, children }: { title: string; children: React
         style={{
           position: "absolute", inset: 0, width: "100%", height: "100%",
           objectFit: "contain", padding: 28,
-          opacity: 0.05, filter: "grayscale(1)",
+          opacity: THEME_VARS.watermark, filter: "grayscale(1)",
           pointerEvents: "none",
         }}
       />
       <div style={{ position: "relative", zIndex: 1 }}>
-        <p style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#5eead4", margin: "0 0 9px" }}>
+        <p style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad, width: "fit-content", margin: "0 0 9px" }}>
           {title}
         </p>
         {children}

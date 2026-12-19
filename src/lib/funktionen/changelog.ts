@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Dein OBS-Overlay hat jetzt einen eigenen Design-Reiter: Wähle einen Stil – OMA Glas, Neon, Minimal, Arena oder Retro – und passe Hauptfarbe, Zweitfarbe, Schrift, Ecken und Deckkraft an.",
+    details: "Die Vorschau zeigt deine Änderungen sofort, offene OBS-Quellen übernehmen sie nach ein, zwei Sekunden. Der Leicht-Modus funktioniert mit jedem Stil.",
+  },
+  {
     date: "2026-12-19", feature: "uebersicht", kind: "update",
     text: "Auf der Übersicht kommst du jetzt auch mit einem Tipp aufs Coverbild der großen Event-Karte direkt zum Event.",
   },

@@ -10,6 +10,7 @@ import { useOverlayStream } from "./useOverlayStream";
 import { TwitchLayer } from "./TwitchTiles";
 import { AlertLayer } from "./AlertCard";
 import type { OverlayScene, StreamerOverlayPayload } from "./types";
+import { themeCssVars, DEFAULT_THEME } from "./theme";
 
 /**
  * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|intro|clips|outro|rewind]): einmal in OBS
@@ -37,10 +38,12 @@ export default function StreamerOverlayClient({
 
   // Alerts laufen in jeder Szene; die Twitch-Kacheln gehören zur Spiel-Szene. In der
   // Layout-Vorschau (Einstellungen) keine Alerts — dort gibt es eine eigene Alert-Vorschau.
+  // Design (Stil-Vorlage + eigene Regler) als CSS-Variablen — alle Kacheln darunter lesen sie.
+  const themeStyle = themeCssVars(payload.theme ?? DEFAULT_THEME) as React.CSSProperties;
   const withTwitch = (content: React.ReactNode, tiles: boolean) => (
-    <div className={payload.lite ? "oma-lite" : undefined} style={{ position: "relative", width: 1920, height: 1080 }}>
+    <div className={payload.lite ? "oma-lite" : undefined} style={{ position: "relative", width: 1920, height: 1080, ...themeStyle }}>
       {content}
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)", color: "#fff" }}>
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff" }}>
         {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
         {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} />}
       </div>

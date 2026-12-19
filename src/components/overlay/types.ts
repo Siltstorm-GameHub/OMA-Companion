@@ -6,6 +6,7 @@
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
 import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
+import type { OverlayTheme } from "./theme";
 
 export type OverlayEntry = {
   id: string;
@@ -283,6 +284,8 @@ export type StreamerOverlayPayload = (
   /** Per Live-Steuerung ausgeblendete Twitch-Kacheln. */
   twitchHidden: TwitchElementKey[];
   alerts: AlertConfig;
+  /** Design des Overlays (Stil-Vorlage + eigene Regler), siehe theme.ts. */
+  theme: OverlayTheme;
 };
 
 /** Gemeinsames Streamen — Grundlage für den Overlay-Hinweis und die OBS-Chat-Quelle. */

@@ -47,7 +47,7 @@ export default function ClipLoopView({
                 <h1 style={{ margin: 0, fontSize: 52, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textShadow: "0 2px 18px rgba(0,0,0,0.6)" }}>
                   {headline}
                 </h1>
-                <span style={{ padding: "6px 22px", borderRadius: 16, background: "rgba(20,184,166,0.14)", border: "1px solid rgba(94,234,212,0.4)" }}>
+                <span style={{ padding: "6px 22px", borderRadius: 16, background: "rgba(var(--oma-accent-rgb, 20,184,166),0.14)", border: "1px solid rgba(var(--oma-accent-rgb, 94,234,212),0.4)" }}>
                   <Countdown until={countdownUntil} size={64} />
                 </span>
               </div>
@@ -56,7 +56,7 @@ export default function ClipLoopView({
                 <h1 style={{ margin: 0, fontSize: 52, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center", textShadow: "0 2px 18px rgba(0,0,0,0.6)" }}>
                   {headline}
                 </h1>
-                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "#c4a3ff", fontWeight: 600 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "var(--oma-accent2, #c4a3ff)", fontWeight: 600 }}>
                   {streamer.twitchLogin && <TwitchGlyph size={20} />}
                   {streamer.twitchLogin ?? displayName(streamer)}
                 </span>
@@ -76,7 +76,7 @@ export default function ClipLoopView({
           : null;
       case "footer":
         return (
-          <div style={{ width, textAlign: "center", fontSize: 18, fontWeight: 600, letterSpacing: "0.08em", color: "#5eead4", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div style={{ width, textAlign: "center", fontSize: 18, fontWeight: 600, letterSpacing: "0.08em", color: "var(--oma-accent, #5eead4)", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {footerText(payload)}
           </div>
         );

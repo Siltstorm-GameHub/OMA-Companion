@@ -243,9 +243,10 @@ export const FEATURES: FeatureDef[] = [
     summary: "Deine OMA-Stats, Events und Alerts live im Stream.",
     href: "/profile/overlay", routes: ["/profile/overlay"], membersOnly: true,
     body:
-      "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts im OMA-Design. " +
+      "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts. " +
+      "Unter **Design** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena oder Retro) und passt Farben, Schrift, Ecken und Deckkraft an. " +
       "Du stellst es in der App ein und fügst es als Browserquelle in OBS ein. In der **Live-Steuerung** schaltest du während des Streams um.",
-    steps: ["Profil → OBS-Overlay öffnen", "Aussehen und Inhalte wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],
+    steps: ["Profil → OBS-Overlay öffnen", "Unter Design einen Stil wählen und anpassen", "Inhalte und Layout wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],
   },
   {
     slug: "hub-studio", kind: "feature", area: "streaming", title: "OMA Hub Studio", icon: "Monitor",

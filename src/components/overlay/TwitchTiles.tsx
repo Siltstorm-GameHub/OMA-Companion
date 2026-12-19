@@ -33,7 +33,7 @@ function IconBubble({ children, color }: { children: React.ReactNode; color: str
 function LabelValue({ label, value, valueKey }: { label: string; value: string; valueKey: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#5eead4" }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--oma-accent, #5eead4)" }}>{label}</span>
       {/* key: neuer Name → einmal "poppen", statt still ausgetauscht zu werden */}
       <span key={valueKey} className="oma-anim-pop" style={{ fontSize: 22, fontWeight: 700, color: "#fff", ...ellipsis }}>{value}</span>
     </div>
@@ -70,7 +70,7 @@ export function FollowGoalTile({ followers, goal }: { followers: number; goal: n
       <IconBubble color="#2dd4bf"><Target size={22} /></IconBubble>
       <div style={{ display: "flex", flexDirection: "column", gap: 7, minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#5eead4" }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--oma-accent, #5eead4)" }}>
             {goal ? (reached ? "Ziel erreicht!" : "Follower-Ziel") : "Follower"}
           </span>
           <span style={{ fontSize: 18, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
@@ -83,8 +83,8 @@ export function FollowGoalTile({ followers, goal }: { followers: number; goal: n
             <div
               style={{
                 position: "absolute", inset: 0, width: `${pct}%`, borderRadius: 999,
-                background: "linear-gradient(90deg, #14b8a6, #5eead4)",
-                boxShadow: "0 0 14px rgba(45,212,191,0.6)",
+                background: "linear-gradient(90deg, rgba(var(--oma-accent-rgb, 20,184,166),1), var(--oma-accent, #5eead4))",
+                boxShadow: "0 0 14px rgba(var(--oma-accent-rgb, 45,212,191),0.6)",
                 transition: "width 900ms cubic-bezier(0.16,1,0.3,1)",
               }}
             />

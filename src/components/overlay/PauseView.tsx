@@ -44,12 +44,12 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
         return (
           <div style={{ width: PAUSE_ELEMENT_SIZE.title.width, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-            <img src={BRAND_LOGO} alt="" width={84} height={84} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(20,184,166,0.5))" }} />
+            <img src={BRAND_LOGO} alt="" width={84} height={84} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
             {/* Kein Atmen auf dem Text: abgeblendet wirkte der Pausentext auf hellen Hintergründen grau. */}
             <h1 style={{ margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center" }}>
               {text}
             </h1>
-            <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "#c4a3ff", fontWeight: 600 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "var(--oma-accent2, #c4a3ff)", fontWeight: 600 }}>
               {streamer.twitchLogin && <TwitchGlyph size={20} />}
               {streamer.twitchLogin ?? displayName(streamer)}
             </span>
@@ -93,7 +93,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
       }
       case "footer":
         return (
-          <div style={{ width: PAUSE_ELEMENT_SIZE.footer.width, textAlign: "center", fontSize: 18, fontWeight: 600, letterSpacing: "0.08em", color: "#5eead4" }}>
+          <div style={{ width: PAUSE_ELEMENT_SIZE.footer.width, textAlign: "center", fontSize: 18, fontWeight: 600, letterSpacing: "0.08em", color: "var(--oma-accent, #5eead4)" }}>
             {/* Gemeinsames Streamen: In der Pause lohnt der Blick zu den anderen Perspektiven. */}
             {together
               ? <>GEMEINSAM MIT {together.partners.join(" & ").toUpperCase()} · ALLE STREAMS AUF {together.link}</>
@@ -140,15 +140,15 @@ function UpcomingRow({ event }: { event: UpcomingEvent }) {
         )}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-        <span style={{ fontSize: 16, fontWeight: 700, color: event.matchesCurrentGame ? "#5eead4" : "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 16, fontWeight: 700, color: event.matchesCurrentGame ? "var(--oma-accent, #5eead4)" : "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {event.title}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "rgba(255,255,255,0.65)" }}>
-          <Calendar size={12} style={{ color: "#5eead4" }} />
+          <Calendar size={12} style={{ color: "var(--oma-accent, #5eead4)" }} />
           {formatBerlinDate(date, { weekday: "short", day: "2-digit", month: "2-digit" })}
-          <Clock size={12} style={{ color: "#5eead4", marginLeft: 4 }} />
+          <Clock size={12} style={{ color: "var(--oma-accent, #5eead4)", marginLeft: 4 }} />
           {formatBerlinTime(date, { hour: "2-digit", minute: "2-digit" })} Uhr
-          {event.game && <><Gamepad2 size={12} style={{ color: "#5eead4", marginLeft: 4 }} />{event.game}</>}
+          {event.game && <><Gamepad2 size={12} style={{ color: "var(--oma-accent, #5eead4)", marginLeft: 4 }} />{event.game}</>}
         </span>
       </div>
     </div>
