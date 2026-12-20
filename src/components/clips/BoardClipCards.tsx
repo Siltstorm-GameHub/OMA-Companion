@@ -19,8 +19,10 @@ function embedParent(): string {
 }
 
 /** Clip als eigener Eintrag im Feed */
-export function ClipFeedCard({ clip, publishedAt, postCount, highlight = false }: {
+export function ClipFeedCard({ clip, publishedAt, postCount, highlight = false, moreClips = [] }: {
   clip: BoardClip; publishedAt: string; postCount: number; highlight?: boolean;
+  /** Clip des Monats mit mehreren Siegern: die weiteren Sieger */
+  moreClips?: BoardClip[];
 }) {
   async function share() {
     const url = `${window.location.origin}${clipPath(clip.ref)}`;
@@ -41,7 +43,7 @@ export function ClipFeedCard({ clip, publishedAt, postCount, highlight = false }
           {clip.award ? <Trophy className="size-4" /> : <Clapperboard className="size-4" />}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-fg">{clip.award ?? "Neuer Clip"}</p>
+          <p className="truncate text-sm font-bold text-fg">{clip.award ?? "Neuer Clip"}{moreClips.length > 0 ? ` · ${moreClips.length + 1} Sieger` : ""}</p>
           <p className="truncate text-xs text-subtle">
             {clip.by ? `von ${clip.by} · ` : ""}{formatBerlinDate(publishedAt)}{clip.game ? ` · ${clip.game}` : ""}
           </p>
@@ -52,6 +54,12 @@ export function ClipFeedCard({ clip, publishedAt, postCount, highlight = false }
         <TwitchClipEmbed clipUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} parent={embedParent()} />
       </div>
       <Link href={clipPath(clip.ref)} className="block font-semibold text-fg hover:text-primary-fg">{clip.title}</Link>
+      {moreClips.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-subtle">Ebenfalls gewonnen</p>
+          {moreClips.map(c => <ClipMini key={c.ref} clip={c} />)}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
         <Link href={clipPostHref(clip.ref)} className={ACTION}><Pencil className="size-4" /> Beitrag schreiben</Link>

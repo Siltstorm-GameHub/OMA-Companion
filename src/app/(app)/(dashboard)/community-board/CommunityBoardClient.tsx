@@ -94,6 +94,8 @@ export interface FeedEntry {
   template?: string | null;
   /** Clip (Eintrag "clip") bzw. der Clip, zu dem ein Beitrag geschrieben wurde */
   clip?: BoardClip | null;
+  /** Clip des Monats mit mehreren Siegern: die weiteren Sieger */
+  moreClips?: BoardClip[];
   clipRef?: string | null;
   /** Clip: Zahl der Beiträge dazu */
   postCount?: number;
@@ -456,7 +458,7 @@ export function FeedCard({ entry, currentUserId, isJournalist, onChanged, expand
 
   // Clip als eigener Eintrag: eigene Karte (Beitrag schreiben, Beiträge dazu, Teilen)
   if (entry.kind === "clip" && entry.clip) {
-    return <ClipFeedCard clip={entry.clip} publishedAt={entry.publishedAt} postCount={entry.postCount ?? 0} highlight={highlight} />;
+    return <ClipFeedCard clip={entry.clip} publishedAt={entry.publishedAt} postCount={entry.postCount ?? 0} highlight={highlight} moreClips={entry.moreClips} />;
   }
 
   return (

@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "community-board", kind: "fix",
+    text: "Gewinner-Clips füllen das Board nicht mehr: Der Clip des Jahres erscheint nicht noch einmal als eigener Eintrag, und gibt es mehrere Clips des Monats, stehen sie gemeinsam in einem Eintrag. Auf der Startseite zeigen Clips jetzt ihr Vorschaubild und ihren Titel statt „Neuer Beitrag“.",
+  },
+  {
     date: "2026-12-20", feature: "community-board", kind: "neu",
     text: "Auf der Startseite siehst du jetzt, was im Community-Board neu ist: Unter der Begrüßung erscheint für jeden neuen Eintrag ein rundes Profilbild, und „Heute für dich“ sagt Bescheid, was seit deinem letzten Besuch dazugekommen ist.",
     details: "Angetippte Bilder werden grau, und sobald du das Board öffnest, ist alles gesehen. Eventvorschläge zu deinen Lieblingsspielen und Beiträge zu Events, bei denen du dabei warst, bekommen einen Stern und stehen in „Heute für dich“ an erster Stelle.",

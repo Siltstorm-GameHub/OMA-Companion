@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ImagePlus, Lightbulb, Loader2, Megaphone, Newspaper, ThumbsUp } from "@/components/icons";
+import { BookOpen, CalendarDays, Clapperboard, ImagePlus, Lightbulb, Loader2, Megaphone, Newspaper, ThumbsUp } from "@/components/icons";
 import { GateLink } from "@/components/GuestGate";
 import RankedAvatar from "@/components/RankedAvatar";
 import { isVideoUrl } from "@/lib/upload-limits";
@@ -18,7 +18,7 @@ import { ArtSurface, quoteFrom } from "@/components/community/CardArt";
  * Gäste sehen eine Vorschau, was es im Board gibt, statt eines leeren Bereichs.
  */
 
-type Kind = "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal";
+type Kind = "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal" | "clip";
 
 interface FeedEntry {
   kind: Kind;
@@ -42,6 +42,9 @@ interface FeedEntry {
   description?: string | null;
   game?: string | null;
   event?: { coverImageUrl?: string | null } | null;
+  /** Clip (Studio-Clip oder Clip des Monats) */
+  clip?: { ref: string; title: string; thumbnailUrl: string | null; award: string | null } | null;
+  moreClips?: unknown[];
 }
 
 const KIND_META: Record<Kind, { label: string; icon: typeof Newspaper; tone: string }> = {
@@ -51,16 +54,19 @@ const KIND_META: Record<Kind, { label: string; icon: typeof Newspaper; tone: str
   idea: { label: "Idee", icon: Lightbulb, tone: "text-coin" },
   guide: { label: "Anleitung", icon: BookOpen, tone: "text-violet-300" },
   proposal: { label: "Event-Vorschlag", icon: CalendarDays, tone: "text-success" },
+  clip: { label: "Clip", icon: Clapperboard, tone: "text-danger" },
 };
 
 function entryHref(e: FeedEntry): string {
   if (e.kind === "report") return `/community-board/report/${e.id}`;
   if (e.kind === "idea") return `/community-board/idea/${e.id}`;
+  if (e.kind === "clip" && e.clip) return `/community-board/clip/${e.clip.ref}`;
   return `/community-board#${e.kind}-${e.id}`;
 }
 
 function entryImage(e: FeedEntry): string | null {
   if (e.kind === "asset") return e.url ?? null;
+  if (e.kind === "clip") return e.clip?.thumbnailUrl ?? null;
   // Ohne eigenes Bild: Cover des Events, zu dem der Beitrag gehört
   if (e.kind === "report") return e.coverAsset?.url ?? e.gameCover?.url ?? e.media?.find(m => !isVideoUrl(m.url))?.url ?? e.event?.coverImageUrl ?? null;
   if (e.kind === "marketing_post") return e.imageUrl ?? e.asset?.url ?? null;
@@ -178,10 +184,14 @@ export default function CommunityBoardWidget() {
   return (
     <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
       {feed.map(entry => {
-        const meta = KIND_META[entry.kind] ?? KIND_META.report;
+        const baseMeta = KIND_META[entry.kind] ?? KIND_META.report;
+        // Clip des Monats: Auszeichnung statt "Clip" (bei mehreren Siegern mit Zahl)
+        const meta = entry.kind === "clip" && entry.clip?.award
+          ? { ...baseMeta, label: (entry.moreClips?.length ?? 0) > 0 ? `Clip des Monats · ${(entry.moreClips?.length ?? 0) + 1} Sieger` : "Clip des Monats", tone: "text-coin" }
+          : baseMeta;
         const image = entryImage(entry);
         const name = entry.author.username ?? entry.author.name ?? "?";
-        const title = entry.title ?? entry.caption ?? "Neuer Beitrag";
+        const title = entry.clip?.title ?? entry.title ?? entry.caption ?? "Neuer Beitrag";
         // Eventvorschläge und Anleitungen ohne Bild: Cover des Spiels
         const useGameCover = !image && !!entry.game && (entry.kind === "proposal" || entry.kind === "guide");
         const hasPicture = !!image || useGameCover;

@@ -96,55 +96,58 @@ export async function withClipCards<T extends { clipRef?: string | null }>(entri
 type FeedAuthor = { id: string; username: string | null; name: string | null; image: string | null; rankPoints: number };
 export type ClipFeedEntry = {
   kind: "clip"; id: string; publishedAt: Date; clip: BoardClip; postCount: number; author: FeedAuthor; votedByMe: false;
+  /** Clip des Monats mit mehreren Siegern: die weiteren Sieger (ein Eintrag je Abstimmung) */
+  moreClips?: BoardClip[];
 };
 
 const anonymous = (name: string | null): FeedAuthor => ({ id: "", username: null, name, image: null, rankPoints: 0 });
 
 /**
- * Clips als Feed-Einträge: freigegebene Studio-Clips (Zeitpunkt = Einreichung) und Sieger von Clip des
- * Monats/Jahres (Zeitpunkt = Ende der Abstimmung). Gleiche Zeitfilter wie die übrigen Quellen des Feeds.
+ * Clips als Feed-Einträge: freigegebene Studio-Clips (Zeitpunkt = Einreichung) und je Abstimmung zum Clip des
+ * Monats ein Eintrag mit allen Siegern (Zeitpunkt = Ende der Abstimmung). Clip des Jahres: kein eigener Eintrag. Gleiche Zeitfilter wie die übrigen Quellen des Feeds.
  */
 export async function loadFeedClips(opts: { take: number; before?: Date | null; since?: Date | null; authorId?: string | null }): Promise<ClipFeedEntry[]> {
   const range = (field: string) => ({
     ...(opts.before ? { [field]: { lt: opts.before } } : {}),
     ...(opts.since ? { [field]: { gte: opts.since } } : {}),
   });
-  const [studio, monthly, yearly] = await Promise.all([
+  const [studio, monthly] = await Promise.all([
     prisma.studioClip.findMany({
       where: { status: "approved", ...(opts.authorId ? { userId: opts.authorId } : {}), ...range("createdAt") },
       orderBy: { createdAt: "desc" }, take: opts.take, select: STUDIO_SELECT,
     }),
+    // Nur Clip des Monats: der Clip des Jahres stand schon als Clip des Monats im Feed und bekommt keinen weiteren Eintrag
     prisma.monthlyClipContest.findMany({
       where: { status: "finished", ...range("votingEndsAt") }, orderBy: { votingEndsAt: "desc" }, take: opts.take,
-      select: { votingEndsAt: true, winnerNominationIds: true },
-    }),
-    prisma.yearlyClipContest.findMany({
-      where: { status: "finished", ...range("votingEndsAt") }, orderBy: { votingEndsAt: "desc" }, take: opts.take,
-      select: { votingEndsAt: true, winnerNominationIds: true },
+      select: { month: true, year: true, votingEndsAt: true, winnerNominationIds: true },
     }),
   ]);
-  // Ein Sieger erscheint einmal — zum Ende der jüngsten Abstimmung, die er gewonnen hat
-  const winnerAt = new Map<string, Date>();
-  for (const c of [...monthly, ...yearly]) {
-    for (const id of c.winnerNominationIds) {
-      const prev = winnerAt.get(id);
-      if (!prev || c.votingEndsAt > prev) winnerAt.set(id, c.votingEndsAt);
-    }
-  }
-  const winnerIds = [...winnerAt.keys()];
-  const [nominations, awards] = await Promise.all([
-    winnerIds.length
-      ? prisma.clipNomination.findMany({ where: { id: { in: winnerIds }, ...(opts.authorId ? { submittedByUserId: opts.authorId } : {}) }, select: NOMINATION_SELECT })
-      : [],
-    awardsFor(winnerIds),
-  ]);
+  const winnerIds = [...new Set(monthly.flatMap(c => c.winnerNominationIds))];
+  const nominations = winnerIds.length
+    ? await prisma.clipNomination.findMany({ where: { id: { in: winnerIds }, ...(opts.authorId ? { submittedByUserId: opts.authorId } : {}) }, select: NOMINATION_SELECT })
+    : [];
+  const byId = new Map(nominations.map(n => [n.id, n]));
+
+  // Ein Eintrag je Abstimmung, auch bei mehreren Siegern (die übrigen stehen in moreClips)
+  const seen = new Set<string>();
+  const monthEntries = monthly.flatMap(c => {
+    const award = `Clip des Monats ${MONTH_NAMES[c.month - 1]} ${c.year}`;
+    const winners = c.winnerNominationIds
+      .map(id => byId.get(id))
+      .filter((n): n is NonNullable<typeof n> => !!n && !seen.has(n.id));
+    if (winners.length === 0) return [];
+    winners.forEach(n => seen.add(n.id));
+    const [main, ...rest] = winners;
+    const card = nominationCard(main, award);
+    return [{
+      kind: "clip" as const, id: card.ref, publishedAt: c.votingEndsAt, clip: card, moreClips: rest.map(n => nominationCard(n, award)),
+      author: main.submittedBy ?? anonymous(card.by), votedByMe: false as const,
+    }];
+  });
 
   const entries: Omit<ClipFeedEntry, "postCount">[] = [
     ...studio.map(c => ({ kind: "clip" as const, id: clipRefOf("studio", c.id), publishedAt: c.createdAt, clip: studioCard(c), author: c.user, votedByMe: false as const })),
-    ...nominations.map(n => {
-      const card = nominationCard(n, awards.get(n.id) ?? null);
-      return { kind: "clip" as const, id: card.ref, publishedAt: winnerAt.get(n.id)!, clip: card, author: n.submittedBy ?? anonymous(card.by), votedByMe: false as const };
-    }),
+    ...monthEntries,
   ];
   const counts = await clipPostCounts(entries.map(e => e.id));
   return entries.map(e => ({ ...e, postCount: counts.get(e.id) ?? 0 }));
