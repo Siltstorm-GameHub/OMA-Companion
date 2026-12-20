@@ -1,5 +1,6 @@
 "use client";
 
+import { overlayChatChannels } from "./communityChat";
 import { MessageSquare } from "@/components/icons";
 import { useMultiChat } from "@/components/watch/useMultiChat";
 import { CHANNEL_COLORS } from "@/lib/twitch-irc";
@@ -167,10 +168,11 @@ function hasInfo(payload: StreamerOverlayPayload, scene: CameraScene): boolean {
   return CAMERA_SLOTS.some(slot => cameraWidgetsInSlot(scene, slot).some(k => render(k) != null));
 }
 
-/** Rechte Spalte der Variante „chat“: der eigene (beim gemeinsamen Streamen: gemeinsame) Twitch-Chat im Stil-Rahmen. */
+/** Rechte Spalte der Variante „chat“: der eigene (beim gemeinsamen Streamen: gemeinsame) Twitch-Chat im Stil-Rahmen,
+ *  auf Wunsch mit den Chats anderer Community-Kanäle, die gerade live sind. */
 function ChatColumn({ payload }: { payload: StreamerOverlayPayload }) {
   const own = payload.streamer.twitchLogin ? [{ login: payload.streamer.twitchLogin.toLowerCase(), name: displayName(payload.streamer) }] : [];
-  const channels = payload.together?.channels.length ? payload.together.channels : own;
+  const channels = overlayChatChannels(payload.together?.channels.length ? payload.together.channels : own, payload.communityChat ?? []);
   const { messages } = useMultiChat(channels.map(c => c.login));
   const byLogin = new Map(channels.map((c, i) => [c.login, { name: c.name, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }]));
   const multi = channels.length > 1;

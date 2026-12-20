@@ -24,7 +24,7 @@ export async function loadOverlaySettings(userId: string) {
 
   // Status: was zeigt der Link genau jetzt — und für welche kommenden Events ist der User als
   // Streamer angemeldet (die erscheinen dann automatisch, ohne hier etwas tun zu müssen)?
-  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions] = await Promise.all([
+  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions, communityMembers] = await Promise.all([
     getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
     getStreamerUpcomingEvents(user.id),
     prisma.overlayPresence.count({ where: { userId: user.id } }),
@@ -33,6 +33,13 @@ export async function loadOverlaySettings(userId: string) {
     // Auswahl für eigene Design-Regeln je Spiel bzw. Eventreihe (themeRules.ts)
     prisma.game.findMany({ select: { name: true }, orderBy: { name: "asc" }, take: 600 }).then(g => g.map(x => x.name)),
     prisma.eventSeries.findMany({ where: { status: "active", hidden: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // Auswahl für die Community-Chats im Overlay-Chat (communityChat.ts): Mitglieder mit Twitch, ohne einen selbst.
+    prisma.user.findMany({
+      where: { twitchLogin: { not: null }, leftServerAt: null, id: { not: user.id } },
+      select: { id: true, name: true, username: true, twitchLogin: true },
+    }).then(us => us
+      .map(u => ({ id: u.id, name: u.username ?? u.name ?? u.twitchLogin!, login: u.twitchLogin!.toLowerCase() }))
+      .sort((a, b) => a.name.localeCompare(b.name))),
   ]);
   const activeEvent = activeEventId
     ? await prisma.event.findUnique({ where: { id: activeEventId }, select: { id: true, title: true } })
@@ -67,6 +74,8 @@ export async function loadOverlaySettings(userId: string) {
     seriesOptions,
     initialFrames: config.frames,
     initialFollowGoal: config.followGoal,
+    initialCommunityChat: config.communityChat,
+    communityMembers,
     twitchConnected,
   };
 }

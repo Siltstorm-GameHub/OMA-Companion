@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { pickCommunityChats } from "@/components/overlay/communityChat";
 import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { applyEventStatOverride, computeEventPoints, computeTurnierpunkte, eventPointsActive, type StatConfig } from "@/lib/series-event-points";
 import { resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
@@ -577,13 +578,15 @@ export async function getStreamerOverlayPayload(
 ): Promise<StreamerOverlayPayload | null> {
   const control = preview ? { ...EMPTY_CONTROL } : liveControl;
   // Vorschau: immer die automatische Wahl (unabhängig von der Event-Auswahl der Live-Steuerung).
-  const [realEventId, streamer, twitch, raidTips] = await Promise.all([
+  const [realEventId, streamer, twitch, raidTips, communityChat] = await Promise.all([
     getStreamerActiveEventId(userId, preview ? null : liveControl.eventChoice),
     getOverlayStreamer(userId),
     // Vorschau: Beispieldaten, damit sich die Twitch-Kacheln auch ohne Login platzieren lassen.
     preview ? Promise.resolve(demoTwitchOverlayState(config.followGoal)) : getTwitchOverlayState(userId, config.followGoal).catch(() => null),
     // Raid-Tipps fürs Outro — in jedem Modus (auch während eines Events), Twitch-Abfrage ist gecacht.
     getCommunityLive().then(live => pickRaidTips(live, userId)).catch(() => []),
+    // Community-Chats für den Overlay-Chat (nur wer gerade live ist) — derselbe gecachte Abruf.
+    getCommunityLive().then(live => pickCommunityChats([...live.values()], userId, config.communityChat)).catch(() => []),
   ]);
   if (!streamer) return null;
   // Twitch-Kategorie des laufenden Streams — für eigene Design-Regeln je Spiel ohne Event (Abruf ist gecacht).
@@ -597,7 +600,7 @@ export async function getStreamerOverlayPayload(
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     cameraScene: config.cameraScene ?? defaultCameraScene(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
-    together: null, togetherHint: config.togetherHint, raidTips,
+    together: null, togetherHint: config.togetherHint, raidTips, communityChat,
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
     // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
     theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme,

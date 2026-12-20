@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeCommunityChat } from "@/components/overlay/communityChat";
 import { getOverlayEditorUserId } from "@/lib/studio/overlay-editor-auth";
 import { prisma } from "@/lib/prisma";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl, STREAMER_OVERLAY_SETTINGS_PATH } from "@/lib/overlay";
@@ -34,14 +35,14 @@ export async function GET() {
 }
 
 /**
- * PUT { event?, profile?, pauseLayout?, clipLayout?, twitchLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint?, followGoal?, alerts?, theme?, eventLook?, themeRules?, frameLayout?, pauseFrameLayout?, frames?, cameraScene? } — speichert die Einstellungen des festen
+ * PUT { event?, profile?, pauseLayout?, clipLayout?, twitchLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint?, followGoal?, alerts?, theme?, eventLook?, themeRules?, frameLayout?, pauseFrameLayout?, frames?, cameraScene?, communityChat? } — speichert die Einstellungen des festen
  * Streamer-Links. Nur mitgeschickte Felder ändern sich; event/profile = null setzt den Modus aufs
  * Standard-Layout zurück. Offene OBS-Quellen übernehmen die Änderung binnen ~2s.
  */
 export async function PUT(req: NextRequest) {
   const r = await requireStreamer();
   if ("error" in r) return r.error;
-  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown } | null;
+  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown } | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Ungültige Daten" }, { status: 400 });
 
   const event = body.event == null ? null : sanitizeLayout(body.event, ELEMENT_KEYS);
@@ -79,6 +80,7 @@ export async function PUT(req: NextRequest) {
   if ("pauseFrameLayout" in body) config.pauseFrameLayout = sanitizeLayout(body.pauseFrameLayout, FRAME_ELEMENT_KEYS);
   if ("frames" in body) config.frames = sanitizeFrameConfig(body.frames, config.frames);
   if ("cameraScene" in body) config.cameraScene = sanitizeCameraScene(body.cameraScene);
+  if ("communityChat" in body) config.communityChat = sanitizeCommunityChat(body.communityChat, config.communityChat);
 
   await prisma.user.update({ where: { id: r.userId }, data: { overlayLayoutJson: JSON.stringify(config) } });
   invalidateStreamerConfig(r.userId);

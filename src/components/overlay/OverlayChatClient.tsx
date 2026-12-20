@@ -1,5 +1,6 @@
 "use client";
 
+import { overlayChatChannels } from "./communityChat";
 import { useMultiChat } from "@/components/watch/useMultiChat";
 import { CHANNEL_COLORS, type ChatMessage } from "@/lib/twitch-irc";
 import { useOverlayStream } from "./useOverlayStream";
@@ -11,7 +12,8 @@ const MAX_VISIBLE = 40;
 /**
  * OBS-Chat-Quelle (/overlay/streamer/[userId]/chat?token=…): der eigene Twitch-Chat — und beim
  * gemeinsamen Streamen (Einladungs-Session oder Mitstreamer im selben Event) automatisch die Chats
- * aller Beteiligten in einer Liste, je Kanal eine Farbe. Liest anonym direkt in OBS mit, wie die
+ * aller Beteiligten in einer Liste, je Kanal eine Farbe. Auf Wunsch kommen Chats anderer Community-Kanäle
+ * dazu, die gerade live sind (alle oder ausgewählte, siehe communityChat.ts). Liest anonym direkt in OBS mit, wie die
  * Zuschauer-Seite /zusammen; welche Kanäle dazugehören, kommt live über den Streamer-Stream.
  * Transparent, Nachrichten wachsen von unten — Größe und Position legt der Streamer in OBS fest.
  */
@@ -20,7 +22,8 @@ export default function OverlayChatClient({ userId, token, initial }: { userId: 
   const own = payload.streamer.twitchLogin
     ? [{ login: payload.streamer.twitchLogin.toLowerCase(), name: displayName(payload.streamer) }]
     : [];
-  const channels = payload.together?.channels.length ? payload.together.channels : own;
+  // Eigener bzw. gemeinsamer Chat, dazu die eingestellten Community-Chats (wer gerade live ist).
+  const channels = overlayChatChannels(payload.together?.channels.length ? payload.together.channels : own, payload.communityChat ?? []);
   const { messages } = useMultiChat(channels.map(c => c.login));
   const byLogin = new Map(channels.map((c, i) => [c.login, { name: c.name, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }]));
   // Nur beim gemeinsamen Chat zeigen die Nachrichten, aus welchem Kanal sie kommen.

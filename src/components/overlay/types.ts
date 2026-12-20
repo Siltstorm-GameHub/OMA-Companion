@@ -289,6 +289,8 @@ export type StreamerOverlayPayload = (
   togetherHint: boolean;
   /** Andere Community-Mitglieder, die gerade live sind (Raid-Tipps fürs Outro), höchstens 4. */
   raidTips: LiveMember[];
+  /** Chats anderer Community-Kanäle, die gerade live sind und dazugeschaltet sind (Einstellung „Chat“). */
+  communityChat: { login: string; name: string }[];
   /** Twitch-Daten (nur mit Twitch-Login im Profil, sonst null). */
   twitch: OverlayTwitch | null;
   twitchLayout: OverlayLayout<TwitchElementKey>;

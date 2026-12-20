@@ -1,5 +1,7 @@
 "use client";
 
+import CommunityChatSettings, { type CommunityMember } from "./CommunityChatSettings";
+import type { CommunityChatConfig } from "@/components/overlay/communityChat";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -56,7 +58,7 @@ const combine = (...all: SaveStatus[]): SaveStatus =>
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, embedded = false,
+  initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, initialCommunityChat, communityMembers, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -90,6 +92,9 @@ export default function StreamerOverlaySettings({
   initialFrames: FrameConfig;
   /** Im Profil mit Twitch angemeldet (Follower/Subs/Alerts verfügbar). */
   twitchConnected: boolean;
+  /** Community-Chats im Overlay-Chat (Bereich „Mehr“) und die Mitglieder zur Auswahl. */
+  initialCommunityChat: CommunityChatConfig;
+  communityMembers: CommunityMember[];
   /** In die Desktop-App eingebettet (/studio/overlay-editor): ohne OBS-Anleitung, Assistent und Webseiten-Links. */
   embedded?: boolean;
 }) {
@@ -130,6 +135,9 @@ export default function StreamerOverlaySettings({
   // Rahmen-Ebene: der Stil steht unter „Aussehen“, Format/Name/Socials unter „Szenen“ — ein Stand, ein Speicherer.
   const [frames, setFrames] = useState<FrameConfig>(initialFrames);
   const framesStatus = useOverlayAutoSave({ frames });
+  // Community-Chats (Mehr → Chat) — gilt für die Chat-Quelle und die Kamera-Szene „Kamera + Chat“.
+  const [communityChat, setCommunityChat] = useState<CommunityChatConfig>(initialCommunityChat);
+  const chatStatus = useOverlayAutoSave({ communityChat });
   // Alerts (Aussehen → Feinschliff → Alerts) — ein Stand, ein Speicherer.
   const [alerts, setAlerts] = useState<AlertConfig>(initialAlerts);
   const [goal, setGoal] = useState(initialFollowGoal ? String(initialFollowGoal) : "");
@@ -488,10 +496,11 @@ export default function StreamerOverlaySettings({
               {!embedded && <div>
                 <SceneLink icon={MessageCircle} label="Chat für OBS" hint="eigene Quelle, Größe frei wählbar" url={chatUrl} dragUrl={obsDragUrl(chatUrl, "OMA Chat", { width: 420, height: 640 })} />
                 <p className="text-xs text-gray-500 mt-1.5">
-                  Zeigt deinen Twitch-Chat und beim gemeinsamen Streamen automatisch die Chats aller Beteiligten – mit
+                  Zeigt deinen Twitch-Chat, beim gemeinsamen Streamen automatisch die Chats aller Beteiligten und auf Wunsch weitere Community-Chats (unten) – mit
                   farbiger Markierung, aus welchem Kanal eine Nachricht kommt. Durchsichtig, neue Nachrichten unten.
                 </p>
               </div>}
+              <CommunityChatSettings value={communityChat} onChange={setCommunityChat} members={communityMembers} />
             </div>
 
             <MyClipsPanel />
@@ -550,7 +559,7 @@ export default function StreamerOverlaySettings({
 
             {!embedded && <StudioAppCard />}
 
-            <SaveStatusBar status={saveStatus} />
+            <SaveStatusBar status={combine(saveStatus, chatStatus)} />
           </>
         )}
       </div>

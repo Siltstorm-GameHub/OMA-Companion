@@ -227,7 +227,7 @@ export function ClipWidgetsEditor({ value, onChange, previewSrc }: {
 const CAMERA_VARIANT_META: Record<CameraVariant, { label: string; hint: string }> = {
   solo: { label: "Nur Kamera", hint: "Großer Rahmen mittig, darunter Name, Twitch und Socials" },
   info: { label: "Kamera + Infos", hint: "Rechts zwei Plätze für Turnier- bzw. Community-Widgets" },
-  chat: { label: "Kamera + Chat", hint: "Rechts dein Twitch-Chat im Rahmen – ohne extra OBS-Quelle" },
+  chat: { label: "Kamera + Chat", hint: "Rechts dein Twitch-Chat im Rahmen – ohne extra OBS-Quelle. Chats aus der Community: unter Mehr" },
 };
 
 /** Kleines Schema einer Variante (Kamera, rechte Spalte, Leiste). */

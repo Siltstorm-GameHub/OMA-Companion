@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Multichat im Overlay: Im Chat für OBS und in der Kamera-Szene mit Chat kannst du jetzt zusätzlich die Chats anderer Community-Kanäle einblenden, die gerade live sind.",
+    details: "Unter **Mehr → Chats aus der Community** wählst du: nur dein Chat, alle Mitglieder, die live sind, oder nur ausgewählte Kanäle. Jede Nachricht zeigt farbig, aus welchem Kanal sie kommt; wer offline geht, fällt automatisch heraus.",
+  },
+  {
     date: "2026-12-20", feature: "community-board", kind: "fix",
     text: "Gewinner-Clips füllen das Board nicht mehr: Der Clip des Jahres erscheint nicht noch einmal als eigener Eintrag, und gibt es mehrere Clips des Monats, stehen sie gemeinsam in einem Eintrag. Auf der Startseite zeigen Clips jetzt ihr Vorschaubild und ihren Titel statt „Neuer Beitrag“.",
   },
