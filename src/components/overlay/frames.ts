@@ -18,7 +18,7 @@ const ASPECT_RATIO: Record<CameraAspect, number> = { "16:9": 16 / 9, "4:3": 4 / 
 
 export type CameraStyle = "theme" | "glow" | "clean" | "corners";
 export const CAMERA_STYLES: { key: CameraStyle; label: string; hint: string }[] = [
-  { key: "theme", label: "Wie Design", hint: "Rahmen und Ecken aus deinem Design" },
+  { key: "theme", label: "Wie Stil", hint: "Rahmen und Ecken aus deinem Stil" },
   { key: "glow", label: "Leuchten", hint: "Leuchtender Rand in deiner Hauptfarbe" },
   { key: "clean", label: "Schlicht", hint: "Dünne helle Linie" },
   { key: "corners", label: "Ecken", hint: "Nur Eckwinkel – lässt am meisten frei" },

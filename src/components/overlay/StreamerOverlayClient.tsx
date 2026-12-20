@@ -51,7 +51,7 @@ export default function StreamerOverlayClient({
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff" }}>
         {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} />}
         {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
-        {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} />}
+        {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} preset={payload.theme?.preset} />}
       </div>
     </div>
   );

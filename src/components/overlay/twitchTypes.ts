@@ -4,6 +4,7 @@
  * Ohne React/"use client" — Server (Payload, Speichern) und Client teilen sich diese Definitionen.
  */
 import { DEFAULT_ROTATE_SECONDS, TILE_WIDTH, TILE_HEIGHT, type OverlayLayout } from "./types";
+import type { ThemePresetKey } from "./theme";
 
 // ── Kacheln ──────────────────────────────────────────────────────────────────
 
@@ -82,9 +83,10 @@ export const ALERT_WINDOW_MS = 90_000;
 
 // ── Alerts ───────────────────────────────────────────────────────────────────
 
-/** Designvorschläge — siehe AlertCard.tsx. */
-export type AlertStyle = "glass" | "banner" | "neon" | "trophy" | "toast";
+/** Designvorschläge — siehe AlertCard.tsx. „theme“ = Wie Stil: Kachel, Verzierungen und Farben aus dem Overlay-Stil. */
+export type AlertStyle = "theme" | "glass" | "banner" | "neon" | "trophy" | "toast";
 export const ALERT_STYLES: { key: AlertStyle; label: string; hint: string }[] = [
+  { key: "theme", label: "Wie Stil", hint: "Passt zu deinem Overlay-Stil und wechselt mit ihm – auch bei Events" },
   { key: "glass", label: "Glas", hint: "OMA-Kachel mit Glas-Effekt und Farbkante – der Klassiker" },
   { key: "banner", label: "Banner", hint: "Breites Lower-Third, fegt von links ins Bild" },
   { key: "neon", label: "Neon", hint: "Großer Leuchtschriftzug ohne Kasten, mit Funkenregen" },
@@ -97,10 +99,14 @@ export const ALERT_POSITIONS: { key: AlertPosition; label: string }[] = [
   { key: "top", label: "Oben" }, { key: "center", label: "Mitte" }, { key: "bottom", label: "Unten" },
 ];
 
-export type AlertSound = "none" | "chime" | "pop" | "fanfare" | "coin" | "whoosh";
+/** „theme“ = Wie Stil: der Ton, der zum Overlay-Stil gehört (themeAlertSound in theme.ts). */
+export type AlertSound = "theme" | "none" | "chime" | "pop" | "fanfare" | "coin" | "whoosh" | "synth" | "glitch" | "bells" | "levelup" | "sparkle";
 export const ALERT_SOUNDS: { key: AlertSound; label: string }[] = [
+  { key: "theme", label: "Wie Stil" },
   { key: "chime", label: "Glocke" }, { key: "pop", label: "Plopp" }, { key: "fanfare", label: "Fanfare" },
-  { key: "coin", label: "Münze" }, { key: "whoosh", label: "Wusch" }, { key: "none", label: "Aus" },
+  { key: "coin", label: "Münze" }, { key: "whoosh", label: "Wusch" }, { key: "synth", label: "Synthesizer" },
+  { key: "glitch", label: "Störgeräusch" }, { key: "bells", label: "Schellen" }, { key: "levelup", label: "Level-Up" },
+  { key: "sparkle", label: "Funkeln" }, { key: "none", label: "Aus" },
 ];
 
 /** Akzentfarben zur Auswahl (frei wählbar per Farbfeld). */
@@ -145,11 +151,11 @@ export const ALERT_TEXT_MAX = 80;
 
 export const DEFAULT_ALERT_CONFIG: AlertConfig = {
   enabled: true,
-  style: "glass",
+  style: "theme",
   accent: "#14b8a6",
   position: "top",
   durationSec: 6,
-  sound: "chime",
+  sound: "theme",
   volume: 60,
   showAvatar: true,
   showMessage: false,
@@ -240,3 +246,14 @@ export const SAMPLE_EVENTS: Record<TwitchEventType, Omit<OverlayTwitchEvent, "id
   cheer: { type: "cheer", name: "BitBaron", amount: 500, tier: null, message: "GG!", image: null },
   raid: { type: "raid", name: "FreundlicherStreamer", amount: 42, tier: null, message: null, image: null },
 };
+
+/** Ton je Overlay-Stil für „Wie Stil“. */
+const THEME_ALERT_SOUND: Record<ThemePresetKey, Exclude<AlertSound, "theme">> = {
+  glass: "chime", neon: "whoosh", flat: "pop", arena: "fanfare", retro: "coin", brutal: "pop", glitch: "glitch", synthwave: "synth",
+  leaderboard: "fanfare", levelup: "levelup", blocks: "coin", xmas: "bells", birthday: "sparkle", jubilee: "chime", charity: "sparkle",
+};
+
+/** Gespeicherter Ton → tatsächlicher Ton; „Wie Stil“ nimmt den Ton des gerade wirksamen Stils. */
+export function resolveAlertSound(sound: AlertSound, preset: ThemePresetKey | null | undefined): Exclude<AlertSound, "theme"> {
+  return sound === "theme" ? THEME_ALERT_SOUND[preset ?? "glass"] ?? "chime" : sound;
+}
