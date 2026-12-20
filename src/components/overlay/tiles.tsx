@@ -354,14 +354,19 @@ export function TickerTile({
  *  `border-top`, weil ein CSS-Border keinen Verlauf einzeln je Seite unterstützt. */
 export function TopEdge({ radius = THEME_VARS.radius, breathe }: { radius?: number | string; breathe?: boolean }) {
   return (
-    <div
-      className={breathe ? "oma-anim-breathe" : undefined}
-      style={{
-        position: "absolute", top: 0, left: 0, right: 0, height: THEME_VARS.edgeHeight,
-        background: THEME_VARS.edge,
-        borderTopLeftRadius: radius, borderTopRightRadius: radius,
-      }}
-    />
+    <>
+      <div
+        className={breathe ? "oma-anim-breathe" : undefined}
+        style={{
+          position: "absolute", top: 0, left: 0, right: 0, height: THEME_VARS.edgeHeight,
+          background: THEME_VARS.edge,
+          borderTopLeftRadius: radius, borderTopRightRadius: radius,
+        }}
+      />
+      {/* Verzierungen der Original-Designs (originalSkins.ts) — ohne passendes Design unsichtbar. */}
+      <span data-oma-orn="a" aria-hidden style={{ position: "absolute" }} />
+      <span data-oma-orn="b" aria-hidden style={{ position: "absolute" }} />
+    </>
   );
 }
 
@@ -452,7 +457,7 @@ export function PanelShell({ title, children }: { title: string; children: React
         }}
       />
       <div style={{ position: "relative", zIndex: 1 }}>
-        <p style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad, width: "fit-content", margin: "0 0 9px" }}>
+        <p data-oma-title style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad, width: "fit-content", margin: "0 0 9px" }}>
           {title}
         </p>
         {children}

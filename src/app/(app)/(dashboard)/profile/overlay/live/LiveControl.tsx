@@ -182,47 +182,13 @@ export default function LiveControl() {
         <h1 className="text-lg font-semibold text-white">Overlay-Steuerung</h1>
         <p className="flex items-center gap-1.5 text-sm text-gray-400 mt-1">
           <Radio className={`w-3.5 h-3.5 ${state.mode === "event" ? "text-primary-fg" : "text-gray-500"}`} />
-          {state.mode === "event" ? <>Turnier läuft · <span className="text-gray-200">{state.title}</span></> : "Normales Streamen (kein Turnier)"}
+          {state.mode === "event" ? <>Turnier läuft · <span className="text-gray-200">{state.title}</span></> : "Normal (kein Turnier)"}
           {busy && <Loader2 className="w-3.5 h-3.5 animate-spin ml-1" />}
         </p>
         {error && <p className="text-xs text-amber-300 mt-1">{error}</p>}
         <div className="mt-2"><OverlayConnectionStatus connection={connection} compact /></div>
         {state.mode === "profile" && <div className="mt-3"><EventModeHint reason={state.eventReason} onChanged={load} /></div>}
       </div>
-
-      {/* ── Für welches Event? (nur wenn es eine Wahl gibt) ── */}
-      {(state.eventOptions.length > 1 || control.eventChoice) && (
-        <div className="glass rounded-2xl p-4 space-y-3">
-          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5" /> Für welches Event streamst du?
-          </h2>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {[
-              { key: null, label: "Automatisch", hint: state.eventOptions[0] ? `zeigt gerade: ${state.eventOptions[0].title}` : "kein laufendes Event" },
-              ...state.eventOptions.map(e => ({ key: e.id as string | null, label: e.title, hint: "Turniermodus für dieses Event" })),
-              { key: "none", label: "Kein Turnier", hint: "normales Overlay, auch wenn ein Event läuft" },
-            ].map(o => {
-              const active = (control.eventChoice ?? null) === o.key;
-              return (
-                <button
-                  key={o.key ?? "auto"}
-                  onClick={() => chooseEvent(o.key)}
-                  aria-pressed={active}
-                  className={`text-left rounded-xl px-3 py-3 border transition-all ${
-                    active ? "bg-teal-500/20 border-teal-400/60 text-teal-100" : "border-white/[0.08] text-gray-200 hover:border-teal-500/40 hover:bg-teal-500/10"
-                  }`}
-                >
-                  <span className="block text-sm font-semibold truncate">{o.label}</span>
-                  <span className="block text-[11px] text-gray-500 truncate">{o.hint}</span>
-                </button>
-              );
-            })}
-          </div>
-          {control.eventChoice && control.eventChoice !== "none" && !state.eventOptions.some(e => e.id === control.eventChoice) && (
-            <p className="text-xs text-amber-300">Das gewählte Event läuft nicht mehr – dein Overlay wählt wieder automatisch.</p>
-          )}
-        </div>
-      )}
 
       {/* ── Szene ── */}
       <div className="glass rounded-2xl p-4 space-y-3">
@@ -267,6 +233,40 @@ export default function LiveControl() {
         </p>
       </div>
 
+      {/* ── Für welches Event? (nur wenn es eine Wahl gibt) ── */}
+      {(state.eventOptions.length > 1 || control.eventChoice) && (
+        <div className="glass rounded-2xl p-4 space-y-3">
+          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Trophy className="w-3.5 h-3.5" /> Für welches Event streamst du?
+          </h2>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {[
+              { key: null, label: "Automatisch", hint: state.eventOptions[0] ? `zeigt gerade: ${state.eventOptions[0].title}` : "kein laufendes Event" },
+              ...state.eventOptions.map(e => ({ key: e.id as string | null, label: e.title, hint: "Turniermodus für dieses Event" })),
+              { key: "none", label: "Kein Turnier", hint: "normales Overlay, auch wenn ein Event läuft" },
+            ].map(o => {
+              const active = (control.eventChoice ?? null) === o.key;
+              return (
+                <button
+                  key={o.key ?? "auto"}
+                  onClick={() => chooseEvent(o.key)}
+                  aria-pressed={active}
+                  className={`text-left rounded-xl px-3 py-3 border transition-all ${
+                    active ? "bg-teal-500/20 border-teal-400/60 text-teal-100" : "border-white/[0.08] text-gray-200 hover:border-teal-500/40 hover:bg-teal-500/10"
+                  }`}
+                >
+                  <span className="block text-sm font-semibold truncate">{o.label}</span>
+                  <span className="block text-[11px] text-gray-500 truncate">{o.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+          {control.eventChoice && control.eventChoice !== "none" && !state.eventOptions.some(e => e.id === control.eventChoice) && (
+            <p className="text-xs text-amber-300">Das gewählte Event läuft nicht mehr – dein Overlay wählt wieder automatisch.</p>
+          )}
+        </div>
+      )}
+
       {/* ── Gemeinsam streamen (Zusammen ansehen) ── */}
       <WatchSessionPanel />
 
@@ -301,7 +301,7 @@ export default function LiveControl() {
             <X className="w-4 h-4" /> Countdown beenden
           </button>
         )}
-        <p className="text-xs text-gray-500">Erscheint in deiner Intro-Szene (Overlay-Einstellungen → Intro-Szene).</p>
+        <p className="text-xs text-gray-500">Erscheint in deiner Intro-Szene (Overlay-Einstellungen → Szenen → Intro · Clips · Outro).</p>
       </div>
 
       {/* ── Groß einblenden ── */}
@@ -389,19 +389,19 @@ export default function LiveControl() {
           })}
         </div>
         <p className="text-xs text-gray-500">
-          Gilt nur für Elemente, die in deinem Layout aktiv sind – welche das sind, legst du in den Overlay-Einstellungen unter „Layout“ fest.
+          Gilt nur für Elemente, die in deinem Layout aktiv sind – welche das sind, legst du in den Overlay-Einstellungen unter „Szenen“ fest.
         </p>
       </div>
 
       {/* ── Gestalten passiert in den Einstellungen ── */}
       <Link
-        href="/profile/overlay?tab=layout"
+        href="/profile/overlay?tab=aussehen"
         className="flex items-center gap-3 rounded-2xl px-4 py-3 border border-white/[0.08] text-gray-300 hover:border-teal-500/40 hover:text-teal-200 transition-all"
       >
         <LayoutGrid className="w-5 h-5 shrink-0 text-teal-300" />
         <span className="text-sm">
-          <span className="font-semibold">Layout & Aussehen anpassen</span>
-          <span className="block text-xs text-gray-500">Position und Größe der Kacheln, Vorlagen, Hintergrund – in den Overlay-Einstellungen.</span>
+          <span className="font-semibold">Aussehen & Szenen anpassen</span>
+          <span className="block text-xs text-gray-500">Stil, Hintergrund, Kamera-Rahmen und was in welcher Szene steht – in den Overlay-Einstellungen.</span>
         </span>
       </Link>
 

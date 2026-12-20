@@ -13,7 +13,7 @@ import {
   type ElementKey, type ProfileElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout,
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
-import { DEFAULT_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
+import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
 import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS, type PauseElementKey, type ClipElementKey } from "./sceneLayouts";
 import {
   TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
@@ -213,7 +213,7 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG } };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG } };
   if (!json) return empty;
   try {
     const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown };
@@ -223,7 +223,7 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       profile: sanitizeLayout(parsed.profile, PROFILE_ELEMENT_KEYS),
       pauseText: sanitizePauseText(parsed.pauseText),
       lite: parsed.lite === true,
-      pauseBackground: isPauseBackground(parsed.pauseBackground) ? parsed.pauseBackground : DEFAULT_PAUSE_BACKGROUND,
+      pauseBackground: isPauseBackground(parsed.pauseBackground) ? parsed.pauseBackground : AUTO_PAUSE_BACKGROUND,
       clips: sanitizeClipConfig(parsed.clips),
       pauseLayout: sanitizeLayout(parsed.pauseLayout, PAUSE_ELEMENT_KEYS),
       clipLayout: sanitizeLayout(parsed.clipLayout, CLIP_ELEMENT_KEYS),

@@ -5,6 +5,7 @@ import { OverlayStage } from "./EventOverlayView";
 import { LiveMembersTile } from "./ProfileOverlayView";
 import { TwitchGlyph } from "./tiles";
 import PauseBackground from "./PauseBackground";
+import { resolvePauseBackground } from "./pauseBackgrounds";
 import SceneLayout from "./SceneLayout";
 import { ClipCaption, ClipScreen, Countdown, useClipLoop } from "./ClipPlayer";
 import { CLIP_ELEMENT_KEYS, CLIP_ELEMENT_SIZE, type ClipElementKey } from "./sceneLayouts";
@@ -85,7 +86,7 @@ export default function ClipLoopView({
 
   return (
     <OverlayStage lite={lite}>
-      <PauseBackground backgroundKey={payload.pauseBackground} lite={lite} />
+      <PauseBackground backgroundKey={resolvePauseBackground(payload.pauseBackground, payload.theme?.preset)} lite={lite} />
       <SceneLayout layout={payload.clipLayout} order={CLIP_ELEMENT_KEYS} render={render} />
     </OverlayStage>
   );

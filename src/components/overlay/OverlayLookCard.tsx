@@ -35,12 +35,12 @@ export default function OverlayLookCard({ eventId, seriesId }: { eventId?: strin
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...(eventId ? { eventId } : { seriesId }), theme }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Speichern fehlgeschlagen");
       setData(d => d && { ...d, theme });
       setDraft(theme);
       toast.success(theme ? "Overlay-Look gespeichert" : "Overlay-Look entfernt");
-    } catch {
-      toast.error("Speichern fehlgeschlagen");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Speichern fehlgeschlagen");
     } finally {
       setSaving(false);
     }
@@ -93,7 +93,7 @@ export default function OverlayLookCard({ eventId, seriesId }: { eventId?: strin
 
       {draft && (
         <>
-          <ThemeEditor value={draft} onChange={setDraft} previewHint="So sehen die Overlays der Streamer aus" />
+          <ThemeEditor value={draft} onChange={setDraft} previewHint="So sehen die Overlays der Streamer aus" originals={data.original} />
           <div className="glass rounded-2xl p-4 flex flex-wrap items-center gap-2 sticky bottom-3 z-10">
             <button
               type="button"

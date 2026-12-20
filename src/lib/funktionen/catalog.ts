@@ -146,7 +146,7 @@ export const FEATURES: FeatureDef[] = [
     body:
       "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
       "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
-      "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer.",
+      "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },
   {
@@ -245,12 +245,12 @@ export const FEATURES: FeatureDef[] = [
     href: "/profile/overlay", routes: ["/profile/overlay"], membersOnly: true,
     body:
       "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts. " +
-      "Unter **Design** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena, Retro, Brutal, Glitch oder Synthwave) und passt Farben, Schrift, Ecken und Deckkraft an. " +
-      "Unter **Layout → Kamera & Rahmen** setzt du einen Kamera-Rahmen, ein Namensbanner und eine Social-Leiste ins Bild – für Spiel und Pause getrennt. " +
-      "Mit eigenen **Regeln** im Design-Reiter bekommt ein Spiel oder eine Eventreihe automatisch einen anderen Stil – beim Spiel auch ohne Event, sobald deine Twitch-Kategorie passt. " +
-      "Geben ein Event oder eine Reihe einen eigenen Look vor, legst du unter **Design → Bei Events** fest, ob du ihn übernimmst, nur seine Farben nutzt oder bei deinem Stil bleibst – bei OMA Originals gilt er immer. " +
-      "Du stellst es in der App ein und fügst es als Browserquelle in OBS ein. In der **Live-Steuerung** schaltest du während des Streams um.",
-    steps: ["Profil → OBS-Overlay öffnen", "Unter Design einen Stil wählen und anpassen", "Inhalte und Layout wählen", "Link als Browserquelle in OBS einfügen", "Während des Streams über die Live-Steuerung umschalten"],
+      "Die Einstellungen haben vier Bereiche. Unter **Aussehen** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena, Retro, Brutal, Glitch oder Synthwave). Ein Stil ist ein Komplett-Look: Kacheln, Hintergrund für Pause, Intro, Clips und Outro, Kamera-Rahmen sowie Look und Ton der Alerts passen automatisch dazu. Darunter wählst du unter **Wie anordnen?** eine fertige Anordnung. Im **Feinschliff** änderst du nur, was du anders haben willst – Farben & Schrift, Hintergrund, Kamera-Rahmen oder Alerts –, alles andere folgt weiter dem Stil. " +
+      "Unter **Aussehen → Automatisch wechseln** bekommt ein Spiel oder eine Eventreihe per Regel automatisch einen anderen Stil – beim Spiel auch ohne Event, sobald deine Twitch-Kategorie passt. Dort legst du auch fest, ob du den Look eines Events übernimmst, nur seine Farben nutzt oder bei deinem Stil bleibst – bei OMA Originals gilt er immer. " +
+      "Unter **Szenen** ordnest du je Szene alles an einem Ort: **Im Spiel** (Kacheln für Normal und Turnier, Twitch-Kacheln, Kamera, Namensbanner und Socials), **Pause** (Text, Kacheln, Kamera) und **Intro · Clips · Outro** (Texte, Clip-Auswahl, Ton). " +
+      "Unter **Alerts** stellst du ein, welche Alerts erscheinen, mit welchen Texten, wo, wie lange und wie laut; unter **Mehr** gemeinsames Streamen, den Chat für OBS, feste Links je Szene und deine eigenen Clips. " +
+      "Du fügst den Link einmal als Browserquelle in OBS ein, danach zeigt die Seite oben nur noch eine Zeile mit dem Verbindungsstatus. In der **Live-Steuerung** schaltest du während des Streams um.",
+    steps: ["Profil → OBS-Overlay öffnen", "Link als Browserquelle in OBS einfügen (der Assistent hilft)", "Unter Aussehen einen Stil und eine Anordnung wählen", "Unter Szenen festlegen, was wo im Bild steht", "Während des Streams über die Live-Steuerung umschalten"],
   },
   {
     slug: "hub-studio", kind: "feature", area: "streaming", title: "OMA Hub Studio", icon: "Monitor",

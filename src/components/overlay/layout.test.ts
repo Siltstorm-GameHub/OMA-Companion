@@ -58,13 +58,13 @@ describe("Overlay-Layout", () => {
     assert.equal(cfg.profile, null);
     assert.equal(cfg.pauseText, "Gleich zurück");
     assert.equal(cfg.lite, true);
-    assert.equal(cfg.pauseBackground, "dark");
-    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "dark", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME, eventLook: "full", themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: DEFAULT_FRAME_CONFIG });
+    assert.equal(cfg.pauseBackground, "auto");
+    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "auto", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME, eventLook: "full", themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: DEFAULT_FRAME_CONFIG });
     // Hinweis "Gemeinsam live mit …": Standard an, nur ein ausdrückliches false schaltet ab.
     assert.equal(cfg.togetherHint, true);
     assert.equal(parseStreamerConfig(JSON.stringify({ togetherHint: false })).togetherHint, false);
     assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "space" })).pauseBackground, "space");
-    assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "gibtsnicht" })).pauseBackground, "dark");
+    assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "gibtsnicht" })).pauseBackground, "auto");
     assert.equal(sanitizeLayout({ elements: {} }, ELEMENT_KEYS), null);
   });
 
@@ -137,5 +137,16 @@ describe("Overlay-Layout", () => {
     assert.equal(snapScale(1.05), 1);
     assert.equal(snapScale(1.2), 1.15);
     assert.equal(snapScale(1.6), 1.3);
+  });
+});
+
+describe("Pausen-Hintergrund passend zum Stil", () => {
+  test("„auto“ folgt dem Stil, eine feste Wahl bleibt", async () => {
+    const { resolvePauseBackground, isPauseBackground } = await import("./pauseBackgrounds");
+    assert.ok(isPauseBackground("auto"));
+    assert.equal(resolvePauseBackground("auto", "synthwave"), "synthwave");
+    assert.equal(resolvePauseBackground("auto", "xmas"), "cozy");
+    assert.equal(resolvePauseBackground("space", "xmas"), "space");
+    assert.equal(resolvePauseBackground(null, null), "hexagon");
   });
 });

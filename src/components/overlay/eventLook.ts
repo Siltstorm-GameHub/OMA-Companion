@@ -38,7 +38,7 @@ export function parseLookJson(json: string | null | undefined): OverlayTheme | n
   if (!json) return null;
   try {
     const raw = JSON.parse(json);
-    return raw && typeof raw === "object" ? sanitizeTheme(raw) : null;
+    return raw && typeof raw === "object" ? sanitizeTheme(raw, { originals: true }) : null;
   } catch {
     return null;
   }

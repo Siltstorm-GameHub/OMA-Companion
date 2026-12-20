@@ -9,13 +9,25 @@
  * es absichtlich nicht: Lesbarkeit und Leicht-Modus bleiben so in jedem Stil garantiert.
  */
 
-export type ThemePresetKey = "glass" | "neon" | "flat" | "arena" | "retro" | "brutal" | "glitch" | "synthwave";
-export const THEME_PRESET_KEYS: ThemePresetKey[] = ["glass", "neon", "flat", "arena", "retro", "brutal", "glitch", "synthwave"];
-/** Stile mit eigener Oberfläche, Typografie und Effekten (SKIN_CSS) – nicht nur andere Farben. */
-export type ThemeSkin = "brutal" | "glitch" | "synthwave";
+import { ORIGINAL_SKIN_CSS } from "./originalSkins";
 
-export type ThemeFont = "grotesk" | "jakarta" | "din" | "mono" | "black" | "impact";
-export const THEME_FONTS: ThemeFont[] = ["grotesk", "jakarta", "din", "mono", "black", "impact"];
+export type UserPresetKey = "glass" | "neon" | "flat" | "arena" | "retro" | "brutal" | "glitch" | "synthwave";
+/** Exklusive Designs der OMA Originals — nur als Look eines Original-Events bzw. einer Original-Reihe wählbar. */
+export type OriginalPresetKey = "leaderboard" | "levelup" | "xmas" | "birthday" | "jubilee" | "blocks" | "charity";
+export type ThemePresetKey = UserPresetKey | OriginalPresetKey;
+/** Stile, die jeder Streamer für sich wählen kann. */
+export const USER_PRESET_KEYS: UserPresetKey[] = ["glass", "neon", "flat", "arena", "retro", "brutal", "glitch", "synthwave"];
+export const ORIGINAL_PRESET_KEYS: OriginalPresetKey[] = ["leaderboard", "levelup", "blocks", "xmas", "birthday", "jubilee", "charity"];
+export const THEME_PRESET_KEYS: ThemePresetKey[] = [...USER_PRESET_KEYS, ...ORIGINAL_PRESET_KEYS];
+/** Stile mit eigener Oberfläche, Typografie und Effekten (SKIN_CSS) – nicht nur andere Farben. */
+export type ThemeSkin = "brutal" | "glitch" | "synthwave" | OriginalPresetKey;
+
+export function isOriginalPreset(key: string): key is OriginalPresetKey {
+  return (ORIGINAL_PRESET_KEYS as string[]).includes(key);
+}
+
+export type ThemeFont = "grotesk" | "jakarta" | "din" | "mono" | "black" | "impact" | "serif" | "rounded";
+export const THEME_FONTS: ThemeFont[] = ["grotesk", "jakarta", "din", "mono", "black", "impact", "serif", "rounded"];
 
 export type ThemeCorners = "round" | "soft" | "sharp" | "cut";
 export const THEME_CORNERS: ThemeCorners[] = ["round", "soft", "sharp", "cut"];
@@ -150,6 +162,80 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     titleBg: `linear-gradient(90deg, #ffd23f, rgba(${ACCENT_RGB},1))`,
     skin: "synthwave",
   },
+
+  // ── OMA Originals (Verzierungen und Bewegung: originalSkins.ts) ──
+  leaderboard: {
+    key: "leaderboard", label: "Leaderboard", hint: "Esport-HUD mit Klammern und Scan-Licht. Die Hauptfarbe ist die Saisonfarbe",
+    accent: "#ff6a13", accent2: "#4cc9f0", font: "impact", corners: "cut", opacity: 94,
+    surface: "11,14,20", glass: false, title: "bar",
+    border: "1px solid rgba(255,255,255,0.09)", shadow: `0 0 0 1px rgba(${ACCENT_RGB},0.18), 0 20px 50px rgba(0,0,0,0.6)`,
+    edge: `rgba(${ACCENT_RGB},1)`, edgeHeight: 3,
+    watermark: 0.03,
+    pattern: "repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 11px)",
+    skin: "leaderboard",
+  },
+  levelup: {
+    key: "levelup", label: "Level-UP-League", hint: "Verspielt und rund: XP-Balken, Level-Stern und aufsteigende XP in der Pause",
+    accent: "#b6f23a", accent2: "#a78bfa", font: "rounded", corners: "round", opacity: 90,
+    surface: "27,20,50", glass: true, title: "bar",
+    border: `2px solid rgba(${ACCENT2_RGB},0.45)`, shadow: `0 0 0 5px rgba(${ACCENT2_RGB},0.1), 0 18px 44px rgba(0,0,0,0.5)`,
+    edge: "none", edgeHeight: 0,
+    watermark: 0.03,
+    pattern: "radial-gradient(rgba(255,255,255,0.06) 1.2px, transparent 1.7px) 0 0 / 16px 16px",
+    titleBg: `linear-gradient(90deg, rgba(${ACCENT_RGB},1), #e4ff7a)`,
+    skin: "levelup",
+  },
+  blocks: {
+    key: "blocks", label: "OMA Blocks", hint: "Spielfeld-Raster, Blocksteine und fallende Teile in den Farben von OMA Blocks",
+    accent: "#2dd4bf", accent2: "#fbbf24", font: "mono", corners: "sharp", opacity: 95,
+    surface: "11,15,23", glass: false, title: "bar",
+    border: "2px solid rgba(255,255,255,0.08)", shadow: `5px 5px 0 rgba(${ACCENT_RGB},0.3), 0 18px 40px rgba(0,0,0,0.55)`,
+    edge: "linear-gradient(90deg, #2dd4bf 0 14.3%, #fbbf24 14.3% 28.6%, #c084fc 28.6% 42.9%, #4ade80 42.9% 57.2%, #fb7185 57.2% 71.5%, #60a5fa 71.5% 85.8%, #fb923c 85.8%)", edgeHeight: 4,
+    watermark: 0.03,
+    pattern: "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px) 0 0 / 18px 18px",
+    skin: "blocks",
+  },
+  xmas: {
+    key: "xmas", label: "Weihnachtsfeier", hint: "Tannengrün und Gold, Lichterkette, Stechpalme und leiser Schneefall",
+    accent: "#e9c46a", accent2: "#ff7b7b", font: "serif", corners: "soft", opacity: 93,
+    surface: "15,40,29", glass: false, title: "text",
+    border: `2px solid rgba(${ACCENT_RGB},0.7)`,
+    shadow: `inset 0 0 0 4px rgba(15,40,29,1), inset 0 0 0 5px rgba(${ACCENT_RGB},0.35), 0 18px 44px rgba(0,0,0,0.55)`,
+    edge: "none", edgeHeight: 0,
+    watermark: 0.03,
+    pattern: "radial-gradient(rgba(255,255,255,0.06) 1.2px, transparent 1.7px) 0 0 / 22px 22px",
+    skin: "xmas",
+  },
+  birthday: {
+    key: "birthday", label: "Geburtstag", hint: "Party: Wimpelkette, Luftballon, Konfetti und Sticker-Titel",
+    accent: "#ff5fa8", accent2: "#ffd23f", font: "black", corners: "round", opacity: 93,
+    surface: "40,14,42", glass: false, title: "bar",
+    border: "2px solid rgba(255,255,255,0.14)", shadow: `0 12px 0 -5px rgba(${ACCENT_RGB},0.4), 0 18px 44px rgba(0,0,0,0.5)`,
+    edge: "linear-gradient(90deg, #ff5fa8 0 20%, #ffd23f 20% 40%, #3fe0ff 40% 60%, #9bff6a 60% 80%, #c084fc 80%)", edgeHeight: 4,
+    watermark: 0.03,
+    titleBg: `linear-gradient(90deg, rgba(${ACCENT_RGB},1), rgba(${ACCENT2_RGB},1))`,
+    skin: "birthday",
+  },
+  jubilee: {
+    key: "jubilee", label: "Jubiläum", hint: "Gala in Schwarz und Gold: Doppelrahmen, Art-déco-Ecken und Goldschimmer",
+    accent: "#d4af37", accent2: "#f3e5ab", font: "serif", corners: "sharp", opacity: 96,
+    surface: "10,10,11", glass: false, title: "text",
+    border: `1px solid rgba(${ACCENT_RGB},0.85)`,
+    shadow: `inset 0 0 0 5px rgba(10,10,11,1), inset 0 0 0 6px rgba(${ACCENT_RGB},0.45), 0 20px 50px rgba(0,0,0,0.6)`,
+    edge: "none", edgeHeight: 0,
+    watermark: 0.04,
+    pattern: `linear-gradient(180deg, rgba(${ACCENT_RGB},0.07), transparent 45%)`,
+    skin: "jubilee",
+  },
+  charity: {
+    key: "charity", label: "Spenden-Stream", hint: "Ruhig und warm: Herzschlag, weiche Kanten und aufsteigende Herzen",
+    accent: "#ff8fa3", accent2: "#7dd3c0", font: "rounded", corners: "round", opacity: 88,
+    surface: "17,30,31", glass: true, title: "text",
+    border: `1px solid rgba(${ACCENT_RGB},0.35)`, shadow: `0 0 0 6px rgba(${ACCENT_RGB},0.06), 0 20px 50px rgba(0,0,0,0.5)`,
+    edge: `linear-gradient(90deg, transparent, rgba(${ACCENT_RGB},1), transparent)`, edgeHeight: 2,
+    watermark: 0.03,
+    skin: "charity",
+  },
 };
 
 export const THEME_FONT_LABELS: Record<ThemeFont, { label: string; stack: string }> = {
@@ -161,6 +247,8 @@ export const THEME_FONT_LABELS: Record<ThemeFont, { label: string; stack: string
   // Ebenfalls Systemschriften auf jedem Windows (OBS) – nichts muss geladen oder ausgeliefert werden.
   black: { label: "Extra fett", stack: "'Arial Black', 'Segoe UI Black', 'Helvetica Neue', sans-serif" },
   impact: { label: "Plakat", stack: "Impact, Haettenschweiler, 'Arial Narrow', sans-serif" },
+  serif: { label: "Festlich", stack: "Georgia, 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif" },
+  rounded: { label: "Freundlich", stack: "'Trebuchet MS', 'Segoe UI', 'Helvetica Neue', sans-serif" },
 };
 
 export const THEME_CORNER_LABELS: Record<ThemeCorners, string> = {
@@ -189,14 +277,17 @@ function pick<T extends string>(raw: unknown, allowed: readonly T[]): T | null {
   return typeof raw === "string" && (allowed as readonly string[]).includes(raw) ? raw as T : null;
 }
 
-/** Prüft ein gespeichertes oder gesendetes Theme — Unbekanntes fällt still auf die Vorlage zurück. */
-export function sanitizeTheme(raw: unknown): OverlayTheme {
+/**
+ * Prüft ein gespeichertes oder gesendetes Theme — Unbekanntes fällt still auf die Vorlage zurück.
+ * Original-Designs nur mit `originals` (Look eines Events bzw. einer Reihe), sonst gilt der Standard-Stil.
+ */
+export function sanitizeTheme(raw: unknown, { originals = false }: { originals?: boolean } = {}): OverlayTheme {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const opacity = typeof r.opacity === "number" && Number.isFinite(r.opacity)
     ? Math.round(Math.min(THEME_OPACITY_MAX, Math.max(THEME_OPACITY_MIN, r.opacity)))
     : null;
   return {
-    preset: pick(r.preset, THEME_PRESET_KEYS) ?? DEFAULT_THEME.preset,
+    preset: pick(r.preset, originals ? THEME_PRESET_KEYS : USER_PRESET_KEYS) ?? DEFAULT_THEME.preset,
     accent: sanitizeColor(r.accent),
     accent2: sanitizeColor(r.accent2),
     font: pick(r.font, THEME_FONTS),
@@ -333,4 +424,4 @@ export const SKIN_CSS = `
 
   .oma-lite [data-oma-tile]::after { animation: none !important; }
   @media (prefers-reduced-motion: reduce) { [data-oma-tile]::after { animation: none !important; } }
-`;
+${ORIGINAL_SKIN_CSS}`;

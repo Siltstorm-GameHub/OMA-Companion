@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, RotateCcw } from "@/components/icons";
+import { Check, ChevronDown, Crown, RotateCcw } from "@/components/icons";
 import { MotionStyles } from "@/components/overlay/motion";
-import { LiveInfoTile, PanelShell } from "@/components/overlay/tiles";
+import { LiveInfoTile, PanelShell, TopEdge } from "@/components/overlay/tiles";
+import SkinAmbient from "@/components/overlay/SkinAmbient";
+import { AlertCard, AlertStyles } from "@/components/overlay/AlertCard";
+import { CameraFrame } from "@/components/overlay/FrameTiles";
+import { getPauseBackground } from "@/components/overlay/pauseBackgrounds";
+import { SAMPLE_EVENTS, type AlertConfig } from "@/components/overlay/twitchTypes";
+import type { CameraStyle } from "@/components/overlay/frames";
 import {
-  THEME_PRESETS, THEME_PRESET_KEYS, THEME_FONTS, THEME_FONT_LABELS, THEME_CORNERS, THEME_CORNER_LABELS,
+  THEME_PRESETS, USER_PRESET_KEYS, ORIGINAL_PRESET_KEYS, THEME_FONTS, THEME_FONT_LABELS, THEME_CORNERS, THEME_CORNER_LABELS,
   THEME_OPACITY_MIN, THEME_OPACITY_MAX, DEFAULT_THEME, resolveTheme, themeCssVars, themeSkin, SKIN_CSS,
   type OverlayTheme, type ThemePresetKey,
 } from "@/components/overlay/theme";
@@ -13,12 +19,40 @@ import {
 /** Ein paar Farben zum schnellen Wählen — dazu immer die freie Farbauswahl. */
 const SWATCHES = ["#5eead4", "#c4a3ff", "#f472b6", "#67e8f9", "#fbbf24", "#38bdf8", "#4ade80", "#fb7185", "#facc15", "#ff3b00", "#00f0ff", "#ff2bd6", "#e5e7eb"];
 
+/** Ein Abschnitt im Feinschliff (Farben & Schrift kommen vom Editor selbst, die übrigen von der Seite). */
+export type FinetuneSection = {
+  key: string; label: string;
+  /** Eigene Wahl statt „folgt dem Stil“. */
+  custom: boolean;
+  onReset?: () => void;
+  content: React.ReactNode;
+};
+
+/** Was die Vorschau außer den Kacheln zeigt (nur in den Streamer-Einstellungen). */
+export type PreviewExtras = {
+  /** Tatsächliches Motiv der Pause (schon aufgelöst, z. B. aus „Passend zum Stil“). */
+  pauseBackground?: string;
+  alerts?: AlertConfig;
+  cameraStyle?: CameraStyle;
+};
+
 /**
- * Stil-Editor fürs Overlay: Live-Vorschau mit den echten Kacheln, Stil-Vorlagen und Regler (Farben,
- * Schrift, Ecken, Deckkraft). Genutzt im Design-Reiter der Streamer und für Event-/Reihen-Looks.
+ * Stil-Editor fürs Overlay: Live-Vorschau mit den echten Kacheln, Stil-Vorlagen und ein eingeklappter
+ * Feinschliff. Der Stil ist ein Komplett-Look: Was die Seite in `finetune` dazugibt (Hintergrund,
+ * Kamera, Alerts), folgt ihm, solange dort nichts Eigenes gewählt ist. Genutzt im Bereich „Aussehen“
+ * der Streamer und für Event-/Reihen-Looks (dort nur Farben & Schrift).
  */
-export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "So sehen deine Kacheln im Stream aus" }: {
+export function ThemeEditor({
+  value: theme, onChange: setTheme, previewHint = "So sieht dein Overlay im Stream aus", originals = false,
+  afterPresets, finetune = [], previewExtras,
+}: {
   value: OverlayTheme; onChange: (theme: OverlayTheme) => void; previewHint?: string;
+  /** Look eines OMA Originals: Die exklusiven Original-Designs stehen zur Wahl. */
+  originals?: boolean;
+  /** Steht direkt unter der Stil-Auswahl (z. B. „Wie anordnen?“). */
+  afterPresets?: React.ReactNode;
+  finetune?: FinetuneSection[];
+  previewExtras?: PreviewExtras;
 }) {
   const resolved = resolveTheme(theme);
   const set = (patch: Partial<OverlayTheme>) => setTheme({ ...theme, ...patch });
@@ -27,59 +61,12 @@ export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "S
   const customized = theme.accent != null || theme.accent2 != null || theme.font != null || theme.corners != null || theme.opacity != null;
   const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wide";
 
-  return (
-    <>
-      <div className="glass rounded-2xl p-5 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className={sectionTitle}>Vorschau</h2>
-          <span className="text-xs text-gray-500">{previewHint}</span>
-        </div>
-        <ThemePreview theme={theme} />
-      </div>
-
-      <div className="glass rounded-2xl p-5">
-        <h2 className={sectionTitle}>Stil</h2>
-        <p className="text-xs text-gray-500 mt-1 mb-3">Wähle eine Vorlage als Ausgangspunkt – darunter passt du sie an.</p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {THEME_PRESET_KEYS.map(key => {
-            const p = THEME_PRESETS[key];
-            const active = theme.preset === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => pickPreset(key)}
-                aria-pressed={active}
-                className={`relative text-left rounded-xl p-2.5 border transition-all ${
-                  active ? "bg-teal-500/10 border-teal-500/50" : "border-white/[0.08] hover:border-white/20"
-                }`}
-              >
-                <PresetSwatch preset={key} />
-                <span className="block mt-2 text-sm font-medium text-gray-100">{p.label}</span>
-                <span className="block text-[11px] text-gray-500 leading-snug">{p.hint}</span>
-                {active && <Check className="absolute top-2 right-2 w-4 h-4 text-teal-300" />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="glass rounded-2xl p-5 space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className={sectionTitle}>Anpassen</h2>
-          {customized && (
-            <button
-              type="button"
-              onClick={() => pickPreset(theme.preset)}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-teal-300"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Auf „{THEME_PRESETS[theme.preset].label}“ zurücksetzen
-            </button>
-          )}
-        </div>
-
+  const colors: FinetuneSection = {
+    key: "colors", label: "Farben & Schrift", custom: customized, onReset: () => pickPreset(theme.preset),
+    content: (
+      <div className="space-y-5">
         <ColorField
-          label="Hauptfarbe" hint="Überschriften, Punkte, Sieger"
+          label="Hauptfarbe" hint="Überschriften, Punkte, Sieger, Alerts"
           value={resolved.accent} changed={theme.accent != null}
           onChange={accent => set({ accent })} onReset={() => set({ accent: null })}
         />
@@ -88,7 +75,6 @@ export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "S
           value={resolved.accent2} changed={theme.accent2 != null}
           onChange={accent2 => set({ accent2 })} onReset={() => set({ accent2: null })}
         />
-
         <div>
           <p className="text-sm text-gray-200 font-medium mb-1.5">Schrift</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -99,7 +85,6 @@ export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "S
             ))}
           </div>
         </div>
-
         <div>
           <p className="text-sm text-gray-200 font-medium mb-1.5">Ecken</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -113,7 +98,6 @@ export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "S
             ))}
           </div>
         </div>
-
         <div>
           <label htmlFor="theme-opacity" className="flex items-center justify-between text-sm text-gray-200 font-medium mb-1.5">
             Deckkraft der Kacheln
@@ -127,7 +111,84 @@ export function ThemeEditor({ value: theme, onChange: setTheme, previewHint = "S
           <p className="text-xs text-gray-500 mt-1">Weniger Deckkraft lässt mehr vom Spiel durchscheinen.</p>
         </div>
       </div>
+    ),
+  };
+  const sections = [colors, ...finetune];
+  const [openKey, setOpenKey] = useState(sections[0].key);
+  const open = sections.find(s => s.key === openKey) ?? sections[0];
+  const customLabels = sections.filter(s => s.custom).map(s => s.label);
 
+  return (
+    <>
+      <div className="glass rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={sectionTitle}>Vorschau</h2>
+          <span className="text-xs text-gray-500">{previewHint}</span>
+        </div>
+        <ThemePreview theme={theme} extras={previewExtras} />
+      </div>
+
+      {originals && (
+        <div className="glass rounded-2xl p-5">
+          <h2 className={`${sectionTitle} flex items-center gap-1.5`}><Crown className="w-3.5 h-3.5 text-amber-300" /> OMA Original-Designs</h2>
+          <p className="text-xs text-gray-500 mt-1 mb-3">Nur für OMA Originals: eigene Verzierungen, Bewegung und Partikel in der Pause.</p>
+          <PresetGrid keys={ORIGINAL_PRESET_KEYS} active={theme.preset} onPick={pickPreset} />
+        </div>
+      )}
+
+      <div className="glass rounded-2xl p-5">
+        <h2 className={sectionTitle}>{originals ? "Weitere Stile" : "Stil"}</h2>
+        <p className="text-xs text-gray-500 mt-1 mb-3">
+          {finetune.length > 0
+            ? "Ein Klick, alles passt: Kacheln, Hintergrund, Kamera-Rahmen und Alerts samt Ton kommen aus dem Stil."
+            : "Wähle eine Vorlage als Ausgangspunkt – darunter passt du sie an."}
+        </p>
+        <PresetGrid keys={USER_PRESET_KEYS} active={theme.preset} onPick={pickPreset} />
+      </div>
+
+      {afterPresets}
+
+      <details className="glass rounded-2xl group" open={customLabels.length > 0 || undefined}>
+        <summary className="flex items-center gap-2 p-5 cursor-pointer list-none">
+          <span className="grow">
+            <span className="block text-sm font-medium text-gray-100">Feinschliff</span>
+            <span className="block text-xs text-gray-500">
+              {customLabels.length > 0
+                ? <>Eigene Wahl bei: <span className="text-teal-300">{customLabels.join(", ")}</span> – alles andere folgt dem Stil</>
+                : `${sections.map(s => s.label).join(", ")} – folgt gerade komplett dem Stil`}
+            </span>
+          </span>
+          <ChevronDown className="w-4 h-4 text-gray-500 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="px-5 pb-5 space-y-4">
+          {sections.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Feinschliff">
+              {sections.map(s => (
+                <button
+                  key={s.key} type="button" role="tab" aria-selected={open.key === s.key} onClick={() => setOpenKey(s.key)}
+                  className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                    open.key === s.key ? "bg-teal-500/15 border-teal-500/40 text-teal-200" : "border-white/[0.08] text-gray-400 hover:text-gray-200"
+                  }`}
+                >
+                  {s.label}
+                  {s.custom && <span className="w-1.5 h-1.5 rounded-full bg-teal-300" aria-label="eigene Wahl" />}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {open.custom
+              ? <span className="rounded-md bg-teal-500/15 text-teal-200 px-2 py-0.5">Eigene Wahl</span>
+              : <span className="rounded-md bg-white/[0.06] text-gray-400 px-2 py-0.5">Folgt dem Stil „{THEME_PRESETS[theme.preset].label}“</span>}
+            {open.custom && open.onReset && (
+              <button type="button" onClick={open.onReset} className="flex items-center gap-1.5 text-gray-400 hover:text-teal-300">
+                <RotateCcw className="w-3.5 h-3.5" /> Zurück zum Stil
+              </button>
+            )}
+          </div>
+          {open.content}
+        </div>
+      </details>
     </>
   );
 }
@@ -193,33 +254,72 @@ function CornerIcon({ corners }: { corners: OverlayTheme["corners"] }) {
   return <span className={base} style={{ borderRadius: corners === "round" ? 5 : corners === "soft" ? 2 : 0 }} />;
 }
 
-/** Kleine Farbprobe einer Vorlage: Fläche, Kante und beide Akzentfarben. */
+/** Nur die Stil-Auswahl (z. B. im Einrichtungs-Assistenten) — ohne Vorschau und Feinschliff. */
+export function ThemePresetPicker({ active, onPick }: { active: ThemePresetKey; onPick: (key: ThemePresetKey) => void }) {
+  return (
+    <>
+      <style>{SKIN_CSS}</style>
+      <PresetGrid keys={USER_PRESET_KEYS} active={active} onPick={onPick} />
+    </>
+  );
+}
+
+function PresetGrid({ keys, active, onPick }: { keys: ThemePresetKey[]; active: ThemePresetKey; onPick: (key: ThemePresetKey) => void }) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {keys.map(key => {
+        const p = THEME_PRESETS[key];
+        const on = active === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onPick(key)}
+            aria-pressed={on}
+            className={`relative text-left rounded-xl p-2.5 border transition-all ${
+              on ? "bg-teal-500/10 border-teal-500/50" : "border-white/[0.08] hover:border-white/20"
+            }`}
+          >
+            <PresetSwatch preset={key} />
+            <span className="block mt-2 text-sm font-medium text-gray-100">{p.label}</span>
+            <span className="block text-[11px] text-gray-500 leading-snug">{p.hint}</span>
+            {on && <Check className="absolute top-2 right-2 w-4 h-4 text-teal-300" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Kleine Probe einer Vorlage: eine echte Kachel samt Verzierungen, halb so groß gezeichnet. */
 function PresetSwatch({ preset }: { preset: ThemePresetKey }) {
   const vars = themeCssVars({ ...DEFAULT_THEME, preset }) as React.CSSProperties;
   return (
-    <div data-oma-skin={themeSkin({ ...DEFAULT_THEME, preset })} style={vars}>
-    <div
-      data-oma-tile
-      className="relative h-14 overflow-hidden"
-      style={{
-        ...vars,
-        background: "var(--oma-surface, rgba(9,9,14,0.84))",
-        border: "var(--oma-border, 1px solid rgba(255,255,255,0.08))",
-        borderRadius: "var(--oma-radius, 14px)",
-        clipPath: "var(--oma-clip, none)",
-        fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))",
-      }}
-    >
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "var(--oma-edge-h, 2px)", background: `var(--oma-edge, ${THEME_PRESETS.glass.edge})` }} />
-      <div className="absolute inset-0 flex items-center gap-2 px-3">
-        <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--oma-title-color, #5eead4)", background: "var(--oma-title-bg, transparent)", padding: "var(--oma-title-pad, 0)" }}>
-          Tabelle
-        </span>
-        <span className="grow" />
-        <span className="w-3 h-3 rounded-full" style={{ background: "var(--oma-accent, #5eead4)" }} />
-        <span className="w-3 h-3 rounded-full" style={{ background: "var(--oma-accent2, #c4a3ff)" }} />
+    <div className="relative h-14 overflow-hidden" data-oma-skin={themeSkin({ ...DEFAULT_THEME, preset })} style={vars}>
+      <div
+        data-oma-tile
+        className="absolute top-0 left-0 overflow-hidden"
+        style={{
+          width: "200%", height: 112, transform: "scale(0.5)", transformOrigin: "top left",
+          background: "var(--oma-surface, rgba(9,9,14,0.84))",
+          border: "var(--oma-border, 1px solid rgba(255,255,255,0.08))",
+          boxShadow: "var(--oma-shadow, none)",
+          borderRadius: "var(--oma-radius, 14px)",
+          clipPath: "var(--oma-clip, none)",
+          fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))",
+          color: "#fff",
+        }}
+      >
+        <TopEdge />
+        <div className="absolute inset-0 flex items-center gap-3 px-6" style={{ zIndex: 1 }}>
+          <span data-oma-title className="font-bold uppercase" style={{ fontSize: 20, letterSpacing: "0.1em", color: "var(--oma-title-color, #5eead4)", background: "var(--oma-title-bg, transparent)", padding: "var(--oma-title-pad, 0)" }}>
+            Tabelle
+          </span>
+          <span className="grow" />
+          <span className="w-5 h-5 rounded-full" style={{ background: "var(--oma-accent, #5eead4)" }} />
+          <span className="w-5 h-5 rounded-full mr-8" style={{ background: "var(--oma-accent2, #c4a3ff)" }} />
+        </div>
       </div>
-    </div>
     </div>
   );
 }
@@ -237,7 +337,7 @@ const SAMPLE_ROWS = [
 ];
 
 /** Echte Overlay-Kacheln mit dem gewählten Design über einem Beispiel-Spielbild. */
-function ThemePreview({ theme }: { theme: OverlayTheme }) {
+function ThemePreview({ theme, extras }: { theme: OverlayTheme; extras?: PreviewExtras }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   useEffect(() => {
@@ -248,27 +348,64 @@ function ThemePreview({ theme }: { theme: OverlayTheme }) {
     return () => ro.disconnect();
   }, []);
   const vars = themeCssVars(theme) as React.CSSProperties;
+  const skin = themeSkin(theme);
+  /** Spiel-Szene, Pause (dort laufen die Partikel der Original-Designs) oder ein Beispiel-Alert. */
+  const [scene, setScene] = useState<"game" | "pause" | "alert">("game");
+  const pause = scene === "pause";
+  const alert = scene === "alert" && !!extras?.alerts;
+  // Jeder Klick auf „Alert“ spielt ihn neu ab.
+  const [alertRun, setAlertRun] = useState(0);
+  const bg = extras?.pauseBackground ? getPauseBackground(extras.pauseBackground) : null;
+  const scenes = (extras?.alerts ? ["game", "pause", "alert"] : ["game", "pause"]) as ("game" | "pause" | "alert")[];
+  const sceneLabel = { game: "Im Spiel", pause: "Pause", alert: "Alert" };
 
   return (
     <div ref={boxRef} className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}>
       <MotionStyles />
+      {extras?.alerts && <AlertStyles />}
       {/* Effekte der Stile (auch für die Farbproben in der Stil-Auswahl) */}
       <style>{SKIN_CSS}</style>
       <div
-        data-oma-skin={themeSkin(theme)}
+        data-oma-skin={skin}
         style={{
           ...vars,
           position: "absolute", top: 0, left: 0, width: STAGE_W, height: STAGE_H,
           transform: `scale(${scale})`, transformOrigin: "top left",
-          backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.35)), url(/overlay/pause/thumbs/esports.jpg)",
-          backgroundSize: "cover", backgroundPosition: "center",
+          backgroundImage: pause
+            ? bg
+              ? (bg.image ? `${bg.overlay}, url(${bg.image.replace("/overlay/pause/", "/overlay/pause/thumbs/")})` : bg.overlay)
+              : "radial-gradient(ellipse at 50% 30%, rgba(var(--oma-accent-rgb, 20,184,166),0.22), rgba(6,6,9,0.96) 65%)"
+            : "linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.35)), url(/overlay/pause/thumbs/esports.jpg)",
+          backgroundColor: "#06060a", backgroundSize: "cover", backgroundPosition: "center",
           fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff",
         }}
       >
+        {pause && (
+          <>
+            <SkinAmbient skin={skin} width={STAGE_W} height={STAGE_H} scale={0.55} />
+            <div style={{ position: "absolute", left: 0, right: 0, top: 110, textAlign: "center" }}>
+              <h1 data-oma-pause-title style={{ margin: 0, fontSize: 54, fontWeight: 700, color: "#fff" }}>Gleich geht&apos;s weiter</h1>
+              <p style={{ margin: "10px 0 0", fontSize: 20, fontWeight: 600, color: "var(--oma-accent2, #c4a3ff)" }}>twitch.tv/deinname</p>
+            </div>
+          </>
+        )}
         <div style={{ position: "absolute", left: 28, bottom: 28, width: 460, height: 90 }}>
           <LiveInfoTile eventTitle="OMA Rocket Cup" game="Rocket League" isLive />
         </div>
-        <div style={{ position: "absolute", right: 28, top: 28, width: 460, height: 340 }}>
+        {extras?.cameraStyle && !alert && (
+          <div style={{ position: "absolute", left: 520, bottom: 28, width: 240, height: 135, background: "linear-gradient(160deg, #3b3f4a, #1d2027)", borderRadius: 4 }}>
+            <span style={{ position: "absolute", left: "50%", top: "55%", width: 70, height: 70, transform: "translate(-50%, -50%)", borderRadius: "50% 50% 40% 40%", background: "rgba(255,255,255,0.12)" }} />
+            <div style={{ position: "absolute", inset: 0 }}><CameraFrame width={240} height={135} variant={extras.cameraStyle} /></div>
+          </div>
+        )}
+        {alert && extras?.alerts && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 5 }}>
+            <div style={{ transform: "scale(0.85)" }}>
+              <AlertCard key={alertRun} event={{ ...SAMPLE_EVENTS.follow, id: `vorschau-${alertRun}`, at: 0, test: true }} config={{ ...extras.alerts, position: "center" }} phase="in" />
+            </div>
+          </div>
+        )}
+        <div style={{ position: "absolute", right: 28, top: 28, width: 460, height: 340, display: pause || alert ? "none" : undefined }}>
           <PanelShell title="Tabelle">
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {SAMPLE_ROWS.map((r, i) => (
@@ -288,6 +425,16 @@ function ThemePreview({ theme }: { theme: OverlayTheme }) {
             </div>
           </PanelShell>
         </div>
+      </div>
+      <div className="absolute top-2 left-2 flex rounded-lg overflow-hidden border border-white/15 bg-black/60 text-xs" role="group" aria-label="Szene der Vorschau">
+        {scenes.map(s => (
+          <button
+            key={s} type="button" onClick={() => { setScene(s); if (s === "alert") setAlertRun(r => r + 1); }} aria-pressed={scene === s}
+            className={`px-2.5 py-1 ${scene === s ? "bg-teal-500/30 text-teal-100" : "text-gray-300 hover:text-white"}`}
+          >
+            {sceneLabel[s]}
+          </button>
+        ))}
       </div>
     </div>
   );

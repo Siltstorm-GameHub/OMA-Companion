@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Swords, Sparkles, Moon, Clapperboard, RotateCcw, Heart, Camera } from "@/components/icons";
+import { Swords, Moon, Clapperboard, RotateCcw, Heart, Camera, Gamepad2, LayoutGrid } from "@/components/icons";
 import LayoutEditor from "./LayoutEditor";
-import { SaveStatusBar, useOverlayAutoSave } from "./useOverlayAutoSave";
+import { SaveStatusBar, type SaveStatus } from "./useOverlayAutoSave";
 import FrameSettingsPanel, { CameraObsHint } from "./FrameSettingsPanel";
-import { DEFAULT_FRAME_CONFIG, DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayout, frameElementSize, type FrameConfig, type FrameElementKey } from "./frames";
+import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayout, frameElementSize, type FrameConfig, type FrameElementKey } from "./frames";
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
@@ -37,14 +37,29 @@ export type OverlayLayouts = {
 /** Ein gespeichertes Layout (die Rahmen-Ebene hat zwei, die sich einen Reiter teilen). */
 type LayoutKey = keyof OverlayLayouts;
 
-const TABS: { key: LayoutTab; label: string; icon: typeof Swords; help: string }[] = [
-  { key: "event",   label: "Während eines Turniers", icon: Swords,       help: "So sieht dein Overlay aus, wenn du bei einem OMA-Event mitspielst und live bist (oder dich als Streamer angemeldet hast)." },
-  { key: "profile", label: "Normales Streamen",      icon: Sparkles,     help: "So sieht dein Overlay aus, wenn gerade kein Turnier läuft." },
-  { key: "pause",   label: "Pause",                  icon: Moon,         help: "Vollbild für Pausen – wechselst du in der Live-Steuerung." },
-  { key: "clips",   label: "Intro / Clips / Outro",  icon: Clapperboard, help: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams." },
-  { key: "twitch",  label: "Twitch-Kacheln",         icon: Heart,        help: "Letzter Follower, Letzter Sub und Follower-Ziel – liegen in beiden Modi über der Spiel-Szene. Sichtbar nur, wenn du dich im Profil mit Twitch angemeldet hast (Vorschau mit Beispieldaten)." },
-  { key: "frames",  label: "Kamera & Rahmen",       icon: Camera,       help: "Kamera-Rahmen, Namensbanner und Social-Leiste – getrennt für Spiel und Pause. Der Rahmen ist innen durchsichtig: Deine Kamera liegt in OBS darunter." },
+/** Szenen des Streams — je Szene steht alles an einem Ort (Kacheln, Kamera, Texte, Clips). */
+export type SceneKey = "game" | "pause" | "clips";
+const SCENES: { key: SceneKey; label: string; icon: typeof Swords }[] = [
+  { key: "game",  label: "Im Spiel",              icon: Gamepad2 },
+  { key: "pause", label: "Pause",                 icon: Moon },
+  { key: "clips", label: "Intro · Clips · Outro", icon: Clapperboard },
 ];
+/** Was innerhalb einer Szene bearbeitet wird. */
+type ScenePart = "tiles" | "twitch" | "frames";
+const PARTS: Record<SceneKey, { key: ScenePart; label: string; icon: typeof Swords }[]> = {
+  game: [{ key: "tiles", label: "Kacheln", icon: LayoutGrid }, { key: "twitch", label: "Twitch-Kacheln", icon: Heart }, { key: "frames", label: "Kamera & Name", icon: Camera }],
+  pause: [{ key: "tiles", label: "Kacheln", icon: LayoutGrid }, { key: "frames", label: "Kamera & Name", icon: Camera }],
+  clips: [],
+};
+
+const HELP: Record<LayoutTab, string> = {
+  event: "So sieht dein Overlay aus, wenn du bei einem OMA-Turnier mitspielst und live bist (oder dich dort als Streamer angemeldet hast).",
+  profile: "So sieht dein Overlay aus, wenn gerade kein Turnier läuft.",
+  pause: "Vollbild für Pausen – du wechselst in der Live-Steuerung hinein.",
+  clips: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams.",
+  twitch: "Letzter Follower, Letzter Sub und Follower-Ziel – liegen über dem Spiel, ob mit oder ohne Turnier. Sichtbar, wenn du dich im Profil mit Twitch angemeldet hast (Vorschau mit Beispieldaten).",
+  frames: "Kamera-Rahmen, Namensbanner und Social-Leiste. Der Rahmen ist innen durchsichtig: Deine Kamera liegt in OBS darunter. Den Rahmen-Stil wählst du unter Aussehen.",
+};
 
 const NO_STACK: readonly never[] = [];
 const LAYOUT_KEYS: LayoutKey[] = ["event", "profile", "pause", "clips", "twitch", "frames", "pauseFrames"];
@@ -62,22 +77,37 @@ const snapshotOf = (l: OverlayLayouts) => Object.fromEntries(LAYOUT_KEYS.map(k =
  * offene OBS-Quellen übernehmen die Änderung binnen ~2s.
  */
 export default function OverlayLayoutsEditor({
-  initial, initialTab = "event", overlayUrl, initialFrames = DEFAULT_FRAME_CONFIG,
+  layouts, onLayoutsChange: setLayouts, initialMode = "event", overlayUrl, frames, onFramesChange, otherStatus = "saved", sceneExtras,
 }: {
-  initial: OverlayLayouts; initialTab?: LayoutTab; /** Fester Overlay-Link — für die Live-Vorschau im Editor. */ overlayUrl?: string;
-  /** Einstellungen der Rahmen-Ebene (Kamera-Format, Rahmen, Namensbanner, Socials). */
-  initialFrames?: FrameConfig;
+  /** Alle Layouts — liegen bei der Seite, weil „Wie anordnen?“ unter Aussehen sie ebenfalls setzt. */
+  layouts: OverlayLayouts; onLayoutsChange: React.Dispatch<React.SetStateAction<OverlayLayouts>>;
+  /** Ansicht „Im Spiel“ beim Öffnen: mit Turnier oder normal. */
+  initialMode?: "event" | "profile";
+  /** Fester Overlay-Link — für die Live-Vorschau im Editor. */ overlayUrl?: string;
+  /** Einstellungen der Rahmen-Ebene (Kamera-Format, Namensbanner, Socials) — liegen bei der Seite, weil
+   *  der Rahmen-Stil unter „Aussehen“ steht. */
+  frames: FrameConfig; onFramesChange: (next: FrameConfig) => void;
+  /** Speicherstand der übrigen Einstellungen im Bereich (Rahmen, Texte, Clips) — eine gemeinsame Statuszeile. */
+  otherStatus?: SaveStatus;
+  /** Weitere Einstellungen einer Szene, die oben in ihr stehen (Pausentext, Clip-Auswahl …). */
+  sceneExtras?: Partial<Record<SceneKey, React.ReactNode>>;
 }) {
-  const [tab, setTab] = useState<LayoutTab>(initialTab);
-  // Rahmen-Reiter: Spiel- oder Pausen-Szene bearbeiten.
-  const [frameScene, setFrameScene] = useState<"game" | "pause">("game");
-  const [frames, setFrames] = useState<FrameConfig>(initialFrames);
-  const framesStatus = useOverlayAutoSave({ frames });
+  const [scene, setScene] = useState<SceneKey>("game");
+  const [part, setPart] = useState<ScenePart>("tiles");
+  const [gameMode, setGameMode] = useState<"event" | "profile">(initialMode);
+  const setFrames = onFramesChange;
+  // Welches Layout gerade bearbeitet wird — ergibt sich aus Szene, Teil und Ansicht.
+  const activePart = PARTS[scene].some(p => p.key === part) ? part : "tiles";
+  const tab: LayoutTab = scene === "clips" ? "clips"
+    : activePart === "frames" ? "frames"
+      : activePart === "twitch" ? "twitch"
+        : scene === "pause" ? "pause" : gameMode;
+  const frameScene: "game" | "pause" = scene === "pause" ? "pause" : "game";
   // Vorschau-Varianten: Beispielturnier als Liga oder K.-o., Pausen-Szene mit/ohne Turnier.
   const [demo, setDemo] = useState<"liga" | "ko">("liga");
   const [pauseMode, setPauseMode] = useState<"profile" | "event">("profile");
-  const [layouts, setLayouts] = useState(initial);
-  const [saved, setSaved] = useState(() => snapshotOf(initial));
+  // Stand beim Öffnen gilt als gespeichert; jede Änderung danach wird automatisch gesendet.
+  const [saved, setSaved] = useState(() => snapshotOf(layouts));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const current = snapshotOf(layouts);
@@ -129,13 +159,6 @@ export default function OverlayLayoutsEditor({
 
   const set = <T extends LayoutKey>(key: T) => (value: OverlayLayouts[T]) => setLayouts(l => ({ ...l, [key]: value }));
 
-  function applyPreset(preset: LayoutPreset) {
-    const before = layouts;
-    setLayouts(l => ({ ...l, event: preset.event, profile: preset.profile }));
-    toast.success(`Vorlage „${preset.label}“ übernommen`, {
-      action: { label: "Rückgängig", onClick: () => setLayouts(l => ({ ...l, event: before.event, profile: before.profile })) },
-    });
-  }
 
   // URL der echten Overlay-Vorschau je Reiter (zeigt den gespeicherten Stand, also nach dem
   // automatischen Speichern mit wenigen Sekunden Verzögerung).
@@ -186,27 +209,39 @@ export default function OverlayLayoutsEditor({
       active ? "bg-teal-500/15 border-teal-500/40 text-teal-300" : "border-white/[0.08] text-gray-500 hover:text-gray-300 hover:border-white/20"
     }`;
 
+  const parts = PARTS[scene];
+
   return (
     <div>
-      {/* ── Vorlagen: der schnelle Weg ── */}
-      <div className="glass rounded-2xl p-5 mb-4">
-        <h2 className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
-          Vorlage wählen
-          <HelpTip text="Ein Klick setzt das Layout für „Während eines Turniers“ und „Normales Streamen“. Danach kannst du darunter alles feinjustieren." />
-        </h2>
-        <p className="text-xs text-gray-500 mb-3">Der schnellste Weg zu einem fertigen Overlay – danach unten nach Belieben anpassen.</p>
-        <PresetPicker active={matchingPreset(layouts.event, layouts.profile)} onPick={applyPreset} />
-      </div>
-
-      <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2 px-1">Selbst anpassen</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2">
-        {TABS.map(t => (
-          <button key={t.key} className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>
-            <t.icon className="w-4 h-4 shrink-0" /> {t.label}
+      {/* ── Szene wählen ── */}
+      <div className="grid grid-cols-3 gap-2 mb-4" role="tablist" aria-label="Szene">
+        {SCENES.map(s => (
+          <button key={s.key} role="tab" aria-selected={scene === s.key} className={tabClass(scene === s.key)} onClick={() => setScene(s.key)}>
+            <s.icon className="w-4 h-4 shrink-0" /> {s.label}
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-500 mb-4 px-1">{TABS.find(t => t.key === tab)?.help}</p>
+
+      {scene === "game" && (
+        <p className="text-xs text-gray-500 mb-4 px-1">
+          Eine fertige Anordnung wählst du unter <span className="text-gray-300">Aussehen → Wie anordnen?</span> – hier stellst du jede Kachel einzeln ein.
+        </p>
+      )}
+
+      {sceneExtras?.[scene]}
+
+      {/* ── Was in der Szene bearbeiten? ── */}
+      {(parts.length > 0 || tab === "event" || tab === "profile") && (
+        <div className="flex flex-wrap items-center gap-2 mb-2 px-1">
+          {parts.length > 0 && toggle(parts.map(p => ({ key: p.key, label: p.label })), activePart, v => setPart(v as ScenePart))}
+          {(tab === "event" || tab === "profile") && (
+            <span className="flex items-center gap-2 text-xs text-gray-500 ml-auto">
+              Ansicht: {toggle([{ key: "profile", label: "Normal" }, { key: "event", label: "Turnier" }], gameMode, v => setGameMode(v as "event" | "profile"))}
+            </span>
+          )}
+        </div>
+      )}
+      <p className="text-xs text-gray-500 mb-4 px-1">{HELP[tab]}</p>
 
       {tab === "event" && (
         <LayoutEditor options={EVENT_EDITOR_OPTIONS} stackable={STACKABLE_ELEMENTS} elementSize={ELEMENT_SIZE}
@@ -233,10 +268,9 @@ export default function OverlayLayoutsEditor({
         return (
           <>
             <FrameSettingsPanel value={frames} onChange={setFrames} />
-            <div className="flex items-center gap-2 mb-3 px-1 text-xs text-gray-500">
-              Szene: {toggle([{ key: "game", label: "Spiel" }, { key: "pause", label: "Pause" }], frameScene, v => setFrameScene(v as "game" | "pause"))}
-              <span>Kamera, Name und Socials stellst du für beide Szenen getrennt ein.</span>
-            </div>
+            <p className="mb-3 px-1 text-xs text-gray-500">
+              Position und Größe gelten nur für {frameScene === "pause" ? "die Pause" : "das Spiel"} – Format, Name und Socials für beide.
+            </p>
             <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} />
             <LayoutEditor key={key} options={FRAME_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={frameElementSize(frames.aspect)}
               defaultPositions={frameScene === "pause" ? DEFAULT_PAUSE_FRAME_POSITIONS : DEFAULT_FRAME_POSITIONS} value={layouts[key]} onChange={set(key)}
@@ -245,14 +279,37 @@ export default function OverlayLayoutsEditor({
         );
       })()}
 
-      <SaveStatusBar status={saving || framesStatus === "saving" ? "saving" : failed || framesStatus === "failed" ? "failed" : changed.length > 0 ? "saving" : "saved"}>
+      <SaveStatusBar status={saving || otherStatus === "saving" ? "saving" : failed || otherStatus === "failed" ? "failed" : changed.length > 0 ? "saving" : "saved"}>
         <button
           onClick={reset}
           className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg border border-white/[0.08] text-gray-400 hover:text-gray-200 transition-all"
         >
-          <RotateCcw className="w-3.5 h-3.5" /> Diese Szene auf Standard
+          <RotateCcw className="w-3.5 h-3.5" /> Diese Ansicht auf Standard
         </button>
       </SaveStatusBar>
+    </div>
+  );
+}
+
+/** „Wie anordnen?“ — eine fertige Anordnung für das Spiel (normal und mit Turnier) mit einem Klick. */
+export function LayoutPresetCard({ layouts, onLayoutsChange: setLayouts }: {
+  layouts: OverlayLayouts; onLayoutsChange: React.Dispatch<React.SetStateAction<OverlayLayouts>>;
+}) {
+  function applyPreset(preset: LayoutPreset) {
+    const before = layouts;
+    setLayouts(l => ({ ...l, event: preset.event, profile: preset.profile }));
+    toast.success(`Anordnung „${preset.label}“ übernommen`, {
+      action: { label: "Rückgängig", onClick: () => setLayouts(l => ({ ...l, event: before.event, profile: before.profile })) },
+    });
+  }
+  return (
+    <div className="glass rounded-2xl p-5">
+      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
+        Wie anordnen?
+        <HelpTip text="Wo die Kacheln im Spiel stehen – normal und mit Turnier. Jede Kachel einzeln stellst du unter Szenen ein." />
+      </h2>
+      <p className="text-xs text-gray-500 mb-3">Unabhängig vom Stil: Wähle, was zu deinem Spiel und Bild passt.</p>
+      <PresetPicker active={matchingPreset(layouts.event, layouts.profile)} onPick={applyPreset} />
     </div>
   );
 }

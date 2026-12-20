@@ -30,6 +30,21 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Ein Stil ist jetzt ein Komplett-Look: Mit einem Klick passen Kacheln, Pausen-Hintergrund, Kamera-Rahmen und auch deine Alerts samt Ton zusammen – und wechseln mit, wenn du den Stil änderst oder ein Event seinen eigenen Look mitbringt.",
+    details: "Neu ist der Alert-Look **Wie Stil**: Er nutzt die Kachel deines Stils und bringt eigene Effekte mit – Störstreifen bei Glitch, Funkeln bei der Level-UP-League, Herzen beim Spenden-Stream, Schnee und Sterne bei der Weihnachtsfeier. Dazu gibt es fünf neue Töne. Unter **Aussehen** wählst du direkt unter dem Stil die Anordnung („Wie anordnen?“), und im **Feinschliff** änderst du gezielt Farben & Schrift, Hintergrund, Kamera-Rahmen oder Alerts – dort siehst du auch, was du selbst gewählt hast und was dem Stil folgt. Die Vorschau zeigt jetzt Spiel, Pause und einen Beispiel-Alert. Der Bereich **Alerts** enthält nur noch Inhalte, Position, Dauer und Lautstärke. Wer bisher selbst einen Alert-Look oder Ton gewählt hat, behält ihn.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Die Overlay-Einstellungen sind aufgeräumt: vier Bereiche statt sechs Reitern – Aussehen, Szenen, Alerts und Mehr. Der Pausen-Hintergrund passt sich jetzt von selbst deinem Stil an.",
+    details: "**Aussehen** bündelt Stil, Hintergrund, Kamera-Rahmen und Leicht-Modus; Farben und Schrift stehen eingeklappt im **Feinschliff**, Regeln je Spiel oder Reihe und das Verhalten bei Events unter **Automatisch wechseln**. **Szenen** zeigt je Szene alles an einem Ort: Im Spiel (umschaltbar zwischen Normal und Turnier), Pause sowie Intro · Clips · Outro mit Texten und Clip-Auswahl. Wer schon verbunden ist, sieht oben nur noch eine Zeile mit Status, Link und Live-Steuerung. Hast du nie einen Hintergrund gewählt, gilt ab jetzt „Passend zum Stil“ – eine eigene Wahl bleibt erhalten. Der Assistent fragt jetzt nach Stil und Anordnung, und in der Live-Steuerung steht der Szenenwechsel ganz oben.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "OMA Originals bekommen eigene Overlay-Designs: Leaderboard, Level-UP-League, OMA Blocks, Weihnachtsfeier, Geburtstag, Jubiläum und Spenden-Stream – mit Verzierungen, Bewegung und eigenen Partikeln in der Pause.",
+    details: "Die Designs gibt es nur für OMA Originals. Die Eventleitung wählt sie im Reiter **Overlay** des Events oder der Reihe, und alle Streamer des Originals bekommen sie automatisch. Beim Leaderboard ist die Hauptfarbe die Saisonfarbe. Die Vorschau zeigt jetzt neben dem Spiel auch die Pause, und für alle gibt es zwei neue Schriften: „Festlich“ und „Freundlich“.",
+  },
+  {
     date: "2026-12-20", feature: "turniere", kind: "update",
     text: "Durchschnittswerte können jetzt die Platzierung je Runde werten: Ist „Endplatzierung tracken“ an, gewinnt der beste Ø Platz. Die übrigen Werte entscheiden nur bei Gleichstand.",
     details: "Die Leitung muss nicht alle Plätze eintragen. Wer in einer Runde mitspielt, aber keinen Platz hat, zählt als nächster Platz nach dem letzten eingetragenen: Sind nur Platz 1–3 eingetragen, zählen alle anderen als Platz 4. Runden ganz ohne eingetragenen Platz zählen nicht. Vorher ließ sich der Haken bei Durchschnittswerten zwar setzen, ein Feld zum Eintragen kam aber nie.",

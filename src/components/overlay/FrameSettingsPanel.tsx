@@ -13,6 +13,20 @@ const chip = (active: boolean) =>
     active ? "bg-teal-500/15 border-teal-500/40 text-teal-200" : "border-white/[0.08] text-gray-300 hover:border-white/20"
   }`;
 
+/** Stil des Kamera-Rahmens — steht unter „Aussehen“, weil er zum Design gehört. */
+export function CameraStylePicker({ value, onChange }: { value: FrameConfig["style"]; onChange: (style: FrameConfig["style"]) => void }) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {CAMERA_STYLES.map(s => (
+        <button key={s.key} type="button" aria-pressed={value === s.key} onClick={() => onChange(s.key)} className={`${chip(value === s.key)} text-left`}>
+          <span className="block font-medium">{s.label}</span>
+          <span className="block text-[11px] text-gray-500 leading-snug">{s.hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Einstellungen der Rahmen-Ebene, die für Spiel und Pause gleich sind: Kamera-Format und -Rahmen,
  * zweite Zeile des Namensbanners, Einträge der Social-Leiste. Position und Größe stehen im Layout.
@@ -33,18 +47,6 @@ export default function FrameSettingsPanel({ value, onChange }: { value: FrameCo
           {CAMERA_ASPECTS.map(a => (
             <button key={a} type="button" aria-pressed={value.aspect === a} onClick={() => set({ aspect: a })} className={chip(value.aspect === a)}>
               {a}{a === "9:16" ? " · Hochkant" : a === "1:1" ? " · Quadrat" : ""}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="text-sm text-gray-200 font-medium mb-1.5">Rahmen</p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {CAMERA_STYLES.map(s => (
-            <button key={s.key} type="button" aria-pressed={value.style === s.key} onClick={() => set({ style: s.key })} className={`${chip(value.style === s.key)} text-left`}>
-              <span className="block font-medium">{s.label}</span>
-              <span className="block text-[11px] text-gray-500 leading-snug">{s.hint}</span>
             </button>
           ))}
         </div>

@@ -12,8 +12,12 @@ import { isEliminationFormat } from "./layout";
 import { DEFAULT_PAUSE_POSITIONS, PAUSE_ELEMENT_KEYS, PAUSE_ELEMENT_SIZE, type PauseElementKey } from "./sceneLayouts";
 import { ClipCaption, ClipScreen, useClipLoop } from "./ClipPlayer";
 import PauseBackground from "./PauseBackground";
+import { resolvePauseBackground } from "./pauseBackgrounds";
 import { cameraRect } from "./frames";
 import SceneLayout from "./SceneLayout";
+import SkinAmbient from "./SkinAmbient";
+import { cameraHoleMask } from "./FrameTiles";
+import { DEFAULT_THEME, themeSkin } from "./theme";
 
 /**
  * Pausen-Szene des festen Streamer-Links — für "Gleich zurück"-/Pausen-Szenen in OBS. Deckt das
@@ -47,7 +51,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
             {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
             <img src={BRAND_LOGO} alt="" width={84} height={84} className="oma-anim-breathe" style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
             {/* Kein Atmen auf dem Text: abgeblendet wirkte der Pausentext auf hellen Hintergründen grau. */}
-            <h1 style={{ margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center" }}>
+            <h1 data-oma-pause-title style={{ margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", textAlign: "center" }}>
               {text}
             </h1>
             <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 22, color: "var(--oma-accent2, #c4a3ff)", fontWeight: 600 }}>
@@ -104,9 +108,12 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
     }
   };
 
+  const hole = payload.frames ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null;
   return (
     <OverlayStage lite={lite}>
-      <PauseBackground backgroundKey={payload.pauseBackground} lite={lite} hole={payload.frames ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null} />
+      <PauseBackground backgroundKey={resolvePauseBackground(payload.pauseBackground, payload.theme?.preset)} lite={lite} hole={hole} />
+      {/* Partikel der Original-Designs (Schnee, Konfetti …) — die Kamera bleibt frei. */}
+      <SkinAmbient skin={themeSkin(payload.theme ?? DEFAULT_THEME)} lite={lite} style={cameraHoleMask(hole)} />
       <SceneLayout layout={layout} order={PAUSE_ELEMENT_KEYS} render={render} />
     </OverlayStage>
   );

@@ -8,6 +8,8 @@
  * Effekt-Ebene (siehe PauseBackground.tsx, Schlüssel = key); im Leicht-Modus bleiben sie statisch.
  */
 
+import type { ThemePresetKey } from "./theme";
+
 export type PauseBackground = {
   key: string;
   label: string;
@@ -49,10 +51,26 @@ export const PAUSE_BACKGROUNDS: PauseBackground[] = [
 ];
 
 export type PauseBackgroundKey = string;
+/** Fester Rückfall, wenn nichts anderes greift (z. B. Event-Pause ohne Streamer-Einstellung). */
 export const DEFAULT_PAUSE_BACKGROUND: PauseBackgroundKey = "dark";
+/** „Passend zum Stil“: Das Motiv folgt dem gerade wirksamen Overlay-Design (auch Event-Looks). Standard. */
+export const AUTO_PAUSE_BACKGROUND: PauseBackgroundKey = "auto";
+
+/** Motiv je Stil für „Passend zum Stil“. */
+const THEME_PAUSE_BACKGROUND: Record<ThemePresetKey, string> = {
+  glass: "hexagon", neon: "neonalley", flat: "dark", arena: "esports", retro: "pixel",
+  brutal: "dark", glitch: "cyberroom", synthwave: "synthwave",
+  leaderboard: "esports", levelup: "lounge", blocks: "pixel", xmas: "cozy", birthday: "lounge", jubilee: "dark", charity: "cozy",
+};
 
 export function isPauseBackground(v: unknown): v is PauseBackgroundKey {
-  return typeof v === "string" && PAUSE_BACKGROUNDS.some(b => b.key === v);
+  return typeof v === "string" && (v === AUTO_PAUSE_BACKGROUND || PAUSE_BACKGROUNDS.some(b => b.key === v));
+}
+
+/** Gespeicherte Wahl → tatsächliches Motiv; „Passend zum Stil“ nimmt das Motiv des Designs. */
+export function resolvePauseBackground(key: string | null | undefined, preset: ThemePresetKey | null | undefined): string {
+  if (key && key !== AUTO_PAUSE_BACKGROUND) return key;
+  return THEME_PAUSE_BACKGROUND[preset ?? "glass"] ?? DEFAULT_PAUSE_BACKGROUND;
 }
 
 /** Kleines Vorschaubild für die Auswahl in den Einstellungen — lädt nicht alle Bilder in voller Größe. */
