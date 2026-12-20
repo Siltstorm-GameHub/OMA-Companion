@@ -593,7 +593,7 @@ export async function getStreamerOverlayPayload(
   const liveGame = preview ? null : (await getCommunityLive().catch(() => null))?.get(userId)?.game ?? null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
   const common = {
-    streamer, pauseText: config.pauseText, lite: config.lite, scene: control.scene, pauseBackground: config.pauseBackground,
+    streamer, pauseText: config.pauseText, lite: config.lite, sceneTransitions: config.sceneTransitions, scene: control.scene, pauseBackground: config.pauseBackground,
     // In der Vorschau immer stumm — sonst spielt die Einstellungsseite Clips mit Ton ab.
     clips: preview ? { ...config.clips, muted: true } : config.clips,
     countdownUntil: control.countdownUntil, clipSkip: control.clipSkip,

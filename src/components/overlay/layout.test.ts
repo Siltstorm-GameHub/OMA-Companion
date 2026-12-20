@@ -58,7 +58,7 @@ describe("Overlay-Layout", () => {
     assert.equal(cfg.pauseText, "Gleich zurück");
     assert.equal(cfg.lite, true);
     assert.equal(cfg.pauseBackground, "auto");
-    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "auto", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME, eventLook: "full", themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: DEFAULT_FRAME_CONFIG, cameraScene: null, communityChat: { mode: "off", picked: [] } });
+    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "auto", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME, eventLook: "full", themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: DEFAULT_FRAME_CONFIG, cameraScene: null, communityChat: { mode: "off", picked: [] }, sceneTransitions: true });
     // Hinweis "Gemeinsam live mit …": Standard an, nur ein ausdrückliches false schaltet ab.
     assert.equal(cfg.togetherHint, true);
     assert.equal(parseStreamerConfig(JSON.stringify({ togetherHint: false })).togetherHint, false);

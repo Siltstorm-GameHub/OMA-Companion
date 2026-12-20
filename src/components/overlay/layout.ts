@@ -195,6 +195,8 @@ export type StreamerOverlayConfig = {
   cameraScene: CameraScene | null;
   /** Chats anderer Community-Kanäle im Overlay-Chat (siehe communityChat.ts). */
   communityChat: CommunityChatConfig;
+  /** Übergänge beim Szenenwechsel und Einflug der Kacheln (siehe sceneTransition.tsx), Standard an. */
+  sceneTransitions: boolean;
 };
 
 export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
@@ -218,10 +220,10 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT } };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown };
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
     return {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
@@ -244,6 +246,7 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       frames: sanitizeFrameConfig(parsed.frames),
       cameraScene: sanitizeCameraScene(parsed.cameraScene),
       communityChat: sanitizeCommunityChat(parsed.communityChat),
+      sceneTransitions: parsed.sceneTransitions !== false,
     };
   } catch {
     return empty;

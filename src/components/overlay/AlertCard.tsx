@@ -253,7 +253,7 @@ function ThemedAlert({ event, config, phase }: CardProps) {
           ))}
         </span>
       )}
-      <div data-oma-tile style={{
+      <div data-oma-tile data-oma-alert style={{
         position: "relative", ...tileChrome(0.9, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg),
         padding: "26px 30px", display: "flex", alignItems: "center", gap: 24, overflow: "hidden",
       }}>

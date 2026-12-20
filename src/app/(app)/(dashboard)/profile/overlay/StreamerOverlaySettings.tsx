@@ -57,13 +57,14 @@ const combine = (...all: SaveStatus[]): SaveStatus =>
   all.includes("failed") ? "failed" : all.includes("saving") ? "saving" : "saved";
 
 export default function StreamerOverlaySettings({
-  overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
+  overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialSceneTransitions, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
   initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, initialCommunityChat, communityMembers, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
   initialPauseText: string | null;
   initialLite: boolean;
+  initialSceneTransitions: boolean;
   initialTogetherHint: boolean;
   initialPauseBackground: string;
   initialClips: ClipSceneConfig;
@@ -121,6 +122,7 @@ export default function StreamerOverlaySettings({
   const initialMode = activeEvent || streamingEvents.length > 0 ? "event" : "profile";
   const [pauseText, setPauseText] = useState(initialPauseText ?? "");
   const [lite, setLite] = useState(initialLite);
+  const [sceneTransitions, setSceneTransitions] = useState(initialSceneTransitions);
   const [togetherHint, setTogetherHint] = useState(initialTogetherHint);
   const [pauseBackground, setPauseBackground] = useState(initialPauseBackground);
   const [clipSource, setClipSource] = useState<ClipSource>(initialClips.source);
@@ -129,7 +131,7 @@ export default function StreamerOverlaySettings({
   const [outroText, setOutroText] = useState(initialClips.outroText ?? "");
   // Automatisch gespeichert (wie Layout und Alerts) — Texte erst kurz nach dem Tippen.
   const saveStatus = useOverlayAutoSave({
-    pauseText: pauseText.trim() || null, lite, togetherHint, pauseBackground,
+    pauseText: pauseText.trim() || null, lite, sceneTransitions, togetherHint, pauseBackground,
     clips: { source: clipSource, muted: clipsMuted, introText: introText.trim() || null, outroText: outroText.trim() || null },
   });
   // Rahmen-Ebene: der Stil steht unter „Aussehen“, Format/Name/Socials unter „Szenen“ — ein Stand, ein Speicherer.
@@ -401,6 +403,18 @@ export default function StreamerOverlaySettings({
                   </span>
                   <span className="block text-xs text-gray-500">
                     Ohne Glas-, Unschärfe- und Dauer-Animationen. Empfohlen, wenn OBS ruckelt oder das Overlay flackert.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer mt-4">
+                <input type="checkbox" checked={sceneTransitions} onChange={e => setSceneTransitions(e.target.checked)} className="accent-teal-400 mt-1" />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium">
+                    <Clapperboard className="w-3.5 h-3.5 text-teal-300" /> Übergänge und Einflug
+                    <HelpTip text="Wechselst du die Szene über die Live-Steuerung, läuft eine kurze Blende im Stil deines Overlays (im Leicht-Modus nur ein Abblenden). Hast du je Szene eine eigene Quelle in OBS, fliegen die Kacheln herein, sobald OBS die Szene einblendet – dazu passt in OBS der Übergang „Überblenden“ mit etwa 300 ms." />
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    Blende im Stil deines Overlays beim Szenenwechsel, Kacheln fliegen herein, sobald eine Szene erscheint.
                   </span>
                 </span>
               </label>

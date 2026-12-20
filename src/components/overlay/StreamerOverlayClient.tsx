@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+import { SceneTransitionLayer, SceneTransitionStyles, transitionVariant, useSceneSwitch, useTileEntrance } from "./sceneTransition";
 import EventOverlayView from "./EventOverlayView";
 import ProfileOverlayView from "./ProfileOverlayView";
 import PauseView from "./PauseView";
@@ -34,10 +36,16 @@ export default function StreamerOverlayClient({
 
   // Feste Szene aus der URL (eigene OBS-Quelle je Szene), sonst die per Live-Steuerung gewählte —
   // so reicht EINE Browser-Quelle in OBS, und die Szene wechselt vom Handy aus.
-  let active = scene ?? payload.scene;
+  let target = scene ?? payload.scene;
   // "Pause für alle" (Widget des Veranstalters) schaltet die Spiel-Szene in die Pause — eigene
   // Intro-/Clip-/Outro-Szenen bleiben unberührt.
-  if (active === "gameplay" && payload.mode === "event" && payload.event.control.scene === "pause") active = "pause";
+  if (target === "gameplay" && payload.mode === "event" && payload.event.control.scene === "pause") target = "pause";
+
+  // Übergang im Stil des Overlays beim Szenenwechsel, Einflug der Kacheln (sceneTransition.tsx) — nicht in der Vorschau.
+  const motionOn = !preview && payload.sceneTransitions !== false;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const playEntrance = useTileEntrance(rootRef, motionOn);
+  const { shown: active, run } = useSceneSwitch(target, motionOn, transitionVariant(payload.theme?.preset, payload.lite), playEntrance);
 
   // Design (Stil-Vorlage + eigene Regler) als CSS-Variablen — alle Kacheln darunter lesen sie.
   const themeStyle = themeCssVars(payload.theme ?? DEFAULT_THEME) as React.CSSProperties;
@@ -57,6 +65,7 @@ export default function StreamerOverlayClient({
     </div>
   );
 
+  const body = (() => {
   // OMA Rewind als Folien-Schleife (Intro, Pause oder Outro) — Alerts laufen weiter.
   if (active === "rewind") return withTwitch(<NewsOverlayView />, false);
 
@@ -92,5 +101,14 @@ export default function StreamerOverlayClient({
       ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} />
       : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />,
     true, payload.frameLayout,
+  );
+  })();
+
+  return (
+    <div ref={rootRef} className={payload.lite ? "oma-lite" : undefined} style={{ position: "relative", width: 1920, height: 1080, ...themeStyle }}>
+      {motionOn && <SceneTransitionStyles />}
+      {body}
+      {run && <SceneTransitionLayer key={run.id} variant={run.variant} />}
+    </div>
   );
 }

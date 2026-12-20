@@ -268,6 +268,8 @@ export type StreamerOverlayPayload = (
   pauseText: string | null;
   /** Leicht-Modus: keine Unschärfe-/Glas-Effekte, keine Dauer-Animationen. */
   lite: boolean;
+  /** Übergänge beim Szenenwechsel und Einflug der Kacheln (Einstellung, Standard an). */
+  sceneTransitions: boolean;
   /** Per Live-Steuerung gewählte Szene — gilt für den Link ohne `&scene=`. */
   scene: OverlayScene;
   /** Hintergrund der Pausen-Szene (Schlüssel aus pauseBackgrounds.ts). */

@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Übergänge beim Szenenwechsel: Schaltest du über die Live-Steuerung um, läuft eine kurze Blende im Stil deines Overlays, und die Kacheln fliegen herein.",
+    details: "Jeder Stil hat seine eigene Blende – z. B. Lichtstreifen bei Neon, Bildstörung bei Glitch, Pixel bei Retro; OMA Originals bringen ihre eigene mit. Nutzt du in OBS je Szene eine eigene Quelle, fliegen die Kacheln herein, sobald OBS die Szene zeigt – dazu passt in OBS der Übergang „Überblenden“ mit etwa 300 ms. Abschalten kannst du alles unter **Aussehen** neben dem Leicht-Modus.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "update",
     text: "Im Overlay-Chat steht jetzt vor jeder Nachricht das Twitch-Logo des Kanals, aus dem sie kommt – so sehen Zuschauer beim gemeinsamen Streamen und bei Community-Chats sofort, wer gemeint ist.",
   },
