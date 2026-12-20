@@ -1,17 +1,25 @@
 "use client";
 
 /**
- * Partikel-Ebene der Original-Designs für die Pausen-Szene: Schnee, Konfetti, Funkeln, Herzen,
- * fallende Blöcke … (Verzierungen der Kacheln: originalSkins.ts). Nur reines CSS, keine Zufallswerte
+ * Partikel-Ebene der Stile für die Pausen-Szene: Schnee, Konfetti, Funkeln, Herzen, fallende Blöcke,
+ * Lichtpunkte, Blitzlichter … (Verzierungen der Kacheln: originalSkins.ts, styleSkins.ts). Die normalen
+ * Stile bekommen bewusst wenige, ruhige Partikel; Minimal und Brutal keine. Nur reines CSS, keine Zufallswerte
  * zur Laufzeit — Positionen und Tempo hängen fest an der Nummer des Partikels, damit Server und Browser
  * dasselbe zeigen. Im Leicht-Modus gibt es keine Partikel.
  */
 import type { ThemeSkin } from "./theme";
 import { BLOCK_PIECES, SHAPES } from "./originalSkins";
 
-type Kind = "snow" | "confetti" | "balloon" | "sparkle" | "heart" | "xp" | "piece" | "streak";
+type Kind = "snow" | "confetti" | "balloon" | "sparkle" | "heart" | "xp" | "piece" | "streak"
+  | "bokeh" | "glow" | "flash" | "pixel" | "bar" | "star";
 
 const SCENES: Partial<Record<ThemeSkin, { kind: Kind; count: number }[]>> = {
+  glass: [{ kind: "bokeh", count: 12 }],
+  neon: [{ kind: "glow", count: 22 }],
+  arena: [{ kind: "flash", count: 16 }],
+  retro: [{ kind: "pixel", count: 26 }],
+  glitch: [{ kind: "bar", count: 9 }],
+  synthwave: [{ kind: "star", count: 46 }],
   leaderboard: [{ kind: "streak", count: 14 }],
   levelup: [{ kind: "xp", count: 9 }, { kind: "sparkle", count: 12 }],
   blocks: [{ kind: "piece", count: 16 }],
@@ -119,6 +127,57 @@ function Particle({ kind, i, scale }: { kind: Kind; i: number; scale: number }) 
         />
       );
     }
+    case "bokeh": {
+      const size = s(60 + r(5) * 120);
+      return (
+        <span
+          className="oma-amb oma-amb-rise"
+          style={{ left, width: size, height: size, borderRadius: 999, background: `radial-gradient(circle, ${i % 2 ? "rgba(var(--oma-accent2-rgb, 196,163,255),0.3)" : "rgba(var(--oma-accent-rgb, 94,234,212),0.35)"}, transparent 70%)`, ["--o" as string]: 0.5 + r(6) * 0.4, ...drift(140), ...timing(22, 34) }}
+        />
+      );
+    }
+    case "glow": {
+      const size = s(4 + r(5) * 6);
+      const color = i % 2 ? "var(--oma-accent2, #67e8f9)" : "var(--oma-accent, #f472b6)";
+      return <span className="oma-amb oma-amb-rise" style={{ left, width: size, height: size, borderRadius: 999, background: color, boxShadow: `0 0 ${s(10)}px ${s(3)}px ${color}`, ["--o" as string]: 0.45 + r(6) * 0.45, ...drift(100), ...timing(12, 22) }} />;
+    }
+    case "flash": {
+      const size = s(14 + r(5) * 18);
+      return (
+        <span
+          className="oma-amb oma-amb-flash"
+          style={{ left, top: `${(45 + r(7) * 50).toFixed(2)}%`, width: size, height: size, borderRadius: 999, background: "radial-gradient(circle, #fff 0 25%, rgba(255,255,255,0.4) 45%, transparent 70%)", ...timing(3, 9) }}
+        />
+      );
+    }
+    case "pixel": {
+      const size = s([8, 12, 16][i % 3]);
+      return (
+        <span
+          className="oma-amb oma-amb-rise oma-amb-steps"
+          style={{ left, width: size, height: size, background: i % 3 === 1 ? "var(--oma-accent2, #fb7185)" : "var(--oma-accent, #facc15)", ["--o" as string]: 0.4 + r(6) * 0.4, ...timing(14, 24) }}
+        />
+      );
+    }
+    case "bar":
+      return (
+        <span
+          className="oma-amb oma-amb-bar"
+          style={{
+            left: `${(r(1) * 70).toFixed(2)}%`, top: `${(r(7) * 100).toFixed(2)}%`, width: s(120 + r(5) * 380), height: s(3 + r(6) * 10),
+            background: i % 2 ? "rgba(var(--oma-accent2-rgb, 196,163,255),0.5)" : "rgba(var(--oma-accent-rgb, 94,234,212),0.45)", mixBlendMode: "screen", ...timing(4, 10),
+          }}
+        />
+      );
+    case "star": {
+      const size = s(2 + r(5) * 3);
+      return (
+        <span
+          className="oma-amb oma-amb-twinkle"
+          style={{ left, top: `${(r(7) * 55).toFixed(2)}%`, width: size, height: size, borderRadius: 999, background: "#fff", boxShadow: `0 0 ${s(6)}px rgba(255,255,255,0.8)`, ...timing(2.5, 6) }}
+        />
+      );
+    }
     case "streak":
       return (
         <span
@@ -163,5 +222,9 @@ const AMBIENT_CSS = `
     from { transform: translate3d(-400px, 60px, 0) rotate(-12deg); }
     to   { transform: translate3d(calc(var(--amb-w) + 100px), -60px, 0) rotate(-12deg); }
   }
+  .oma-amb-flash { animation-name: oma-amb-flash; animation-timing-function: ease-out; opacity: 0; }
+  .oma-amb-bar { animation-name: oma-amb-bar; animation-timing-function: steps(1, end); opacity: 0; }
+  @keyframes oma-amb-flash { 0%, 90% { opacity: 0; transform: scale(0.4); } 93% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(0.8); } }
+  @keyframes oma-amb-bar { 0%, 92% { opacity: 0; transform: none; } 93% { opacity: 1; transform: translateX(-30px); } 95% { opacity: 0.7; transform: translateX(24px); } 97%, 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .oma-amb { animation: none !important; opacity: 0 !important; } }
 `;

@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Die acht Overlay-Stile haben jetzt mehr Charakter: eigene Verzierungen an den Kacheln, ein eigener Pausen-Titel, leichte Effekte in der Pause und ein eigener Auftritt für Alerts.",
+    details: "**OMA Glas** bekommt einen Lichtreflex und weiche Lichtpunkte, **Neon** flackernde Leuchtröhren, **Arena** Warnstreifen und Blitzlichter, **Retro** eine Pixel-Münze und einen blinkenden Cursor, **Brutal** Klebeband und harte Schatten, **Glitch** Störstreifen und einen Barcode, **Synthwave** eine Sonne, Sternenhimmel und Chrom-Schrift. **Minimal** bleibt bewusst ruhig – nur eine feine Linie in deiner Farbe. Im Leicht-Modus bleibt alles still.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "neu",
     text: "Ein Stil ist jetzt ein Komplett-Look: Mit einem Klick passen Kacheln, Pausen-Hintergrund, Kamera-Rahmen und auch deine Alerts samt Ton zusammen – und wechseln mit, wenn du den Stil änderst oder ein Event seinen eigenen Look mitbringt.",
     details: "Neu ist der Alert-Look **Wie Stil**: Er nutzt die Kachel deines Stils und bringt eigene Effekte mit – Störstreifen bei Glitch, Funkeln bei der Level-UP-League, Herzen beim Spenden-Stream, Schnee und Sterne bei der Weihnachtsfeier. Dazu gibt es fünf neue Töne. Unter **Aussehen** wählst du direkt unter dem Stil die Anordnung („Wie anordnen?“), und im **Feinschliff** änderst du gezielt Farben & Schrift, Hintergrund, Kamera-Rahmen oder Alerts – dort siehst du auch, was du selbst gewählt hast und was dem Stil folgt. Die Vorschau zeigt jetzt Spiel, Pause und einen Beispiel-Alert. Der Bereich **Alerts** enthält nur noch Inhalte, Position, Dauer und Lautstärke. Wer bisher selbst einen Alert-Look oder Ton gewählt hat, behält ihn.",

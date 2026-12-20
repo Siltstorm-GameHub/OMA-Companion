@@ -26,7 +26,7 @@ describe("Original-Designs", () => {
       assert.ok(THEME_PRESETS[key].label && THEME_PRESETS[key].hint, key);
     }
     assert.ok(!isOriginalPreset("glass"));
-    assert.ok(!hasAmbient("glitch"));
+    assert.ok(!hasAmbient("flat"));
   });
 
   test("Leaderboard: eigene Saisonfarbe bleibt, das Design wird erzwungen", () => {

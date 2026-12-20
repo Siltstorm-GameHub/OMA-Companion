@@ -1,7 +1,7 @@
 /**
  * Alert „Wie Stil“ (AlertCard.tsx, ThemedAlert): Partikel und Auftritt je Overlay-Stil. Die Kachel selbst
  * kommt aus dem Stil (Fläche, Kante, Verzierungen über [data-oma-tile]); hier steht nur, was ein Alert
- * zusätzlich tut. Ohne passenden Stil: runde Funken in den Stilfarben, weicher Auftritt.
+ * zusätzlich tut. Grundform: runde Funken in den Stilfarben, weicher Auftritt.
  */
 import { SHAPES } from "./originalSkins";
 
@@ -29,6 +29,31 @@ export const ALERT_SKIN_CSS = `
   @keyframes oma-al-themed-out { to { opacity: 0; transform: translateY(-20px) scale(0.96); } }
   .oma-al-themed-in { animation: oma-al-themed-in 750ms cubic-bezier(0.16,1,0.3,1) both; }
   .oma-al-themed-out { animation: oma-al-themed-out 650ms ease-in both; }
+
+  /* OMA Glas: weiche Lichtpunkte, schärft sich aus dem Unscharfen */
+  ${P("glass")} { width: 12px; height: 12px; filter: blur(1px); opacity: 0.85; }
+  @keyframes oma-al-focus { 0% { opacity: 0; transform: scale(1.06); filter: blur(10px); } 100% { opacity: 1; transform: none; filter: none; } }
+  ${IN("glass")} { animation: oma-al-focus 700ms cubic-bezier(0.16,1,0.3,1) both; }
+
+  /* Neon: Leuchtröhre springt flackernd an */
+  ${P("neon")} { width: 6px; height: 6px; box-shadow: 0 0 12px 3px rgba(var(--oma-accent-rgb, 244,114,182),0.9); }
+  @keyframes oma-al-flicker { 0% { opacity: 0; } 10% { opacity: 1; } 18% { opacity: 0.15; } 26% { opacity: 1; } 34% { opacity: 0.3; } 46%, 100% { opacity: 1; } }
+  ${IN("neon")} { animation: oma-al-flicker 700ms steps(1, end) both; }
+
+  /* Minimal: kein Feuerwerk, gleitet ruhig herein */
+  ${P("flat")} { display: none; }
+  @keyframes oma-al-slide { 0% { opacity: 0; transform: translateY(-14px); } 100% { opacity: 1; transform: none; } }
+  ${IN("flat")} { animation: oma-al-slide 450ms ease-out both; }
+
+  /* Arena: Splitter, schlägt schräg ein */
+  ${P("arena")} { width: 12px; height: 16px; border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  @keyframes oma-al-strike { 0% { opacity: 0; transform: translateX(160px) skewX(-14deg); } 65% { opacity: 1; transform: translateX(-10px) skewX(4deg); } 100% { transform: none; } }
+  ${IN("arena")} { animation: oma-al-strike 520ms cubic-bezier(0.16,1,0.3,1) both; }
+
+  /* Retro: Pixel-Würfel, ploppt in Stufen auf */
+  ${P("retro")} { width: 12px; height: 12px; border-radius: 0; box-shadow: none; animation-timing-function: steps(8, end); }
+  @keyframes oma-al-pixel { 0% { opacity: 0; transform: scale(0.2); } 40% { opacity: 1; transform: scale(1.15); } 100% { transform: none; } }
+  ${IN("retro")} { animation: oma-al-pixel 480ms steps(5, end) both; }
 
   /* Brutal: knallt ohne Funken ins Bild */
   ${P("brutal")} { display: none; }

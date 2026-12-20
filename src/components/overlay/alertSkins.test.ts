@@ -22,8 +22,8 @@ describe("Alerts „Wie Stil“", () => {
     assert.equal(resolveAlertSound("pop", "xmas"), "pop");
   });
 
-  test("die Stile mit eigener Optik haben Partikel oder Auftritt", () => {
-    for (const skin of ["brutal", "glitch", "synthwave", "leaderboard", "levelup", "blocks", "xmas", "birthday", "jubilee", "charity"]) {
+  test("jeder Stil hat einen eigenen Alert-Auftritt", () => {
+    for (const skin of ["glass", "neon", "flat", "arena", "retro", "brutal", "glitch", "synthwave", "leaderboard", "levelup", "blocks", "xmas", "birthday", "jubilee", "charity"]) {
       assert.ok(ALERT_SKIN_CSS.includes(`[data-oma-skin="${skin}"]`), skin);
     }
   });

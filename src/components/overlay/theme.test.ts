@@ -45,7 +45,7 @@ describe("Overlay-Design", () => {
     const glitch = themeCssVars(sanitizeTheme({ preset: "glitch", font: "impact" }));
     assert.match(glitch["--oma-surface"], /^repeating-linear-gradient\(.*, rgba\(8,8,12,0\.90\)$/);
     assert.equal(themeSkin(sanitizeTheme({ preset: "glitch" })), "glitch");
-    assert.equal(themeSkin(DEFAULT_THEME), undefined);
+    assert.equal(themeSkin(DEFAULT_THEME), "glass");
     assert.match(themeCssVars(sanitizeTheme({ preset: "synthwave" }))["--oma-title-bg"], /^linear-gradient/);
     // Eigene Akzentfarbe gilt auch im Effekt-Stil
     assert.equal(themeCssVars(sanitizeTheme({ preset: "brutal", accent: "#00ff00" }))["--oma-accent-rgb"], "0,255,0");

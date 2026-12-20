@@ -10,6 +10,7 @@
  */
 
 import { ORIGINAL_SKIN_CSS } from "./originalSkins";
+import { STYLE_SKIN_CSS } from "./styleSkins";
 
 export type UserPresetKey = "glass" | "neon" | "flat" | "arena" | "retro" | "brutal" | "glitch" | "synthwave";
 /** Exklusive Designs der OMA Originals — nur als Look eines Original-Events bzw. einer Original-Reihe wählbar. */
@@ -19,8 +20,8 @@ export type ThemePresetKey = UserPresetKey | OriginalPresetKey;
 export const USER_PRESET_KEYS: UserPresetKey[] = ["glass", "neon", "flat", "arena", "retro", "brutal", "glitch", "synthwave"];
 export const ORIGINAL_PRESET_KEYS: OriginalPresetKey[] = ["leaderboard", "levelup", "blocks", "xmas", "birthday", "jubilee", "charity"];
 export const THEME_PRESET_KEYS: ThemePresetKey[] = [...USER_PRESET_KEYS, ...ORIGINAL_PRESET_KEYS];
-/** Stile mit eigener Oberfläche, Typografie und Effekten (SKIN_CSS) – nicht nur andere Farben. */
-export type ThemeSkin = "brutal" | "glitch" | "synthwave" | OriginalPresetKey;
+/** Jeder Stil hat eigene Typografie, Verzierungen und Effekte (SKIN_CSS) – nicht nur andere Farben. */
+export type ThemeSkin = ThemePresetKey;
 
 export function isOriginalPreset(key: string): key is OriginalPresetKey {
   return (ORIGINAL_PRESET_KEYS as string[]).includes(key);
@@ -82,7 +83,6 @@ type ThemePreset = {
   /** Hintergrund der Titel-Leiste statt der Akzentfarbe (nur bei title "bar"). */
   titleBg?: string;
   /** Eigene Oberfläche, Typografie und Effekte, siehe SKIN_CSS. */
-  skin?: ThemeSkin;
 };
 
 const ACCENT_RGB = "var(--oma-accent-rgb)";
@@ -137,7 +137,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     border: "3px solid #ffffff", shadow: `10px 10px 0 rgba(${ACCENT_RGB},1)`,
     edge: "none", edgeHeight: 0,
     watermark: 0,
-    skin: "brutal",
   },
   glitch: {
     key: "glitch", label: "Glitch", hint: "Cyber-Look mit Farbversatz, Scanlines und kurzen Störblitzen",
@@ -148,7 +147,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: `linear-gradient(90deg, rgba(${ACCENT2_RGB},1) 0 28%, transparent 28% 32%, rgba(${ACCENT_RGB},1) 32% 74%, transparent 74% 76%, rgba(${ACCENT2_RGB},1) 76%)`, edgeHeight: 2,
     watermark: 0.03,
     pattern: "repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 4px)",
-    skin: "glitch",
   },
   synthwave: {
     key: "synthwave", label: "Synthwave", hint: "80er-Retro: Sonnenuntergang, Gitterboden und Chrom-Schrift",
@@ -160,7 +158,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     watermark: 0.03,
     pattern: `linear-gradient(180deg, transparent 45%, rgba(${ACCENT_RGB},0.16) 100%)`,
     titleBg: `linear-gradient(90deg, #ffd23f, rgba(${ACCENT_RGB},1))`,
-    skin: "synthwave",
   },
 
   // ── OMA Originals (Verzierungen und Bewegung: originalSkins.ts) ──
@@ -172,7 +169,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: `rgba(${ACCENT_RGB},1)`, edgeHeight: 3,
     watermark: 0.03,
     pattern: "repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 11px)",
-    skin: "leaderboard",
   },
   levelup: {
     key: "levelup", label: "Level-UP-League", hint: "Verspielt und rund: XP-Balken, Level-Stern und aufsteigende XP in der Pause",
@@ -183,7 +179,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     watermark: 0.03,
     pattern: "radial-gradient(rgba(255,255,255,0.06) 1.2px, transparent 1.7px) 0 0 / 16px 16px",
     titleBg: `linear-gradient(90deg, rgba(${ACCENT_RGB},1), #e4ff7a)`,
-    skin: "levelup",
   },
   blocks: {
     key: "blocks", label: "OMA Blocks", hint: "Spielfeld-Raster, Blocksteine und fallende Teile in den Farben von OMA Blocks",
@@ -193,7 +188,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: "linear-gradient(90deg, #2dd4bf 0 14.3%, #fbbf24 14.3% 28.6%, #c084fc 28.6% 42.9%, #4ade80 42.9% 57.2%, #fb7185 57.2% 71.5%, #60a5fa 71.5% 85.8%, #fb923c 85.8%)", edgeHeight: 4,
     watermark: 0.03,
     pattern: "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px) 0 0 / 18px 18px",
-    skin: "blocks",
   },
   xmas: {
     key: "xmas", label: "Weihnachtsfeier", hint: "Tannengrün und Gold, Lichterkette, Stechpalme und leiser Schneefall",
@@ -204,7 +198,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: "none", edgeHeight: 0,
     watermark: 0.03,
     pattern: "radial-gradient(rgba(255,255,255,0.06) 1.2px, transparent 1.7px) 0 0 / 22px 22px",
-    skin: "xmas",
   },
   birthday: {
     key: "birthday", label: "Geburtstag", hint: "Party: Wimpelkette, Luftballon, Konfetti und Sticker-Titel",
@@ -214,7 +207,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: "linear-gradient(90deg, #ff5fa8 0 20%, #ffd23f 20% 40%, #3fe0ff 40% 60%, #9bff6a 60% 80%, #c084fc 80%)", edgeHeight: 4,
     watermark: 0.03,
     titleBg: `linear-gradient(90deg, rgba(${ACCENT_RGB},1), rgba(${ACCENT2_RGB},1))`,
-    skin: "birthday",
   },
   jubilee: {
     key: "jubilee", label: "Jubiläum", hint: "Gala in Schwarz und Gold: Doppelrahmen, Art-déco-Ecken und Goldschimmer",
@@ -225,7 +217,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     edge: "none", edgeHeight: 0,
     watermark: 0.04,
     pattern: `linear-gradient(180deg, rgba(${ACCENT_RGB},0.07), transparent 45%)`,
-    skin: "jubilee",
   },
   charity: {
     key: "charity", label: "Spenden-Stream", hint: "Ruhig und warm: Herzschlag, weiche Kanten und aufsteigende Herzen",
@@ -234,7 +225,6 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
     border: `1px solid rgba(${ACCENT_RGB},0.35)`, shadow: `0 0 0 6px rgba(${ACCENT_RGB},0.06), 0 20px 50px rgba(0,0,0,0.5)`,
     edge: `linear-gradient(90deg, transparent, rgba(${ACCENT_RGB},1), transparent)`, edgeHeight: 2,
     watermark: 0.03,
-    skin: "charity",
   },
 };
 
@@ -380,12 +370,8 @@ export function accent2A(alpha: number): string {
 
 /** Stil mit eigenen Effekten? Kommt als `data-oma-skin` an die Wurzel des Overlays (für SKIN_CSS). */
 export function themeSkin(theme: OverlayTheme): ThemeSkin | undefined {
-  return (THEME_PRESETS[theme.preset] ?? THEME_PRESETS.glass).skin;
+  return (THEME_PRESETS[theme.preset] ?? THEME_PRESETS.glass).key;
 }
-
-const A = (alpha: number) => `rgba(var(--oma-accent-rgb),${alpha})`;
-const A2 = (alpha: number) => `rgba(var(--oma-accent2-rgb),${alpha})`;
-const TILE = (skin: ThemeSkin) => `[data-oma-skin="${skin}"] [data-oma-tile]`;
 
 /**
  * Was ein Stil über Farben hinaus ändert: Typografie, Effekte und Bewegung der Kacheln (alles mit
@@ -394,34 +380,5 @@ const TILE = (skin: ThemeSkin) => `[data-oma-skin="${skin}"] [data-oma-tile]`;
  */
 export const SKIN_CSS = `
   [data-oma-skin] [data-oma-tile] { isolation: isolate; }
-
-  ${TILE("brutal")} { text-transform: uppercase; letter-spacing: -0.01em; }
-
-  ${TILE("glitch")} { text-transform: uppercase; letter-spacing: 0.03em; text-shadow: -1.5px 0 ${A2(0.75)}, 1.5px 0 ${A(0.75)}; }
-  ${TILE("glitch")}::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 12%; z-index: 2; pointer-events: none;
-    background: ${A(0.22)}; mix-blend-mode: screen; opacity: 0;
-    animation: oma-glitch-tear 7s steps(1, end) infinite;
-  }
-  @keyframes oma-glitch-tear {
-    0%, 86%  { opacity: 0; }
-    87%      { opacity: 1; top: 18%; height: 9%;  transform: translateX(-10px); background: ${A(0.28)}; }
-    88.5%    { opacity: 1; top: 58%; height: 16%; transform: translateX(12px);  background: ${A2(0.26)}; }
-    90%      { opacity: 1; top: 40%; height: 5%;  transform: translateX(-4px);  background: ${A(0.4)}; }
-    91%, 100% { opacity: 0; }
-  }
-
-  ${TILE("synthwave")} { font-style: italic; letter-spacing: 0.02em; text-shadow: 2px 2px 0 ${A(0.55)}; }
-  ${TILE("synthwave")}::after {
-    content: ""; position: absolute; left: -30%; right: -30%; bottom: 0; height: 55%; z-index: -1; pointer-events: none;
-    background-image: linear-gradient(${A(0.4)} 1px, transparent 1px), linear-gradient(90deg, ${A(0.4)} 1px, transparent 1px);
-    background-size: 44px 16px;
-    transform: perspective(90px) rotateX(48deg); transform-origin: bottom;
-    -webkit-mask-image: linear-gradient(transparent, #000 80%); mask-image: linear-gradient(transparent, #000 80%);
-    animation: oma-synth-grid 2.4s linear infinite;
-  }
-  @keyframes oma-synth-grid { from { background-position: 0 0; } to { background-position: 0 16px; } }
-
-  .oma-lite [data-oma-tile]::after { animation: none !important; }
-  @media (prefers-reduced-motion: reduce) { [data-oma-tile]::after { animation: none !important; } }
+${STYLE_SKIN_CSS}
 ${ORIGINAL_SKIN_CSS}`;
