@@ -1,6 +1,6 @@
 "use client";
 import CoinIcon from "@/components/CoinIcon";
-import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { eventVoteReward, type VoteRewardFields } from "@/lib/poll-vote-reward";
 import { VOTE_COINS } from "@/lib/reward-rules";
@@ -58,7 +58,7 @@ export default function PollVoteRewardFields({
         </div>
         {showSeriesPoints && (
           <div>
-            <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={12} /> Tabellenpunkte</label>
+            <label className="text-xs text-subtle mb-1 flex items-center gap-1"><TablePointsIcon size={12} /> Tabellenpunkte</label>
             <NumberInput min={0} value={reward.participationSeriesPoints}
               onChange={e => onChange({ participationSeriesPoints: Math.max(0, Number(e.target.value) || 0) })}
               className={inputCls} style={inputStyle} />

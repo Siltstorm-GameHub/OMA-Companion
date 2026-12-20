@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   Tv2, Check, Copy, RefreshCw, Loader2, Radio, Move, Zap, ChevronDown,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Bell, Sparkles,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Sparkles,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -39,9 +39,8 @@ import type { ThemeRule } from "@/components/overlay/themeRules";
 
 /** Vier Bereiche: erst wie es aussieht, dann was in welcher Szene steht, dann Alerts — Seltenes unter „Mehr“. */
 const TABS: { key: SettingsTab; label: string; icon: typeof Tv2; help: string }[] = [
-  { key: "aussehen", label: "Aussehen", icon: Sparkles,   help: "Ein Stil für alles: Kacheln, Hintergrund, Kamera-Rahmen und Alerts. Darunter die Anordnung und der Feinschliff." },
+  { key: "aussehen", label: "Aussehen", icon: Sparkles,   help: "Ein Stil für alles: Kacheln, Hintergrund, Kamera-Rahmen und Alerts. Darunter die Anordnung und der Feinschliff – dort stellst du auch alles zu deinen Alerts ein." },
   { key: "szenen",   label: "Szenen",   icon: LayoutGrid, help: "Was in welcher Szene wo steht – im Spiel, in der Pause und bei Intro, Clips und Outro." },
-  { key: "alerts",   label: "Alerts",   icon: Bell,       help: "Follower, Subs, Bits und Raids: an/aus, Texte, Position, Dauer, Lautstärke und Follower-Ziel. Look und Ton kommen aus deinem Stil." },
   { key: "mehr",     label: "Mehr",     icon: Settings,   help: "Gemeinsam streamen, Chat, feste Links je Szene, eigene Clips und Sicherheit." },
 ];
 
@@ -57,7 +56,7 @@ const combine = (...all: SaveStatus[]): SaveStatus =>
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "aussehen", everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, embedded = false,
+  initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -71,6 +70,8 @@ export default function StreamerOverlaySettings({
   streamingEvents: { id: string; title: string; startAt: string }[];
   /** Bereich beim Öffnen (z.B. ?tab=aussehen aus der Live-Steuerung). */
   initialSettingsTab?: SettingsTab;
+  /** Abschnitt im Feinschliff, der gleich offen ist (alter Link `?tab=alerts`). */
+  initialFocus?: "alerts";
   /** Wurde der Link schon einmal geöffnet? Sonst startet der Einrichtungs-Assistent. */
   everConnected: boolean;
   /** Ohne Turniermodus: laufende Events und warum sie nicht greifen. */
@@ -94,6 +95,8 @@ export default function StreamerOverlaySettings({
 }) {
   const [overlayUrl, setOverlayUrl] = useState(initialUrl);
   const [tab, setTab] = useState<SettingsTab>(initialSettingsTab);
+  // Feinschliff-Abschnitt öffnen (Link `?tab=alerts`, „Alerts einrichten“ im Assistenten …).
+  const [focus] = useState<{ key: string; n: number } | null>(initialFocus ? { key: initialFocus, n: 1 } : null);
   const connection = useOverlayConnection(5000);
   const router = useRouter();
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -127,7 +130,7 @@ export default function StreamerOverlaySettings({
   // Rahmen-Ebene: der Stil steht unter „Aussehen“, Format/Name/Socials unter „Szenen“ — ein Stand, ein Speicherer.
   const [frames, setFrames] = useState<FrameConfig>(initialFrames);
   const framesStatus = useOverlayAutoSave({ frames });
-  // Alerts: Look und Ton stehen unter Aussehen, Inhalte unter Alerts — ein Stand, ein Speicherer.
+  // Alerts (Aussehen → Feinschliff → Alerts) — ein Stand, ein Speicherer.
   const [alerts, setAlerts] = useState<AlertConfig>(initialAlerts);
   const [goal, setGoal] = useState(initialFollowGoal ? String(initialFollowGoal) : "");
   const goalNumber = Number(goal);
@@ -304,7 +307,7 @@ export default function StreamerOverlaySettings({
         </>)}
 
         {/* ── Bereiche ── */}
-        <div className="grid grid-cols-4 gap-2" role="tablist" aria-label="Bereich">
+        <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Bereich">
           {TABS.map(t => (
             <button
               key={t.key}
@@ -326,7 +329,7 @@ export default function StreamerOverlaySettings({
           <ThemeSettings
             initialTheme={initialTheme} initialEventLook={initialEventLook} initialThemeRules={initialThemeRules}
             gameOptions={gameOptions} seriesOptions={seriesOptions} otherStatus={combine(saveStatus, framesStatus, alertStatus)}
-            onThemeChange={setTheme}
+            onThemeChange={setTheme} focus={focus}
             look={preset => ({
               afterPresets: <LayoutPresetCard layouts={layouts} onLayoutsChange={setLayouts} />,
               previewExtras: { pauseBackground: resolvePauseBackground(pauseBackground, preset), alerts, cameraStyle: frames.style },
@@ -368,7 +371,13 @@ export default function StreamerOverlaySettings({
                 {
                   key: "alerts", label: "Alerts", custom: alerts.style !== "theme" || alerts.sound !== "theme",
                   onReset: () => setAlerts(a => ({ ...a, style: "theme", sound: "theme" })),
-                  content: <AlertLookPicker value={alerts} onChange={setAlerts} theme={theme} />,
+                  content: (
+                    <AlertSettings
+                      value={alerts} onChange={setAlerts} goal={goal} onGoalChange={setGoal} saveStatus={alertStatus} theme={theme}
+                      connected={twitchConnected} embedded={embedded}
+                      lookPicker={<AlertLookPicker value={alerts} onChange={setAlerts} theme={theme} />}
+                    />
+                  ),
                 },
               ],
             })}
@@ -452,12 +461,6 @@ export default function StreamerOverlaySettings({
           />
         </div>
 
-        {tab === "alerts" && (
-          <AlertSettings
-            value={alerts} onChange={setAlerts} goal={goal} onGoalChange={setGoal} saveStatus={alertStatus} theme={theme}
-            connected={twitchConnected} embedded={embedded} onOpenLook={() => { setTab("aussehen"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-          />
-        )}
 
         {tab === "mehr" && (
           <>

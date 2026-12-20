@@ -44,7 +44,7 @@ export type PreviewExtras = {
  */
 export function ThemeEditor({
   value: theme, onChange: setTheme, previewHint = "So sieht dein Overlay im Stream aus", originals = false,
-  afterPresets, finetune = [], previewExtras,
+  afterPresets, finetune = [], previewExtras, focus,
 }: {
   value: OverlayTheme; onChange: (theme: OverlayTheme) => void; previewHint?: string;
   /** Look eines OMA Originals: Die exklusiven Original-Designs stehen zur Wahl. */
@@ -53,6 +53,8 @@ export function ThemeEditor({
   afterPresets?: React.ReactNode;
   finetune?: FinetuneSection[];
   previewExtras?: PreviewExtras;
+  /** Öffnet den Feinschliff bei diesem Abschnitt und scrollt hin (`n` zählt hoch, damit es wiederholt geht). */
+  focus?: { key: string; n: number } | null;
 }) {
   const resolved = resolveTheme(theme);
   const set = (patch: Partial<OverlayTheme>) => setTheme({ ...theme, ...patch });
@@ -114,7 +116,15 @@ export function ThemeEditor({
     ),
   };
   const sections = [colors, ...finetune];
-  const [openKey, setOpenKey] = useState(sections[0].key);
+  const [openKey, setOpenKey] = useState(focus?.key ?? sections[0].key);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const el = detailsRef.current;
+    if (!el) return;
+    el.open = true;
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [focus]);
   const open = sections.find(s => s.key === openKey) ?? sections[0];
   const customLabels = sections.filter(s => s.custom).map(s => s.label);
 
@@ -148,7 +158,7 @@ export function ThemeEditor({
 
       {afterPresets}
 
-      <details className="glass rounded-2xl group" open={customLabels.length > 0 || undefined}>
+      <details ref={detailsRef} className="glass rounded-2xl group scroll-mt-4" open={customLabels.length > 0 || undefined}>
         <summary className="flex items-center gap-2 p-5 cursor-pointer list-none">
           <span className="grow">
             <span className="block text-sm font-medium text-gray-100">Feinschliff</span>

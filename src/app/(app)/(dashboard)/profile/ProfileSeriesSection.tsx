@@ -1,3 +1,4 @@
+import TablePointsIcon from "@/components/TablePointsIcon";
 import Link from "next/link";
 import { BarChart2, ChevronRight } from "@/components/icons";
 import SeriesIcon from "@/components/SeriesIcon";
@@ -19,7 +20,9 @@ export default function ProfileSeriesSection({ series }: { series: ProfileSeries
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-white group-hover:text-primary-fg">{s.name}</span>
               <span className="block text-xs text-gray-500 tabular-nums">
-                {s.rank ? `${s.points.toLocaleString("de-DE")} Pkt.` : "noch nicht in der Tabelle"}
+                {s.rank
+                  ? <span className="inline-flex items-center gap-1">{s.points.toLocaleString("de-DE")} <TablePointsIcon size={11} /></span>
+                  : "noch nicht in der Tabelle"}
               </span>
             </span>
             {s.rank && (

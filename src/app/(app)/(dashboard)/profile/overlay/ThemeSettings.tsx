@@ -17,15 +17,17 @@ export type SeriesOption = { id: string; name: string };
  * (themeRules.ts) und was bei Events mit deren Look passiert. Gespeichert wird automatisch.
  */
 export default function ThemeSettings({
-  initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, look, children, otherStatus = "saved", onThemeChange,
+  initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, look, children, otherStatus = "saved", onThemeChange, focus,
 }: {
   initialTheme: OverlayTheme; initialEventLook: EventLookPref; initialThemeRules: ThemeRule[];
   gameOptions: string[]; seriesOptions: SeriesOption[];
   /** Weitere Look-Einstellungen unter dem Stil — bekommen den gewählten Stil (z. B. für „Passend zum Stil“). */
   look?: (preset: ThemePresetKey) => { finetune: FinetuneSection[]; previewExtras: PreviewExtras; afterPresets?: React.ReactNode };
   children?: React.ReactNode;
-  /** Meldet den Grundstil nach oben (Alerts-Vorschau und Ton „Wie Stil“ im Bereich Alerts). */
+  /** Meldet den Grundstil nach oben (Alerts-Vorschau und Ton „Wie Stil“). */
   onThemeChange?: (theme: OverlayTheme) => void;
+  /** Feinschliff bei diesem Abschnitt öffnen (z. B. „Alerts“ aus einem alten Link). */
+  focus?: { key: string; n: number } | null;
   /** Speicherstand der übrigen Einstellungen im Bereich — eine gemeinsame Statuszeile. */
   otherStatus?: SaveStatus;
 }) {
@@ -92,6 +94,7 @@ export default function ThemeSettings({
         previewExtras={look?.(editing.preset).previewExtras}
         finetune={rule ? undefined : lookNow?.finetune}
         afterPresets={rule ? undefined : lookNow?.afterPresets}
+        focus={rule ? null : focus}
       />
 
       {!rule && children}

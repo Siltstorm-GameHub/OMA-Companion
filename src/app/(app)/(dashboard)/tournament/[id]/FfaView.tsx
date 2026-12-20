@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { Trophy, Clock, Vote, Eye, CheckCircle2, StickyNote, Flame, Camera } from "@/components/icons";
 import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import RankedAvatar from "@/components/RankedAvatar";
 import { PLACEMENT_STAT_KEY } from "@/lib/series-event-points";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
@@ -571,7 +572,7 @@ export default function FfaView({
                               ? <details className="group text-center">
                                   <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer tabular-nums font-bold inline-flex items-center gap-0.5 text-primary"
                                     title="Aufschlüsselung anzeigen">
-                                    +{fmtUpTo2(eventLigapunkte)} <RankPointsIcon size={13} />
+                                    +{fmtUpTo2(eventLigapunkte)} <TablePointsIcon size={13} />
                                   </summary>
                                   <div className="mt-1 space-y-0.5">
                                     {ligaPunkteBreakdownByUser[r.userId].map(item => (
@@ -584,7 +585,7 @@ export default function FfaView({
                               : eventLigapunkte > 0
                               ? <span className={`tabular-nums font-bold inline-flex items-center gap-0.5 ${isLigaPunkteLive ? "text-primary-fg/80" : "text-primary"}`}
                                   title={isLigaPunkteLive ? "Vorläufig — Turnier läuft noch, kann sich noch ändern" : undefined}>
-                                  {isLigaPunkteLive && "~"}+{fmtUpTo2(eventLigapunkte)} <RankPointsIcon size={13} />
+                                  {isLigaPunkteLive && "~"}+{fmtUpTo2(eventLigapunkte)} <TablePointsIcon size={13} />
                                 </span>
                               : <span className="text-sm text-subtle">–</span>}
                             {winnerBonusIfWon > 0 && (

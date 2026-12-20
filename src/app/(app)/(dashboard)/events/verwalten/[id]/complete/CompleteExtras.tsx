@@ -1,6 +1,6 @@
 "use client";
 import { formatDecimal } from "@/lib/format-number";
-import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import { Trophy, Flame } from "@/components/icons";
 import { statDisplayName } from "@/lib/series-event-points";
 import { userName, Avatar } from "./complete-shared";
@@ -20,7 +20,7 @@ export default function CompleteExtras({ ctx }: { ctx: EventComplete }) {
           {seriesStatConfig?.mvpStatField && (
             <div className="rounded-control p-4 space-y-3" style={{ background: "color-mix(in srgb, var(--color-primary) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--color-primary) 15%, transparent)" }}>
               <div className="flex items-center gap-2">
-                <RankPointsIcon size={14} />
+                <TablePointsIcon size={14} />
                 <span className="text-xs font-semibold text-primary-fg">
                   MVP{" "}
                   <span className="font-normal text-subtle">(+1 auf „{seriesStatConfig.mvpStatField}“ in der Reihen-Tabelle)</span>

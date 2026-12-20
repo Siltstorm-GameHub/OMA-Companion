@@ -6,7 +6,6 @@ import {
   sanitizeControl, parseOverlayControl, activeZoom, sanitizeClipConfig, DEFAULT_CLIP_CONFIG,
 } from "./layout";
 import { spreadChannels } from "./clip-order";
-import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS } from "./sceneLayouts";
 import { ELEMENT_KEYS, snapScale, type ElementKey } from "./types";
 import { sameGame } from "../../lib/game-match";
 import { DEFAULT_ALERT_CONFIG } from "./twitchTypes";
@@ -120,15 +119,13 @@ describe("Overlay-Layout", () => {
     assert.equal(spreadChannels([{ channelLogin: "a" }, { channelLogin: "a" }]).length, 2);
   });
 
-  test("Szenen-Layouts: gespeichert oder Standard, unbekannte Bausteine fliegen raus", () => {
+  test("Szenen: alte freie Layouts werden zu festen Widgets", () => {
     const cfg = parseStreamerConfig(JSON.stringify({
-      pauseLayout: { elements: { title: { x: 5, y: 5, scale: 1.4 }, quatsch: { x: 1, y: 1 } }, rotateSeconds: 10 },
-      clipLayout: { elements: { player: { x: 10, y: 10 } } },
+      pauseLayout: { elements: { title: { x: 5, y: 5 }, main: { x: 1, y: 1 }, live: { x: 50, y: 50 }, clips: { x: 20, y: 20 } }, rotateSeconds: 10 },
+      clipLayout: { elements: { caption: { x: 10, y: 10 }, title: { x: 0, y: 0 } } },
     }));
-    assert.deepEqual(cfg.pauseLayout?.elements, { title: { x: 5, y: 5, scale: 1.3 } });
-    assert.deepEqual(Object.keys(cfg.clipLayout!.elements), ["player"]);
-    assert.equal(sanitizeLayout({ elements: { brand: { x: 1, y: 1 } } }, PAUSE_ELEMENT_KEYS), null);
-    assert.ok(CLIP_ELEMENT_KEYS.includes("player"));
+    assert.deepEqual(cfg.pauseLayout, { slots: { main: "lt", live: "rb" }, clips: true, footer: false, rotateSeconds: 10 });
+    assert.deepEqual(cfg.clipLayout, { title: true, player: true, footer: false, raid: false });
   });
 
   test("Größe: fünf Stufen, ältere Werte rasten ein", () => {

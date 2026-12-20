@@ -30,6 +30,36 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "eventreihen", kind: "update",
+    text: "Tabellenpunkte haben jetzt ein eigenes Symbol, ein kleines Siegertreppchen. So verwechselst du sie nicht mehr mit Rang-Punkten (Diamant).",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "update",
+    text: "Das Profil ist aufgeräumt: Der Kopf zeigt Rang, Punkte, Siege und Events, und „Letzte Events“ zeigt nur noch die nächsten und die letzten drei Events.",
+    details: "Neu ist der Kasten **Laufende Reihen** mit deinem aktuellen Tabellenplatz. Auf fremden Profilen zeigt **Ihr beide** jetzt auch eure Bilanz: in wie vielen gemeinsamen Events wer vorne lag. Münzen siehst du nur noch im eigenen Profil.",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "neu",
+    text: "Unter „Erfolge“ gibt es die neue Übersicht „Platzierungen“: alle Plätze in vergangenen Events, mit Bilanz und Filter fürs Podest. Sie ist auf jedem Profil zu sehen.",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "fix",
+    text: "Profil und Jahresrückblick zählen Event-Siege jetzt genauso wie die Rangliste. Geteilte erste Plätze und Team-Siege fehlten dort bisher.",
+  },
+  {
+    date: "2026-12-20", feature: "turniere", kind: "update",
+    text: "Events, die nicht stattgefunden haben, werden als „Fand nicht statt“ markiert, auch in Eventreihen. Es gibt dafür keine Ergebnisse, keine Umfrage und keine Belohnungen.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Pause, Intro und Outro haben jetzt feste Plätze statt freier Anordnung: Du wählst nur noch, welche Widgets wo zu sehen sind – alles steht automatisch sauber und symmetrisch.",
+    details: "In der **Pause** steht dein Titel in der Mitte, links und rechts gibt es je einen Platz oben und unten. Jedem Widget gibst du einen der vier Plätze; stehen mehrere auf demselben Platz, wechseln sie sich ab. Community-Clips unter dem Titel und die Fußzeile schaltest du extra an. In **Intro, Clips und Outro** schaltest du Titel, Clip-Player mit Clip-Info, Fußzeile und Raid-Tipps an oder aus. Was du bisher angeordnet hattest, bleibt eingeschaltet.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Alle Alert-Einstellungen findest du jetzt unter Aussehen → Feinschliff → Alerts – zusammen mit Look und Ton. Der eigene Bereich „Alerts“ ist dafür weggefallen.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "update",
     text: "Die acht Overlay-Stile haben jetzt mehr Charakter: eigene Verzierungen an den Kacheln, ein eigener Pausen-Titel, leichte Effekte in der Pause und ein eigener Auftritt für Alerts.",
     details: "**OMA Glas** bekommt einen Lichtreflex und weiche Lichtpunkte, **Neon** flackernde Leuchtröhren, **Arena** Warnstreifen und Blitzlichter, **Retro** eine Pixel-Münze und einen blinkenden Cursor, **Brutal** Klebeband und harte Schatten, **Glitch** Störstreifen und einen Barcode, **Synthwave** eine Sonne, Sternenhimmel und Chrom-Schrift. **Minimal** bleibt bewusst ruhig – nur eine feine Linie in deiner Farbe. Im Leicht-Modus bleibt alles still.",

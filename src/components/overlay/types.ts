@@ -4,7 +4,7 @@
  * Speichern der Einstellungen) dieselben Definitionen nutzt.
  */
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
-import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
+import type { PauseWidgets, ClipWidgets } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
 import type { OverlayTheme } from "./theme";
 import type { EventLook } from "./eventLook";
@@ -278,9 +278,9 @@ export type StreamerOverlayPayload = (
   countdownUntil: number | null;
   /** "Nächster Clip" aus der Live-Steuerung (Zeitstempel, jede Änderung = weiterspringen). */
   clipSkip: number | null;
-  /** Layouts der Pausen- und der Clip-Szenen (gespeichert oder Standard). */
-  pauseLayout: OverlayLayout<PauseElementKey>;
-  clipLayout: OverlayLayout<ClipElementKey>;
+  /** Widgets der Pausen- und der Clip-Szenen (gespeichert oder Standard). */
+  pauseLayout: PauseWidgets;
+  clipLayout: ClipWidgets;
   /** "Zusammen ansehen": laufende Einladungs-Session oder Mitstreamer im selben Event (null = keins). */
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */

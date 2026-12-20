@@ -14,7 +14,7 @@ import {
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
 import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
-import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS, type PauseElementKey, type ClipElementKey } from "./sceneLayouts";
+import { sanitizePauseWidgets, sanitizeClipWidgets, type PauseWidgets, type ClipWidgets } from "./sceneLayouts";
 import {
   TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
 } from "./twitchTypes";
@@ -169,9 +169,9 @@ export type StreamerOverlayConfig = {
   pauseBackground: PauseBackgroundKey;
   /** Clip-Szenen (Intro, Clips, Outro). */
   clips: ClipSceneConfig;
-  /** Eigene Layouts der Pausen- bzw. Clip-Szenen, null = Standard (siehe sceneLayouts.ts). */
-  pauseLayout: OverlayLayout<PauseElementKey> | null;
-  clipLayout: OverlayLayout<ClipElementKey> | null;
+  /** Widgets der Pausen- bzw. Clip-Szenen, null = Standard (siehe sceneLayouts.ts). */
+  pauseLayout: PauseWidgets | null;
+  clipLayout: ClipWidgets | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel, solange gemeinsam gestreamt wird. */
   togetherHint: boolean;
   /** Twitch-Kacheln (Letzter Follower/Sub, Follower-Ziel), null = Standard — nur mit Twitch-Login sichtbar. */
@@ -225,8 +225,8 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       lite: parsed.lite === true,
       pauseBackground: isPauseBackground(parsed.pauseBackground) ? parsed.pauseBackground : AUTO_PAUSE_BACKGROUND,
       clips: sanitizeClipConfig(parsed.clips),
-      pauseLayout: sanitizeLayout(parsed.pauseLayout, PAUSE_ELEMENT_KEYS),
-      clipLayout: sanitizeLayout(parsed.clipLayout, CLIP_ELEMENT_KEYS),
+      pauseLayout: sanitizePauseWidgets(parsed.pauseLayout),
+      clipLayout: sanitizeClipWidgets(parsed.clipLayout),
       togetherHint: parsed.togetherHint !== false,
       twitchLayout: sanitizeLayout(parsed.twitchLayout, TWITCH_ELEMENT_KEYS),
       followGoal: sanitizeFollowGoal(parsed.followGoal),

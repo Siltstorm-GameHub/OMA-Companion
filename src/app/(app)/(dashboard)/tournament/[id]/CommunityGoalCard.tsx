@@ -1,3 +1,4 @@
+import TablePointsIcon from "@/components/TablePointsIcon";
 import { formatGoalNumber, goalPercent, goalTargetLabel, goalUnit, isAvgGoal, meetsGoal, type CommunityGoalProgress, type GoalPace } from "@/lib/community-goal";
 import { Glyph } from "@/components/ui/Glyph";
 
@@ -81,7 +82,7 @@ export default function CommunityGoalCard({
             </p>
           )}
           {!!goal.rewardSeriesPoints && !reached && !settled && (
-            <p className="text-xs text-amber-300/80 mt-0.5"><Glyph name="trophy" className="inline size-3.5 align-[-2px]" /> +{goal.rewardSeriesPoints} Tabellenpunkte für die Eventreihe bei Erreichen</p>
+            <p className="text-xs text-amber-300/80 mt-0.5"><TablePointsIcon size={14} className="inline align-[-2px]" /> +{goal.rewardSeriesPoints} Tabellenpunkte für die Eventreihe bei Erreichen</p>
           )}
           {goal.streakBonus && (
             <p className="text-xs text-orange-300/80 mt-0.5">

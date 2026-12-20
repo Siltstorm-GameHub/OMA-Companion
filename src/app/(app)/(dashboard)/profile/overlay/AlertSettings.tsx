@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Play, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw, Sparkles } from "@/components/icons";
-import { SaveStatusBar, type SaveStatus } from "@/components/overlay/useOverlayAutoSave";
+import type { SaveStatus } from "@/components/overlay/useOverlayAutoSave";
 import { AlertCard, AlertStyles, alertSlotStyle, playAlertSound, type AlertPhase } from "@/components/overlay/AlertCard";
 import {
   ALERT_ACCENTS, ALERT_POSITIONS, ALERT_SOUNDS, ALERT_STYLES, ALERT_TEXT_MAX, ALERT_TYPE_LABELS, DEFAULT_ALERT_CONFIG,
@@ -13,6 +13,8 @@ import {
 import { SKIN_CSS, THEME_PRESETS, themeCssVars, themeSkin, type OverlayTheme } from "@/components/overlay/theme";
 
 const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wide";
+/** Abschnitt innerhalb des Feinschliffs (dort schon in einer Glas-Karte). */
+const box = "rounded-xl border border-white/[0.06] p-4";
 const LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=alerts")}`;
 
 function sample(type: TwitchEventType): OverlayTwitchEvent {
@@ -115,27 +117,27 @@ export function AlertLookPicker({ value: cfg, onChange: setCfg, theme }: {
             <Play className="w-3.5 h-3.5" /> Probehören
           </button>
         </div>
-        <p className="text-[11px] text-gray-500 mt-1">Die Lautstärke stellst du im Bereich Alerts ein.</p>
+        <p className="text-[11px] text-gray-500 mt-1">Die Lautstärke stellst du weiter unten ein.</p>
       </div>
     </div>
   );
 }
 
 /**
- * Bereich "Alerts" der Overlay-Einstellungen: an/aus, Vorschau, Test, Position, Dauer, Lautstärke, Texte
- * je Ereignis und Follower-Ziel. Look, Farbe und Ton stehen unter Aussehen → Feinschliff → Alerts.
- * Gespeichert wird von der Seite (gemeinsam mit dem Feinschliff).
+ * Alerts unter Aussehen → Feinschliff → Alerts: an/aus, Vorschau, Test, Look und Ton (`lookPicker`),
+ * Position, Dauer, Lautstärke, Texte je Ereignis und Follower-Ziel. Gespeichert wird von der Seite;
+ * der Speicherstand steht in der gemeinsamen Statuszeile von „Aussehen“.
  */
 export default function AlertSettings({
-  value: cfg, onChange: setCfg, goal, onGoalChange: setGoal, saveStatus, theme, connected, embedded = false, onOpenLook,
+  value: cfg, onChange: setCfg, goal, onGoalChange: setGoal, saveStatus, theme, connected, embedded = false, lookPicker,
 }: {
   value: AlertConfig; onChange: React.Dispatch<React.SetStateAction<AlertConfig>>;
   goal: string; onGoalChange: (goal: string) => void; saveStatus: SaveStatus;
   /** Wirksamer Grundstil — für Vorschau und Ton „Wie Stil“. */
   theme: OverlayTheme;
   connected: boolean; /** In die Desktop-App eingebettet */ embedded?: boolean;
-  /** Springt zu Aussehen → Feinschliff (Look und Ton der Alerts). */
-  onOpenLook?: () => void;
+  /** Auswahl von Look, Farbe und Ton — steht direkt unter der Vorschau. */
+  lookPicker?: React.ReactNode;
 }) {
   const dirty = saveStatus !== "saved";
 
@@ -172,8 +174,6 @@ export default function AlertSettings({
     else toast.error("Test-Alert fehlgeschlagen");
   }
 
-  const lookLabel = cfg.style === "theme" ? `Wie Stil (${THEME_PRESETS[theme.preset].label})` : ALERT_STYLES.find(s => s.key === cfg.style)?.label;
-  const soundLabel = cfg.sound === "theme" ? "Wie Stil" : ALERT_SOUNDS.find(s => s.key === cfg.sound)?.label;
   // Allgemeine Farbe der festen Looks; bei „Wie Stil“ die Hauptfarbe des Stils.
   const baseAccent = cfg.style === "theme" ? (theme.accent ?? THEME_PRESETS[theme.preset].accent) : cfg.accent;
 
@@ -184,7 +184,7 @@ export default function AlertSettings({
 
       {/* ── Twitch-Login ── */}
       {!connected && (
-        <div className="glass rounded-2xl p-5 border border-[#9146ff]/30 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="rounded-xl p-4 border border-[#9146ff]/30 bg-[#9146ff]/[0.06] flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex-1">
             <p className="flex items-center gap-2 text-sm font-semibold text-white"><Bell className="w-4 h-4 text-[#bf94ff]" /> Alerts brauchen den Twitch-Login</p>
             <p className="text-xs text-gray-400 mt-1">
@@ -199,7 +199,7 @@ export default function AlertSettings({
       )}
 
       {/* ── Vorschau ── */}
-      <div className="glass rounded-2xl p-5">
+      <div className={box}>
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <h2 className={`${sectionTitle} mr-auto`}>Vorschau</h2>
           <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer mr-2">
@@ -218,13 +218,6 @@ export default function AlertSettings({
             <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} />
           </div>
         </Stage>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 mt-3">
-          <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-          Look: <span className="text-gray-300">{lookLabel}</span> · Ton: <span className="text-gray-300">{soundLabel}</span>
-          {onOpenLook && (
-            <button type="button" onClick={onOpenLook} className="text-teal-300 hover:underline">ändern unter Aussehen</button>
-          )}
-        </p>
         <div className="flex flex-wrap items-center gap-2 mt-3">
           <span className="text-xs text-gray-500 mr-auto">Ins echte Overlay schicken (OBS bzw. OMA Hub Studio):</span>
           {TWITCH_EVENT_TYPES.map(t => (
@@ -237,8 +230,15 @@ export default function AlertSettings({
         </div>
       </div>
 
+      {lookPicker && (
+        <div className={box}>
+          <h2 className={`${sectionTitle} mb-3 flex items-center gap-1.5`}><Sparkles className="w-3.5 h-3.5 text-teal-300" /> Look &amp; Ton</h2>
+          {lookPicker}
+        </div>
+      )}
+
       {/* ── Anpassen ── */}
-      <div className="glass rounded-2xl p-5 grid md:grid-cols-2 gap-x-8 gap-y-5">
+      <div className={`${box} grid md:grid-cols-2 gap-x-8 gap-y-5`}>
         <div>
           <h3 className={`${sectionTitle} mb-2`}>Position</h3>
           <div className="flex rounded-lg border border-white/[0.08] overflow-hidden text-xs w-fit">
@@ -285,7 +285,7 @@ export default function AlertSettings({
       </div>
 
       {/* ── Je Ereignis ── */}
-      <div className="glass rounded-2xl p-5">
+      <div className={box}>
         <h2 className={`${sectionTitle} mb-1`}>Texte je Ereignis</h2>
         <p className="text-xs text-gray-500 mb-3">
           Platzhalter: <code className="text-teal-300">{"{name}"}</code>, <code className="text-teal-300">{"{amount}"}</code> (Anzahl, Bits, Zuschauer, Monate),{" "}
@@ -334,7 +334,7 @@ export default function AlertSettings({
       </div>
 
       {/* ── Follower-Ziel ── */}
-      <div className="glass rounded-2xl p-5">
+      <div className={box}>
         <h2 className={`${sectionTitle} mb-1 flex items-center gap-1.5`}><Target className="w-3.5 h-3.5" /> Follower-Ziel</h2>
         <p className="text-xs text-gray-500 mb-3">
           Für die Kachel „Follower-Ziel“ (Position unter Szenen → Im Spiel → Twitch-Kacheln). Leer lassen = nur die Follower-Zahl zeigen.
@@ -342,7 +342,6 @@ export default function AlertSettings({
         <input type="number" min={1} value={goal} onChange={e => setGoal(e.target.value)} placeholder="z.B. 1000" className="input-glass !w-48" />
       </div>
 
-      <SaveStatusBar status={saveStatus} />
     </div>
   );
 }

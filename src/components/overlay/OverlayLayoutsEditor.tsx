@@ -10,13 +10,11 @@ import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayou
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
-import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, PAUSE_EDITOR_OPTIONS, CLIP_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS } from "./editorOptions";
+import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS } from "./editorOptions";
+import { PauseWidgetsEditor, ClipWidgetsEditor } from "./SceneWidgetsEditor";
 import { TWITCH_ELEMENT_SIZE, DEFAULT_TWITCH_POSITIONS, defaultTwitchLayout, type TwitchElementKey } from "./twitchTypes";
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS, defaultStreamerEventLayout, defaultProfileLayout } from "./layout";
-import {
-  PAUSE_ELEMENT_SIZE, CLIP_ELEMENT_SIZE, DEFAULT_PAUSE_POSITIONS, DEFAULT_CLIP_POSITIONS, defaultPauseLayout, defaultClipLayout,
-  type PauseElementKey, type ClipElementKey,
-} from "./sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, type PauseWidgets, type ClipWidgets } from "./sceneLayouts";
 import {
   ELEMENT_SIZE, PROFILE_ELEMENT_SIZE, STACKABLE_ELEMENTS, PROFILE_STACKABLE,
   type ElementKey, type ProfileElementKey, type OverlayLayout,
@@ -27,8 +25,9 @@ export type LayoutTab = "event" | "profile" | "pause" | "clips" | "twitch" | "fr
 export type OverlayLayouts = {
   event: OverlayLayout<ElementKey>;
   profile: OverlayLayout<ProfileElementKey>;
-  pause: OverlayLayout<PauseElementKey>;
-  clips: OverlayLayout<ClipElementKey>;
+  /** Feste Widget-Plätze der Pause bzw. der Clip-Szenen (keine freie Anordnung). */
+  pause: PauseWidgets;
+  clips: ClipWidgets;
   twitch: OverlayLayout<TwitchElementKey>;
   /** Rahmen-Ebene (Kamera-Rahmen, Namensbanner, Socials) der Spiel- bzw. Pausen-Szene. */
   frames: OverlayLayout<FrameElementKey>;
@@ -48,15 +47,15 @@ const SCENES: { key: SceneKey; label: string; icon: typeof Swords }[] = [
 type ScenePart = "tiles" | "twitch" | "frames";
 const PARTS: Record<SceneKey, { key: ScenePart; label: string; icon: typeof Swords }[]> = {
   game: [{ key: "tiles", label: "Kacheln", icon: LayoutGrid }, { key: "twitch", label: "Twitch-Kacheln", icon: Heart }, { key: "frames", label: "Kamera & Name", icon: Camera }],
-  pause: [{ key: "tiles", label: "Kacheln", icon: LayoutGrid }, { key: "frames", label: "Kamera & Name", icon: Camera }],
+  pause: [{ key: "tiles", label: "Widgets", icon: LayoutGrid }, { key: "frames", label: "Kamera & Name", icon: Camera }],
   clips: [],
 };
 
 const HELP: Record<LayoutTab, string> = {
   event: "So sieht dein Overlay aus, wenn du bei einem OMA-Turnier mitspielst und live bist (oder dich dort als Streamer angemeldet hast).",
   profile: "So sieht dein Overlay aus, wenn gerade kein Turnier läuft.",
-  pause: "Vollbild für Pausen – du wechselst in der Live-Steuerung hinein.",
-  clips: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams.",
+  pause: "Vollbild für Pausen – du wechselst in der Live-Steuerung hinein. Du wählst nur, welche Widgets wo stehen; die Anordnung ist fest.",
+  clips: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams. Du schaltest nur ein, was zu sehen ist; die Anordnung ist fest.",
   twitch: "Letzter Follower, Letzter Sub und Follower-Ziel – liegen über dem Spiel, ob mit oder ohne Turnier. Sichtbar, wenn du dich im Profil mit Twitch angemeldet hast (Vorschau mit Beispieldaten).",
   frames: "Kamera-Rahmen, Namensbanner und Social-Leiste. Der Rahmen ist innen durchsichtig: Deine Kamera liegt in OBS darunter. Den Rahmen-Stil wählst du unter Aussehen.",
 };
@@ -251,14 +250,8 @@ export default function OverlayLayoutsEditor({
         <LayoutEditor options={PROFILE_EDITOR_OPTIONS} stackable={PROFILE_STACKABLE} elementSize={PROFILE_ELEMENT_SIZE}
           defaultPositions={DEFAULT_PROFILE_POSITIONS} value={layouts.profile} onChange={set("profile")} preview={preview} />
       )}
-      {tab === "pause" && (
-        <LayoutEditor options={PAUSE_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={PAUSE_ELEMENT_SIZE}
-          defaultPositions={DEFAULT_PAUSE_POSITIONS} value={layouts.pause} onChange={set("pause")} stacking={false} preview={preview} />
-      )}
-      {tab === "clips" && (
-        <LayoutEditor options={CLIP_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={CLIP_ELEMENT_SIZE}
-          defaultPositions={DEFAULT_CLIP_POSITIONS} value={layouts.clips} onChange={set("clips")} stacking={false} preview={preview} />
-      )}
+      {tab === "pause" && <PauseWidgetsEditor value={layouts.pause} onChange={set("pause")} previewSrc={previewSrc} previewControls={previewControls} />}
+      {tab === "clips" && <ClipWidgetsEditor value={layouts.clips} onChange={set("clips")} previewSrc={previewSrc} />}
       {tab === "twitch" && (
         <LayoutEditor options={TWITCH_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={TWITCH_ELEMENT_SIZE}
           defaultPositions={DEFAULT_TWITCH_POSITIONS} value={layouts.twitch} onChange={set("twitch")} stacking={false} preview={preview} />

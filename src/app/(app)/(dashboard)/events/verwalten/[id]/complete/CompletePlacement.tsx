@@ -3,6 +3,7 @@ import { useState } from "react";
 import { formatDecimal, formatFixed } from "@/lib/format-number";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import { GripVertical } from "@/components/icons";
 import { Ban } from "@/components/icons";
@@ -327,8 +328,8 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                             </span>
                           )}
                           {!isExcluded && reward?.tablePoints ? (
-                            <span className="text-xs text-primary-fg tabular-nums leading-tight" title="Tabellenpunkte für die Reihentabelle">
-                              +{reward.tablePoints} Tab.
+                            <span className="inline-flex items-center gap-0.5 text-xs text-primary-fg tabular-nums leading-tight" title="Tabellenpunkte für die Reihentabelle">
+                              +{reward.tablePoints} <TablePointsIcon size={11} />
                             </span>
                           ) : null}
                         </span>

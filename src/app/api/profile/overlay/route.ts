@@ -5,7 +5,7 @@ import { ensureUserOverlayToken, buildStreamerOverlayUrl, STREAMER_OVERLAY_SETTI
 import { sanitizeLayout, sanitizePauseText, parseStreamerConfig, sanitizeClipConfig } from "@/components/overlay/layout";
 import { isPauseBackground } from "@/components/overlay/pauseBackgrounds";
 import { ELEMENT_KEYS, PROFILE_ELEMENT_KEYS } from "@/components/overlay/types";
-import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS } from "@/components/overlay/sceneLayouts";
+import { sanitizePauseWidgets, sanitizeClipWidgets } from "@/components/overlay/sceneLayouts";
 import { invalidateStreamerConfig } from "@/lib/overlay-state";
 import { TWITCH_ELEMENT_KEYS, sanitizeAlertConfig, sanitizeFollowGoal } from "@/components/overlay/twitchTypes";
 import { sanitizeTheme } from "@/components/overlay/theme";
@@ -46,8 +46,8 @@ export async function PUT(req: NextRequest) {
 
   const event = body.event == null ? null : sanitizeLayout(body.event, ELEMENT_KEYS);
   const profile = body.profile == null ? null : sanitizeLayout(body.profile, PROFILE_ELEMENT_KEYS);
-  const pauseLayout = body.pauseLayout == null ? null : sanitizeLayout(body.pauseLayout, PAUSE_ELEMENT_KEYS);
-  const clipLayout = body.clipLayout == null ? null : sanitizeLayout(body.clipLayout, CLIP_ELEMENT_KEYS);
+  const pauseLayout = body.pauseLayout == null ? null : sanitizePauseWidgets(body.pauseLayout);
+  const clipLayout = body.clipLayout == null ? null : sanitizeClipWidgets(body.clipLayout);
   const twitchLayout = body.twitchLayout == null ? null : sanitizeLayout(body.twitchLayout, TWITCH_ELEMENT_KEYS);
   if ((body.event != null && !event) || (body.profile != null && !profile)
     || (body.pauseLayout != null && !pauseLayout) || (body.clipLayout != null && !clipLayout)
