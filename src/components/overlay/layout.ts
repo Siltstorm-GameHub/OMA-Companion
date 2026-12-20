@@ -14,7 +14,7 @@ import {
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
 import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
-import { sanitizePauseWidgets, sanitizeClipWidgets, type PauseWidgets, type ClipWidgets } from "./sceneLayouts";
+import { sanitizePauseWidgets, sanitizeClipWidgets, sanitizeCameraScene, type PauseWidgets, type ClipWidgets, type CameraScene } from "./sceneLayouts";
 import {
   TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
 } from "./twitchTypes";
@@ -190,6 +190,8 @@ export type StreamerOverlayConfig = {
   frameLayout: OverlayLayout<FrameElementKey> | null;
   pauseFrameLayout: OverlayLayout<FrameElementKey> | null;
   frames: FrameConfig;
+  /** Kamera-Szene (nur Kamera, mit Infos oder mit Chat), null = Standard (siehe sceneLayouts.ts). */
+  cameraScene: CameraScene | null;
 };
 
 export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
@@ -213,10 +215,10 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG } };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown };
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown };
     return {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
@@ -237,6 +239,7 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       frameLayout: sanitizeLayout(parsed.frameLayout, FRAME_ELEMENT_KEYS),
       pauseFrameLayout: sanitizeLayout(parsed.pauseFrameLayout, FRAME_ELEMENT_KEYS),
       frames: sanitizeFrameConfig(parsed.frames),
+      cameraScene: sanitizeCameraScene(parsed.cameraScene),
     };
   } catch {
     return empty;

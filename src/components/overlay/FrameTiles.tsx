@@ -32,7 +32,9 @@ export function FrameLayer({ layout, config, streamer }: {
         switch (key) {
           case "camera": {
             const { width, height } = cameraSize(layout.elements.camera!, config.aspect);
-            return <CameraFrame width={width} height={height} variant={config.style} />;
+            return config.greenscreen
+              ? <GreenscreenFloor width={width} height={height} />
+              : <CameraFrame width={width} height={height} variant={config.style} />;
           }
           case "nameplate":
             return <Nameplate streamer={streamer} sub={config.nameSub} size={sizes.nameplate} />;
@@ -75,7 +77,27 @@ export function CameraFrame({ width, height, variant }: { width: number; height:
   );
 }
 
-function Nameplate({ streamer, sub, size }: { streamer: OverlayStreamer; sub: string | null; size: { width: number; height: number } }) {
+/**
+ * Greenscreen bzw. freigestellte Kamera: kein Kasten, nur ein leuchtender „Boden“ in der Stilfarbe
+ * unter der Person — sie steht frei über dem Bild. Die Kamera liegt in OBS ÜBER dem Overlay.
+ */
+export function GreenscreenFloor({ width, height }: { width: number; height: number }) {
+  return (
+    <div style={{ position: "relative", width, height, pointerEvents: "none" }}>
+      <div style={{
+        position: "absolute", left: "-6%", right: "-6%", bottom: 0, height: Math.round(height * 0.4),
+        background: `radial-gradient(ellipse at 50% 100%, ${accentA(0.55)} 0%, ${accentA(0.18)} 40%, transparent 70%)`,
+      }} />
+      <div style={{
+        position: "absolute", left: "4%", right: "4%", bottom: 0, height: 5, borderRadius: 999,
+        background: `linear-gradient(90deg, transparent, ${THEME_VARS.accent} 20%, ${THEME_VARS.accent2} 80%, transparent)`,
+        boxShadow: `0 0 18px ${accentA(0.7)}`,
+      }} />
+    </div>
+  );
+}
+
+export function Nameplate({ streamer, sub, size }: { streamer: OverlayStreamer; sub: string | null; size: { width: number; height: number } }) {
   const name = displayName(streamer);
   const second = sub ?? (streamer.twitchLogin ? `twitch.tv/${streamer.twitchLogin}` : "Old Masters Ally");
   return (
@@ -92,7 +114,7 @@ function Nameplate({ streamer, sub, size }: { streamer: OverlayStreamer; sub: st
   );
 }
 
-function SocialBar({ socials, size }: { socials: SocialLink[]; size: { width: number; height: number } }) {
+export function SocialBar({ socials, size }: { socials: SocialLink[]; size: { width: number; height: number } }) {
   const { index, fadeIn } = useRotatingIndex(socials.length, socials.map(s => `${s.platform}:${s.handle}`).join("|"), 6, true, false);
   const item = socials[index];
   const platform = SOCIAL_PLATFORMS.find(p => p.key === item.platform)!;

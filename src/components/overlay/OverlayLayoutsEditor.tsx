@@ -11,16 +11,16 @@ import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
 import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS } from "./editorOptions";
-import { PauseWidgetsEditor, ClipWidgetsEditor } from "./SceneWidgetsEditor";
+import { PauseWidgetsEditor, ClipWidgetsEditor, CameraSceneEditor } from "./SceneWidgetsEditor";
 import { TWITCH_ELEMENT_SIZE, DEFAULT_TWITCH_POSITIONS, defaultTwitchLayout, type TwitchElementKey } from "./twitchTypes";
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS, defaultStreamerEventLayout, defaultProfileLayout } from "./layout";
-import { defaultPauseLayout, defaultClipLayout, type PauseWidgets, type ClipWidgets } from "./sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, defaultCameraScene, type PauseWidgets, type ClipWidgets, type CameraScene } from "./sceneLayouts";
 import {
   ELEMENT_SIZE, PROFILE_ELEMENT_SIZE, STACKABLE_ELEMENTS, PROFILE_STACKABLE,
   type ElementKey, type ProfileElementKey, type OverlayLayout,
 } from "./types";
 
-export type LayoutTab = "event" | "profile" | "pause" | "clips" | "twitch" | "frames";
+export type LayoutTab = "event" | "profile" | "pause" | "camera" | "clips" | "twitch" | "frames";
 
 export type OverlayLayouts = {
   event: OverlayLayout<ElementKey>;
@@ -28,6 +28,8 @@ export type OverlayLayouts = {
   /** Feste Widget-Plätze der Pause bzw. der Clip-Szenen (keine freie Anordnung). */
   pause: PauseWidgets;
   clips: ClipWidgets;
+  /** Kamera-Szene: Variante, Widgets rechts, Leiste (feste Plätze). */
+  camera: CameraScene;
   twitch: OverlayLayout<TwitchElementKey>;
   /** Rahmen-Ebene (Kamera-Rahmen, Namensbanner, Socials) der Spiel- bzw. Pausen-Szene. */
   frames: OverlayLayout<FrameElementKey>;
@@ -37,10 +39,11 @@ export type OverlayLayouts = {
 type LayoutKey = keyof OverlayLayouts;
 
 /** Szenen des Streams — je Szene steht alles an einem Ort (Kacheln, Kamera, Texte, Clips). */
-export type SceneKey = "game" | "pause" | "clips";
+export type SceneKey = "game" | "pause" | "camera" | "clips";
 const SCENES: { key: SceneKey; label: string; icon: typeof Swords }[] = [
   { key: "game",  label: "Im Spiel",              icon: Gamepad2 },
   { key: "pause", label: "Pause",                 icon: Moon },
+  { key: "camera", label: "Kamera",                icon: Camera },
   { key: "clips", label: "Intro · Clips · Outro", icon: Clapperboard },
 ];
 /** Was innerhalb einer Szene bearbeitet wird. */
@@ -48,6 +51,7 @@ type ScenePart = "tiles" | "twitch" | "frames";
 const PARTS: Record<SceneKey, { key: ScenePart; label: string; icon: typeof Swords }[]> = {
   game: [{ key: "tiles", label: "Kacheln", icon: LayoutGrid }, { key: "twitch", label: "Twitch-Kacheln", icon: Heart }, { key: "frames", label: "Kamera & Name", icon: Camera }],
   pause: [{ key: "tiles", label: "Widgets", icon: LayoutGrid }, { key: "frames", label: "Kamera & Name", icon: Camera }],
+  camera: [],
   clips: [],
 };
 
@@ -55,15 +59,16 @@ const HELP: Record<LayoutTab, string> = {
   event: "So sieht dein Overlay aus, wenn du bei einem OMA-Turnier mitspielst und live bist (oder dich dort als Streamer angemeldet hast).",
   profile: "So sieht dein Overlay aus, wenn gerade kein Turnier läuft.",
   pause: "Vollbild für Pausen – du wechselst in der Live-Steuerung hinein. Du wählst nur, welche Widgets wo stehen; die Anordnung ist fest.",
+  camera: "Vollbild mit großer Kamera – für Momente ohne Spiel. Du wählst den Aufbau und was zu sehen ist; die Anordnung ist fest.",
   clips: "Vollbild mit Community-Clips – für Start, Pause und Ende deines Streams. Du schaltest nur ein, was zu sehen ist; die Anordnung ist fest.",
   twitch: "Letzter Follower, Letzter Sub und Follower-Ziel – liegen über dem Spiel, ob mit oder ohne Turnier. Sichtbar, wenn du dich im Profil mit Twitch angemeldet hast (Vorschau mit Beispieldaten).",
   frames: "Kamera-Rahmen, Namensbanner und Social-Leiste. Der Rahmen ist innen durchsichtig: Deine Kamera liegt in OBS darunter. Den Rahmen-Stil wählst du unter Aussehen.",
 };
 
 const NO_STACK: readonly never[] = [];
-const LAYOUT_KEYS: LayoutKey[] = ["event", "profile", "pause", "clips", "twitch", "frames", "pauseFrames"];
+const LAYOUT_KEYS: LayoutKey[] = ["event", "profile", "pause", "camera", "clips", "twitch", "frames", "pauseFrames"];
 /** Feldnamen der Speicher-API je Layout. */
-const API_FIELD: Record<LayoutKey, string> = { event: "event", profile: "profile", pause: "pauseLayout", clips: "clipLayout", twitch: "twitchLayout", frames: "frameLayout", pauseFrames: "pauseFrameLayout" };
+const API_FIELD: Record<LayoutKey, string> = { event: "event", profile: "profile", pause: "pauseLayout", clips: "clipLayout", camera: "cameraScene", twitch: "twitchLayout", frames: "frameLayout", pauseFrames: "pauseFrameLayout" };
 /** Kurz warten, bis das Ziehen/Klicken vorbei ist — dann automatisch speichern. */
 const AUTOSAVE_MS = 700;
 
@@ -97,7 +102,7 @@ export default function OverlayLayoutsEditor({
   const setFrames = onFramesChange;
   // Welches Layout gerade bearbeitet wird — ergibt sich aus Szene, Teil und Ansicht.
   const activePart = PARTS[scene].some(p => p.key === part) ? part : "tiles";
-  const tab: LayoutTab = scene === "clips" ? "clips"
+  const tab: LayoutTab = scene === "clips" ? "clips" : scene === "camera" ? "camera"
     : activePart === "frames" ? "frames"
       : activePart === "twitch" ? "twitch"
         : scene === "pause" ? "pause" : gameMode;
@@ -167,6 +172,7 @@ export default function OverlayLayoutsEditor({
     if (tab === "event") { u.searchParams.set("preview", "event"); u.searchParams.set("demo", demo); }
     if (tab === "profile") u.searchParams.set("preview", "profile");
     if (tab === "pause") { u.searchParams.set("scene", "pause"); u.searchParams.set("preview", pauseMode); u.searchParams.set("demo", demo); }
+    if (tab === "camera") { u.searchParams.set("scene", "camera"); u.searchParams.set("preview", pauseMode); u.searchParams.set("demo", demo); }
     if (tab === "clips") { u.searchParams.set("scene", "clips"); u.searchParams.set("preview", "profile"); }
     if (tab === "twitch") { u.searchParams.set("scene", "gameplay"); u.searchParams.set("preview", "profile"); }
     if (tab === "frames") { u.searchParams.set("scene", frameScene === "pause" ? "pause" : "gameplay"); u.searchParams.set("preview", "profile"); }
@@ -189,14 +195,14 @@ export default function OverlayLayoutsEditor({
   );
   const previewControls = tab === "event"
     ? <span className="flex items-center gap-2 text-xs text-gray-500">Beispiel: {toggle([{ key: "liga", label: "Liga" }, { key: "ko", label: "K.-o." }], demo, v => setDemo(v as "liga" | "ko"))}</span>
-    : tab === "pause"
+    : tab === "pause" || tab === "camera"
       ? <span className="flex items-center gap-2 text-xs text-gray-500">Ansicht: {toggle([{ key: "profile", label: "Normal" }, { key: "event", label: "Turnier" }], pauseMode, v => setPauseMode(v as "profile" | "event"))}</span>
       : null;
   const preview = previewSrc ? { src: previewSrc, controls: previewControls } : undefined;
 
   function reset() {
     const defaults: OverlayLayouts = {
-      event: defaultStreamerEventLayout(), profile: defaultProfileLayout(), pause: defaultPauseLayout(), clips: defaultClipLayout(), twitch: defaultTwitchLayout(),
+      event: defaultStreamerEventLayout(), profile: defaultProfileLayout(), pause: defaultPauseLayout(), clips: defaultClipLayout(), camera: defaultCameraScene(), twitch: defaultTwitchLayout(),
       frames: emptyFrameLayout(), pauseFrames: emptyFrameLayout(),
     };
     const key: LayoutKey = tab === "frames" ? (frameScene === "pause" ? "pauseFrames" : "frames") : tab;
@@ -213,7 +219,7 @@ export default function OverlayLayoutsEditor({
   return (
     <div>
       {/* ── Szene wählen ── */}
-      <div className="grid grid-cols-3 gap-2 mb-4" role="tablist" aria-label="Szene">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4" role="tablist" aria-label="Szene">
         {SCENES.map(s => (
           <button key={s.key} role="tab" aria-selected={scene === s.key} className={tabClass(scene === s.key)} onClick={() => setScene(s.key)}>
             <s.icon className="w-4 h-4 shrink-0" /> {s.label}
@@ -251,6 +257,10 @@ export default function OverlayLayoutsEditor({
           defaultPositions={DEFAULT_PROFILE_POSITIONS} value={layouts.profile} onChange={set("profile")} preview={preview} />
       )}
       {tab === "pause" && <PauseWidgetsEditor value={layouts.pause} onChange={set("pause")} previewSrc={previewSrc} previewControls={previewControls} />}
+      {tab === "camera" && (
+        <CameraSceneEditor value={layouts.camera} onChange={set("camera")} frames={frames} onFramesChange={setFrames}
+          previewSrc={previewSrc} previewControls={previewControls} />
+      )}
       {tab === "clips" && <ClipWidgetsEditor value={layouts.clips} onChange={set("clips")} previewSrc={previewSrc} />}
       {tab === "twitch" && (
         <LayoutEditor options={TWITCH_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={TWITCH_ELEMENT_SIZE}
@@ -264,7 +274,7 @@ export default function OverlayLayoutsEditor({
             <p className="mb-3 px-1 text-xs text-gray-500">
               Position und Größe gelten nur für {frameScene === "pause" ? "die Pause" : "das Spiel"} – Format, Name und Socials für beide.
             </p>
-            <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} />
+            <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} greenscreen={frames.greenscreen} />
             <LayoutEditor key={key} options={FRAME_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={frameElementSize(frames.aspect)}
               defaultPositions={frameScene === "pause" ? DEFAULT_PAUSE_FRAME_POSITIONS : DEFAULT_FRAME_POSITIONS} value={layouts[key]} onChange={set(key)}
               stacking={false} allowEmpty preview={preview} />

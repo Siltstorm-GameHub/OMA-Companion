@@ -4,6 +4,7 @@ import EventOverlayView from "./EventOverlayView";
 import ProfileOverlayView from "./ProfileOverlayView";
 import PauseView from "./PauseView";
 import ClipLoopView from "./ClipLoopView";
+import CameraSceneView from "./CameraSceneView";
 import NewsOverlayView from "@/components/news/NewsOverlayView";
 import { AnnouncementBanner, TopCenterStack } from "./EventMoments";
 import { useOverlayStream } from "./useOverlayStream";
@@ -15,7 +16,7 @@ import type { FrameElementKey } from "./frames";
 import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
 
 /**
- * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|intro|clips|outro|rewind]): einmal in OBS
+ * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|camera|intro|clips|outro|rewind]): einmal in OBS
  * eingerichtet, zeigt er automatisch das Event, das der Streamer gerade streamt, und dazwischen
  * sein Profil-Overlay. Layout, Inhalte und Leicht-Modus kommen live vom Server; die Szene legt
  * die URL fest (je OBS-Szene eine eigene Browser-Quelle).
@@ -63,6 +64,8 @@ export default function StreamerOverlayClient({
   if (active === "intro" || active === "clips" || active === "outro") {
     return withTwitch(<ClipLoopView key={active} variant={active} userId={userId} token={token} payload={payload} />, false);
   }
+  // Kamera-Szene (Just Chatting, Begrüßung): eigene Leiste statt der Twitch-Kacheln, Alerts laufen weiter.
+  if (active === "camera") return withTwitch(<CameraSceneView payload={payload} />, false);
   if (active === "pause") {
     // Durchsagen des Events laufen auch in der Pause.
     const announcement = payload.mode === "event" ? payload.event.control.announcement : null;

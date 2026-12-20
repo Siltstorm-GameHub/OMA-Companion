@@ -45,9 +45,12 @@ export type FrameConfig = {
   nameSub: string | null;
   /** Einträge der Social-Leiste (wechseln sich ab). */
   socials: SocialLink[];
+  /** Greenscreen bzw. freigestellte Kamera: kein Kasten und kein Loch im Hintergrund — die Kamera
+   *  liegt in OBS ÜBER dem Overlay, freigestellt per Chroma-Key. */
+  greenscreen: boolean;
 };
 
-export const DEFAULT_FRAME_CONFIG: FrameConfig = { aspect: "16:9", style: "theme", nameSub: null, socials: [] };
+export const DEFAULT_FRAME_CONFIG: FrameConfig = { aspect: "16:9", style: "theme", nameSub: null, socials: [], greenscreen: false };
 export const NAME_SUB_MAX = 40;
 export const SOCIAL_HANDLE_MAX = 40;
 export const SOCIALS_MAX = 6;
@@ -118,5 +121,6 @@ export function sanitizeFrameConfig(raw: unknown, base: FrameConfig = DEFAULT_FR
     style: CAMERA_STYLES.some(s => s.key === r.style) ? r.style as CameraStyle : base.style,
     nameSub: "nameSub" in r ? cleanText(r.nameSub, NAME_SUB_MAX) : base.nameSub,
     socials,
+    greenscreen: typeof r.greenscreen === "boolean" ? r.greenscreen : base.greenscreen,
   };
 }

@@ -30,6 +30,15 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Neue Szene „Kamera“ für Momente ohne Spiel: Deine Kamera steht groß in einem Rahmen im Stil deines Overlays, vor deinem gewählten Hintergrund.",
+    details: "Drei Varianten: **Nur Kamera**, **Kamera + Infos** (rechts Turnier- bzw. Community-Widgets, die sich abwechseln) und **Kamera + Chat** (rechts dein Twitch-Chat – ohne extra Quelle in OBS). Unter der Kamera stehen auf Wunsch dein Name, letzter Follower, letzter Sub, Follower-Ziel und deine Socials. Du findest sie unter Szenen → Kamera, in der Live-Steuerung und als festen Link.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Für Greenscreen und freigestellte Kameras gibt es jetzt einen eigenen Schalter: Statt eines Kastens steht ein leuchtender Boden unter dir, und in der Kamera-Szene stehst du im Rahmen vor deinem Hintergrund oder ganz frei im Bild.",
+  },
+  {
     date: "2026-12-20", feature: "eventreihen", kind: "update",
     text: "Tabellenpunkte haben jetzt ein eigenes Symbol, ein kleines Siegertreppchen. So verwechselst du sie nicht mehr mit Rang-Punkten (Diamant).",
   },

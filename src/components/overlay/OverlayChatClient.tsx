@@ -42,7 +42,7 @@ export default function OverlayChatClient({ userId, token, initial }: { userId: 
   );
 }
 
-function ChatLine({ message: m, channel, lite }: { message: ChatMessage; channel?: { name: string; color: string }; lite: boolean }) {
+export function ChatLine({ message: m, channel, lite }: { message: ChatMessage; channel?: { name: string; color: string }; lite: boolean }) {
   return (
     <div
       style={{

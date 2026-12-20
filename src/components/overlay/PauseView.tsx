@@ -32,40 +32,9 @@ import { DEFAULT_THEME, themeSkin } from "./theme";
 export default function PauseView({ payload, userId, token }: { payload: StreamerOverlayPayload; userId: string; token: string }) {
   const { streamer, lite } = payload;
   const text = payload.pauseText ?? DEFAULT_PAUSE_TEXT;
-  const event = payload.mode === "event" ? eventContent(payload) : null;
-  const profile = payload.mode === "profile" ? payload.profile : null;
   const together = payload.togetherHint && payload.together?.partners.length ? payload.together : null;
   const widgets = payload.pauseLayout;
-  const sized = (node: React.ReactNode) => <div style={{ width: TILE }}>{node}</div>;
-
-  const renderWidget = (key: PauseWidgetKey): React.ReactNode => {
-    switch (key) {
-      case "main":
-        if (event) return sized(event.content(event.main));
-        if (profile && profile.upcomingEvents.length > 0) {
-          return sized(
-            <PanelShell title="Nächste Community-Events">
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {profile.upcomingEvents.map(e => <UpcomingRow key={e.id} event={e} />)}
-              </div>
-            </PanelShell>,
-          );
-        }
-        return null;
-      case "info":
-        return event ? sized(event.content("liveinfo")) : null;
-      case "match":
-        return event?.hasTicker ? sized(event.content("ticker")) : null;
-      case "series":
-        return event?.hasSeries ? sized(event.content("seriesTable")) : null;
-      case "community":
-        return profile && profile.community.length > 0
-          ? sized(<CommunityTile items={profile.community} rotateSeconds={payload.layout.rotateSeconds} isVisible hasCycle={false} />)
-          : null;
-      case "live":
-        return profile && profile.liveMembers.length > 0 ? sized(<LiveMembersTile members={profile.liveMembers} />) : null;
-    }
-  };
+  const renderWidget = pauseWidgetRenderer(payload);
 
   // Je Platz nur Widgets mit Inhalt.
   const slotNodes = Object.fromEntries(PAUSE_SLOTS.map(slot => [
@@ -106,7 +75,8 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
       </div>
   );
 
-  const hole = payload.frames ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null;
+  // Greenscreen: kein Loch — die freigestellte Kamera liegt in OBS über dem Overlay.
+  const hole = payload.frames && !payload.frames.greenscreen ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null;
   return (
     <OverlayStage lite={lite}>
       <PauseBackground backgroundKey={resolvePauseBackground(payload.pauseBackground, payload.theme?.preset)} lite={lite} hole={hole} />
@@ -130,8 +100,22 @@ const SIDE = 56;
 const COL_W = Math.round(TILE * SLOT_SCALE);
 const CENTER_W = 1920 - 2 * (SIDE + COL_W + 40);
 
-/** Ein fester Platz: oben bündig an den oberen, unten bündig an den unteren Rand. Mehrere Widgets wechseln sich ab. */
+/** Ein fester Platz: oben bündig an den oberen, unten bündig an den unteren Rand. */
 function Slot({ slot, items, rotateSeconds, lite }: { slot: PauseSlot; items: { key: PauseWidgetKey; node: React.ReactNode }[]; rotateSeconds: number; lite?: boolean }) {
+  if (items.length === 0) return null;
+  const left = slot[0] === "l";
+  const top = slot[1] === "t";
+  return (
+    <RotatingStack items={items} rotateSeconds={rotateSeconds} lite={lite} anchor={top ? "top" : "bottom"} scale={SLOT_SCALE}
+      style={{ position: "absolute", width: COL_W, height: 440, ...(left ? { left: SIDE } : { right: SIDE }), ...(top ? { top: 60 } : { bottom: 90 }) }} />
+  );
+}
+
+/** Mehrere Widgets an einem Platz, die sich abwechseln (weiche Überblendung). Auch in der Kamera-Szene. */
+export function RotatingStack({ items, rotateSeconds, lite, anchor, scale, style }: {
+  items: { key: string; node: React.ReactNode }[]; rotateSeconds: number; lite?: boolean;
+  anchor: "top" | "bottom"; scale: number; style: React.CSSProperties;
+}) {
   const [tick, setTick] = useState(0);
   const count = items.length;
   useEffect(() => {
@@ -141,15 +125,12 @@ function Slot({ slot, items, rotateSeconds, lite }: { slot: PauseSlot; items: { 
   }, [count, rotateSeconds]);
   if (count === 0) return null;
   const active = tick % count;
-  const left = slot[0] === "l";
-  const top = slot[1] === "t";
+  const top = anchor === "top";
   return (
-    <div style={{
-      position: "absolute", width: COL_W, height: 440, ...(left ? { left: SIDE } : { right: SIDE }), ...(top ? { top: 60 } : { bottom: 90 }),
-    }}>
+    <div style={style}>
       {items.map((w, i) => (
         <div key={w.key} style={{
-          position: "absolute", left: 0, ...(top ? { top: 0 } : { bottom: 0 }), transform: `scale(${SLOT_SCALE})`, transformOrigin: top ? "top left" : "bottom left",
+          position: "absolute", left: 0, ...(top ? { top: 0 } : { bottom: 0 }), transform: `scale(${scale})`, transformOrigin: top ? "top left" : "bottom left",
           opacity: i === active ? 1 : 0, transition: lite ? undefined : "opacity 700ms ease",
         }}>
           {w.node}
@@ -157,6 +138,41 @@ function Slot({ slot, items, rotateSeconds, lite }: { slot: PauseSlot; items: { 
       ))}
     </div>
   );
+}
+
+/** Inhalt eines Widgets der Pause (auch für die Kamera-Szene), null = gerade nichts zu zeigen. Breite: eine Kachel (460 px). */
+export function pauseWidgetRenderer(payload: StreamerOverlayPayload): (key: PauseWidgetKey) => React.ReactNode {
+  const event = payload.mode === "event" ? eventContent(payload) : null;
+  const profile = payload.mode === "profile" ? payload.profile : null;
+  const sized = (node: React.ReactNode) => <div style={{ width: TILE }}>{node}</div>;
+  return (key: PauseWidgetKey): React.ReactNode => {
+    switch (key) {
+      case "main":
+        if (event) return sized(event.content(event.main));
+        if (profile && profile.upcomingEvents.length > 0) {
+          return sized(
+            <PanelShell title="Nächste Community-Events">
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {profile.upcomingEvents.map(e => <UpcomingRow key={e.id} event={e} />)}
+              </div>
+            </PanelShell>,
+          );
+        }
+        return null;
+      case "info":
+        return event ? sized(event.content("liveinfo")) : null;
+      case "match":
+        return event?.hasTicker ? sized(event.content("ticker")) : null;
+      case "series":
+        return event?.hasSeries ? sized(event.content("seriesTable")) : null;
+      case "community":
+        return profile && profile.community.length > 0
+          ? sized(<CommunityTile items={profile.community} rotateSeconds={payload.layout.rotateSeconds} isVisible hasCycle={false} />)
+          : null;
+      case "live":
+        return profile && profile.liveMembers.length > 0 ? sized(<LiveMembersTile members={profile.liveMembers} />) : null;
+    }
+  };
 }
 
 /** Inhalte des Event-Modus — dieselben Kacheln wie im Spiel-Overlay. */

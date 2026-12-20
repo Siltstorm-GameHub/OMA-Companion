@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl } from "@/lib/overlay";
 import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEventMode, getStreamerConfig } from "@/lib/overlay-state";
 import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
-import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
 import { emptyFrameLayout } from "@/components/overlay/frames";
 
@@ -48,6 +48,7 @@ export async function loadOverlaySettings(userId: string) {
       twitch: config.twitchLayout ?? defaultTwitchLayout(),
       frames: config.frameLayout ?? emptyFrameLayout(),
       pauseFrames: config.pauseFrameLayout ?? emptyFrameLayout(),
+      camera: config.cameraScene ?? defaultCameraScene(),
     },
     initialPauseText: config.pauseText,
     initialLite: config.lite,

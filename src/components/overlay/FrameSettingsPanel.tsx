@@ -38,6 +38,14 @@ export default function FrameSettingsPanel({ value, onChange }: { value: FrameCo
 
   return (
     <div className="glass rounded-2xl p-5 mb-4 space-y-4">
+      <label className="flex items-center gap-3 cursor-pointer">
+        <input type="checkbox" className="accent-teal-500 w-4 h-4 shrink-0" checked={value.greenscreen} onChange={e => set({ greenscreen: e.target.checked })} />
+        <span>
+          <span className="block text-sm text-gray-200 font-medium">Greenscreen bzw. freigestellte Kamera</span>
+          <span className="block text-[11px] text-gray-500">Statt eines Kastens steht ein leuchtender Boden unter dir, und die Kamera kommt in OBS über das Overlay. Gilt für alle Szenen.</span>
+        </span>
+      </label>
+
       <div>
         <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium mb-1.5">
           <Camera className="w-3.5 h-3.5 text-teal-300" /> Kamera-Format
@@ -107,22 +115,22 @@ export default function FrameSettingsPanel({ value, onChange }: { value: FrameCo
 }
 
 /** Wo die Kamera-Quelle in OBS hin muss — genau unter den Rahmen. */
-export function CameraObsHint({ layout, aspect, scene }: { layout: OverlayLayout<FrameElementKey>; aspect: FrameConfig["aspect"]; scene: "game" | "pause" }) {
+export function CameraObsHint({ layout, aspect, scene, greenscreen = false }: { layout: OverlayLayout<FrameElementKey>; aspect: FrameConfig["aspect"]; scene: "game" | "pause"; greenscreen?: boolean }) {
   const rect = cameraRect(layout, aspect);
   if (!rect) return null;
   return (
     <div className="glass rounded-2xl p-4 mb-4 flex gap-3 text-xs text-gray-400">
       <Info className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
       <div className="space-y-1">
-        <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS darunter</p>
+        <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {greenscreen ? "darüber" : "darunter"}</p>
         <p>
-          In der {scene === "pause" ? "Pausen-" : "Spiel-"}Szene die Kamera-Quelle <b className="text-gray-200">unter</b> die Overlay-Quelle
-          ziehen, dann Rechtsklick → Transformieren → Transformation bearbeiten:
+          In der {scene === "pause" ? "Pausen-" : "Spiel-"}Szene die Kamera-Quelle <b className="text-gray-200">{greenscreen ? "über" : "unter"}</b> die Overlay-Quelle
+          ziehen{greenscreen ? " und ihr den Filter „Chroma Key“ (bzw. deine Freistellung) geben" : ""}, dann Rechtsklick → Transformieren → Transformation bearbeiten:
         </p>
         <p className="font-mono text-gray-200">
           Position {rect.x} × {rect.y} px · Größe {rect.width} × {rect.height} px
         </p>
-        {scene === "pause" && <p>In der Pause spart das Overlay den Hintergrund an dieser Stelle aus, damit die Kamera durchscheint.</p>}
+        {scene === "pause" && !greenscreen && <p>In der Pause spart das Overlay den Hintergrund an dieser Stelle aus, damit die Kamera durchscheint.</p>}
       </div>
     </div>
   );

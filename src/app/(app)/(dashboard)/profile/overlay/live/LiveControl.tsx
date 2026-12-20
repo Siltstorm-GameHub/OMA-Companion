@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { usePolling } from "@/lib/usePolling";
 import {
   Eye, EyeOff, Maximize2, X, Smartphone, Settings, Radio, Loader2, Timer, Swords, Moon, Rocket, Clapperboard, LogOut, LayoutGrid, Tv2, History,
-  ArrowRight as SkipForward, Trophy,
+  ArrowRight as SkipForward, Trophy, Camera,
 } from "@/components/icons";
 import { SCENE_LABELS, type OverlayControl, type OverlayScene } from "@/components/overlay/types";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
@@ -34,6 +34,7 @@ type ControlState = {
 const SCENES: { key: OverlayScene; icon: typeof Swords; hint: string }[] = [
   { key: "gameplay", icon: Swords,       hint: "Kacheln übers Spiel" },
   { key: "pause",    icon: Moon,         hint: "Vollbild-Pause" },
+  { key: "camera",   icon: Camera,       hint: "Kamera groß, ohne Spiel" },
   { key: "intro",    icon: Rocket,       hint: "Clips + Countdown" },
   { key: "clips",    icon: Clapperboard, hint: "Community-Clips" },
   { key: "outro",    icon: LogOut,       hint: "Clips zum Schluss" },
@@ -195,7 +196,7 @@ export default function LiveControl() {
         <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
           <Tv2 className="w-3.5 h-3.5" /> Szene
         </h2>
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           {SCENES.map(({ key, icon: Icon, hint }) => {
             const active = control.scene === key;
             return (

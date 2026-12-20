@@ -17,7 +17,7 @@ import {
   parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout, adaptEventLayout, parseOverlayControl as parseUserControl, activeZoom,
   type StreamerOverlayConfig,
 } from "@/components/overlay/layout";
-import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { EMPTY_CONTROL } from "@/components/overlay/layout";
 import { buildDemoEventState, type DemoFormat } from "@/lib/overlay-demo";
 import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
@@ -595,6 +595,7 @@ export async function getStreamerOverlayPayload(
     clips: preview ? { ...config.clips, muted: true } : config.clips,
     countdownUntil: control.countdownUntil, clipSkip: control.clipSkip,
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
+    cameraScene: config.cameraScene ?? defaultCameraScene(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint, raidTips,
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,

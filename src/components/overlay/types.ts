@@ -4,7 +4,7 @@
  * Speichern der Einstellungen) dieselben Definitionen nutzt.
  */
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
-import type { PauseWidgets, ClipWidgets } from "./sceneLayouts";
+import type { PauseWidgets, ClipWidgets, CameraScene } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
 import type { OverlayTheme } from "./theme";
 import type { EventLook } from "./eventLook";
@@ -281,6 +281,8 @@ export type StreamerOverlayPayload = (
   /** Widgets der Pausen- und der Clip-Szenen (gespeichert oder Standard). */
   pauseLayout: PauseWidgets;
   clipLayout: ClipWidgets;
+  /** Kamera-Szene: Variante, Widgets, Leisten (gespeichert oder Standard). */
+  cameraScene: CameraScene;
   /** "Zusammen ansehen": laufende Einladungs-Session oder Mitstreamer im selben Event (null = keins). */
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */
@@ -315,8 +317,8 @@ export type OverlayTogether = {
 
 /** Szenen des festen Streamer-Links (`&scene=…`) — je OBS-Szene eine eigene Browser-Quelle. */
 // "rewind": die neueste Ausgabe von OMA Rewind als Folien-Schleife (components/news/NewsOverlayView.tsx)
-export type OverlayScene = "gameplay" | "pause" | "intro" | "clips" | "outro" | "rewind";
-export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "intro", "clips", "outro", "rewind"];
+export type OverlayScene = "gameplay" | "pause" | "camera" | "intro" | "clips" | "outro" | "rewind";
+export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "camera", "intro", "clips", "outro", "rewind"];
 export const DEFAULT_PAUSE_TEXT = "Gleich geht's weiter";
 export const DEFAULT_INTRO_TEXT = "Stream startet gleich";
 export const DEFAULT_OUTRO_TEXT = "Danke fürs Zuschauen!";
@@ -326,7 +328,7 @@ export type ClipSource = "all" | "top" | "recent" | "game";
 export const CLIP_SOURCES: ClipSource[] = ["all", "top", "recent", "game"];
 
 export const SCENE_LABELS: Record<OverlayScene, string> = {
-  gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro", rewind: "Rewind",
+  gameplay: "Spiel", pause: "Pause", camera: "Kamera", intro: "Intro", clips: "Clips", outro: "Outro", rewind: "Rewind",
 };
 
 export type ClipSceneConfig = {
@@ -366,7 +368,7 @@ export type OverlayControl = {
   zoom: string | null;
   /** Zeitpunkt (ms), ab dem der Zoom automatisch endet — null = bis zum Zurücksetzen. */
   zoomUntil: number | null;
-  /** Aktive Szene des Links ohne `&scene=` (Spiel, Pause, Intro, Clips, Outro). */
+  /** Aktive Szene des Links ohne `&scene=` (Spiel, Pause, Kamera, Intro, Clips, Outro). */
   scene: OverlayScene;
   /** Ende des Intro-Countdowns (ms seit Epoch), null = keiner. */
   countdownUntil: number | null;

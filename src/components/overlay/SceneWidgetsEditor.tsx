@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LayoutGrid, Tv2, Swords, Trophy, Clapperboard, Radio, Megaphone, Monitor, Link2, Repeat } from "@/components/icons";
+import { LayoutGrid, Tv2, Swords, Trophy, Clapperboard, Radio, Megaphone, Monitor, Link2, Repeat, Info } from "@/components/icons";
 import HelpTip from "./HelpTip";
 import {
   PAUSE_SLOTS, PAUSE_SLOT_LABELS, PAUSE_WIDGET_KEYS, widgetsInSlot,
+  CAMERA_SLOTS, CAMERA_SLOT_LABELS, CAMERA_VARIANTS, cameraWidgetsInSlot, cameraSceneRect,
   type ClipWidgetKey, type ClipWidgets, type PauseSlot, type PauseWidgetKey, type PauseWidgets,
+  type CameraScene, type CameraSlot, type CameraVariant,
 } from "./sceneLayouts";
+import type { FrameConfig } from "./frames";
 
 /**
  * Einstellungen der Vollbild-Szenen: Pause (vier feste Plätze) sowie Intro · Clips · Outro (feste
@@ -215,5 +218,168 @@ export function ClipWidgetsEditor({ value, onChange, previewSrc }: {
       <LivePreview src={src} />
       <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>
     </div>
+  );
+}
+
+/* ── Kamera ── */
+
+const CAMERA_VARIANT_META: Record<CameraVariant, { label: string; hint: string }> = {
+  solo: { label: "Nur Kamera", hint: "Großer Rahmen mittig, darunter Name, Twitch und Socials" },
+  info: { label: "Kamera + Infos", hint: "Rechts zwei Plätze für Turnier- bzw. Community-Widgets" },
+  chat: { label: "Kamera + Chat", hint: "Rechts dein Twitch-Chat im Rahmen – ohne extra OBS-Quelle" },
+};
+
+/** Kleines Schema einer Variante (Kamera, rechte Spalte, Leiste). */
+function VariantSketch({ variant }: { variant: CameraVariant }) {
+  const cam = "absolute rounded-[3px] border-2 border-teal-400/70 bg-teal-400/10";
+  const side = "absolute rounded-[3px] border border-dashed border-white/25";
+  return (
+    <div className="relative w-full aspect-video rounded-lg bg-black/40 border border-white/[0.06] overflow-hidden">
+      {variant === "solo"
+        ? <><span className={cam} style={{ left: "10%", top: "5%", width: "80%", height: "80%" }} /><span className="absolute left-[10%] right-[10%] bottom-[3%] h-[7%] rounded-sm bg-white/15" /></>
+        : <>
+            <span className={cam} style={{ left: "3%", top: "5%", width: "66%", height: "66%" }} />
+            <span className="absolute left-[3%] w-[66%] top-[78%] h-[9%] rounded-sm bg-white/15" />
+            {variant === "info"
+              ? <><span className={side} style={{ left: "72%", top: "5%", width: "25%", height: "42%" }} /><span className={side} style={{ left: "72%", top: "52%", width: "25%", height: "42%" }} /></>
+              : <span className="absolute rounded-[3px] border border-white/30 bg-white/[0.06]" style={{ left: "72%", top: "5%", width: "25%", height: "89%" }} />}
+          </>}
+    </div>
+  );
+}
+
+export function CameraSceneEditor({ value, onChange, frames, onFramesChange, previewSrc, previewControls, twitchConnected }: {
+  value: CameraScene; onChange: (next: CameraScene) => void;
+  /** Greenscreen steht in der Rahmen-Einstellung (gilt für alle Szenen). */
+  frames: FrameConfig; onFramesChange: (next: FrameConfig) => void;
+  previewSrc?: string; previewControls?: React.ReactNode; twitchConnected?: boolean;
+}) {
+  const set = (patch: Partial<CameraScene>) => onChange({ ...value, ...patch });
+  const setSlot = (key: PauseWidgetKey, slot: CameraSlot | null) => {
+    const slots = { ...value.slots };
+    if (slot) slots[key] = slot; else delete slots[key];
+    set({ slots });
+  };
+  const rotating = CAMERA_SLOTS.some(s => cameraWidgetsInSlot(value, s).length > 1);
+  const free = frames.greenscreen && value.greenscreenLook === "free";
+  const rect = cameraSceneRect(value.variant, free);
+
+  return (
+    <>
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 className={sectionTitle}>
+            Aufbau
+            <HelpTip text="Für Momente ohne Spiel – Begrüßung, Just Chatting, Gespräche. Hintergrund ist dein Pausen-Hintergrund, der Rahmen kommt aus deinem Stil. Alles steht an festen Plätzen." />
+          </h2>
+          {value.variant === "info" && previewControls}
+        </div>
+        <div className="grid sm:grid-cols-3 gap-2 mb-4" role="radiogroup" aria-label="Aufbau der Kamera-Szene">
+          {CAMERA_VARIANTS.map(v => (
+            <button key={v} type="button" role="radio" aria-checked={value.variant === v} onClick={() => set({ variant: v })}
+              className={`rounded-xl border p-2.5 text-left transition-colors ${value.variant === v ? "border-teal-500/50 bg-teal-500/[0.08]" : "border-white/[0.06] hover:border-white/20"}`}>
+              <VariantSketch variant={v} />
+              <span className="block text-sm text-gray-200 font-medium mt-2">{CAMERA_VARIANT_META[v].label}</span>
+              <span className="block text-[11px] text-gray-500 leading-snug">{CAMERA_VARIANT_META[v].hint}</span>
+            </button>
+          ))}
+        </div>
+        <LivePreview src={previewSrc} />
+        <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>
+      </div>
+
+      <div className={card}>
+        <h2 className={`${sectionTitle} mb-3`}>Leiste {free ? "über" : "unter"} der Kamera</h2>
+        <div className="grid sm:grid-cols-3 gap-2">
+          {([
+            ["nameplate", "Name", "Namensbanner mit deinem Kanal"],
+            ["twitch", "Twitch", twitchConnected !== false ? "Letzter Follower, letzter Sub, Follower-Ziel – im Wechsel" : "braucht den Twitch-Login im Profil"],
+            ["socials", "Socials", frames.socials.length ? "deine Social-Leiste" : "Einträge legst du unter „Im Spiel → Kamera & Name“ an"],
+          ] as const).map(([key, label, hint]) => (
+            <label key={key} className={`rounded-xl border p-3 flex items-center gap-3 cursor-pointer transition-colors ${value[key] ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-white/[0.06]"}`}>
+              <Switch checked={value[key]} onChange={v => set({ [key]: v })} label={label} />
+              <span className="min-w-0">
+                <span className="block text-sm text-gray-200 font-medium">{label}</span>
+                <span className="block text-[11px] text-gray-500 leading-snug">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {value.variant === "info" && (
+        <div className={card}>
+          <h2 className={`${sectionTitle} mb-1`}>
+            Widgets rechts
+            <HelpTip text="Mit Turnier zeigen sie Tabelle, Live-Info und Match, ohne Turnier nächste Events, Community und wer gerade live ist. Mehrere auf einem Platz wechseln sich ab, leere werden übersprungen." />
+          </h2>
+          <p className="text-[11px] text-gray-500 mb-3">Dieselben Widgets wie in der Pause.</p>
+          <div className="space-y-2">
+            {PAUSE_WIDGET_KEYS.map(key => {
+              const meta = PAUSE_WIDGET_META[key];
+              const current = value.slots[key] ?? null;
+              return (
+                <div key={key} className={`rounded-xl border border-white/[0.06] p-3 flex flex-col sm:flex-row sm:items-center gap-2 ${current ? "" : "opacity-70"}`}>
+                  <div className="flex items-start gap-2 min-w-0">
+                    <meta.icon className="w-4 h-4 text-teal-300 mt-0.5 shrink-0" />
+                    <span>
+                      <span className="block text-sm text-gray-200 font-medium">{meta.label}</span>
+                      <span className="block text-[11px] text-gray-500 leading-snug">{meta.hint}</span>
+                    </span>
+                  </div>
+                  <div className="flex rounded-lg border border-white/[0.08] overflow-hidden text-xs w-fit sm:ml-auto shrink-0" role="radiogroup" aria-label={`Platz für ${meta.label}`}>
+                    {([null, ...CAMERA_SLOTS] as (CameraSlot | null)[]).map(slot => (
+                      <button key={slot ?? "off"} type="button" role="radio" aria-checked={current === slot} onClick={() => setSlot(key, slot)}
+                        className={`px-2.5 py-1.5 transition-colors ${current === slot ? (slot ? "bg-teal-500/20 text-teal-200" : "bg-white/10 text-gray-200") : "text-gray-400 hover:text-gray-200"}`}>
+                        {slot ? CAMERA_SLOT_LABELS[slot] : "Aus"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {rotating && (
+            <div className="mt-4 pt-4 border-t border-white/[0.06]">
+              <p className="text-sm text-gray-200 font-medium mb-1">Wechsel alle {value.rotateSeconds} Sekunden</p>
+              <input type="range" min={6} max={60} step={2} value={value.rotateSeconds}
+                onChange={e => set({ rotateSeconds: Number(e.target.value) })} className="w-full max-w-sm accent-teal-500" aria-label="Wechseltakt" />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className={card}>
+        <label className="flex items-center gap-3 cursor-pointer">
+          <Switch checked={frames.greenscreen} onChange={v => onFramesChange({ ...frames, greenscreen: v })} label="Greenscreen" />
+          <span>
+            <span className="block text-sm text-gray-200 font-medium">Ich nutze einen Greenscreen bzw. eine freigestellte Kamera</span>
+            <span className="block text-[11px] text-gray-500">Gilt für alle Szenen – im Spiel und in der Pause steht dann statt eines Kastens ein leuchtender Boden unter dir.</span>
+          </span>
+        </label>
+        {frames.greenscreen && (
+          <div className="grid sm:grid-cols-2 gap-2 mt-3" role="radiogroup" aria-label="Darstellung mit Greenscreen">
+            {([["framed", "Im Rahmen", "Du stehst im Rahmen vor deinem Hintergrund – und darfst auch herausragen."], ["free", "Frei stehend", "Kein Rahmen: Du stehst unten bündig direkt in der Szene."]] as const).map(([key, label, hint]) => (
+              <button key={key} type="button" role="radio" aria-checked={value.greenscreenLook === key} onClick={() => set({ greenscreenLook: key })}
+                className={`rounded-xl border p-3 text-left transition-colors ${value.greenscreenLook === key ? "border-teal-500/50 bg-teal-500/[0.08]" : "border-white/[0.06] hover:border-white/20"}`}>
+                <span className="block text-sm text-gray-200 font-medium">{label}</span>
+                <span className="block text-[11px] text-gray-500 leading-snug">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="mt-4 pt-4 border-t border-white/[0.06] flex gap-3 text-xs text-gray-400">
+          <Info className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {frames.greenscreen ? "darüber" : "darunter"}</p>
+            {frames.greenscreen
+              ? <p>Kamera-Quelle <b className="text-gray-200">über</b> die Overlay-Quelle ziehen und ihr den Filter „Chroma Key“ (bzw. deine Freistellung) geben. Dann Rechtsklick → Transformieren → Transformation bearbeiten:</p>
+              : <p>Kamera-Quelle <b className="text-gray-200">unter</b> die Overlay-Quelle ziehen – das Overlay spart die Fläche aus. Dann Rechtsklick → Transformieren → Transformation bearbeiten:</p>}
+            <p className="font-mono text-gray-200">Position {rect.x} × {rect.y} px · Größe {rect.width} × {rect.height} px</p>
+            <p>Die Kamera ist hier immer 16:9. Passt deine nicht, schneidest du sie in OBS zu (Alt + Ziehen am Rand).</p>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

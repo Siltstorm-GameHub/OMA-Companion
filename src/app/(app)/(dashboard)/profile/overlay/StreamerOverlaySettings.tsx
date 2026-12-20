@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   Tv2, Check, Copy, RefreshCw, Loader2, Radio, Move, Zap, ChevronDown,
-  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Sparkles,
+  Clapperboard, Moon, Smartphone, Rocket, LogOut, Music, History, Timer, LayoutGrid, Settings, Wand2, Users, MessageCircle, Sparkles, Camera,
 } from "@/components/icons";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
 import HelpTip from "@/components/overlay/HelpTip";
@@ -145,6 +145,7 @@ export default function StreamerOverlaySettings({
 
   const sceneUrl = (scene: string) => { const u = new URL(overlayUrl); u.searchParams.set("scene", scene); return u.toString(); };
   const pauseUrl = sceneUrl("pause");
+  const cameraUrl = sceneUrl("camera");
   const introUrl = sceneUrl("intro");
   const clipsUrl = sceneUrl("clips");
   const outroUrl = sceneUrl("outro");
@@ -508,6 +509,7 @@ export default function StreamerOverlaySettings({
                   </p>
                   <div className="space-y-3">
                     <SceneLink icon={Moon} label="Pause" hint="immer Pausen-Szene" url={pauseUrl} dragUrl={obsDragUrl(pauseUrl, "OMA Pause")} />
+                    <SceneLink icon={Camera} label="Kamera" hint="große Kamera ohne Spiel" url={cameraUrl} dragUrl={obsDragUrl(cameraUrl, "OMA Kamera")} />
                     <SceneLink icon={Rocket} label="Intro" hint="Clips + Countdown" url={introUrl} dragUrl={obsDragUrl(introUrl, "OMA Intro")} />
                     <SceneLink icon={Clapperboard} label="Clips" hint="Clip-Pause" url={clipsUrl} dragUrl={obsDragUrl(clipsUrl, "OMA Clips")} />
                     <SceneLink icon={LogOut} label="Outro" hint="Clips zum Schluss" url={outroUrl} dragUrl={obsDragUrl(outroUrl, "OMA Outro")} />
