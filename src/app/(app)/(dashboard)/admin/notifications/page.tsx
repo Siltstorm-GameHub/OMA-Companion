@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import NotificationRulesPanel from "./NotificationRulesPanel";
 import BroadcastPanel from "./BroadcastPanel";
 import { ensureDefaultNotificationRules } from "@/lib/notification-rules-ensure";
+import { ruleNotificationType } from "@/lib/notify-dispatch";
+import { PREF_CATEGORIES, PREF_KEY } from "@/lib/notification-prefs";
 
 interface DiscordEmoji { id: string; name: string; animated: boolean }
 
@@ -38,6 +40,8 @@ export default async function AdminNotificationsPage() {
     ...r,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
+    // Über welchen Schalter Mitglieder diese Meldung abbestellen können
+    memberCategory: PREF_CATEGORIES.find(c => c.key === PREF_KEY[ruleNotificationType(r.key)])?.label ?? null,
   }));
 
   const newsChannelId = process.env.DISCORD_NEWS_CHANNEL_ID ?? null;

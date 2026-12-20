@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { DailyPollBanner } from "@/components/DailyPollBanner";
-import { CalendarPlus, Clapperboard, Crown, Dices, Gamepad2, Gift, Heart, Lightbulb, Rocket, Target, Trophy, Vote } from "@/components/icons";
+import { CalendarPlus, Clapperboard, Crown, Dices, Gamepad2, Gift, Heart, Lightbulb, Newspaper, Rocket, Target, Trophy, Vote } from "@/components/icons";
 import CoinIcon from "@/components/CoinIcon";
 import HomeTaskDismiss from "@/components/HomeTaskDismiss";
 import { homeTaskCoins, type HomeTask, type HomeTaskTone } from "@/lib/home-tasks";
@@ -18,6 +18,7 @@ const ICON: Record<HomeTask["key"], ComponentType<{ className?: string }>> = {
   quest: Target,
   idea: Lightbulb,
   proposal: CalendarPlus,
+  board: Newspaper,
   roadmap: Rocket,
   wanderpokal: Crown,
   year_review: Gift,

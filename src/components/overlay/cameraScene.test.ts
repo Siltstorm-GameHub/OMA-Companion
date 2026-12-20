@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { cameraSceneRect, cameraWidgetsInSlot, defaultCameraScene, sanitizeCameraScene } from "./sceneLayouts";
-import { DEFAULT_FRAME_CONFIG, sanitizeFrameConfig } from "./frames";
+import { DEFAULT_FRAME_CONFIG, isGreenscreen, sanitizeFrameConfig } from "./frames";
 
 describe("Kamera-Szene", () => {
   test("Standard: nur Kamera, alle Leisten an, Rahmen mit Greenscreen", () => {
@@ -36,10 +36,15 @@ describe("Kamera-Szene", () => {
     }
   });
 
-  test("Greenscreen ist aus, bis man ihn einschaltet, und bleibt bei Teil-Updates erhalten", () => {
-    assert.equal(DEFAULT_FRAME_CONFIG.greenscreen, false);
-    const on = sanitizeFrameConfig({ greenscreen: true });
-    assert.equal(on.greenscreen, true);
-    assert.equal(sanitizeFrameConfig({ aspect: "4:3" }, on).greenscreen, true);
+  test("Freistellen gilt je Szene; der alte Schalter für alle wird übernommen", () => {
+    assert.equal(isGreenscreen(DEFAULT_FRAME_CONFIG, "game"), false);
+    const game = sanitizeFrameConfig({ greenscreen: { game: true } });
+    assert.deepEqual(game.greenscreen, { game: true, pause: false, camera: false });
+    // Teil-Update ohne Greenscreen lässt ihn stehen, einzelne Szenen lassen sich umschalten.
+    assert.deepEqual(sanitizeFrameConfig({ aspect: "4:3" }, game).greenscreen, game.greenscreen);
+    assert.deepEqual(sanitizeFrameConfig({ greenscreen: { camera: true } }, game).greenscreen, { game: true, pause: false, camera: true });
+    // Früher: ein Schalter für alle Szenen.
+    assert.deepEqual(sanitizeFrameConfig({ greenscreen: true }).greenscreen, { game: true, pause: true, camera: true });
+    assert.equal(isGreenscreen(null, "camera"), false);
   });
 });

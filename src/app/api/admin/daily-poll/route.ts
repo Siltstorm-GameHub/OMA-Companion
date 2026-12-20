@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { VOTE_COINS } from "@/lib/reward-rules";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { sendPushToAll } from "@/lib/push";
+import { sendPushToAllForType } from "@/lib/push";
 import { sendDiscordDMToAll } from "@/lib/notify-dispatch";
 
 type OptionInput = { label: string; gameName?: string | null; steamAppId?: number | null };
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     const pushBody  = question.trim().slice(0, 120);
     // Event-Umfragen führen direkt auf die Event-Seite, sonst auf die Startseite
     const url = poll.eventId ? `/tournament/${poll.eventId}` : "/dashboard";
-    sendPushToAll({ title: pushTitle, body: pushBody, url }).catch(() => {});
+    sendPushToAllForType("community", { title: pushTitle, body: pushBody, url }).catch(() => {});
     sendDiscordDMToAll({ title: pushTitle, description: pushBody, url, color: 0x2dd4bf }).catch(() => {});
   }
 

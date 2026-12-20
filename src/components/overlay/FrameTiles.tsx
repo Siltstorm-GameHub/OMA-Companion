@@ -11,15 +11,17 @@ import { TickerTile, TopEdge, TwitchGlyph } from "./tiles";
 import { useRotatingIndex } from "./motion";
 import { THEME_VARS, accentA } from "./theme";
 import {
-  FRAME_ELEMENT_KEYS, SOCIAL_PLATFORMS, cameraSize, frameElementSize,
+  FRAME_ELEMENT_KEYS, SOCIAL_PLATFORMS, cameraSize, frameElementSize, isGreenscreen,
   type CameraStyle, type FrameConfig, type FrameElementKey, type SocialLink,
 } from "./frames";
 import { displayName, type OverlayLayout, type OverlayStreamer } from "./types";
 
 const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-export function FrameLayer({ layout, config, streamer }: {
+export function FrameLayer({ layout, config, streamer, scene }: {
   layout: OverlayLayout<FrameElementKey>; config: FrameConfig; streamer: OverlayStreamer;
+  /** Szene der Ebene — die Kamera kann je Szene freigestellt sein. */
+  scene: "game" | "pause";
 }) {
   // Ohne Rahmen-Daten (z.B. kurz nach einem Update von einem älteren Server) einfach nichts zeigen.
   if (!layout || !config || Object.keys(layout.elements).length === 0) return null;
@@ -32,7 +34,7 @@ export function FrameLayer({ layout, config, streamer }: {
         switch (key) {
           case "camera": {
             const { width, height } = cameraSize(layout.elements.camera!, config.aspect);
-            return config.greenscreen
+            return isGreenscreen(config, scene)
               ? <GreenscreenFloor width={width} height={height} />
               : <CameraFrame width={width} height={height} variant={config.style} />;
           }

@@ -45,12 +45,31 @@ export type FrameConfig = {
   nameSub: string | null;
   /** Einträge der Social-Leiste (wechseln sich ab). */
   socials: SocialLink[];
-  /** Greenscreen bzw. freigestellte Kamera: kein Kasten und kein Loch im Hintergrund — die Kamera
-   *  liegt in OBS ÜBER dem Overlay, freigestellt per Chroma-Key. */
-  greenscreen: boolean;
+  /** Freigestellte Kamera (Greenscreen oder virtuell entfernter Hintergrund) — je Szene, weil viele
+   *  im Spiel freigestellt, im Talk aber mit echtem Hintergrund zu sehen sein wollen. Freigestellt:
+   *  kein Kasten und kein Loch im Hintergrund — die Kamera liegt in OBS ÜBER dem Overlay. */
+  greenscreen: GreenscreenScenes;
 };
 
-export const DEFAULT_FRAME_CONFIG: FrameConfig = { aspect: "16:9", style: "theme", nameSub: null, socials: [], greenscreen: false };
+export type GreenscreenScene = "game" | "pause" | "camera";
+export const GREENSCREEN_SCENES: GreenscreenScene[] = ["game", "pause", "camera"];
+export type GreenscreenScenes = Record<GreenscreenScene, boolean>;
+export const NO_GREENSCREEN: GreenscreenScenes = { game: false, pause: false, camera: false };
+
+export const DEFAULT_FRAME_CONFIG: FrameConfig = { aspect: "16:9", style: "theme", nameSub: null, socials: [], greenscreen: { ...NO_GREENSCREEN } };
+
+/** Ist die Kamera in dieser Szene freigestellt? (Fehlende Daten = nein.) */
+export function isGreenscreen(config: FrameConfig | null | undefined, scene: GreenscreenScene): boolean {
+  return !!config?.greenscreen?.[scene];
+}
+
+/** Früher ein Schalter für alle Szenen (true/false) — wird auf alle Szenen übertragen. */
+function sanitizeGreenscreen(raw: unknown, base: GreenscreenScenes): GreenscreenScenes {
+  if (typeof raw === "boolean") return { game: raw, pause: raw, camera: raw };
+  if (!raw || typeof raw !== "object") return { ...base };
+  const r = raw as Record<string, unknown>;
+  return Object.fromEntries(GREENSCREEN_SCENES.map(s => [s, typeof r[s] === "boolean" ? r[s] : base[s]])) as GreenscreenScenes;
+}
 export const NAME_SUB_MAX = 40;
 export const SOCIAL_HANDLE_MAX = 40;
 export const SOCIALS_MAX = 6;
@@ -121,6 +140,6 @@ export function sanitizeFrameConfig(raw: unknown, base: FrameConfig = DEFAULT_FR
     style: CAMERA_STYLES.some(s => s.key === r.style) ? r.style as CameraStyle : base.style,
     nameSub: "nameSub" in r ? cleanText(r.nameSub, NAME_SUB_MAX) : base.nameSub,
     socials,
-    greenscreen: typeof r.greenscreen === "boolean" ? r.greenscreen : base.greenscreen,
+    greenscreen: sanitizeGreenscreen(r.greenscreen, base.greenscreen ?? NO_GREENSCREEN),
   };
 }

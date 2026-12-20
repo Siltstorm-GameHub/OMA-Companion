@@ -173,7 +173,9 @@ export const FEATURES: FeatureDef[] = [
       "Im Feed teilen Mitglieder Beiträge zu Events, Fotos, Clips, Berichte, Interviews und Anleitungen zu Spielen. " +
       "Mit Daumen und Kommentaren zeigst du, was dir gefällt — das fließt in Gehalt und Ansehen der Verfasser ein. " +
       "Neue Clips und die Sieger von Clip des Monats und Clip des Jahres erscheinen ebenfalls im Feed. Zu jedem Clip kannst du einen Beitrag schreiben, " +
-      "der Filter „Clips“ zeigt nur Clips und Beiträge dazu.",
+      "der Filter „Clips“ zeigt nur Clips und Beiträge dazu. " +
+      "Was seit deinem letzten Besuch neu ist, siehst du auf der Startseite: als runde Profilbilder unter der Begrüßung und als Hinweis in „Heute für dich“ — " +
+      "Eventvorschläge zu deinen Lieblingsspielen und Beiträge zu Events, bei denen du dabei warst, zuerst.",
   },
   {
     slug: "eventvorschlaege", kind: "feature", area: "community", title: "Eventvorschläge", icon: "Lightbulb",
@@ -247,7 +249,7 @@ export const FEATURES: FeatureDef[] = [
       "Das Overlay zeigt im Stream, was bei dir und OMA gerade passiert — Rang, laufendes Event, Follower- und Sub-Alerts. " +
       "Die Einstellungen haben drei Bereiche. Unter **Aussehen** wählst du einen Stil (z. B. OMA Glas, Neon, Minimal, Arena, Retro, Brutal, Glitch oder Synthwave). Ein Stil ist ein Komplett-Look: Kacheln, Hintergrund für Pause, Intro, Clips und Outro, Kamera-Rahmen sowie Look und Ton der Alerts passen automatisch dazu. Darunter wählst du unter **Wie anordnen?** eine fertige Anordnung. Im **Feinschliff** änderst du nur, was du anders haben willst – Farben & Schrift, Hintergrund, Kamera-Rahmen oder Alerts –, alles andere folgt weiter dem Stil. Unter **Feinschliff → Alerts** stellst du außerdem alles zu deinen Alerts ein: an/aus, Test-Alerts, Position, Dauer, Lautstärke, Texte je Ereignis und das Follower-Ziel. " +
       "Unter **Aussehen → Automatisch wechseln** bekommt ein Spiel oder eine Eventreihe per Regel automatisch einen anderen Stil – beim Spiel auch ohne Event, sobald deine Twitch-Kategorie passt. Dort legst du auch fest, ob du den Look eines Events übernimmst, nur seine Farben nutzt oder bei deinem Stil bleibst – bei OMA Originals gilt er immer. " +
-      "Unter **Szenen** ordnest du je Szene alles an einem Ort: **Im Spiel** (Kacheln für Normal und Turnier, Twitch-Kacheln, Kamera, Namensbanner und Socials), **Pause**, **Kamera** und **Intro · Clips · Outro**. Die **Kamera**-Szene ist für Momente ohne Spiel: deine Kamera groß in einem Rahmen im Stil deines Overlays – nur die Kamera, mit Turnier- bzw. Community-Widgets rechts oder mit deinem Twitch-Chat rechts; darunter Name, Twitch-Infos und Socials. Wer einen **Greenscreen** nutzt, schaltet das dort ein: Dann stehst du im Rahmen vor deinem Hintergrund oder frei in der Szene, und im Spiel und in der Pause steht statt eines Kastens ein leuchtender Boden unter dir. Pause und Intro/Outro haben feste Plätze: In der Pause steht dein Titel in der Mitte, links und rechts gibt es je einen Platz oben und unten – du wählst nur, welches Widget wo steht; mehrere auf einem Platz wechseln sich ab. In Intro, Clips und Outro schaltest du Titel, Clip-Player mit Clip-Info, Fußzeile und Raid-Tipps an oder aus und legst Texte, Clips und Ton fest. " +
+      "Unter **Szenen** ordnest du je Szene alles an einem Ort: **Im Spiel** (Kacheln für Normal und Turnier, Twitch-Kacheln, Kamera, Namensbanner und Socials), **Pause**, **Kamera** und **Intro · Clips · Outro**. Die **Kamera**-Szene ist für Momente ohne Spiel: deine Kamera groß in einem Rahmen im Stil deines Overlays – nur die Kamera, mit Turnier- bzw. Community-Widgets rechts oder mit deinem Twitch-Chat rechts; darunter Name, Twitch-Infos und Socials. Wer die Kamera mit **Greenscreen** oder virtuell entferntem Hintergrund freistellt, schaltet das je Szene ein – im Spiel und in der Pause unter „Kamera & Name“, in der Kamera-Szene dort. So kannst du im Spiel freigestellt und im Talk mit echtem Hintergrund zu sehen sein. Freigestellt steht im Spiel und in der Pause statt eines Kastens ein leuchtender Boden unter dir; in der Kamera-Szene stehst du im Rahmen vor deinem Hintergrund oder frei im Bild. Pause und Intro/Outro haben feste Plätze: In der Pause steht dein Titel in der Mitte, links und rechts gibt es je einen Platz oben und unten – du wählst nur, welches Widget wo steht; mehrere auf einem Platz wechseln sich ab. In Intro, Clips und Outro schaltest du Titel, Clip-Player mit Clip-Info, Fußzeile und Raid-Tipps an oder aus und legst Texte, Clips und Ton fest. " +
       "Unter **Mehr** findest du gemeinsames Streamen, den Chat für OBS, feste Links je Szene und deine eigenen Clips. " +
       "Du fügst den Link einmal als Browserquelle in OBS ein, danach zeigt die Seite oben nur noch eine Zeile mit dem Verbindungsstatus. In der **Live-Steuerung** schaltest du während des Streams um.",
     steps: ["Profil → OBS-Overlay öffnen", "Link als Browserquelle in OBS einfügen (der Assistent hilft)", "Unter Aussehen einen Stil und eine Anordnung wählen", "Unter Szenen festlegen, was im Spiel wo steht und was Pause, Kamera und Intro/Outro zeigen", "Während des Streams über die Live-Steuerung umschalten"],
@@ -316,7 +318,11 @@ export const FEATURES: FeatureDef[] = [
     slug: "benachrichtigungen", kind: "feature", area: "profil", title: "Benachrichtigungen", icon: "Bell",
     summary: "Erinnerungen und Neuigkeiten in der App, per Push oder Discord.",
     href: "/benachrichtigungen", routes: ["/benachrichtigungen"], membersOnly: true,
-    body: "Die App erinnert dich an Events, meldet Ergebnisse und Antworten auf dein Feedback. Du entscheidest, was du per Push oder Discord bekommen willst.",
+    body:
+      "Die App erinnert dich an Events, meldet Ergebnisse, Münzen und Antworten auf dein Feedback. Auf der Seite **Benachrichtigungen** " +
+      "filterst du nach Thema und siehst alles nach Tagen sortiert. In den **Einstellungen** legst du je Thema fest, ob es in der App, " +
+      "per Push oder per Discord kommt, und stellst eine **Ruhezeit** ein, in der dein Handy still bleibt. Gelesene Meldungen verschwinden nach 60 Tagen.",
+    steps: ["Profil → Einstellungen öffnen", "Je Thema App, Push oder Discord an- oder abwählen", "Auf Wunsch die Ruhezeit einschalten"],
   },
   {
     slug: "funktionen", kind: "feature", area: "profil", title: "Funktionen und Feedback", icon: "Lightbulb",

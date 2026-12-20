@@ -30,7 +30,7 @@ describe("Rahmen-Ebene", () => {
       aspect: "21:9", style: "glow", nameSub: "  Heute:   Rocket League  ",
       socials: [{ platform: "youtube", handle: "@oma" }, { platform: "myspace", handle: "x" }, { platform: "x", handle: "   " }],
     });
-    assert.deepEqual(c, { aspect: "16:9", style: "glow", nameSub: "Heute: Rocket League", socials: [{ platform: "youtube", handle: "@oma" }], greenscreen: false });
+    assert.deepEqual(c, { aspect: "16:9", style: "glow", nameSub: "Heute: Rocket League", socials: [{ platform: "youtube", handle: "@oma" }], greenscreen: { game: false, pause: false, camera: false } });
     // Teil-Update: nicht mitgeschickte Felder bleiben
     assert.equal(sanitizeFrameConfig({ style: "clean" }, { ...DEFAULT_FRAME_CONFIG, aspect: "1:1" }).aspect, "1:1");
   });

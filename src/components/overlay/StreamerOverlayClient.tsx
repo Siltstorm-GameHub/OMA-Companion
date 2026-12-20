@@ -50,7 +50,7 @@ export default function StreamerOverlayClient({
       {skin && <style>{SKIN_CSS}</style>}
       {content}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff" }}>
-        {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} />}
+        {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} scene={frames === payload.pauseFrameLayout ? "pause" : "game"} />}
         {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
         {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} preset={payload.theme?.preset} />}
       </div>

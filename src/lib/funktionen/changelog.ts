@@ -30,6 +30,33 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "community-board", kind: "neu",
+    text: "Auf der Startseite siehst du jetzt, was im Community-Board neu ist: Unter der Begrüßung erscheint für jeden neuen Eintrag ein rundes Profilbild, und „Heute für dich“ sagt Bescheid, was seit deinem letzten Besuch dazugekommen ist.",
+    details: "Angetippte Bilder werden grau, und sobald du das Board öffnest, ist alles gesehen. Eventvorschläge zu deinen Lieblingsspielen und Beiträge zu Events, bei denen du dabei warst, bekommen einen Stern und stehen in „Heute für dich“ an erster Stelle.",
+  },
+  {
+    date: "2026-12-20", feature: "benachrichtigungen", kind: "update",
+    text: "Benachrichtigungen neu sortiert: Du stellst jetzt je Thema ein, ob es in der App, per Push oder per Discord kommt, und kannst eine Ruhezeit festlegen, in der nachts nichts aufs Handy kommt.",
+    details:
+      "- **Einstellungen** (Profil → Einstellungen): neue Themen *Community-Board & Jobs*, *Gameserver* und *Community* (Geburtstage, Nachricht und Umfrage des Tages, Rückblicke). Diese liefen bisher unter „Admin-Nachrichten“.\n" +
+      "- **Ruhezeit**: z. B. 22 bis 8 Uhr kein Push und keine Discord-DM. In der App findest du trotzdem alles.\n" +
+      "- **Benachrichtigungs-Seite**: Filter nach Thema und Gruppen nach Tag (Heute, Gestern …).\n" +
+      "- Texte in App und Push zeigen keine Sternchen mehr, und doppelte Emojis fallen weg.\n" +
+      "- OMA Blocks: Start, Finale und Platzierung im Turnier kommen jetzt auch als Push. Ergebnisse laufen nicht mehr unter „Battle Cards“.\n" +
+      "- Die tägliche Discord-Aktivität kommt nur noch in der App und ersetzt die vom Vortag.\n" +
+      "- Deine bisherigen Einstellungen bleiben erhalten.",
+  },
+  {
+    date: "2026-12-20", feature: "community-board", kind: "update",
+    text: "Beiträge und Eventvorschläge ohne Bild fallen jetzt mehr auf: Eventvorschläge erscheinen als Plakat mit dem Cover des Spiels, Text-Beiträge als Zitat in Farbe, und Beiträge zu einem Event zeigen dessen Cover.",
+    details: "Auch auf der Übersicht sind die Karten unter „Aus der Community“ jetzt gleich breit. Ohne Bild bekommen sie einen Farbverlauf je Art mit Titel und dem Anfang des Textes.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Greenscreen bzw. freigestellte Kamera stellst du jetzt je Szene ein: So bist du z. B. im Spiel ohne Hintergrund zu sehen und in der Kamera-Szene für Talk und Chat mit deinem echten Hintergrund.",
+    details: "Den Schalter findest du im Spiel und in der Pause unter **Kamera & Name**, für die Kamera-Szene direkt dort. Wer bisher den Greenscreen eingeschaltet hatte, hat ihn weiter in allen drei Szenen.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "neu",
     text: "Neue Szene „Kamera“ für Momente ohne Spiel: Deine Kamera steht groß in einem Rahmen im Stil deines Overlays, vor deinem gewählten Hintergrund.",
     details: "Drei Varianten: **Nur Kamera**, **Kamera + Infos** (rechts Turnier- bzw. Community-Widgets, die sich abwechseln) und **Kamera + Chat** (rechts dein Twitch-Chat – ohne extra Quelle in OBS). Unter der Kamera stehen auf Wunsch dein Name, letzter Follower, letzter Sub, Follower-Ziel und deine Socials. Du findest sie unter Szenen → Kamera, in der Live-Steuerung und als festen Link.",

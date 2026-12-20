@@ -11,8 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
-import { createNotificationForUsers, PREF_KEY } from "@/lib/notifications";
-import { sendPushToUsers } from "@/lib/push";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { MAX_TEAMS_PER_USER, isTeamLead } from "@/lib/teams-shared";
 
 export class TeamError extends Error {
@@ -99,20 +98,9 @@ export async function teamLeadIds(squadId: string): Promise<string[]> {
   return rows.map(r => r.userId);
 }
 
-/** In-App + Push an alle, die Team-Meldungen nicht abgeschaltet haben. Fehler brechen nichts ab. */
+/** In-App + Push nach den Team-Einstellungen der Mitglieder. Fehler brechen nichts ab. */
 export async function notifyTeamUsers(userIds: string[], msg: { title: string; body: string; url: string }) {
-  const ids = [...new Set(userIds)];
-  if (ids.length === 0) return;
-  try {
-    await createNotificationForUsers(ids, { type: "team", ...msg });
-    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, notificationPrefs: true } });
-    const eligible = users.filter(u => {
-      try { return JSON.parse(u.notificationPrefs || "{}")[PREF_KEY.team] !== false; } catch { return true; }
-    }).map(u => u.id);
-    await sendPushToUsers(eligible, msg);
-  } catch (err) {
-    console.error("[teams] Benachrichtigung", err);
-  }
+  await notifyUsers(userIds, "team", msg);
 }
 
 /** Neuer Einladungscode — eindeutig (die DB-Spalte hat keinen Unique-Constraint, siehe schema.prisma). */

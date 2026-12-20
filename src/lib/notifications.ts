@@ -1,94 +1,57 @@
 import { prisma } from "@/lib/prisma";
+import { PREF_KEY, categoryOn, deliverOn, parsePrefs, type Channel, type NotificationType } from "@/lib/notification-prefs";
 
-export type NotificationType =
-  | "badge"
-  | "quest"
-  | "event_result"
-  | "event_start"
-  | "points"
-  | "coins"
-  | "clip"
-  | "admin"
-  | "server"
-  | "game"
-  | "event_comment"
-  // Persönliche Event-Meldungen (Check-in, Auslosung, dein Match, Ergebnis …) — eigener Schalter
-  // "Meine Events", getrennt von Ankündigungen neuer Events ("event_start" → Schalter "Neue Events")
-  | "event_personal"
-  // Teams: Einladungen, Beitrittsanfragen, Aufnahme, Rollenwechsel
-  | "team";
+export { PREF_KEY, type NotificationType } from "@/lib/notification-prefs";
 
-// Mapping von NotificationType auf den Präferenz-Key (auch von notify-dispatch.ts genutzt)
-export const PREF_KEY: Record<NotificationType, string> = {
-  badge:        "badge",
-  quest:        "quest",
-  event_result: "event",
-  event_start:  "event",
-  points:       "points",
-  coins:        "points",
-  clip:         "clip",
-  admin:        "admin",
-  server:       "server",
-  game:         "game", // Spieleliste: Angebote, Matches, GameSwipe-Drop und neue Karten
-  event_comment: "eventComment", // Event-Absprachen: neue Nachrichten, Erwähnungen, Status-Meldungen
-  event_personal: "myEvent", // Meine Events: Check-in, Auslosung, dein Match, Ergebnisse, Warteliste
-  team: "team", // Teams: Einladungen, Anfragen, Aufnahme
-};
-
-/** Darf dieser User Meldungen dieses Typs bekommen? (Standard: ja) — für Push und In-App gleich */
+/** Bekommt dieser User Meldungen dieses Typs überhaupt (mindestens ein Kanal an)? Standard: ja. */
 export function prefAllows(notificationPrefs: string | null | undefined, type: NotificationType): boolean {
-  try { return isTypeEnabled(JSON.parse(notificationPrefs || "{}"), type); } catch { return true; }
+  return categoryOn(parsePrefs(notificationPrefs), PREF_KEY[type]);
 }
 
-function isTypeEnabled(prefs: Record<string, boolean>, type: NotificationType): boolean {
-  const key = PREF_KEY[type];
-  // Standardmäßig aktiviert, wenn kein expliziter Eintrag vorhanden
-  return prefs[key] !== false;
+/** Wer von `userIds` darf jetzt über diesen Kanal eine Meldung dieses Typs bekommen (inkl. Ruhezeit)? */
+export async function usersForChannel(userIds: string[], type: NotificationType, channel: Channel, now = new Date()): Promise<string[]> {
+  if (!userIds.length) return [];
+  const users = await prisma.user.findMany({
+    where: { id: { in: [...new Set(userIds)] }, deletedAt: null },
+    select: { id: true, notificationPrefs: true },
+  });
+  return users.filter(u => deliverOn(parsePrefs(u.notificationPrefs), type, channel, now)).map(u => u.id);
 }
 
-// Reine In-App-Schreiber — Discord-DM-Versand übernimmt notify-dispatch.ts zentral,
-// um Doppel-Versand zu vermeiden.
+/** Gelesene Meldungen bleiben 60 Tage, ungelesene 180 Tage — danach räumt der tägliche Aufräum-Job auf. */
+export const READ_NOTIFICATION_RETENTION_DAYS = 60;
+export const UNREAD_NOTIFICATION_RETENTION_DAYS = 180;
+
+export async function cleanupOldNotifications(now = Date.now()): Promise<{ deleted: number }> {
+  const day = 86_400_000;
+  const { count } = await prisma.inAppNotification.deleteMany({
+    where: {
+      OR: [
+        { read: true, createdAt: { lt: new Date(now - READ_NOTIFICATION_RETENTION_DAYS * day) } },
+        { createdAt: { lt: new Date(now - UNREAD_NOTIFICATION_RETENTION_DAYS * day) } },
+      ],
+    },
+  });
+  return { deleted: count };
+}
+
+// Reine In-App-Schreiber. Für Meldungen an Mitglieder besser notifyUsers / dispatchNotification
+// (lib/notify-dispatch.ts) nehmen — die schicken zusätzlich Push und DM nach den Einstellungen.
 
 export async function createNotification(
   userId: string,
   data: { type: NotificationType; title: string; body: string; url?: string },
 ) {
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { notificationPrefs: true },
-    });
-    if (user) {
-      const prefs: Record<string, boolean> = JSON.parse(user.notificationPrefs || "{}");
-      if (!isTypeEnabled(prefs, data.type)) return;
-    }
-  } catch {
-    // Bei Fehler trotzdem erstellen
-  }
-
-  return prisma.inAppNotification.create({ data: { userId, ...data } }).catch(() => {});
+  return createNotificationForUsers([userId], data).catch(() => {});
 }
 
-/** Notification an mehrere User gleichzeitig senden */
+/** In-App-Meldung an mehrere User (nur an die, die den Kanal "App" dieser Kategorie anhaben) */
 export async function createNotificationForUsers(
   userIds: string[],
   data: { type: NotificationType; title: string; body: string; url?: string },
 ) {
-  if (!userIds.length) return;
-
-  // Präferenzen aller User laden und filtern
-  const users = await prisma.user.findMany({
-    where: { id: { in: userIds } },
-    select: { id: true, notificationPrefs: true },
-  });
-
-  const key = PREF_KEY[data.type];
-  const eligibleIds = users
-    .filter((u) => JSON.parse(u.notificationPrefs || "{}")[key] !== false)
-    .map((u) => u.id);
-
+  const eligibleIds = await usersForChannel(userIds, data.type, "app");
   if (!eligibleIds.length) return;
-
   await prisma.inAppNotification.createMany({
     data: eligibleIds.map((userId) => ({ userId, ...data })),
   });

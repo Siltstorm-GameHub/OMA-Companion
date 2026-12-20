@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle, Award, Bell, Briefcase, CalendarDays, Check, CheckCircle2, Clapperboard, Clock, Coins, Crown, Dices,
-  Eye, Flame, Gamepad2, Gem, Handshake, HelpCircle, Images, Lock, Megaphone, MessageCircle, Rocket, ScrollText, StickyNote,
+  Eye, Flame, Gamepad2, Gem, Handshake, HelpCircle, Images, Lock, Megaphone, MessageCircle, Rocket, ScrollText, Server, StickyNote,
   Sparkles, Star, Swords, Target, ThumbsUp, Trophy, Users, Vote, Volume2, X,
 } from "@/components/icons";
 import type { QuestType } from "@/lib/quests-meta";
@@ -17,7 +17,7 @@ export const GLYPHS = {
   award: Award, check: CheckCircle2, tick: Check, cross: X, clock: Clock, clip: Clapperboard, megaphone: Megaphone,
   eye: Eye, fire: Flame, rocket: Rocket, star: Star, users: Users, crown: Crown, images: Images, lock: Lock,
   pin: StickyNote, warning: AlertTriangle, question: HelpCircle, sparkles: Sparkles, dice: Dices, briefcase: Briefcase,
-  gem: Gem, thumbs: ThumbsUp,
+  gem: Gem, thumbs: ThumbsUp, server: Server,
 } satisfies Record<string, LucideIcon>;
 
 export type GlyphName = keyof typeof GLYPHS;
@@ -51,6 +51,7 @@ export function QuestGlyph({ type, className }: { type: string; className?: stri
 export const NOTIFICATION_GLYPH: Record<string, GlyphName> = {
   badge: "award", quest: "scroll", event_result: "check", event_start: "clock", points: "star",
   coins: "coins", clip: "clip", admin: "megaphone", game: "gamepad", event_comment: "chat", team: "users",
+  event_personal: "target", server: "server", community: "sparkles", board: "briefcase",
 };
 
 export function NotificationGlyph({ type, className }: { type: string; className?: string }) {

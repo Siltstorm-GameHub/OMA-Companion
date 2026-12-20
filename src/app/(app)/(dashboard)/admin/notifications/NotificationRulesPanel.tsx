@@ -31,6 +31,8 @@ export type NotificationRuleRow = {
   reminderHoursBefore: number | null;
   isEventNotification: boolean;
   eventAudience: string;
+  /** Schalter in den Mitglieder-Einstellungen, der diese Meldung steuert */
+  memberCategory?: string | null;
 };
 
 interface DiscordEmoji { id: string; name: string; animated: boolean }
@@ -743,6 +745,9 @@ export default function NotificationRulesPanel({ initial, newsChannelId, emojis 
                         {r.label}
                       </p>
                       <p className={`text-xs text-gray-500 mt-0.5 ${isOpen ? "" : "truncate"}`}>{r.description}</p>
+                      {isOpen && r.memberCategory && (
+                        <p className="text-xs text-gray-500 mt-1">Mitglieder steuern das unter <span className="text-gray-300">Einstellungen → {r.memberCategory}</span>.</p>
+                      )}
                     </div>
                   </button>
                   <div className="flex items-center gap-1 shrink-0">

@@ -6,13 +6,13 @@
  *                      mindestens NEW_CARDS_MIN neue Karten dazugekommen sind — höchstens alle
  *                      NOTIFY_GAP_DAYS Tage (auch nicht kurz nach dem Drop-Hinweis).
  *
- * Kanäle, Texte und Discord-Kanal steuern die Regeln in /admin/notifications. Wer Spieleliste-Hinweise im
- * Profil abgeschaltet hat (PREF_KEY.game), bekommt nichts — auch keine Discord-DM.
+ * Kanäle, Texte und Discord-Kanal steuern die Regeln in /admin/notifications. Wer „GameSwipe & Spiele“ in
+ * den Einstellungen ganz abgeschaltet hat, wird gar nicht erst ausgewertet; die Kanäle prüft der Versand.
  */
 
 import { prisma } from "@/lib/prisma";
 import { dispatchNotification } from "@/lib/notify-dispatch";
-import { PREF_KEY } from "@/lib/notifications";
+import { prefAllows } from "@/lib/notifications";
 import { countNewCards, type PlanInput, type WeeklyDrop } from "./deck-plan";
 import { dropInfoOf, loadDeckContext, planFor } from "./deck";
 
@@ -50,7 +50,7 @@ export async function notifySwipeUsers(opts: { dropCreated?: boolean } = {}): Pr
     select: { id: true, notificationPrefs: true, gameSwipeState: true },
   });
   const eligible = users.filter(u => {
-    try { return JSON.parse(u.notificationPrefs || "{}")[PREF_KEY.game] !== false; } catch { return true; }
+    return prefAllows(u.notificationPrefs, "game");
   });
   if (eligible.length === 0) return { drop: 0, newCards: 0 };
   const ids = eligible.map(u => u.id);

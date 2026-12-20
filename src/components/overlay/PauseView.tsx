@@ -13,7 +13,7 @@ import { PAUSE_SLOTS, widgetsInSlot, type PauseSlot, type PauseWidgetKey } from 
 import { ClipCaption, ClipScreen, useClipLoop } from "./ClipPlayer";
 import PauseBackground from "./PauseBackground";
 import { resolvePauseBackground } from "./pauseBackgrounds";
-import { cameraRect } from "./frames";
+import { cameraRect, isGreenscreen } from "./frames";
 import { useEffect, useState } from "react";
 import SkinAmbient from "./SkinAmbient";
 import { cameraHoleMask } from "./FrameTiles";
@@ -76,7 +76,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
   );
 
   // Greenscreen: kein Loch — die freigestellte Kamera liegt in OBS über dem Overlay.
-  const hole = payload.frames && !payload.frames.greenscreen ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null;
+  const hole = payload.frames && !isGreenscreen(payload.frames, "pause") ? cameraRect(payload.pauseFrameLayout, payload.frames.aspect) : null;
   return (
     <OverlayStage lite={lite}>
       <PauseBackground backgroundKey={resolvePauseBackground(payload.pauseBackground, payload.theme?.preset)} lite={lite} hole={hole} />

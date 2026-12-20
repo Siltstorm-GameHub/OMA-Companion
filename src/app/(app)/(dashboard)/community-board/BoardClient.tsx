@@ -50,6 +50,13 @@ export default function BoardClient({ me, coachCard }: { me: BoardMe; coachCard?
   const [justPublished, setJustPublished] = useState(false);
   const [drafts, setDrafts] = useState(0);
 
+  // Board geöffnet → "Neu im Board" auf der Startseite zurücksetzen. Nicht beim Sprung zu einem einzelnen Eintrag
+  // (#proposal-…, aus Stories-Leiste oder Übersicht) — sonst verschwänden die übrigen Stories schon nach dem ersten.
+  useEffect(() => {
+    if (window.location.hash) return;
+    fetch("/api/community-board/seen", { method: "POST" }).catch(() => {});
+  }, []);
+
   // Zahl der eigenen Entwürfe für "Entwürfe" im Verfassen-Feld (neu nach jedem Veröffentlichen)
   useEffect(() => {
     let cancelled = false;

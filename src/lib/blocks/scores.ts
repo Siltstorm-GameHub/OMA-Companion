@@ -9,7 +9,7 @@
 // Belohnung (goals-config.ts) aus und benachrichtigt sie.
 
 import { prisma } from "@/lib/prisma";
-import { createNotification } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { seasonKey, seasonLabel } from "@/lib/month-season";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
 import { getBlocksRewards, rewardLabel, type BlocksPlaceReward } from "./rewards-config";
@@ -157,8 +157,7 @@ export async function finalizeDueBlocksSeasons(now: Date = new Date()): Promise<
       const reward = rewards[i];
       await payReward(ranking[i].userId, `OMA Blocks: Platz ${i + 1} im ${seasonLabel(season)}`, reward);
       const label = rewardLabel(reward);
-      await createNotification(ranking[i].userId, {
-        type: "badge",
+      await notifyUsers([ranking[i].userId], "points", {
         title: `OMA Blocks: Platz ${i + 1} im ${seasonLabel(season)}`,
         body:
           `Mit ${ranking[i].score.toLocaleString("de-DE")} Punkten bist du auf Platz ${i + 1} der Monatswertung gelandet.` +
@@ -198,8 +197,7 @@ async function payGoals(season: string): Promise<void> {
     if (!reached) continue;
     const label = rewardLabel(reached);
     await payReward(row.userId, `OMA Blocks: Monatsziel ${reached.score.toLocaleString("de-DE")} Punkte im ${seasonLabel(season)}`, reached);
-    await createNotification(row.userId, {
-      type: "badge",
+    await notifyUsers([row.userId], "points", {
       title: `OMA Blocks: Monatsziel erreicht`,
       body: `Dein Bestwert im ${seasonLabel(season)}: ${row.score.toLocaleString("de-DE")} Punkte — Ziel ${reached.score.toLocaleString("de-DE")} geschafft. Deine Belohnung: ${label}.`,
       url: "/games/blocks",

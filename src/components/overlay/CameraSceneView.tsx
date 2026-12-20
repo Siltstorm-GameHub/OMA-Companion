@@ -9,6 +9,7 @@ import { resolvePauseBackground } from "./pauseBackgrounds";
 import SkinAmbient from "./SkinAmbient";
 import { RotatingStack, pauseWidgetRenderer } from "./PauseView";
 import { GreenscreenFloor, Nameplate, SocialBar, cameraHoleMask } from "./FrameTiles";
+import { isGreenscreen } from "./frames";
 import { ChatLine } from "./OverlayChatClient";
 import { LastFollowerTile, LastSubTile, FollowGoalTile } from "./TwitchTiles";
 import { TopEdge, tileChrome } from "./tiles";
@@ -32,7 +33,7 @@ export default function CameraSceneView({ payload }: { payload: StreamerOverlayP
   const { lite, streamer } = payload;
   const scene = payload.cameraScene;
   const frames = payload.frames;
-  const greenscreen = !!frames?.greenscreen;
+  const greenscreen = isGreenscreen(frames, "camera");
   const free = greenscreen && scene.greenscreenLook === "free";
   const rect = cameraSceneRect(scene.variant, free);
   const hole = greenscreen ? null : rect;

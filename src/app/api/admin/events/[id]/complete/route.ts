@@ -6,15 +6,13 @@ import { computeEventRewards, hasWinnerFor, parseSpecialRewards, pollWinnerRewar
 import { eventHasPlacement } from "@/lib/event-placement";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { sendPushForType } from "@/lib/push";
-import { createNotificationForUsers } from "@/lib/notifications";
 import { recomputeWanderpocalHolders } from "@/lib/recompute-wanderpocal";
 import { resolveEventPredictions } from "@/lib/predictions";
 import { createPollsForEvent, parsePollsConfigJson } from "@/lib/event-polls";
 import { recomputeSeriesDominionBonus } from "@/lib/dominion-bonus";
 import { announceEventResults } from "@/lib/discord-events";
 import { isEventHidden } from "@/lib/event-visibility";
-import { dispatchEventNotification } from "@/lib/notify-dispatch";
+import { dispatchEventNotification, notifyUsers } from "@/lib/notify-dispatch";
 import { notifyPollResults } from "@/lib/event-poll-notify";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
 import { isPeriodEvent } from "@/lib/event-period";
@@ -1408,8 +1406,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // "Fand nicht statt": keine Ergebnis-Meldungen (Push, In-App, Discord)
   if (firstCompletion && !notHeld && !isEventHidden(event)) {
     // "Meine Events": Push und In-App nur, wenn der Teilnehmer das nicht abgeschaltet hat
-    sendPushForType(participantIds, "event_personal", { title: eventNotifTitle, body: eventNotifBody, url: resultUrl }).catch(() => {});
-    createNotificationForUsers(participantIds, { type: "event_personal", title: eventNotifTitle, body: eventNotifBody, url: resultUrl }).catch(() => {});
+    notifyUsers(participantIds, "event_personal", { title: eventNotifTitle, body: eventNotifBody, url: resultUrl }).catch(() => {});
   }
 
   // Discord-Kanal-Post: nur beim tatsächlichen Übergang "aktiv" → "umfrage" (siehe Bedingung

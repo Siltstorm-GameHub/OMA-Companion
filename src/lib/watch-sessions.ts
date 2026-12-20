@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { createNotificationForUsers } from "@/lib/notifications";
-import { sendPushForType } from "@/lib/push";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { createCache, getCommunityLive } from "@/lib/overlay-state";
 import { memberSelect, toMembers, type WatchGroup, type WatchMember } from "@/lib/watch-together";
 import { freeSlots, isSessionActive, makeSlug, SESSION_MAX_AGE_MS, SESSION_MAX_MEMBERS } from "@/lib/watch-session-rules";
@@ -74,10 +73,7 @@ async function notifyInvites(hostUserId: string, userIds: string[]) {
   const host = await prisma.user.findUnique({ where: { id: hostUserId }, select: { username: true, name: true } });
   const hostName = host?.username ?? host?.name ?? "Ein Mitglied";
   const message = { title: "Einladung: Zusammen streamen", body: `${hostName} lädt dich ein, gemeinsam zu streamen – Zuschauer sehen eure Streams nebeneinander.`, url: LIVE_CONTROL_URL };
-  await Promise.all([
-    createNotificationForUsers(userIds, { type: "event_personal", ...message }),
-    sendPushForType(userIds, "event_personal", message).catch(() => {}),
-  ]);
+  await notifyUsers(userIds, "event_personal", message);
 }
 
 export class SessionError extends Error {

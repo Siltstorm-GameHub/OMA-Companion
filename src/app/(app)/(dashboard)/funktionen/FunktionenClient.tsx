@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Lightbulb, Search, X } from "@/components/icons";
 import { Card } from "@/components/ui";
+import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import { FEATURE_AREAS, FEATURES, isFeatureNew, featureBySlug, NEW_FEATURE_SLUG } from "@/lib/funktionen/catalog";
 import { CHANGELOG, CHANGELOG_GENERAL, changelogKey, type ChangelogKind } from "@/lib/funktionen/changelog";
 import { markRoadmapVisit, readRoadmapVisit } from "@/components/community/RoadmapNewDot";
@@ -189,7 +190,7 @@ export function ChangeRow({ date, kind, text, details, isNew, feature }: {
       <p className="mt-1 text-sm text-fg">{text}</p>
       {details && (
         open
-          ? <p className="mt-1 whitespace-pre-line text-sm text-muted">{details}</p>
+          ? <MarkdownLite text={details} className="mt-1 text-sm text-muted" />
           : <button onClick={() => setOpen(true)} className="mt-1 text-xs font-semibold text-primary-fg hover:underline">Mehr dazu</button>
       )}
     </div>

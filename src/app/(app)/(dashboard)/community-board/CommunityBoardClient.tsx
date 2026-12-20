@@ -23,6 +23,7 @@ import PostPollCard from "@/components/community-jobs/PostPollCard";
 import type { PollView } from "@/lib/post-poll";
 import type { BoardClip } from "@/lib/clip-ref";
 import { ClipFeedCard, ClipMini } from "@/components/clips/BoardClipCards";
+import { ArtSurface, QuoteArt } from "@/components/community/CardArt";
 
 interface Author { id: string; username: string | null; name: string | null; image: string | null; rankPoints: number }
 interface SubEntity { id: string; author: Author; upvotes: number; url?: string; caption?: string }
@@ -244,6 +245,10 @@ function ReportBody({ entry, currentUserId, onChanged, onReportPage, contributin
   }
 
   const categoryLabel = reportCategoryLabel(entry.category);
+  // Ohne eigenes Bild: Event-Cover als Titelbild, sonst der Text als gestaltetes Zitat
+  const hasVisual = !!(entry.coverAsset || entry.gameCover || (entry.media && entry.media.length > 0) || entry.clip || entry.poll);
+  const eventCover = !hasVisual ? entry.event?.coverImageUrl ?? null : null;
+  const textOnly = !hasVisual && !eventCover;
   return (
     <>
       {entry.hasOwnTitle !== false && (onReportPage
@@ -273,9 +278,18 @@ function ReportBody({ entry, currentUserId, onChanged, onReportPage, contributin
         <img src={entry.gameCover.url} alt={entry.gameCover.name ? `Cover: ${entry.gameCover.name}` : ""} className="w-full aspect-video object-cover rounded-control" />
       )}
 
+      {eventCover && (
+        // eslint-disable-next-line @next/next/no-img-element -- Event-Cover (beliebiger Host)
+        <img src={eventCover} alt={entry.event ? `Cover: ${entry.event.title}` : ""} className="w-full aspect-[16/7] object-cover rounded-control" />
+      )}
+
       {open && full !== null
         ? <MarkdownLite text={full} className="text-xs" />
-        : entry.excerpt ? <p className="text-xs text-muted whitespace-pre-line"><EmojiText text={entry.excerpt} /></p> : null}
+        : entry.excerpt
+          ? textOnly
+            ? <QuoteArt kind="report"><EmojiText text={entry.excerpt} /></QuoteArt>
+            : <p className="text-xs text-muted whitespace-pre-line"><EmojiText text={entry.excerpt} /></p>
+          : null}
       {entry.media && <MediaGallery media={entry.media} />}
       {entry.poll && <PostPollCard key={entry.poll.id} poll={entry.poll} isAuthor={entry.author.id === currentUserId} canVote={!!currentUserId} />}
       <div>
@@ -760,7 +774,9 @@ function GuideBody({ entry }: { entry: FeedEntry }) {
   const long = text.length > GUIDE_PREVIEW_CHARS;
   return (
     <>
-      {entry.game && <GameCover game={entry.game} className="w-full h-32" rounded="rounded-lg" fallbackVariant="plain" />}
+      {entry.game
+        ? <GameCover game={entry.game} className="w-full h-32" rounded="rounded-lg" fallbackVariant="plain" />
+        : <ArtSurface kind="guide" className="h-20 rounded-control border border-white/5" />}
       <p className="text-sm font-semibold text-fg">{entry.title}</p>
       {long && !expanded
         ? <p className="text-xs text-muted whitespace-pre-line">{plainExcerpt(text, GUIDE_PREVIEW_CHARS)}</p>
@@ -876,30 +892,42 @@ function ProposalBody({ entry, currentUserId, onChanged }: { entry: FeedEntry; c
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {status === "SCHEDULED"
-          ? <Badge tone="success">Event steht</Badge>
-          : entry.organizer
-            ? <Badge tone="info">{iOrganize ? "Du organisierst das" : `${entry.organizer.name} organisiert das`}</Badge>
-            : <Badge tone="warning">Sucht jemanden, der organisiert</Badge>}
-        {entry.preferredTime && <span className="text-xs text-subtle">Wunschtermin: {entry.preferredTime}</span>}
+      {/* Plakat: Spiel-Cover (sonst Farbverlauf) mit Titel, Spiel und Wunschtermin */}
+      <div className="relative overflow-hidden rounded-control border border-white/5">
+        {entry.game
+          ? <GameCover game={entry.game} className="w-full aspect-[16/8] sm:aspect-[16/6]" rounded="" fallbackVariant="plain" />
+          : <ArtSurface kind="proposal" className="w-full aspect-[16/8] sm:aspect-[16/6]" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/35 to-transparent" />
+        <div className="absolute left-3 top-3">
+          {status === "SCHEDULED"
+            ? <Badge tone="success">Event steht</Badge>
+            : entry.organizer
+              ? <Badge tone="info">{iOrganize ? "Du organisierst das" : `${entry.organizer.name} organisiert das`}</Badge>
+              : <Badge tone="warning">Sucht jemanden, der organisiert</Badge>}
+        </div>
+        <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-3 sm:p-4">
+          <p className="text-lg font-extrabold leading-tight text-fg sm:text-xl [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]">{entry.title}</p>
+          {(entry.game || entry.preferredTime) && (
+            <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+              {entry.game && <span className="rounded-full bg-canvas/80 px-2.5 py-1 text-fg/90">🎮 {entry.game}</span>}
+              {entry.preferredTime && <span className="inline-flex items-center gap-1 rounded-full bg-canvas/80 px-2.5 py-1 text-fg/90"><CalendarDays className="size-3" /> {entry.preferredTime}</span>}
+            </div>
+          )}
+        </div>
       </div>
-      <p className="text-base font-extrabold leading-snug text-fg">{entry.title}</p>
-      {entry.game && (
-        <div className="flex items-center gap-2.5">
-          <GameCover game={entry.game} className="h-10 w-16 shrink-0" rounded="rounded-[0.5rem]" fallbackVariant="plain" />
-          <span className="text-sm font-semibold text-fg/90">{entry.game}</span>
-        </div>
-      )}
       {entry.description && <MarkdownLite text={entry.description} className="text-sm text-fg/90" />}
-      {people.length > 0 && (
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
+        {people.length > 0 && (
           <div className="flex -space-x-2">
-            {people.slice(0, 8).map(p => <RankedAvatar key={p.id} userId={p.id} src={p.image} alt={p.name} size={24} />)}
+            {people.slice(0, 8).map(p => <RankedAvatar key={p.id} userId={p.id} src={p.image} alt={p.name} size={28} />)}
           </div>
-          <span className="text-xs text-subtle">{entry.interested} {entry.interested === 1 ? "wäre" : "wären"} dabei</span>
-        </div>
-      )}
+        )}
+        <span className="text-sm text-muted">
+          {(entry.interested ?? 0) === 0
+            ? "Noch niemand dabei — sei die erste Person!"
+            : <><b className="text-fg">{entry.interested}</b> {entry.interested === 1 ? "wäre" : "wären"} dabei</>}
+        </span>
+      </div>
       {status !== "SCHEDULED" && currentUserId && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface-2 p-2.5">
           {iOrganize ? (

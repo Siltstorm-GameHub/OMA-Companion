@@ -5,6 +5,7 @@ import {
   cleanupEventComments,
   cleanupEventCovers,
 } from "@/lib/content-retention";
+import { cleanupOldNotifications } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ async function step<T>(name: string, fn: () => Promise<T>): Promise<T | { error:
  *  - Event-Kommentare: 7 Tage nach Abschluss des Events
  *  - eigene Event-/Reihen-Titelbilder und Event-Clips: 60 Tage nach Event-Ende (Ausnahmen: aktive Reihe,
  *    Clip des Monats/Jahres)
+ *  - In-App-Benachrichtigungen: gelesen nach 60, ungelesen nach 180 Tagen (lib/notifications.ts)
  * Downloads (hub-downloads/) werden nie angefasst. Läuft täglich (siehe vercel.json), jeder Schritt isoliert.
  */
 export async function GET(req: NextRequest) {
@@ -38,8 +40,9 @@ export async function GET(req: NextRequest) {
   const eventComments = await step("eventComments", () => cleanupEventComments(now));
   const eventCovers = await step("eventCovers", () => cleanupEventCovers(now));
   const eventClips = await step("eventClips", () => cleanupEventClips(now));
+  const notifications = await step("notifications", () => cleanupOldNotifications(now));
 
-  const result = { board, eventComments, eventCovers, eventClips };
+  const result = { board, eventComments, eventCovers, eventClips, notifications };
   const hasError = Object.values(result).some((r) => "error" in r);
   return NextResponse.json(result, { status: hasError ? 500 : 200 });
 }

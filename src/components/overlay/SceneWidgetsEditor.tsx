@@ -9,7 +9,8 @@ import {
   type ClipWidgetKey, type ClipWidgets, type PauseSlot, type PauseWidgetKey, type PauseWidgets,
   type CameraScene, type CameraSlot, type CameraVariant,
 } from "./sceneLayouts";
-import type { FrameConfig } from "./frames";
+import { isGreenscreen, type FrameConfig } from "./frames";
+import { GreenscreenSwitch } from "./FrameSettingsPanel";
 
 /**
  * Einstellungen der Vollbild-Szenen: Pause (vier feste Plätze) sowie Intro · Clips · Outro (feste
@@ -261,7 +262,10 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
     set({ slots });
   };
   const rotating = CAMERA_SLOTS.some(s => cameraWidgetsInSlot(value, s).length > 1);
-  const free = frames.greenscreen && value.greenscreenLook === "free";
+  const gs = isGreenscreen(frames, "camera");
+  // Freigestellt nur in anderen Szenen: In OBS braucht diese Szene dann eine Kamera ohne Freistellung.
+  const mixed = !gs && (isGreenscreen(frames, "game") || isGreenscreen(frames, "pause"));
+  const free = gs && value.greenscreenLook === "free";
   const rect = cameraSceneRect(value.variant, free);
 
   return (
@@ -350,14 +354,8 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
       )}
 
       <div className={card}>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <Switch checked={frames.greenscreen} onChange={v => onFramesChange({ ...frames, greenscreen: v })} label="Greenscreen" />
-          <span>
-            <span className="block text-sm text-gray-200 font-medium">Ich nutze einen Greenscreen bzw. eine freigestellte Kamera</span>
-            <span className="block text-[11px] text-gray-500">Gilt für alle Szenen – im Spiel und in der Pause steht dann statt eines Kastens ein leuchtender Boden unter dir.</span>
-          </span>
-        </label>
-        {frames.greenscreen && (
+        <GreenscreenSwitch value={frames} onChange={onFramesChange} scene="camera" />
+        {gs && (
           <div className="grid sm:grid-cols-2 gap-2 mt-3" role="radiogroup" aria-label="Darstellung mit Greenscreen">
             {([["framed", "Im Rahmen", "Du stehst im Rahmen vor deinem Hintergrund – und darfst auch herausragen."], ["free", "Frei stehend", "Kein Rahmen: Du stehst unten bündig direkt in der Szene."]] as const).map(([key, label, hint]) => (
               <button key={key} type="button" role="radio" aria-checked={value.greenscreenLook === key} onClick={() => set({ greenscreenLook: key })}
@@ -371,12 +369,19 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
         <div className="mt-4 pt-4 border-t border-white/[0.06] flex gap-3 text-xs text-gray-400">
           <Info className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {frames.greenscreen ? "darüber" : "darunter"}</p>
-            {frames.greenscreen
+            <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {gs ? "darüber" : "darunter"}</p>
+            {gs
               ? <p>Kamera-Quelle <b className="text-gray-200">über</b> die Overlay-Quelle ziehen und ihr den Filter „Chroma Key“ (bzw. deine Freistellung) geben. Dann Rechtsklick → Transformieren → Transformation bearbeiten:</p>
               : <p>Kamera-Quelle <b className="text-gray-200">unter</b> die Overlay-Quelle ziehen – das Overlay spart die Fläche aus. Dann Rechtsklick → Transformieren → Transformation bearbeiten:</p>}
             <p className="font-mono text-gray-200">Position {rect.x} × {rect.y} px · Größe {rect.width} × {rect.height} px</p>
             <p>Die Kamera ist hier immer 16:9. Passt deine nicht, schneidest du sie in OBS zu (Alt + Ziehen am Rand).</p>
+            {mixed && (
+              <p className="text-amber-200/90">
+                Im Spiel bzw. in der Pause ist deine Kamera freigestellt, hier nicht: Die Freistellung hängt in OBS an der Kamera-Quelle. Nimm in dieser
+                OBS-Szene eine Kamera-Quelle ohne den Filter – z. B. bei NVIDIA Broadcast die normale statt der Broadcast-Kamera, oder eine
+                geklonte Quelle (Plugin „Source Clone“) ohne Filter.
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -3,10 +3,12 @@
 // home-tasks.test.ts. Die Tagesumfrage ist keine Kachel, sie steht immer direkt aufgeklappt auf
 // der Startseite (HomeTaskBar → DailyPollBanner).
 
+import { boardNewsTask, type BoardNews } from "./board-news";
+
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "clip-year" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal" | "year_review";
+  key: "spin" | "vote" | "clip" | "clip-year" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "board" | "roadmap" | "wanderpokal" | "year_review";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -72,6 +74,8 @@ export interface HomeTaskInput {
   proposalOpen?: { id: string; title: string; interested: number } | null;
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
+  /** Neu im Community-Board seit dem letzten Besuch (lib/board-news.ts) */
+  boardNews?: BoardNews | null;
   /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
    *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … Beide Hinweise lassen sich je Event
    *  wegklicken (Cookie wie bei Ergebnissen, Schlüssel wanderpokalDismissKey(kind, eventId)). */
@@ -229,6 +233,10 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       dismissIds: thanks.map(x => x.id),
     });
   }
+
+  // Neu im Community-Board: Persönliches (Lieblingsspiel, eigenes Event) zuerst, sonst die Zahl
+  const board = boardNewsTask(input.boardNews);
+  if (board) tasks.push({ key: "board", tone: "teal", ...board });
 
   const near = input.quests
     .filter(q => !q.completed && q.target > 0 && q.current / q.target >= QUEST_NEAR_DONE)

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { sendPushToUsers, sendPushToAll } from "@/lib/push";
+import { sendPushForType } from "@/lib/push";
 import { createNotificationForUsers } from "@/lib/notifications";
 import { sendDiscordDMToUsers, sendDiscordDMToAll } from "@/lib/notify-dispatch";
 import { sendDiscordMessage, resolveChannelId } from "@/lib/discord-rest";
@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
   const sent: Record<string, number> = {};
 
   if (channels?.push) {
-    await (all ? sendPushToAll(payload) : sendPushToUsers(targetIds, payload)).catch(() => {});
+    // Nur an Mitglieder, die Push für „Nachrichten vom Team“ anhaben (und gerade keine Ruhezeit haben)
+    await sendPushForType(targetIds, "admin", payload).catch(() => {});
     sent.push = targetIds.length;
   }
 

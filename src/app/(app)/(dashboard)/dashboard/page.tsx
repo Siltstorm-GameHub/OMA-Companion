@@ -43,6 +43,7 @@ import { computeStatStandings, type StatConfig, type LegacyStandingRow } from "@
 import HomeGameservers from "./HomeGameservers";
 import { Suspense } from "react";
 import CommunityBoardWidget from "./CommunityBoardWidget";
+import BoardStories from "./BoardStories";
 import EventChatModule from "./EventChatModule";
 import {
   ModuleHeader, MyMatchModule, QuestsModule, RankingModule, SeriesModule, SquadsModule, UpcomingEventsModule,
@@ -816,6 +817,9 @@ export default async function DashboardPage() {
              ist auf der Übersicht ausgeblendet, damit nichts doppelt dasteht */
           <GuestWelcome />
         )}
+
+        {/* ── Neu im Community-Board seit deinem letzten Besuch (Stories, lib/board-news.ts) ── */}
+        {communityTasks.boardNews && <BoardStories stories={communityTasks.boardNews.stories} />}
 
         <NewsHomeTiles tiles={newsTiles} loggedIn={!!userId} />
 

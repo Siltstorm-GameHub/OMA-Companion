@@ -86,6 +86,8 @@ model User {
   vitrineUpdatedAt      DateTime?
   // Aktuelle Lieblingsspiele: JSON-Array mit bis zu 5 { name, appId } (Steam App-ID für das Cover)
   favoriteGamesJson     String?
+  // Letzter Besuch im Community-Board: "Neu seit deinem letzten Besuch" auf der Startseite (lib/board-news.ts)
+  boardSeenAt           DateTime?
   // Kosmetik-Shop: ausgerüstetes Set { frame, aura, background, title, nameColor } → Artikel-ID aus
   // lib/cosmetics/catalog.ts. Fehlender Key = nichts gewählt, null = bewusst leer (siehe parseEquipped).
   equippedCosmeticsJson String?

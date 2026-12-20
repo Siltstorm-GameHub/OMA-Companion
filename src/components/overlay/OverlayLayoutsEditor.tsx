@@ -6,7 +6,7 @@ import { Swords, Moon, Clapperboard, RotateCcw, Heart, Camera, Gamepad2, LayoutG
 import LayoutEditor from "./LayoutEditor";
 import { SaveStatusBar, type SaveStatus } from "./useOverlayAutoSave";
 import FrameSettingsPanel, { CameraObsHint } from "./FrameSettingsPanel";
-import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayout, frameElementSize, type FrameConfig, type FrameElementKey } from "./frames";
+import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayout, frameElementSize, isGreenscreen, type FrameConfig, type FrameElementKey } from "./frames";
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
@@ -270,11 +270,11 @@ export default function OverlayLayoutsEditor({
         const key = frameScene === "pause" ? "pauseFrames" as const : "frames" as const;
         return (
           <>
-            <FrameSettingsPanel value={frames} onChange={setFrames} />
+            <FrameSettingsPanel value={frames} onChange={setFrames} scene={frameScene} />
             <p className="mb-3 px-1 text-xs text-gray-500">
-              Position und Größe gelten nur für {frameScene === "pause" ? "die Pause" : "das Spiel"} – Format, Name und Socials für beide.
+              Position und Größe gelten nur für {frameScene === "pause" ? "die Pause" : "das Spiel"} – Freistellen ebenfalls, Format, Name und Socials für beide.
             </p>
-            <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} greenscreen={frames.greenscreen} />
+            <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} greenscreen={isGreenscreen(frames, frameScene)} />
             <LayoutEditor key={key} options={FRAME_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={frameElementSize(frames.aspect)}
               defaultPositions={frameScene === "pause" ? DEFAULT_PAUSE_FRAME_POSITIONS : DEFAULT_FRAME_POSITIONS} value={layouts[key]} onChange={set(key)}
               stacking={false} allowEmpty preview={preview} />

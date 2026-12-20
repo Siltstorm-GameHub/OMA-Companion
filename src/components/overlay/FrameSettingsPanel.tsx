@@ -3,8 +3,8 @@
 import { Plus, Trash2, Camera, Info } from "@/components/icons";
 import HelpTip from "./HelpTip";
 import {
-  CAMERA_ASPECTS, CAMERA_STYLES, SOCIAL_PLATFORMS, SOCIALS_MAX, NAME_SUB_MAX, SOCIAL_HANDLE_MAX, cameraRect,
-  type FrameConfig, type FrameElementKey, type SocialPlatform,
+  CAMERA_ASPECTS, CAMERA_STYLES, SOCIAL_PLATFORMS, SOCIALS_MAX, NAME_SUB_MAX, SOCIAL_HANDLE_MAX, cameraRect, GREENSCREEN_SCENES, isGreenscreen,
+  type FrameConfig, type FrameElementKey, type SocialPlatform, type GreenscreenScene,
 } from "./frames";
 import type { OverlayLayout } from "./types";
 
@@ -27,24 +27,50 @@ export function CameraStylePicker({ value, onChange }: { value: FrameConfig["sty
   );
 }
 
+const SCENE_NAME: Record<GreenscreenScene, string> = { game: "im Spiel", pause: "in der Pause", camera: "in der Kamera-Szene" };
+
+/**
+ * Freigestellte Kamera (Greenscreen oder virtuell entfernter Hintergrund) — je Szene. So kann man im
+ * Spiel freigestellt erscheinen und in der Kamera-Szene den echten Hintergrund zeigen: In OBS bekommt
+ * die Kamera dann nur in der Spiel-Szene den Filter.
+ */
+export function GreenscreenSwitch({ value, onChange, scene }: { value: FrameConfig; onChange: (next: FrameConfig) => void; scene: GreenscreenScene }) {
+  const on = isGreenscreen(value, scene);
+  const others = GREENSCREEN_SCENES.filter(s => s !== scene && isGreenscreen(value, s)).map(s => SCENE_NAME[s]);
+  return (
+    <label className="flex items-start gap-3 cursor-pointer">
+      <input type="checkbox" className="accent-teal-500 w-4 h-4 shrink-0 mt-0.5" checked={on}
+        onChange={e => onChange({ ...value, greenscreen: { ...value.greenscreen, [scene]: e.target.checked } })} />
+      <span>
+        <span className="block text-sm text-gray-200 font-medium">Kamera {SCENE_NAME[scene]} freigestellt (Greenscreen oder Hintergrund entfernt)</span>
+        <span className="block text-[11px] text-gray-500">
+          {scene === "camera"
+            ? "Dann kommt die Kamera in OBS über das Overlay. "
+            : "Statt eines Kastens steht ein leuchtender Boden unter dir, und die Kamera kommt in OBS über das Overlay. "}
+          Gilt nur für diese Szene – so kannst du z. B. im Spiel freigestellt und im Talk mit echtem Hintergrund zu sehen sein.
+          {others.length > 0 && <> Freigestellt außerdem: {others.join(", ")}.</>}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 /**
  * Einstellungen der Rahmen-Ebene, die für Spiel und Pause gleich sind: Kamera-Format und -Rahmen,
  * zweite Zeile des Namensbanners, Einträge der Social-Leiste. Position und Größe stehen im Layout.
  */
-export default function FrameSettingsPanel({ value, onChange }: { value: FrameConfig; onChange: (next: FrameConfig) => void }) {
+export default function FrameSettingsPanel({ value, onChange, scene }: {
+  value: FrameConfig; onChange: (next: FrameConfig) => void;
+  /** Szene, für die der Greenscreen-Schalter gilt (alles andere gilt für Spiel und Pause gemeinsam). */
+  scene: GreenscreenScene;
+}) {
   const set = (patch: Partial<FrameConfig>) => onChange({ ...value, ...patch });
   const setSocial = (i: number, patch: Partial<FrameConfig["socials"][number]>) =>
     set({ socials: value.socials.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
   return (
     <div className="glass rounded-2xl p-5 mb-4 space-y-4">
-      <label className="flex items-center gap-3 cursor-pointer">
-        <input type="checkbox" className="accent-teal-500 w-4 h-4 shrink-0" checked={value.greenscreen} onChange={e => set({ greenscreen: e.target.checked })} />
-        <span>
-          <span className="block text-sm text-gray-200 font-medium">Greenscreen bzw. freigestellte Kamera</span>
-          <span className="block text-[11px] text-gray-500">Statt eines Kastens steht ein leuchtender Boden unter dir, und die Kamera kommt in OBS über das Overlay. Gilt für alle Szenen.</span>
-        </span>
-      </label>
+      <GreenscreenSwitch value={value} onChange={onChange} scene={scene} />
 
       <div>
         <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium mb-1.5">
