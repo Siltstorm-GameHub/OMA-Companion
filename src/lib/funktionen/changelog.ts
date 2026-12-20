@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Im Overlay-Chat steht jetzt vor jeder Nachricht das Twitch-Logo des Kanals, aus dem sie kommt – so sehen Zuschauer beim gemeinsamen Streamen und bei Community-Chats sofort, wer gemeint ist.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "neu",
     text: "Multichat im Overlay: Im Chat für OBS und in der Kamera-Szene mit Chat kannst du jetzt zusätzlich die Chats anderer Community-Kanäle einblenden, die gerade live sind.",
     details: "Unter **Mehr → Chats aus der Community** wählst du: nur dein Chat, alle Mitglieder, die live sind, oder nur ausgewählte Kanäle. Jede Nachricht zeigt farbig, aus welchem Kanal sie kommt; wer offline geht, fällt automatisch heraus.",

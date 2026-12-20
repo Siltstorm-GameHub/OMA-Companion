@@ -497,7 +497,7 @@ export default function StreamerOverlaySettings({
                 <SceneLink icon={MessageCircle} label="Chat für OBS" hint="eigene Quelle, Größe frei wählbar" url={chatUrl} dragUrl={obsDragUrl(chatUrl, "OMA Chat", { width: 420, height: 640 })} />
                 <p className="text-xs text-gray-500 mt-1.5">
                   Zeigt deinen Twitch-Chat, beim gemeinsamen Streamen automatisch die Chats aller Beteiligten und auf Wunsch weitere Community-Chats (unten) – mit
-                  farbiger Markierung, aus welchem Kanal eine Nachricht kommt. Durchsichtig, neue Nachrichten unten.
+                  Kanallogo und Farbe, aus welchem Kanal eine Nachricht kommt. Durchsichtig, neue Nachrichten unten.
                 </p>
               </div>}
               <CommunityChatSettings value={communityChat} onChange={setCommunityChat} members={communityMembers} />

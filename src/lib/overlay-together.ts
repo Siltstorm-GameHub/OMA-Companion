@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getTwitchProfiles, type TwitchProfile } from "@/lib/twitch-profiles";
 import { appBaseUrl } from "@/lib/brand";
 import { createCache } from "@/lib/overlay-state";
 import { MAX_WATCH_CHANNELS, memberSelect, resolveEventWatch, toMembers, type WatchMember } from "@/lib/watch-together";
@@ -62,10 +63,15 @@ async function loadTogether(userId: string, eventId: string | null): Promise<Ove
   };
 }
 
-/** Ergänzt die Streamer-Payload um "Zusammen ansehen" (nicht in der Layout-Vorschau). */
+/** Ergänzt die Streamer-Payload um "Zusammen ansehen" (nicht in der Layout-Vorschau) und die Kanallogos des Chats. */
 export async function withTogether(payload: StreamerOverlayPayload, userId: string, preview: boolean): Promise<StreamerOverlayPayload> {
   if (preview) return payload;
   const eventId = payload.mode === "event" ? payload.eventId : null;
   const together = await getOverlayTogether(userId, eventId).catch(() => null);
-  return { ...payload, together };
+  // Logos aller Kanäle, die im Overlay-Chat auftauchen können (eigener, gemeinsame, Community) — gecacht.
+  const logins = [payload.streamer.twitchLogin, ...(together?.channels ?? []).map(c => c.login), ...payload.communityChat.map(c => c.login)]
+    .filter((l): l is string => !!l);
+  const profiles = await getTwitchProfiles(logins).catch(() => new Map<string, TwitchProfile>());
+  const chatLogos = Object.fromEntries([...profiles].flatMap(([login, p]) => (p.logo ? [[login, p.logo]] : [])));
+  return { ...payload, together, chatLogos };
 }

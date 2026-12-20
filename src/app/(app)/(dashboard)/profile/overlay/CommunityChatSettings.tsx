@@ -38,7 +38,7 @@ export default function CommunityChatSettings({ value, onChange, members }: {
     <div className="space-y-2.5">
       <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium">
         <Radio className="w-3.5 h-3.5 text-teal-300" /> Chats aus der Community
-        <HelpTip text="Blendet zusätzlich die Chats anderer Mitglieder ein, die gerade live sind – in der Chat-Quelle für OBS und in der Kamera-Szene „Kamera + Chat“. Jede Nachricht zeigt farbig, aus welchem Kanal sie kommt. Wer offline geht, fällt automatisch wieder heraus." />
+        <HelpTip text="Blendet zusätzlich die Chats anderer Mitglieder ein, die gerade live sind – in der Chat-Quelle für OBS und in der Kamera-Szene „Kamera + Chat“. Vor jeder Nachricht stehen Logo und Name des Kanals, aus dem sie kommt. Wer offline geht, fällt automatisch wieder heraus." />
       </p>
       <div className="grid gap-2 sm:grid-cols-3">
         {MODES.map(m => (

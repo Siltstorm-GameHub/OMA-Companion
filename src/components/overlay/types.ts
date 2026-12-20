@@ -291,6 +291,8 @@ export type StreamerOverlayPayload = (
   raidTips: LiveMember[];
   /** Chats anderer Community-Kanäle, die gerade live sind und dazugeschaltet sind (Einstellung „Chat“). */
   communityChat: { login: string; name: string }[];
+  /** Twitch-Kanallogos der Chat-Kanäle (Login → Bild-URL), für die Markierung im Overlay-Chat. */
+  chatLogos: Record<string, string>;
   /** Twitch-Daten (nur mit Twitch-Login im Profil, sonst null). */
   twitch: OverlayTwitch | null;
   twitchLayout: OverlayLayout<TwitchElementKey>;

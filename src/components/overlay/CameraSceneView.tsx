@@ -174,7 +174,7 @@ function ChatColumn({ payload }: { payload: StreamerOverlayPayload }) {
   const own = payload.streamer.twitchLogin ? [{ login: payload.streamer.twitchLogin.toLowerCase(), name: displayName(payload.streamer) }] : [];
   const channels = overlayChatChannels(payload.together?.channels.length ? payload.together.channels : own, payload.communityChat ?? []);
   const { messages } = useMultiChat(channels.map(c => c.login));
-  const byLogin = new Map(channels.map((c, i) => [c.login, { name: c.name, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }]));
+  const byLogin = new Map(channels.map((c, i) => [c.login, { name: c.name, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length], logo: payload.chatLogos?.[c.login] ?? null }]));
   const multi = channels.length > 1;
   return (
     <div data-oma-tile style={{
