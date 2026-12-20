@@ -26,7 +26,12 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
     ctx.setTiedAbove(t => { const s = new Set(t); s.delete(ua); s.delete(ub); return s; });
     setPickIdx(null);
   }
-  const { absentPlayers, toggleAbsent, seriesId, registeredUsers, tournamentStatFields, winnerStatFieldOptions, userStats, userAvgScore, currentDominionStreaks, isAvgFormat, isPollOnly, isFinishedSummary, winnerLocked, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, setRankingDirty, excludedUsers, toggleExcluded, seriesStatFields, dominionCfg, dominionTriggerLabel, placementMap, previewWinners, effectiveParticipationCoins, getPlacementReward, winnerCheck, autoSort, toggleTied, moveUp, moveDown, stepNo, winnerSourceText, nameOf } = ctx;
+  const { absentPlayers, toggleAbsent, seriesId, registeredUsers, tournamentStatFields, winnerStatFieldOptions, userStats, userAvgScore, currentDominionStreaks, isAvgFormat, isPollOnly, isFinishedSummary, winnerLocked, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, setRankingDirty, excludedUsers, toggleExcluded, seriesStatFields, dominionCfg, dominionTriggerLabel, placementMap, previewWinners, effectiveParticipationCoins, getPlacementReward, winnerCheck, autoSort, toggleTied, moveUp, moveDown, stepNo, winnerSourceText, nameOf, avgPlacement, userAvgPlace } = ctx;
+  // Durchschnittswerte mit "Endplatzierung tracken": Ø Platz ist der Wertungswert
+  const avgLabel = (uid: string) => {
+    const v = avgPlacement ? userAvgPlace?.[uid] : userAvgScore[uid];
+    return v == null ? null : `${avgPlacement ? "Ø Platz " : "Ø "}${formatFixed(v, 2)}`;
+  };
   // Sieger-Wertung kommt aus Format und Einstellungen von Event/Reihe — hier nur prüfen.
   // "Korrigieren" öffnet die Auswahl; ohne Vorgabe (kein Gewinner-Stat) muss gewählt werden.
   const [winnerEditing, setWinnerEditing] = useState(false);
@@ -62,7 +67,9 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
               <div className="space-y-1 text-sm text-fg/90">
                 <p>
                   {isAvgFormat
-                    ? <>Gewinnt: {avgDirection === "high" ? "höchster" : "niedrigster"} Durchschnitt pro Runde</>
+                    ? avgPlacement
+                      ? <>Gewinnt: niedrigster Ø Platz. Bei Gleichstand entscheidet der {avgDirection === "high" ? "höchste" : "niedrigste"} Durchschnitt der übrigen Werte.</>
+                      : <>Gewinnt: {avgDirection === "high" ? "höchster" : "niedrigster"} Durchschnitt pro Runde</>
                     : <>Gewinnt: wer am meisten „{statDisplayName(winnerStatField)}“ hat</>}
                 </p>
                 {seriesStatFields.length > 0 && (
@@ -85,7 +92,9 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                       if (!rankingManuallyEdited) autoSort(winnerStatField, v);
                     }}
                   />
-                  <p className="text-xs text-subtle mt-1">Bewertet wird der Durchschnitt pro Runde über alle Stats.</p>
+                  <p className="text-xs text-subtle mt-1">{avgPlacement
+                    ? "Bewertet wird der Ø Platz. Diese Richtung gilt nur bei Gleichstand für den Durchschnitt der übrigen Stats."
+                    : "Bewertet wird der Durchschnitt pro Runde über alle Stats."}</p>
                 </div>
               ) : (
                 <div>
@@ -132,7 +141,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                     {winnerCheck.runnerUp && <>, vor {nameOf(winnerCheck.runnerUp.id)} mit {formatDecimal(winnerCheck.runnerUp.value)}</>})
                   </span>
                 )}
-                {isAvgFormat && <span className="text-xs text-subtle"> (Ø {formatFixed(userAvgScore[previewWinners[0]] ?? 0, 2)})</span>}
+                {isAvgFormat && avgLabel(previewWinners[0]) && <span className="text-xs text-subtle"> ({avgLabel(previewWinners[0])})</span>}
               </p>
             )}
 
@@ -172,7 +181,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
               <span className="text-xs font-semibold text-primary-fg">Reihenfolge</span>
               {!rankingManuallyEdited && (isAvgFormat || winnerStatField) && (
                 <span className="text-xs text-subtle">
-                  — auto-sortiert nach „{isAvgFormat ? `Ø (${avgDirection === "high" ? "höchster" : "niedrigster"} gewinnt)` : statDisplayName(winnerStatField)}“
+                  — auto-sortiert nach „{isAvgFormat ? (avgPlacement ? "Ø Platz (niedrigster gewinnt)" : `Ø (${avgDirection === "high" ? "höchster" : "niedrigster"} gewinnt)`) : statDisplayName(winnerStatField)}“
                 </span>
               )}
               {rankingManuallyEdited && (
@@ -293,9 +302,9 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                         {isAbsent && !isExcluded && (
                           <span className="text-xs text-subtle shrink-0">nicht da</span>
                         )}
-                        {isAvgFormat && userAvgScore[uid] != null && (
+                        {isAvgFormat && avgLabel(uid) && (
                           <span className="text-xs text-subtle tabular-nums shrink-0">
-                            Ø {formatFixed(userAvgScore[uid], 2)}
+                            {avgLabel(uid)}
                           </span>
                         )}
                         {!isAvgFormat && winnerStatField && (

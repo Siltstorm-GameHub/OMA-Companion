@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { applyEventStatOverride, computeEventPoints, computeTurnierpunkte, eventPointsActive, type StatConfig } from "@/lib/series-event-points";
-import { resolveAvgDirection } from "@/lib/avg-stats";
+import { resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { getGameCoverUrl } from "@/lib/game-cover";
 import { getLiveStreamsForLogins } from "@/lib/twitch";
@@ -221,6 +221,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     id: event.id, title: event.title, status: event.status, format: event.format,
     tournamentStatus: event.tournamentStatus, game: event.game, statFields: event.statFields,
     avgDirection: resolveAvgDirection(event.completionData, event.statConfigJson),
+    avgPlacement: event.format === "avg_stats" && resolveAvgPlacement(event.statConfigJson),
     matches: event.matches, participants, ligaPunkteByUser, eventPointsByUser, seriesTable,
     control: parseEventOverlayControl(event.overlayControlJson),
     completedAt: event.completedAt,

@@ -4,6 +4,7 @@ import StatFieldEditor from "@/components/StatFieldEditor";
 import StatPointsTable from "@/components/StatPointsTable";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import TournamentManager from "../TournamentManager";
+import { resolveAvgPlacement } from "@/lib/avg-stats";
 import GoalSummaryLink from "./GoalSummaryLink";
 import CheckInPanel from "./CheckInPanel";
 import { supportsCommunityGoal } from "@/lib/community-goal";
@@ -178,13 +179,23 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 </p>
               </div>
 
-              {/* Durchschnittswerte: keine Platzierung je Runde (die Platz-Spalte gibt es im Spielplan nur
-                  bei Skill-Index, und die Reihenfolge entscheidet allein der Ø). Platz als Stat anlegen. */}
+              {/* Durchschnittswerte: Plätze je Runde fließen in den Ø Platz ein (keine Punkte je Platz),
+                  leere Plätze zählen als nächster Platz, siehe roundPlacements in avg-stats.ts */}
               {tmtFormat === "avg_stats" ? (
-                <p className="pt-2 border-t border-line text-xs text-subtle">
-                  Platzierung je Runde: Leg dafür ein Stat-Feld wie „Platz“ an und stell „niedrigster Ø gewinnt“ ein.
-                  Trag dann allen Mitspielern einer Runde einen Platz ein, auch unterhalb der ersten drei. Leere Felder zählen nicht mit.
-                </p>
+                <div className="pt-2 border-t border-line space-y-3">
+                  <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">
+                    <input type="checkbox" checked={tmtStatConfig.placementEnabled}
+                      onChange={e => setTmtStatConfig(c => ({ ...c, placementEnabled: e.target.checked }))}
+                      className="rounded" />
+                    <span>Endplatzierung tracken</span>
+                  </label>
+                  <p className="text-xs text-subtle -mt-2">
+                    Im Reiter „Spielplan“ trägst du dann jedem Spieler pro Runde einen Platz ein. Gewertet wird der Ø Platz
+                    (niedrigster gewinnt), die übrigen Stats entscheiden nur bei Gleichstand. Du musst nicht alle Plätze eintragen:
+                    Wer in der Runde steht, aber keinen Platz hat, bekommt den nächsten Platz nach dem letzten eingetragenen
+                    (nur Platz 1–3 eingetragen → alle anderen Platz 4). Runden ganz ohne Platz zählen nicht.
+                  </p>
+                </div>
               ) : (
               <div className="pt-2 border-t border-line space-y-3">
                 <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">
@@ -286,6 +297,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 rankStatField={tmRankStatField}
                 goal={resolvedGoal.goal}
                 avgDirection={tmAvgDirection}
+                avgPlacement={resolveAvgPlacement(event.statConfigJson)}
                 notReadyNames={notReadyNames}
               />
             </div>

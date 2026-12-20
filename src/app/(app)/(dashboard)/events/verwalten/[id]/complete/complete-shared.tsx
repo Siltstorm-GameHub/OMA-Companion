@@ -65,6 +65,9 @@ export interface Props {
   format: string | null;
   /** Kombinierter Ø-Wert pro Runde (über alle Stat-Felder) je Spieler — nur bei format "avg_stats" */
   userAvgScore: Record<string, number>;
+  /** Nur avg_stats mit "Endplatzierung tracken": Ø Platz je Spieler (leere Plätze = nächster Platz).
+   *  Gesetzt = der Ø Platz entscheidet, der kombinierte Ø nur bei Gleichstand. */
+  userAvgPlace?: Record<string, number> | null;
   /** Vorbelegung der Ø-Richtung aus den Turnier-Einstellungen des Events (statConfigJson.avgDirection) */
   defaultAvgDirection?: AvgDirection;
   /** Aktueller Dominion-Streak je User VOR diesem Event (aus der Reihen-Rohtabelle) — nur User mit

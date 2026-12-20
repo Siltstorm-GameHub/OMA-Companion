@@ -13,6 +13,15 @@
 
 export type AvgDirection = "high" | "low";
 
+/** Fester Schlüssel im MatchEntry.statsJson für die pro Runde erfasste Platzierung (1 = Erster), siehe
+ *  "Endplatzierung tracken". Skill-Index rechnet sie in Eventpunkte um (series-event-points.ts),
+ *  Durchschnittswerte rechnen sie in den Ø Platz ein (computeAvgTotals). */
+export const PLACEMENT_STAT_KEY = "Platzierung";
+
+/** Wertung bei Durchschnittswerten: Richtung des Stat-Ø und ob "Endplatzierung tracken" an ist. Mit
+ *  Platzierung entscheidet der Ø Platz (niedriger = besser), der Stat-Ø nur bei Gleichstand. */
+export type AvgRanking = { direction: AvgDirection; placement: boolean };
+
 export function parseAvgDirection(v: unknown): AvgDirection | null {
   return v === "high" || v === "low" ? v : null;
 }
@@ -31,6 +40,15 @@ export function resolveAvgDirection(completionData: string | null | undefined, s
   return parseAvgDirection(parseJsonObject(completionData)?.avgWinnerDirection)
     ?? parseAvgDirection(parseJsonObject(statConfigJson)?.avgDirection)
     ?? "high";
+}
+
+/** Ob bei Durchschnittswerten "Endplatzierung tracken" an ist (statConfigJson.trackPlacement, Reiter "Spielplan"). */
+export function resolveAvgPlacement(statConfigJson: string | null | undefined): boolean {
+  return parseJsonObject(statConfigJson)?.trackPlacement === true;
+}
+
+export function resolveAvgRanking(completionData: string | null | undefined, statConfigJson: string | null | undefined): AvgRanking {
+  return { direction: resolveAvgDirection(completionData, statConfigJson), placement: resolveAvgPlacement(statConfigJson) };
 }
 
 /** Eingetragener Zahlenwert eines Stat-Felds, null wenn das Feld fehlt/leer ist. */
@@ -59,22 +77,53 @@ export type AvgTotals = {
   fieldAvgs: Record<string, number | null>;
   /** Kombinierter Ø, null ohne jeden eingetragenen Wert */
   combined: number | null;
+  /** Nur mit "Endplatzierung tracken": Ø Platz inkl. aufgefüllter Runden (siehe roundPlacements),
+   *  null ohne gewertete Runde */
+  placement: number | null;
+  /** Runden, die in den Ø Platz eingehen */
+  placementRounds: number;
 };
+
+/**
+ * Platz je Spieler einer Runde für den Ø Platz bei Durchschnittswerten. Eingetragene Plätze zählen wie
+ * eingetragen. Wer in der Runde steht, aber keinen Platz hat, bekommt den nächsten Platz nach dem
+ * schlechtesten eingetragenen (nur Platz 1–3 eingetragen → alle anderen Platz 4). So drückt eine Runde
+ * ohne eingetragenen Platz den Ø, egal ob nur der Sieger oder alle Plätze erfasst wurden.
+ * Hat in der Runde niemand einen Platz, zählt sie nicht (leere Map) — sonst würde eine Runde, in der
+ * keine Platzierung erfasst wurde, alle gleich bewerten.
+ */
+export function roundPlacements(entries: { userId: string | null; statsJson: string | null }[]): Map<string, number> {
+  const entered = new Map<string, number>();
+  const players: string[] = [];
+  for (const e of entries) {
+    if (!e.userId) continue;
+    players.push(e.userId);
+    const p = readStatValue(parseEntryStats(e.statsJson), PLACEMENT_STAT_KEY);
+    if (p !== null && p >= 1) entered.set(e.userId, p);
+  }
+  const out = new Map<string, number>();
+  if (entered.size === 0) return out;
+  const next = Math.max(...entered.values()) + 1;
+  for (const uid of players) out.set(uid, entered.get(uid) ?? next);
+  return out;
+}
 
 type AvgMatch = {
   playedAt: Date | string | null;
   entries: { userId: string | null; statsJson: string | null }[];
 };
 
-export function computeAvgTotals(matches: AvgMatch[], fields: string[]): Map<string, AvgTotals> {
-  const acc = new Map<string, { rounds: number; sum: Record<string, number>; count: Record<string, number> }>();
+/** placement: "Endplatzierung tracken" ist an — zusätzlich den Ø Platz bilden (siehe roundPlacements). */
+export function computeAvgTotals(matches: AvgMatch[], fields: string[], placement = false): Map<string, AvgTotals> {
+  const acc = new Map<string, { rounds: number; sum: Record<string, number>; count: Record<string, number>; placeSum: number; placeCount: number }>();
   for (const m of matches) {
     if (!m.playedAt) continue;
+    const places = placement ? roundPlacements(m.entries) : null;
     for (const e of m.entries) {
       if (!e.userId) continue;
       const stats = parseEntryStats(e.statsJson);
       let a = acc.get(e.userId);
-      if (!a) { a = { rounds: 0, sum: {}, count: {} }; acc.set(e.userId, a); }
+      if (!a) { a = { rounds: 0, sum: {}, count: {}, placeSum: 0, placeCount: 0 }; acc.set(e.userId, a); }
       let any = false;
       for (const f of fields) {
         const v = readStatValue(stats, f);
@@ -83,6 +132,8 @@ export function computeAvgTotals(matches: AvgMatch[], fields: string[]): Map<str
         a.count[f] = (a.count[f] ?? 0) + 1;
         any = true;
       }
+      const place = places?.get(e.userId);
+      if (place !== undefined) { a.placeSum += place; a.placeCount += 1; any = true; }
       if (any) a.rounds += 1;
     }
   }
@@ -96,7 +147,10 @@ export function computeAvgTotals(matches: AvgMatch[], fields: string[]): Map<str
       if (avg !== null) present.push(avg);
     }
     const combined = present.length > 0 ? present.reduce((s, v) => s + v, 0) / present.length : null;
-    out.set(uid, { rounds: a.rounds, fieldAvgs, combined });
+    out.set(uid, {
+      rounds: a.rounds, fieldAvgs, combined,
+      placement: a.placeCount > 0 ? a.placeSum / a.placeCount : null, placementRounds: a.placeCount,
+    });
   }
   return out;
 }
@@ -125,12 +179,41 @@ export function bestAvgIds(scores: Iterable<[string, number | null | undefined]>
   return ids;
 }
 
-/** Rundensieger nach Ø des einzelnen Eintrags (bei Gleichstand mehrere). */
+/** Reihenfolge zweier Spieler bei Durchschnittswerten (< 0: a vor b). Mit Platzierung zuerst der Ø Platz
+ *  (niedriger = besser), bei Gleichstand der Stat-Ø in der gewählten Richtung. Ohne Wert immer hinten. */
+export function compareAvgTotals(a: AvgTotals | null | undefined, b: AvgTotals | null | undefined, ranking: AvgRanking): number {
+  if (ranking.placement) {
+    const c = compareAvg(a?.placement, b?.placement, "low");
+    if (c !== 0) return c;
+  }
+  return compareAvg(a?.combined, b?.combined, ranking.direction);
+}
+
+/** Der Wert, nach dem gewertet wird (Ø Platz bzw. kombinierter Ø) — für Anzeigen wie "Ø 2,4". */
+export function avgHeadline(t: AvgTotals | null | undefined, ranking: AvgRanking): number | null {
+  return (ranking.placement ? t?.placement : t?.combined) ?? null;
+}
+
+/** Alle IDs auf Platz 1 nach compareAvgTotals; leer, wenn niemand einen Wert hat. */
+export function bestAvgTotalsIds(totals: Map<string, AvgTotals>, ranking: AvgRanking): string[] {
+  const valued = [...totals].filter(([, t]) => avgHeadline(t, ranking) !== null);
+  if (valued.length === 0) return [];
+  valued.sort(([, a], [, b]) => compareAvgTotals(a, b, ranking));
+  const best = valued[0][1];
+  return valued.filter(([, t]) => compareAvgTotals(t, best, ranking) === 0).map(([id]) => id);
+}
+
+/** Rundensieger nach Ø des einzelnen Eintrags (bei Gleichstand mehrere). Mit Platzierung: wer in der
+ *  Runde den besten Platz hat — Runden ohne eingetragenen Platz haben dann keinen Sieger. */
 export function roundWinnerIds(
   entries: { userId: string | null; statsJson: string | null }[],
   fields: string[],
   direction: AvgDirection,
+  placement = false,
 ): string[] {
+  if (placement) {
+    return bestAvgIds([...roundPlacements(entries)], "low");
+  }
   return bestAvgIds(
     entries.filter(e => e.userId).map(e => [e.userId!, entryAvg(e.statsJson, fields)] as [string, number | null]),
     direction,

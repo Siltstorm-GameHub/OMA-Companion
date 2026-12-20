@@ -108,6 +108,8 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
     const cfg = JSON.parse(json) as {
       stats?: { field: string; pointsPer: number }[];
       placementPoints?: Record<string, number>;
+      /** Durchschnittswerte: Endplatzierung tracken (ohne Punkte je Platz, fließt in den Ø ein) */
+      trackPlacement?: unknown;
       avgDirection?: unknown;
       matchParticipationPoints?: unknown;
       matchWinPoints?: unknown;
@@ -115,8 +117,8 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
     const pointsByField: Record<string, number> = {};
     for (const s of cfg.stats ?? []) pointsByField[s.field] = s.pointsPer;
     const placementEntries = Object.entries(cfg.placementPoints ?? {});
-    const placementEnabled = placementEntries.length > 0;
-    const placementPoints = placementEnabled
+    const placementEnabled = placementEntries.length > 0 || cfg.trackPlacement === true;
+    const placementPoints = placementEntries.length > 0
       ? placementEntries
           .map(([place, points]) => ({ place: Number(place), points }))
           .sort((a, b) => a.place - b.place)
@@ -134,6 +136,7 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
 export function buildEventStatConfig(fields: string[], form: EventStatConfigForm, isAvg: boolean, goal: CommunityGoal | null): {
   stats: { field: string; pointsPer: number }[];
   placementPoints: Record<string, number>;
+  trackPlacement?: true;
   avgDirection?: AvgDirection;
   matchParticipationPoints?: number;
   matchWinPoints?: number;
@@ -143,8 +146,9 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   const stats = isAvg ? [] : fields
     .filter(f => (form.pointsByField[f] ?? 0) !== 0)
     .map(f => ({ field: f, pointsPer: form.pointsByField[f] }));
-  // avg_stats: keine Platzierung je Runde (Haken dort ausgeblendet) — alte Einstellungen beim Speichern verwerfen
+  // avg_stats: Plätze fließen in den Ø ein (trackPlacement), Punkte je Platz gibt es dort nicht
   const placementPoints: Record<string, number> = {};
+  const trackPlacement = isAvg && form.placementEnabled;
   if (form.placementEnabled && !isAvg) {
     for (const row of form.placementPoints) {
       if (row.place > 0) placementPoints[String(row.place)] = row.points;
@@ -154,10 +158,10 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   // null = Standard der Reihe übernehmen (nicht speichern); eine 0 wird gespeichert und schaltet ihn ab
   const matchParticipationPoints = form.matchParticipationPoints;
   const matchWinPoints = form.matchWinPoints || 0;
-  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && avgDirection !== "low" && !goal
+  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && !trackPlacement && avgDirection !== "low" && !goal
     && matchParticipationPoints === null && !matchWinPoints) return null;
   return {
-    stats, placementPoints, ...(avgDirection && { avgDirection }),
+    stats, placementPoints, ...(trackPlacement && { trackPlacement: true as const }), ...(avgDirection && { avgDirection }),
     ...(matchParticipationPoints !== null ? { matchParticipationPoints } : {}), ...(matchWinPoints ? { matchWinPoints } : {}),
     ...(goal && { goal }),
   };

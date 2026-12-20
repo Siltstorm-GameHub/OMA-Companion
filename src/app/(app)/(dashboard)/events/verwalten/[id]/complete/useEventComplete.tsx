@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { parseAvgDirection, type AvgDirection } from "@/lib/avg-stats";
+import { compareAvg, parseAvgDirection, type AvgDirection } from "@/lib/avg-stats";
 import { checkWinnerStat, rewardTotals, rewardLines } from "@/lib/event-complete-checks";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { confirmEventTiming, eventTimingWarning } from "@/lib/event-timing-warning";
@@ -12,7 +12,7 @@ import { noopSubscribe, PlacementReward, DominionChange, userName, computeGroups
 export function useEventComplete({
   eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon,
   registeredUsers, rankingUnits, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField,
-  winnerStatSource = "auto", seriesWinnerStatField = null, userStats, format, userAvgScore, defaultAvgDirection = "high",
+  winnerStatSource = "auto", seriesWinnerStatField = null, userStats, format, userAvgScore, userAvgPlace = null, defaultAvgDirection = "high",
   seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson,
   currentDominionStreaks,
   isAdmin, isMod, isReEdit, status, hasPlacement = true,
@@ -23,6 +23,14 @@ export function useEventComplete({
   // Was in der Platzierung sortiert wird: Spieler bzw. im Team-Modus die Teams
   const rankUsers = rankingUnits ?? registeredUsers;
   const isAvgFormat = format === "avg_stats";
+  // Durchschnittswerte mit "Endplatzierung tracken": der Ø Platz entscheidet, der kombinierte Ø nur bei Gleichstand
+  const avgPlacement = isAvgFormat && !!userAvgPlace;
+  // Ohne Wert (kein Ø bzw. kein Ø Platz) immer ans Ende — sonst würde eine fiktive 0 bei "niedrigster gewinnt" oben landen
+  const avgUnscored = (uid: string) => isAvgFormat && (avgPlacement ? userAvgPlace![uid] === undefined : userAvgScore[uid] === undefined);
+  const compareAvgUsers = (a: string, b: string, direction: AvgDirection) =>
+    (Number(avgUnscored(a)) - Number(avgUnscored(b)))
+    || (avgPlacement ? compareAvg(userAvgPlace![a], userAvgPlace![b], "low") : 0)
+    || compareAvg(userAvgScore[a], userAvgScore[b], direction);
   const { confirm, ConfirmDialogElement } = useConfirm();
   // Hinweis oben auf der Seite, solange noch gar nicht abgeschlossen wurde. Nur im Browser berechnet
   // (Server-Snapshot null), damit Server- und Client-Render nicht auseinanderlaufen; als String,
@@ -220,14 +228,8 @@ export function useEventComplete({
   const previewWinners = useMemo(() => {
     if (rankingGroups.length > 0) return rankingGroups[0].filter(id => !excludedUsers.has(id));
     if (isAvgFormat) {
-      let bestVal: number | null = null;
-      let best: string[] = [];
-      for (const [uid, v] of Object.entries(userAvgScore)) {
-        const better = bestVal === null || (avgDirection === "high" ? v > bestVal : v < bestVal);
-        if (better) { bestVal = v; best = [uid]; }
-        else if (v === bestVal) { best.push(uid); }
-      }
-      return best;
+      const scored = Object.keys(avgPlacement ? userAvgPlace! : userAvgScore).sort((a, b) => compareAvgUsers(a, b, avgDirection));
+      return scored.filter(uid => compareAvgUsers(uid, scored[0], avgDirection) === 0);
     }
     if (!winnerStatField) return [];
     let bestVal = -Infinity;
@@ -238,7 +240,8 @@ export function useEventComplete({
       else if (v === bestVal && bestVal > -Infinity) { best.push(uid); }
     }
     return best;
-  }, [rankingGroups, excludedUsers, isAvgFormat, avgDirection, userAvgScore, winnerStatField, userStats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- compareAvgUsers hängt nur an userAvgPlace/userAvgScore
+  }, [rankingGroups, excludedUsers, isAvgFormat, avgDirection, userAvgScore, userAvgPlace, winnerStatField, userStats]);
 
   const pollEligible = useMemo(
     () => registeredUsers.filter(u => !pollExcluded.has(u.id)),
@@ -306,6 +309,14 @@ export function useEventComplete({
   }
   // direction explizit übergebbar: direkt nach setAvgDirection() hält avgDirection noch den alten Wert
   function computeAutoRanking(order: string[], field: string, direction: AvgDirection) {
+    if (isAvgFormat) {
+      const sorted = [...order].sort((a, b) => compareAvgUsers(a, b, direction));
+      const newTied = new Set<string>();
+      for (let i = 1; i < sorted.length; i++) {
+        if (compareAvgUsers(sorted[i], sorted[i - 1], direction) === 0) newTied.add(sorted[i]);
+      }
+      return { sorted, tied: newTied };
+    }
     const dirMul = isAvgFormat && direction === "low" ? 1 : -1;
     // avg_stats: Spieler ohne gespielte Runde (kein Ø) immer ans Ende — sonst würde ihre fiktive 0
     // bei "niedrigster Ø gewinnt" ganz oben landen.
@@ -519,7 +530,7 @@ export function useEventComplete({
     ? openEventPolls.map(p => p.endAt).sort().at(-1) ?? null
     : null;
 
-  return { notHeld, noMatchPlayed, completeNotHeld, rankUsers, pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf };
+  return { notHeld, noMatchPlayed, completeNotHeld, rankUsers, pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf, avgPlacement, userAvgPlace };
 }
 
 export type EventComplete = ReturnType<typeof useEventComplete>;

@@ -1,4 +1,4 @@
-import { readStatValue } from "./avg-stats";
+import { PLACEMENT_STAT_KEY, readStatValue } from "./avg-stats";
 import { parseGoalState } from "./goal-state";
 
 // Gemeinsame Logik zur Berechnung der Tabellenpunkte, die ein einzelnes Event zur Eventreihe
@@ -104,8 +104,9 @@ export function applyEventStatOverride<T extends { stats?: { field: string; poin
 
 /** Fester Schlüssel im MatchEntry.statsJson, unter dem TournamentManager die pro Runde erfasste
  *  Platzierung eines Spielers ablegt (analog zu "Match Win") — kein normales Stat-Feld, wird über
- *  StatConfig.placementPoints in Punkte umgerechnet, siehe extractPlacementPoints. */
-export const PLACEMENT_STAT_KEY = "Platzierung";
+ *  StatConfig.placementPoints in Punkte umgerechnet, siehe extractPlacementPoints. Definiert in
+ *  avg-stats.ts, weil Durchschnittswerte die Platzierung dort in den Ø einrechnen. */
+export { PLACEMENT_STAT_KEY };
 
 /** Spalte der Reihentabelle für die Tabellenpunkte aus erreichten Community-Zielen (goal.rewardSeriesPoints) */
 export const GOAL_BONUS_POINTS_FIELD = "Ziel-Bonus";

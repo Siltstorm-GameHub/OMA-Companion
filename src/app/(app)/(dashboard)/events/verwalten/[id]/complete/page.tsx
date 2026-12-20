@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
+import { computeAvgTotals, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 
@@ -170,9 +170,13 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   // Gleiche Regeln wie Turnierseite/Abschluss-Route, siehe avg-stats.ts (nur gespielte Runden,
   // nicht eingetragene Felder zählen nicht als 0).
   const userAvgScore: Record<string, number> = {};
+  // Mit "Endplatzierung tracken" zusätzlich der Ø Platz — der entscheidet dann (siehe avg-stats.ts)
+  const avgPlacement = event.format === "avg_stats" && resolveAvgPlacement(event.statConfigJson);
+  const userAvgPlace: Record<string, number> | null = avgPlacement ? {} : null;
   if (event.format === "avg_stats") {
-    for (const [uid, t] of computeAvgTotals(event.matches, tournamentStatFields)) {
+    for (const [uid, t] of computeAvgTotals(event.matches, tournamentStatFields, avgPlacement)) {
       if (t.combined !== null) userAvgScore[uid] = t.combined;
+      if (userAvgPlace && t.placement !== null) userAvgPlace[uid] = t.placement;
     }
   }
   // Vorbelegung "höchster/niedrigster Ø gewinnt" aus den Turnier-Einstellungen des Events
@@ -374,6 +378,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       userStats={userStats}
       format={event.format}
       userAvgScore={userAvgScore}
+      userAvgPlace={userAvgPlace}
       defaultAvgDirection={defaultAvgDirection}
       currentDominionStreaks={currentDominionStreaks}
       seriesStatConfig={rawSeriesStatConfig}

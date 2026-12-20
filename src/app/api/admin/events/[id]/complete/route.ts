@@ -22,7 +22,7 @@ import { expandTeamRanking } from "@/lib/teams-shared";
 import { updateQuestProgress } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { bestAvgIds, computeAvgTotals, parseAvgDirection, resolveAvgDirection } from "@/lib/avg-stats";
+import { bestAvgTotalsIds, computeAvgTotals, parseAvgDirection, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 
 type SeriesStatConfig = {
   participationPoints: number;
@@ -484,11 +484,10 @@ async function completeEvent(req: NextRequest, eventId: string) {
     // Durchschnittswerte: kombinierter Ø pro Runde über alle Stat-Felder entscheidet (nicht die Summe)
     // — gleiche Regeln wie Turnierseite/Vorschau, siehe avg-stats.ts
     const fields: string[] = event.statFields ? JSON.parse(event.statFields) : [];
+    // Mit "Endplatzierung tracken" entscheidet der Ø Platz, der kombinierte Ø nur bei Gleichstand
     const direction = parseAvgDirection(body.avgWinnerDirection) ?? resolveAvgDirection(null, event.statConfigJson);
-    eventWinnerIds = bestAvgIds(
-      [...computeAvgTotals(event.matches, fields)].map(([uid, t]) => [uid, t.combined] as [string, number | null]),
-      direction,
-    );
+    const placement = resolveAvgPlacement(event.statConfigJson);
+    eventWinnerIds = bestAvgTotalsIds(computeAvgTotals(event.matches, fields, placement), { direction, placement });
     eventWinnerId = eventWinnerIds[0];
   } else if (effectiveWinnerMode === "stat") {
     // "Eventpunkte" als Sieger-Stat, obwohl alle Stats 0 Punkte geben (alle wären gleichauf) → der

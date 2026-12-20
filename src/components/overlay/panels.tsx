@@ -10,7 +10,7 @@ import RankedAvatar from "@/components/RankedAvatar";
 import { AutoScrollViewport } from "./AutoScrollViewport";
 import { GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeGroupStandings, computeLeagueStandings, groupLabel, knockoutRoundLabel, leagueMemberIds } from "@/lib/tournaments/groupStage";
 import { PanelShell } from "./tiles";
-import { compareAvg, computeAvgTotals, type AvgDirection } from "@/lib/avg-stats";
+import { compareAvgTotals, computeAvgTotals, type AvgDirection } from "@/lib/avg-stats";
 import {
   displayName, PANEL_LIST_HEIGHT, PANEL_LIST_HEIGHT_COMPACT,
   type OverlayMatch, type OverlayUser, type OverlayParticipant, type SeriesTable,
@@ -109,11 +109,13 @@ type RankedRow = {
  *  reiner winnerId-Sieg-Zähler zeigt bei FFA-Formaten für jeden Teilnehmer 0 an. Spiegelt
  *  die Logik aus LigaView/FfaView, nur kompakter fürs Overlay. */
 export function TablePanel({
-  matches, participants, format, statFields, avgDirection = "high", ligaPunkteByUser, eventPointsByUser = {}, compact = true, highlightUserId, movement,
+  matches, participants, format, statFields, avgDirection = "high", avgPlacement = false, ligaPunkteByUser, eventPointsByUser = {}, compact = true, highlightUserId, movement,
 }: PanelMarks & {
   matches: OverlayMatch[]; participants: OverlayParticipant[]; format: string | null; statFields: string | null;
   /** Nur avg_stats: höchster oder niedrigster Ø vorn */
   avgDirection?: AvgDirection;
+  /** Nur avg_stats: "Endplatzierung tracken" — der Ø Platz entscheidet */
+  avgPlacement?: boolean;
   ligaPunkteByUser: Record<string, number>;
   /** Eventpunkte je User (nur FFA-Formate) — bestimmen die Reihenfolge wie auf der Turnierseite */
   eventPointsByUser?: Record<string, number>;
@@ -127,7 +129,7 @@ export function TablePanel({
   const isFfaFamily = format === "ffa" || format === "coop_stats" || format === "avg_stats";
   const title = format === "liga" ? "Liga-Tabelle" : isFfaFamily ? "Gesamtranking" : "Tabelle";
   const ranked = isFfaFamily
-    ? buildFfaRanking(matches, participants, format, statFields, ligaPunkteByUser, compact, avgDirection, eventPointsByUser)
+    ? buildFfaRanking(matches, participants, format, statFields, ligaPunkteByUser, compact, avgDirection, eventPointsByUser, avgPlacement)
     : buildMatchRanking(matches, participants, format, ligaPunkteByUser);
 
   return (
@@ -330,7 +332,7 @@ function buildMatchRanking(
 function buildFfaRanking(
   matches: OverlayMatch[], participants: OverlayParticipant[], format: string, statFieldsJson: string | null,
   ligaPunkteByUser: Record<string, number>, compact: boolean = true, avgDirection: AvgDirection = "high",
-  eventPointsByUser: Record<string, number> = {},
+  eventPointsByUser: Record<string, number> = {}, avgPlacement = false,
 ): RankedRow[] {
   let statFields: string[] = [];
   try { statFields = statFieldsJson ? JSON.parse(statFieldsJson) : []; } catch { /* ignore */ }
@@ -368,7 +370,9 @@ function buildFfaRanking(
   // deshalb identisch zu ffa; nur avg_stats (Durchschnitt statt Summe) bleibt ein Sonderfall.
   const nonCoopStatFields = statFields.filter(f => f !== "Match Win");
   // avg_stats: gleiche Ø-Regeln wie Turnierseite (nur gespielte Runden, leere Felder ≠ 0)
-  const avgTotals = isAvg ? computeAvgTotals(matches, nonCoopStatFields) : null;
+  // Mit "Endplatzierung tracken" zählt der Ø Platz (leere Plätze = nächster Platz)
+  const avgRanking = { direction: avgDirection, placement: isAvg && avgPlacement };
+  const avgTotals = isAvg ? computeAvgTotals(matches, nonCoopStatFields, avgRanking.placement) : null;
   const fmt1 = (v: number | null | undefined) => (v === null || v === undefined ? "–" : formatFixed(v, 1));
   // Nur die Platzierung je Runde wird erfasst, sonst kein Stat: Dann ist die Ø-Platzierung der Wert,
   // um den es geht (Reihenfolge wie in der App: Eventpunkte aus den Platz-Punkten, sonst Ø-Platz).
@@ -401,7 +405,9 @@ function buildFfaRanking(
         secondary = `${t.matchCount} ${t.matchCount === 1 ? "Match" : "Matches"}`;
       } else if (isAvg) {
         const avg = avgTotals?.get(p.userId);
-        primary = avg?.combined != null ? `Ø ${fmt1(avg.combined)}` : "–";
+        primary = avgRanking.placement
+          ? (avg?.placement != null ? `Ø Platz ${formatDecimal(avg.placement, 2)}` : "–")
+          : avg?.combined != null ? `Ø ${fmt1(avg.combined)}` : "–";
         // Vollbild-Ansicht: zusaetzlich zum kombinierten Durchschnitt (primary) auch den
         // Durchschnitt je einzelnem Stat-Feld auflisten, statt nur die eine Zahl zu zeigen.
         if (!compact && nonCoopStatFields.length > 1 && avg?.combined != null) {
@@ -417,7 +423,7 @@ function buildFfaRanking(
         primary = isCoop ? "" : `${t.matchCount} Matches`;
       }
       // Platz je Runde zusätzlich zu anderen Stats: Ø-Platz in der Vollbild-Ansicht mit aufführen
-      if (!placementOnly && !compact && t.placementRounds > 0) statLines.push(`Ø Platz ${formatDecimal(avgPlace(t)!, 2)}`);
+      if (!placementOnly && !avgRanking.placement && !compact && t.placementRounds > 0) statLines.push(`Ø Platz ${formatDecimal(avgPlace(t)!, 2)}`);
       const ligaPunkte = ligaPunkteByUser[p.userId];
       return {
         userId: p.userId, user: p.user, t, primary, secondary,
@@ -427,7 +433,7 @@ function buildFfaRanking(
     })
     .sort((a, b) => {
       // avg_stats: Richtung wie auf der Turnierseite, ohne Ø-Wert immer ans Ende
-      if (avgTotals) return compareAvg(avgTotals.get(a.userId)?.combined, avgTotals.get(b.userId)?.combined, avgDirection);
+      if (avgTotals) return compareAvgTotals(avgTotals.get(a.userId), avgTotals.get(b.userId), avgRanking);
       if (a.t.matchCount === 0 && b.t.matchCount === 0) return 0;
       if (a.t.matchCount === 0) return 1;
       if (b.t.matchCount === 0) return -1;
@@ -474,7 +480,7 @@ export function ParticipantsPanel({ participants, highlightUserId }: { participa
  *  Events ohne Format haben keine Tabelle → leer. */
 export function computeTablePositions(
   matches: OverlayMatch[], participants: OverlayParticipant[], format: string | null, statFields: string | null, avgDirection: AvgDirection = "high",
-  eventPointsByUser: Record<string, number> = {},
+  eventPointsByUser: Record<string, number> = {}, avgPlacement = false,
 ): Map<string, { position: number; of: number; group: number | null }> {
   const out = new Map<string, { position: number; of: number; group: number | null }>();
   if (!format || format === "single_elimination" || format === "double_elimination") return out;
@@ -485,7 +491,7 @@ export function computeTablePositions(
   }
   const isFfaFamily = format === "ffa" || format === "coop_stats" || format === "avg_stats";
   const ranked = isFfaFamily
-    ? buildFfaRanking(matches, participants, format, statFields, {}, true, avgDirection, eventPointsByUser)
+    ? buildFfaRanking(matches, participants, format, statFields, {}, true, avgDirection, eventPointsByUser, avgPlacement)
     : buildMatchRanking(matches, participants, format, {});
   ranked.forEach((r, i) => out.set(r.userId, { position: i + 1, of: ranked.length, group: null }));
   return out;

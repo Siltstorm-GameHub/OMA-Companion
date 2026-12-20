@@ -120,7 +120,7 @@ export function nowForDatetimeLocal(): string {
 // ─── Main Manager (tournament exists) ────────────────────────────────────────
 export default function TournamentManager({
   event, tournament: initial, allUsers, winnerStatKeys = [], matchWinStatKeys = [], placementPoints, standaloneEvent = false,
-  pendingSubmissions = [], pendingCount = 0, pointsCfg = null, goal = null, avgDirection = "high", notReadyNames = null,
+  pendingSubmissions = [], pendingCount = 0, pointsCfg = null, goal = null, avgDirection = "high", avgPlacement = false, notReadyNames = null,
   singleMatch = false, rankStatField = null,
 }: {
   /** Ohne Eventpunkte: Stat, der laut Sieger-Ermittlung entscheidet — die Live-Tabelle sortiert danach */
@@ -138,6 +138,9 @@ export default function TournamentManager({
   goal?: CommunityGoal | null;
   /** Durchschnittswerte: höchster oder niedrigster Ø gewinnt */
   avgDirection?: AvgDirection;
+  /** Durchschnittswerte: "Endplatzierung tracken" an (statConfigJson.trackPlacement) — Platz-Spalte je
+   *  Runde, gewertet wird der Ø Platz (siehe avg-stats.ts) */
+  avgPlacement?: boolean;
   event: Event;
   tournament: Tournament | null;
   allUsers: User[];
@@ -299,7 +302,9 @@ export default function TournamentManager({
   const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent || !!pointsCfg?.matchWinPoints);
   // Platzierungs-Spalte pro Runde nur anzeigen, wenn für dieses Event Punkte je Platz konfiguriert
   // sind (Reiter "Turnier" → Format Kooperativ (Stats), siehe EventEditClient) — sonst unnötig.
-  const trackPlacement = isCoop && !!placementPoints && Object.keys(placementPoints).length > 0;
+  // Durchschnittswerte: ohne Punkte je Platz, die Plätze fließen in den Ø Platz ein (avgPlacement).
+  const isAvgFormat = tournament.format === "avg_stats";
+  const trackPlacement = (isCoop && !!placementPoints && Object.keys(placementPoints).length > 0) || (isAvgFormat && avgPlacement);
   const isLiga = tournament.format === "liga";
   const is1v1  = !isFfa;
   const isRoundRobin = tournament.format === "round_robin";
@@ -1371,7 +1376,12 @@ export default function TournamentManager({
                             </label>
                           );
                         })()}
-                        {trackPlacement && placementPoints && (
+                        {trackPlacement && isAvgFormat && (
+                          <p className="text-xs text-subtle mb-2">
+                            Platz je Spieler: Gewertet wird der Ø Platz. Leere Plätze zählen als nächster Platz nach dem letzten eingetragenen.
+                          </p>
+                        )}
+                        {trackPlacement && !isAvgFormat && placementPoints && (
                           <p className="text-xs text-subtle mb-2">
                             Platzierung in diesem Match → Punkte: {Object.entries(placementPoints)
                               .sort(([a], [b]) => Number(a) - Number(b))
@@ -1516,7 +1526,7 @@ export default function TournamentManager({
   const standingFields = !eventPoints && rankStatField && visibleStatFields.includes(rankStatField)
     ? [rankStatField, ...visibleStatFields.filter(f => f !== rankStatField)]
     : visibleStatFields;
-  const standings = isFfa ? statStandings(statRounds, standingFields, tournament.format, { points: eventPoints, direction: avgDirection }) : [];
+  const standings = isFfa ? statStandings(statRounds, standingFields, tournament.format, { points: eventPoints, direction: avgDirection, placement: isAvgFormat && avgPlacement }) : [];
   // Stat-Formate: Runden-Stats · Liga/K.O. & Co.: Tore laut Ergebnis (lib/community-goal.ts)
   const goalProgress = goal ? computeCommunityGoalProgress(isFfa ? statRounds : tournament.matches, goal) : null;
   const nameOfUser = (uid: string) => {
@@ -1960,14 +1970,14 @@ export default function TournamentManager({
             ))}
             <span className="ml-auto text-xs text-subtle">
               {statView === "table"
-                ? (hasEventPoints ? "Wertung nach Eventpunkten, wie beim Abschluss" : tournament.format === "avg_stats" ? `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt` : `Wertung nach ${standingFields[0] ?? "erstem Stat"}`)
+                ? (tournament.format !== "avg_stats" && hasEventPoints ? "Wertung nach Eventpunkten, wie beim Abschluss" : tournament.format === "avg_stats" ? (avgPlacement ? "Wertung nach Ø Platz · niedrigster gewinnt" : `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt`) : `Wertung nach ${standingFields[0] ?? "erstem Stat"}`)
                 : "Match aufklappen zum Korrigieren"}
             </span>
           </div>
           {goalBar}
           {statView === "table" && (
             <div className="rounded-control border border-line bg-surface-2 p-3">
-              <StatStandingsTable rows={standings} fields={visibleStatFields} isAvg={tournament.format === "avg_stats"}
+              <StatStandingsTable rows={standings} fields={visibleStatFields} isAvg={tournament.format === "avg_stats"} placement={avgPlacement}
                 hasPoints={!!eventPoints} nameOf={nameOfUser} maxRounds={sp?.played ?? 0} />
             </div>
           )}

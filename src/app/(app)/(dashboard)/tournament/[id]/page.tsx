@@ -104,7 +104,7 @@ import { getWanderpocalHoldersMap } from "@/lib/get-wanderpocal-holders";
 import { getMinigamesConfig } from "@/lib/minigames-config";
 import { PREDICTION_MIN_WAGER } from "@/lib/predictions";
 import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, eventPointsActive, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
-import { bestAvgIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgDirection } from "@/lib/avg-stats";
+import { bestAvgTotalsIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgRanking } from "@/lib/avg-stats";
 import { statRoundLabel, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 const GUILD_ID = process.env.DISCORD_GUILD_ID ?? "";
@@ -824,13 +824,11 @@ export default async function TournamentDetailPage({
     m.entries.some(e => (readStatValue(parseEntryStats(e.statsJson), "Match Win") ?? 0) > 0));
   // avg_stats: Richtung aus Abschluss bzw. Event-Einstellung; der Führende ergibt sich aus dem Ø in
   // dieser Richtung, nicht aus den (immer "höher = besser") Eventpunkten.
-  const avgDirection = resolveAvgDirection(event.completionData, event.statConfigJson);
+  // Mit "Endplatzierung tracken" führt der beste Ø Platz (siehe avg-stats.ts).
+  const avgRanking = resolveAvgRanking(event.completionData, event.statConfigJson);
+  const avgDirection = avgRanking.direction;
   const avgLeaderIds = format === "avg_stats"
-    ? bestAvgIds(
-        [...computeAvgTotals(event.matches, event.statFields ? JSON.parse(event.statFields) : [])]
-          .map(([uid, t]) => [uid, t.combined] as [string, number | null]),
-        avgDirection,
-      )
+    ? bestAvgTotalsIds(computeAvgTotals(event.matches, event.statFields ? JSON.parse(event.statFields) : [], avgRanking.placement), avgRanking)
     : undefined;
   const liveLigaPunkte = event.series && isLigaPunkteLive
     ? computeLiveLigaPunkte(
@@ -1683,6 +1681,7 @@ export default async function TournamentDetailPage({
             rankPointsByUser={rankPointsByUser}
             excludedUserIds={[...excludedUserIds]}
             avgWinnerDirection={avgDirection}
+            avgPlacement={avgRanking.placement}
             pollWinnerIds={pollWinnerIds}
             pollLabel={pollLabel}
             pollWinsByUser={pollWinsByUser}

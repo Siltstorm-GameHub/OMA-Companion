@@ -30,8 +30,9 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    date: "2026-12-20", feature: "events-verwalten", kind: "fix",
-    text: "Bei Durchschnittswerten gibt es den Haken „Endplatzierung tracken“ nicht mehr. Er ließ sich setzen, ein Feld zum Eintragen kam aber nie. Für Plätze legst du stattdessen ein Stat-Feld wie „Platz“ an und stellst „niedrigster Ø gewinnt“ ein.",
+    date: "2026-12-20", feature: "turniere", kind: "update",
+    text: "Durchschnittswerte können jetzt die Platzierung je Runde werten: Ist „Endplatzierung tracken“ an, gewinnt der beste Ø Platz. Die übrigen Werte entscheiden nur bei Gleichstand.",
+    details: "Die Leitung muss nicht alle Plätze eintragen. Wer in einer Runde mitspielt, aber keinen Platz hat, zählt als nächster Platz nach dem letzten eingetragenen: Sind nur Platz 1–3 eingetragen, zählen alle anderen als Platz 4. Runden ganz ohne eingetragenen Platz zählen nicht. Vorher ließ sich der Haken bei Durchschnittswerten zwar setzen, ein Feld zum Eintragen kam aber nie.",
   },
   {
     date: "2026-12-19", feature: "blocks", kind: "neu",

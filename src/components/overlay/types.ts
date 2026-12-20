@@ -73,6 +73,8 @@ export type EventOverlayState = {
   statFields: string | null;
   /** Nur avg_stats: höchster oder niedrigster Ø gewinnt (siehe resolveAvgDirection) — fehlt = "high" */
   avgDirection?: "high" | "low";
+  /** Nur avg_stats: "Endplatzierung tracken" an — der Ø Platz entscheidet (siehe avg-stats.ts) */
+  avgPlacement?: boolean;
   matches: OverlayMatch[];
   participants: OverlayParticipant[];
   /** Profildaten des Streamers, dem dieses Overlay gehört — null bei Event-Links ohne

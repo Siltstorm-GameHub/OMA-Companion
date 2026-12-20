@@ -1,5 +1,6 @@
 "use client";
 import TournamentManager from "../TournamentManager";
+import { resolveAvgPlacement } from "@/lib/avg-stats";
 import GoalSummaryLink from "./GoalSummaryLink";
 import CheckInPanel from "./CheckInPanel";
 import type { EventEdit } from "./useEventEdit";
@@ -27,6 +28,7 @@ export default function TabBracket({ ctx }: { ctx: EventEdit }) {
                 rankStatField={tmRankStatField}
                 goal={resolvedGoal.goal}
                 avgDirection={tmAvgDirection}
+                avgPlacement={resolveAvgPlacement(event.statConfigJson)}
                 notReadyNames={notReadyNames}
           />
         </div>
