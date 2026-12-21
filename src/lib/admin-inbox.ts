@@ -5,6 +5,8 @@ import type { AdminCounts } from "./admin-nav";
 import { eventScopeWhere, type EventScope } from "./roles";
 import { coinsAwarded, isLate, pulse, type PulseValue } from "./admin-overview";
 import { getReadyServerCandidates } from "./games/server-candidates-server";
+import { leftLabel, ROUND_ENDING_MS } from "./event-manage";
+import { featureTitle } from "./funktionen/catalog";
 
 /*
  * Admin: offene Aufgaben für die Zähler in der Seitenleiste (/api/admin/nav-counts) und die
@@ -28,11 +30,20 @@ function overdueWhere(now: Date) {
     OR: [{ endAt: null, startAt: { lt: now } }, { endAt: { lt: now } }],
   };
 }
-const tournamentWhere = { tournamentStatus: { in: ["pending", "active"] }, status: { notIn: [...NOT_ACTIVE, "umfrage"] } };
+/**
+ * Turniere, die gerade etwas brauchen. Dauer-Events mit Zeitraum (Zyklen) erst in den letzten 24 Std
+ * vor dem Rundenende — vorher laufen sie nur mit (gleiche Regel wie lib/event-manage.ts → roundEndingSoon).
+ */
+function tournamentWhere(now: Date) {
+  return {
+    tournamentStatus: { in: ["pending", "active"] }, status: { notIn: [...NOT_ACTIVE, "umfrage"] },
+    OR: [{ endAt: null }, { startAt: { gt: now } }, { endAt: { lte: new Date(now.getTime() + ROUND_ENDING_MS) } }],
+  };
+}
 
 export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCounts> {
   const [tournaments, polls, overdue, pendingEvents, pendingSeries, servers, games, d1, d2, d3, studioClips] = await Promise.all([
-    prisma.event.count({ where: tournamentWhere }),
+    prisma.event.count({ where: tournamentWhere(now) }),
     prisma.event.count({ where: { status: "umfrage" } }),
     prisma.event.count({ where: overdueWhere(now) }),
     prisma.event.count({ where: pendingEventWhere }),
@@ -62,7 +73,7 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
 export async function loadManageAttentionCount(scope: EventScope, now: Date = new Date()): Promise<number> {
   const inScope = eventScopeWhere(scope);
   const [tournaments, polls, overdue, approvals] = await Promise.all([
-    prisma.event.count({ where: { AND: [inScope, tournamentWhere] } }),
+    prisma.event.count({ where: { AND: [inScope, tournamentWhere(now)] } }),
     prisma.event.count({ where: { AND: [inScope, { status: "umfrage" }] } }),
     prisma.event.count({ where: { AND: [inScope, overdueWhere(now)] } }),
     scope
@@ -106,6 +117,15 @@ export async function loadAdminInbox(now: Date = new Date()) {
   const disputeQuery = { where: DISPUTED, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } };
   // Server-Kandidaten mit genug Zusagen — parallel zu den übrigen Abfragen
   const readyServersP = getReadyServerCandidates().catch(err => { console.error("[admin] Server-Kandidaten", err); return []; });
+  // Offenes Feedback von /funktionen (Probleme und Fragen ohne Team-Reaktion, neue Wünsche)
+  const feedbackWhere = { status: "open", hiddenAt: null, kind: { in: ["problem", "question", "wish"] } };
+  const feedbackP = Promise.all([
+    prisma.featureFeedback.findMany({
+      where: feedbackWhere, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
+      select: { id: true, kind: true, body: true, feature: true, createdAt: true, author: { select: { name: true, username: true } }, _count: { select: { votes: true } } },
+    }),
+    prisma.featureFeedback.count({ where: feedbackWhere }),
+  ]).catch(err => { console.error("[admin] Feedback", err); return [[], 0] as const; });
 
   const [
     counts, tournaments, pollEvents, overdue, pendingEvents, pendingSeries, applications, games,
@@ -113,7 +133,10 @@ export async function loadAdminInbox(now: Date = new Date()) {
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
     loadAdminCounts(now),
-    prisma.event.findMany({ where: tournamentWhere, orderBy: { startAt: "asc" }, select: { id: true, title: true, startAt: true, tournamentStatus: true } }),
+    prisma.event.findMany({ where: tournamentWhere(now), orderBy: { startAt: "asc" }, select: {
+      id: true, title: true, startAt: true, endAt: true, tournamentStatus: true,
+      _count: { select: { matches: { where: { playedAt: { not: null } } } } },
+    } }),
     prisma.event.findMany({
       where: { status: "umfrage" }, orderBy: { startAt: "asc" },
       select: { id: true, title: true, polls: { orderBy: { endAt: "desc" }, select: { endAt: true }, take: 1 } },
@@ -165,17 +188,31 @@ export async function loadAdminInbox(now: Date = new Date()) {
 
   // ── Dringend ──
   const urgent: InboxItem[] = [
-    ...tournaments.map((e): InboxItem => ({
-      key: `t-${e.id}`, tone: "amber", icon: "Trophy", title: e.title, href: `/events/verwalten/${e.id}/bracket`, since: e.startAt,
-      hint: e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start", action: "Öffnen",
-    })),
+    ...tournaments.map((e): InboxItem => {
+      // Vorbei und kein Match gespielt: abschließen ("Fand nicht statt") statt Spielplan
+      const since = e.endAt ?? e.startAt;
+      if (e._count.matches === 0 && since < now) {
+        const late = isLate(since, now);
+        return {
+          key: `t-${e.id}`, tone: late ? "red" : "blue", icon: "CalendarClock", title: e.title, href: `/events/verwalten/${e.id}/complete`,
+          since, late, action: "Abschließen", hint: "Vorbei, kein Match eingetragen",
+        };
+      }
+      const roundEnds = e.endAt && e.startAt <= now && e.endAt > now ? e.endAt : null;
+      return {
+        key: `t-${e.id}`, tone: "amber", icon: "Trophy", title: e.title, href: `/events/verwalten/${e.id}/bracket`, since: e.startAt,
+        hint: roundEnds ? `Runde endet bald (${leftLabel(roundEnds, now)}), Ergebnisse eintragen`
+          : e.tournamentStatus === "active" ? "Turnier läuft, Ergebnisse eintragen" : "Turnier bereit zum Start",
+        action: "Öffnen",
+      };
+    }),
     ...pollEvents.map((e): InboxItem => {
       const pollEnd = e.polls[0]?.endAt ?? null;
       const open = !!pollEnd && pollEnd > now;
       return {
         key: `p-${e.id}`, tone: "teal", icon: "Vote", title: e.title, href: `/events/verwalten/${e.id}/complete`,
         since: open ? null : pollEnd, late: !open && !!pollEnd && isLate(pollEnd, now),
-        hint: open ? "Umfragephase läuft, danach abschließen" : "Umfragephase vorbei, jetzt abschließen", action: "Abschließen",
+        hint: open ? `Umfrage läuft, ${leftLabel(pollEnd!, now)} · danach abschließen` : "Umfragephase vorbei, jetzt abschließen", action: "Abschließen",
       };
     }),
     ...overdue.map((e): InboxItem => {
@@ -220,6 +257,15 @@ export async function loadAdminInbox(now: Date = new Date()) {
     title: `Spiel vorgeschlagen: ${g.name}`, hint: g.addedBy ? `von ${who(g.addedBy)}` : "für die Spieleliste freischalten",
   });
   more(games.length, counts.gameSuggestions, "Vorschläge", "/admin/spiele", "Gamepad2");
+  const [feedback, feedbackCount] = await feedbackP;
+  const FEEDBACK_LABEL: Record<string, string> = { problem: "Problem", question: "Frage", wish: "Wunsch" };
+  for (const f of feedback) review.push({
+    key: `fb-${f.id}`, tone: f.kind === "problem" ? "red" : "teal", icon: "Flag", href: `/funktionen/${f.feature}#feedback-${f.id}`,
+    since: f.createdAt, action: f.kind === "question" ? "Antworten" : "Ansehen",
+    title: `${FEEDBACK_LABEL[f.kind] ?? "Feedback"} #${f.id}: ${f.body.length > 70 ? `${f.body.slice(0, 70)}…` : f.body}`,
+    hint: `${featureTitle(f.feature)} · von ${who(f.author)}${f._count.votes > 0 ? ` · ${f._count.votes}× „Ich auch“` : ""}`,
+  });
+  more(feedback.length, feedbackCount, "Feedback", "/admin/feedback", "Flag");
   if (counts.jobDisputes > 0) {
     const oldest = [d1[0]?.createdAt, d2[0]?.createdAt, d3[0]?.createdAt]
       .filter((d): d is Date => !!d)

@@ -1,4 +1,4 @@
-import { compareAvg, computeAvgTotals, type AvgDirection } from "../avg-stats";
+import { compareAvg, compareAvgTotals, computeAvgTotals, type AvgDirection, type AvgTotals } from "../avg-stats";
 
 /*
  * Turnier-Seite (Verwaltung): Fortschritt, was als Nächstes dran ist und die Live-Tabelle der
@@ -59,6 +59,8 @@ export type StandingRow = {
   rounds: number;
   /** Durchschnittswerte: kombinierter Ø */
   avg: number | null;
+  /** Durchschnittswerte mit "Endplatzierung tracken": Ø Platz (leere Plätze = nächster Platz) */
+  place: number | null;
   /** Eventpunkte, falls eine Punkte-Konfiguration existiert */
   points: number | null;
 };
@@ -70,22 +72,25 @@ export type StandingRow = {
  */
 export function statStandings(
   rounds: RoundLike[], fields: string[], format: string,
-  opts: { points?: Record<string, number> | null; direction?: AvgDirection } = {},
+  opts: { points?: Record<string, number> | null; direction?: AvgDirection; placement?: boolean } = {},
 ): StandingRow[] {
   const isAvg = format === "avg_stats";
   const rows = new Map<string, StandingRow>();
   const row = (uid: string) => {
     let r = rows.get(uid);
-    if (!r) { r = { userId: uid, values: {}, rounds: 0, avg: null, points: opts.points ? opts.points[uid] ?? 0 : null }; rows.set(uid, r); }
+    if (!r) { r = { userId: uid, values: {}, rounds: 0, avg: null, place: null, points: opts.points ? opts.points[uid] ?? 0 : null }; rows.set(uid, r); }
     return r;
   };
 
+  const avgTotals = new Map<string, AvgTotals>();
   if (isAvg) {
-    for (const [uid, t] of computeAvgTotals(rounds, fields)) {
+    for (const [uid, t] of computeAvgTotals(rounds, fields, !!opts.placement)) {
+      avgTotals.set(uid, t);
       const r = row(uid);
       r.values = { ...t.fieldAvgs };
       r.rounds = t.rounds;
       r.avg = t.combined;
+      r.place = t.placement;
     }
   } else {
     for (const m of rounds) {
@@ -110,8 +115,13 @@ export function statStandings(
 
   const first = fields[0];
   return [...rows.values()].sort((a, b) => {
-    if (opts.points) return (b.points ?? 0) - (a.points ?? 0);
-    if (isAvg) return compareAvg(a.avg, b.avg, opts.direction ?? "high");
+    // Durchschnittswerte werten immer nach dem Ø (wie Turnierseite und Abschluss), auch mit Eventpunkten
+    if (opts.points && !isAvg) return (b.points ?? 0) - (a.points ?? 0);
+    if (isAvg) {
+      return opts.placement
+        ? compareAvgTotals(avgTotals.get(a.userId), avgTotals.get(b.userId), { direction: opts.direction ?? "high", placement: true })
+        : compareAvg(a.avg, b.avg, opts.direction ?? "high");
+    }
     return (b.values[first] ?? 0) - (a.values[first] ?? 0);
   });
 }

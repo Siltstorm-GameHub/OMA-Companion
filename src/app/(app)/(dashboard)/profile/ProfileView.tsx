@@ -24,6 +24,8 @@ import SquadsSection from "./SquadsSection";
 import FavoriteGamesSection from "./FavoriteGamesSection";
 import ProfileQuestsAndTournaments from "./ProfileQuestsAndTournaments";
 import ProfileRecentEvents from "./ProfileRecentEvents";
+import ProfilePlacements from "./ProfilePlacements";
+import ProfileSeriesSection from "./ProfileSeriesSection";
 import ProfileTabs, { type ProfileTabKey } from "./ProfileTabs";
 import ProfileEditButton from "./ProfileEditButton";
 import ReputationCard from "./ReputationCard";
@@ -135,13 +137,15 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
       </div>
 
       <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6 border-t border-line pt-4">
-        <Stat value={`#${data.leaderboardRank}`} label={`Rang von ${data.totalUsers}`} href="/leaderboard" />
+        <Stat value={`#${data.leaderboardRank}`} label={`Rang von ${data.totalUsers}`} href="/leaderboard?zeitraum=gesamt" />
         <Stat value={data.rankPoints.toLocaleString("de-DE")} label="Punkte" cls={isOwn ? "text-primary-fg" : "text-primary-fg"} />
-        <Stat value={data.eventCount} label="Events" />
         <Stat value={data.eventWins} label="Siege" />
-        <Stat value={data.wanderpocalTrophies.length} label="Wanderpokale" href="/leaderboard#pokalvitrine" />
-        <Stat value={<span className="inline-flex items-center gap-1"><CoinIcon size={14} />{data.totalPoints.toLocaleString("de-DE")}</span>}
-          label="Münzen" cls="text-amber-400" href={isOwn ? "/shop" : undefined} />
+        <Stat value={data.eventCount} label="Events" />
+        {/* Wanderpokale stehen unter "Erfolge"; Münzen nur im eigenen Profil */}
+        {isOwn && (
+          <Stat value={<span className="inline-flex items-center gap-1"><CoinIcon size={14} />{data.totalPoints.toLocaleString("de-DE")}</span>}
+            label="Münzen" cls="text-amber-400" href="/shop" />
+        )}
         {isOwn && <div className="ml-auto"><PointsInfoModal /></div>}
       </div>
 
@@ -150,6 +154,8 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
   );
 
   // ── Was euch verbindet (nur fremde Profile) ──
+  const h2h = relation?.headToHead;
+  const h2hTotal = h2h ? h2h.viewerAhead + h2h.profileAhead + h2h.ties : 0;
   const relationCard = relation && (relation.sharedEvents > 0 || relation.sharedInGameIds.length > 0) ? (
     <section aria-label="Was euch verbindet" className="glass rounded-2xl p-4 border border-primary/20">
       <h2 className={H2}><Users className="w-3.5 h-3.5 text-primary" /> Ihr beide</h2>
@@ -157,6 +163,17 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         {relation.sharedEvents > 0 && (
           <li className="flex items-center gap-2"><Swords className="w-3.5 h-3.5 text-gray-500" />
             {relation.sharedEvents} {relation.sharedEvents === 1 ? "Event" : "Events"} zusammen gespielt</li>
+        )}
+        {h2h && h2hTotal > 0 && (
+          <li className="flex items-center gap-2" title="Gemeinsame Events mit Wertung: wer den besseren Platz hatte">
+            <Trophy className="w-3.5 h-3.5 text-gray-500" />
+            <span>
+              Bilanz: <b className={h2h.viewerAhead >= h2h.profileAhead ? "text-primary-fg" : "text-white"}>du {h2h.viewerAhead}</b>
+              {" : "}
+              <b className={h2h.profileAhead > h2h.viewerAhead ? "text-primary-fg" : "text-white"}>{h2h.profileAhead} {displayName}</b>
+              {h2h.ties > 0 && <span className="text-gray-500"> · {h2h.ties}× gleich</span>}
+            </span>
+          </li>
         )}
         {relation.sharedInGameIds.length > 0 && (
           <li className="flex items-center gap-2"><Gamepad2 className="w-3.5 h-3.5 text-gray-500" />
@@ -176,11 +193,13 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         <FavoriteGamesSection games={data.favoriteGames} current={data.currentGames} inGames={data.inGames}
           sharedIds={relation?.sharedInGameIds} readOnly={!isOwn} displayName={displayName} />
         {(isOwn || data.eventRegs.length > 0) && (
-          <ProfileRecentEvents eventRegs={data.eventRegs} userId={user.id} isOwn={isOwn} />
+          <ProfileRecentEvents eventRegs={data.eventRegs} userId={user.id} isOwn={isOwn} rankHistory={isOwn ? data.rankHistory : undefined}
+            hasPlacements={data.placements.length > 0} />
         )}
       </div>
       <div className="space-y-5 min-w-0">
         {relationCard}
+        <ProfileSeriesSection series={data.activeSeries} />
         <ReputationCard level={data.reputation.level} points={data.reputation.points} peakLevel={data.reputation.peakLevel} isOwn={isOwn} />
         <SquadsSection squads={data.squads} />
         <ProfileTopContributions userId={user.id} isOwn={isOwn} />
@@ -205,6 +224,9 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
           </div>
         ))}
       </div>
+
+      {/* Platzierungen in vergangenen Events (auch auf fremden Profilen) */}
+      <ProfilePlacements placements={data.placements} isOwn={isOwn} displayName={displayName} />
 
       {!hasAnyAchievement && isOwn && (
         <EmptyInvite text="Noch keine Erfolge. Gewinn ein Event, hol dir einen Wanderpokal oder werd zum MVP gewählt." href="/events" cta="Zu den Events" />

@@ -14,8 +14,7 @@ import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { publishEvent } from "@/lib/event-publish";
 import { getCommunityLimits, type CommunityLimitsConfig } from "@/lib/community-event-limits";
-import { createNotification } from "@/lib/notifications";
-import { sendPushForType } from "@/lib/push";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 
 export const APPROVAL_PENDING = "pending";
@@ -115,13 +114,10 @@ export async function assertCreatorQuota(
   }
 }
 
-/** In-App-Benachrichtigung und Push an den Ersteller (Fehler werden geschluckt). */
+/** In-App + Push an den Ersteller („Meine Events“ — Events, die man leitet). Fehler werden geschluckt. */
 async function notifyCreator(userId: string | null, title: string, body: string, url: string) {
   if (!userId) return;
-  await Promise.allSettled([
-    createNotification(userId, { type: "admin", title, body, url }),
-    sendPushForType([userId], "admin", { title, body, url }),
-  ]);
+  await notifyUsers([userId], "event_personal", { title, body, url });
 }
 
 /** Mod-Freigabe eines Events: Status setzen, (falls sichtbar) ankündigen, Ersteller benachrichtigen. */

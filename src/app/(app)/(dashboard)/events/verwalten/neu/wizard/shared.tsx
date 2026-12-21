@@ -14,10 +14,17 @@ export type SeriesOption = {
   genre: EventGenre | null;
   placementRewardsJson: string | null;
   fixedFormat?: string | null;
+  /** Team, auf das die Reihe beschränkt ist (Team-Reihe: Team-Belohnungsgrenzen) */
+  squadId?: string | null;
   /** Turniervorlage der Reihe (siehe lib/series-seasons.ts) — füllt Check-in und Punktemodus vor */
   tournamentTemplateJson?: string | null;
   /** OMA Original — Termine der Reihe gelten dann ebenfalls als Original (lib/oma-original.ts) */
   omaOriginal?: boolean;
+  /** Werte, die ein neuer Termin aus der Reihe übernimmt, solange er nicht abweicht */
+  fixedGame?: string | null;
+  rules?: string | null;
+  discordChannelId?: string | null;
+  termTemplateJson?: string | null;
   _count: { events: number };
 };
 
@@ -75,19 +82,15 @@ export type SeasonPrefill = {
   rules?: string;
   maxPlayers?: string;
   spectatorMode: boolean;
-  spectatorCoins: number;
-  spectatorRankPts: number;
   statParticipationPts: number;
   statSpectatorParticipationPts: number;
+  /** Tabellenpunkte je Platz im Termin (seriesStatConfig.eventPlacementPoints) */
+  eventPlacementPoints?: { place: number; points: number }[];
   /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
   statMatchParticipationPts?: number;
-  statPtsToGlobalRanking: boolean;
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
-  participationCoins: number;
-  participationRankPts: number;
-  placements: PlacementReward[];
   polls: PollConfig[];
   /** Turniervorlage der Vorsaison (Gruppenphase, Check-in, Punktemodus) */
   tournamentTemplate: TournamentTemplate;
@@ -95,7 +98,6 @@ export type SeasonPrefill = {
     enabled: boolean;
     triggerStats: string[];
     threshold: number;
-    coins: number;
     seriesPoints: number;
   };
 };
@@ -151,11 +153,6 @@ export type EventTemplate = {
   /** OMA Original (nur das Event selbst, nicht über die Reihe geerbt) */
   omaOriginal?: boolean;
   spectatorMode: boolean;
-  spectatorCoins: number;
-  spectatorRankPts: number;
-  participationCoins: number;
-  participationRankPts: number;
-  placements: PlacementReward[];
   polls: PollConfig[];
   format: string;
   playHomeAway: boolean;

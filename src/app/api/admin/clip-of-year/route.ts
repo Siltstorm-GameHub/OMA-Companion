@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
@@ -45,7 +46,7 @@ export async function PATCH(req: NextRequest) {
     where: { id: contestId },
     data: {
       ...(rewardCoins !== undefined && { rewardCoins }),
-      ...(participationCoins !== undefined && { participationCoins }),
+      ...(participationCoins !== undefined && { participationCoins: VOTE_COINS }),
     },
   });
   return NextResponse.json(updated);

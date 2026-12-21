@@ -1,7 +1,11 @@
-// Platzierungsbelohnungen — welche Werte der Event-Abschluss (/api/admin/events/[id]/complete) auszahlt,
-// beschreibt eventPayout() unten (Einzel-Event: Event.placementRewardsJson, Reihen-Termin: Reihentabelle). Das frühere
-// Event.pointsConfig mit Münzen/Punkten je Platz wird nicht mehr ausgezahlt und nicht mehr angezeigt;
-// pointsConfig trägt nur noch die Sieg/Unentschieden-Münzen pro Match im Liga-Modus ({ win, draw }).
+// Platzierungsbelohnungen — was ein Event auszahlt, beschreibt eventPayout() unten nach den festen Regeln
+// (lib/reward-rules.ts). parsePlacementRewards liest nur noch Alt-Daten (placementRewardsJson.placements).
+
+import { eventHasPlacement } from "./event-placement";
+import {
+  participationCoinsFor, participationRankPointsFor, seasonBonusPayout, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
+  parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOfEvent, rewardFactor, spectatorRewardFor, voteRewardFor,
+} from "./reward-rules";
 
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
 
@@ -19,48 +23,49 @@ export function parsePlacementRewards(json: string | null | undefined): Placemen
 export interface EventPayout {
   /** Münzen fürs Mitspielen in DIESEM Event */
   participationCoins: number;
-  /** Was die Platzierung in DIESEM Event bringt (Reihen-Termin: "Platzierungs-Bonus je Event", nur Münzen) */
+  /** Rang-Punkte fürs Mitmachen (ohne Sieger bzw. Training) */
+  participationRankPoints: number;
+  /** Was die Platzierung in DIESEM Event bringt (Münzen und Rang-Punkte, nur Plätze mit Belohnung) */
   placements: PlacementReward[];
-  /** Nur Reihen-Termine: Belohnungen der Endwertung — gibt es erst zum Abschluss der Reihe */
+  /** Turnier- und Special-Reihen: optionaler Saisonbonus Platz 1–3 zum Abschluss der Reihe (sonst null) */
   seriesFinal: PlacementReward[] | null;
+  /** Special-Bonus: Faktor, der in allen Werten oben schon steckt (Special 2, sonst 1) */
+  bonusFactor?: number;
+  /** Belohnung je anwesendem Zuschauer (nur Specials, sonst 0/0) */
+  spectator?: { coins: number; rankPoints: number };
 }
 
 /**
- * Was ein einzelnes Event wirklich auszahlt — dieselbe Unterscheidung wie der Event-Abschluss
- * (/api/admin/events/[id]/complete):
- * - Einzel-Event: Teilnahme- und Platzierungs-Belohnungen aus Event.placementRewardsJson.
- * - Reihen-Termin: Teilnahme-Münzen und "Platzierungs-Bonus je Event" aus der Reihentabellen-
- *   Konfiguration (seriesStatConfig: participationCoins, eventPlacementCoins). Die Platzierungs-
- *   Belohnungen der Reihe (placementRewardsJson) zahlt erst der Reihen-Abschluss — der Assistent
- *   schreibt sie zwar auch ins Event, ausgezahlt werden sie dort aber nicht.
+ * Was ein Event auszahlt — nach den festen Regeln (lib/reward-rules.ts), genau wie der Event-Abschluss
+ * (/api/admin/events/[id]/complete). Einzel-Event und Reihen-Termin zahlen gleich aus.
+ * category muss mitgegeben werden (sonst gilt Spieleabend: Platzierung ohne Belohnung).
  */
 export function eventPayout(ev: {
   seriesId: string | null;
   placementRewardsJson: string | null;
   pointReward?: number | null;
-  series?: { seriesStatConfig?: string | null; placementRewardsJson?: string | null } | null;
+  category: string | null | undefined;
+  type?: string | null;
+  squadId?: string | null;
+  series?: { seriesStatConfig?: string | null; placementRewardsJson?: string | null; squadId?: string | null; category?: string | null } | null;
 }): EventPayout {
-  if (ev.seriesId) {
-    let cfg: { participationCoins?: number; eventPlacementCoins?: { place: number; coins: number }[] } = {};
-    try { cfg = ev.series?.seriesStatConfig ? JSON.parse(ev.series.seriesStatConfig) : {}; } catch { /* kaputt → nichts */ }
-    return {
-      participationCoins: Number(cfg.participationCoins) || 0,
-      placements: (cfg.eventPlacementCoins ?? [])
-        .map(p => ({ place: Number(p.place), coins: Number(p.coins) || 0, rankPoints: 0 }))
-        .filter(p => p.coins > 0)
-        .sort((a, b) => a.place - b.place),
-      seriesFinal: (parsePlacementRewards(ev.series?.placementRewardsJson) ?? []).filter(p => p.coins > 0 || p.rankPoints > 0),
-    };
-  }
-  let participationCoins = ev.pointReward ?? 0;
-  try {
-    const r = ev.placementRewardsJson ? JSON.parse(ev.placementRewardsJson) as { participationCoins?: number } : null;
-    if (r?.participationCoins != null) participationCoins = Number(r.participationCoins) || 0;
-  } catch { /* ignore */ }
+  const rewardType = rewardEventTypeOfEvent(ev);
+  const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
+  const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
+  const placements: PlacementReward[] = hasWinner
+    ? Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
+        .filter(p => p.coins > 0 || p.rankPoints > 0)
+    : [];
+  const seasonBonus = ev.seriesId
+    ? seasonBonusPayout(parseSeasonBonus(ev.series?.placementRewardsJson), rewardType).filter(p => p.coins > 0 || p.rankPoints > 0)
+    : [];
   return {
-    participationCoins,
-    placements: (parsePlacementRewards(ev.placementRewardsJson) ?? []).filter(p => p.coins > 0 || p.rankPoints > 0).sort((a, b) => a.place - b.place),
-    seriesFinal: null,
+    participationCoins: participationCoinsFor(rewardType),
+    participationRankPoints: participationRankPointsFor(rewardType, hasWinner),
+    placements,
+    seriesFinal: seasonBonus.length ? seasonBonus.map(p => ({ place: p.place, coins: p.coins, rankPoints: p.rankPoints })) : null,
+    bonusFactor: rewardFactor(rewardType),
+    spectator: spectatorRewardFor(rewardType),
   };
 }
 
@@ -70,3 +75,29 @@ export function payoutForPlace(payout: EventPayout, place: number): { coins: num
   return { coins: hit?.coins ?? 0, rankPoints: hit?.rankPoints ?? 0 };
 }
 
+
+/**
+ * Umfrage-Belohnungen eines Events nach den festen Regeln — genau wie der Abschluss
+ * (/api/admin/events/[id]/complete). Die an einer EventPoll gespeicherten Münzen/Rang-Punkte sind Altwerte
+ * und werden nicht mehr ausgezahlt; EventPoll.winnerRankPoints sind Tabellenpunkte der Reihentabelle.
+ */
+export function eventPollRewards(ev: Parameters<typeof eventPayout>[0]): {
+  vote: { coins: number; rankPoints: number };
+  winner: { coins: number; rankPoints: number };
+} {
+  const rewardType = rewardEventTypeOfEvent(ev);
+  const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
+  const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
+  return { vote: voteRewardFor(rewardType, special), winner: pollWinnerRewardFor(rewardType, hasWinner, special) };
+}
+
+/** Feste Umfrage-Werte für die Anzeige einer einzelnen Umfrage (eigene Antworten: kein Sieger). */
+export function pollRewardView(rewards: ReturnType<typeof eventPollRewards>, poll: { answerType: string; winnerRankPoints: number }) {
+  const noWinner = poll.answerType === "custom";
+  return {
+    participationCoins: rewards.vote.coins,
+    winnerCoins: noWinner ? 0 : rewards.winner.coins,
+    winnerRankPoints: noWinner ? 0 : rewards.winner.rankPoints,
+    winnerTablePoints: poll.winnerRankPoints,
+  };
+}

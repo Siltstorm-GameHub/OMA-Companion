@@ -175,7 +175,7 @@ export default function EventCard({
             </span>
           )}
           {ev.urgency && <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES.amber.pill}`}>{ev.urgency}</span>}
-          {/* "Dein Spiel"/"Dein Squad" bewusst ohne Abzeichen — wirken nur auf Sortierung und Filter */}
+          {/* "Dein Spiel"/"Dein Team" bewusst ohne Abzeichen — wirken nur auf Sortierung und Filter */}
           {ev.isRegistered && (
             <span className={`${row ? "" : "hidden"} inline-flex items-center gap-1 rounded px-1.5 py-px text-xs font-medium ${past ? TONE_CLASSES.muted.pill : TONE_CLASSES.teal.pill}`}>
               <Check className="w-3 h-3" />{past ? "Mitgespielt" : "Dabei"}

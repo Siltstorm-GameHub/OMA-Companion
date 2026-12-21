@@ -1,6 +1,7 @@
 "use client";
 // ============================================
-// Community-Board als Feed: Verfassen-Feld oben (alle Werkzeuge: Beitrag, Idee, Anleitung), darunter der Feed
+// Community-Board als Feed: Verfassen-Feld oben (alle Werkzeuge: Beitrag, Anleitung, Event-Vorschlag), darunter der Feed.
+// Ideen für die App gibt es seit 2026-12 nur noch als Wünsche auf /funktionen.
 // (Neu · Beliebt · Meine, Filter nach Art, endloses Scrollen) und rechts das Büro in kurz (OfficeSidebar).
 // Das volle Büro liegt unter /community-board/buero.
 // ============================================
@@ -14,7 +15,7 @@ import ReportEditor, { type ReportEditorTool } from "@/components/community-jobs
 import IdeaForm from "@/components/community-jobs/IdeaForm";
 import GuideForm from "@/components/community-jobs/GuideForm";
 import ProposalForm from "@/components/community-jobs/ProposalForm";
-import { BookOpen, BarChart2, CalendarDays, Clapperboard, FileText, ImagePlus, Lightbulb, Loader2, Pencil, Plus, X } from "@/components/icons";
+import { BookOpen, BarChart2, CalendarDays, Clapperboard, FileText, ImagePlus, Loader2, Pencil, Plus, X } from "@/components/icons";
 import { FeedCard, type FeedEntry } from "./CommunityBoardClient";
 import OfficeSidebar from "./OfficeSidebar";
 import { composeFromParams, takeCompose, type ComposeKind, type ComposeRequest } from "./compose";
@@ -22,7 +23,7 @@ import { composeFromParams, takeCompose, type ComposeKind, type ComposeRequest }
 export interface BoardMe { id: string; name: string; image: string | null }
 
 type Sort = "new" | "top" | "mine" | "goal";
-type KindFilter = "post" | "media" | "idea" | "guide" | "proposal";
+type KindFilter = "post" | "media" | "idea" | "guide" | "proposal" | "clip";
 
 const SORTS: { key: Sort; label: string }[] = [
   { key: "new", label: "Neu" },
@@ -31,8 +32,8 @@ const SORTS: { key: Sort; label: string }[] = [
 ];
 const KINDS: { key: KindFilter; label: string }[] = [
   { key: "post", label: "Beiträge" },
-  { key: "media", label: "Fotos & Clips" },
-  { key: "idea", label: "Ideen" },
+  { key: "media", label: "Bilder & Videos" },
+  { key: "clip", label: "Clips" },
   { key: "proposal", label: "Event-Vorschläge" },
   { key: "guide", label: "Anleitungen" },
 ];
@@ -48,6 +49,13 @@ export default function BoardClient({ me, coachCard }: { me: BoardMe; coachCard?
   const [feedKey, setFeedKey] = useState(0);
   const [justPublished, setJustPublished] = useState(false);
   const [drafts, setDrafts] = useState(0);
+
+  // Board geöffnet → "Neu im Board" auf der Startseite zurücksetzen. Nicht beim Sprung zu einem einzelnen Eintrag
+  // (#proposal-…, aus Stories-Leiste oder Übersicht) — sonst verschwänden die übrigen Stories schon nach dem ersten.
+  useEffect(() => {
+    if (window.location.hash) return;
+    fetch("/api/community-board/seen", { method: "POST" }).catch(() => {});
+  }, []);
 
   // Zahl der eigenen Entwürfe für "Entwürfe" im Verfassen-Feld (neu nach jedem Veröffentlichen)
   useEffect(() => {
@@ -97,7 +105,7 @@ export default function BoardClient({ me, coachCard }: { me: BoardMe; coachCard?
         <div ref={composerRef} className="scroll-mt-24">
           <Composer me={me} req={compose} editorKey={composeKey} drafts={drafts} onOpen={open} onClose={() => setCompose(null)} onPublished={published} />
         </div>
-        <Feed key={feedKey} meId={me.id} highlightMine={justPublished} coachCard={coachCard} startGoal={params.get("ansicht") === "ziel"} />
+        <Feed key={feedKey} meId={me.id} highlightMine={justPublished} coachCard={coachCard}  />
       </div>
       <aside className="hidden lg:block lg:sticky lg:top-[5.5rem]">
         <OfficeSidebar onCompose={open} />
@@ -122,13 +130,11 @@ const TOOLS: { label: string; icon: typeof ImagePlus; tone: string; req: Compose
   { label: "Umfrage", icon: BarChart2, tone: "text-coin", req: { kind: "post", tool: "poll" } },
   { label: "Werbung", icon: CalendarDays, tone: "text-primary-fg", req: { kind: "post", tool: "event" } },
   { label: "Event-Vorschlag", icon: Plus, tone: "text-success", req: { kind: "proposal" } },
-  { label: "Idee", icon: Lightbulb, tone: "text-coin", req: { kind: "idea" } },
   { label: "Anleitung", icon: BookOpen, tone: "text-violet-300", req: { kind: "guide" } },
 ];
 
 const KIND_TABS: { key: ComposeKind; label: string; icon: typeof Pencil }[] = [
   { key: "post", label: "Beitrag", icon: Pencil },
-  { key: "idea", label: "Idee", icon: Lightbulb },
   { key: "guide", label: "Anleitung", icon: BookOpen },
   { key: "proposal", label: "Event-Vorschlag", icon: CalendarDays },
 ];
@@ -353,8 +359,8 @@ function Feed({ meId, highlightMine, coachCard, startGoal = false }: { meId: str
             className="absolute right-2 top-2 grid size-10 place-items-center rounded-control text-muted hover:text-fg"><X className="size-4" /></button>
           <h2 className="pr-10 text-sm font-bold text-fg">So funktioniert das Community-Board</h2>
           <ul className="mt-2 space-y-1.5 text-sm text-fg/90">
-            <li><b className="text-primary-fg">Teilen:</b> Bilder, Clips, Berichte, Werbung für Events, Ideen und Anleitungen — alles oben im Verfassen-Feld.</li>
-            <li><b className="text-primary-fg">Bewerten:</b> Daumen für Beiträge und Anleitungen, Sterne für Ideen. Wer selbst bewertet, bekommt einen höheren Gehalts-Bonus.</li>
+            <li><b className="text-primary-fg">Teilen:</b> Bilder, Clips, Berichte, Werbung für Events, Event-Vorschläge und Anleitungen — alles oben im Verfassen-Feld. Ideen für die App wünschst du dir unter „Funktionen“.</li>
+            <li><b className="text-primary-fg">Bewerten:</b> Daumen für Beiträge und Anleitungen. Wer selbst bewertet, bekommt einen höheren Gehalts-Bonus.</li>
             <li><b className="text-primary-fg">Verdienen:</b> Je mehr Daumen deine Beiträge in der Woche bekommen, desto mehr Münzen gibt es montags — Stand im Büro.</li>
           </ul>
         </section>
@@ -368,7 +374,7 @@ function Feed({ meId, highlightMine, coachCard, startGoal = false }: { meId: str
       ) : items.length === 0 ? (
         <div className="rounded-card border border-line bg-surface p-8 text-center shadow-card">
           <p className="font-semibold text-fg">{sort === "mine" ? "Du hast noch nichts geteilt" : sort === "top" ? "Diese Woche noch nichts Beliebtes" : "Hier ist noch nichts"}</p>
-          <p className="mt-1 text-sm text-muted">Teil oben ein Bild, eine Idee oder erzähl, was in der Community los war.</p>
+          <p className="mt-1 text-sm text-muted">Teil oben ein Bild, schlag ein Event vor oder erzähl, was in der Community los war.</p>
         </div>
       ) : (
         <>

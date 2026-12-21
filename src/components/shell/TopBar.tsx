@@ -9,10 +9,11 @@ import { useGuestGate } from "@/components/GuestGate";
 import { HUB_BADGE_EVENT, readHubBadge, toggleHub } from "@/lib/hub-events";
 import { UserMenu } from "./UserMenu";
 import { GlobalSearch } from "./GlobalSearch";
+import { FeedbackButton } from "@/components/funktionen/FeedbackButton";
 
 /**
  * Kopfzeile: am Handy mit Logo, am Desktop nur rechtsbündig (Logo steht in der Seitenleiste).
- * Suche · Admin-Bereich (nur Admins/Mods) · Münzen · Glocke (öffnet den Community-Hub mit Benachrichtigungen
+ * Suche · Admin-Bereich (nur Admins/Mods) · Feedback (→ /funktionen) · Münzen · Glocke (öffnet den Community-Hub mit Benachrichtigungen
  * und Absprachen) · Avatar-Menü.
  * Höhe fest 3.5rem (Handy) bzw. 4.5rem (Desktop) — der Community-Hub dockt darunter an.
  */
@@ -59,6 +60,7 @@ export function TopBar() {
                   <ShieldCheck className="size-[1.125rem]" aria-hidden />
                 </Link>
               )}
+              <FeedbackButton />
               <Link
                 href="/points"
                 className="flex h-10 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-sm font-bold text-coin hover:border-line-strong lg:h-11"

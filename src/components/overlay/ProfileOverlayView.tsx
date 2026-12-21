@@ -106,7 +106,7 @@ function RankTile({ rankLabel, userId, image, name }: { rankLabel: string; userI
             {name}
           </span>
           <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 18, color: "rgba(255,255,255,0.7)" }}>
-            <Trophy size={18} style={{ color: "#5eead4" }} /> {rankLabel}
+            <Trophy size={18} style={{ color: "var(--oma-accent, #5eead4)" }} /> {rankLabel}
           </span>
         </div>
       </div>
@@ -155,14 +155,14 @@ function NextEventTile({
           </span>
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, color: "rgba(255,255,255,0.7)" }}>
-              <Calendar size={15} style={{ flexShrink: 0, color: "#5eead4" }} />
+              <Calendar size={15} style={{ flexShrink: 0, color: "var(--oma-accent, #5eead4)" }} />
               {dateLabel}
-              <Clock size={15} style={{ flexShrink: 0, marginLeft: 4, color: "#5eead4" }} />
+              <Clock size={15} style={{ flexShrink: 0, marginLeft: 4, color: "var(--oma-accent, #5eead4)" }} />
               {timeLabel} Uhr
             </span>
             {event.game && (
               <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, color: "rgba(255,255,255,0.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                <Gamepad2 size={15} style={{ flexShrink: 0, color: "#5eead4" }} />
+                <Gamepad2 size={15} style={{ flexShrink: 0, color: "var(--oma-accent, #5eead4)" }} />
                 {event.game}
               </span>
             )}
@@ -197,7 +197,7 @@ export function CommunityTile({
               {item.thumbnailUrl
                 // eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig
                 ? <img src={item.thumbnailUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                : <Clapperboard size={22} style={{ color: "#5eead4" }} />}
+                : <Clapperboard size={22} style={{ color: "var(--oma-accent, #5eead4)" }} />}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
               <span style={{ fontSize: 18, fontWeight: 700, color: "#fff", lineHeight: 1.25, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>{item.title}</span>
@@ -209,11 +209,11 @@ export function CommunityTile({
         {item.kind === "poll" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 16, fontWeight: 700, color: "#fff", ...textStyle }}>
-              <Vote size={14} style={{ color: "#5eead4", flexShrink: 0 }} /> {item.question}
+              <Vote size={14} style={{ color: "var(--oma-accent, #5eead4)", flexShrink: 0 }} /> {item.question}
             </span>
             {item.options.map(o => (
               <div key={o.label} style={{ position: "relative", height: 21, borderRadius: 6, background: "rgba(255,255,255,0.05)", overflow: "hidden" }}>
-                <div style={{ position: "absolute", inset: 0, width: `${o.percent}%`, background: "rgba(20,184,166,0.3)", transition: "width 600ms ease" }} />
+                <div style={{ position: "absolute", inset: 0, width: `${o.percent}%`, background: "rgba(var(--oma-accent-rgb, 20,184,166),0.3)", transition: "width 600ms ease" }} />
                 <div style={{ position: "relative", display: "flex", justifyContent: "space-between", padding: "0 8px", fontSize: 13, lineHeight: "21px", color: "#fff" }}>
                   <span style={textStyle}>{o.label}</span>
                   <span style={{ fontWeight: 700, flexShrink: 0, marginLeft: 8 }}>{o.percent}%</span>

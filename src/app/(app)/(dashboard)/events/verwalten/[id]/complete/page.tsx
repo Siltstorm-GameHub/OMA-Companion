@@ -1,12 +1,12 @@
 import { requireEventManager, hasMinRole } from "@/lib/roles";
+import { participationCoinsFor, participationRankPointsFor, PLACEMENT_RANK_PLACES, spectatorRewardFor, hasWinnerFor, parseSpecialRewards, placementRewardFor, rewardEventTypeOfEvent } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
-import { getCommunityLimits } from "@/lib/community-event-limits";
-import { capParticipationCoins, capPlacements, capValue } from "@/lib/captain-reward-limits";
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
+import { computeAvgTotals, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 import { eventHasPlacement } from "@/lib/event-placement";
+import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 
 type PlacementReward = { place: number; coins: number; rankPoints: number };
 type RewardsConfig = { participationCoins: number; participationRankPts?: number; placements: PlacementReward[] };
@@ -67,13 +67,16 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
             name: true,
             icon: true,
             seriesStatConfig: true,
+            category: true,
             placementRewardsJson: true,
             pollConfigJson: true,
             seriesStandingsJson: true,
+            squadId: true,
           },
         },
         registrations: { select: { userId: true, role: true, checkedInAt: true } },
         participants: { select: { userId: true } },
+        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, registrations: { select: { userId: true } } } },
         matches: {
           include: {
             entries: { select: { userId: true, statsJson: true } },
@@ -130,6 +133,8 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     open: event.matches.filter(m => !m.playedAt && !isByeMatch(m)
       && (m.entries.length > 0 || (!!m.player1Id && !!m.player2Id))).length,
     provisional: event.matches.filter(m => !!m.playedAt && !m.resultConfirmed).length,
+    // Gespielte Matches (ohne Freilose): 0 → Abschluss "Fand nicht statt" anbieten
+    played: event.matches.filter(m => !!m.playedAt && !isByeMatch(m)).length,
   };
 
   // Separate players and spectators
@@ -165,9 +170,13 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   // Gleiche Regeln wie Turnierseite/Abschluss-Route, siehe avg-stats.ts (nur gespielte Runden,
   // nicht eingetragene Felder zählen nicht als 0).
   const userAvgScore: Record<string, number> = {};
+  // Mit "Endplatzierung tracken" zusätzlich der Ø Platz — der entscheidet dann (siehe avg-stats.ts)
+  const avgPlacement = event.format === "avg_stats" && resolveAvgPlacement(event.statConfigJson);
+  const userAvgPlace: Record<string, number> | null = avgPlacement ? {} : null;
   if (event.format === "avg_stats") {
-    for (const [uid, t] of computeAvgTotals(event.matches, tournamentStatFields)) {
+    for (const [uid, t] of computeAvgTotals(event.matches, tournamentStatFields, avgPlacement)) {
       if (t.combined !== null) userAvgScore[uid] = t.combined;
+      if (userAvgPlace && t.placement !== null) userAvgPlace[uid] = t.placement;
     }
   }
   // Vorbelegung "höchster/niedrigster Ø gewinnt" aus den Turnier-Einstellungen des Events
@@ -263,33 +272,19 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     } catch { return {}; }
   })();
 
-  // Rewards: event-level overrides series, series overrides defaults
-  const rewardsConfig = parseRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson);
-
-  // Mitglieder: Beträge so anzeigen, wie der Server sie auszahlt — auf die Obergrenzen gekürzt
-  // (gleiche Kappung wie /api/admin/events/[id]/complete)
+  // Feste Belohnungen (lib/reward-rules.ts) — genau die Werte, die /api/admin/events/[id]/complete auszahlt
+  const rewardType = rewardEventTypeOfEvent(event);
+  const special = rewardType === "special" ? parseSpecialRewards(event.placementRewardsJson ?? event.series?.placementRewardsJson) : undefined;
+  const winnerOn = hasWinnerFor(rewardType, eventHasPlacement(event));
+  const rewardsConfig: RewardsConfig = {
+    participationCoins: participationCoinsFor(rewardType),
+    participationRankPts: participationRankPointsFor(rewardType, winnerOn),
+    placements: Array.from({ length: PLACEMENT_RANK_PLACES }, (_, i) => ({ place: i + 1, ...placementRewardFor(rewardType, i + 1, special) }))
+      .filter(p => p.coins > 0 || p.rankPoints > 0),
+  };
+  const rewardsCapped = false;
+  void parseRewards;
   const isMod = hasMinRole(currentUser.role, "moderator");
-  let rewardsCapped = false;
-  if (!isMod) {
-    const all = await getCommunityLimits();
-    const L = event.seriesId ? all.seriesEvent : all.standalone;
-    const capped = {
-      participationCoins: capParticipationCoins(rewardsConfig.participationCoins, L),
-      participationRankPts: capValue(rewardsConfig.participationRankPts ?? 0, L.participationRankPts),
-      placements: capPlacements(rewardsConfig.placements, L),
-    };
-    rewardsCapped = JSON.stringify(capped) !== JSON.stringify({
-      participationCoins: rewardsConfig.participationCoins,
-      participationRankPts: rewardsConfig.participationRankPts ?? 0,
-      placements: rewardsConfig.placements,
-    });
-    Object.assign(rewardsConfig, capped);
-  }
-
-  // Override participationCoins from legacy pointReward if no placementRewardsJson set
-  if (!event.placementRewardsJson && !event.series?.placementRewardsJson && event.pointReward) {
-    rewardsConfig.participationCoins = event.pointReward;
-  }
 
   // Poll config: event-level overrides series (legacy)
   const pollConfig = parsePoll(event.pollConfigJson ?? event.series?.pollConfigJson);
@@ -306,8 +301,9 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
 
   // Spectator reward config
   const spectatorRewardJson: { coins: number; rankPoints: number } | null = (() => {
-    if (!event.spectatorRewardJson) return null;
-    try { return JSON.parse(event.spectatorRewardJson as string); } catch { return null; }
+    // Zuschauer gibt es nur bei Specials: Münzen + Rang-Punkt fürs Mitmachen, mit Special-Bonus (lib/reward-rules.ts)
+    if (rewardType !== "special" || !event.spectatorMode) return null;
+    return spectatorRewardFor(rewardType);
   })();
 
   // Completion data for re-edit
@@ -332,6 +328,21 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     ? (() => { try { return JSON.parse(event.completionData as string); } catch { return null; } })()
     : null;
 
+  // Team-Modus mit Spielplan: Die Platzierung ordnet Teams. Gespeichert werden Ausschluss und "nicht da" je
+  // Spieler (der Server verteilt sie aufs Lineup) — für den Dialog wieder zu Teams zusammenfassen.
+  const teamPlan = event.teamMode && isDrawFormat(event.format);
+  const toTeamIds = (ids: string[]) => {
+    const set = new Set(ids);
+    const teams = event.teamEntries.filter(t => t.registrations.length > 0 && t.registrations.every(r => set.has(r.userId)));
+    const covered = new Set(teams.flatMap(t => t.registrations.map(r => r.userId)));
+    return [...teams.map(t => t.id), ...ids.filter(id => !covered.has(id))];
+  };
+  if (teamPlan && initialData) {
+    for (const key of ["excludedUserIds", "absentPlayerIds"] as const) {
+      if (Array.isArray(initialData[key])) initialData[key] = toTeamIds(initialData[key] as string[]);
+    }
+  }
+
   // Nur bei bestehendem Abschluss: nach "Abschluss zurücksetzen" ist completionData leer, eine alte
   // finalRankingJson darf dann nicht als (manuelle, gleichstandslose) Platzierung wieder auftauchen.
   const initialFinalRanking: string[] | null = (() => {
@@ -354,6 +365,9 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       seriesName={event.series?.name ?? null}
       seriesIcon={event.series?.icon ?? null}
       registeredUsers={registeredUsers}
+      rankingUnits={event.teamMode && isDrawFormat(event.format)
+        ? event.teamEntries.map(t => ({ id: t.id, name: t.name, username: t.name, image: null }))
+        : undefined}
       spectatorUsers={spectatorUsers}
       allUsers={allUsers}
       tournamentStatFields={tournamentStatFields}
@@ -364,6 +378,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       userStats={userStats}
       format={event.format}
       userAvgScore={userAvgScore}
+      userAvgPlace={userAvgPlace}
       defaultAvgDirection={defaultAvgDirection}
       currentDominionStreaks={currentDominionStreaks}
       seriesStatConfig={rawSeriesStatConfig}
@@ -376,7 +391,12 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       isAdmin={currentUser.role === "admin"}
       isMod={isMod}
       rewardHistory={rewardHistory}
-      defaultAbsentIds={event.checkInEnabled && event.matches.length > 0
+      defaultAbsentIds={teamPlan
+        // Team-Modus: Teams, die nicht im Spielplan stehen (z. B. nicht genug Spieler bereit)
+        ? (event.matches.length > 0
+            ? event.teamEntries.filter(t => !event.matches.some(m => m.player1Id === t.id || m.player2Id === t.id)).map(t => t.id)
+            : [])
+        : event.checkInEnabled && event.matches.length > 0
         ? event.registrations.filter(r => r.role !== "spectator" && !r.checkedInAt && !event.participants.some(p => p.userId === r.userId)).map(r => r.userId)
         : []}
       rewardsCapped={rewardsCapped}

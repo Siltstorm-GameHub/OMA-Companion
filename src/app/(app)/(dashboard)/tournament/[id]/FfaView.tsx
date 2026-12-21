@@ -8,10 +8,11 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { Trophy, Clock, Vote, Eye, CheckCircle2, StickyNote, Flame, Camera } from "@/components/icons";
 import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import RankedAvatar from "@/components/RankedAvatar";
 import { PLACEMENT_STAT_KEY } from "@/lib/series-event-points";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
-import { compareAvg, computeAvgTotals, entryAvg, parseEntryStats, readStatValue, roundWinnerIds, type AvgTotals } from "@/lib/avg-stats";
+import { compareAvg, compareAvgTotals, computeAvgTotals, entryAvg, parseEntryStats, readStatValue, roundPlacements, roundWinnerIds, type AvgRanking, type AvgTotals } from "@/lib/avg-stats";
 import { sortStatRounds, statRoundLabel, statRoundNote } from "@/lib/tournaments/stat-rounds";
 
 /** Rundet auf bis zu 2 Nachkommastellen, ohne überflüssige Nullen, mit Komma (1 statt 1,00, 1,5 statt 1,50). */
@@ -55,6 +56,7 @@ export default function FfaView({
   format = "ffa",
   trackMatchWin = false,
   finalRankingGroups = null,
+  rankPointsByUser = {},
   pollWinnerIds = [],
   pollLabel = null,
   pollWinsByUser = {},
@@ -63,6 +65,7 @@ export default function FfaView({
   finalRankingNote = null,
   excludedUserIds = [],
   avgWinnerDirection = "high",
+  avgPlacement = false,
   proofsByEntry = {},
   scoringSummary,
 }: {
@@ -112,6 +115,8 @@ export default function FfaView({
    *  aufbaut (⚔️ in der Reihentabellen-Konfiguration) — sonst irrelevant für dieses Event. */
   trackMatchWin?: boolean;
   finalRankingGroups?: string[][] | null;
+  /** Nach dem Abschluss: gebuchte Rang-Punkte je User (wird unter dem Platz angezeigt) */
+  rankPointsByUser?: Record<string, number>;
   pollWinnerIds?: string[];
   pollLabel?: string | null;
   /** Gewonnene Umfrage-Labels je User (neues DB-basiertes Multi-Umfrage-System) */
@@ -128,6 +133,9 @@ export default function FfaView({
   /** Nur avg_stats: ob der höchste oder der niedrigste Ø gewinnt (completionData.avgWinnerDirection) —
    *  bestimmt Rundensieger, Sortierung je Runde und das Gesamtranking. */
   avgWinnerDirection?: "high" | "low";
+  /** Nur avg_stats: "Endplatzierung tracken" an — gewertet wird der Ø Platz (leere Plätze = nächster
+   *  Platz), der Stat-Ø nur bei Gleichstand, siehe avg-stats.ts */
+  avgPlacement?: boolean;
 }) {
   const excludedSet = new Set(excludedUserIds);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -140,7 +148,8 @@ export default function FfaView({
 
   const isAvg    = format === "avg_stats";
   // avg_stats: Ø je Feld/kombiniert nach den gemeinsamen Regeln (nur gespielte Runden, leere Felder ≠ 0)
-  const avgTotals = isAvg ? computeAvgTotals(matches, statFields) : new Map<string, AvgTotals>();
+  const avgRanking: AvgRanking = { direction: avgWinnerDirection, placement: isAvg && avgPlacement };
+  const avgTotals = isAvg ? computeAvgTotals(matches, statFields, avgRanking.placement) : new Map<string, AvgTotals>();
   const findUser = (uid: string | null) =>
     uid ? participants.find(p => p.userId === uid)?.user : null;
   const votedSet = new Set(votedUserIds);
@@ -220,7 +229,7 @@ export default function FfaView({
     if (a.matchCount === 0) return 1;
     if (b.matchCount === 0) return -1;
     if (isAvg) {
-      return compareAvg(avgTotals.get(a.userId)?.combined, avgTotals.get(b.userId)?.combined, avgWinnerDirection);
+      return compareAvgTotals(avgTotals.get(a.userId), avgTotals.get(b.userId), avgRanking);
     }
     if (hasTurnierpunkte) {
       return (turnierpunkteByUser[b.userId] ?? 0) - (turnierpunkteByUser[a.userId] ?? 0);
@@ -306,6 +315,7 @@ export default function FfaView({
   // Hauptwert je Spieler für die Karten am Handy
   const mainValue = (r: (typeof ranked)[number]): { label: string; value: string } => {
     if (hasTurnierpunkte) return { label: "Eventpunkte", value: fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0) };
+    if (avgRanking.placement) { const p = avgTotals.get(r.userId)?.placement; return { label: "Ø Platz", value: p != null ? formatFixed(p, 2) : "–" }; }
     if (isAvg) { const c = avgTotals.get(r.userId)?.combined; return { label: "Ø Gesamt", value: c != null ? formatFixed(c, 2) : "–" }; }
     const f = statFields[0];
     return { label: f ?? "Matches", value: f ? (r.stats[f] ? fmtUpTo2(r.stats[f]) : "–") : String(r.matchCount) };
@@ -337,7 +347,9 @@ export default function FfaView({
           </h2>
           {info.panel(<>
             <p>
-              {isAvg
+              {avgRanking.placement
+                ? <>Es zählt der <b>Ø Platz</b> über alle Matches, niedriger ist besser. Wer in einem Match keinen Platz eingetragen hat, zählt als nächster Platz nach dem letzten eingetragenen. Bei Gleichstand entscheidet der Durchschnitt der übrigen Werte.</>
+                : isAvg
                 ? <>Es zählt der Durchschnitt über alle eingetragenen Matches ({avgWinnerDirection === "low" ? "niedriger ist besser" : "höher ist besser"}). Nicht eingetragene Werte zählen nicht als 0.</>
                 : hasTurnierpunkte || (scoringSummary && (scoringSummary.eventStats.length > 0 || scoringSummary.roundPlacement.length > 0))
                   ? <>Die meisten <b>Eventpunkte</b> gewinnen.</>
@@ -360,6 +372,7 @@ export default function FfaView({
                     <div className="flex min-h-14 items-center gap-3 px-3 py-2">
                       <span className="w-6 shrink-0 text-center">
                         {!sortKey && place <= 3 ? <span className="text-base">{MEDAL[place - 1]}</span> : <span className="text-sm font-bold text-subtle tabular-nums">{place}</span>}
+                        {rankPointsByUser[r.userId] ? <span className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-primary-fg tabular-nums" title="Rang-Punkte aus diesem Event">+{rankPointsByUser[r.userId]}<RankPointsIcon size={10} /></span> : null}
                       </span>
                       <RankedAvatar userId={r.user.id} src={r.user.image} alt={uname(r.user)} size={28} className="w-7 h-7" />
                       <span className="min-w-0 flex-1">
@@ -411,8 +424,8 @@ export default function FfaView({
                     {isAvg && (
                       <th className="text-center px-3 py-2.5 font-medium text-amber-400">Ø Gesamt</th>
                     )}
-                    {!!placementPoints && (
-                      <th className="text-center px-3 py-2.5 font-medium">Ø Platzierung</th>
+                    {(!!placementPoints || avgRanking.placement) && (
+                      <th className={`text-center px-3 py-2.5 font-medium ${avgRanking.placement ? "text-amber-400" : ""}`}>Ø Platzierung</th>
                     )}
                     {trackMatchWin && sortTh("__mw", "Match Wins", "text-success")}
                     {hasTurnierpunkte && sortTh("__event", "Eventpunkte", "text-coin")}
@@ -437,6 +450,7 @@ export default function FfaView({
                           {place <= 3
                             ? <span className="text-base">{MEDAL[place - 1]}</span>
                             : <span className="text-sm text-subtle">{place}</span>}
+                          {rankPointsByUser[r.userId] ? <span className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-primary-fg tabular-nums" title="Rang-Punkte aus diesem Event">+{rankPointsByUser[r.userId]}<RankPointsIcon size={10} /></span> : null}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
@@ -525,7 +539,12 @@ export default function FfaView({
                             {combined !== null ? formatFixed(combined, 2) : "–"}
                           </td>
                         )}
-                        {!!placementPoints && (
+                        {avgRanking.placement && (
+                          <td className="px-3 py-3 text-center tabular-nums font-bold text-fg">
+                            {fmtAvg(avgTotals.get(r.userId)?.placement)}
+                          </td>
+                        )}
+                        {!!placementPoints && !avgRanking.placement && (
                           <td className="px-3 py-3 text-center">
                             <div className="flex flex-col items-center gap-0">
                               <span className="tabular-nums font-semibold text-fg/90">
@@ -553,7 +572,7 @@ export default function FfaView({
                               ? <details className="group text-center">
                                   <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer tabular-nums font-bold inline-flex items-center gap-0.5 text-primary"
                                     title="Aufschlüsselung anzeigen">
-                                    +{fmtUpTo2(eventLigapunkte)} <RankPointsIcon size={13} />
+                                    +{fmtUpTo2(eventLigapunkte)} <TablePointsIcon size={13} />
                                   </summary>
                                   <div className="mt-1 space-y-0.5">
                                     {ligaPunkteBreakdownByUser[r.userId].map(item => (
@@ -566,7 +585,7 @@ export default function FfaView({
                               : eventLigapunkte > 0
                               ? <span className={`tabular-nums font-bold inline-flex items-center gap-0.5 ${isLigaPunkteLive ? "text-primary-fg/80" : "text-primary"}`}
                                   title={isLigaPunkteLive ? "Vorläufig — Turnier läuft noch, kann sich noch ändern" : undefined}>
-                                  {isLigaPunkteLive && "~"}+{fmtUpTo2(eventLigapunkte)} <RankPointsIcon size={13} />
+                                  {isLigaPunkteLive && "~"}+{fmtUpTo2(eventLigapunkte)} <TablePointsIcon size={13} />
                                 </span>
                               : <span className="text-sm text-subtle">–</span>}
                             {winnerBonusIfWon > 0 && (
@@ -585,7 +604,9 @@ export default function FfaView({
             </div>
           </div>
           <p className="text-xs text-subtle mt-1.5 px-1">
-            {isAvg
+            {avgRanking.placement
+              ? <>Sortiert nach Ø Platz (niedrigster gewinnt) · leere Plätze zählen als nächster Platz nach dem letzten eingetragenen</>
+              : isAvg
               ? <>Sortiert nach kombiniertem Durchschnitt aller Felder ({avgWinnerDirection === "low" ? "niedrigster" : "höchster"} Ø gewinnt) · nicht eingetragene Werte zählen nicht als 0</>
               : hasTurnierpunkte
                 ? <>Sortiert nach Eventpunkte</>
@@ -665,9 +686,11 @@ export default function FfaView({
 
               // Für avg_stats: Rundensieger nach Ø des Eintrags in der gewählten Richtung — bei
               // Gleichstand alle Gleichauf-Liegenden
-              const matchWinnerIds = isAvg && statFields.length > 0
-                ? new Set(roundWinnerIds(match.entries, statFields, avgWinnerDirection))
+              const matchWinnerIds = isAvg && (statFields.length > 0 || avgRanking.placement)
+                ? new Set(roundWinnerIds(match.entries, statFields, avgWinnerDirection, avgRanking.placement))
                 : new Set<string>();
+              // Ø Platz: Platz je Spieler dieser Runde (leere = nächster Platz), leer wenn niemand einen hat
+              const roundPlaces = avgRanking.placement ? roundPlacements(match.entries) : null;
 
               // Für coop_stats: "Match Win"-Haken dieser Runde auslesen (gilt für alle Spieler der Runde)
               let matchWin: boolean | null = null;
@@ -730,11 +753,14 @@ export default function FfaView({
                             {isAvg && (
                               <th className="text-center px-3 py-2 font-medium text-amber-400">Ø Gesamt</th>
                             )}
+                            {roundPlaces && <th className="text-center px-3 py-2 font-medium text-amber-400">Platz</th>}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
                           {[...match.entries]
-                            .sort((a, b) => isAvg
+                            .sort((a, b) => roundPlaces && roundPlaces.size > 0
+                              ? compareAvg(roundPlaces.get(a.userId ?? ""), roundPlaces.get(b.userId ?? ""), "low")
+                              : isAvg
                               // Richtung wie im Gesamtranking, Einträge ohne Werte immer ans Ende
                               ? compareAvg(entryAvg(a.statsJson, statFields), entryAvg(b.statsJson, statFields), avgWinnerDirection)
                               : 0)
@@ -772,6 +798,16 @@ export default function FfaView({
                                       {fmtAvg(avg)}
                                     </td>
                                   )}
+                                  {roundPlaces && (() => {
+                                    const p = e.userId ? roundPlaces.get(e.userId) : undefined;
+                                    const entered = readStatValue(stats, PLACEMENT_STAT_KEY) !== null;
+                                    return (
+                                      <td className={`px-3 py-2.5 text-center tabular-nums font-bold ${isWinner ? "text-amber-300" : entered ? "text-fg/90" : "text-muted"}`}
+                                        title={p !== undefined && !entered ? "Kein Platz eingetragen: zählt als nächster Platz nach dem letzten eingetragenen" : undefined}>
+                                        {p === undefined ? "–" : entered ? p : `(${p})`}
+                                      </td>
+                                    );
+                                  })()}
                                 </tr>
                               );
                             })}
@@ -824,7 +860,10 @@ function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; av
       {table && <ScoringRows title="Tabellenpunkte" note="für die Tabelle der Eventreihe" rows={table} unit="TP" />}
       {rewards.length > 0 && (
         <div>
-          <p className="text-xs font-bold text-fg">Belohnungen</p>
+          <p className="text-xs font-bold text-fg">
+            Belohnungen
+            {summary.bonusFactor > 1 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">⭐ Special-Bonus ×{summary.bonusFactor} eingerechnet</span>}
+          </p>
           <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
             {rewards.map(r => (
               <li key={r.label} className="contents">

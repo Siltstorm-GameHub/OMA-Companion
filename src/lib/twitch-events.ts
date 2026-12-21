@@ -89,7 +89,7 @@ async function cleanup(userId: string) {
 }
 
 /** Follower abfragen (Gesamtzahl + neuer Follower als Ereignis), höchstens alle POLL_MS. */
-async function pollIfDue(userId: string) {
+export async function pollIfDue(userId: string) {
   const row = await prisma.twitchBroadcaster.findUnique({
     where: { userId }, select: { lastPolledAt: true, eventSubAt: true, createdAt: true },
   });
@@ -150,33 +150,64 @@ const stateCache = (() => {
   };
 })();
 
-/** Twitch-Teil der Overlay-Payload — null = Streamer ist nicht mit Twitch angemeldet. */
+/** Spätestens so oft wird der Twitch-Teil komplett neu geladen, auch wenn die Prüfsumme gleich bleibt. */
+const TWITCH_FULL_RELOAD_MS = 60_000;
+/** Letzter vollständiger Stand je Streamer: Prüfsumme, Ladezeit und Ergebnis (ohne followGoal). */
+const twitchFull = new Map<string, { fp: string; at: number; value: Omit<OverlayTwitch, "followGoal"> }>();
+
+/**
+ * Twitch-Teil der Overlay-Payload — null = Streamer ist nicht mit Twitch angemeldet.
+ *
+ * Datenbank-Traffic (Supabase-Egress): Jede offene OBS-Quelle fragt alle 1,5–6 s. Statt jedes Mal drei
+ * Ereignis-Abfragen zu stellen, holt der Takt nur eine kleine Prüfsumme (Followerzahl, Anzahl und
+ * neuestes Ereignis). Neu geladen wird bei Änderung, wenn ein Alert aus dem Zeitfenster fällt, und
+ * sonst spätestens nach TWITCH_FULL_RELOAD_MS.
+ */
 export function getTwitchOverlayState(userId: string, followGoal: number | null): Promise<OverlayTwitch | null> {
   return stateCache.get(userId, STATE_TTL_MS, async () => {
-    const connected = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { followerTotal: true } });
-    if (!connected) return null;
+    const fpRows = await prisma.$queryRaw<{ followers: number | null; n: number; last: Date | null }[]>`
+      SELECT b."followerTotal" AS followers,
+        (SELECT count(*)::int FROM "TwitchStreamEvent" e WHERE e."userId" = b."userId") AS n,
+        (SELECT max(e."createdAt") FROM "TwitchStreamEvent" e WHERE e."userId" = b."userId") AS last
+      FROM "TwitchBroadcaster" b WHERE b."userId" = ${userId}`;
+    const fpRow = fpRows[0];
+    if (!fpRow) { twitchFull.delete(userId); return null; }
     // Abfrage im Hintergrund — der Overlay-Takt soll nicht auf Twitch warten.
     void pollIfDue(userId).catch(() => {});
 
-    const since = new Date(Date.now() - ALERT_WINDOW_MS);
+    const now = Date.now();
+    const fp = `${fpRow.followers}|${fpRow.n}|${fpRow.last?.getTime() ?? 0}`;
+    const prev = twitchFull.get(userId);
+    const agedOut = !!prev?.value.recent.some(r => r.at <= now - ALERT_WINDOW_MS);
+    if (prev && prev.fp === fp && !agedOut && now - prev.at < TWITCH_FULL_RELOAD_MS) return { ...prev.value, followGoal };
+
+    const connected = { followerTotal: fpRow.followers };
+    const since = new Date(now - ALERT_WINDOW_MS);
     const [lastFollow, lastSub, recentRows] = await Promise.all([
-      prisma.twitchStreamEvent.findFirst({ where: { userId, type: "follow", test: false }, orderBy: { createdAt: "desc" } }),
-      prisma.twitchStreamEvent.findFirst({ where: { userId, type: { in: ["sub", "gift"] }, test: false }, orderBy: { createdAt: "desc" } }),
-      prisma.twitchStreamEvent.findMany({ where: { userId, createdAt: { gt: since } }, orderBy: { createdAt: "asc" }, take: 20 }),
+      prisma.twitchStreamEvent.findFirst({ where: { userId, type: "follow", test: false }, orderBy: { createdAt: "desc" }, select: { name: true, createdAt: true } }),
+      prisma.twitchStreamEvent.findFirst({
+        where: { userId, type: { in: ["sub", "gift"] }, test: false }, orderBy: { createdAt: "desc" },
+        select: { name: true, type: true, amount: true, tier: true, createdAt: true },
+      }),
+      prisma.twitchStreamEvent.findMany({
+        where: { userId, createdAt: { gt: since } }, orderBy: { createdAt: "asc" }, take: 20,
+        select: { id: true, type: true, name: true, amount: true, tier: true, message: true, twitchUserId: true, test: true, createdAt: true },
+      }),
     ]);
     const images = await profileImages(recentRows.flatMap(r => (r.twitchUserId ? [r.twitchUserId] : [])));
     const recent: OverlayTwitchEvent[] = recentRows.map(r => ({
       id: r.id, type: r.type as TwitchEventType, name: r.name, amount: r.amount, tier: r.tier, message: r.message,
       image: r.twitchUserId ? images.get(r.twitchUserId) ?? null : null, at: r.createdAt.getTime(), test: r.test,
     }));
-    return {
-      connected: true,
+    const value = {
+      connected: true as const,
       lastFollower: lastFollow ? { name: lastFollow.name, at: lastFollow.createdAt.getTime() } : null,
       lastSub: lastSub ? { name: lastSub.name, type: lastSub.type as TwitchEventType, amount: lastSub.amount, tier: lastSub.tier, at: lastSub.createdAt.getTime() } : null,
       followers: connected.followerTotal,
-      followGoal,
       recent,
     };
+    twitchFull.set(userId, { fp, at: now, value });
+    return { ...value, followGoal };
   });
 }
 
@@ -194,4 +225,5 @@ export function demoTwitchOverlayState(followGoal: number | null): OverlayTwitch
 
 export function invalidateTwitchOverlay(userId: string) {
   stateCache.delete(userId);
+  twitchFull.delete(userId);
 }

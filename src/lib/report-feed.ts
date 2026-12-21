@@ -73,6 +73,8 @@ export function toReportFeedEntry(r: ReportWithFeedData) {
       coverImageUrl: r.event.coverImageUrl, maxPlayers: r.event.maxPlayers, registrations: r.event._count.registrations,
     },
     series: r.series,
+    /** Beitrag zu einem Clip — die Clip-Karte hängt lib/board-clips.ts → withClipCards an */
+    clipRef: r.clipRef,
     editedAt: r.editedAt,
     lastEditNote: r.lastEditNote,
     // Nur Auszug im Feed — den vollen Text lädt das Board beim Aufklappen (GET /reports/[id]).

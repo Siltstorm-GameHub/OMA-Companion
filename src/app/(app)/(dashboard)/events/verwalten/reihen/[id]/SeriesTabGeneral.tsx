@@ -1,6 +1,6 @@
 "use client";
-import { GENRES } from "@/lib/app-icons";
-import AppIcon from "@/components/AppIcon";
+import { ruleCategory } from "@/lib/event-rules-guard";
+import GenreField from "@/components/GenreField";
 import { Hash } from "@/components/icons";
 import { Gamepad2, Swords, Monitor, Eye, EyeOff, Lock, Unlock } from "@/components/icons";
 import ImageUploadField from "@/components/ImageUploadField";
@@ -11,7 +11,7 @@ import { EVENT_COVER_PRESETS } from "@/lib/event-cover-presets";
 import GameNameInput from "@/components/GameNameInput";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
 import IconPicker from "@/components/IconPicker";
-import { SERIES_FORMAT_OPTIONS } from "@/lib/tournament-formats";
+import { FormatSelect } from "@/components/FormatPicker";
 import { inputCls, PLATFORMS, Section, Field } from "./series-shared";
 import GameVoteSettings from "./GameVoteSettings";
 import type { SeriesDetail } from "./useSeriesDetail";
@@ -61,25 +61,30 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
               </button>
               {squads.length > 0 && (
                 <select value={squadId} disabled={squadIdBusy} onChange={e => saveSquadId(e.target.value)}
-                  aria-label="Anmeldung auf ein Squad beschränken"
+                  aria-label="Anmeldung auf ein Team beschränken"
                   className="text-xs rounded-control px-2.5 py-1.5 border outline-none bg-surface-2 border-line text-fg disabled:opacity-50">
                   <option value="">Für alle offen</option>
-                  {squads.map(s => <option key={s.id} value={s.id}>Nur Squad: {s.name}</option>)}
+                  {squads.map(s => <option key={s.id} value={s.id}>Nur Team: {s.name}</option>)}
                 </select>
               )}
             </div>
           </Section>
 
           {/* Kategorie */}
-          <Section title="Kategorie">
-            <Field label="Kategorie">
-              <select value={category} onChange={e => setCategory(e.target.value)} className={inputCls}>
-                <option value="">– Keine Kategorie –</option>
-                <option value="competitive">🏆 Kompetitiv</option>
+          <Section title="Eventtyp">
+            <Field label="Eventtyp">
+              {/* Der Typ legt Kategorie und feste Belohnungen fest (lib/reward-rules.ts). Team-Reihen sind immer
+                  Training, Special nur für Mods/Admins (lib/event-rules-guard.ts) */}
+              {ctx.squadId ? (
+                <p className="py-1.5 text-sm text-fg">🎓 Training <span className="text-xs text-subtle">— Team-Reihen sind immer Training</span></p>
+              ) : (
+              <select value={ruleCategory(category, false)} onChange={e => setCategory(e.target.value)} className={inputCls}>
+                <option value="competitive">🏆 Turnier</option>
+                <option value="fun">🎮 Spieleabend</option>
                 <option value="training">🎓 Training</option>
-                <option value="special">⭐ Special</option>
-                <option value="fun">🎉 Fun</option>
+                {(isModerator || category === "special") && <option value="special" disabled={!isModerator}>⭐ Special</option>}
               </select>
+              )}
             </Field>
             <Field label="Icon">
               <IconPicker value={icon} onChange={setIcon} />
@@ -109,24 +114,11 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
               {!isArchived && <GameCoverPresetHint game={fixedGame} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
             </Field>
             <Field label={<><Swords className="w-3 h-3" /> Festes Turnierformat</>}>
-              <select value={fixedFormat} onChange={e => setFixedFormat(e.target.value)} className={inputCls}>
-                <option value="">– Kein festes Format –</option>
-                {SERIES_FORMAT_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              </select>
+              <FormatSelect value={fixedFormat} onChange={setFixedFormat} className={inputCls} noneLabel="– Kein festes Format –" />
             </Field>
-            <Field label="Genre">
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {GENRES.map(g => (
-                  <button key={g.value} type="button" onClick={() => setGenre(genre === g.value ? "" : g.value)}
-                    className={`flex flex-col items-center gap-1.5 rounded-control p-2 border transition-all ${
-                      genre === g.value ? "border-primary/60 bg-primary/10" : "border-line bg-surface-2 hover:border-line-strong"
-                    }`}>
-                    <AppIcon kind="genre" name={g.value} size={32} />
-                    <span className={`text-xs font-medium leading-tight text-center ${genre === g.value ? "text-primary-fg" : "text-subtle"}`}>{g.label}</span>
-                  </button>
-                ))}
-              </div>
-            </Field>
+            {/* Genre: aus der Spieleliste, Auswahl nur für Spiele außerhalb der Liste */}
+            <GenreField game={fixedGame} value={genre || null} onChange={v => setGenre(v ?? "")} label="Genre"
+              labelCls="text-xs text-subtle mb-1.5" iconSize={32} allowWithoutGame />
             <Field label={<><Monitor className="w-3 h-3" /> Plattform</>}>
               <div className="flex gap-2 flex-wrap">
                 {PLATFORMS.map(p => {

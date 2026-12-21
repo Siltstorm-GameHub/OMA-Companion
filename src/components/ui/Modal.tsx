@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { X } from "@/components/icons";
 
@@ -8,7 +8,8 @@ export interface ModalProps {
   open: boolean;
   onClose: () => void;
   title?: string;
-  size?: "sm" | "md" | "lg" | "drawer";
+  /** "xl": nutzt die Bildschirmbreite (bis 1440 px) — für große Grafiken. */
+  size?: "sm" | "md" | "lg" | "xl" | "drawer";
   children: ReactNode;
   /**
    * Ersetzt die Standard-Panel-Optik (glass-heavy, abgerundet) komplett —
@@ -21,10 +22,11 @@ export interface ModalProps {
   panelClassName?: string;
 }
 
-const PANEL_WIDTH: Record<"sm" | "md" | "lg", string> = {
+const PANEL_WIDTH: Record<"sm" | "md" | "lg" | "xl", string> = {
   sm: "max-w-sm",
   md: "max-w-lg",
   lg: "max-w-2xl",
+  xl: "max-w-[1440px]",
 };
 
 export function Modal({ open, onClose, title, size = "md", children, panelClassName }: ModalProps) {
@@ -37,8 +39,12 @@ export function Modal({ open, onClose, title, size = "md", children, panelClassN
   // Render eine neue Funktionsreferenz rein (z.B. ConfirmDialog bei jedem Tastendruck im
   // Eingabefeld) — mit onClose als Dependency würde der Effekt dann erneut laufen und
   // panelRef.current?.focus() den Fokus aus dem Eingabefeld zurück aufs Panel reißen.
+  // Aktualisiert wird der Ref nach dem Rendern (Layout-Effekt läuft vor den übrigen Effekten und
+  // vor jedem Tastendruck), nicht während des Renderns — das verlangt die React-Regel react-hooks/refs.
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -79,7 +85,7 @@ export function Modal({ open, onClose, title, size = "md", children, panelClassN
           className={
             isDrawer
               ? `w-full sm:w-[500px] h-full bg-sidebar border-l border-line shadow-2xl flex flex-col transition-transform duration-300 ease-out outline-none ${open ? "translate-x-0" : "translate-x-full"}`
-              : `${panelClassName ?? "glass-heavy rounded-2xl"} w-full ${PANEL_WIDTH[size as "sm" | "md" | "lg"]} max-h-[90vh] flex flex-col outline-none`
+              : `${panelClassName ?? "glass-heavy rounded-2xl"} w-full ${PANEL_WIDTH[size as "sm" | "md" | "lg" | "xl"]} max-h-[90vh] flex flex-col outline-none`
           }
         >
           {title && (

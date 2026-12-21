@@ -1,4 +1,6 @@
 "use client";
+import type { BoardClip } from "@/lib/clip-ref";
+import { ClipMini } from "@/components/clips/BoardClipCards";
 import { useEffect, useMemo, useRef, useState } from "react";
 import GameCoverPicker, { type PickedGameCover } from "./GameCoverPicker";
 import { isGameCoverUrl } from "@/lib/game-cover-url";
@@ -65,6 +67,8 @@ export interface PostEditorPrefill {
   photoRequestId?: string;
   /** Direkt die Monats-Collage öffnen. */
   collage?: boolean;
+  /** Beitrag zu einem Clip (lib/clip-ref.ts) */
+  clipRef?: string;
 }
 
 interface EventOption { id: string; title: string; startAt: string }
@@ -129,6 +133,19 @@ function readAutosave(key: string): AutosaveData | null {
   } catch { return null; }
 }
 
+/** Clip zum Beitrag nachladen (Vorschau im Editor) */
+function useLinkedClip(ref: string | null): BoardClip | null {
+  const [clip, setClip] = useState<BoardClip | null>(null);
+  useEffect(() => {
+    if (!ref) return;
+    let cancelled = false;
+    fetch(`/api/community-board/clip/${encodeURIComponent(ref)}`).then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!cancelled && d?.clip) setClip(d.clip as BoardClip); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [ref]);
+  return clip;
+}
+
 export default function ReportEditor({
   reportId, initial, eventId: presetEventId, presetCoverAssetId, recap, prefill, onDone, startTool,
 }: {
@@ -148,6 +165,9 @@ export default function ReportEditor({
   const trainingSessionId = initial?.trainingSessionId ?? prefill?.trainingSessionId;
   const campaignId = initial?.campaignId ?? prefill?.campaignId;
   const photoRequestId = prefill?.photoRequestId;
+  // Beitrag zu einem Clip: nur beim Anlegen (bleibt danach fest)
+  const clipRef = !reportId && prefill?.clipRef ? prefill.clipRef : null;
+  const linkedClip = useLinkedClip(clipRef);
   const [title, setTitle] = useState(initial?.title ?? prefill?.title ?? "");
   const [body, setBody] = useState(initial?.bodyMarkdown ?? prefill?.body ?? "");
   const [category, setCategory] = useState(initial?.category ?? "");
@@ -488,6 +508,7 @@ export default function ReportEditor({
         albumId: albumId || null,
         template: usedTemplate, campaignId: campaignId ?? null, trainingSessionId: trainingSessionId ?? null,
         photoRequestId: photoRequestId ?? null,
+        ...(clipRef ? { clipRef } : {}),
       };
       if (reportId) {
         await api(`/api/community-jobs/reports/${reportId}`, { method: "PATCH", body: JSON.stringify({ ...payload, editNote: isPublishedEdit ? editNote : undefined }) });
@@ -582,6 +603,9 @@ export default function ReportEditor({
       {trainingSessionId && (
         <p className="text-xs text-fg/85 rounded-lg bg-surface-2 border border-line-strong px-3 py-2">🎓 Werbung für den Trainings-Termin{facts ? `: ${facts.title}` : ""}</p>
       )}
+      {clipRef && (linkedClip ? <ClipMini clip={linkedClip} /> : (
+        <p className="text-xs text-fg/85 rounded-lg bg-surface-2 border border-line-strong px-3 py-2">🎬 Beitrag zu einem Clip</p>
+      ))}
       {photoRequestId && (
         <p className="text-xs text-fg/85 rounded-lg bg-surface-2 border border-line-strong px-3 py-2">📸 Du erfüllst einen Bildwunsch{prefill?.title ? `: „${prefill.title}“` : ""} — füge mindestens ein Bild hinzu.</p>
       )}

@@ -1,6 +1,8 @@
 import { Trophy } from "@/components/icons";
 import TwitchClipEmbed from "@/components/TwitchClipEmbed";
+import Link from "next/link";
 import { clipCredit } from "@/lib/clip-display";
+import { clipPath, clipPostHref, clipRefOf } from "@/lib/clip-ref";
 
 type WinnerNomination = {
   id: string;
@@ -45,6 +47,11 @@ export default function ClipWinnerCard({ winner, embedParent, rewardCoins, badge
           {!!rewardCoins && (
             <> · <span className="text-amber-400">{rewardCoins} Münzen</span> gewonnen</>
           )}
+        </p>
+        {/* Clip im Community-Board: Beiträge dazu lesen oder schreiben */}
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <Link href={clipPath(clipRefOf("nomination", winner.id))} className="font-semibold text-primary-fg hover:underline">Beiträge zum Clip →</Link>
+          <Link href={clipPostHref(clipRefOf("nomination", winner.id))} className="text-muted hover:text-fg">Beitrag schreiben</Link>
         </p>
       </div>
     </div>

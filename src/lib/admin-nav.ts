@@ -62,7 +62,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "community", label: "Community", items: [
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
-      { key: "squads", href: "/admin/squads", label: "Squads", icon: "Shield", minRole: "moderator" },
+      { key: "squads", href: "/admin/squads", label: "Teams", icon: "Shield", minRole: "moderator" },
       { key: "jobs", href: JOBS, label: "Community-Jobs", icon: "Briefcase", minRole: "moderator",
         counts: ["jobDisputes"], keywords: ["moderation", "auszahlung", "einspruch", "auffälligkeiten"],
         children: [
@@ -74,6 +74,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: `${JOBS}/texte`, label: "Job-Texte" },
           { href: `${JOBS}/ideas`, label: "Ideen" },
         ] },
+      { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
       { key: "donations", href: "/admin/donations", label: "Spendenpool", icon: "Heart", minRole: "moderator", keywords: ["spende", "fixkosten"] },
       { key: "downloads", href: "/admin/downloads", label: "Downloads", icon: "Download", minRole: "moderator", keywords: ["hub", "wallpaper", "setup", "dateien"] },
     ],
@@ -87,11 +88,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
   {
     key: "settings", label: "Einstellungen", items: [
-      { key: "limits", href: "/admin/community-limits", label: "Regeln & Limits", icon: "Scale", minRole: "moderator",
-        keywords: ["community-limits", "endwertung", "mengenlimit"] },
       { key: "notifications", href: "/admin/notifications", label: "Benachrichtigungen", icon: "Bell", minRole: "admin", keywords: ["discord", "regeln"] },
       { key: "shop", href: "/admin/shop", label: "Shop & Glücksrad", icon: "ShoppingBag", minRole: "admin", keywords: ["kosmetik", "preise"] },
-      { key: "blocks", href: "/admin/minigames", label: "OMA Blocks", icon: "LayoutGrid", minRole: "admin", keywords: ["minigames", "monatsziele"] },
     ],
   },
 ];

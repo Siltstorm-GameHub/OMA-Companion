@@ -23,7 +23,7 @@ function toHits(r: SearchResults): { title: string; hits: Hit[] }[] {
       })),
     },
     { title: "Spiele", hits: r.games.map((g): Hit => ({ key: `g-${g.slug}`, href: `/spiele/${g.slug}`, label: g.name, hint: "GameSwipe", kind: "game", image: g.coverUrl })) },
-    { title: "Squads", hits: (r.squads ?? []).map((s): Hit => ({ key: `s-${s.id}`, href: `/squads/${s.id}`, label: s.name, hint: [s.game, `${s.members} Mitglieder`].filter(Boolean).join(" · "), kind: "squad" })) },
+    { title: "Teams", hits: (r.squads ?? []).map((s): Hit => ({ key: `s-${s.id}`, href: `/teams/${s.id}`, label: s.name, hint: [s.game, `${s.members} Mitglieder`].filter(Boolean).join(" · "), kind: "squad" })) },
     { title: "Clips", hits: (r.clips ?? []).map((c): Hit => ({ key: `c-${c.id}`, href: c.url, label: c.title, hint: "Clip auf Twitch", kind: "clip", image: c.thumbnailUrl, external: true })) },
   ].filter((s) => s.hits.length > 0);
 }
@@ -160,7 +160,7 @@ export function GlobalSearch({ mode }: { mode: "desktop" | "mobile" }) {
           if (e.key === "Enter" && first) { e.preventDefault(); go(first); }
           if (e.key === "Escape") { setOpen(false); setMobileOpen(false); (e.target as HTMLInputElement).blur(); }
         }}
-        placeholder="Mitglieder, Events, Spiele, Squads …"
+        placeholder="Mitglieder, Events, Spiele, Teams …"
         aria-label="Suche"
         aria-expanded={showList}
         aria-controls={listId}

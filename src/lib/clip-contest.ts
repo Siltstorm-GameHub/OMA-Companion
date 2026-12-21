@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { getTwitchUsers, getTwitchUsersByIds, getPartnerClips, type TwitchClip } from "@/lib/twitch";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import {
@@ -135,7 +136,8 @@ export async function finalizeContest(contestId: string): Promise<string> {
   if (contest.status !== "voting") return `Contest ${contest.month}/${contest.year} war bereits abgeschlossen`;
 
   const maxVotes = contest.nominations.reduce((max, n) => Math.max(max, n._count.votes), 0);
-  const winners = contest.nominations.filter((n) => n._count.votes === maxVotes);
+  // Ohne eine einzige Stimme gibt es keinen Sieger (sonst wären alle Clips mit 0 Stimmen "gleichauf" und bekämen Münzen)
+  const winners = maxVotes > 0 ? contest.nominations.filter((n) => n._count.votes === maxVotes) : [];
 
   let message = `Finalized contest ${contest.month}/${contest.year}`;
   if (winners.length > 1) {
@@ -181,19 +183,19 @@ export async function finalizeContest(contestId: string): Promise<string> {
     message += ` — Gewinner (Twitch: ${login}) hat noch kein Community-Konto, Münzen vorgemerkt`;
   }
 
-  if (contest.participationCoins > 0 && contest.votes.length > 0) {
+  if (contest.votes.length > 0) {
     const voterIds = contest.votes.map((v) => v.userId);
     await prisma.$transaction([
-      prisma.user.updateMany({ where: { id: { in: voterIds } }, data: { points: { increment: contest.participationCoins } } }),
+      prisma.user.updateMany({ where: { id: { in: voterIds } }, data: { points: { increment: VOTE_COINS } } }),
       prisma.pointTransaction.createMany({
         data: voterIds.map((userId) => ({
           userId,
-          amount: contest.participationCoins,
+          amount: VOTE_COINS,
           reason: `[Münzen] Clip des Monats Teilnahme – ${contest.month}/${contest.year}`,
         })),
       }),
     ]);
-    message += ` — ${contest.participationCoins} Münzen Teilnahme an ${voterIds.length} Voter vergeben`;
+    message += ` — ${VOTE_COINS} Münzen fürs Abstimmen an ${voterIds.length} Voter vergeben`;
   }
 
   await prisma.monthlyClipContest.update({

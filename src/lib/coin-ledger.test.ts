@@ -65,6 +65,6 @@ describe("Münzen-Verlauf: Tage und Woche", () => {
   });
 
   test("Discord-Tagesmaximum aus Caps und Boni", () => {
-    assert.equal(discordDailyMax(), 200);
+    assert.equal(discordDailyMax(), 20);
   });
 });

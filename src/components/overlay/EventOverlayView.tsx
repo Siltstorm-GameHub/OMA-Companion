@@ -28,7 +28,7 @@ export function OverlayStage({ children, lite = false }: { children: React.React
         position: "relative",
         width: "1920px",
         height: "1080px",
-        fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+        fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))",
         color: "#fff",
         overflow: "hidden",
       }}
@@ -59,8 +59,8 @@ export default function EventOverlayView({
 
   // Live-Momente: Ergebnis-/Phasen-Banner, Platzwechsel, Siegerehrung (siehe EventMoments.tsx).
   const positions = useMemo(
-    () => computeTablePositions(state.matches, state.participants, state.format, state.statFields, state.avgDirection),
-    [state.matches, state.participants, state.format, state.statFields, state.avgDirection],
+    () => computeTablePositions(state.matches, state.participants, state.format, state.statFields, state.avgDirection, state.eventPointsByUser, state.avgPlacement),
+    [state.matches, state.participants, state.format, state.statFields, state.avgDirection, state.eventPointsByUser, state.avgPlacement],
   );
   const ceremonyActive = useCeremonyActive(state);
   const { moment, movement } = useEventMoments(state, positions, ceremonyActive);
@@ -99,8 +99,8 @@ export default function EventOverlayView({
   const content = (key: ElementKey, compact = true) => (
     <ElementContent
       elementKey={key} matches={matches} userOf={userOf} format={state.format} statFields={state.statFields}
-      avgDirection={state.avgDirection} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
-      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} seriesTable={state.seriesTable} compact={compact}
+      avgDirection={state.avgDirection} avgPlacement={state.avgPlacement} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
+      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} eventPointsByUser={state.eventPointsByUser} seriesTable={state.seriesTable} compact={compact}
       together={together} highlightUserId={myId} movement={movement} myStatus={myStatus}
     />
   );
@@ -156,8 +156,8 @@ export function EventPauseScreen({ eventId, state, lite = false }: { eventId: st
   const content = (key: ElementKey) => (
     <ElementContent
       elementKey={key} matches={state.matches} userOf={userOf} format={state.format} statFields={state.statFields}
-      avgDirection={state.avgDirection} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
-      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} seriesTable={state.seriesTable} compact={false}
+      avgDirection={state.avgDirection} avgPlacement={state.avgPlacement} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
+      isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} eventPointsByUser={state.eventPointsByUser} seriesTable={state.seriesTable} compact={false}
     />
   );
   return (
@@ -165,7 +165,7 @@ export function EventPauseScreen({ eventId, state, lite = false }: { eventId: st
       <PauseBackground backgroundKey={DEFAULT_PAUSE_BACKGROUND} lite={lite} />
       <div style={{ position: "absolute", top: 150, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-        <img src={BRAND_LOGO} alt="" width={84} height={84} style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(20,184,166,0.5))" }} />
+        <img src={BRAND_LOGO} alt="" width={84} height={84} style={{ display: "block", filter: "drop-shadow(0 0 18px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
         <h1 className="oma-anim-breathe" style={{ margin: 0, fontSize: 64, fontWeight: 700, color: "#fff", textAlign: "center" }}>{DEFAULT_PAUSE_TEXT}</h1>
         <ZoomBanner eventId={eventId} eventTitle={state.title} game={state.game} isLive={false} />
       </div>
@@ -210,7 +210,7 @@ function ZoomBanner({ eventId, eventTitle, game, isLive }: { eventId: string; ev
           {eventTitle}
         </span>
         {game && (
-          <span style={{ fontSize: 13, color: "rgba(94,234,212,0.8)", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ fontSize: 13, color: "rgba(var(--oma-accent-rgb, 94,234,212),0.8)", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {game}
           </span>
         )}
@@ -230,7 +230,7 @@ function ZoomBanner({ eventId, eventTitle, game, isLive }: { eventId: string; ev
 /** Dispatcher fürs neue, vollständig generalisierte Stapel-System — analog zu PanelContent,
  *  nur über den kompletten stapelbaren Elementsatz statt nur Bracket/Table/Participants. */
 export function ElementContent({
-  elementKey, matches, userOf, format, statFields, avgDirection, participants, streamer, eventTitle, game, isLive, ligaPunkteByUser,
+  elementKey, matches, userOf, format, statFields, avgDirection, avgPlacement, participants, streamer, eventTitle, game, isLive, ligaPunkteByUser, eventPointsByUser,
   seriesTable, compact = true, together, highlightUserId, movement, myStatus,
 }: {
   elementKey: ElementKey;
@@ -239,12 +239,14 @@ export function ElementContent({
   format: string | null;
   statFields: string | null;
   avgDirection?: "high" | "low";
+  avgPlacement?: boolean;
   participants: OverlayParticipant[];
   streamer: OverlayStreamer | null;
   eventTitle: string;
   game: string | null;
   isLive: boolean;
   ligaPunkteByUser: Record<string, number>;
+  eventPointsByUser?: Record<string, number>;
   seriesTable?: SeriesTable | null;
   /** false nur in der Vollbild-Zoom-Ansicht: zeigt bei Tabelle/Reihentabelle alle getrackten
    *  Stats statt nur der jeweils entscheidenden — in der kleinen, stapelbaren Standardkachel
@@ -266,7 +268,7 @@ export function ElementContent({
       return match ? <MatchTicker match={match} userOf={userOf} format={format} statFields={statFields} /> : null;
     }
     case "bracket":      return <BracketPanel matches={matches} userOf={userOf} highlightUserId={highlightUserId} />;
-    case "table":        return <TablePanel matches={matches} participants={participants} format={format} statFields={statFields} avgDirection={avgDirection} ligaPunkteByUser={ligaPunkteByUser} compact={compact} highlightUserId={highlightUserId} movement={movement} />;
+    case "table":        return <TablePanel matches={matches} participants={participants} format={format} statFields={statFields} avgDirection={avgDirection} avgPlacement={avgPlacement} ligaPunkteByUser={ligaPunkteByUser} eventPointsByUser={eventPointsByUser} compact={compact} highlightUserId={highlightUserId} movement={movement} />;
     case "seriesTable":  return seriesTable ? <SeriesTablePanel seriesTable={seriesTable} compact={compact} /> : null;
     case "participants": return <ParticipantsPanel participants={participants} highlightUserId={highlightUserId} />;
     default:              return null;

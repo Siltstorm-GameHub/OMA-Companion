@@ -1,46 +1,56 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireModeratorOrSquadCaptain } from "@/lib/roles";
+import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { addTeamMember, teamErrorResponse, TeamError } from "@/lib/teams";
+import { normalizeTeamRole } from "@/lib/teams-shared";
+
+// Roster-Pflege im Admin-Bereich (Moderatoren/Admins). Captains verwalten ihr Team über /api/teams/[id]/….
+
+async function requireModerator() {
+  const user = await getSessionUser();
+  if (!user) throw new TeamError("Nicht angemeldet", 401);
+  if (!hasMinRole(user.role, "moderator")) throw new TeamError("Keine Berechtigung", 403);
+  return user;
+}
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id: squadId } = await params;
-  await requireModeratorOrSquadCaptain(squadId);
-  const { userId, role } = await req.json();
-  if (!userId) return NextResponse.json({ error: "userId fehlt" }, { status: 400 });
-
-  const existing = await prisma.squadMembership.findUnique({
-    where: { squadId_userId: { squadId, userId } },
-  });
-  if (existing) return NextResponse.json({ error: "Bereits Mitglied" }, { status: 400 });
-
-  const membership = await prisma.squadMembership.create({
-    data: { squadId, userId, role: role === "captain" ? "captain" : "member" },
-    include: { user: { select: { id: true, name: true, username: true, image: true } } },
-  });
-  return NextResponse.json(membership, { status: 201 });
+  try {
+    const { id: squadId } = await params;
+    await requireModerator();
+    const { userId, role } = await req.json();
+    if (!userId) throw new TeamError("userId fehlt");
+    const membership = await addTeamMember(squadId, userId, { self: false, role: normalizeTeamRole(role) });
+    return NextResponse.json(membership, { status: 201 });
+  } catch (err) {
+    return teamErrorResponse(err);
+  }
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id: squadId } = await params;
-  await requireModeratorOrSquadCaptain(squadId);
-  const { userId, role } = await req.json();
-  if (!userId || (role !== "member" && role !== "captain")) {
-    return NextResponse.json({ error: "userId/role fehlt oder ungültig" }, { status: 400 });
+  try {
+    const { id: squadId } = await params;
+    await requireModerator();
+    const { userId, role } = await req.json();
+    if (!userId) throw new TeamError("userId fehlt");
+    const membership = await prisma.squadMembership.update({
+      where: { squadId_userId: { squadId, userId } },
+      data: { role: normalizeTeamRole(role) },
+    });
+    return NextResponse.json(membership);
+  } catch (err) {
+    return teamErrorResponse(err);
   }
-
-  const membership = await prisma.squadMembership.update({
-    where: { squadId_userId: { squadId, userId } },
-    data: { role },
-  });
-  return NextResponse.json(membership);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id: squadId } = await params;
-  await requireModeratorOrSquadCaptain(squadId);
-  const { userId } = await req.json();
-  if (!userId) return NextResponse.json({ error: "userId fehlt" }, { status: 400 });
-
-  await prisma.squadMembership.deleteMany({ where: { squadId, userId } });
-  return NextResponse.json({ ok: true });
+  try {
+    const { id: squadId } = await params;
+    await requireModerator();
+    const { userId } = await req.json();
+    if (!userId) throw new TeamError("userId fehlt");
+    await prisma.squadMembership.deleteMany({ where: { squadId, userId } });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return teamErrorResponse(err);
+  }
 }

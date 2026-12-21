@@ -4,13 +4,14 @@ import StatPointsTable from "@/components/StatPointsTable";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
 import { RESULT_SCORE_FIELD, isResultGoalFormat, supportsCommunityGoal } from "@/lib/community-goal";
-import { FORMATS, inputCls, inputStyle, labelCls } from "../shared";
+import { inputCls, inputStyle } from "../shared";
+import FormatPicker from "@/components/FormatPicker";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
 
 // ── Step 2 (Event): Turnier ───────────────────────────────────────────────────
 export default function StepTournament({ w }: { w: EventWizard }) {
-  const { format, setFormat, statFields, setStatFields, statPointsByField, setStatPointsByField, avgDirection, setAvgDirection, communityGoal, setCommunityGoal, selectedSeries, seriesFixedFormat, formatObj, hasStat, playHomeAway, setPlayHomeAway, pointsMode, setPointsMode, coinsWin, setCoinsWin, coinsDraw, setCoinsDraw, checkInEnabled, setCheckInEnabled } = w;
+  const { format, setFormat, statFields, setStatFields, statPointsByField, setStatPointsByField, avgDirection, setAvgDirection, communityGoal, setCommunityGoal, selectedSeries, seriesFixedFormat, formatObj, hasStat, playHomeAway, setPlayHomeAway, checkInEnabled, setCheckInEnabled } = w;
   return (
     <div className="space-y-6">
       {seriesFixedFormat ? (
@@ -28,18 +29,7 @@ export default function StepTournament({ w }: { w: EventWizard }) {
           Ein gemeinsames Community-Ziel (z. B. „1.000 Tore zusammen“) gibt es bei Formaten mit „🎯 Ziel möglich“. Ganz ohne
           Sieger geht es auch: wähle in Schritt 1 „Freies Spiel“.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {FORMATS.map(f => (
-            <button key={f.value} type="button" onClick={() => setFormat(f.value)}
-              className={`flex flex-col items-start gap-1 rounded-control p-3 border-2 transition-all text-left ${
-                format === f.value ? "border-warning/30 bg-amber-500/10" : "border-line bg-surface-2 hover:border-line-strong"
-              }`}>
-              <span className={`text-sm font-semibold ${format === f.value ? "text-amber-300" : "text-fg/90"}`}>{f.label}</span>
-              <span className="text-xs text-subtle">{f.desc}</span>
-              {supportsCommunityGoal(f.value) && <span className="text-xs font-medium text-primary-fg">🎯 Ziel möglich</span>}
-            </button>
-          ))}
-        </div>
+        <FormatPicker value={format} onChange={setFormat} />
       </div>
       )}
 
@@ -122,31 +112,7 @@ export default function StepTournament({ w }: { w: EventWizard }) {
             <input type="checkbox" checked={playHomeAway} onChange={e => setPlayHomeAway(e.target.checked)} className="rounded shrink-0" />
             <span className="text-sm text-fg">Hin- und Rückrunde spielen</span>
           </label>
-          <div>
-            <p className="text-xs text-muted mb-1.5">Zusätzliche Münzen pro Match-Ergebnis</p>
-            <div className="flex gap-2">
-              {([["placement", "Nein — nur Platzierungen"], ["matchResult", "Ja — Sieg/Unentschieden-Münzen"]] as const).map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setPointsMode(value)}
-                  className={`flex-1 text-xs rounded-control px-3 py-1.5 border transition-colors ${
-                    pointsMode === value ? "border-amber-500 bg-warning-soft text-fg" : "border-line-strong text-muted hover:border-line-strong"
-                  }`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {pointsMode === "matchResult" && (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className={labelCls}>🏆 Münzen pro Sieg</span>
-                <NumberInput min={0} value={coinsWin} onChange={e => setCoinsWin(Math.max(0, Number(e.target.value) || 0))} className={inputCls} style={inputStyle} />
-              </label>
-              <label className="block">
-                <span className={labelCls}>🤝 Münzen pro Unentschieden</span>
-                <NumberInput min={0} value={coinsDraw} onChange={e => setCoinsDraw(Math.max(0, Number(e.target.value) || 0))} className={inputCls} style={inputStyle} />
-              </label>
-            </div>
-          )}
+          {/* Münzen pro Match gibt es seit den festen Belohnungsregeln nicht mehr (lib/reward-rules.ts) */}
         </div>
       )}
 

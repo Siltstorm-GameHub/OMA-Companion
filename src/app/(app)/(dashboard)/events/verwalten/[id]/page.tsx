@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventEditClient from "./EventEditClient";
 import ApprovalBanner from "../ApprovalBanner";
+import RewardSystemBanner from "@/components/RewardSystemBanner";
 import { getCommunityLimits } from "@/lib/community-event-limits";
+import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { loadGoalStatus } from "@/lib/goal-status";
 import { APPROVAL_PENDING, APPROVAL_REJECTED, isAwaitingApproval, isRejected } from "@/lib/community-events";
 
@@ -29,6 +31,8 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
           orderBy: [{ round: "asc" }, { position: "asc" }],
           include: { entries: true },
         },
+        // Team-Modus (lib/team-entries.ts): Team-Meldungen stehen im Spielplan statt Spielern
+        teamEntries: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, groupIndex: true, _count: { select: { registrations: true } }, registrations: { select: { userId: true } } } },
         teams: { include: { members: { include: { user: { select: { id: true, name: true, username: true } } } } } },
         blocksTournament: { select: { groupRounds: true, finalRounds: true, advancePerGroup: true, stage: true } },
         blocksChallenge: { select: { metric: true, goal: true, minContribution: true, rewardCoins: true, rewardRankPoints: true, finalizedAt: true } },
@@ -51,9 +55,10 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
   ]);
 
   if (!event) notFound();
-  // Mitglieder: Obergrenzen an den Belohnungsfeldern anzeigen (Einzel-Event bzw. Reihen-Termin)
+  // Mitglieder: Obergrenzen an den Belohnungsfeldern anzeigen (Einzel-Event bzw. Reihen-Termin);
+  // Team-Events zusätzlich die Team-Grenzen — auch für Mods
   const limits = isModerator ? null : await getCommunityLimits();
-  const rewardLimits = limits ? (event.seriesId ? limits.seriesEvent : limits.standalone) : null;
+  const rewardLimits = withTeamLimits(limits ? (event.seriesId ? limits.seriesEvent : limits.standalone) : null, !!(event.squadId ?? event.series?.squadId));
 
   const seriesApproval = event.seriesId
     ? await prisma.eventSeries.findUnique({ where: { id: event.seriesId }, select: { approvalStatus: true, approvalNote: true } })
@@ -78,6 +83,7 @@ export default async function AdminEventEditPage({ params }: { params: Promise<{
 
   return (
     <>
+      {event.status !== "finished" && <RewardSystemBanner series={!!event.seriesId} />}
       {(awaiting || rejected) && (
         <ApprovalBanner kind={inheritedFromSeries ? "series" : "events"} id={inheritedFromSeries ? event.seriesId! : event.id}
           canApprove={isModerator} inheritedFromSeries={inheritedFromSeries} rejectedNote={rejectedNote} />

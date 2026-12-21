@@ -30,7 +30,7 @@ export default function SeriesTabGoal({ ctx }: { ctx: SeriesDetail }) {
           <div className="space-y-2">
             <p className="text-sm text-fg/90">
               Für ein gemeinsames Ziel werden bei jedem Termin Werte gezählt, z. B. Tore oder Schritte. Schalte dafür die
-              Werte-Erfassung ein. Die Felder legst du im Reiter „Stats &amp; Bonus“ fest. Eine Platzierung gibt es weiterhin nicht.
+              Werte-Erfassung ein. Die Felder legst du im Reiter „Wertung“ fest. Eine Platzierung gibt es weiterhin nicht.
             </p>
             {!isArchived && (
               <button type="button" onClick={() => setFixedFormat("coop_stats")}

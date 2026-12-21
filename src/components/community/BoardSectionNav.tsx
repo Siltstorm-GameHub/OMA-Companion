@@ -3,13 +3,14 @@ import OfficeCountBadge from "./OfficeCountBadge";
 import RoadmapNewDot from "./RoadmapNewDot";
 
 /**
- * Reiter des Community-Boards (Feed · Büro · Roadmap) — nur am Handy/Tablet, gleiche Optik wie Events und Games.
+ * Reiter des Community-Boards (Feed · Clips · Funktionen · Büro) — nur am Handy/Tablet, gleiche Optik wie Events und Games.
  * Ab lg stehen dieselben Einträge als Untermenü unter "Community-Board" in der Seitenleiste (nav-config BOARD_SUBNAV).
  */
 const TABS = [
   { key: "feed", label: "Feed", href: "/community-board" },
+  { key: "clips", label: "Clips", href: "/clip-galerie" },
+  { key: "roadmap", label: "Funktionen", href: "/funktionen" },
   { key: "buero", label: "Büro", href: "/community-board/buero" },
-  { key: "roadmap", label: "Roadmap", href: "/community-board/roadmap" },
 ] as const;
 
 export type BoardSection = (typeof TABS)[number]["key"];

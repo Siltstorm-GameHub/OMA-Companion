@@ -3,6 +3,7 @@ import { useState } from "react";
 import { formatDecimal, formatFixed } from "@/lib/format-number";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
+import TablePointsIcon from "@/components/TablePointsIcon";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import { GripVertical } from "@/components/icons";
 import { Ban } from "@/components/icons";
@@ -26,27 +27,61 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
     ctx.setTiedAbove(t => { const s = new Set(t); s.delete(ua); s.delete(ub); return s; });
     setPickIdx(null);
   }
-  const { absentPlayers, toggleAbsent, seriesId, registeredUsers, tournamentStatFields, winnerStatFieldOptions, userStats, userAvgScore, currentDominionStreaks, isAvgFormat, isPollOnly, isFinishedSummary, winnerLocked, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, setRankingDirty, excludedUsers, toggleExcluded, seriesStatFields, dominionCfg, dominionTriggerLabel, placementMap, previewWinners, effectiveParticipationCoins, getPlacementReward, winnerCheck, autoSort, toggleTied, moveUp, moveDown, stepNo, winnerSourceText, nameOf } = ctx;
+  const { absentPlayers, toggleAbsent, seriesId, registeredUsers, tournamentStatFields, winnerStatFieldOptions, userStats, userAvgScore, currentDominionStreaks, isAvgFormat, isPollOnly, isFinishedSummary, winnerLocked, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, setRankingDirty, excludedUsers, toggleExcluded, seriesStatFields, dominionCfg, dominionTriggerLabel, placementMap, previewWinners, effectiveParticipationCoins, getPlacementReward, winnerCheck, autoSort, toggleTied, moveUp, moveDown, stepNo, winnerSourceText, nameOf, avgPlacement, userAvgPlace } = ctx;
+  // Durchschnittswerte mit "Endplatzierung tracken": Ø Platz ist der Wertungswert
+  const avgLabel = (uid: string) => {
+    const v = avgPlacement ? userAvgPlace?.[uid] : userAvgScore[uid];
+    return v == null ? null : `${avgPlacement ? "Ø Platz " : "Ø "}${formatFixed(v, 2)}`;
+  };
+  // Sieger-Wertung kommt aus Format und Einstellungen von Event/Reihe — hier nur prüfen.
+  // "Korrigieren" öffnet die Auswahl; ohne Vorgabe (kein Gewinner-Stat) muss gewählt werden.
+  const [winnerEditing, setWinnerEditing] = useState(false);
+  const hasWinnerPreset = isAvgFormat || !!winnerStatField;
+  const showWinnerInputs = !winnerLocked && (winnerEditing || !hasWinnerPreset);
   return (
     <section id="schritt-platzierung" aria-label="Platzierung" className="space-y-3 scroll-mt-20">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
           <span className="w-5 h-5 rounded-full bg-primary/15 text-primary-fg text-xs flex items-center justify-center">{stepNo("Platzierung")}</span>
-          Platzierung festlegen
+          Platzierung prüfen
         </h2>
 
         {/* Gewinner-Stat: bewusst prominent — ein falscher Stat hat schon zu falschen Platzierungen geführt */}
         {(tournamentStatFields.length > 0 || isAvgFormat) && (
-          <div className={`rounded-control border p-4 space-y-3 ${winnerLocked ? "border-line bg-surface-2" : "border-warning/30 bg-warning-soft"}`}>
+          <div className={`rounded-control border p-4 space-y-3 ${showWinnerInputs ? "border-warning/30 bg-warning-soft" : "border-line bg-surface-2"}`}>
             <div className="flex items-center gap-2 flex-wrap">
               <Trophy className="w-4 h-4 text-amber-400" />
-              <span className="text-sm font-semibold text-fg">Gewinner-Stat</span>
+              <span className="text-sm font-semibold text-fg">Sieger-Wertung</span>
               {winnerLocked ? (
                 <span className="flex items-center gap-1 text-xs text-subtle"><Lock className="w-3 h-3" /> steht fest</span>
               ) : (
                 <span className="text-xs text-subtle">{winnerSourceText}</span>
               )}
+              {!winnerLocked && hasWinnerPreset && (
+                <button type="button" onClick={() => setWinnerEditing(e => !e)}
+                  className="ml-auto text-xs font-medium text-primary hover:text-primary-fg max-lg:min-h-10">
+                  {winnerEditing ? "Fertig" : "Korrigieren"}
+                </button>
+              )}
             </div>
 
+            {!showWinnerInputs && (
+              <div className="space-y-1 text-sm text-fg/90">
+                <p>
+                  {isAvgFormat
+                    ? avgPlacement
+                      ? <>Gewinnt: niedrigster Ø Platz. Bei Gleichstand entscheidet der {avgDirection === "high" ? "höchste" : "niedrigste"} Durchschnitt der übrigen Werte.</>
+                      : <>Gewinnt: {avgDirection === "high" ? "höchster" : "niedrigster"} Durchschnitt pro Runde</>
+                    : <>Gewinnt: wer am meisten „{statDisplayName(winnerStatField)}“ hat</>}
+                </p>
+                {seriesStatFields.length > 0 && (
+                  <p className="text-xs text-subtle">
+                    Reihen-Tabelle: {seriesWinnerTargetField ? <>Sieg zählt als „{seriesWinnerTargetField}“</> : "Sieg wird nicht gezählt"}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {showWinnerInputs && (
             <div className="grid gap-3 sm:grid-cols-2">
               {isAvgFormat ? (
                 <div>
@@ -58,7 +93,9 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                       if (!rankingManuallyEdited) autoSort(winnerStatField, v);
                     }}
                   />
-                  <p className="text-xs text-subtle mt-1">Bewertet wird der Durchschnitt pro Runde über alle Stats.</p>
+                  <p className="text-xs text-subtle mt-1">{avgPlacement
+                    ? "Bewertet wird der Ø Platz. Diese Richtung gilt nur bei Gleichstand für den Durchschnitt der übrigen Stats."
+                    : "Bewertet wird der Durchschnitt pro Runde über alle Stats."}</p>
                 </div>
               ) : (
                 <div>
@@ -92,6 +129,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Gewinner-Vorschau */}
             {previewWinners.length > 0 && (isAvgFormat || winnerStatField) && (
@@ -104,7 +142,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                     {winnerCheck.runnerUp && <>, vor {nameOf(winnerCheck.runnerUp.id)} mit {formatDecimal(winnerCheck.runnerUp.value)}</>})
                   </span>
                 )}
-                {isAvgFormat && <span className="text-xs text-subtle"> (Ø {formatFixed(userAvgScore[previewWinners[0]] ?? 0, 2)})</span>}
+                {isAvgFormat && avgLabel(previewWinners[0]) && <span className="text-xs text-subtle"> ({avgLabel(previewWinners[0])})</span>}
               </p>
             )}
 
@@ -144,7 +182,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
               <span className="text-xs font-semibold text-primary-fg">Reihenfolge</span>
               {!rankingManuallyEdited && (isAvgFormat || winnerStatField) && (
                 <span className="text-xs text-subtle">
-                  — auto-sortiert nach „{isAvgFormat ? `Ø (${avgDirection === "high" ? "höchster" : "niedrigster"} gewinnt)` : statDisplayName(winnerStatField)}“
+                  — auto-sortiert nach „{isAvgFormat ? (avgPlacement ? "Ø Platz (niedrigster gewinnt)" : `Ø (${avgDirection === "high" ? "höchster" : "niedrigster"} gewinnt)`) : statDisplayName(winnerStatField)}“
                 </span>
               )}
               {rankingManuallyEdited && (
@@ -171,19 +209,19 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
 
             {seriesId && (
               <p className="text-xs text-subtle">
-                Fließt in die Tabelle der Eventreihe ein. Die großen Platzierungs-Belohnungen der Reihe gibt es erst
-                zum Abschluss der ganzen Reihe, hier nur den Bonus je Termin (falls eingestellt).
+                Jeder Termin zählt wie ein Event: Die Platzierungs-Belohnungen gibt es hier. Zusätzlich fließt der Platz
+                in die Tabelle der Eventreihe ein.
               </p>
             )}
 
             <p className="text-[10px] text-subtle">Ziehen oder ▲▼ zum Umsortieren · ☑ war da (sonst kein Platz und keine Belohnung) · <Equal className="w-3 h-3 inline" /> Gleichstand mit dem Platz darüber · <Ban className="w-3 h-3 inline" /> disqualifizieren (keine Belohnung)</p>
 
-            {registeredUsers.length === 0 ? (
+            {ctx.rankUsers.length === 0 ? (
               <p className="text-sm text-subtle text-center py-4">Keine Teilnehmer registriert.</p>
             ) : (
               <div className="space-y-1">
                 {rankingOrder.map((uid, idx) => {
-                  const u = registeredUsers.find(u => u.id === uid);
+                  const u = ctx.rankUsers.find(u => u.id === uid);
                   if (!u) return null;
                   const isAbsent = absentPlayers.has(uid);
                   // Abwesende belegen keinen Platz (placementMap enthält nur Anwesende)
@@ -265,9 +303,9 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                         {isAbsent && !isExcluded && (
                           <span className="text-xs text-subtle shrink-0">nicht da</span>
                         )}
-                        {isAvgFormat && userAvgScore[uid] != null && (
+                        {isAvgFormat && avgLabel(uid) && (
                           <span className="text-xs text-subtle tabular-nums shrink-0">
-                            Ø {formatFixed(userAvgScore[uid], 2)}
+                            {avgLabel(uid)}
                           </span>
                         )}
                         {!isAvgFormat && winnerStatField && (
@@ -290,8 +328,8 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                             </span>
                           )}
                           {!isExcluded && reward?.tablePoints ? (
-                            <span className="text-xs text-primary-fg tabular-nums leading-tight" title="Tabellenpunkte für die Reihentabelle">
-                              +{reward.tablePoints} Tab.
+                            <span className="inline-flex items-center gap-0.5 text-xs text-primary-fg tabular-nums leading-tight" title="Tabellenpunkte für die Reihentabelle">
+                              +{reward.tablePoints} <TablePointsIcon size={11} />
                             </span>
                           ) : null}
                         </span>

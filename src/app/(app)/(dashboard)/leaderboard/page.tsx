@@ -23,40 +23,38 @@ import { parseEquipped, resolveLook } from "@/lib/cosmetics/catalog";
 import { CosmeticName, CosmeticTitle } from "@/components/cosmetics/CosmeticName";
 import { RANK_PREFIX } from "@/lib/points";
 import { fromDatetimeLocalBerlin, getBerlinDateParts } from "@/lib/time";
+import { medalCounts, type Medals } from "@/lib/event-medals";
 import { monthlyRanking, myStanding, overallRanking, rankDelta, windowAround, type RankEntry } from "@/lib/leaderboard";
 import PointsInfoModal from "../profile/PointsInfoModal";
 
 const LIST_SIZE = 50;
 
-// Event-Siege je Nutzer: lädt und parst die completionData ALLER abgeschlossenen Events — teuer
-// und für alle Besucher gleich, daher 5 min gecacht (Tag "dashboard-global" wird beim
-// Abschließen von Serien bereits invalidiert). Rückgabe als Entry-Array, weil unstable_cache
-// JSON serialisiert (eine Map ginge verloren).
-const getEventWinCounts = unstable_cache(
-  async (): Promise<[string, number][]> => {
+// Medaillen je Nutzer (Platz 1/2/3, lib/event-medals.ts): lädt und parst die completionData ALLER abgeschlossenen
+// Events — teuer und für alle Besucher gleich, daher 5 min gecacht (Tag "dashboard-global" wird beim Abschließen
+// bereits invalidiert). Rückgabe als Entry-Array, weil unstable_cache JSON serialisiert (eine Map ginge verloren).
+const getEventMedals = unstable_cache(
+  async (): Promise<[string, Medals][]> => {
     const events = await prisma.event.findMany({
       where: { completionData: { not: null } },
       select: { completionData: true },
     });
-    const winMap = new Map<string, number>();
-    for (const ev of events) {
-      try {
-        const data = JSON.parse(ev.completionData!);
-        const winners: string[] =
-          data.eventWinnerIds ??
-          (data.eventWinnerId ? [data.eventWinnerId] : null) ??
-          data.finalRankingGroups?.[0] ??
-          (data.finalRanking?.[0] ? [data.finalRanking[0]] : []);
-        for (const uid of winners) {
-          winMap.set(uid, (winMap.get(uid) ?? 0) + 1);
-        }
-      } catch { /* skip malformed JSON */ }
-    }
-    return Array.from(winMap.entries());
+    return Array.from(medalCounts(events.map(e => e.completionData)).entries());
   },
-  ["leaderboard-event-wins"],
+  ["leaderboard-event-medals"],
   { revalidate: 300, tags: ["dashboard-global"] },
 );
+
+/** "🥇 3 🥈 1 🥉 2" — nur vorhandene Medaillen */
+function MedalLine({ m, className = "" }: { m: Medals | undefined; className?: string }) {
+  if (!m || m.gold + m.silver + m.bronze === 0) return null;
+  const parts = ([["🥇", m.gold, "Platz 1"], ["🥈", m.silver, "Platz 2"], ["🥉", m.bronze, "Platz 3"]] as const).filter(([, n]) => n > 0);
+  return (
+    <span className={`inline-flex items-center gap-2 tabular-nums ${className}`}
+      title={parts.map(([, n, label]) => `${n}× ${label}`).join(", ")}>
+      {parts.map(([icon, n, label]) => <span key={label} aria-label={`${n}× ${label}`}>{icon} {n}</span>)}
+    </span>
+  );
+}
 
 // Rang-Punkte aller Mitglieder + Rang-Punkte-Buchungen dieses Monats (für Monatswertung und
 // Trend). Für alle Besucher gleich → kurz gecacht. Arrays statt Maps (JSON-Serialisierung).
@@ -119,16 +117,17 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     if (isLinkPreviewBot(ua)) return <BotPreviewShell />;
   }
   const userId = me?.id;
-  const view: View = (await searchParams).zeitraum === "monat" ? "monat" : "gesamt";
+  // Standard ist die Monatsrangliste (wie auf der Startseite); All-Time per ?zeitraum=gesamt
+  const view: View = (await searchParams).zeitraum === "gesamt" ? "gesamt" : "monat";
 
   const now = new Date();
   const { year, month } = getBerlinDateParts(now);
   const monthStart = fromDatetimeLocalBerlin(`${year}-${String(month).padStart(2, "0")}-01T00:00`);
   const monthName = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "Europe/Berlin" }).format(now);
 
-  const [rankData, eventWinCounts, donationGroups, holdersMap, vitrine] = await Promise.all([
+  const [rankData, eventMedals, donationGroups, holdersMap, vitrine] = await Promise.all([
     getRankData(monthStart.toISOString()),
-    getEventWinCounts(),
+    getEventMedals(),
     prisma.donation.groupBy({
       by: ["userId", "month", "year"],
       orderBy: [{ userId: "asc" }, { year: "desc" }, { month: "desc" }],
@@ -166,7 +165,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const looks = new Map(people.map(u => [u.id, resolveLook(parseEquipped(u.equippedCosmeticsJson), u.reputationPeakLevel)]));
   const nameOf = (id: string) => { const p = personOf.get(id); return p?.username ?? p?.name ?? "Unbekannt"; };
 
-  const winMap = new Map<string, number>(eventWinCounts);
+  const medalMap = new Map<string, Medals>(eventMedals);
   const donationsByUser = new Map<string, { month: number; year: number }[]>();
   for (const d of donationGroups) {
     if (!donationsByUser.has(d.userId)) donationsByUser.set(d.userId, []);
@@ -181,7 +180,6 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     const p = personOf.get(e.id);
     if (!p) return null;
     const isMe = e.id === userId;
-    const wins = winMap.get(e.id) ?? 0;
     const streak = streakMap.get(e.id) ?? 0;
     const name = p.username ?? p.name ?? "Unbekannt";
     return (
@@ -199,7 +197,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             {isMe && <span className="text-xs text-gray-500 ml-1 font-normal">du</span>}
           </p>
           <p className="flex items-center gap-2 text-xs text-gray-500 leading-tight mt-0.5 min-w-0">
-            {wins > 0 && <span className="shrink-0">{wins} {wins === 1 ? "Sieg" : "Siege"}</span>}
+            <MedalLine m={medalMap.get(e.id)} className="shrink-0" />
             {streak > 0 && (
               <span className="flex items-center gap-0.5 text-pink-400 shrink-0" title={`${streak} Monate in Folge unterstützt`}>
                 <Heart className="w-3 h-3" />{streak}
@@ -272,8 +270,8 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
       {/* ── Zeitraum ── */}
       <nav aria-label="Zeitraum" className="flex items-center gap-1.5">
-        {([["gesamt", "Gesamt"], ["monat", `Diesen Monat`]] as const).map(([key, label]) => (
-          <Link key={key} href={key === "gesamt" ? "/leaderboard" : "/leaderboard?zeitraum=monat"} aria-current={view === key ? "page" : undefined}
+        {([["monat", `Diesen Monat`], ["gesamt", "All-Time"]] as const).map(([key, label]) => (
+          <Link key={key} href={key === "gesamt" ? "/leaderboard?zeitraum=gesamt" : "/leaderboard"} aria-current={view === key ? "page" : undefined}
             className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors ${
               view === key ? "border-primary/40 bg-primary-soft text-primary-fg" : "border-line bg-surface text-gray-300 hover:border-line-strong hover:bg-surface-2"
             }`}>
@@ -302,7 +300,10 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               avatar: (size: number) => <RankedAvatar userId={e.id} look={looks.get(e.id)} src={p.image} alt={name} size={size} rounded="full" />,
               nameNode: <><CosmeticName nameColor={looks.get(e.id)?.nameColor}>{name}</CosmeticName><WanderpocalBadgeServer userId={e.id} holdersMap={holdersMap} /></>,
               value: <span className="text-sm">{fmt(e.points)}</span>,
-              below: view === "gesamt" ? <span className="mt-1 h-4"><RankDeltaBadge delta={rankDelta(e)} /></span> : undefined,
+              below: <>
+                <MedalLine m={medalMap.get(e.id)} className="mt-1 text-xs text-gray-400" />
+                {view === "gesamt" && <span className="mt-1 h-4"><RankDeltaBadge delta={rankDelta(e)} /></span>}
+              </>,
             }];
           })} />
       )}

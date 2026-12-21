@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BRAND_LOGO } from "@/lib/brand";
 import { ZOOM_EXIT_MS } from "./types";
+import { THEME_VARS } from "./theme";
 
 /**
  * Vollbild-Zoom per Live-Steuerung (Touchscreen-Widget oder /profile/overlay/live): verzögert
@@ -51,7 +52,7 @@ export default function ZoomLayer({
          gezoomte Kachel exakt bildschirmzentriert, egal wie hoch der Kopf ausfällt. */}
       <div style={{ position: "absolute", top: 36, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-        <img src={BRAND_LOGO} alt="" width={72} height={72} style={{ display: "block", filter: "drop-shadow(0 0 16px rgba(20,184,166,0.5))" }} />
+        <img src={BRAND_LOGO} alt="" width={72} height={72} style={{ display: "block", filter: "drop-shadow(0 0 16px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
         {header}
       </div>
       <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -67,8 +68,8 @@ export function ZoomBannerShell({ children }: { children: React.ReactNode }) {
     <div
       style={{
         display: "flex", alignItems: "center", gap: 16,
-        background: "rgba(10,10,14,0.85)", border: "1px solid rgba(94,234,212,0.25)",
-        borderRadius: 14, padding: "10px 24px", boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+        background: THEME_VARS.surface(0.85), border: "1px solid rgba(var(--oma-accent-rgb, 94,234,212),0.25)",
+        borderRadius: THEME_VARS.radius, clipPath: THEME_VARS.clip, padding: "10px 24px", boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
       }}
     >
       {children}

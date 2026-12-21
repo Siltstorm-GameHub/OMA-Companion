@@ -2,17 +2,18 @@ import Link from "next/link";
 import OmaWordmark from "@/components/OmaWordmark";
 import { GAMES_SUBNAV } from "@/components/shell/nav-config";
 
-export type GamesSection = "uebersicht" | "gameswipe" | "blocks" | "shop";
+export type GamesSection = "uebersicht" | "gameswipe" | "blocks" | "gameserver" | "shop";
 
 const KEY_BY_HREF: Record<string, GamesSection> = {
   "/games": "uebersicht",
   "/spiele": "gameswipe",
   "/games/blocks": "blocks",
+  "/servers": "gameserver",
   "/shop": "shop",
 };
 
 /**
- * Reiter des Games-Bereichs (Übersicht · GameSwipe · Blocks · Shop) — nur am Handy/Tablet, gleiche Optik wie
+ * Reiter des Games-Bereichs (Übersicht · GameSwipe · Blocks · Gameserver · Shop) — nur am Handy/Tablet, gleiche Optik wie
  * die Events-Reiter. Ab lg stehen dieselben Einträge als Untermenü unter "Games" in der Seitenleiste
  * (nav-config GAMES_SUBNAV). Die OMA-Produkte tragen das OMA-Logo vor dem Namen.
  */

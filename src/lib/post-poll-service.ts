@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { COIN_PREFIX } from "./points";
 import { dispatchNotification } from "./notify-dispatch";
 import { startOfBerlinDay } from "./time";
@@ -94,7 +95,7 @@ export async function savePollForReport(reportId: string, eventId: string | null
   const created = await prisma.postPoll.create({
     data: {
       reportId, question: poll.question.trim(), kind: poll.kind, eventId: poll.kind === "event_winner" ? eventId : null,
-      participationReward: poll.participationReward, correctReward: poll.kind === "opinion" ? 0 : poll.correctReward, closesAt,
+      participationReward: VOTE_COINS, correctReward: poll.kind === "opinion" ? 0 : poll.correctReward, closesAt,
       options: { create: options.map((o, position) => ({ label: o.label.slice(0, POLL_OPTION_MAX), position, userId: o.userId ?? null })) },
     },
     include: { options: { orderBy: { position: "asc" }, select: { id: true } } },
@@ -150,11 +151,13 @@ export async function votePoll(userId: string, pollId: string, optionId: string)
 
   let coins = 0;
   let notice: string | undefined;
-  if (poll.participationReward > 0) {
+  // Abstimmen bringt fest 10 Münzen (lib/reward-rules.ts), einmal pro Umfrage
+  const voteCoins = VOTE_COINS;
+  if (voteCoins > 0) {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });
     if (user && Date.now() - user.createdAt.getTime() >= MIN_ACCOUNT_AGE_DAYS * 86_400_000) {
-      coins = await payPollReward(userId, pollId, "participation", poll.participationReward);
-      if (coins < poll.participationReward) notice = `Tages-Deckel für Umfrage-Münzen erreicht (${DAILY_PARTICIPATION_CAP} pro Tag)`;
+      coins = await payPollReward(userId, pollId, "participation", voteCoins);
+      if (coins < voteCoins) notice = `Tages-Deckel für Umfrage-Münzen erreicht (${DAILY_PARTICIPATION_CAP} pro Tag)`;
     } else {
       notice = `Teilnahme-Münzen gibt es ab ${MIN_ACCOUNT_AGE_DAYS} Tagen Mitgliedschaft`;
     }

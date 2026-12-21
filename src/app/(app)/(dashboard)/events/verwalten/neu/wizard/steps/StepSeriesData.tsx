@@ -11,6 +11,7 @@ import type { EventWizard } from "../useEventWizard";
 import GameVoteFields from "@/components/GameVoteFields";
 import IconPicker from "@/components/IconPicker";
 import { NumberInput } from "@/components/ui/NumberInput";
+import TeamModeFields from "@/components/teams/TeamModeFields";
 
 // ── Step 1 (Series): Reihen-Grunddaten ───────────────────────────────────────
 export default function StepSeriesData({ w }: { w: EventWizard }) {
@@ -43,12 +44,22 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
           className={`${inputCls} resize-y`} style={inputStyle} />
       </div>
 
-      <div>
-        <label className={labelCls}>Max. Spieler je Termin</label>
-        <NumberInput min="2" value={w.seriesMaxPlayers} onChange={e => w.setSeriesMaxPlayers(e.target.value)}
-          placeholder="unbegrenzt" className={inputCls} style={inputStyle} />
-        <p className="text-xs text-subtle mt-1">Jeder neue Termin übernimmt das Limit (Vorlage für neue Termine).</p>
-      </div>
+      {w.eventType === "tournament" && !w.isBlocksEvent ? (
+        <div>
+          <TeamModeFields
+            teamMode={w.teamMode} setTeamMode={w.setTeamMode} max={w.seriesMaxPlayers} setMax={w.setSeriesMaxPlayers}
+            teamSize={w.teamSize} setTeamSize={w.setTeamSize} teamMaxRoster={w.teamMaxRoster} setTeamMaxRoster={w.setTeamMaxRoster}
+            inputCls={inputCls} inputStyle={inputStyle} labelCls={labelCls} />
+          <p className="text-xs text-subtle mt-1">Jeder neue Termin übernimmt das (Vorlage für neue Termine). Mit Teams bekommt die Reihe zusätzlich eine Team-Tabelle.</p>
+        </div>
+      ) : (
+        <div>
+          <label className={labelCls}>Max. Spieler je Termin</label>
+          <NumberInput min="2" value={w.seriesMaxPlayers} onChange={e => w.setSeriesMaxPlayers(e.target.value)}
+            placeholder="unbegrenzt" className={inputCls} style={inputStyle} />
+          <p className="text-xs text-subtle mt-1">Jeder neue Termin übernimmt das Limit (Vorlage für neue Termine).</p>
+        </div>
+      )}
 
       <ImageUploadField
         value={w.seriesCoverUrl}
@@ -170,7 +181,7 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
 
       {squads.length > 0 && (
         <div className="rounded-control p-4 border border-line bg-surface-2">
-          <label className={labelCls}>{forceSquad ? "Squad" : "Nur für Squad (optional)"}</label>
+          <label className={labelCls}>{forceSquad ? "Team" : "Nur für Team (optional)"}</label>
           <select value={seriesSquadId} onChange={e => setSeriesSquadId(e.target.value)}
             className={inputCls} style={inputStyle}>
             {!forceSquad && <option value="">– Für alle offen –</option>}
@@ -178,7 +189,7 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
           </select>
           <p className="text-xs text-subtle mt-1.5">
             Gilt für alle Events der Reihe (auch später generierte) — bleiben für alle sichtbar,
-            aber nur Mitglieder dieses Squads können sich als Spieler anmelden.
+            aber nur Mitglieder dieses Teams können sich als Spieler anmelden.
           </p>
         </div>
       )}

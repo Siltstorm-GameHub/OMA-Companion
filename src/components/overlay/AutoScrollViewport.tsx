@@ -127,8 +127,8 @@ function ScrollArrow({ axis, direction, active }: { axis: "x" | "y"; direction: 
     >
       <Icon
         size={14}
-        color="#5eead4"
-        style={{ filter: active ? "drop-shadow(0 0 5px rgba(45,212,191,0.75))" : "none" }}
+        color="currentColor"
+        style={{ color: "var(--oma-accent, #5eead4)", filter: active ? "drop-shadow(0 0 5px rgba(var(--oma-accent-rgb, 45,212,191),0.75))" : "none" }}
       />
     </div>
   );

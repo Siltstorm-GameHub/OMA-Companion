@@ -16,7 +16,7 @@ import { GUEST_UPCOMING_EVENTS_LIMIT, GUEST_FINISHED_EVENTS_LIMIT } from "@/lib/
 import { EmptyState } from "@/components/EmptyState";
 import GameCover from "@/components/GameCover";
 import EventCardLink from "./EventCardLink";
-import { getEventEndedAt, RECENTLY_FINISHED_MS } from "@/lib/event-completion";
+import { getEventEndedAt, RECENTLY_FINISHED_MS, isNotHeld } from "@/lib/event-completion";
 import { formatBerlinDate, getBerlinDateParts, BERLIN_TZ } from "@/lib/time";
 import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import EventsSectionNav from "@/components/events/EventsSectionNav";
@@ -44,7 +44,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   // Alte Reiter-Links: Vorhersagen und Squads haben eigene Seiten ("duels" = noch älterer Name)
   const { tab } = await searchParams;
   if (tab === "predictions" || tab === "duels") redirect("/events/vorhersagen");
-  if (tab === "squads") redirect("/squads");
+  if (tab === "squads") redirect("/teams");
 
   // Lazy Auto-Aktivierung fälliger Events (nur bei Spieler-Anmeldungen), muss vor dem Event-Fetch
   // unten abgeschlossen sein (siehe src/lib/event-lifecycle.ts).
@@ -89,7 +89,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   // Still beendete Events ohne Spieler-Anmeldung (siehe complete/route.ts) tauchen nicht im
   // "Kürzlich beendet"-Bereich auf — sie landen direkt im eingeklappten "Abgeschlossen"-Bereich.
   const isRecentlyFinished = (i: Item) =>
-    i.finished && (now.getTime() - i.endedAt) <= RECENTLY_FINISHED_MS && playersOf(i.ev).length > 0;
+    i.finished && (now.getTime() - i.endedAt) <= RECENTLY_FINISHED_MS && playersOf(i.ev).length > 0
+    // "Fand nicht statt": keine Ergebnisse, also nicht oben hervorheben
+    && !isNotHeld(i.ev.completionData);
 
   // Kürzlich (≤3 Tage) beendete Events bleiben ganz oben sichtbar, damit Nutzer die Ergebnisse
   // nicht verpassen — erst danach wandern sie in den eingeklappten "Abgeschlossen"-Bereich.
@@ -241,7 +243,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     podium: parseRanking(rankingJsonOf(ev)).slice(0, 3).map(id => podiumMap.get(id)).filter((u): u is NonNullable<typeof u> => !!u),
     myPlace: placementOf(rankingJsonOf(ev), userId),
     playerCount: playersOf(ev).length,
-    hasResults: !!ev.completionData,
+    hasResults: !!ev.completionData && !isNotHeld(ev.completionData),
   }));
 
 

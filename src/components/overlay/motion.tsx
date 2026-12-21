@@ -84,7 +84,7 @@ export function MotionStyles() {
     <style>{`
       @keyframes oma-pulse    { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
       @keyframes oma-pop      { 0% { transform: scale(0.6); opacity: 0; } 65% { transform: scale(1.18); } 100% { transform: scale(1); opacity: 1; } }
-      @keyframes oma-flare    { 0% { box-shadow: 0 0 0 0 rgba(45,212,191,0); } 25% { box-shadow: 0 0 28px 6px rgba(45,212,191,0.55); } 100% { box-shadow: 0 0 0 0 rgba(45,212,191,0); } }
+      @keyframes oma-flare    { 0% { box-shadow: 0 0 0 0 rgba(var(--oma-accent-rgb, 45,212,191),0); } 25% { box-shadow: 0 0 28px 6px rgba(var(--oma-accent-rgb, 45,212,191),0.55); } 100% { box-shadow: 0 0 0 0 rgba(var(--oma-accent-rgb, 45,212,191),0); } }
       @keyframes oma-slidein  { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
       @keyframes oma-breathe  { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
       @keyframes oma-live-ring { 0% { transform: scale(1); opacity: 0.75; } 100% { transform: scale(2.8); opacity: 0; } }

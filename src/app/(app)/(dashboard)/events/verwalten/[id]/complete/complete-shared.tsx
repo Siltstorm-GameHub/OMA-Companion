@@ -44,6 +44,8 @@ export interface Props {
   seriesName: string | null;
   seriesIcon?: string | null;
   registeredUsers: User[];
+  /** Team-Modus mit Spielplan: die Platzierung ordnet Teams statt Spieler (Server verteilt auf das Lineup) */
+  rankingUnits?: User[];
   spectatorUsers: User[];
   /** Alle User der Plattform — für Umfragen mit voterEligibility "all" im Live-Umfragen-Panel */
   allUsers: User[];
@@ -63,6 +65,9 @@ export interface Props {
   format: string | null;
   /** Kombinierter Ø-Wert pro Runde (über alle Stat-Felder) je Spieler — nur bei format "avg_stats" */
   userAvgScore: Record<string, number>;
+  /** Nur avg_stats mit "Endplatzierung tracken": Ø Platz je Spieler (leere Plätze = nächster Platz).
+   *  Gesetzt = der Ø Platz entscheidet, der kombinierte Ø nur bei Gleichstand. */
+  userAvgPlace?: Record<string, number> | null;
   /** Vorbelegung der Ø-Richtung aus den Turnier-Einstellungen des Events (statConfigJson.avgDirection) */
   defaultAvgDirection?: AvgDirection;
   /** Aktueller Dominion-Streak je User VOR diesem Event (aus der Reihen-Rohtabelle) — nur User mit
@@ -88,7 +93,7 @@ export interface Props {
   /** Screenshot-/Ergebnis-Meldungen, die noch auf Prüfung warten */
   pendingSubmissions?: number;
   /** Spiele ohne Ergebnis (open) bzw. nur vorläufig eingetragen (provisional) */
-  matchCheck?: { open: number; provisional: number } | null;
+  matchCheck?: { open: number; provisional: number; played?: number } | null;
   /** Sieger-Tipps zu diesem Event: Anzahl, Pott, schon einmal ausgewertet? */
   predictionInfo?: { count: number; pot: number; resolved: boolean } | null;
   /** Zuschauer: Aktivität beim Event (z.B. ["Absprachen", "abgestimmt"]) — Hinweis bei der Anwesenheit */

@@ -32,8 +32,14 @@ export async function PUT(req: NextRequest) {
   let targetId = user.id;
   let gameName = clean(body?.game, 80);
   const forUser = clean(body?.userId, 64);
+  const eventId = clean(body?.eventId, 64);
+  // Verwalter trägt sich selbst ein (spielt im eigenen Event mit): Spiel kommt aus dem Event
+  if (forUser === user.id && !gameName && eventId) {
+    const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { game: true } });
+    if (!ev?.game) return NextResponse.json({ error: "Das Event hat kein Spiel." }, { status: 400, headers: NO_STORE });
+    gameName = ev.game;
+  }
   if (forUser && forUser !== user.id) {
-    const eventId = clean(body?.eventId, 64);
     if (!eventId || !(await canManageEvent(user, eventId))) {
       return NextResponse.json({ error: "Nur Verwalter des Events dürfen Namen anderer Spieler eintragen." }, { status: 403, headers: NO_STORE });
     }

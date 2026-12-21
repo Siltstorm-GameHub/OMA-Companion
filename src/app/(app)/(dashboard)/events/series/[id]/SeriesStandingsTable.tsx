@@ -7,6 +7,8 @@ import { Ban } from "@/components/icons";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { Minus, Flame, Crown } from "@/components/icons";
 import RankedAvatar from "@/components/RankedAvatar";
+import CoinIcon from "@/components/CoinIcon";
+import RankPointsIcon from "@/components/RankPointsIcon";
 
 type StandingRow = {
   userId: string;
@@ -60,7 +62,11 @@ interface Props {
   fallbackStatField?: string;
   /** Abzeichen je User neben dem Namen, z.B. "Titelverteidiger" (Platz 1–3 der Vorsaison) */
   badges?: Record<string, string>;
+  /** Saisonbonus je User (Platz 1–3 der Endtabelle) — vor dem Abschluss die aktuell führenden */
+  seasonBonus?: Record<string, SeasonBonusInfo>;
 }
+
+export type SeasonBonusInfo = { place: number; coins: number; rankPoints: number; paid: boolean };
 
 
 function uname(u: StandingUser) { return u.username ?? u.name ?? "?"; }
@@ -154,10 +160,22 @@ function SeasonBadge({ label }: { label: string }) {
   );
 }
 
+/** Saisonbonus neben dem Namen: erhalten (nach dem Abschluss) bzw. winkt (aktuell auf Platz 1–3) */
+function SeasonBonusChip({ info }: { info: SeasonBonusInfo }) {
+  return (
+    <span title={info.paid ? `Saisonbonus für Platz ${info.place} erhalten` : `Saisonbonus für Platz ${info.place} — wird beim Abschluss der Saison ausgezahlt`}
+      className="ml-1.5 shrink-0 inline-flex items-center gap-1 rounded-full border border-coin/30 bg-coin-soft px-1.5 py-0.5 text-[9px] font-semibold text-coin tabular-nums">
+      {info.paid ? "Saisonbonus" : "Bonus"}
+      {info.coins > 0 && <span className="inline-flex items-center gap-0.5">+{info.coins.toLocaleString("de-DE")}<CoinIcon size={10} /></span>}
+      {info.rankPoints > 0 && <span className="inline-flex items-center gap-0.5 text-primary-fg">+{info.rankPoints}<RankPointsIcon size={10} /></span>}
+    </span>
+  );
+}
+
 export default function SeriesStandingsTable({
   rows, users, statCols, extraCols, currentUserId, showPoints, lastEventDelta, lastEventTitle,
   participationPoints, mode = "auto", hasSpectatorTracking = false, dominionStreaks, dominionThreshold,
-  fallbackStatField, badges,
+  fallbackStatField, badges, seasonBonus,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const userMap = new Map(users.map(u => [u.id, u]));
@@ -266,6 +284,7 @@ export default function SeriesStandingsTable({
                   {name}
                   {isMe && <span className="text-xs text-primary ml-1.5 shrink-0">(du)</span>}
                   {badges?.[row.userId] && <SeasonBadge label={badges[row.userId]} />}
+                  {seasonBonus?.[row.userId] && <SeasonBonusChip info={seasonBonus[row.userId]} />}
                   {row.hasLegacy && <span className="text-xs text-subtle ml-1.5 shrink-0" title="Enthält historische Werte">*</span>}
                   {row.disqualifiedEventCount > 0 && (
                     <span
@@ -396,6 +415,7 @@ export default function SeriesStandingsTable({
                   {name}
                   {isMe && <span className="text-xs text-primary ml-1.5 shrink-0">(du)</span>}
                   {badges?.[row.userId] && <SeasonBadge label={badges[row.userId]} />}
+                  {seasonBonus?.[row.userId] && <SeasonBonusChip info={seasonBonus[row.userId]} />}
                   {row.disqualifiedEventCount > 0 && (
                     <span className="ml-1.5 shrink-0" title={`Bei ${row.disqualifiedEventCount} Event${row.disqualifiedEventCount > 1 ? "s" : ""} disqualifiziert`}>
                       <Ban className="w-3 h-3 text-subtle" />

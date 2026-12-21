@@ -14,7 +14,6 @@ import { type CommunityGoal } from "@/lib/community-goal";
 /* ── Types ── */
 export type User = { id: string; name: string | null; username: string | null; image: string | null };
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
-export type RewardsConfig   = { participationCoins: number; participationRankPts?: number; placements: PlacementReward[] };
 export type PollConfig = {
   label: string;
   question: string;
@@ -28,36 +27,17 @@ export type PollConfig = {
   winnerCoins: number;
   winnerRankPoints: number;
 };
-export const DEFAULT_REWARDS: RewardsConfig = {
-  participationCoins: 10,
-  placements: [
-    { place: 1, coins: 500, rankPoints: 3 },
-    { place: 2, coins: 250, rankPoints: 2 },
-    { place: 3, coins: 100, rankPoints: 1 },
-  ],
-};
 // Punkt 3: zentrale Format-Liste (siehe @/lib/tournament-formats) statt eigener Kopie —
 // verhindert, dass dieser Reiter, TournamentManager.tsx und der Erstellungs-Wizard auseinanderlaufen.
 export const TMT_FORMATS = TOURNAMENT_FORMATS;
 // Die 4 Kategorien (Altwerte Casual/Community zeigt die Bearbeitung als Fun, siehe useEventEdit)
+/** Eventtypen (lib/reward-rules.ts): der Typ ist die Kategorie. Special nur für Mods/Admins. */
 export const CATEGORIES: { value: EventCategory; label: string; emoji: string }[] = [
-  { value: "competitive",     label: "Kompetitiv", emoji: "🏆" },
-  { value: "training",        label: "Training",   emoji: "🎓" },
-  { value: "special",         label: "Special",    emoji: "⭐" },
-  { value: "fun",             label: "Fun",        emoji: "🎉" },
+  { value: "competitive",     label: "Turnier",     emoji: "🏆" },
+  { value: "fun",             label: "Spieleabend", emoji: "🎮" },
+  { value: "training",        label: "Training",    emoji: "🎓" },
+  { value: "special",         label: "Special",     emoji: "⭐" },
 ];
-/** Sieg/Unentschieden-Münzen pro Match (Liga-Modus "Sieg/Unentschieden-Münzen") aus pointsConfig.
- *  Platzierungsbelohnungen stehen NICHT mehr in pointsConfig, sondern im Reiter "Belohnungen"
- *  (placementRewardsJson, siehe lib/placement-rewards.ts). */
-export function parseTmtConfig(pc: string | null) {
-  const d = { win: 30, draw: 10 };
-  if (!pc) return d;
-  try {
-    const p = JSON.parse(pc) as Record<string, unknown>;
-    const n = (v: unknown, fb: number) => (typeof v === "number" ? v : fb);
-    return { win: n(p["win"], 30), draw: n(p["draw"], 10) };
-  } catch { return d; }
-}
 /** Leitet die Statistik-Felder aus den Eventreihen-Wizard-Einstellungen (seriesStatConfig) ab. */
 export function deriveStatFieldsFromSeries(series: { seriesStatConfig?: string | null } | null | undefined): string[] | null {
   if (!series?.seriesStatConfig) return null;
@@ -128,6 +108,8 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
     const cfg = JSON.parse(json) as {
       stats?: { field: string; pointsPer: number }[];
       placementPoints?: Record<string, number>;
+      /** Durchschnittswerte: Endplatzierung tracken (ohne Punkte je Platz, fließt in den Ø ein) */
+      trackPlacement?: unknown;
       avgDirection?: unknown;
       matchParticipationPoints?: unknown;
       matchWinPoints?: unknown;
@@ -135,8 +117,8 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
     const pointsByField: Record<string, number> = {};
     for (const s of cfg.stats ?? []) pointsByField[s.field] = s.pointsPer;
     const placementEntries = Object.entries(cfg.placementPoints ?? {});
-    const placementEnabled = placementEntries.length > 0;
-    const placementPoints = placementEnabled
+    const placementEnabled = placementEntries.length > 0 || cfg.trackPlacement === true;
+    const placementPoints = placementEntries.length > 0
       ? placementEntries
           .map(([place, points]) => ({ place: Number(place), points }))
           .sort((a, b) => a.place - b.place)
@@ -154,6 +136,7 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
 export function buildEventStatConfig(fields: string[], form: EventStatConfigForm, isAvg: boolean, goal: CommunityGoal | null): {
   stats: { field: string; pointsPer: number }[];
   placementPoints: Record<string, number>;
+  trackPlacement?: true;
   avgDirection?: AvgDirection;
   matchParticipationPoints?: number;
   matchWinPoints?: number;
@@ -163,8 +146,10 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   const stats = isAvg ? [] : fields
     .filter(f => (form.pointsByField[f] ?? 0) !== 0)
     .map(f => ({ field: f, pointsPer: form.pointsByField[f] }));
+  // avg_stats: Plätze fließen in den Ø ein (trackPlacement), Punkte je Platz gibt es dort nicht
   const placementPoints: Record<string, number> = {};
-  if (form.placementEnabled) {
+  const trackPlacement = isAvg && form.placementEnabled;
+  if (form.placementEnabled && !isAvg) {
     for (const row of form.placementPoints) {
       if (row.place > 0) placementPoints[String(row.place)] = row.points;
     }
@@ -173,10 +158,10 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   // null = Standard der Reihe übernehmen (nicht speichern); eine 0 wird gespeichert und schaltet ihn ab
   const matchParticipationPoints = form.matchParticipationPoints;
   const matchWinPoints = form.matchWinPoints || 0;
-  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && avgDirection !== "low" && !goal
+  if (stats.length === 0 && Object.keys(placementPoints).length === 0 && !trackPlacement && avgDirection !== "low" && !goal
     && matchParticipationPoints === null && !matchWinPoints) return null;
   return {
-    stats, placementPoints, ...(avgDirection && { avgDirection }),
+    stats, placementPoints, ...(trackPlacement && { trackPlacement: true as const }), ...(avgDirection && { avgDirection }),
     ...(matchParticipationPoints !== null ? { matchParticipationPoints } : {}), ...(matchWinPoints ? { matchWinPoints } : {}),
     ...(goal && { goal }),
   };
@@ -193,10 +178,6 @@ export const STATUS_STYLES: Record<string, string> = {
 export const inputCls = "w-full rounded-control px-3 py-2 text-sm text-fg outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors";
 export const numCls   = "w-24 rounded-control px-3 py-2 text-sm text-fg outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors";
 export const labelCls = "text-xs text-subtle mb-1 block";
-export function parseRewards(json: string | null | undefined): RewardsConfig {
-  if (!json) return DEFAULT_REWARDS;
-  try { return { ...DEFAULT_REWARDS, ...JSON.parse(json) }; } catch { return DEFAULT_REWARDS; }
-}
 /** Normalisiert einen Poll-Eintrag auf das moderne Format (voterEligibility/answerType/...),
  * da ältere gespeicherte Konfigurationen noch das Legacy-Format (coins/rankPoints/type) nutzen. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -225,12 +206,7 @@ export function parsePolls(json: string | null | undefined): PollConfig[] {
     return [];
   } catch { return []; }
 }
-export function parseSpectatorReward(json: string | null | undefined) {
-  if (!json) return { coins: 5, rankPoints: 0 };
-  try { return JSON.parse(json) as { coins: number; rankPoints: number }; }
-  catch { return { coins: 5, rankPoints: 0 }; }
-}
-export type TabKey = "details" | "rewards" | "tournament" | "bracket" | "participants" | "series" | "goal";
+export type TabKey = "details" | "rewards" | "tournament" | "bracket" | "participants" | "goal" | "overlay";
 export type SquadOption = { id: string; name: string };
 export const STATUS_LABELS_DE: Record<string, string> = { open: "Anmeldung offen", active: "Läuft", umfrage: "Umfragephase", finished: "Beendet", cancelled: "Fällt aus" };
 /** Karte einer Formular-Gruppe (Grunddaten, Zeit und Teilnahme, …) */
@@ -296,9 +272,7 @@ export type EventEditProps = {
 
 /** Welche Einstellungen gehören zu welchem Reiter (für den Punkt "ungespeichert" am Reiter) */
 export const SNAPSHOT_TAB: Record<string, TabKey> = {
-  eventKind: "rewards", participationCoins: "rewards", participationRankPts: "rewards", placements: "rewards", polls: "rewards",
-  spectatorCoins: "rewards", spectatorRankPts: "rewards",
-  seriesWinnerMode: "series", seriesWinnerStatField: "series",
+  eventKind: "rewards", polls: "rewards",
   goal: "goal",
 };
 
@@ -324,7 +298,7 @@ export type GoalStatus = {
 export function SeriesValueHint({ seriesId, tab, differs, seriesLabel, onReset }: {
   seriesId: string;
   /** Reiter der Reihen-Verwaltung, in dem der Wert gepflegt wird */
-  tab: "general" | "schedule" | "goal" | "rewards" | "polls" | "stats";
+  tab: "general" | "schedule" | "scoring" | "extras";
   differs: boolean;
   /** Wert der Reihe zur Anzeige ("Valorant") */
   seriesLabel?: string | null;

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { computeEventPoints, type StatConfig } from "@/lib/series-event-points";
-import { resolveAvgDirection } from "@/lib/avg-stats";
+import { pickCommunityChats } from "@/components/overlay/communityChat";
+import { teamEntriesAsUsers } from "@/lib/team-entries";
+import { applyEventStatOverride, computeEventPoints, computeTurnierpunkte, eventPointsActive, type StatConfig } from "@/lib/series-event-points";
+import { resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { getGameCoverUrl } from "@/lib/game-cover";
 import { getLiveStreamsForLogins } from "@/lib/twitch";
@@ -16,13 +18,17 @@ import {
   parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout, adaptEventLayout, parseOverlayControl as parseUserControl, activeZoom,
   type StreamerOverlayConfig,
 } from "@/components/overlay/layout";
-import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { EMPTY_CONTROL } from "@/components/overlay/layout";
 import { buildDemoEventState, type DemoFormat } from "@/lib/overlay-demo";
 import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
 import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
+import { emptyFrameLayout } from "@/components/overlay/frames";
+import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
+import { baseOverlayTheme } from "@/components/overlay/themeRules";
+import { isOmaOriginal } from "@/lib/oma-original";
 import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
 
 /**
@@ -85,7 +91,8 @@ const plain = <T,>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
 async function eventFingerprint(eventId: string): Promise<string | null> {
   const rows = await prisma.$queryRaw<{ fp: string | null; exists: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM "Event" WHERE id = ${eventId}) AS "exists", md5(
-      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson")::text FROM "Event" e WHERE e.id = ${eventId}), '')
+      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson", e."overlayThemeJson", e."omaOriginal")::text FROM "Event" e WHERE e.id = ${eventId}), '')
+      || '|' || coalesce((SELECT row(s."overlayThemeJson", s."omaOriginal", s."fixedGame")::text FROM "EventSeries" s JOIN "Event" e ON e."seriesId" = s.id WHERE e.id = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(m.id, m.round, m.position, m.title, m."player1Id", m."player2Id", m."winnerId", m.score1, m.score2, m."playedAt")::text, ',' ORDER BY m.id) FROM "Match" m WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(x.id, x."userId", x."teamId", x.placement, x.score, x."statsJson")::text, ',' ORDER BY x.id) FROM "MatchEntry" x JOIN "Match" m ON m.id = x."matchId" WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(r."userId", r.role)::text, ',' ORDER BY r."userId") FROM "EventRegistration" r WHERE r."eventId" = ${eventId}), '')
@@ -135,8 +142,8 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     select: {
       id: true, title: true, status: true, format: true, tournamentStatus: true, game: true, statFields: true,
       completionData: true, statConfigJson: true, overlayControlJson: true, seriesId: true, goalStateJson: true,
-      completedAt: true, finalRankingJson: true,
-      series: { select: { seriesStatConfig: true } },
+      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true, overlayThemeJson: true, omaOriginal: true,
+      series: { select: { seriesStatConfig: true, overlayThemeJson: true, omaOriginal: true, fixedGame: true } },
       matches: {
         orderBy: [{ round: "asc" }, { position: "asc" }],
         select: {
@@ -161,18 +168,23 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
   // verweisen, die nur über EventRegistration angemeldet sind (siehe tournament/[id]/page.tsx,
   // mergedParticipants). Ohne diesen Merge blieben deren Namen im Overlay ein "?".
   const seen = new Set(event.participants.map(p => p.userId));
+  // Team-Modus: Team-Meldungen im Spielplan als Teilnehmer mit Teamnamen (lib/team-entries.ts)
+  const planIds = [...new Set(event.matches.flatMap(m => [m.player1Id, m.player2Id]).filter((x): x is string => !!x))];
+  const known = new Set([...seen, ...event.registrations.map(r => r.userId)]);
+  const teamUsers = await teamEntriesAsUsers(planIds.filter(id => !known.has(id)));
   const participants = [
     ...event.participants,
     ...event.registrations.filter(r => r.role !== "spectator" && !seen.has(r.userId)).map(r => ({ userId: r.userId, user: r.user })),
+    ...[...teamUsers.values()].map(t => ({ userId: t.id, user: t })),
   ];
 
   // Tabellenpunkte, die dieses Event je Spieler zur Eventreihe beisteuert — identische Berechnung
   // wie in der Reihentabelle (siehe tournament/[id]/page.tsx). Leer, solange das
   // Event keiner Reihe angehört oder die Spielphase noch nicht abgeschlossen ist.
+  let cfg: StatConfig = { participationPoints: 0, stats: [] };
+  try { if (event.series?.seriesStatConfig) cfg = JSON.parse(event.series.seriesStatConfig); } catch { /* Standard */ }
   let ligaPunkteByUser: Record<string, number> = {};
   if (event.series?.seriesStatConfig) {
-    let cfg: StatConfig;
-    try { cfg = JSON.parse(event.series.seriesStatConfig); } catch { cfg = { participationPoints: 0, stats: [] }; }
     ligaPunkteByUser = computeEventPoints(
       {
         completionData: event.completionData,
@@ -182,6 +194,21 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
       },
       cfg,
     ).pointsByUser;
+  }
+
+  // Eventpunkte (Stats × Punkte + Punkte je Rundenplatz) — bestimmen bei FFA-Formaten die Reihenfolge
+  // des Gesamtrankings, genau wie auf der Turnierseite (tournament/[id]/page.tsx). Leer, wenn das
+  // Event keine vergibt oder ein Sieger-Stat entscheidet.
+  let eventPointsByUser: Record<string, number> = {};
+  if (event.format === "ffa" || event.format === "coop_stats" || event.format === "avg_stats") {
+    const eventCfg = applyEventStatOverride(cfg, event.statConfigJson);
+    let statFieldList: string[] = [];
+    try { statFieldList = event.statFields ? JSON.parse(event.statFields) : []; } catch { /* keine */ }
+    const active = eventPointsActive(eventCfg, {
+      statFields: statFieldList, seriesEventConfigJson: event.seriesEventConfigJson,
+      seriesCfg: cfg as { winnerStatField?: string; defaultWinnerStatField?: string }, completionData: event.completionData,
+    });
+    if (active) eventPointsByUser = computeTurnierpunkte(event.matches, eventCfg, event.format);
   }
 
   // Reihentabelle — über loadSeriesRanking() (dieselbe Funktion wie das
@@ -195,10 +222,13 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     id: event.id, title: event.title, status: event.status, format: event.format,
     tournamentStatus: event.tournamentStatus, game: event.game, statFields: event.statFields,
     avgDirection: resolveAvgDirection(event.completionData, event.statConfigJson),
-    matches: event.matches, participants, ligaPunkteByUser, seriesTable,
+    avgPlacement: event.format === "avg_stats" && resolveAvgPlacement(event.statConfigJson),
+    matches: event.matches, participants, ligaPunkteByUser, eventPointsByUser, seriesTable,
     control: parseEventOverlayControl(event.overlayControlJson),
     completedAt: event.completedAt,
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),
+    look: pickEventLook(event.overlayThemeJson, event.series?.overlayThemeJson, isOmaOriginal(event)),
+    seriesId: event.seriesId,
   });
   return { state, seriesId: event.seriesId };
 }
@@ -385,6 +415,16 @@ function getUpcomingEvents() {
   });
 }
 
+/** Raid-Tipps: andere live streamende Mitglieder, gleiches Spiel wie der Streamer zuerst, dann nach Zuschauern. */
+function pickRaidTips(live: Map<string, LiveMember>, userId: string): LiveMember[] {
+  const currentGame = live.get(userId)?.game || null;
+  const sameAsMine = (m: LiveMember) => Number(!!currentGame && sameGame(currentGame, m.game));
+  return [...live.values()]
+    .filter(m => m.userId !== userId)
+    .sort((a, b) => sameAsMine(b) - sameAsMine(a) || b.viewers - a.viewers)
+    .slice(0, 4);
+}
+
 export function getProfileOverlayState(userId: string): Promise<ProfileOverlayState | null> {
   return profileCache.get(userId, PROFILE_TTL_MS, async () => {
     const user = await prisma.user.findUnique({
@@ -401,12 +441,7 @@ export function getProfileOverlayState(userId: string): Promise<ProfileOverlaySt
       .sort((a, b) => Number(b.matchesCurrentGame) - Number(a.matchesCurrentGame))
       .slice(0, 3);
 
-    // Raid-Tipps: andere live streamende Mitglieder, gleiches Spiel zuerst, dann nach Zuschauern.
-    const sameAsMine = (m: LiveMember) => Number(!!currentGame && sameGame(currentGame, m.game));
-    const liveMembers = [...live.values()]
-      .filter(m => m.userId !== user.id)
-      .sort((a, b) => sameAsMine(b) - sameAsMine(a) || b.viewers - a.viewers)
-      .slice(0, 4);
+    const liveMembers = pickRaidTips(live, user.id);
 
     return {
       ...user,
@@ -427,20 +462,39 @@ export function invalidateOverlayUser(userId: string) {
 
 // ── Fester Streamer-Link ──────────────────────────────────────────────────────
 
-const configCache = createCache<{ token: string | null; config: StreamerOverlayConfig; control: OverlayControl } | null>();
+type StreamerConfig = { token: string | null; config: StreamerOverlayConfig; control: OverlayControl };
+const configCache = createCache<StreamerConfig | null>();
+/** Zuletzt geladene Einstellungen je User samt Prüfsumme — Grundlage für das Nachladen nur bei Änderung. */
+const configFull = new Map<string, { fp: string; value: StreamerConfig }>();
 
-/** Token, gespeicherte Einstellungen und Live-Steuerung des Streamers — kurz gecacht, damit
- *  Änderungen binnen ~2s in OBS ankommen und ein neu erzeugter Token offene Streams beendet. */
+/**
+ * Token, gespeicherte Einstellungen und Live-Steuerung des Streamers — kurz gecacht, damit
+ * Änderungen binnen ~2s in OBS ankommen und ein neu erzeugter Token offene Streams beendet.
+ *
+ * Datenbank-Traffic (Supabase-Egress): Jede offene OBS-Quelle fragt alle paar Sekunden. Statt jedes
+ * Mal das ganze Layout-JSON (mehrere KB) zu holen, liefert die DB nur Token und eine md5-Prüfsumme;
+ * das JSON kommt nur, wenn sich die Prüfsumme geändert hat.
+ */
 export function getStreamerConfig(userId: string) {
   return configCache.get(userId, STREAMER_CONFIG_TTL_MS, async () => {
+    const rows = await prisma.$queryRaw<{ token: string | null; fp: string }[]>`
+      SELECT "overlayToken" AS token, md5(coalesce("overlayLayoutJson", '') || '|' || coalesce("overlayControlJson", '')) AS fp
+      FROM "User" WHERE id = ${userId}`;
+    const row = rows[0];
+    if (!row) { configFull.delete(userId); return null; }
+    const prev = configFull.get(userId);
+    if (prev && prev.fp === row.fp) return prev.value.token === row.token ? prev.value : { ...prev.value, token: row.token };
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { overlayToken: true, overlayLayoutJson: true, overlayControlJson: true } });
     if (!user) return null;
-    return { token: user.overlayToken, config: parseStreamerConfig(user.overlayLayoutJson), control: parseUserControl(user.overlayControlJson) };
+    const value = { token: user.overlayToken, config: parseStreamerConfig(user.overlayLayoutJson), control: parseUserControl(user.overlayControlJson) };
+    configFull.set(userId, { fp: row.fp, value });
+    return value;
   });
 }
 
 export function invalidateStreamerConfig(userId: string) {
   configCache.delete(userId);
+  configFull.delete(userId);
 }
 
 const activeEventCache = createCache<{ id: string; title: string }[]>();
@@ -524,23 +578,33 @@ export async function getStreamerOverlayPayload(
 ): Promise<StreamerOverlayPayload | null> {
   const control = preview ? { ...EMPTY_CONTROL } : liveControl;
   // Vorschau: immer die automatische Wahl (unabhängig von der Event-Auswahl der Live-Steuerung).
-  const [realEventId, streamer, twitch] = await Promise.all([
+  const [realEventId, streamer, twitch, raidTips, communityChat] = await Promise.all([
     getStreamerActiveEventId(userId, preview ? null : liveControl.eventChoice),
     getOverlayStreamer(userId),
     // Vorschau: Beispieldaten, damit sich die Twitch-Kacheln auch ohne Login platzieren lassen.
     preview ? Promise.resolve(demoTwitchOverlayState(config.followGoal)) : getTwitchOverlayState(userId, config.followGoal).catch(() => null),
+    // Raid-Tipps fürs Outro — in jedem Modus (auch während eines Events), Twitch-Abfrage ist gecacht.
+    getCommunityLive().then(live => pickRaidTips(live, userId)).catch(() => []),
+    // Community-Chats für den Overlay-Chat (nur wer gerade live ist) — derselbe gecachte Abruf.
+    getCommunityLive().then(live => pickCommunityChats([...live.values()], userId, config.communityChat)).catch(() => []),
   ]);
   if (!streamer) return null;
+  // Twitch-Kategorie des laufenden Streams — für eigene Design-Regeln je Spiel ohne Event (Abruf ist gecacht).
+  const liveGame = preview ? null : (await getCommunityLive().catch(() => null))?.get(userId)?.game ?? null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
   const common = {
-    streamer, pauseText: config.pauseText, lite: config.lite, scene: control.scene, pauseBackground: config.pauseBackground,
+    streamer, pauseText: config.pauseText, lite: config.lite, sceneTransitions: config.sceneTransitions, scene: control.scene, pauseBackground: config.pauseBackground,
     // In der Vorschau immer stumm — sonst spielt die Einstellungsseite Clips mit Ton ab.
     clips: preview ? { ...config.clips, muted: true } : config.clips,
     countdownUntil: control.countdownUntil, clipSkip: control.clipSkip,
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
+    cameraScene: config.cameraScene ?? defaultCameraScene(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
-    together: null, togetherHint: config.togetherHint,
+    together: null, togetherHint: config.togetherHint, raidTips, communityChat, chatLogos: {},
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
+    // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
+    theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme,
+    frameLayout: config.frameLayout ?? emptyFrameLayout(), pauseFrameLayout: config.pauseFrameLayout ?? emptyFrameLayout(), frames: config.frames,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
   const zoom = activeZoom(control);
@@ -567,9 +631,12 @@ export async function getStreamerOverlayPayload(
         scene: event.control.scene,
         announcement: event.control.announcement,
       };
+      // Event-Look: bei Originals verbindlich, sonst nach Wahl des Streamers (components/overlay/eventLook.ts).
+      const baseTheme = baseOverlayTheme(config.theme, config.themeRules, { seriesId: event.seriesId, game: event.game }).theme;
+      const design = effectiveOverlayTheme(baseTheme, event.look ?? null, config.eventLook);
       return {
         mode: "event", eventId, event: { ...event, streamer, control: mergedControl },
-        layout: adaptEventLayout(base, event.format), ...common,
+        layout: adaptEventLayout(base, event.format), ...common, theme: design.theme, themeSource: design.source,
       };
     }
   }

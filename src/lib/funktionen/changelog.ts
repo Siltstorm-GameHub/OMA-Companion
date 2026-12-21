@@ -1,0 +1,257 @@
+/**
+ * Änderungsprotokoll für /funktionen ("Was sich getan hat"). Wird von Claude Code bei jeder für User
+ * sichtbaren Änderung mitgepflegt (Regel in AGENTS.md) und geht mit dem Deploy live — genau dann,
+ * wenn auch die Änderung live ist. Neueste Einträge OBEN anfügen.
+ *
+ * - feature: Slug aus catalog.ts ("allgemein" = betrifft die ganze App)
+ * - kind: "neu" (neue Funktion) · "update" (neu oder verbessert) · "fix" (Fehler behoben)
+ * - text: ein, zwei Sätze für User — was sich für sie ändert, nicht wie es gebaut ist
+ * - details: optional, Markdown, aufklappbar
+ * - fixes: optional, Nummern von Feedback-Meldungen (#42), die damit erledigt sind — nach dem Deploy
+ *   stehen sie automatisch auf "behoben"/"umgesetzt" und die Meldenden bekommen Bescheid
+ *
+ * Bewusst ohne Imports: wird auch von Client-Komponenten genutzt. Ein Test (changelog.test.ts) prüft
+ * Datum, Slugs und Pflichtfelder.
+ */
+
+export type ChangelogKind = "neu" | "update" | "fix";
+
+export interface ChangelogEntry {
+  /** YYYY-MM-DD (Tag des Deploys) */
+  date: string;
+  feature: string;
+  kind: ChangelogKind;
+  text: string;
+  details?: string;
+  fixes?: number[];
+}
+
+export const CHANGELOG_GENERAL = "allgemein";
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Übergänge beim Szenenwechsel: Schaltest du über die Live-Steuerung um, läuft eine kurze Blende im Stil deines Overlays, und die Kacheln fliegen herein.",
+    details: "Jeder Stil hat seine eigene Blende – z. B. Lichtstreifen bei Neon, Bildstörung bei Glitch, Pixel bei Retro; OMA Originals bringen ihre eigene mit. Nutzt du in OBS je Szene eine eigene Quelle, fliegen die Kacheln herein, sobald OBS die Szene zeigt – dazu passt in OBS der Übergang „Überblenden“ mit etwa 300 ms. Abschalten kannst du alles unter **Aussehen** neben dem Leicht-Modus.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Im Overlay-Chat steht jetzt vor jeder Nachricht das Twitch-Logo des Kanals, aus dem sie kommt – so sehen Zuschauer beim gemeinsamen Streamen und bei Community-Chats sofort, wer gemeint ist.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Multichat im Overlay: Im Chat für OBS und in der Kamera-Szene mit Chat kannst du jetzt zusätzlich die Chats anderer Community-Kanäle einblenden, die gerade live sind.",
+    details: "Unter **Mehr → Chats aus der Community** wählst du: nur dein Chat, alle Mitglieder, die live sind, oder nur ausgewählte Kanäle. Jede Nachricht zeigt farbig, aus welchem Kanal sie kommt; wer offline geht, fällt automatisch heraus.",
+  },
+  {
+    date: "2026-12-20", feature: "community-board", kind: "fix",
+    text: "Gewinner-Clips füllen das Board nicht mehr: Der Clip des Jahres erscheint nicht noch einmal als eigener Eintrag, und gibt es mehrere Clips des Monats, stehen sie gemeinsam in einem Eintrag. Auf der Startseite zeigen Clips jetzt ihr Vorschaubild und ihren Titel statt „Neuer Beitrag“.",
+  },
+  {
+    date: "2026-12-20", feature: "community-board", kind: "neu",
+    text: "Auf der Startseite siehst du jetzt, was im Community-Board neu ist: Unter der Begrüßung erscheint für jeden neuen Eintrag ein rundes Profilbild, und „Heute für dich“ sagt Bescheid, was seit deinem letzten Besuch dazugekommen ist.",
+    details: "Angetippte Bilder werden grau, und sobald du das Board öffnest, ist alles gesehen. Eventvorschläge zu deinen Lieblingsspielen und Beiträge zu Events, bei denen du dabei warst, bekommen einen Stern und stehen in „Heute für dich“ an erster Stelle.",
+  },
+  {
+    date: "2026-12-20", feature: "benachrichtigungen", kind: "update",
+    text: "Benachrichtigungen neu sortiert: Du stellst jetzt je Thema ein, ob es in der App, per Push oder per Discord kommt, und kannst eine Ruhezeit festlegen, in der nachts nichts aufs Handy kommt.",
+    details:
+      "- **Einstellungen** (Profil → Einstellungen): neue Themen *Community-Board & Jobs*, *Gameserver* und *Community* (Geburtstage, Nachricht und Umfrage des Tages, Rückblicke). Diese liefen bisher unter „Admin-Nachrichten“.\n" +
+      "- **Ruhezeit**: z. B. 22 bis 8 Uhr kein Push und keine Discord-DM. In der App findest du trotzdem alles.\n" +
+      "- **Benachrichtigungs-Seite**: Filter nach Thema und Gruppen nach Tag (Heute, Gestern …).\n" +
+      "- Texte in App und Push zeigen keine Sternchen mehr, und doppelte Emojis fallen weg.\n" +
+      "- OMA Blocks: Start, Finale und Platzierung im Turnier kommen jetzt auch als Push. Ergebnisse laufen nicht mehr unter „Battle Cards“.\n" +
+      "- Die tägliche Discord-Aktivität kommt nur noch in der App und ersetzt die vom Vortag.\n" +
+      "- Deine bisherigen Einstellungen bleiben erhalten.",
+  },
+  {
+    date: "2026-12-20", feature: "community-board", kind: "update",
+    text: "Beiträge und Eventvorschläge ohne Bild fallen jetzt mehr auf: Eventvorschläge erscheinen als Plakat mit dem Cover des Spiels, Text-Beiträge als Zitat in Farbe, und Beiträge zu einem Event zeigen dessen Cover.",
+    details: "Auch auf der Übersicht sind die Karten unter „Aus der Community“ jetzt gleich breit. Ohne Bild bekommen sie einen Farbverlauf je Art mit Titel und dem Anfang des Textes.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Greenscreen bzw. freigestellte Kamera stellst du jetzt je Szene ein: So bist du z. B. im Spiel ohne Hintergrund zu sehen und in der Kamera-Szene für Talk und Chat mit deinem echten Hintergrund.",
+    details: "Den Schalter findest du im Spiel und in der Pause unter **Kamera & Name**, für die Kamera-Szene direkt dort. Wer bisher den Greenscreen eingeschaltet hatte, hat ihn weiter in allen drei Szenen.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Neue Szene „Kamera“ für Momente ohne Spiel: Deine Kamera steht groß in einem Rahmen im Stil deines Overlays, vor deinem gewählten Hintergrund.",
+    details: "Drei Varianten: **Nur Kamera**, **Kamera + Infos** (rechts Turnier- bzw. Community-Widgets, die sich abwechseln) und **Kamera + Chat** (rechts dein Twitch-Chat – ohne extra Quelle in OBS). Unter der Kamera stehen auf Wunsch dein Name, letzter Follower, letzter Sub, Follower-Ziel und deine Socials. Du findest sie unter Szenen → Kamera, in der Live-Steuerung und als festen Link.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Für Greenscreen und freigestellte Kameras gibt es jetzt einen eigenen Schalter: Statt eines Kastens steht ein leuchtender Boden unter dir, und in der Kamera-Szene stehst du im Rahmen vor deinem Hintergrund oder ganz frei im Bild.",
+  },
+  {
+    date: "2026-12-20", feature: "eventreihen", kind: "update",
+    text: "Tabellenpunkte haben jetzt ein eigenes Symbol, ein kleines Siegertreppchen. So verwechselst du sie nicht mehr mit Rang-Punkten (Diamant).",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "update",
+    text: "Das Profil ist aufgeräumt: Der Kopf zeigt Rang, Punkte, Siege und Events, und „Letzte Events“ zeigt nur noch die nächsten und die letzten drei Events.",
+    details: "Neu ist der Kasten **Laufende Reihen** mit deinem aktuellen Tabellenplatz. Auf fremden Profilen zeigt **Ihr beide** jetzt auch eure Bilanz: in wie vielen gemeinsamen Events wer vorne lag. Münzen siehst du nur noch im eigenen Profil.",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "neu",
+    text: "Unter „Erfolge“ gibt es die neue Übersicht „Platzierungen“: alle Plätze in vergangenen Events, mit Bilanz und Filter fürs Podest. Sie ist auf jedem Profil zu sehen.",
+  },
+  {
+    date: "2026-12-20", feature: "profil", kind: "fix",
+    text: "Profil und Jahresrückblick zählen Event-Siege jetzt genauso wie die Rangliste. Geteilte erste Plätze und Team-Siege fehlten dort bisher.",
+  },
+  {
+    date: "2026-12-20", feature: "turniere", kind: "update",
+    text: "Events, die nicht stattgefunden haben, werden als „Fand nicht statt“ markiert, auch in Eventreihen. Es gibt dafür keine Ergebnisse, keine Umfrage und keine Belohnungen.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Pause, Intro und Outro haben jetzt feste Plätze statt freier Anordnung: Du wählst nur noch, welche Widgets wo zu sehen sind – alles steht automatisch sauber und symmetrisch.",
+    details: "In der **Pause** steht dein Titel in der Mitte, links und rechts gibt es je einen Platz oben und unten. Jedem Widget gibst du einen der vier Plätze; stehen mehrere auf demselben Platz, wechseln sie sich ab. Community-Clips unter dem Titel und die Fußzeile schaltest du extra an. In **Intro, Clips und Outro** schaltest du Titel, Clip-Player mit Clip-Info, Fußzeile und Raid-Tipps an oder aus. Was du bisher angeordnet hattest, bleibt eingeschaltet.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Alle Alert-Einstellungen findest du jetzt unter Aussehen → Feinschliff → Alerts – zusammen mit Look und Ton. Der eigene Bereich „Alerts“ ist dafür weggefallen.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Die acht Overlay-Stile haben jetzt mehr Charakter: eigene Verzierungen an den Kacheln, ein eigener Pausen-Titel, leichte Effekte in der Pause und ein eigener Auftritt für Alerts.",
+    details: "**OMA Glas** bekommt einen Lichtreflex und weiche Lichtpunkte, **Neon** flackernde Leuchtröhren, **Arena** Warnstreifen und Blitzlichter, **Retro** eine Pixel-Münze und einen blinkenden Cursor, **Brutal** Klebeband und harte Schatten, **Glitch** Störstreifen und einen Barcode, **Synthwave** eine Sonne, Sternenhimmel und Chrom-Schrift. **Minimal** bleibt bewusst ruhig – nur eine feine Linie in deiner Farbe. Im Leicht-Modus bleibt alles still.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "Ein Stil ist jetzt ein Komplett-Look: Mit einem Klick passen Kacheln, Pausen-Hintergrund, Kamera-Rahmen und auch deine Alerts samt Ton zusammen – und wechseln mit, wenn du den Stil änderst oder ein Event seinen eigenen Look mitbringt.",
+    details: "Neu ist der Alert-Look **Wie Stil**: Er nutzt die Kachel deines Stils und bringt eigene Effekte mit – Störstreifen bei Glitch, Funkeln bei der Level-UP-League, Herzen beim Spenden-Stream, Schnee und Sterne bei der Weihnachtsfeier. Dazu gibt es fünf neue Töne. Unter **Aussehen** wählst du direkt unter dem Stil die Anordnung („Wie anordnen?“), und im **Feinschliff** änderst du gezielt Farben & Schrift, Hintergrund, Kamera-Rahmen oder Alerts – dort siehst du auch, was du selbst gewählt hast und was dem Stil folgt. Die Vorschau zeigt jetzt Spiel, Pause und einen Beispiel-Alert. Der Bereich **Alerts** enthält nur noch Inhalte, Position, Dauer und Lautstärke. Wer bisher selbst einen Alert-Look oder Ton gewählt hat, behält ihn.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "update",
+    text: "Die Overlay-Einstellungen sind aufgeräumt: vier Bereiche statt sechs Reitern – Aussehen, Szenen, Alerts und Mehr. Der Pausen-Hintergrund passt sich jetzt von selbst deinem Stil an.",
+    details: "**Aussehen** bündelt Stil, Hintergrund, Kamera-Rahmen und Leicht-Modus; Farben und Schrift stehen eingeklappt im **Feinschliff**, Regeln je Spiel oder Reihe und das Verhalten bei Events unter **Automatisch wechseln**. **Szenen** zeigt je Szene alles an einem Ort: Im Spiel (umschaltbar zwischen Normal und Turnier), Pause sowie Intro · Clips · Outro mit Texten und Clip-Auswahl. Wer schon verbunden ist, sieht oben nur noch eine Zeile mit Status, Link und Live-Steuerung. Hast du nie einen Hintergrund gewählt, gilt ab jetzt „Passend zum Stil“ – eine eigene Wahl bleibt erhalten. Der Assistent fragt jetzt nach Stil und Anordnung, und in der Live-Steuerung steht der Szenenwechsel ganz oben.",
+  },
+  {
+    date: "2026-12-20", feature: "obs-overlay", kind: "neu",
+    text: "OMA Originals bekommen eigene Overlay-Designs: Leaderboard, Level-UP-League, OMA Blocks, Weihnachtsfeier, Geburtstag, Jubiläum und Spenden-Stream – mit Verzierungen, Bewegung und eigenen Partikeln in der Pause.",
+    details: "Die Designs gibt es nur für OMA Originals. Die Eventleitung wählt sie im Reiter **Overlay** des Events oder der Reihe, und alle Streamer des Originals bekommen sie automatisch. Beim Leaderboard ist die Hauptfarbe die Saisonfarbe. Die Vorschau zeigt jetzt neben dem Spiel auch die Pause, und für alle gibt es zwei neue Schriften: „Festlich“ und „Freundlich“.",
+  },
+  {
+    date: "2026-12-20", feature: "turniere", kind: "update",
+    text: "Durchschnittswerte können jetzt die Platzierung je Runde werten: Ist „Endplatzierung tracken“ an, gewinnt der beste Ø Platz. Die übrigen Werte entscheiden nur bei Gleichstand.",
+    details: "Die Leitung muss nicht alle Plätze eintragen. Wer in einer Runde mitspielt, aber keinen Platz hat, zählt als nächster Platz nach dem letzten eingetragenen: Sind nur Platz 1–3 eingetragen, zählen alle anderen als Platz 4. Runden ganz ohne eingetragenen Platz zählen nicht. Vorher ließ sich der Haken bei Durchschnittswerten zwar setzen, ein Feld zum Eintragen kam aber nie.",
+  },
+  {
+    date: "2026-12-19", feature: "blocks", kind: "neu",
+    text: "OMA Blocks hat jetzt Musik und Soundeffekte. Die Musik wird mit jedem Level schneller und voller, und wenn dein Feld eng wird, zieht die Spannung an.",
+    details: "Musik und Effekte stellst du in den Spiel-Einstellungen getrennt ein oder schaltest sie ganz ab. Die Musik ist eigens für OMA Blocks gemacht – du kannst also ohne Sorge streamen.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Eigene Design-Regeln fürs OBS-Overlay: Lege fest, dass ein Spiel oder eine Eventreihe automatisch einen anderen Stil bekommt – etwa Arena bei Rocket League.",
+    details: "Du findest die Regeln oben im Design-Reiter. Eine Spiel-Regel greift bei Events mit diesem Spiel und auch beim normalen Streamen, wenn deine Twitch-Kategorie passt; Reihen-Regeln gehen Spiel-Regeln vor. Gibt ein Event selbst einen Look vor, entscheidet weiter deine Wahl unter „Bei Events“.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Events und Eventreihen können jetzt einen eigenen Overlay-Look vorgeben. Wer das Event streamt, bekommt Stil und Farben des Events – bei OMA Originals immer, sonst nach eigener Wahl.",
+    details: "Eventleitungen finden den neuen Reiter „Overlay“ in den Event- und Reihen-Einstellungen; Termine einer Reihe übernehmen deren Look, wenn sie keinen eigenen haben. Streamer legen unter Design → Bei Events fest, ob sie den Look ganz, nur seine Farben oder gar nicht übernehmen. Kamera-Rahmen, Namensbanner und Socials bleiben dabei an ihrem Platz.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "fix",
+    text: "Die Markierung deiner eigenen Zeile in Tabelle, Turnierbaum und Teilnehmerliste nimmt jetzt die Zweitfarbe deines Designs an, statt immer lila zu bleiben.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Drei neue Overlay-Stile, die sich deutlich vom OMA-Look abheben: Brutal (schwarze Blöcke, Großbuchstaben, harte Schatten), Glitch (Farbversatz, Scanlines, kurze Störblitze) und Synthwave (80er-Retro mit Gitterboden und Chrom-Schrift).",
+    details: "Du findest sie unter Design. Farben, Schrift, Ecken und Deckkraft lassen sich wie bei allen Stilen anpassen. Im Leicht-Modus laufen die Effekte ohne Dauer-Animation.",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Neu im OBS-Overlay: ein Kamera-Rahmen, ein Namensbanner und eine Social-Leiste. Du findest sie unter Layout → Kamera & Rahmen, getrennt einstellbar für Spiel und Pause.",
+    details: "Der Kamera-Rahmen ist innen durchsichtig – deine Kamera legst du in OBS darunter. Die Einstellungen zeigen dir dafür genau Position und Größe in Pixeln. In der Pause spart das Overlay den Hintergrund an dieser Stelle aus. Format (16:9, 4:3, Quadrat, Hochkant) und Rahmen-Stil wählst du selbst, die Farben kommen aus deinem Design. Die Social-Leiste wechselt zwischen bis zu sechs Einträgen (Twitch, YouTube, TikTok, Instagram, X, Discord oder eine eigene Seite).",
+  },
+  {
+    date: "2026-12-19", feature: "obs-overlay", kind: "neu",
+    text: "Dein OBS-Overlay hat jetzt einen eigenen Design-Reiter: Wähle einen Stil – OMA Glas, Neon, Minimal, Arena oder Retro – und passe Hauptfarbe, Zweitfarbe, Schrift, Ecken und Deckkraft an.",
+    details: "Die Vorschau zeigt deine Änderungen sofort, offene OBS-Quellen übernehmen sie nach ein, zwei Sekunden. Der Leicht-Modus funktioniert mit jedem Stil.",
+  },
+  {
+    date: "2026-12-19", feature: "uebersicht", kind: "update",
+    text: "Auf der Übersicht kommst du jetzt auch mit einem Tipp aufs Coverbild der großen Event-Karte direkt zum Event.",
+  },
+  {
+    date: "2026-12-18", feature: "clips", kind: "neu",
+    text: "Clips sind jetzt Teil des Community-Boards: Neue Clips und die Sieger von Clip des Monats und des Jahres erscheinen im Feed, und zu jedem Clip kannst du einen Beitrag schreiben.",
+    details: "Jeder Clip hat eine eigene Seite mit allen Beiträgen dazu. Im Feed zeigt der Filter „Clips“ nur Clips und Beiträge dazu. Läuft gerade eine Clip-Abstimmung, steht oben im Board ein Hinweis.",
+  },
+  {
+    date: "2026-12-18", feature: "allgemein", kind: "update",
+    text: "Die Navigation ist aufgeräumt: Clips und Funktionen findest du jetzt im Community-Board, Gameserver unter Games. Die Community-Seite am Handy zeigt oben, was gerade los ist, und die wichtigsten Bereiche mit einem kurzen Stand.",
+  },
+  {
+    date: "2026-12-18", feature: "rewind", kind: "update",
+    text: "OMA Rewind und Dein Replay zeigen jetzt Profilbilder mit Rahmen, Aura und Namensfarbe, dazu Spiel-Cover, Pokale, die Gesichter der Aktivsten des Monats und eine Mini-Rangliste rund um deinen Platz. Die Story füllt auf dem Handy den ganzen Bildschirm.",
+    details: "Teilen kannst du einzelne Folien, alle Folien auf einmal als Bilderserie für Instagram oder WhatsApp — oder das Ganze als Video für Reels, TikTok und Status. Das Video entsteht direkt auf deinem Gerät.",
+  },
+  {
+    date: "2026-12-17", feature: "funktionen", kind: "neu",
+    text: "Neue Seite „Funktionen“: alles, was die App kann, was sich zuletzt getan hat — und dein Feedback dazu. Sie ersetzt die Roadmap.",
+    details: "Zu jeder Funktion kannst du Probleme melden, Wünsche äußern, Fragen stellen oder Lob dalassen. Ideen für ganz neue Funktionen wünschst du dir unter „Neue Funktion“.",
+  },
+  {
+    date: "2026-12-17", feature: "community-board", kind: "update",
+    text: "Im Community-Board geht es jetzt um Beiträge, Anleitungen und Eventvorschläge. Ideen für die App wünschst du dir ab sofort unter „Funktionen“ — alte Ideen bleiben über ihren Link lesbar.",
+  },
+  {
+    date: "2026-12-17", feature: "rewind", kind: "neu",
+    text: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war — dazu gibt es „Dein Replay“ mit deiner persönlichen Woche.",
+  },
+  {
+    date: "2026-12-14", feature: "hub-studio", kind: "update",
+    text: "In OMA Hub Studio kannst du jetzt Streamtitel und Spiel ändern, den Multichat mit Kanal-Logos nutzen und Spiele für die Spieleliste vorschlagen.",
+  },
+  {
+    date: "2026-12-12", feature: "rang-punkte", kind: "update",
+    text: "Neues Punktesystem: Münzen und Rang-Punkte werden beim Abschluss eines Events nach festen Regeln verteilt — für alle Events gleich, egal wer sie anlegt.",
+    details: "Teilnahme 20 Münzen, Platz 1–3 im Turnier 150/100/50 Münzen, Platz 1–10 bekommen 10 bis 1 Rang-Punkte. Bei Events ohne Sieger gibt es 1 Rang-Punkt fürs Mitmachen, Specials zählen doppelt. Alles Weitere unter „Rang-Punkte und Rangliste“ und „Münzen“.",
+  },
+  {
+    date: "2026-12-11", feature: "teams", kind: "neu",
+    text: "Teams: Gründe ein festes Team mit Lineup und tritt gemeinsam bei Team-Events an.",
+  },
+  {
+    date: "2026-12-10", feature: "gameswipe", kind: "update",
+    text: "GameSwipe am Handy: Themen öffnen sich als Fenster, „Rückgängig“ sitzt jetzt oben und die Karten passen sich besser an den Bildschirm an.",
+  },
+  {
+    date: "2026-12-07", feature: "downloads", kind: "update",
+    text: "Wallpaper: Erst das Motiv wählen, dann das Format — 4K, Ultrawide oder fürs Handy. Neu dabei ist außerdem das Stream-Deck-Plugin.",
+  },
+  {
+    date: "2026-12-07", feature: CHANGELOG_GENERAL, kind: "fix",
+    text: "Nach dem Login landest du wieder auf der Seite, von der du kamst — auch mit Link-Parametern.",
+  },
+  {
+    date: "2026-12-07", feature: "hub-studio", kind: "update",
+    text: "OMA Hub Studio verbindest du jetzt im Profil unter OBS-Overlay. Verwalter leiten Events direkt aus der App: Check-in, Ergebnisse und Teilnehmerliste.",
+  },
+  {
+    date: "2026-12-07", feature: "clips", kind: "update",
+    text: "Clips aus OMA Hub Studio kannst du jetzt auch als YouTube-Link einreichen.",
+  },
+  {
+    date: "2026-12-07", feature: "spendenpool", kind: "fix",
+    text: "„Du unterstützt OMA“ erscheint nur noch, wenn du im laufenden Monat gespendet hast.",
+  },
+  {
+    date: "2026-12-05", feature: "obs-overlay", kind: "update",
+    text: "Twitch-Login im Profil, Follower- und Sub-Kacheln sowie Alerts im OMA-Design fürs Overlay.",
+  },
+];
+
+/** Einträge einer Funktion (neueste zuerst) */
+export function changelogFor(slug: string): ChangelogEntry[] {
+  return CHANGELOG.filter((e) => e.feature === slug);
+}
+
+/** Stabiler Schlüssel eines Eintrags (für "Neu seit deinem letzten Besuch" und React-Keys) */
+export function changelogKey(e: ChangelogEntry, i: number): string {
+  return `${e.date}-${e.feature}-${i}`;
+}

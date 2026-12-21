@@ -1,8 +1,11 @@
 import { requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { getCommunityLimits, seriesConfigLimits } from "@/lib/community-event-limits";
+import { withTeamLimits } from "@/lib/captain-reward-limits";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import SeriesDetailClient from "./SeriesDetailClient";
+import RewardSystemBanner from "@/components/RewardSystemBanner";
+import { ledgerTotals } from "@/lib/reward-recalc";
 import type { SettingsTabKey } from "./series-shared";
 import ApprovalBanner from "../../ApprovalBanner";
 import { APPROVAL_PENDING, APPROVAL_REJECTED } from "@/lib/community-events";
@@ -14,8 +17,12 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   const { id } = await params;
   const { tab } = await searchParams;
   // (Werte aus series-shared.tsx — das ist ein Client-Modul, daher hier als Liste)
-  const TAB_KEYS: SettingsTabKey[] = ["general", "schedule", "goal", "rewards", "polls", "stats"];
-  const initialTab = TAB_KEYS.find(k => k === tab);
+  // Alte Namen (rewards, stats, goal, polls) aus bestehenden Links führen zum neuen Reiter
+  const TAB_KEYS: Record<string, SettingsTabKey> = {
+    general: "general", schedule: "schedule", scoring: "scoring", extras: "extras", overlay: "overlay",
+    rewards: "scoring", stats: "scoring", goal: "extras", polls: "extras",
+  };
+  const initialTab = tab ? TAB_KEYS[tab] : undefined;
   const user = await requireSeriesManager(id);
   const isModerator = hasMinRole(user.role, "moderator");
   const captainedSquadIds = isModerator ? null : await getCaptainedSquadIds(user.id);
@@ -28,7 +35,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
           orderBy: { startAt: "desc" },
           select: {
             id: true, title: true, startAt: true, endAt: true, status: true, maxPlayers: true, hidden: true, tournamentStatus: true, type: true, slotIndex: true, spectatorMode: true, spectatorRewardJson: true,
-            format: true, statConfigJson: true, goalStateJson: true,
+            format: true, statConfigJson: true, goalStateJson: true, completionData: true,
             _count: { select: { registrations: true } },
           },
         },
@@ -129,19 +136,33 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
     return u ? [{ id: u.id, name: u.username ?? u.name ?? "?", image: u.image, points: r.totalPoints }] : [];
   });
 
+  // Team-Reihe: zusätzlich die Team-Grenzen — auch für Mods
   const allLimits = isModerator ? null : await getCommunityLimits();
-  const memberLimits = allLimits?.seriesEvent ?? null;
-  const rewardLimits = allLimits ? seriesConfigLimits(allLimits) : null;
+  const teamBound = !!series.squadId;
+  const memberLimits = withTeamLimits(allLimits?.seriesEvent ?? null, teamBound);
+  const rewardLimits = withTeamLimits(allLimits ? seriesConfigLimits(allLimits) : null, teamBound);
   const goalLimits = memberLimits ? { coins: memberLimits.goalRewardCoins, seriesPoints: memberLimits.goalSeriesPoints } : null;
+
+  // Auszahlungsübersicht je abgeschlossenem Termin (aus dem Abschluss-Ledger, lib/reward-recalc.ts)
+  const payouts = series.events
+    .filter(e => e.completionData)
+    .map(e => {
+      let cd = {};
+      try { cd = JSON.parse(e.completionData as string); } catch { /* leer */ }
+      return { id: e.id, title: e.title, startAt: e.startAt.toISOString(), ...ledgerTotals(cd) };
+    });
+  // completionData nicht an den Client schicken (groß, nur für die Übersicht gebraucht)
+  const seriesForClient = { ...series, events: series.events.map(({ completionData: _cd, ...e }) => e) };
 
   return (
     <>
+      <RewardSystemBanner series />
       {(series.approvalStatus === APPROVAL_PENDING || series.approvalStatus === APPROVAL_REJECTED) && (
         <ApprovalBanner kind="series" id={series.id} canApprove={isModerator}
           rejectedNote={series.approvalStatus === APPROVAL_REJECTED ? series.approvalNote ?? "" : null} />
       )}
       <SeriesDetailClient
-        series={series} allUsers={allUsers} squads={squads} hasActiveSibling={hasActiveSibling} isModerator={isModerator}
+        series={seriesForClient} payouts={payouts} allUsers={allUsers} squads={squads} hasActiveSibling={hasActiveSibling} isModerator={isModerator}
         isAdmin={user.role === "admin"} canUndoCompletion={canUndoCompletion}
         seasonCount={groupSeasons.length} groupStatFields={groupStatFields}
         goalLimits={goalLimits} rewardLimits={rewardLimits} top3={top3}

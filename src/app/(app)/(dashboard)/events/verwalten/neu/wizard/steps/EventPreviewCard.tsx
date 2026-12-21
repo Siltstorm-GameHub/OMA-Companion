@@ -11,8 +11,7 @@ import type { EventWizard } from "../useEventWizard";
  */
 export default function EventPreviewCard({ w }: { w: EventWizard }) {
   const start = w.startAt ? safeDate(w.startAt) : null;
-  const first = w.placements.find(p => p.place === 1);
-  const coins = Number(w.participationCoins) || 0;
+  const { participationCoins: coins, firstPlaceCoins } = w.previewRewards;
   return (
     <div className="space-y-2">
       <p className="text-xs font-bold uppercase tracking-wide text-subtle">Vorschau für Mitglieder</p>
@@ -37,8 +36,8 @@ export default function EventPreviewCard({ w }: { w: EventWizard }) {
             <span className="inline-flex items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">
               <Users className="size-3" /> 0{w.maxPlayers ? `/${w.maxPlayers}` : ""}
             </span>
-            {first && first.coins > 0
-              ? <span className="inline-flex items-center gap-1 rounded-full bg-coin-soft px-2 py-0.5 text-xs font-bold text-coin">Platz 1: <CoinIcon size={11} />{first.coins}</span>
+            {firstPlaceCoins > 0
+              ? <span className="inline-flex items-center gap-1 rounded-full bg-coin-soft px-2 py-0.5 text-xs font-bold text-coin">Platz 1: <CoinIcon size={11} />{firstPlaceCoins}</span>
               : coins > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-coin-soft px-2 py-0.5 text-xs font-bold text-coin">+{coins} <CoinIcon size={11} /> fürs Mitmachen</span>}
           </div>
           <span className="mt-1 inline-flex min-h-9 w-full items-center justify-center rounded-control bg-primary text-sm font-bold text-primary-ink opacity-90">Anmelden</span>

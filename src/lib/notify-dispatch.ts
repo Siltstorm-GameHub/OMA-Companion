@@ -6,13 +6,14 @@
 import { resolveEventChannelId } from "@/lib/event-discord-channel";
 import type { NotificationRule } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { sendPushToUsers, type PushPayload } from "@/lib/push";
-import { createNotificationForUsers, PREF_KEY, type NotificationType } from "@/lib/notifications";
+import { sendPushForType } from "@/lib/push";
+import { createNotificationForUsers, usersForChannel, type NotificationType } from "@/lib/notifications";
 import { sendDiscordMessage, sendDiscordDM, resolveChannelId, type DiscordEmbed } from "@/lib/discord-rest";
 import { isEventHidden } from "@/lib/event-visibility";
 import { formatLabel, genreLabel } from "@/lib/event-placeholders";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
 import { EVENT_PERSONAL_RULES, defaultRule } from "@/lib/notification-rule-defaults";
+import { plainNotificationText } from "@/lib/notification-text";
 
 export interface DispatchOptions {
   /** Betroffene User (Empfänger für Push/In-App/Discord-DM). Leer = reine Kanal-Broadcast-Nachricht. */
@@ -53,7 +54,8 @@ const RULE_TYPE: Record<string, NotificationType> = {
   ...Object.fromEntries(EVENT_PERSONAL_RULES.map(r => [r.key, "event_personal" as NotificationType])),
   event_ended:        "event_result",
   wanderpokal_changed: "event_result",
-  year_review_ready:  "admin",
+  year_review_ready:  "community",
+  news_monthly_ready: "community",
   quest_completed:    "quest",
   quest_new:          "quest",
   match_ready:        "event_personal",
@@ -66,14 +68,28 @@ const RULE_TYPE: Record<string, NotificationType> = {
   server_approved:    "server",
   server_denied:      "server",
   server_revoked:     "server",
-  birthday:           "admin",
+  birthday:           "community",
   game_drop:          "game",
   // Spielwahl: geht an Stammspieler, Angemeldete bzw. Verwalter → "Meine Events"
   game_vote_open:     "event_personal",
   game_vote_result:   "event_personal",
   game_vote_rules:    "event_personal",
   game_new_cards:     "game",
+  server_waitlisted:  "server",
+  server_waitlist_promoted: "server",
+  poll_reward:        "points",
+  // Community-Board & Jobs (ohne festes Präfix; der Rest über BOARD_PREFIXES)
+  ...Object.fromEntries(["feature_feedback", "roadmap_update", "content_digest", "asset_used", "post_scheduled_published"]
+    .map(k => [k, "board" as NotificationType])),
 };
+
+/** Regeln mit diesen Präfixen gehören zu „Community-Board & Jobs“ (Ideen, Coaching, Interviews, Aufträge …) */
+const BOARD_PREFIXES = ["idea_", "coach_", "interview_", "photo_request", "promotion_", "report_", "marketing_", "event_proposal_"];
+
+/** Kategorie einer Regel für die Einstellungen der Mitglieder. Alles Unbekannte → „Nachrichten vom Team“. */
+export function ruleNotificationType(ruleKey: string): NotificationType {
+  return RULE_TYPE[ruleKey] ?? (BOARD_PREFIXES.some(p => ruleKey.startsWith(p)) ? "board" : "admin");
+}
 
 export function fillPlaceholders(text: string, values: Record<string, string>): string {
   return Object.entries(values).reduce((t, [k, v]) => t.replaceAll(k, v), text);
@@ -125,41 +141,57 @@ export function invalidateNotificationRuleCache() {
 
 // ── Kanal-Helfer ──────────────────────────────────────────────────────────────
 
-async function dispatchPush(userIds: string[], type: NotificationType, payload: PushPayload) {
+// Alle Kanäle prüfen die Einstellungen des Mitglieds je Kategorie und Kanal (lib/notification-prefs.ts);
+// Push und Discord-DM schweigen zusätzlich in seiner Ruhezeit. In-App kommt immer an.
+
+async function dispatchDiscordDm(userIds: string[], embed: DiscordEmbed, type: NotificationType) {
+  const allowed = await usersForChannel(userIds, type, "dm");
+  if (!allowed.length) return;
   const users = await prisma.user.findMany({
-    where:  { id: { in: userIds } },
-    select: { id: true, notificationPrefs: true },
+    where:  { id: { in: allowed }, discordId: { not: null } },
+    select: { discordId: true },
   });
-  const key = PREF_KEY[type];
-  const eligible = users
-    .filter((u) => JSON.parse(u.notificationPrefs || "{}")[key] !== false)
-    .map((u) => u.id);
-  if (eligible.length) await sendPushToUsers(eligible, payload);
+  await Promise.allSettled(users.map((u) => sendDiscordDM(u.discordId!, embed)));
 }
 
-async function dispatchDiscordDm(userIds: string[], embed: DiscordEmbed, type?: NotificationType) {
-  const users = await prisma.user.findMany({
-    where:  { id: { in: userIds }, discordId: { not: null } },
-    select: { discordId: true, notificationPrefs: true },
-  });
-  await Promise.allSettled(
-    users
-      .filter((u) => JSON.parse(u.notificationPrefs || "{}").discordDm !== false)
-      // Ist die Art der Meldung abgeschaltet (z.B. "Meine Events"), auch keine Discord-DM
-      .filter((u) => !type || JSON.parse(u.notificationPrefs || "{}")[PREF_KEY[type]] !== false)
-      .map((u) => sendDiscordDM(u.discordId!, embed)),
-  );
-}
-
-/** Direktnachricht an bestimmte User senden (respektiert die Discord-DM-Einstellung). Für Ad-hoc-Broadcasts. */
+/** Direktnachricht vom Team an bestimmte User (Einstellung „Nachrichten vom Team“ → Discord). */
 export async function sendDiscordDMToUsers(userIds: string[], embed: DiscordEmbed): Promise<void> {
-  return dispatchDiscordDm(userIds, embed);
+  return dispatchDiscordDm(userIds, embed, "admin");
 }
 
-/** Direktnachricht an alle User mit verknüpftem Discord-Account senden. Für Ad-hoc-Broadcasts. */
+/** Direktnachricht vom Team an alle User mit verknüpftem Discord-Account. */
 export async function sendDiscordDMToAll(embed: DiscordEmbed): Promise<void> {
   const users = await prisma.user.findMany({ where: { discordId: { not: null } }, select: { id: true } });
-  return dispatchDiscordDm(users.map((u) => u.id), embed);
+  return dispatchDiscordDm(users.map((u) => u.id), embed, "admin");
+}
+
+export interface NotifyMessage { title: string; body: string; url?: string }
+
+/**
+ * Meldung ohne Admin-Regel (Text entsteht im Code) an Mitglieder: In-App und Push, auf Wunsch auch
+ * Discord-DM — immer nach den Einstellungen des Mitglieds. Fehler brechen nichts ab.
+ * Für Meldungen mit Admin-Regel stattdessen dispatchNotification.
+ */
+export async function notifyUsers(
+  userIds: string[],
+  type: NotificationType,
+  msg: NotifyMessage,
+  opts: { push?: boolean; dm?: boolean; replaceUnread?: boolean } = {},
+): Promise<void> {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return;
+  const tasks: Promise<unknown>[] = [
+    (async () => {
+      if (opts.replaceUnread) {
+        await prisma.inAppNotification.deleteMany({ where: { userId: { in: ids }, read: false, title: msg.title, url: msg.url ?? null } });
+      }
+      await createNotificationForUsers(ids, { type, ...msg });
+    })(),
+  ];
+  if (opts.push !== false) tasks.push(sendPushForType(ids, type, msg));
+  if (opts.dm) tasks.push(dispatchDiscordDm(ids, { title: msg.title, description: msg.body, url: msg.url, color: DISCORD_COLORS.default }, type));
+  const results = await Promise.allSettled(tasks);
+  for (const r of results) if (r.status === "rejected") console.error(`[notify] ${type}`, r.reason);
 }
 
 // ── Dispatch ──────────────────────────────────────────────────────────────────
@@ -176,17 +208,19 @@ export async function dispatchNotification(ruleKey: string, opts: DispatchOption
   const tasks: Promise<unknown>[] = [];
 
   if (opts.users.length > 0) {
-    const notifType = RULE_TYPE[ruleKey] ?? "admin";
+    const notifType = ruleNotificationType(ruleKey);
+    // App und Push zeigen kein Discord-Markdown — dort den geglätteten Text
+    const plain = plainNotificationText(title, body);
 
     if (rule.pushEnabled) {
-      tasks.push(dispatchPush(opts.users, notifType, { title, body, url }));
+      tasks.push(sendPushForType(opts.users, notifType, { ...plain, url }));
     }
     if (rule.inAppEnabled) {
       tasks.push((async () => {
         if (opts.replaceUnread) {
-          await prisma.inAppNotification.deleteMany({ where: { userId: { in: opts.users }, read: false, title, url: url ?? null } });
+          await prisma.inAppNotification.deleteMany({ where: { userId: { in: opts.users }, read: false, title: plain.title, url: url ?? null } });
         }
-        await createNotificationForUsers(opts.users, { type: notifType, title, body, url });
+        await createNotificationForUsers(opts.users, { type: notifType, ...plain, url });
       })());
     }
     if (rule.discordDmEnabled) {

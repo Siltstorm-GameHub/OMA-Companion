@@ -8,8 +8,8 @@ import { isEventHidden } from "@/lib/event-visibility";
 import { getEventEndedAt } from "@/lib/event-completion";
 import { checkInOpensAt, checkInState } from "@/lib/checkin";
 import { formatBerlinDateTime } from "@/lib/time";
-import { createNotification, PREF_KEY } from "@/lib/notifications";
-import { sendPushForType } from "@/lib/push";
+import { prefAllows } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { resolveEventChannelId } from "@/lib/event-discord-channel";
 import { sendDiscordMessage, deleteDiscordMessage } from "@/lib/discord-rest";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
@@ -546,17 +546,11 @@ export async function toggleEventCommentReaction(viewer: CommentViewer, commentI
 async function filterByPref(userIds: string[]): Promise<string[]> {
   if (!userIds.length) return [];
   const users = await prisma.user.findMany({ where: { id: { in: userIds }, deletedAt: null }, select: { id: true, notificationPrefs: true } });
-  const key = PREF_KEY.event_comment;
-  return users.filter(u => {
-    try { return JSON.parse(u.notificationPrefs || "{}")[key] !== false; } catch { return true; }
-  }).map(u => u.id);
+  return users.filter(u => prefAllows(u.notificationPrefs, "event_comment")).map(u => u.id);
 }
 
 async function notifyUser(userId: string, title: string, body: string, url: string) {
-  await Promise.allSettled([
-    createNotification(userId, { type: "event_comment", title, body, url }),
-    sendPushForType([userId], "event_comment", { title, body, url }),
-  ]);
+  await notifyUsers([userId], "event_comment", { title, body, url });
 }
 
 const snippet = (text: string, max = 120) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);

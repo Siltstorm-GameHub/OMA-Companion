@@ -19,10 +19,19 @@ export function withDrawLock<T>(eventId: string, fn: (tx: Tx) => Promise<T>): Pr
   }, { maxWait: 10_000, timeout: 30_000 });
 }
 
-/** Rangpunkte als Setz-Grundlage. */
+/** Rangpunkte als Setz-Grundlage. Team-Meldungen (Team-Modus): Summe der Rangpunkte ihres Lineups. */
 export async function rankScores(ids: string[], db: Tx | typeof prisma = prisma): Promise<Map<string, number>> {
   const users = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, rankPoints: true } });
-  return new Map(users.map(u => [u.id, u.rankPoints]));
+  const scores = new Map(users.map(u => [u.id, u.rankPoints]));
+  const rest = ids.filter(id => !scores.has(id));
+  if (rest.length) {
+    const entries = await db.eventTeamEntry.findMany({
+      where: { id: { in: rest } },
+      select: { id: true, registrations: { select: { user: { select: { rankPoints: true } } } } },
+    });
+    for (const e of entries) scores.set(e.id, e.registrations.reduce((n, r) => n + r.user.rankPoints, 0));
+  }
+  return scores;
 }
 
 /** Nach der Auslosung: Event läuft (Anmeldung zu, Listen zeigen "läuft"). */
@@ -53,6 +62,7 @@ export async function resetDraw(eventId: string): Promise<{ deleted: number }> {
     }
     const deleted = await tx.match.deleteMany({ where: { eventId } });
     await tx.tournamentParticipant.updateMany({ where: { eventId }, data: { groupIndex: null } });
+    await tx.eventTeamEntry.updateMany({ where: { eventId }, data: { groupIndex: null } });
     await unmarkDrawn(tx, eventId);
     return { deleted: deleted.count };
   });

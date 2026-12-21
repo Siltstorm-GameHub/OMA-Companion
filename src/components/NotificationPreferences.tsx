@@ -1,127 +1,175 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Glyph, type GlyphName } from "@/components/ui/Glyph";
-import { Bell, BellOff } from "@/components/icons";
+import { Select } from "@/components/ui/Select";
+import { Bell, Moon } from "@/components/icons";
+import {
+  CATEGORY_GROUPS, CHANNELS, PREF_CATEGORIES,
+  type Channel, type PrefCategory, type PrefsView,
+} from "@/lib/notification-prefs";
 
-type Prefs = {
-  badge:     boolean;
-  quest:     boolean;
-  event:     boolean;
-  myEvent:   boolean;
-  points:    boolean;
-  clip:      boolean;
-  admin:     boolean;
-  game:      boolean;
-  eventComment: boolean;
-  discordDm: boolean;
-};
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-const CATEGORIES: { key: keyof Prefs; label: string; desc: string; icon: GlyphName }[] = [
-  { key: "myEvent", label: "Meine Events",   desc: "Events, bei denen du dabei bist: Erinnerung, Check-in, Auslosung, dein nächstes Match, Nachrücken, Ergebnis. Als Veranstalter auch: Ergebnisse prüfen, kurzfristige Abmeldungen.", icon: "target" },
-  { key: "event",  label: "Neue Events",     desc: "Ankündigungen neuer Events für alle Mitglieder. Abschalten betrifft nicht deine eigenen Events.", icon: "calendar" },
-  { key: "eventComment", label: "Event-Absprachen", desc: "Neue Nachrichten, Erwähnungen & „komme später“ bei deinen Events", icon: "chat" },
-  { key: "badge",  label: "Battle Cards",     desc: "Stufenaufstieg deiner Community-Karte",         icon: "award" },
-  { key: "quest",  label: "Quests",           desc: "Quest abgeschlossen & Belohnung erhalten",      icon: "star" },
-  { key: "points", label: "Punkte & Münzen",  desc: "Münzen oder Rang-Punkte erhalten",              icon: "coins" },
-  { key: "clip",   label: "Clip des Monats",  desc: "Abstimmung & Ergebnisse",                       icon: "clip" },
-  { key: "game",   label: "GameSwipe",      desc: "Angebote, Drop der Woche & neue Karten (OMA GameSwipe)", icon: "gamepad" },
-  { key: "admin",  label: "Admin-Nachrichten",desc: "Direkte Nachrichten vom Admin-Team",            icon: "megaphone" },
-];
+/** Kleiner Ein/Aus-Schalter (für DM-Hauptschalter und Ruhezeit) */
+function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick}
+      className={`relative h-6 w-10 shrink-0 rounded-full border transition-colors ${on ? "border-primary/50 bg-primary/30" : "border-line bg-surface-3"}`}>
+      <span className={`absolute top-0.5 size-[1.125rem] rounded-full transition-all ${on ? "left-[1.125rem] bg-primary" : "left-0.5 bg-gray-500"}`} />
+    </button>
+  );
+}
 
-const DISCORD_DM_CATEGORY: { key: keyof Prefs; label: string; desc: string; icon: GlyphName } =
-  { key: "discordDm", label: "Discord-Direktnachrichten", desc: "Benachrichtigungen zusätzlich per Discord-DM erhalten", icon: "chat" };
-
+/**
+ * Benachrichtigungs-Einstellungen im Profil: je Kategorie getrennt nach App, Push und Discord,
+ * dazu der Discord-Hauptschalter und eine Ruhezeit (nachts kein Push, keine DM).
+ */
 export default function NotificationPreferences() {
-  const [prefs, setPrefs]       = useState<Prefs | null>(null);
-  const [saving, setSaving]     = useState(false);
-  const [saved, setSaved]       = useState(false);
+  const [prefs, setPrefs] = useState<PrefsView | null>(null);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   useEffect(() => {
     fetch("/api/notifications/preferences")
-      .then(r => r.json())
-      .then((data: Prefs) => setPrefs(data))
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: PrefsView | null) => data && setPrefs(data))
       .catch(() => {});
   }, []);
 
-  async function toggle(key: keyof Prefs) {
-    if (!prefs) return;
-    const updated = { ...prefs, [key]: !prefs[key] };
-    setPrefs(updated);
-    setSaving(true);
-    setSaved(false);
+  async function save(change: unknown, optimistic: PrefsView) {
+    const before = prefs;
+    setPrefs(optimistic);
+    setState("saving");
     try {
-      await fetch("/api/notifications/preferences", {
+      const res = await fetch("/api/notifications/preferences", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [key]: !prefs[key] }),
+        body: JSON.stringify(change),
       });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch { /* ignore */ } finally {
-      setSaving(false);
+      if (!res.ok) throw new Error(String(res.status));
+      setPrefs((await res.json()) as PrefsView);
+      setState("saved");
+      setTimeout(() => setState(s => (s === "saved" ? "idle" : s)), 2000);
+    } catch {
+      setPrefs(before);
+      setState("error");
     }
   }
 
-  if (!prefs) {
-    return (
-      <div className="rounded-xl p-4 animate-pulse"
-        style={{ background: "var(--color-surface-2)", border: "1px solid color-mix(in srgb, var(--color-primary) 8%, transparent)" }}>
-        <div className="h-4 w-32 rounded" style={{ background: "var(--color-surface-3)" }} />
-      </div>
-    );
+  function toggleChannel(cat: PrefCategory, channel: Channel) {
+    if (!prefs) return;
+    const on = !prefs.categories[cat][channel];
+    save({ category: cat, channel, on }, {
+      ...prefs,
+      categories: { ...prefs.categories, [cat]: { ...prefs.categories[cat], [channel]: on } },
+    });
   }
 
-  const renderToggle = (cat: { key: keyof Prefs; label: string; desc: string; icon: GlyphName }) => (
-    <button
-      key={cat.key}
-      onClick={() => toggle(cat.key)}
-      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-2 transition-colors text-left"
-    >
-      <span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary-fg"><Glyph name={cat.icon} /></span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-white">{cat.label}</p>
-        <p className="text-xs text-gray-500 mt-0.5">{cat.desc}</p>
-      </div>
-      <div
-        className="w-9 h-5 rounded-full flex items-center transition-all shrink-0"
-        style={{
-          background: prefs![cat.key] ? "rgba(20,184,166,0.3)" : "rgba(255,255,255,0.08)",
-          justifyContent: prefs![cat.key] ? "flex-end" : "flex-start",
-          padding: "2px",
-        }}
-      >
-        <div
-          className="w-4 h-4 rounded-full transition-all"
-          style={{ background: prefs![cat.key] ? "#2dd4bf" : "#4b5563" }}
-        />
-      </div>
-    </button>
-  );
+  if (!prefs) {
+    return <div className="h-40 animate-pulse rounded-card border border-line bg-surface" />;
+  }
+
+  const q = prefs.quiet;
 
   return (
-    <div className="rounded-xl overflow-hidden"
-      style={{ background: "var(--color-surface-2)", border: "1px solid color-mix(in srgb, var(--color-primary) 10%, transparent)" }}>
-      <div className="flex items-center justify-between px-4 py-3"
-        style={{ borderBottom: "1px solid color-mix(in srgb, var(--color-primary) 8%, transparent)" }}>
-        <div className="flex items-center gap-2">
-          <Bell style={{ width: 14, height: 14, color: "color-mix(in srgb, var(--color-primary) 70%, transparent)" }} />
-          <span className="text-sm font-semibold text-white">Benachrichtigungen</span>
+    <div className="overflow-hidden rounded-card border border-line bg-surface">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <span className="flex items-center gap-2 text-sm font-bold text-fg">
+          <Bell className="size-4 text-primary-fg" /> Was du bekommst
+        </span>
+        <span className="text-xs" aria-live="polite">
+          {state === "saving" && <span className="text-subtle">Wird gespeichert…</span>}
+          {state === "saved" && <span className="text-primary-fg">Gespeichert</span>}
+          {state === "error" && <span className="text-red-400">Nicht gespeichert – versuch es nochmal</span>}
+        </span>
+      </div>
+
+      <p className="px-4 pt-3 text-xs text-muted">
+        Tippe auf <b className="text-gray-300">App</b>, <b className="text-gray-300">Push</b> oder <b className="text-gray-300">Discord</b>, um einen Weg ein- oder auszuschalten.
+        Sind alle drei aus, bekommst du zu diesem Thema nichts mehr.
+      </p>
+
+      {CATEGORY_GROUPS.map(group => (
+        <section key={group.key} className="pt-3">
+          <h3 className="px-4 pb-1 text-[0.6875rem] font-bold uppercase tracking-wider text-subtle">{group.label}</h3>
+          <ul className="divide-y divide-line">
+            {PREF_CATEGORIES.filter(c => c.group === group.key).map(cat => {
+              const ch = prefs.categories[cat.key];
+              const off = !ch.app && !ch.push && !ch.dm;
+              return (
+                <li key={cat.key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                  <div className={`flex min-w-0 flex-1 items-start gap-3 ${off ? "opacity-60" : ""}`}>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary-fg">
+                      <Glyph name={cat.icon as GlyphName} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-fg">{cat.label}{off && <span className="ml-2 text-xs font-normal text-subtle">aus</span>}</p>
+                      <p className="mt-0.5 text-xs text-muted">{cat.desc}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5 pl-12 sm:pl-0" role="group" aria-label={`Kanäle für ${cat.label}`}>
+                    {CHANNELS.map(c => {
+                      const on = ch[c.key];
+                      const muted = c.key === "dm" && !prefs.discordDm;
+                      return (
+                        <button key={c.key} type="button" aria-pressed={on} onClick={() => toggleChannel(cat.key, c.key)}
+                          title={muted ? "Discord-Nachrichten sind unten ganz ausgeschaltet" : undefined}
+                          className={`min-h-8 min-w-[4.25rem] rounded-full border px-3 text-xs font-semibold transition-colors ${
+                            on && !muted
+                              ? "border-primary/40 bg-primary-soft text-primary-fg"
+                              : on
+                                ? "border-line bg-surface-2 text-gray-400 line-through decoration-gray-500"
+                                : "border-line bg-surface text-subtle hover:border-line-strong hover:bg-surface-2"
+                          }`}>
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <div className="mt-3 divide-y divide-line border-t border-line">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-control bg-surface-2 text-muted"><Glyph name="chat" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-fg">Discord-Direktnachrichten</p>
+            <p className="mt-0.5 text-xs text-muted">Hauptschalter: aus = gar keine DMs vom OMA-Bot, egal was oben steht.</p>
+          </div>
+          <Switch on={prefs.discordDm} label="Discord-Direktnachrichten"
+            onClick={() => save({ discordDm: !prefs.discordDm }, { ...prefs, discordDm: !prefs.discordDm })} />
         </div>
-        {saving && <span className="text-xs text-gray-500">Wird gespeichert…</span>}
-        {saved  && <span className="text-xs" style={{ color: "#2dd4bf" }}>Gespeichert ✓</span>}
-      </div>
-      <div className="divide-y" style={{ borderColor: "color-mix(in srgb, var(--color-primary) 5%, transparent)" }}>
-        {CATEGORIES.map(renderToggle)}
-      </div>
-      <div className="divide-y" style={{ borderColor: "color-mix(in srgb, var(--color-primary) 5%, transparent)", borderTop: "1px solid color-mix(in srgb, var(--color-primary) 8%, transparent)" }}>
-        {renderToggle(DISCORD_DM_CATEGORY)}
-      </div>
-      <div className="px-4 py-2.5 flex items-center gap-1.5"
-        style={{ borderTop: "1px solid color-mix(in srgb, var(--color-primary) 8%, transparent)" }}>
-        <BellOff style={{ width: 11, height: 11, color: "#6b7280" }} />
-        <p className="text-xs text-gray-500">
-          In-App-Benachrichtigungen im Profil-Menü oben rechts.
-        </p>
+
+        <div className="px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-control bg-surface-2 text-muted"><Moon className="size-4" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-fg">Ruhezeit</p>
+              <p className="mt-0.5 text-xs text-muted">In dieser Zeit kein Push und keine Discord-DM. In der App findest du alles trotzdem.</p>
+            </div>
+            <Switch on={q.on} label="Ruhezeit"
+              onClick={() => save({ quiet: { on: !q.on } }, { ...prefs, quiet: { ...q, on: !q.on } })} />
+          </div>
+          {q.on && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 pl-12 text-sm text-muted">
+              <span>von</span>
+              <Select size="md" aria-label="Ruhezeit ab" value={q.from}
+                onChange={e => { const from = Number(e.target.value); save({ quiet: { from } }, { ...prefs, quiet: { ...q, from } }); }}>
+                {HOURS.map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
+              </Select>
+              <span>bis</span>
+              <Select size="md" aria-label="Ruhezeit bis" value={q.to}
+                onChange={e => { const to = Number(e.target.value); save({ quiet: { to } }, { ...prefs, quiet: { ...q, to } }); }}>
+                {HOURS.map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
+              </Select>
+              <span>Uhr</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

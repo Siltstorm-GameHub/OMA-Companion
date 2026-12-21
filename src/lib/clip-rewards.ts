@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { createNotification } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 
 /**
  * Zuordnung von Clip-Erstellern (Twitch) zu Community-Konten für Clip des Monats / des Jahres.
@@ -148,8 +148,7 @@ export async function claimPendingClipRewards(userId: string): Promise<{ claimed
     if (paid) {
       claimed++;
       coins += reward.amount;
-      await createNotification(userId, {
-        type: "coins",
+      await notifyUsers([userId], "coins", {
         title: "🏆 Clip-Belohnung gutgeschrieben",
         body: `${reward.amount} Münzen für deinen Gewinner-Clip (${reward.reason.replace(/^\[Münzen\]\s*/, "")}).`,
         url: reward.contestKind === "yearly" ? "/clip-des-jahres" : "/clip-des-monats",

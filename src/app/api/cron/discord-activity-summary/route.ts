@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createNotification } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,12 +52,12 @@ export async function GET(req: NextRequest) {
   // Je User eine Benachrichtigung erstellen
   let notified = 0;
   for (const [userId, total] of sumByUser) {
-    await createNotification(userId, {
-      type:  "coins",
-      title: "Heutige Discord-Aktivität",
-      body:  `Du hast heute +${total} Münzen durch deine Discord-Aktivität verdient 🎙💬`,
-      url:   "/profile",
-    });
+    // Täglich — deshalb nur in der App, kein Push. Ungelesene Meldung vom Vortag wird ersetzt.
+    await notifyUsers([userId], "coins", {
+      title: "Deine Discord-Aktivität",
+      body:  `Heute +${total} Münzen fürs Quatschen und Schreiben auf Discord.`,
+      url:   "/profile?tab=activity",
+    }, { push: false, replaceUnread: true });
     notified++;
   }
 

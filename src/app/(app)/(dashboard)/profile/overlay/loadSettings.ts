@@ -2,8 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl } from "@/lib/overlay";
 import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEventMode, getStreamerConfig } from "@/lib/overlay-state";
 import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
-import { defaultPauseLayout, defaultClipLayout } from "@/components/overlay/sceneLayouts";
+import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
+import { emptyFrameLayout } from "@/components/overlay/frames";
 
 /**
  * Daten der Overlay-Einstellungen eines Mitglieds — gemeinsam für die Webseite (/profile/overlay)
@@ -23,12 +24,22 @@ export async function loadOverlaySettings(userId: string) {
 
   // Status: was zeigt der Link genau jetzt — und für welche kommenden Events ist der User als
   // Streamer angemeldet (die erscheinen dann automatisch, ohne hier etwas tun zu müssen)?
-  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected] = await Promise.all([
+  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions, communityMembers] = await Promise.all([
     getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
     getStreamerUpcomingEvents(user.id),
     prisma.overlayPresence.count({ where: { userId: user.id } }),
     explainStreamerEventMode(user.id).catch(() => null),
     prisma.twitchBroadcaster.count({ where: { userId: user.id } }).then(n => n > 0),
+    // Auswahl für eigene Design-Regeln je Spiel bzw. Eventreihe (themeRules.ts)
+    prisma.game.findMany({ select: { name: true }, orderBy: { name: "asc" }, take: 600 }).then(g => g.map(x => x.name)),
+    prisma.eventSeries.findMany({ where: { status: "active", hidden: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // Auswahl für die Community-Chats im Overlay-Chat (communityChat.ts): Mitglieder mit Twitch, ohne einen selbst.
+    prisma.user.findMany({
+      where: { twitchLogin: { not: null }, leftServerAt: null, id: { not: user.id } },
+      select: { id: true, name: true, username: true, twitchLogin: true },
+    }).then(us => us
+      .map(u => ({ id: u.id, name: u.username ?? u.name ?? u.twitchLogin!, login: u.twitchLogin!.toLowerCase() }))
+      .sort((a, b) => a.name.localeCompare(b.name))),
   ]);
   const activeEvent = activeEventId
     ? await prisma.event.findUnique({ where: { id: activeEventId }, select: { id: true, title: true } })
@@ -42,9 +53,13 @@ export async function loadOverlaySettings(userId: string) {
       pause: config.pauseLayout ?? defaultPauseLayout(),
       clips: config.clipLayout ?? defaultClipLayout(),
       twitch: config.twitchLayout ?? defaultTwitchLayout(),
+      frames: config.frameLayout ?? emptyFrameLayout(),
+      pauseFrames: config.pauseFrameLayout ?? emptyFrameLayout(),
+      camera: config.cameraScene ?? defaultCameraScene(),
     },
     initialPauseText: config.pauseText,
     initialLite: config.lite,
+    initialSceneTransitions: config.sceneTransitions,
     initialTogetherHint: config.togetherHint,
     initialPauseBackground: config.pauseBackground,
     initialClips: config.clips,
@@ -53,7 +68,15 @@ export async function loadOverlaySettings(userId: string) {
     everConnected: presenceCount > 0,
     eventReason: activeEventId ? null : eventReason,
     initialAlerts: config.alerts,
+    initialTheme: config.theme,
+    initialEventLook: config.eventLook,
+    initialThemeRules: config.themeRules,
+    gameOptions,
+    seriesOptions,
+    initialFrames: config.frames,
     initialFollowGoal: config.followGoal,
+    initialCommunityChat: config.communityChat,
+    communityMembers,
     twitchConnected,
   };
 }

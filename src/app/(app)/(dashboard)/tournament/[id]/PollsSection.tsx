@@ -34,6 +34,8 @@ type Poll = {
   participationSeriesPoints: number;
   winnerCoins: number;
   winnerRankPoints: number;
+  /** Tabellenpunkte für den Sieger (nur Reihentabelle) */
+  winnerTablePoints?: number;
   voteCounts: Record<string, number>;
   myVote: string | null;
   answerOptions: PollAnswer[] | null;
@@ -196,13 +198,16 @@ function PollCard({
 
           {/* Sieger-Belohnung je Umfrage. Die Belohnung fürs Abstimmen steht einmal oben in der Sektion
               (gilt event-weit, nicht je Umfrage). */}
-          {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0) && (
+          {(poll.winnerCoins > 0 || poll.winnerRankPoints > 0 || (poll.winnerTablePoints ?? 0) > 0) && (
             <div className="flex flex-wrap gap-1.5 text-xs">
               <span className="flex items-center gap-1.5 rounded-full bg-coin-soft px-2.5 py-1 text-coin">
                 <Trophy className="size-3" /> Gewinner
                 {poll.winnerCoins > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerCoins} <CoinIcon size={12} /></span>}
                 {poll.winnerRankPoints > 0 && <span className="flex items-center gap-0.5 font-bold">+{poll.winnerRankPoints} <RankPointsIcon size={12} /></span>}
               </span>
+              {(poll.winnerTablePoints ?? 0) > 0 && (
+                <span className="rounded-full bg-primary-soft px-2.5 py-1 font-bold text-primary-fg">+{poll.winnerTablePoints} Tabellenpunkte</span>
+              )}
             </div>
           )}
 

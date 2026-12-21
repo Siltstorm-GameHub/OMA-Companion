@@ -6,10 +6,11 @@ import {
   sanitizeControl, parseOverlayControl, activeZoom, sanitizeClipConfig, DEFAULT_CLIP_CONFIG,
 } from "./layout";
 import { spreadChannels } from "./clip-order";
-import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS } from "./sceneLayouts";
 import { ELEMENT_KEYS, snapScale, type ElementKey } from "./types";
 import { sameGame } from "../../lib/game-match";
 import { DEFAULT_ALERT_CONFIG } from "./twitchTypes";
+import { DEFAULT_THEME } from "./theme";
+import { DEFAULT_FRAME_CONFIG } from "./frames";
 
 describe("Overlay-Layout", () => {
   test("URL-Layout: Hin- und Rückweg inkl. Größe und Zyklus", () => {
@@ -56,13 +57,13 @@ describe("Overlay-Layout", () => {
     assert.equal(cfg.profile, null);
     assert.equal(cfg.pauseText, "Gleich zurück");
     assert.equal(cfg.lite, true);
-    assert.equal(cfg.pauseBackground, "dark");
-    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "dark", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG });
+    assert.equal(cfg.pauseBackground, "auto");
+    assert.deepEqual(parseStreamerConfig("kaputt"), { event: null, profile: null, pauseText: null, lite: false, pauseBackground: "auto", clips: DEFAULT_CLIP_CONFIG, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: DEFAULT_THEME, eventLook: "full", themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: DEFAULT_FRAME_CONFIG, cameraScene: null, communityChat: { mode: "off", picked: [] }, sceneTransitions: true });
     // Hinweis "Gemeinsam live mit …": Standard an, nur ein ausdrückliches false schaltet ab.
     assert.equal(cfg.togetherHint, true);
     assert.equal(parseStreamerConfig(JSON.stringify({ togetherHint: false })).togetherHint, false);
     assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "space" })).pauseBackground, "space");
-    assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "gibtsnicht" })).pauseBackground, "dark");
+    assert.equal(parseStreamerConfig(JSON.stringify({ pauseBackground: "gibtsnicht" })).pauseBackground, "auto");
     assert.equal(sanitizeLayout({ elements: {} }, ELEMENT_KEYS), null);
   });
 
@@ -118,15 +119,13 @@ describe("Overlay-Layout", () => {
     assert.equal(spreadChannels([{ channelLogin: "a" }, { channelLogin: "a" }]).length, 2);
   });
 
-  test("Szenen-Layouts: gespeichert oder Standard, unbekannte Bausteine fliegen raus", () => {
+  test("Szenen: alte freie Layouts werden zu festen Widgets", () => {
     const cfg = parseStreamerConfig(JSON.stringify({
-      pauseLayout: { elements: { title: { x: 5, y: 5, scale: 1.4 }, quatsch: { x: 1, y: 1 } }, rotateSeconds: 10 },
-      clipLayout: { elements: { player: { x: 10, y: 10 } } },
+      pauseLayout: { elements: { title: { x: 5, y: 5 }, main: { x: 1, y: 1 }, live: { x: 50, y: 50 }, clips: { x: 20, y: 20 } }, rotateSeconds: 10 },
+      clipLayout: { elements: { caption: { x: 10, y: 10 }, title: { x: 0, y: 0 } } },
     }));
-    assert.deepEqual(cfg.pauseLayout?.elements, { title: { x: 5, y: 5, scale: 1.3 } });
-    assert.deepEqual(Object.keys(cfg.clipLayout!.elements), ["player"]);
-    assert.equal(sanitizeLayout({ elements: { brand: { x: 1, y: 1 } } }, PAUSE_ELEMENT_KEYS), null);
-    assert.ok(CLIP_ELEMENT_KEYS.includes("player"));
+    assert.deepEqual(cfg.pauseLayout, { slots: { main: "lt", live: "rb" }, clips: true, footer: false, rotateSeconds: 10 });
+    assert.deepEqual(cfg.clipLayout, { title: true, player: true, footer: false, raid: false });
   });
 
   test("Größe: fünf Stufen, ältere Werte rasten ein", () => {
@@ -135,5 +134,16 @@ describe("Overlay-Layout", () => {
     assert.equal(snapScale(1.05), 1);
     assert.equal(snapScale(1.2), 1.15);
     assert.equal(snapScale(1.6), 1.3);
+  });
+});
+
+describe("Pausen-Hintergrund passend zum Stil", () => {
+  test("„auto“ folgt dem Stil, eine feste Wahl bleibt", async () => {
+    const { resolvePauseBackground, isPauseBackground } = await import("./pauseBackgrounds");
+    assert.ok(isPauseBackground("auto"));
+    assert.equal(resolvePauseBackground("auto", "synthwave"), "synthwave");
+    assert.equal(resolvePauseBackground("auto", "xmas"), "cozy");
+    assert.equal(resolvePauseBackground("space", "xmas"), "space");
+    assert.equal(resolvePauseBackground(null, null), "hexagon");
   });
 });

@@ -1,6 +1,6 @@
 import webpush from "web-push";
 import { prisma } from "@/lib/prisma";
-import { prefAllows, type NotificationType } from "@/lib/notifications";
+import { usersForChannel, type NotificationType } from "@/lib/notifications";
 
 let vapidInitialized = false;
 function ensureVapid() {
@@ -61,18 +61,21 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
 }
 
 /**
- * Push an bestimmte User — aber nur an die, die Meldungen dieses Typs nicht abgeschaltet haben
- * (Profil → Benachrichtigungen). sendPushToUsers selbst prüft das NICHT; für Meldungen an Mitglieder
- * immer diese Funktion (oder dispatchNotification) nehmen.
+ * Push an bestimmte User — nur an die, die Push für diese Art Meldung anhaben und gerade keine
+ * Ruhezeit haben (Profil → Einstellungen). sendPushToUsers selbst prüft das NICHT; für Meldungen an
+ * Mitglieder immer diese Funktion (oder notifyUsers / dispatchNotification) nehmen.
  */
 export async function sendPushForType(userIds: string[], type: NotificationType, payload: PushPayload) {
-  if (!userIds.length) return;
-  const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, notificationPrefs: true } });
-  const allowed = users.filter(u => prefAllows(u.notificationPrefs, type)).map(u => u.id);
-  await sendPushToUsers(allowed, payload);
+  await sendPushToUsers(await usersForChannel(userIds, type, "push"), payload);
 }
 
-/** Benachrichtigung an alle abonnierten User senden */
+/** Push an alle Geräte-Abos, aber nur an Mitglieder, die Push für diese Art Meldung anhaben (inkl. Ruhezeit) */
+export async function sendPushToAllForType(type: NotificationType, payload: PushPayload) {
+  const subs = await prisma.pushSubscription.findMany({ select: { userId: true }, distinct: ["userId"] });
+  await sendPushForType(subs.map(s => s.userId), type, payload);
+}
+
+/** Benachrichtigung an alle abonnierten User senden — ohne Rücksicht auf Einstellungen, nur für Notfälle */
 export async function sendPushToAll(payload: PushPayload) {
   const subs = await prisma.pushSubscription.findMany({
     select: { id: true, endpoint: true, p256dh: true, auth: true },

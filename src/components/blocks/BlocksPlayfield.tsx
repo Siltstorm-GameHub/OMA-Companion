@@ -6,7 +6,8 @@
 // Zeit läuft (Countdown, Pause), und bekommt Ereignisse, HUD-Takt und das Endergebnis gemeldet.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { BlocksEngine, EngineEvent, GameMode, HandlingSettings } from "@/lib/blocks/engine";
+import { HEIGHT, VISIBLE_TOP, WIDTH, type BlocksEngine, type EngineEvent, type GameMode, type HandlingSettings } from "@/lib/blocks/engine";
+import { blocksAudio } from "./audio";
 import { BlocksRunner, type RunnerResult } from "./runner";
 import { BOARD_LEFT, LAYOUT_COLS, LAYOUT_ROWS } from "./render";
 import { actionForKey, DEFAULT_KEYS, DEFAULT_PAD, type BindableAction, type KeyBindings, type PadBindings } from "./settings";
@@ -73,6 +74,19 @@ function calloutFor(e: Extract<EngineEvent, { type: "clear" }>): Omit<Callout, "
   return { title: title || parts.shift()!, sub: parts.length ? parts.join(" · ") : null };
 }
 
+/** Feld eng? Stapelhöhe (sichtbare Zeilen) plus wartender Garbage. */
+function isDanger(engine: BlocksEngine): boolean {
+  let height = 0;
+  for (let y = VISIBLE_TOP; y < HEIGHT; y++) {
+    let filled = false;
+    for (let x = 0; x < WIDTH; x++) {
+      if (engine.board[y * WIDTH + x] !== 0) { filled = true; break; }
+    }
+    if (filled) { height = HEIGHT - y; break; }
+  }
+  return height + Math.min(engine.pendingGarbageTotal, 8) >= 15;
+}
+
 function useIsTouch(): boolean {
   const [touch, setTouch] = useState(false);
   useEffect(() => {
@@ -93,6 +107,7 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const internalRef = useRef<BlocksRunner | null>(null);
+  const musicStartedRef = useRef(false);
   const callbacksRef = useRef(props);
   const [cssCell, setCssCell] = useState(20);
   const [callout, setCallout] = useState<Callout | null>(null);
@@ -109,22 +124,41 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
   // Runner je Seed (neue Runde = neuer Runner)
   useEffect(() => {
     let calloutId = 0;
+    musicStartedRef.current = false;
     const runner = new BlocksRunner(seed, mode, handling, {
       onEvents: (events, engine) => {
         for (const ev of events) {
           if (ev.type === "clear") {
             const c = calloutFor(ev);
             if (c) setCallout({ id: ++calloutId, ...c });
+            if (ev.info.lines > 0) blocksAudio.clear(ev.info);
+          } else if (ev.type === "lock") blocksAudio.lock();
+          else if (ev.type === "levelup") blocksAudio.levelUp();
+          else if (ev.type === "garbage") blocksAudio.garbage(ev.lines);
+          else if (ev.type === "gameover") {
+            blocksAudio.musicStop();
+            blocksAudio.gameOver();
           }
         }
         callbacksRef.current.onEvents?.(events, engine);
       },
-      onSync: (engine) => callbacksRef.current.onSync?.(engine),
+      onSync: (engine) => {
+        if (!engine.gameOver) blocksAudio.setState(engine.stats.level, isDanger(engine));
+        callbacksRef.current.onSync?.(engine);
+      },
       onGameOver: (r) => callbacksRef.current.onGameOver?.(r),
+      onAction: (action, changed) => {
+        if (action === "hard") blocksAudio.hardDrop();
+        else if (!changed) return;
+        else if (action === "left" || action === "right") blocksAudio.move();
+        else if (action === "hold") blocksAudio.hold();
+        else if (action === "cw" || action === "ccw" || action === "r180") blocksAudio.rotate();
+      },
     });
     internalRef.current = runner;
     if (externalRef) externalRef.current = runner;
     return () => {
+      blocksAudio.musicStop();
       runner.destroy();
       if (internalRef.current === runner) internalRef.current = null;
       if (externalRef && externalRef.current === runner) externalRef.current = null;
@@ -135,6 +169,15 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
 
   useEffect(() => {
     internalRef.current?.setRunning(running);
+    // Musik: erster Start der Runde = Stück von vorn, danach Pause/Weiter
+    if (internalRef.current?.engine.gameOver) return;
+    if (running && !musicStartedRef.current) {
+      musicStartedRef.current = true;
+      blocksAudio.musicStart(mode === "versus");
+    } else if (musicStartedRef.current) {
+      blocksAudio.musicPause(!running);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, seed]);
 
   useEffect(() => {

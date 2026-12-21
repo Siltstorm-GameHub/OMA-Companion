@@ -8,6 +8,8 @@ import { notableTransactions } from "@/lib/admin-overview";
 import { CalendarPlus, ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
 import ActivityFeed from "./ActivityFeed";
 import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
+import DatabaseExportButton from "./DatabaseExportButton";
+import RewardRecalcPanel from "./RewardRecalcPanel";
 import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } from "./AdminOverviewParts";
 
 /**
@@ -19,7 +21,7 @@ import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } f
  */
 const SHARE_KIND_LABEL: Record<string, string> = {
   event: "Event (Ich bin dabei)", result: "Ergebnis", wanderpokal: "Wanderpokal", series: "Eventreihe",
-  year: "Jahresrückblick", week: "Wochenkarte", profile: "Profil",
+  year: "Jahresrückblick", week: "Wochenkarte", profile: "Profil", rewind: "OMA Rewind", replay: "Dein Replay",
 };
 
 export default async function AdminPage() {
@@ -124,6 +126,12 @@ export default async function AdminPage() {
 
       {/* ── Wartung: Wanderpokal-Halter neu berechnen (nur Admins, API verlangt "admin") ── */}
       {isAdmin && <WanderpocalRecomputeButton />}
+
+      {/* ── Wartung: Datenbank-Backup herunterladen (nur Admins) ── */}
+      {isAdmin && <DatabaseExportButton />}
+
+      {/* ── Wartung: Rang-Punkte nach dem festen Belohnungssystem neu berechnen (nur Admins) ── */}
+      {isAdmin && <RewardRecalcPanel />}
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">

@@ -8,16 +8,21 @@
  *   2. als `?layout=`-Parameter in älteren, per Einstellungsseite erzeugten Links,
  *   3. aus den ganz alten Parametern `panels`/`pos`/`ticker`/`brand` (legacyParamsToLayout).
  */
+import { DEFAULT_COMMUNITY_CHAT, sanitizeCommunityChat, type CommunityChatConfig } from "./communityChat";
 import {
   ELEMENT_KEYS, ELEMENT_SIZE, PROFILE_ELEMENT_KEYS, DEFAULT_ROTATE_SECONDS, EDGE_MARGIN,
   type ElementKey, type ProfileElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout,
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
-import { DEFAULT_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
-import { PAUSE_ELEMENT_KEYS, CLIP_ELEMENT_KEYS, type PauseElementKey, type ClipElementKey } from "./sceneLayouts";
+import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
+import { sanitizePauseWidgets, sanitizeClipWidgets, sanitizeCameraScene, type PauseWidgets, type ClipWidgets, type CameraScene } from "./sceneLayouts";
 import {
   TWITCH_ELEMENT_KEYS, DEFAULT_ALERT_CONFIG, sanitizeAlertConfig, sanitizeFollowGoal, type TwitchElementKey, type AlertConfig,
 } from "./twitchTypes";
+import { DEFAULT_THEME, sanitizeTheme, type OverlayTheme } from "./theme";
+import { DEFAULT_EVENT_LOOK_PREF, sanitizeEventLookPref, type EventLookPref } from "./eventLook";
+import { sanitizeThemeRules, type ThemeRule } from "./themeRules";
+import { DEFAULT_FRAME_CONFIG, FRAME_ELEMENT_KEYS, CAMERA_WIDTH, sanitizeFrameConfig, type FrameConfig, type FrameElementKey } from "./frames";
 
 /** Ausgangspositionen (Prozent von 1920×1080). Alle Kacheln sind gleich breit (TILE_WIDTH):
  *  Turnierbaum, Tabelle, Teilnehmer und Reihentabelle stapeln sich oben rechts zu einer
@@ -83,7 +88,7 @@ export const clampRotateSeconds = (v: unknown) => {
 
 /** Prüft/normalisiert einen einzelnen Layout-Eintrag — gemeinsam für URL-Parameter und
  *  gespeichertes JSON, damit beide Wege exakt dieselben Grenzen haben. */
-function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?: unknown }): LayoutEntry | null {
+function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?: unknown; w?: unknown }): LayoutEntry | null {
   const x = Number(raw.x);
   const y = Number(raw.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -91,6 +96,8 @@ function sanitizeEntry(raw: { x?: unknown; y?: unknown; scale?: unknown; cycle?:
   const scale = Number(raw.scale);
   // Nur noch fünf Stufen — ältere, stufenlose Werte rasten auf die nächstgelegene ein.
   if (raw.scale != null && Number.isFinite(scale) && scale > 0) entry.scale = snapScale(scale);
+  const w = Number(raw.w);
+  if (raw.w != null && Number.isFinite(w)) entry.w = Math.round(clamp(w, CAMERA_WIDTH.min, CAMERA_WIDTH.max));
   const cycle = raw.cycle as { onSec?: unknown; offSec?: unknown } | null | undefined;
   if (cycle && typeof cycle === "object") {
     const onSec = Number(cycle.onSec);
@@ -163,9 +170,9 @@ export type StreamerOverlayConfig = {
   pauseBackground: PauseBackgroundKey;
   /** Clip-Szenen (Intro, Clips, Outro). */
   clips: ClipSceneConfig;
-  /** Eigene Layouts der Pausen- bzw. Clip-Szenen, null = Standard (siehe sceneLayouts.ts). */
-  pauseLayout: OverlayLayout<PauseElementKey> | null;
-  clipLayout: OverlayLayout<ClipElementKey> | null;
+  /** Widgets der Pausen- bzw. Clip-Szenen, null = Standard (siehe sceneLayouts.ts). */
+  pauseLayout: PauseWidgets | null;
+  clipLayout: ClipWidgets | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel, solange gemeinsam gestreamt wird. */
   togetherHint: boolean;
   /** Twitch-Kacheln (Letzter Follower/Sub, Follower-Ziel), null = Standard — nur mit Twitch-Login sichtbar. */
@@ -174,6 +181,22 @@ export type StreamerOverlayConfig = {
   followGoal: number | null;
   /** Alerts (Follow, Sub, Geschenk-Subs, Bits, Raid). */
   alerts: AlertConfig;
+  /** Design: Stil-Vorlage und eigene Regler (siehe theme.ts). */
+  theme: OverlayTheme;
+  /** Was mit dem Look eines Events passiert (OMA Originals erzwingen ihn immer, siehe eventLook.ts). */
+  eventLook: EventLookPref;
+  /** Eigene Regeln: anderer Stil je Spiel oder Eventreihe (siehe themeRules.ts). */
+  themeRules: ThemeRule[];
+  /** Rahmen-Ebene der Spiel- bzw. Pausen-Szene, null = leer (siehe frames.ts). */
+  frameLayout: OverlayLayout<FrameElementKey> | null;
+  pauseFrameLayout: OverlayLayout<FrameElementKey> | null;
+  frames: FrameConfig;
+  /** Kamera-Szene (nur Kamera, mit Infos oder mit Chat), null = Standard (siehe sceneLayouts.ts). */
+  cameraScene: CameraScene | null;
+  /** Chats anderer Community-Kanäle im Overlay-Chat (siehe communityChat.ts). */
+  communityChat: CommunityChatConfig;
+  /** Übergänge beim Szenenwechsel und Einflug der Kacheln (siehe sceneTransition.tsx), Standard an. */
+  sceneTransitions: boolean;
 };
 
 export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
@@ -197,24 +220,33 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: DEFAULT_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown };
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
     return {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
       profile: sanitizeLayout(parsed.profile, PROFILE_ELEMENT_KEYS),
       pauseText: sanitizePauseText(parsed.pauseText),
       lite: parsed.lite === true,
-      pauseBackground: isPauseBackground(parsed.pauseBackground) ? parsed.pauseBackground : DEFAULT_PAUSE_BACKGROUND,
+      pauseBackground: isPauseBackground(parsed.pauseBackground) ? parsed.pauseBackground : AUTO_PAUSE_BACKGROUND,
       clips: sanitizeClipConfig(parsed.clips),
-      pauseLayout: sanitizeLayout(parsed.pauseLayout, PAUSE_ELEMENT_KEYS),
-      clipLayout: sanitizeLayout(parsed.clipLayout, CLIP_ELEMENT_KEYS),
+      pauseLayout: sanitizePauseWidgets(parsed.pauseLayout),
+      clipLayout: sanitizeClipWidgets(parsed.clipLayout),
       togetherHint: parsed.togetherHint !== false,
       twitchLayout: sanitizeLayout(parsed.twitchLayout, TWITCH_ELEMENT_KEYS),
       followGoal: sanitizeFollowGoal(parsed.followGoal),
       alerts: sanitizeAlertConfig(parsed.alerts),
+      theme: sanitizeTheme(parsed.theme),
+      eventLook: sanitizeEventLookPref(parsed.eventLook),
+      themeRules: sanitizeThemeRules(parsed.themeRules),
+      frameLayout: sanitizeLayout(parsed.frameLayout, FRAME_ELEMENT_KEYS),
+      pauseFrameLayout: sanitizeLayout(parsed.pauseFrameLayout, FRAME_ELEMENT_KEYS),
+      frames: sanitizeFrameConfig(parsed.frames),
+      cameraScene: sanitizeCameraScene(parsed.cameraScene),
+      communityChat: sanitizeCommunityChat(parsed.communityChat),
+      sceneTransitions: parsed.sceneTransitions !== false,
     };
   } catch {
     return empty;

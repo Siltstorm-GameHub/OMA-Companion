@@ -1,5 +1,5 @@
 // ============================================
-// Community-Events — Belohnungs-Obergrenzen und Mengenlimits (im Admin-Bereich einstellbar)
+// Community-Events — Belohnungs-Obergrenzen und Mengenlimits (fest, seit 2026-12 nicht mehr einstellbar)
 // ============================================
 // Normale User (globale Rolle "user") dürfen Einzel-Events und Eventreihen anlegen. Ihre Belohnungen
 // werden still auf die hier konfigurierten Obergrenzen gekappt (siehe lib/captain-reward-limits.ts):
@@ -11,8 +11,9 @@
 //                  [minFactor, maxFactor]. Eine Reihe mit vielen Terminen darf so mehr ausschütten
 //                  als eine mit wenigen.
 //
-// Gespeichert als JSON in BotConfig (Key COMMUNITY_LIMITS_KEY), bearbeitet unter
-// Admin → Events → Community-Limits. Moderatoren/Admins sind nie betroffen.
+// Gilt die zuletzt im Admin-Bereich gespeicherte Fassung (BotConfig, Key COMMUNITY_LIMITS_KEY), sonst
+// DEFAULT_COMMUNITY_LIMITS. Die Seite „Regeln & Limits“ ist entfernt — die Werte werden nur noch gelesen.
+// Moderatoren/Admins sind nie betroffen.
 
 import { prisma } from "@/lib/prisma";
 import { CAPTAIN_REWARD_LIMITS, type RewardLimits } from "@/lib/captain-reward-limits";
@@ -137,16 +138,6 @@ export async function getCommunityLimits(): Promise<CommunityLimitsConfig> {
   } catch {
     return normalizeCommunityLimits(DEFAULT_COMMUNITY_LIMITS);
   }
-}
-
-export async function updateCommunityLimits(input: unknown): Promise<CommunityLimitsConfig> {
-  const value = normalizeCommunityLimits(input);
-  await prisma.botConfig.upsert({
-    where: { key: COMMUNITY_LIMITS_KEY },
-    create: { key: COMMUNITY_LIMITS_KEY, value: JSON.stringify(value) },
-    update: { value: JSON.stringify(value) },
-  });
-  return value;
 }
 
 /** Skalierungsfaktor der Saison-Endwertung für eine Reihe mit `eventCount` Terminen. */

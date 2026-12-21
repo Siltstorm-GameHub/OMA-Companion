@@ -58,6 +58,8 @@ import EventPostsSection from "@/components/EventPostsSection";
 import IdeaFromButton from "@/components/community-jobs/IdeaFromButton";
 import { getGameListInfo } from "@/lib/games/service";
 import GameListInfo from "@/components/games/GameListInfo";
+import { entryAsParticipant, loadTeamEntries } from "@/lib/team-entries";
+import TeamEntriesPanel from "@/components/teams/TeamEntriesPanel";
 import RegisterButton from "@/app/(app)/(dashboard)/events/RegisterButton";
 import SpectatorRegisterButton from "./SpectatorRegisterButton";
 import CheckInButton from "./CheckInButton";
@@ -86,7 +88,8 @@ import { resolveEventGoal } from "@/lib/event-goal";
 import LigaView from "./LigaView";
 import GroupKnockoutView from "./GroupKnockoutView";
 import BlocksEventSection from "@/components/blocks/BlocksEventSection";
-import { eventPayout } from "@/lib/placement-rewards";
+import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
+import { bookedEventRankPoints, type RecalcCompletion } from "@/lib/reward-recalc";
 import { buildEventScoringSummary } from "@/lib/event-scoring-summary";
 import { DEFAULT_ADVANCE_PER_GROUP, GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeLeagueStandings, groupLetter, groupMembers, knockoutRoundLabel, leagueMemberIds, parseGroupStageConfig, resolveGroupCount } from "@/lib/tournaments/groupStage";
 import NextMatches, { type UpcomingMatch } from "./NextMatches";
@@ -101,7 +104,7 @@ import { getWanderpocalHoldersMap } from "@/lib/get-wanderpocal-holders";
 import { getMinigamesConfig } from "@/lib/minigames-config";
 import { PREDICTION_MIN_WAGER } from "@/lib/predictions";
 import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, eventPointsActive, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
-import { bestAvgIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgDirection } from "@/lib/avg-stats";
+import { bestAvgTotalsIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgRanking } from "@/lib/avg-stats";
 import { statRoundLabel, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 const GUILD_ID = process.env.DISCORD_GUILD_ID ?? "";
@@ -284,6 +287,11 @@ export default async function TournamentDetailPage({
 
   const myReg         = event.registrations.find((r) => r.userId === userId);
   const isRegistered  = !!myReg && myReg.role !== "spectator";
+  // Team-Modus (lib/team-entries.ts): im Spielplan stehen Team-Meldungen. meInPlan = wofür der User dort steht.
+  const teamEntries = event.teamMode ? await loadTeamEntries(eventId) : [];
+  const myTeamEntry = event.teamMode && myReg?.teamEntryId ? teamEntries.find(t => t.id === myReg.teamEntryId) ?? null : null;
+  const meInPlan = myTeamEntry?.id ?? userId;
+  const teamOfUser = new Map(event.registrations.flatMap(r => r.teamEntryId ? [[r.userId, r.teamEntryId] as const] : []));
   const isSpectator    = !!myReg && myReg.role === "spectator";
   const isFullEvent    = !!(event.maxPlayers && event.registrations.filter(r => r.role !== "spectator").length >= event.maxPlayers);
   // OMA-Blocks-Challenge: Jeder trägt automatisch mit Solo-Läufen bei — keine Anmeldung nötig.
@@ -293,6 +301,25 @@ export default async function TournamentDetailPage({
   const isSquadMember = restrictedSquadId
     ? !!(await prisma.squadMembership.findUnique({ where: { squadId_userId: { squadId: restrictedSquadId, userId } } }))
     : true;
+  // Team-Modus: Teams, die der User als Captain/Co-Captain anmelden darf
+  const leadTeams = event.teamMode && userId
+    ? await prisma.squad.findMany({
+        where: {
+          memberships: { some: { userId, role: { in: ["captain", "co_captain"] } } },
+          ...(restrictedSquadId && { id: restrictedSquadId }),
+        },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, memberships: { select: { user: { select: { id: true, username: true, name: true } } } } },
+      })
+    : [];
+  // Verwalter (Mods, Ersteller) dürfen jedes Team eintragen und jedes Lineup ändern
+  const managerTeams = event.teamMode && canManage
+    ? await prisma.squad.findMany({
+        where: { ...(restrictedSquadId && { id: restrictedSquadId }), id: { notIn: leadTeams.map(t => t.id) } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, memberships: { select: { user: { select: { id: true, username: true, name: true } } } } },
+      })
+    : [];
   // Anmelden/Abmelden nach dem Start: nur Zeitraum-Events nehmen bis zum Ende Einsteiger an; abmelden
   // geht nach Start, Auslosung oder Abschluss nicht mehr (gleiche Regeln wie lib/event-registration.ts)
   const regNow = new Date();
@@ -332,17 +359,18 @@ export default async function TournamentDetailPage({
     : [];
   // Offene Meldungen des Gegners in eigenen 1v1-Matches — können mit einem Klick bestätigt werden
   const myDuelMatchIds = event.matches
-    .filter(m => m.entries.length === 0 && (m.player1Id === userId || m.player2Id === userId))
+    .filter(m => m.entries.length === 0 && (m.player1Id === meInPlan || m.player2Id === meInPlan))
     .map(m => m.id);
   const opponentReportRows = canReportResults && myDuelMatchIds.length > 0
     ? await prisma.matchResultSubmission.findMany({
-        where: { eventId, matchId: { in: myDuelMatchIds }, userId: { not: userId }, forUserId: "", status: "pending" },
+        where: { eventId, matchId: { in: myDuelMatchIds }, userId: { notIn: myTeamEntry ? myTeamEntry.registrations.map(r => r.userId) : [userId] }, forUserId: "", status: "pending" },
         select: { matchId: true, userId: true, score1: true, score2: true, advancerId: true, screenshotUrls: true },
       })
     : [];
   const userById = new Map<string, { id: string; name: string | null; username: string | null; image: string | null }>([
     ...event.registrations.map(r => [r.userId, r.user] as const),
     ...event.participants.map(p => [p.userId, p.user] as const),
+    ...teamEntries.map(t => [t.id, entryAsParticipant(t)] as const),
   ]);
   const toU = (id: string | null) => {
     const u = id ? userById.get(id) : null;
@@ -364,11 +392,11 @@ export default async function TournamentDetailPage({
             player2: p2,
             players: isDuel ? [] : m.entries.flatMap(e => { const u = toU(e.userId); return u ? [u] : []; }),
             played: !!m.playedAt,
-            mine: m.player1Id === userId || m.player2Id === userId || m.entries.some(e => e.userId === userId),
-            meId: userId ?? null,
+            mine: m.player1Id === meInPlan || m.player2Id === meInPlan || m.entries.some(e => e.userId === userId),
+            meId: meInPlan ?? null,
             opponentReport: (() => {
-              const opp = isDuel ? (m.player1Id === userId ? m.player2Id : m.player2Id === userId ? m.player1Id : null) : null;
-              const r = opp ? opponentReportRows.find(x => x.matchId === m.id && x.userId === opp) : null;
+              const opp = isDuel ? (m.player1Id === meInPlan ? m.player2Id : m.player2Id === meInPlan ? m.player1Id : null) : null;
+              const r = opp ? opponentReportRows.find(x => x.matchId === m.id && (x.userId === opp || teamOfUser.get(x.userId) === opp)) : null;
               if (!r) return null;
               let shots: string[] = [];
               try { const v = JSON.parse(r.screenshotUrls ?? "[]"); if (Array.isArray(v)) shots = v.filter((x): x is string => typeof x === "string"); } catch { /* leer */ }
@@ -400,6 +428,11 @@ export default async function TournamentDetailPage({
         ...event.registrations
           .filter(r => !event.participants.some(p => p.userId === r.userId))
           .map(r => ({ userId: r.user.id, user: r.user as KnownUser, role: r.role })),
+        // Team-Modus: Team-Meldungen als Teilnehmer (Rangpunkte = Summe des Lineups)
+        ...teamEntries.map(t => ({
+          userId: t.id, role: "team",
+          user: { ...entryAsParticipant(t), rankPoints: t.registrations.reduce((n, r) => n + (event.registrations.find(x => x.userId === r.userId)?.user.rankPoints ?? 0), 0) },
+        })),
       ]
     : [];
 
@@ -476,13 +509,19 @@ export default async function TournamentDetailPage({
   const bracketMatches = aggregateKnockoutTies(isGroupKnockout ? event.matches.filter(m => m.groupIndex == null) : event.matches)
     .filter(m => !m.isThirdPlace);
   const groupStageCfg = parseGroupStageConfig(event.groupStageJson);
+  // Gruppen: Turnier-Teilnehmer bzw. im Team-Modus die Team-Meldungen
+  const groupParticipants = event.teamMode
+    ? teamEntries.map(t => ({ userId: t.id, groupIndex: t.groupIndex, seed: t.seed }))
+    : event.participants;
 
   const userName = (u: { name: string | null; username: string | null }) =>
     u.username ?? u.name ?? "Unbekannt";
 
   // Liga-Tabelle: nur Spieler aus den Matches (ohne Matches: angemeldete Spieler, keine Zuschauer)
   const leagueParticipants = (() => {
-    const ids = leagueMemberIds(event.matches, mergedParticipants.filter(p => p.role !== "spectator").map(p => p.userId));
+    const ids = leagueMemberIds(event.matches, event.teamMode
+      ? teamEntries.map(t => t.id)
+      : mergedParticipants.filter(p => p.role !== "spectator").map(p => p.userId));
     return ids.flatMap(id => mergedParticipants.find(p => p.userId === id) ?? []);
   })();
 
@@ -515,6 +554,10 @@ export default async function TournamentDetailPage({
   const pollBonusRankPts  = completionData.pollBonusRankPoints ?? null;
   const rankingGroups     = eventHasPlacement(event) ? (completionData.finalRankingGroups ?? null) : null;
   const gamePhaseComplete   = completionData.gamePhaseComplete === true;
+  // "Fand nicht statt" (lib/event-completion.ts): abgeschlossen ohne Ergebnis — keine Ergebnis-Abschnitte
+  const notHeld = (completionData as { notHeld?: boolean }).notHeld === true;
+  // Gebuchte Rang-Punkte je User laut Abschluss-Ledger — stehen in der Ergebnistabelle unter dem Platz
+  const rankPointsByUser    = gamePhaseComplete ? bookedEventRankPoints(completionData as RecalcCompletion, { dominionToRanking: false }) : {};
   const pollPhaseComplete   = completionData.pollPhaseComplete === true;
   const hasPendingPoll      = gamePhaseComplete && !pollPhaseComplete && !!pollLabel;
   const pollExcludedUserIds = new Set(completionData.pollExcludedUserIds ?? []);
@@ -620,11 +663,13 @@ export default async function TournamentDetailPage({
   // Ergebnis — offiziell vom Admin bestätigt (rewardsPaid + winnerIds), sonst sobald die Umfrage
   // beendet ist aus den Stimmen ermittelt (auch bei Gleichstand mit mehreren Siegern), damit der/die
   // Sieger auch angezeigt werden wenn die Belohnung noch nicht manuell ausgezahlt wurde.
+  // Feste Umfrage-Belohnungen (lib/placement-rewards.ts → eventPollRewards), nicht die Altwerte der Umfrage
+  const pollRewards = eventPollRewards(event);
   type PollDisplay = {
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: Date; endAt: Date; rewardsPaid: boolean;
     participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number }[] | null;
     excludedUserIds: string[];
@@ -671,8 +716,8 @@ export default async function TournamentDetailPage({
       voterEligibility: poll.voterEligibility, answerType: poll.answerType,
       customAnswers, startAt: poll.startAt, endAt: poll.endAt,
       rewardsPaid: poll.rewardsPaid,
-      participationCoins: poll.participationCoins, participationSeriesPoints: poll.participationSeriesPoints,
-      winnerCoins: poll.winnerCoins, winnerRankPoints: poll.winnerRankPoints,
+      participationSeriesPoints: poll.participationSeriesPoints,
+      ...pollRewardView(pollRewards, poll),
       voteCounts, myVote, answerOptions, excludedUserIds: [...excludedSet], effectiveWinnerIds,
     };
   });
@@ -690,8 +735,7 @@ export default async function TournamentDetailPage({
   // daher aus der Abstimmungs-Übersicht (PollsSection) ausschließen, um Doppelanzeige zu vermeiden
   const completedPollIds = new Set(completedPolls.map(p => p.id));
 
-  // Was DIESES Event auszahlt — bei Reihen-Terminen Teilnahme + "Platzierungs-Bonus je Event" aus der
-  // Reihentabelle; die Platzierungs-Belohnungen der Reihe gibt es erst zur Endwertung (lib/placement-rewards.ts)
+  // Was DIESES Event auszahlt — feste Regeln (lib/placement-rewards.ts → lib/reward-rules.ts)
   const payout = eventPayout(event);
   const participationCoins = payout.participationCoins;
 
@@ -780,13 +824,11 @@ export default async function TournamentDetailPage({
     m.entries.some(e => (readStatValue(parseEntryStats(e.statsJson), "Match Win") ?? 0) > 0));
   // avg_stats: Richtung aus Abschluss bzw. Event-Einstellung; der Führende ergibt sich aus dem Ø in
   // dieser Richtung, nicht aus den (immer "höher = besser") Eventpunkten.
-  const avgDirection = resolveAvgDirection(event.completionData, event.statConfigJson);
+  // Mit "Endplatzierung tracken" führt der beste Ø Platz (siehe avg-stats.ts).
+  const avgRanking = resolveAvgRanking(event.completionData, event.statConfigJson);
+  const avgDirection = avgRanking.direction;
   const avgLeaderIds = format === "avg_stats"
-    ? bestAvgIds(
-        [...computeAvgTotals(event.matches, event.statFields ? JSON.parse(event.statFields) : [])]
-          .map(([uid, t]) => [uid, t.combined] as [string, number | null]),
-        avgDirection,
-      )
+    ? bestAvgTotalsIds(computeAvgTotals(event.matches, event.statFields ? JSON.parse(event.statFields) : [], avgRanking.placement), avgRanking)
     : undefined;
   const liveLigaPunkte = event.series && isLigaPunkteLive
     ? computeLiveLigaPunkte(
@@ -839,8 +881,7 @@ export default async function TournamentDetailPage({
   const canStreamRegister = canRegister && !isPartnerStreamer;
   const partnerUserIds = new Set(streamingPartners.map(sp => sp.partner.user?.id).filter(Boolean));
   const filteredCommunityStreamers = communityStreamers.filter(cs => !partnerUserIds.has(cs.user.id));
-  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (Event-, sonst Reihen-Konfiguration)
-  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (Reihen-Termin: Bonus je Event)
+  // 1.-Platz-Preis genau so, wie der Event-Abschluss ihn auszahlt (feste Regeln)
   const firstPlace = payout.placements.find(p => p.place === 1);
   const heroFirstPlaceCoins    = firstPlace?.coins ?? 0;
   const heroFirstPlaceRankPts  = firstPlace?.rankPoints ?? 0;
@@ -857,7 +898,7 @@ export default async function TournamentDetailPage({
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: string; endAt: string; rewardsPaid: boolean;
     winnerIds: string[] | null; participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number }[] | null;
     excludedUserIds: string[];
@@ -870,7 +911,7 @@ export default async function TournamentDetailPage({
       customAnswers: p.customAnswers, startAt: p.startAt.toISOString(), endAt: p.endAt.toISOString(),
       rewardsPaid: p.rewardsPaid, winnerIds: null,
       participationCoins: p.participationCoins, participationSeriesPoints: p.participationSeriesPoints,
-      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints,
+      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints, winnerTablePoints: p.winnerTablePoints,
       voteCounts: p.voteCounts, myVote: p.myVote, answerOptions: p.answerOptions, excludedUserIds: p.excludedUserIds,
     }));
 
@@ -922,7 +963,7 @@ export default async function TournamentDetailPage({
   // ── Eigener Stand (Kopfbereich + "So läuft's ab") ──
   const myCheckInState = checkInState({ checkInEnabled: event.checkInEnabled, startAt: event.startAt }, isDrawn);
   const myCheckedIn = !!myReg?.checkedInAt;
-  const notDrawnMe = isDrawn && isRegistered && !event.matches.some(m => m.player1Id === userId || m.player2Id === userId);
+  const notDrawnMe = isDrawn && isRegistered && !event.matches.some(m => m.player1Id === meInPlan || m.player2Id === meInPlan);
   const myStatus: { label: string; tone: "teal" | "amber" | "muted" } | null =
     pagePhase === "after" || pagePhase === "voting" ? null
       : myWaitlistPos ? { label: `Warteliste · Platz ${myWaitlistPos}`, tone: "amber" }
@@ -935,13 +976,9 @@ export default async function TournamentDetailPage({
   const playerCount = event.registrations.filter(r => r.role !== "spectator").length;
   const spectatorCount = event.registrations.length - playerCount;
   // Belohnung fürs Zuschauen (wer beim Abschluss als anwesend markiert ist)
-  const spectatorReward: { coins: number; rankPoints: number } | null = (() => {
-    if (!event.spectatorMode || !event.spectatorRewardJson) return null;
-    try {
-      const r = JSON.parse(event.spectatorRewardJson) as { coins?: number; rankPoints?: number };
-      return (r.coins ?? 0) > 0 || (r.rankPoints ?? 0) > 0 ? { coins: r.coins ?? 0, rankPoints: r.rankPoints ?? 0 } : null;
-    } catch { return null; }
-  })();
+  // Feste Regeln (lib/reward-rules.ts): nur Specials, inkl. Special-Bonus — nicht mehr aus spectatorRewardJson
+  const spectatorReward: { coins: number; rankPoints: number } | null =
+    event.spectatorMode && payout.spectator && (payout.spectator.coins > 0 || payout.spectator.rankPoints > 0) ? payout.spectator : null;
   const phaseInfo = eventPhase({
     status: event.status, startAt: event.startAt, endAt: event.endAt, maxPlayers: event.maxPlayers,
     playerCount, isRegistered, gameVoteOpen: gameVote?.status === "open",
@@ -957,7 +994,7 @@ export default async function TournamentDetailPage({
   const personById = (id: string) => mergedParticipants.find(p => p.userId === id)?.user
     ?? event.registrations.find(r => r.userId === id)?.user ?? null;
   const podium = finalRanking.slice(0, 3).map(id => ({ id, user: personById(id) })).filter(p => !!p.user);
-  const myFinalPlace = finalRanking.indexOf(userId) + 1;
+  const myFinalPlace = finalRanking.indexOf(meInPlan) + 1;
   const pollWinnerCards = [
     ...(pollWinnerIds.length > 0 && pollLabel ? [{ id: "legacy", label: pollLabel, winnerIds: pollWinnerIds }] : []),
     ...completedPolls,
@@ -974,13 +1011,13 @@ export default async function TournamentDetailPage({
   // Nach der Auslosung: eigener Einstieg direkt in der Aktionsleiste (nächstes Match, Freilos, nicht ausgelost)
   const myDrawInfo = (() => {
     if (!isDrawn || !userId || !isRegistered || pagePhase === "after") return null;
-    const mine = event.matches.filter(m => m.player1Id === userId || m.player2Id === userId);
+    const mine = event.matches.filter(m => m.player1Id === meInPlan || m.player2Id === meInPlan);
     if (mine.length === 0) return { tone: "muted" as const, text: "Nicht ausgelost" };
     const isByeM = (m: (typeof mine)[number]) => !!m.winnerId && (!m.player1Id || !m.player2Id);
     const next = mine.filter(m => !m.playedAt && !isByeM(m))
       .sort((a, b) => a.round - b.round || (a.leg ?? 0) - (b.leg ?? 0))[0];
     if (!next) return null;
-    const oppId = next.player1Id === userId ? next.player2Id : next.player1Id;
+    const oppId = next.player1Id === meInPlan ? next.player2Id : next.player1Id;
     const opp = oppId ? userById.get(oppId) : null;
     const stage = event.format === "single_elimination" || (event.format === "group_knockout" && next.groupIndex == null)
       ? `Runde ${next.round}` : `Spieltag ${next.round}`;
@@ -1020,6 +1057,12 @@ export default async function TournamentDetailPage({
     if (canRegister && joinClosed) {
       return { dock: false, node: <span className="text-sm text-muted">{isDrawn ? "Ausgelost · Anmeldung geschlossen" : deadlinePassed && !regStarted ? "Anmeldeschluss vorbei" : "Anmeldung geschlossen"}</span> };
     }
+    // Team-Modus: angemeldet wird über die Team-Meldung (Abschnitt "Teams")
+    if (event.teamMode && canRegister && !isRegistrationLocked) {
+      return leadTeams.length > 0
+        ? { dock: true, node: <a href="#teams" className={buttonClasses("primary", "md")}><Users className="size-4" /> Team anmelden</a> }
+        : { dock: false, node: <span className="text-sm text-muted">Teams melden sich über ihren Captain an</span> };
+    }
     if (canRegister && !isRegistrationLocked && isSquadMember) {
       return {
         dock: true,
@@ -1055,7 +1098,7 @@ export default async function TournamentDetailPage({
       return {
         tone: "teal", glyph: "eye", title: "Du schaust zu",
         text: spectatorReward && spectatorReward.coins > 0
-          ? `+${spectatorReward.coins} Münzen, wenn du beim Abschluss als anwesend eingetragen bist.`
+          ? `+${spectatorReward.coins} Münzen${spectatorReward.rankPoints > 0 ? ` und ${spectatorReward.rankPoints} Rang-Punkte` : ""}, wenn du beim Abschluss als anwesend eingetragen bist.`
           : isPrePhase(pagePhase) && startsIn ? `Startet ${startsIn}` : undefined,
       };
     }
@@ -1127,8 +1170,8 @@ export default async function TournamentDetailPage({
             <Lock className="size-4 shrink-0" /> Der Veranstalter trägt die Teilnehmer selbst ein. Frag im Discord nach einem Platz.
           </span>
         ) : (
-          <Link href={`/squads/${restrictedSquadId}`} className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-            <Lock className="size-4 shrink-0" /> Nur für Mitglieder des Squads · zum Squad
+          <Link href={`/teams/${restrictedSquadId}`} className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+            <Lock className="size-4 shrink-0" /> Nur für Mitglieder des Teams · zum Team
           </Link>
         )
       )}
@@ -1148,7 +1191,7 @@ export default async function TournamentDetailPage({
       )}
       {/* Bildkarte zum Teilen: vorher "Ich bin dabei" bzw. Einladung, nach dem Abschluss das Ergebnis —
           schon in der Umfragephase, dann mit Seite 2 "Umfrage" (laufende Abstimmung bzw. Gewählte) */}
-      {!event.hidden && userId && (
+      {!event.hidden && userId && !notHeld && (
         event.status === "finished" || (event.status === "umfrage" && finalRanking.length > 0)
           ? <ShareCardButton kind="result" id={event.id} label={event.status === "umfrage" ? "Platzierungen teilen" : "Ergebnis teilen"}
               text={event.status === "umfrage" ? `Ergebnis von ${event.title} – jetzt wird abgestimmt:` : `Ergebnis von ${event.title}:`}
@@ -1207,8 +1250,7 @@ export default async function TournamentDetailPage({
           )}
         </span>,
         hasHeroFirstPlace ? (
-          <span className={`${FACT} text-coin`} title={event.seriesId ? "Platzierungs-Bonus je Event: gibt es direkt nach diesem Termin" : "Preis für Platz 1"}>
-            {event.seriesId && <span className="font-semibold">Bonus</span>}
+          <span className={`${FACT} text-coin`} title="Preis für Platz 1 — gibt es direkt nach dem Event">
             <PlaceMedal place={1} className="text-xs" />
             {heroFirstPlaceCoins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin"><CoinIcon size={12} />{heroFirstPlaceCoins}</span>}
             {heroFirstPlaceRankPts > 0 && <span className="flex items-center gap-0.5 font-bold text-primary-fg"><RankPointsIcon size={12} />{heroFirstPlaceRankPts}</span>}
@@ -1228,11 +1270,11 @@ export default async function TournamentDetailPage({
             {spectatorReward && spectatorReward.coins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin">· +{spectatorReward.coins} <CoinIcon size={12} /> fürs Zuschauen</span>}
           </span>
         ) : null,
-        // Reihen-Termin: Preise der Endwertung — erst zum Abschluss der Reihe
+        // Turnier-/Special-Reihe mit Saisonbonus — gibt es erst zum Abschluss der Saison
         event.series && seriesFinalFirst ? (
           <Link href={`/events/series/${event.series.id}#regeln`} className={`${FACT} hover:border-line-strong`}
-            title="Platzierungs-Belohnungen der Reihe: gibt es zum Abschluss der Reihe">
-            Endwertung der Reihe: <PlaceMedal place={1} className="text-xs" />
+            title="Saisonbonus der Reihe: gibt es zum Abschluss der Saison">
+            Saisonbonus der Reihe: <PlaceMedal place={1} className="text-xs" />
             {seriesFinalFirst.coins > 0 && <span className="flex items-center gap-0.5 font-bold text-coin"><CoinIcon size={12} />{seriesFinalFirst.coins}</span>}
             {seriesFinalFirst.rankPoints > 0 && <span className="flex items-center gap-0.5 font-bold text-primary-fg"><RankPointsIcon size={12} />{seriesFinalFirst.rankPoints}</span>}
           </Link>
@@ -1277,7 +1319,7 @@ export default async function TournamentDetailPage({
   const myParticipationReward = isCommunityDone ? participationRewardOf(event.completionData, userId) : null;
 
   // ── Ergebnis (Podest, dein Platz, Sieger der Abstimmungen) ──
-  const showResults = isCommunityDone || podium.length > 0 || !!winner || pollWinnerCards.length > 0;
+  const showResults = !notHeld && (isCommunityDone || podium.length > 0 || !!winner || pollWinnerCards.length > 0);
   const resultsNode = showResults ? (
     <EventResults
       userId={userId}
@@ -1514,6 +1556,33 @@ export default async function TournamentDetailPage({
     </section>
   ) : null;
 
+  // Team-Modus: gemeldete Teams mit Lineup; Captains/Co-Captains melden hier an (lib/team-entries.ts)
+  const personName = (u: { username: string | null; name: string | null }) => u.username ?? u.name ?? "?";
+  const teamsNode = event.teamMode ? (
+    <TeamEntriesPanel
+      eventId={event.id}
+      entries={teamEntries.map(t => ({
+        id: t.id, name: t.name, squadId: t.squadId,
+        lineup: t.registrations.map(r => ({ id: r.userId, name: personName(r.user), ready: !!r.checkedInAt })),
+      }))}
+      leadTeams={leadTeams.map(t => ({
+        id: t.id, name: t.name,
+        members: t.memberships.map(m => ({ id: m.user.id, name: personName(m.user) })).sort((a, b) => a.name.localeCompare(b.name)),
+      }))}
+      managerTeams={managerTeams.map(t => ({
+        id: t.id, name: t.name,
+        members: t.memberships.map(m => ({ id: m.user.id, name: personName(m.user) })).sort((a, b) => a.name.localeCompare(b.name)),
+      }))}
+      teamSize={event.teamSize} teamMaxRoster={event.teamMaxRoster} maxTeams={event.maxTeams}
+      canJoin={canRegister && !joinClosed && !isRegistrationLocked}
+      canWithdraw={canRegister && canUnregister}
+      canEditLineup={!event.completionData && !gamePhaseComplete && event.status !== "cancelled"}
+      myEntryId={myTeamEntry?.id ?? null}
+      showReady={event.checkInEnabled && !isDrawn}
+      readyOpen={myCheckInState === "open" || (canManage && event.checkInEnabled && !isDrawn)}
+    />
+  ) : null;
+
   const tournamentNode = (
     <div id="turnier" className="grid grid-cols-1 lg:grid-cols-4 gap-5 mb-5 scroll-mt-36">
       {/* Teilnehmerliste — mobil vor dem Start oben, danach eingeklappt unter der Turnieransicht */}
@@ -1558,7 +1627,7 @@ export default async function TournamentDetailPage({
           <BracketView
             matches={bracketMatches as Parameters<typeof BracketView>[0]["matches"]}
             participants={mergedParticipants}
-            userId={userId}
+            userId={meInPlan}
             holders={holdersList}
           />
         )}
@@ -1566,9 +1635,9 @@ export default async function TournamentDetailPage({
           <GroupKnockoutView
             matches={event.matches}
             participants={mergedParticipants}
-            members={groupMembers(event.participants, resolveGroupCount(groupStageCfg, event.participants))}
+            members={groupMembers(groupParticipants, resolveGroupCount(groupStageCfg, groupParticipants))}
             advancePerGroup={groupStageCfg?.advancePerGroup ?? DEFAULT_ADVANCE_PER_GROUP}
-            userId={userId}
+            userId={meInPlan}
             holders={holdersList}
           />
         )}
@@ -1576,9 +1645,10 @@ export default async function TournamentDetailPage({
           <LigaView
             matches={event.matches as Parameters<typeof LigaView>[0]["matches"]}
             participants={leagueParticipants}
-            userId={userId}
+            userId={meInPlan}
             finalRankingNote={gamePhaseComplete ? event.finalRankingNote : null}
             excludedUserIds={[...excludedUserIds]}
+            rankPointsByUser={rankPointsByUser}
           />
         )}
         {communityGoalProgress && (
@@ -1608,8 +1678,10 @@ export default async function TournamentDetailPage({
             format={format}
             trackMatchWin={(rawSeriesStatCfg.matchWinStatKeys ?? []).length > 0 || standaloneMatchWinUsed || (supportsMatchWin(format) && !!turnierpunkteCfg.matchWinPoints)}
             finalRankingGroups={rankingGroups}
+            rankPointsByUser={rankPointsByUser}
             excludedUserIds={[...excludedUserIds]}
             avgWinnerDirection={avgDirection}
+            avgPlacement={avgRanking.placement}
             pollWinnerIds={pollWinnerIds}
             pollLabel={pollLabel}
             pollWinsByUser={pollWinsByUser}
@@ -1633,8 +1705,8 @@ export default async function TournamentDetailPage({
             />
           </div>
         )}
-        {/* Ergebnis-Prüfung direkt auf der Eventseite — nur für Verwalter (Mods/Admins, Ersteller,
-            Squad-Captains), nur solange offene Meldungen da sind. Auch eigene Meldungen. */}
+        {/* Ergebnis-Prüfung direkt auf der Eventseite — nur für Verwalter (Mods/Admins, Ersteller
+            des Events bzw. der Reihe), nur solange offene Meldungen da sind. Auch eigene Meldungen. */}
         {reviewData && reviewData.matches.length > 0 && (
           <div id="ergebnis-pruefen" className="scroll-mt-36 mt-5 space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -1697,7 +1769,7 @@ export default async function TournamentDetailPage({
   );
 
   // ── Dein Ergebnis (nach dem Abschluss der Spielphase) ──
-  const myResultNode = gamePhaseComplete && myReg ? (
+  const myResultNode = gamePhaseComplete && myReg && !notHeld ? (
     <MyEventResult
       place={myFinalPlace > 0 ? myFinalPlace : null}
       total={finalRanking.length}
@@ -1730,7 +1802,7 @@ export default async function TournamentDetailPage({
   const sectionNodes: Record<SectionKey, React.ReactNode> = {
     myMatch: myMatchNode, myResult: myResultNode, howTo: howToNode, description: descriptionNode, rules: rulesNode,
     stream: streamNode, communityPolls: communityPollsNode, gameVote: gameVoteNode, blocks: blocksNode,
-    tournament: tournamentNode, comments: commentsNode, prediction: predictionNode, wanderpokal: wanderpokalNode, polls: pollsNode,
+    tournament: <>{teamsNode}{tournamentNode}</>, comments: commentsNode, prediction: predictionNode, wanderpokal: wanderpokalNode, polls: pollsNode,
     posts: postsNode, results: resultsNode, summary: summaryNode, clip: clipNode,
   };
 
@@ -1784,6 +1856,17 @@ export default async function TournamentDetailPage({
             <span className="font-semibold text-primary-fg">Der Zeitraum dieser Runde ist vorbei.</span>{" "}
             Ergebnisse kannst du noch nachreichen, bis die Runde abgeschlossen wird.
             {!isRegistered && " Dafür einfach nachträglich einsteigen."}
+          </p>
+        </div>
+      )}
+
+      {/* ── Fand nicht statt (abgeschlossen ohne Ergebnis) ── */}
+      {notHeld && (
+        <div className="rounded-card px-4 py-3 mb-5 border border-line-strong bg-surface-2">
+          <p className="text-sm text-fg">
+            <span className="font-semibold">{event.series ? "Dieser Termin" : "Dieses Event"} hat nicht stattgefunden.</span>{" "}
+            Es gibt kein Ergebnis und keine Belohnungen.
+            {event.series && <> Die nächsten Termine findest du in der <Link href={`/events/series/${event.series.id}`} className="font-semibold text-primary-fg hover:underline">Reihe</Link>.</>}
           </p>
         </div>
       )}

@@ -9,20 +9,20 @@ const prev: SeasonPrefill = {
   description: "", category: "competitive", eventType: "tournament", fixedGenre: null, platforms: [],
   variousGames: false, fixedGame: "Rocket League", seriesFormat: "group_knockout", seriesDiscordId: "",
   schedule: { ...defaultSchedule("termine", new Date("2026-11-05T19:00:00Z")), rhythm: "weekly" }, seriesHidden: false, seriesRegistrationLocked: false,
-  seriesSquadId: "", spectatorMode: false, spectatorCoins: 5, spectatorRankPts: 0, statParticipationPts: 5,
-  statSpectatorParticipationPts: 3, statPtsToGlobalRanking: false,
+  seriesSquadId: "", spectatorMode: false, statParticipationPts: 5,
+  statSpectatorParticipationPts: 3,
+  eventPlacementPoints: [{ place: 1, points: 3 }, { place: 2, points: 2 }, { place: 3, points: 1 }],
   statRows: [{ field: "Sieg", pointsPer: 25, isWinnerStat: true }, { field: "Tore", pointsPer: 1 }],
-  eventStatFields: ["Tore"], winnerStatField: "", participationCoins: 10, participationRankPts: 0,
-  placements: [{ place: 1, coins: 500, rankPoints: 3 }], polls: [],
+  eventStatFields: ["Tore"], winnerStatField: "", polls: [],
   tournamentTemplate: { checkInEnabled: true, checkInMinutes: 30 },
-  dominion: { enabled: false, triggerStats: [], threshold: 3, coins: 0, seriesPoints: 5 },
+  dominion: { enabled: false, triggerStats: [], threshold: 3, seriesPoints: 5 },
 };
 const same = (): SeasonState => ({
   name: prev.name, category: prev.category, eventType: prev.eventType, variousGames: prev.variousGames, fixedGame: prev.fixedGame,
   seriesFormat: prev.seriesFormat, schedule: prev.schedule, spectatorMode: prev.spectatorMode,
   statParticipationPts: prev.statParticipationPts, statSpectatorParticipationPts: prev.statSpectatorParticipationPts,
   statRows: prev.statRows.map(r => ({ ...r })), eventStatFields: [...prev.eventStatFields], winnerStatField: prev.winnerStatField,
-  participationCoins: prev.participationCoins, placements: prev.placements.map(p => ({ ...p })), polls: [],
+  eventPlacementPoints: prev.eventPlacementPoints?.map(p => ({ ...p })), polls: [],
   dominion: { ...prev.dominion }, seriesHidden: false, seriesRegistrationLocked: false, seriesSquadId: "",
   tournamentTemplate: { checkInEnabled: true, checkInMinutes: 30 },
 });
@@ -47,14 +47,15 @@ describe("seasonChanges", () => {
     const cur = same();
     cur.statRows = [{ field: "Sieg", pointsPer: 30, isWinnerStat: true }, { field: "Assists", pointsPer: 1 }];
     cur.eventStatFields = ["Tore", "Assists"];
-    cur.placements = [{ place: 1, coins: 600, rankPoints: 3 }];
+    cur.eventPlacementPoints = [{ place: 1, points: 5 }, { place: 2, points: 2 }, { place: 3, points: 1 }];
     cur.tournamentTemplate = { checkInEnabled: true, checkInMinutes: 30, groupStage: { groupCount: 4, advancePerGroup: 2 } };
     const changes = seasonChanges(prev, cur);
     assert.ok(changes.includes("Stat „Sieg“: 25 → 30 Pkt."));
     assert.ok(changes.includes("+ Stat „Assists“ (1 Pkt.)"));
     assert.ok(changes.includes("− Stat „Tore“"));
     assert.ok(changes.includes("+ erfasster Wert „Assists“"));
-    assert.ok(changes.includes("Endplatzierung 1.: 500 Münzen + 3 RP → 600 Münzen + 3 RP"));
+    assert.ok(changes.some(c => c.startsWith("Tabellenpunkte für Platz 1 im Termin") && c.includes("3") && c.includes("5")));
+    assert.ok(!changes.some(c => c.startsWith("Tabellenpunkte für Platz 2")));
     assert.ok(changes.some(c => c.startsWith("Turniervorlage: Check-in 30 Min. → Gruppenphase 4 Gruppen")));
   });
 });

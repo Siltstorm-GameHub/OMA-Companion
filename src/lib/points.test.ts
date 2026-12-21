@@ -46,7 +46,7 @@ describe("computeAward", () => {
 
   test("Geburtstags-Boost verdoppelt und hängt das Suffix an", () => {
     const a = computeAward("VOICE_HOUR", { birthdayBoost: true });
-    assert.equal(a.amount, 30);
+    assert.equal(a.amount, 20);
     assert.match(a.coinReason, /🎂×2$/);
   });
 

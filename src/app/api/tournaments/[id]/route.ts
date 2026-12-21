@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { notifyNotDrawn } from "@/lib/checkin-notify";
 import { gameVoteDrawBlock } from "@/lib/game-vote/service";
-import { requireEventManager, hasMinRole } from "@/lib/roles";
-import { capMatchResultPoints } from "@/lib/captain-reward-limits";
+import { requireEventManager } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { bracketFromSlots, generateBracket, generateRoundRobin, shuffle } from "@/lib/tournaments/generate";
 import { orderBySeed, parseSeeding, seededBracketSlots, tooFewPlayersMessage } from "@/lib/tournaments/draw-plan";
@@ -17,10 +16,10 @@ import { withSanitizedGoal } from "@/lib/community-goal";
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // [id] ist jetzt die Event.id
   const { id: eventId } = await params;
-  const currentUser = await requireEventManager(eventId);
+  await requireEventManager(eventId);
   const body = await req.json();
-  // Squad-Captains: Münzen pro Match-Ergebnis auf die Obergrenze kappen (captain-reward-limits.ts)
-  if (!hasMinRole(currentUser.role, "moderator")) body.pointsConfig = capMatchResultPoints(body.pointsConfig);
+  // Feste Belohnungsregeln: keine Münzen pro Match mehr — ein gesendeter Wert löscht nur Altwerte
+  if (body.pointsConfig !== undefined) body.pointsConfig = null;
   const { status, format, pointsConfig, statFields, generateMatches, finalRanking, finalRankingNote } = body;
   // Community-Ziel in statConfig prüfen (nur Skill-Index, nur vorhandene Stat-Felder), siehe lib/community-goal.ts.
   // Ohne format im Body wird nur gegen die Stat-Felder geprüft — das Ziel wird ohnehin nur bei coop_stats angezeigt.

@@ -1,4 +1,5 @@
 import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
+import { ruleCategory } from "@/lib/event-rules-guard";
 import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { publishEvent } from "@/lib/event-publish";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { createGameVote } from "@/lib/game-vote/service";
-import { parseTermTemplate, templateTermFields } from "@/lib/series-term-template";
+import { parseTermTemplate, templateTeamFields, templateTermFields } from "@/lib/series-term-template";
 
 export type GenerateResult =
   | { ok: true; event: Awaited<ReturnType<typeof prisma.event.create>>; gameVote: { shortened?: boolean } | { error?: string } | null }
@@ -32,6 +33,7 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         orderBy: { startAt: "asc" },
         select: {
           startAt: true, title: true, maxPlayers: true, pointReward: true, type: true,
+          teamMode: true, teamSize: true, teamMaxRoster: true, maxTeams: true,
           discordChannelId: true, game: true, pollsConfigJson: true, category: true, genre: true,
           spectatorMode: true, spectatorRewardJson: true, seriesEventConfigJson: true, format: true,
           placementRewardsJson: true,
@@ -90,6 +92,10 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         endAt: term.endAt,
         slotIndex: term.slotIndex,
         maxPlayers:  tplFields.maxPlayers,
+        // Team-Modus aus der Vorlage (ältere Reihen: vom letzten Termin) — nur bei Turnieren
+        ...((lastEvent?.type ?? overrides.type) === "tournament" && (termTemplate
+          ? templateTeamFields(termTemplate)
+          : lastEvent?.teamMode ? { teamMode: true, teamSize: lastEvent.teamSize, teamMaxRoster: lastEvent.teamMaxRoster, maxTeams: lastEvent.maxTeams } : {})),
         pointReward: lastEvent?.pointReward ?? 0,
         type:        lastEvent?.type        ?? overrides.type ?? "community",
         discordChannelId,
@@ -101,13 +107,16 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         hidden: series.hidden,
         // Spieler-Limit und Zuschauer aus der Termin-Vorlage; Sieger-Ermittlung und Platzierungs-
         // Belohnungen (Turnier-Einstellungen des Termins) weiter vom letzten Termin.
-        spectatorMode:         tplFields.spectatorMode,
+        // Zuschauer nur bei Specials (lib/event-rules-guard.ts)
+        spectatorMode:         tplFields.spectatorMode && ruleCategory(category, !!series.squadId) === "special",
         spectatorRewardJson:   tplFields.spectatorRewardJson,
         ...(lastEvent?.seriesEventConfigJson && { seriesEventConfigJson: lastEvent.seriesEventConfigJson }),
         ...(lastEvent?.placementRewardsJson && { placementRewardsJson: lastEvent.placementRewardsJson }),
         ...(series.fixedFormat && { format: series.fixedFormat }),
         // Turniervorlage der Reihe (Gruppenphase, Check-in, Punktemodus) — siehe lib/series-seasons.ts
         ...templateEventFields(parseTournamentTemplate(series.tournamentTemplateJson), series.fixedFormat ?? lastEvent?.format, seriesEventStatFieldsFromConfig(series.seriesStatConfig)),
+        // Challenge-Reihen (asynchrone Runden mit Screenshot-Nachweis) haben keinen Check-in
+        ...(series.scheduleMode === "runden" && { checkInEnabled: false }),
         ...(statFields !== null && { statFields }),
         ...(pollsConfigJson && { pollsConfigJson }),
       },

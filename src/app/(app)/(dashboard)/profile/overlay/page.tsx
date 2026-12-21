@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import ProfileOverlayButton from "@/components/ProfileOverlayButton";
 import StreamerOverlaySettings from "./StreamerOverlaySettings";
 import StudioAppCard from "./StudioAppCard";
-import { SETTINGS_TABS, type SettingsTab } from "./settingsTabs";
+import { parseSettingsFocus, parseSettingsTab } from "./settingsTabs";
 import { loadOverlaySettings } from "./loadSettings";
 
 export const metadata = { title: "OBS-Overlay – Old Masters Ally" };
@@ -31,7 +31,7 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
   return (
     <StreamerOverlaySettings
       {...data}
-      initialSettingsTab={SETTINGS_TABS.includes(tab as SettingsTab) ? tab as SettingsTab : undefined}
+      initialSettingsTab={parseSettingsTab(tab)} initialFocus={parseSettingsFocus(tab)}
     />
   );
 }

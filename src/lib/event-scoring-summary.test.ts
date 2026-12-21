@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { buildEventScoringSummary } from "./event-scoring-summary";
 
-const payout = { participationCoins: 10, placements: [{ place: 1, coins: 50, rankPoints: 5 }], seriesFinal: null };
+const payout = { participationCoins: 10, participationRankPoints: 0, placements: [{ place: 1, coins: 50, rankPoints: 5 }], seriesFinal: null };
 
 describe("buildEventScoringSummary", () => {
   test("Eventpunkte je Stat und Platz, ohne Sieger-Stat und 0-Werte", () => {
@@ -32,7 +32,7 @@ describe("buildEventScoringSummary", () => {
       eventPlacementPoints: [{ place: 2, points: 2 }, { place: 1, points: 4 }],
       dominionBonus: { enabled: true, triggerStats: ["Sieg"], threshold: 3, coins: 0, seriesPoints: 2 },
     };
-    const s = buildEventScoringSummary(cfg, cfg, { participationCoins: 0, placements: [], seriesFinal: null }, true);
+    const s = buildEventScoringSummary(cfg, cfg, { participationCoins: 0, participationRankPoints: 0, placements: [], seriesFinal: null }, true);
     assert.deepEqual(s.table, [
       { label: "Teilnahme", value: 1 }, { label: "Zuschauen", value: 0.5 },
       { label: "1. Platz", value: 4 }, { label: "2. Platz", value: 2 },

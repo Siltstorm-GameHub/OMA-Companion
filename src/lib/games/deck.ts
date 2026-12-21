@@ -17,7 +17,9 @@ import { matchesGameName } from "./match";
 import { IN_WHERE, createGame, gameFieldsOf, recomputeGameAggregates } from "./service";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
 import { buildTasteProfile, type TasteProfile } from "./swipe-affinity";
-import { berlinDayKey, previousDayKey } from "./swipe-streak";
+import { DAILY_GOAL, berlinDayKey, previousDayKey } from "./swipe-streak";
+import { POINT_RULES } from "@/lib/points";
+import type { SwipeDaily } from "@/lib/home-tasks";
 import { SWIPE_THEMES, SWIPE_THEME_KEYS, matchesTheme, type SwipeTheme, type ThemeFields } from "./swipe-themes";
 
 const EVENT_WINDOW_DAYS = 30;
@@ -296,11 +298,21 @@ function discoverCard(item: DiscoverItem, drop: boolean, because: string | null 
   };
 }
 
-/** Offene Karten und Drop-Stand eines Mitglieds (Hinweis auf Home) — ohne Karten-Details. */
-export async function getSwipeSummary(userId: string): Promise<{ open: number; drop: DropInfo | null }> {
-  const [ctx, user] = await Promise.all([loadDeckContext(), loadUserData(userId)]);
+/** Offene Karten, Drop- und Tagesbonus-Stand eines Mitglieds (Hinweise auf Home/Quests) — ohne Karten-Details. */
+export async function getSwipeSummary(userId: string): Promise<{ open: number; drop: DropInfo | null; daily: SwipeDaily }> {
+  const [ctx, user, st] = await Promise.all([
+    loadDeckContext(), loadUserData(userId),
+    prisma.gameSwipeState.findUnique({ where: { userId }, select: { dayKey: true, dayGames: true, dayRewardDay: true } }),
+  ]);
   const plan = planFor(ctx, user);
-  return { open: plan.length, drop: dropInfoOf(ctx.drop, plan, ctx.now) };
+  const today = berlinDayKey(ctx.now);
+  return {
+    open: plan.length, drop: dropInfoOf(ctx.drop, plan, ctx.now),
+    daily: {
+      done: st?.dayKey === today ? st.dayGames.length : 0, goal: DAILY_GOAL,
+      claimed: st?.dayRewardDay === today, coins: POINT_RULES.GAMESWIPE_DAILY.amount,
+    },
+  };
 }
 
 /** GameSwipe angeschaut — Grundlage für "neue Karten seit dem letzten Besuch" (swipe-notify.ts). */

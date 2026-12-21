@@ -45,15 +45,21 @@ async function send(eventId: string) {
     select: {
       title: true, format: true, discordChannelId: true, series: { select: { discordChannelId: true } }, publishStateJson: true,
       participants: { select: { userId: true, groupIndex: true } },
+      teamMode: true,
+      teamEntries: { select: { id: true, name: true, groupIndex: true, registrations: { select: { userId: true } } } },
       matches: { select: { round: true, groupIndex: true, player1Id: true, player2Id: true, winnerId: true, leg: true, isThirdPlace: true } },
     },
   });
   if (!event || event.matches.length === 0) return;
   const inPlan = new Set(event.matches.flatMap(m => [m.player1Id, m.player2Id]).filter((id): id is string => !!id));
-  const players = event.participants.filter(p => inPlan.has(p.userId));
+  // Team-Modus: Teilnehmer im Plan sind Team-Meldungen; die Meldung geht an alle im Lineup
+  const players = event.teamMode
+    ? event.teamEntries.filter(t => inPlan.has(t.id)).map(t => ({ userId: t.id, groupIndex: t.groupIndex, recipients: t.registrations.map(r => r.userId) }))
+    : event.participants.filter(p => inPlan.has(p.userId)).map(p => ({ ...p, recipients: [p.userId] }));
   const users = new Map((await prisma.user.findMany({
     where: { id: { in: [...inPlan] } }, select: { id: true, username: true, name: true },
   })).map(u => [u.id, u.username ?? u.name ?? "?"]));
+  for (const t of event.teamEntries) users.set(t.id, t.name);
   const nameOf = (id: string) => users.get(id) ?? "?";
 
   const url = `/tournament/${eventId}`;
@@ -69,7 +75,7 @@ async function send(eventId: string) {
   // Regel "draw_result": je Spieler mit seinem Einstieg
   for (const p of players) {
     await dispatchNotification("draw_result", {
-      users: [p.userId],
+      users: p.recipients,
       placeholders: {
         "{eventName}": event.title,
         "{drawLabel}": drawLabel,
@@ -83,7 +89,7 @@ async function send(eventId: string) {
   // Regel "draw_posted": nur im eigenen Kanal des Events bzw. der Reihe — nicht im allgemeinen News-Kanal
   const channelId = resolveEventChannelId(event);
   if (channelId) {
-    const groupCount = new Set(event.participants.map(p => p.groupIndex).filter(g => g != null)).size;
+    const groupCount = new Set(players.map(p => p.groupIndex).filter(g => g != null)).size;
     const what = event.format === "single_elimination" ? "Der Turnierbaum steht"
       : event.format === "group_knockout" ? `Die ${groupCount} Gruppen stehen`
       : "Der Spielplan steht";

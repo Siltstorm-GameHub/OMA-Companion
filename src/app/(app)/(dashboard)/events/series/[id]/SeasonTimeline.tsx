@@ -22,7 +22,8 @@ const shortDate = (d: Date) => formatBerlinDate(d, { day: "2-digit", month: "2-d
 export default function SeasonTimeline({ events }: { events: TimelineEvent[] }) {
   if (events.length < 2) return null;
   const doneCount = events.filter(e => e.state === "done").length;
-  const heldCount = events.filter(e => e.state !== "cancelled").length;
+  // Abgesagte und nicht stattgefundene Termine zählen nicht mit
+  const heldCount = events.filter(e => e.state !== "cancelled" && e.state !== "notHeld").length;
   const next = events.find(e => e.state === "live" || e.state === "next");
 
   return (
@@ -45,7 +46,7 @@ export default function SeasonTimeline({ events }: { events: TimelineEvent[] }) 
           const lineDone = e.state === "done" && events[i + 1]?.state === "done";
           return (
             <li key={e.id} className={`flex items-start ${last ? "" : "flex-1 min-w-[44px]"}`}>
-              <Link href={`/tournament/${e.id}`} title={`${e.title} · ${shortDate(e.startAt)}${e.state === "cancelled" ? " · fällt aus" : ""}${e.winner ? ` · Sieg: ${e.winner.username ?? e.winner.name}` : ""}`}
+              <Link href={`/tournament/${e.id}`} title={`${e.title} · ${shortDate(e.startAt)}${e.state === "cancelled" ? " · fällt aus" : e.state === "notHeld" ? " · fand nicht statt" : ""}${e.winner ? ` · Sieg: ${e.winner.username ?? e.winner.name}` : ""}`}
                 className="group flex flex-col items-center gap-1 shrink-0 w-8">
                 {e.state === "done" ? (
                   e.winner ? (
@@ -59,6 +60,8 @@ export default function SeasonTimeline({ events }: { events: TimelineEvent[] }) 
                   <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-red-400"><span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" /></span>
                 ) : e.state === "cancelled" ? (
                   <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-dashed border-red-400/60 text-red-400 text-xs" aria-label="Fällt aus">✕</span>
+                ) : e.state === "notHeld" ? (
+                  <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-dashed border-line-strong text-subtle text-xs" aria-label="Fand nicht statt">–</span>
                 ) : e.state === "next" ? (
                   <span className="h-[22px] w-[22px] rounded-full border-2 border-primary-fg bg-primary-soft group-hover:bg-primary/30" />
                 ) : (

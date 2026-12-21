@@ -5,6 +5,7 @@
  * damit auch über den täglichen Cron event-reminders — wie der automatische Event-Start.
  */
 
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { COIN_PREFIX } from "@/lib/points";
 import { dispatchNotification } from "@/lib/notify-dispatch";
@@ -247,7 +248,7 @@ export async function castBallot(
   if (vote.status === "closed") return { ok: false, status: 409, error: "Die Abstimmung ist schon beendet" };
   if (vote.series.squadId) {
     const member = await prisma.squadMembership.findUnique({ where: { squadId_userId: { squadId: vote.series.squadId, userId } } });
-    if (!member) return { ok: false, status: 403, error: "Abstimmen dürfen nur Mitglieder des Squads dieser Reihe" };
+    if (!member) return { ok: false, status: 403, error: "Abstimmen dürfen nur Mitglieder des Teams dieser Reihe" };
   }
   const valid = new Set(vote.candidates.map(c => c.id));
   const ids = Array.isArray(candidateIdsInput) ? [...new Set(candidateIdsInput.filter((v): v is string => typeof v === "string" && valid.has(v)))] : [];
@@ -413,7 +414,8 @@ export async function closeGameVote(voteId: string): Promise<void> {
   }
 
   // Münzen fürs Abstimmen — nur an Abstimmende, die jetzt noch als Mitspieler angemeldet sind
-  if (cfg.voteCoins > 0 && voterIds.length > 0) {
+  // Fest 10 Münzen (lib/reward-rules.ts), einmal pro Termin — auch bei älteren Konfigurationen mit anderem Betrag
+  if (voterIds.length > 0) {
     const players = await prisma.eventRegistration.findMany({
       where: { eventId: vote.event.id, role: "player", userId: { in: voterIds } },
       select: { userId: true },
@@ -423,8 +425,8 @@ export async function closeGameVote(voteId: string): Promise<void> {
       const already = await prisma.pointTransaction.findFirst({ where: { userId, reason }, select: { id: true } });
       if (already) continue;
       await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { points: { increment: cfg.voteCoins } } }),
-        prisma.pointTransaction.create({ data: { userId, amount: cfg.voteCoins, reason } }),
+        prisma.user.update({ where: { id: userId }, data: { points: { increment: VOTE_COINS } } }),
+        prisma.pointTransaction.create({ data: { userId, amount: VOTE_COINS, reason } }),
       ]);
     }
   }

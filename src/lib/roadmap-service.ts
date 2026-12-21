@@ -1,15 +1,16 @@
 /**
- * Roadmap (/community-board/roadmap): was aus den Ideen der Community wird und woran das Team arbeitet.
- *  - Ideen erscheinen über ihren Team-Status: In Prüfung · Wird umgesetzt · Umgesetzt (Abgelehnt eingeklappt mit Begründung)
- *  - Eigene Punkte des Teams (RoadmapItem): "in Arbeit" (PLANNED) oder "umgesetzt" (DONE)
- *  - Zu jedem Punkt kann das Team Infos mit Screenshots posten (RoadmapUpdate)
- * Die frühere Spiele-Wunschliste ist entfallen (Spiele-Wünsche laufen über OMA GameSwipe).
+ * Team-Punkte (RoadmapItem) — heute "Jetzt in Arbeit" auf /funktionen (lib/funktionen/work.ts). Die frühere
+ * Roadmap-Seite ist durch /funktionen ersetzt; /community-board/roadmap leitet dorthin um.
+ *  - Punkte "in Arbeit" (PLANNED), "Fertig" setzt DONE und benachrichtigt alle, die folgen
+ *  - Optional einer Funktion zugeordnet (feature = Slug aus lib/funktionen/catalog.ts)
+ *  - Infos mit Screenshots (RoadmapUpdate) und verknüpfte Ideen (Altbestand)
  */
 
 import { prisma } from "./prisma";
-import { ideaPath, setIdeaLifecycle } from "./visionaer-service";
-import { countSupporters, isIdeaCategory, summarizeStars } from "./idea-lifecycle";
+import { setIdeaLifecycle } from "./visionaer-service";
+import { countSupporters, isIdeaCategory } from "./idea-lifecycle";
 import { dispatchNotification } from "./notify-dispatch";
+import { isFeedbackTarget } from "./funktionen/catalog";
 
 export const ROADMAP_ITEM_STATUSES = ["PLANNED", "DONE"] as const;
 export type RoadmapItemStatus = (typeof ROADMAP_ITEM_STATUSES)[number];
@@ -19,97 +20,14 @@ export type RoadmapItemType = "idea" | "item";
 export const ROADMAP_UPDATE_MAX_IMAGES = 6;
 const BLOB_IMAGE_HOST = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i;
 
-export interface RoadmapEntry {
-  type: RoadmapItemType;
-  id: string;
-  title: string;
-  description: string | null;
-  category: string | null;
-  column: RoadmapColumn;
-  /** Zeitpunkt des letzten Statuswechsels (Ideen) bzw. Umsetzung/Anlage (Team-Punkte) */
-  at: string | null;
-  note: string | null;
-  /** Ideengeber (nur Ideen) */
-  author: string | null;
-  supporters: number;
-  stars: { count: number; average: number } | null;
-  updates: number;
-  /** Zeitpunkt der neuesten Info (für "Neu seit deinem letzten Besuch") */
-  lastUpdateAt: string | null;
-  href: string | null;
-  /** Team-Punkte: verknüpfte Ideen und ob man folgt */
-  linkedIdeas?: { id: string; title: string; author: string | null; supporters: number }[];
-  following?: boolean;
-  followers?: number;
-}
-
-export async function getRoadmap(viewerId: string) {
-  const [ideas, items] = await Promise.all([
-    prisma.communityIdea.findMany({
-      where: { hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE", "REJECTED"] } },
-      orderBy: { lifecycleAt: "desc" }, take: 200,
-      select: {
-        id: true, title: true, description: true, category: true, lifecycle: true, lifecycleNote: true, lifecycleAt: true,
-        author: { select: { username: true, name: true } },
-        votes: { select: { stars: true } },
-        interests: { select: { userId: true, kind: true } },
-      },
-    }),
-    prisma.roadmapItem.findMany({ orderBy: [{ doneAt: "desc" }, { createdAt: "desc" }], take: 200 }),
-  ]);
-
-  const ids = [...ideas.map(i => i.id), ...items.map(i => i.id)];
-  const updateCounts = ids.length > 0
-    ? await prisma.roadmapUpdate.groupBy({ by: ["itemType", "itemId"], where: { itemId: { in: ids } }, _count: { _all: true }, _max: { createdAt: true } })
-    : [];
-  const statsOf = (type: RoadmapItemType, id: string) => updateCounts.find(u => u.itemType === type && u.itemId === id);
-  const countOf = (type: RoadmapItemType, id: string) => statsOf(type, id)?._count._all ?? 0;
-  const lastOf = (type: RoadmapItemType, id: string) => statsOf(type, id)?._max.createdAt?.toISOString() ?? null;
-
-  // Ideen, die mit einem Team-Punkt umgesetzt werden, stehen in dessen Karte statt einzeln
-  const linked = new Set(items.flatMap(i => i.ideaIds));
-  const linkedRows = linked.size > 0
-    ? await prisma.communityIdea.findMany({
-        where: { id: { in: [...linked] } },
-        select: { id: true, title: true, author: { select: { username: true, name: true } }, interests: { select: { userId: true, kind: true } } },
-      })
-    : [];
-
-  const entries: RoadmapEntry[] = [
-    ...ideas.filter(i => !linked.has(i.id)).map(i => {
-      const s = summarizeStars(i.votes.map(v => v.stars));
-      return {
-        type: "idea" as const, id: i.id, title: i.title, description: i.description.slice(0, 280), category: i.category,
-        column: i.lifecycle as RoadmapColumn, at: i.lifecycleAt?.toISOString() ?? null, note: i.lifecycleNote,
-        author: i.author.username ?? i.author.name ?? null, supporters: countSupporters(i.interests),
-        stars: s.count > 0 ? { count: s.count, average: s.average } : null, updates: countOf("idea", i.id),
-        lastUpdateAt: lastOf("idea", i.id), href: ideaPath(i.id),
-      };
-    }),
-    ...items.map(i => ({
-      type: "item" as const, id: i.id, title: i.title, description: i.description, category: i.category,
-      column: (i.status === "DONE" ? "DONE" : "PLANNED") as RoadmapColumn,
-      at: (i.doneAt ?? i.createdAt).toISOString(), note: null, author: null, stars: null,
-      updates: countOf("item", i.id), lastUpdateAt: lastOf("item", i.id), href: null,
-      linkedIdeas: i.ideaIds.flatMap(id => {
-        const r = linkedRows.find(x => x.id === id);
-        return r ? [{ id: r.id, title: r.title, author: r.author.username ?? r.author.name ?? null, supporters: countSupporters(r.interests) }] : [];
-      }),
-      supporters: i.ideaIds.reduce((sum, id) => sum + countSupporters(linkedRows.find(x => x.id === id)?.interests ?? []), 0),
-      following: i.followerIds.includes(viewerId),
-      followers: i.followerIds.length,
-    })),
-  ].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-
-  return { entries };
-}
 
 // ── Team-Punkte ───────────────────────────────────────────────────────────────
 
 type Result<T = object> = ({ ok: true } & T) | { error: string };
 
-function cleanItem(data: { title?: unknown; description?: unknown; category?: unknown; status?: unknown }) {
-  const out: { title?: string; description?: string | null; category?: string | null; status?: RoadmapItemStatus } = {};
+function cleanItem(data: { title?: unknown; description?: unknown; category?: unknown; status?: unknown; feature?: unknown }) {
+  const out: { title?: string; description?: string | null; category?: string | null; status?: RoadmapItemStatus; feature?: string | null } = {};
+  if (data.feature !== undefined) out.feature = typeof data.feature === "string" && isFeedbackTarget(data.feature) ? data.feature : null;
   if (data.title !== undefined) out.title = String(data.title).trim().slice(0, 120);
   if (data.description !== undefined) out.description = String(data.description ?? "").trim().slice(0, 2000) || null;
   if (data.category !== undefined) out.category = isIdeaCategory(data.category) ? data.category : null;
@@ -126,7 +44,7 @@ export async function createRoadmapItem(actorId: string, data: Record<string, un
   if (!c.title) return { error: "Titel fehlt" };
   const status = c.status ?? "PLANNED";
   const item = await prisma.roadmapItem.create({
-    data: { title: c.title, description: c.description ?? null, category: c.category ?? null, status, createdById: actorId, doneAt: status === "DONE" ? new Date() : null },
+    data: { title: c.title, description: c.description ?? null, category: c.category ?? null, feature: c.feature ?? null, status, createdById: actorId, doneAt: status === "DONE" ? new Date() : null },
   });
   return { ok: true, id: item.id };
 }
@@ -153,7 +71,7 @@ export async function updateRoadmapItem(id: string, data: Record<string, unknown
       const to = current.followerIds.filter(u => u !== actorId);
       if (to.length > 0) {
         dispatchNotification("roadmap_update", {
-          users: to, placeholders: { "{title}": title, "{text}": "Ist umgesetzt! 🎉", "{url}": `/community-board/roadmap#item-${id}` },
+          users: to, placeholders: { "{title}": title, "{text}": "Ist umgesetzt! 🎉", "{url}": `/funktionen${current.feature ? `/${current.feature}` : ""}` },
         }).catch(() => {});
       }
     }
@@ -211,19 +129,6 @@ export async function setFollowItem(userId: string, itemId: string, on: boolean)
   return { ok: true };
 }
 
-/** Jüngste Änderung auf der Roadmap (umgesetzt, neuer Status, neue Info) — für "Neu seit deinem letzten Besuch" */
-export async function latestRoadmapChange(): Promise<string | null> {
-  const [item, idea, update] = await Promise.all([
-    prisma.roadmapItem.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
-    prisma.communityIdea.findFirst({
-      where: { hiddenByAdminAt: null, lifecycle: { in: ["REVIEW", "PLANNED", "DONE"] }, lifecycleAt: { not: null } },
-      orderBy: { lifecycleAt: "desc" }, select: { lifecycleAt: true },
-    }),
-    prisma.roadmapUpdate.findFirst({ orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
-  ]);
-  const times = [item?.updatedAt, idea?.lifecycleAt, update?.createdAt].filter((d): d is Date => !!d).map(d => d.getTime());
-  return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
-}
 
 export async function deleteRoadmapItem(id: string): Promise<Result> {
   await prisma.roadmapUpdate.deleteMany({ where: { itemType: "item", itemId: id } });

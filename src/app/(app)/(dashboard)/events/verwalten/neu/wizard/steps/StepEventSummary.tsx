@@ -1,4 +1,6 @@
 "use client";
+import { describeEventRewards } from "@/lib/reward-rules";
+import { teamModeLabel } from "@/lib/teams-shared";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import { fromDatetimeLocalBerlin, formatBerlinDateTime } from "@/lib/time";
@@ -11,7 +13,7 @@ import { CHECK_IN_MINUTES } from "@/lib/checkin";
 
 // ── Step 4 (Event): Zusammenfassung ───────────────────────────────────────────
 export default function StepEventSummary({ w }: { w: EventWizard }) {
-  const { squads, category, eventType, spectatorMode, title, startAt, endAt, game, genre, maxPlayers, discordChannelId, seriesMode, newSeriesName, format, publishMode, publishAt, startInPast, seriesFixedFormat, playHomeAway, isRoundRobinFamily, pointsMode, coinsWin, coinsDraw, checkInEnabled, eventRegistrationLocked, eventSquadId, participationCoins, participationRankPts, placements, spectatorCoins, spectatorRankPts, polls, belongsToSeries, selectedSeries } = w;
+  const { squads, category, eventType, spectatorMode, title, startAt, endAt, game, genre, maxPlayers, discordChannelId, seriesMode, newSeriesName, format, publishMode, publishAt, startInPast, seriesFixedFormat, playHomeAway, checkInEnabled, eventRegistrationLocked, eventSquadId, polls, selectedSeries } = w;
   const channelName = useDiscordChannelName(discordChannelId);
   const catCfg  = CATEGORIES.find(c => c.value === category);
   const genreCfg = genre ? GENRES.find(g => g.value === genre) : null;
@@ -29,11 +31,11 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
           {startAt && <p>📅 {formatBerlinDateTime(fromDatetimeLocalBerlin(startAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
           {endAt && <p>⏹️ Ende: {formatBerlinDateTime(fromDatetimeLocalBerlin(endAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
           {game && <p>🎮 {game}{genreCfg ? ` · ${genreCfg.label}` : ""}</p>}
-          {maxPlayers && <p>👥 Max. {maxPlayers} Spieler</p>}
+          {w.teamMode ? <p>👥 Teams: {teamModeLabel({ teamSize: Number(w.teamSize) || null, teamMaxRoster: Number(w.teamMaxRoster) || null })}{maxPlayers ? `, max. ${maxPlayers} Teams` : ""}</p> : maxPlayers && <p>👥 Max. {maxPlayers} Spieler</p>}
           {spectatorMode && <p>👁️ Zuschauer-Modus aktiv</p>}
           {eventType === "tournament" && (
             <p>⚔️ Format: {formatLabel(!seriesFixedFormat && format === "round_robin" && playHomeAway ? "liga" : (seriesFixedFormat ?? format))}
-              {isRoundRobinFamily && pointsMode === "matchResult" && ` · ${coinsWin} Münzen/Sieg, ${coinsDraw}/Unentschieden`}</p>
+</p>
           )}
           {eventType === "tournament" && checkInEnabled && <p>✅ Check-in {CHECK_IN_MINUTES} Min. vor Start</p>}
           {w.isBlocksEvent && w.blocks.kind === "tournament" && (
@@ -54,19 +56,15 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
           )}
           {startInPast && <p className="text-amber-400">⚠️ Start liegt in der Vergangenheit</p>}
           {eventRegistrationLocked && <p className="text-primary-fg">🔐 Selbst-Anmeldung deaktiviert</p>}
-          {eventSquadId && <p className="text-primary-fg">🛡️ Nur für Squad: {squads.find(s => s.id === eventSquadId)?.name}</p>}
+          {eventSquadId && <p className="text-primary-fg">🛡️ Nur für Team: {squads.find(s => s.id === eventSquadId)?.name}</p>}
         </div>
       </div>
       <div className="rounded-control p-4 border border-line bg-surface-2 text-sm space-y-1.5 text-muted">
         <p className="text-xs text-subtle font-semibold uppercase tracking-wider mb-2">Belohnungen</p>
-        <p>✅ Teilnahme: {belongsToSeries ? "Münzen laut Eventreihe" : `${participationCoins} Münzen`}{participationRankPts > 0 ? ` + ${participationRankPts} RP` : ""}</p>
-        {placements.map(p => (
-          <p key={p.place}>🏅 {p.place}. Platz: {p.coins} Münzen{p.rankPoints > 0 ? ` + ${p.rankPoints} RP` : ""}</p>
+        {describeEventRewards({ category: w.ruleCategoryValue, teamBound: w.teamBound, hasWinner: w.ruleEventType === "tournament", spectatorMode: w.ruleSpectatorMode, special: w.specialRewards }).map(line => (
+          <p key={line}>{line}</p>
         ))}
-        {spectatorMode && <p>👁️ Zuschauer: {belongsToSeries ? "Münzen laut Eventreihe" : `${spectatorCoins} Münzen`}{spectatorRankPts > 0 ? ` + ${spectatorRankPts} RP` : ""}</p>}
-        {polls.map((poll, i) => (
-          <p key={i}>📊 {poll.label || `Poll ${i + 1}`}: Abstimmung ({poll.winnerCoins > 0 ? `Sieger: ${poll.winnerCoins} Münzen` : ""})</p>
-        ))}
+        {polls.length > 0 && <p>📊 {polls.map((poll, i) => poll.label || `Umfrage ${i + 1}`).join(", ")}</p>}
       </div>
       <AnnouncementPreview w={w} />
     </div>

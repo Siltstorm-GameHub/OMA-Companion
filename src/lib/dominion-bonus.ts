@@ -94,20 +94,10 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
       );
     }
   }
-  function award(userId: string, coins: number, seriesPoints: number, reason: string) {
-    if (coins > 0) {
-      txns.push(
-        prisma.user.update({ where: { id: userId }, data: { points: { increment: coins } } }),
-        prisma.pointTransaction.create({ data: { userId, amount: coins, reason } }),
-      );
-    }
-    if (seriesPoints > 0 && statCfg.transferToGlobalRanking) {
-      txns.push(
-        prisma.user.update({ where: { id: userId }, data: { rankPoints: { increment: seriesPoints } } }),
-        prisma.pointTransaction.create({ data: { userId, amount: seriesPoints, reason } }),
-      );
-    }
-  }
+  // Seit 2026-12 gibt der Dominion-Bonus nur noch Eventpunkte (Tabellenpunkte der Reihe) — keine Münzen,
+  // keine Rang-Punkte. Wer dadurch in der Tabelle eines Termins weiter oben landet, bekommt über die
+  // Platzierung mehr Rang-Punkte (lib/reward-rules.ts). Früher ausgezahlte Münzen bleiben gebucht und
+  // werden nur zurückgebucht, wenn der Bonus bei einer Neuberechnung wegfällt.
 
   for (const ev of events) {
     let cd: Record<string, unknown>;
@@ -123,6 +113,8 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
     // gesetzt (undefined) und sollen wie bisher als abgeschlossen gelten, sonst würde deren fehlendes
     // Feld die komplette chronologische Streak-Berechnung ab dort einfrieren.
     if (cd.pollPhaseComplete === false) continue;
+    // "Fand nicht statt" (lib/event-completion.ts): zählt nicht als Termin, unterbricht also keine Serie
+    if (cd.notHeld === true) continue;
 
     const excludedSet = new Set<string>((cd.excludedUserIds as string[] | undefined) ?? []);
     const userStats: Record<string, Record<string, number>> = {};
@@ -187,7 +179,9 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
       }
 
       if (before !== after || bonusAwarded || oldChanges[userId]) {
-        newChanges[userId] = { streakBefore: before, streakAfter: after, bonusAwarded, coins: dominionCfg.coins, seriesPoints: dominionCfg.seriesPoints };
+        // Münzen nur noch als Altbestand: ein früher bezahlter Bonus, der weiterhin gilt, behält seinen Betrag
+        const keptCoins = bonusAwarded && oldChanges[userId]?.bonusAwarded ? (oldChanges[userId].coins ?? 0) : 0;
+        newChanges[userId] = { streakBefore: before, streakAfter: after, bonusAwarded, coins: keptCoins, seriesPoints: dominionCfg.seriesPoints };
       }
     }
 
@@ -202,8 +196,7 @@ export async function recomputeSeriesDominionBonus(seriesId: string): Promise<vo
         reverse(uid, o.coins, o.seriesPoints, `[Korrektur] Dominion Bonus (Neuberechnung): ${series.name}`);
         changed = true;
       } else if (!o?.bonusAwarded && n?.bonusAwarded) {
-        award(uid, n.coins, n.seriesPoints, `[Münzen] Dominion Bonus: ${series.name}`);
-        changed = true;
+        changed = true; // nur Eventpunkte, keine Buchung
       }
       if ((o?.streakBefore ?? 0) !== (n?.streakBefore ?? 0) || (o?.streakAfter ?? 0) !== (n?.streakAfter ?? 0)) changed = true;
     }

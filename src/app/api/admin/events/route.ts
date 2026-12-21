@@ -1,13 +1,14 @@
+import { parseTeamModeFields } from "@/lib/teams-shared";
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
-import { normalizeCategory } from "@/lib/event-category";
+import {
+  buildPlacementRewardsJson, eventRuleCategory, eventTypeFor, mayUseCategory, sanitizePollsForRules, spectatorModeFor,
+} from "@/lib/event-rules-guard";
 import { NextRequest, NextResponse, after } from "next/server";
 import { promoteFromWaitlist } from "@/lib/event-waitlist";
 import { parseEventKind } from "@/lib/event-placement";
 import { requireEventManager, hasMinRole, getCaptainedSquadIds, canManageSeries } from "@/lib/roles";
-import { getCommunityLimits } from "@/lib/community-event-limits";
 import { isPresetCover } from "@/lib/event-cover-presets";
 import { prisma } from "@/lib/prisma";
-import { capCaptainRewardFields, capMatchResultPoints, type RewardLimits } from "@/lib/captain-reward-limits";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { publishEvent } from "@/lib/event-publish";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
@@ -26,6 +27,10 @@ export async function PATCH(req: NextRequest) {
   const {
     eventId, removeUserId, seriesScope, discordChannelId, category, genre, spectatorMode, spectatorRewardJson,
     pollsConfigJson, twitchClipUrl, seriesEventConfigJson, endAt, blocks: blocksBody,
+    // Special-Werte werden unten über body.specialRewards in placementRewardsJson übernommen — kein DB-Feld
+    // (stand es in data, brach das Speichern jedes Special-Events mit einem Prisma-Fehler ab)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    specialRewards: _specialRewards,
     // Felder der entfernten OMA-Gems-Turniere — von alten offenen Tabs evtl. noch mitgeschickt, ignorieren.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     gemsDifficulty: _gemsDifficulty, gemsMaxAttempts: _gemsMaxAttempts, gemsMonsterIds: _gemsMonsterIds,
@@ -43,18 +48,36 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
+  // Team-Modus (lib/team-entries.ts): Felder prüfen. Ein- oder Ausschalten geht nur, solange niemand als
+  // Spieler angemeldet ist — sonst passten Einzel-Anmeldungen und Team-Meldungen nicht zusammen.
+  if ("teamMode" in data) {
+    const current = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: { teamMode: true, type: true, _count: { select: { registrations: { where: { role: { not: "spectator" } } }, matches: true } } },
+    });
+    const fields = parseTeamModeFields(data, (data.type ?? current?.type) === "tournament");
+    if ("error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
+    if (current && fields.teamMode !== current.teamMode && (current._count.registrations > 0 || current._count.matches > 0)) {
+      return NextResponse.json({ error: "Team-Modus lässt sich nur ändern, solange niemand als Spieler angemeldet ist." }, { status: 409 });
+    }
+    Object.assign(data, fields);
+    if (fields.teamMode) data.maxPlayers = null;
+  } else {
+    delete data.teamSize; delete data.teamMaxRoster; delete data.maxTeams;
+  }
+
   // Ersteller/Freigabe werden nie über diesen generischen Pfad geändert (Freigabe: eigene Route
   // /api/admin/events/[id]/approve).
   delete data.createdById;
   delete data.approvalStatus;
 
-  // Nicht-Moderatoren dürfen die Squad-Bindung ihres Events nur auf ein Squad setzen, das sie selbst
-  // captainen (nicht entfernen oder auf ein fremdes Squad umbiegen) — sonst könnten sie die
-  // Anmeldebeschränkung faktisch aufheben oder ein fremdes Team betreffen.
+  // Team-Bindung: Nicht-Moderatoren dürfen ihr Event nur an ein Team binden, das sie als Captain/
+  // Co-Captain leiten (oder die Bindung entfernen) — ein fremdes Team dürfen sie nicht betreffen.
   const isModerator = hasMinRole(currentUser.role, "moderator");
-  if (!isModerator && "squadId" in data) {
+  if ("squadId" in data) data.squadId = data.squadId || null;
+  if (!isModerator && data.squadId) {
     const captainedSquadIds = await getCaptainedSquadIds(currentUser.id);
-    if (!data.squadId || !captainedSquadIds.includes(data.squadId)) delete data.squadId;
+    if (!captainedSquadIds.includes(data.squadId)) delete data.squadId;
   }
   // Ebenso darf ein Nicht-Moderator sein Event nur in eine Reihe verschieben, die er selbst verwaltet.
   if (!isModerator && "seriesId" in data && data.seriesId) {
@@ -88,28 +111,39 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt: Einzel-Event bzw.
-  // Reihen-Termin, je nachdem, wo das Event nach dem Speichern liegt (lib/community-event-limits.ts)
-  let rewardLimits: RewardLimits | null = null;
-  if (!isModerator) {
-    const limits = await getCommunityLimits();
-    const targetSeriesId = "seriesId" in data
-      ? data.seriesId
-      : (await prisma.event.findUnique({ where: { id: eventId }, select: { seriesId: true } }))?.seriesId;
-    rewardLimits = targetSeriesId ? limits.seriesEvent : limits.standalone;
+  // Feste Regeln (lib/event-rules-guard.ts, Beträge in lib/reward-rules.ts): Eventtyp = Kategorie,
+  // interne Team-Events immer Training, Special nur für Mods/Admins, Turnier immer mit Sieger, Zuschauer
+  // nur bei Special, höchstens 3 Umfragen. Münzen pro Match (Liga) gibt es nicht mehr.
+  const stored = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { seriesId: true, squadId: true, category: true, type: true, placementRewardsJson: true, spectatorMode: true },
+  });
+  const targetSeriesId = "seriesId" in data ? data.seriesId : stored?.seriesId;
+  const targetSquadId = "squadId" in data ? data.squadId : stored?.squadId;
+  const targetSeries = targetSeriesId
+    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true } })
+    : null;
+  const teamBound = !!(targetSquadId || targetSeries?.squadId);
+  // Reihen-Termine haben immer den Eventtyp der Reihe — auch beim Verschieben in eine Reihe
+  const inSeries = !!targetSeries;
+  const ruleCat = eventRuleCategory({
+    requested: category !== undefined ? category : stored?.category, seriesCategory: targetSeries?.category, inSeries, teamBound,
+  });
+  const categoryTouched = category !== undefined || "squadId" in data || "seriesId" in data || (inSeries && ruleCat !== stored?.category);
+  if (!inSeries && category !== undefined && ruleCat !== stored?.category && !mayUseCategory(ruleCat, currentUser.role)) {
+    return NextResponse.json({ error: "Special-Events können nur Mods und Admins anlegen" }, { status: 403 });
   }
-  const rewards = rewardLimits
-    ? capCaptainRewardFields({ spectatorRewardJson, pollsConfigJson }, rewardLimits)
-    : { spectatorRewardJson, pollsConfigJson };
-  if (rewardLimits) {
-    Object.assign(data, capCaptainRewardFields(data, rewardLimits));
-    // Sieg/Unentschieden-Münzen im Liga-Modus (pointsConfig { win, draw })
-    if (typeof data.pointsConfig === "string") {
-      try { data.pointsConfig = JSON.stringify(capMatchResultPoints(JSON.parse(data.pointsConfig), rewardLimits)); } catch { delete data.pointsConfig; }
-    } else if (data.pointsConfig && typeof data.pointsConfig === "object") {
-      data.pointsConfig = JSON.stringify(capMatchResultPoints(data.pointsConfig, rewardLimits));
-    }
+  if (categoryTouched) data.category = ruleCat;
+  if (categoryTouched || "type" in data) data.type = eventTypeFor(ruleCat, "type" in data ? data.type : stored?.type);
+  delete data.pointsConfig;
+  delete data.placementRewardsJson;
+  if (body.specialRewards !== undefined || (categoryTouched && ruleCat !== stored?.category)) {
+    data.placementRewardsJson = buildPlacementRewardsJson({
+      category: ruleCat, role: currentUser.role, input: body.specialRewards,
+      currentJson: stored?.placementRewardsJson ?? null, isSeries: false,
+    });
   }
+  const sanitizedPolls = pollsConfigJson !== undefined ? sanitizePollsForRules(pollsConfigJson) : undefined;
 
   // Sichtbarkeit / geplante Veröffentlichung
   if ("publishAt" in data) {
@@ -143,7 +177,14 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  if ("checkInEnabled" in data) data.checkInEnabled = data.checkInEnabled === true;
+  if ("checkInEnabled" in data) {
+    data.checkInEnabled = data.checkInEnabled === true;
+    // Challenge-Reihen (asynchrone Runden) haben keinen Check-in
+    if (data.checkInEnabled && targetSeriesId) {
+      const s = await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { scheduleMode: true } });
+      if (s?.scheduleMode === "runden") data.checkInEnabled = false;
+    }
+  }
   // Event-Typ (Turnier ↔ Community-Event, lib/event-placement.ts): nur gültige Werte und nur, solange
   // das Event noch nicht abgeschlossen ist — sonst passten Platzierung/Belohnungen nicht mehr zum Typ.
   if ("type" in data) {
@@ -163,16 +204,15 @@ export async function PATCH(req: NextRequest) {
 
   if (twitchClipUrl !== undefined) data.twitchClipUrl = twitchClipUrl || null;
   if (discordChannelId !== undefined && isModerator) data.discordChannelId = discordChannelId;
-  if (category !== undefined) data.category = normalizeCategory(category) ?? "fun";
   if (genre !== undefined) data.genre = genre || null;
-  // Spiel gewechselt und kein Genre gesetzt → Genre aus der Spieleliste (lib/games/event-genre-server.ts)
-  if (typeof data.game === "string" && !genre) {
+  // Spiel gewechselt → steht es in der Spieleliste, gilt deren Genre (lib/games/event-genre-server.ts)
+  if (typeof data.game === "string") {
     const derived = await eventGenreForGameName(data.game);
     if (derived) data.genre = derived;
   }
-  if (spectatorMode !== undefined) data.spectatorMode = spectatorMode;
-  if (spectatorRewardJson !== undefined) data.spectatorRewardJson = rewards.spectatorRewardJson ? JSON.stringify(rewards.spectatorRewardJson) : null;
-  if (pollsConfigJson !== undefined) data.pollsConfigJson = rewards.pollsConfigJson ? JSON.stringify(rewards.pollsConfigJson) : null;
+  if (spectatorMode !== undefined || categoryTouched) data.spectatorMode = spectatorModeFor(ruleCat, spectatorMode === undefined ? stored?.spectatorMode : spectatorMode === true);
+  if (spectatorRewardJson !== undefined) data.spectatorRewardJson = null; // Zuschauer bekommen immer 20 Münzen
+  if (pollsConfigJson !== undefined) data.pollsConfigJson = sanitizedPolls ? (typeof sanitizedPolls === "string" ? sanitizedPolls : JSON.stringify(sanitizedPolls)) : null;
   if (seriesEventConfigJson !== undefined) data.seriesEventConfigJson = seriesEventConfigJson || null;
 
   // Teilnehmer aus Event entfernen (Moderator-Aktion)

@@ -31,6 +31,8 @@ export type NotificationRuleRow = {
   reminderHoursBefore: number | null;
   isEventNotification: boolean;
   eventAudience: string;
+  /** Schalter in den Mitglieder-Einstellungen, der diese Meldung steuert */
+  memberCategory?: string | null;
 };
 
 interface DiscordEmoji { id: string; name: string; animated: boolean }
@@ -110,6 +112,12 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
     { key: "{format}", description: "Turnier-Format (z.B. K.O.-System)" },
     { key: "{genre}", description: "Genre des Events" },
     { key: "{teilnehmer}", description: "Anzahl in-app angemeldeter Mitspieler" },
+  ],
+  news_monthly_ready: [
+    { key: "{month}", description: "Berichteter Monat (z.B. November)" },
+    { key: "{number}", description: "Nummer der Ausgabe (z.B. 3 für Rewind #3)" },
+    { key: "{events}", description: "Abgeschlossene Events im Monat" },
+    { key: "{highlight}", description: "Fertiger Satz zum stärksten Highlight (Sieger, Pokal …)" },
   ],
   year_review_ready: [
     { key: "{year}", description: "Jahr des Rückblicks (z.B. 2026)" },
@@ -281,6 +289,7 @@ const SAMPLE_VALUES: Record<string, Record<string, string>> = {
   event_reminder:  { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{date}": "Freitag, 20. Dezember um 20:00", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8", "{registrations}": "8", "{maxPlayers}": "16", "{points}": "50", "{reminderHours}": "24" },
   event_started:   { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
   event_ended:     { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
+  news_monthly_ready: { "{month}": "November", "{number}": "3", "{events}": "12", "{highlight}": "Anna holt den Wanderpokal „Rennlegende“." },
   year_review_ready: { "{year}": "2026", "{events}": "148", "{players}": "212", "{handovers}": "37" },
   wanderpokal_changed: { "{trophy}": "Rennlegende", "{newHolders}": "MaxMustermann", "{previousHolders}": "ErikaMuster", "{eventName}": "Mario Kart Cup", "{eventUrl}": "/tournament/beispiel", "{handoverText}": "**MaxMustermann** nimmt **ErikaMuster** den Wanderpokal ab! ErikaMuster hielt ihn 23 Tage und verteidigte ihn 2-mal." },
   event_poll_started: { "{eventName}": "CS2 Community Cup", "{game}": "Counter-Strike 2", "{format}": "K.O.-System", "{genre}": "Shooter", "{teilnehmer}": "8" },
@@ -309,6 +318,7 @@ const DEFAULT_COLORS: Record<string, number> = {
   event_ended: DISCORD_COLORS.eventResult,
   wanderpokal_changed: DISCORD_COLORS.eventResult,
   year_review_ready: 0x8b5cf6,
+  news_monthly_ready: 0xfb923c,
   event_poll_started: DISCORD_COLORS.eventPoll,
   event_tournament_started: 0xf43f5e,
   admin_quests_late: 0xf59e0b,
@@ -735,6 +745,9 @@ export default function NotificationRulesPanel({ initial, newsChannelId, emojis 
                         {r.label}
                       </p>
                       <p className={`text-xs text-gray-500 mt-0.5 ${isOpen ? "" : "truncate"}`}>{r.description}</p>
+                      {isOpen && r.memberCategory && (
+                        <p className="text-xs text-gray-500 mt-1">Mitglieder steuern das unter <span className="text-gray-300">Einstellungen → {r.memberCategory}</span>.</p>
+                      )}
                     </div>
                   </button>
                   <div className="flex items-center gap-1 shrink-0">

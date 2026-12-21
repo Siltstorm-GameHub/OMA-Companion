@@ -27,6 +27,21 @@ export default function SettingsPanel({ settings, onChange }: { settings: Blocks
   return (
     <div className="space-y-5">
       <div className="space-y-4">
+        <p className="text-[10px] font-semibold text-subtle uppercase tracking-widest">Ton</p>
+        <Slider
+          label="Musik" hint="Wird mit dem Level schneller und voller – und angespannter, wenn es eng wird. 0 = aus."
+          value={settings.musicVolume} min={0} max={100} format={(v) => (v === 0 ? "aus" : `${v} %`)}
+          onChange={(musicVolume) => onChange({ ...settings, musicVolume })}
+        />
+        <Slider
+          label="Effekte" hint="Töne für Drehen, Ablegen, abgeräumte Linien, Combos und Garbage. 0 = aus."
+          value={settings.sfxVolume} min={0} max={100} format={(v) => (v === 0 ? "aus" : `${v} %`)}
+          onChange={(sfxVolume) => onChange({ ...settings, sfxVolume })}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <p className="text-[10px] font-semibold text-subtle uppercase tracking-widest">Steuerung</p>
         <Slider
           label="DAS" hint="Verzögerung, bis gehaltenes Links/Rechts automatisch weiterläuft."
           value={h.das} min={HANDLING_LIMITS.das.min} max={HANDLING_LIMITS.das.max} format={ms}

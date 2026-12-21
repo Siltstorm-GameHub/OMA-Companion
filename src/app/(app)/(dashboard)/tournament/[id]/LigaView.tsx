@@ -7,6 +7,7 @@ import { Fragment } from "react";
 import { Trophy, Clock, StickyNote } from "@/components/icons";
 import WinIcon from "@/components/WinIcon";
 import RankedAvatar from "@/components/RankedAvatar";
+import RankPointsIcon from "@/components/RankPointsIcon";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
 import { computeLeagueStandings } from "@/lib/tournaments/groupStage";
 
@@ -54,6 +55,7 @@ export default function LigaView({
   userId,
   finalRankingNote = null,
   excludedUserIds = [],
+  rankPointsByUser = {},
 }: {
   matches: Match[];
   participants: Participant[];
@@ -62,6 +64,8 @@ export default function LigaView({
   finalRankingNote?: string | null;
   /** Ausgeschlossene (disqualifizierte) User — werden mit „Ungewertet"-Badge markiert */
   excludedUserIds?: string[];
+  /** Nach dem Abschluss: gebuchte Rang-Punkte je User (wird unter dem Platz angezeigt) */
+  rankPointsByUser?: Record<string, number>;
 }) {
   const excludedSet = new Set(excludedUserIds);
   const standings = buildStandings(participants, matches);
@@ -135,6 +139,7 @@ export default function LigaView({
                       <div className="flex items-center gap-2">
                       <span className="w-5 shrink-0 text-center">
                         {i < 3 ? <span className="text-base">{MEDAL[i]}</span> : <span className="text-sm font-semibold text-subtle tabular-nums">{i + 1}</span>}
+                        {rankPointsByUser[s.userId] ? <span className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-primary-fg tabular-nums" title="Rang-Punkte aus diesem Event">+{rankPointsByUser[s.userId]}<RankPointsIcon size={10} /></span> : null}
                       </span>
                       <Link href={isMe ? "/profile" : `/profile/${s.userId}`} onClick={e => e.stopPropagation()} className="flex min-w-0 items-center gap-2 hover:opacity-80 transition-opacity">
                         <RankedAvatar userId={s.user.id} src={s.user.image} alt={uname(s.user)} size={24} className="w-6 h-6" />

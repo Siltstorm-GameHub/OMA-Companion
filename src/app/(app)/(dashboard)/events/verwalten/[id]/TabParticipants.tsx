@@ -196,11 +196,13 @@ export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit
                         👁️ Zuschauer
                       </button>
                     )}
-                    <button type="button" onClick={() => addSingleUser(u.id)} disabled={loading} title="Sofort als Spieler eintragen"
-                      aria-label={`${userName(u)} sofort als Spieler eintragen`}
-                      className="shrink-0 text-subtle hover:text-primary p-1.5 rounded transition-colors disabled:opacity-50">
-                      <UserPlus className="w-3.5 h-3.5" />
-                    </button>
+                    {!event.teamMode && (
+                      <button type="button" onClick={() => addSingleUser(u.id)} disabled={loading} title="Sofort als Spieler eintragen"
+                        aria-label={`${userName(u)} sofort als Spieler eintragen`}
+                        className="shrink-0 text-subtle hover:text-primary p-1.5 rounded transition-colors disabled:opacity-50">
+                        <UserPlus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -209,8 +211,61 @@ export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit
         </div>
       )}
 
+      {/* Team-Modus: Spieler nach Team gruppiert (lib/team-entries.ts) */}
+      {event.teamMode && (filter === "all" || filter === "ready" || filter === "notReady") && (() => {
+        const teams = (event.teamEntries ?? []) as { id: string; name: string; registrations: { userId: string }[] }[];
+        const inTeam = new Set(teams.flatMap(t => t.registrations.map(r => r.userId)));
+        const loose = players.filter(u => !inTeam.has(u.id));
+        const row = (u: User) => (
+          <div key={u.id} className="flex items-center gap-3 px-3 py-2 rounded-control bg-surface-2 border border-line">
+            <Avatar u={u} name={userName(u)} tone="bg-success-soft text-success" />
+            <span className="flex-1 text-sm text-fg truncate font-semibold">{userName(u)}</span>
+            {checkInEnabled && (
+              <button type="button" onClick={() => setPlayerCheckIn(u.id, !checkedInIds.has(u.id))}
+                className={`shrink-0 min-h-8 text-xs font-semibold rounded-full px-2.5 border transition-colors ${
+                  checkedInIds.has(u.id) ? "bg-success-soft border-success/30 text-success" : "border-line-strong text-subtle hover:text-fg"
+                }`}
+                title={checkedInIds.has(u.id) ? "Auschecken" : "Manuell einchecken"}>
+                {checkedInIds.has(u.id) ? "✓ bereit" : "nicht bereit"}
+              </button>
+            )}
+            <button type="button" onClick={() => removeUser(u.id, userName(u))} disabled={loading} aria-label={`${userName(u)} entfernen`}
+              className="shrink-0 text-subtle hover:text-danger p-1.5 rounded transition-colors disabled:opacity-50">
+              <UserMinus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+        return (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-success uppercase tracking-widest">
+              Teams ({teams.length}{event.maxTeams ? `/${event.maxTeams}` : ""}) · {registeredIds.size} Spieler
+            </p>
+            <p className="text-xs text-subtle">
+              Spieler kommen über die Team-Meldung. Teams eintragen und Lineups ändern: auf der <a href={`/tournament/${event.id}#teams`} className="text-primary-fg hover:underline">Eventseite unter „Teams“</a>.
+            </p>
+            {teams.length === 0 && <p className="text-xs text-subtle px-1">Noch kein Team angemeldet.</p>}
+            {teams.map(t => {
+              const members = players.filter(u => t.registrations.some(r => r.userId === u.id));
+              return (
+                <div key={t.id} className="space-y-1">
+                  <p className="text-sm font-bold text-fg">{t.name} <span className="text-xs font-normal text-subtle">({t.registrations.length})</span></p>
+                  {members.length === 0 ? <p className="text-xs text-subtle px-1">Kein Spieler passt zum Filter.</p> : members.map(row)}
+                </div>
+              );
+            })}
+            {loose.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-warning">Ohne Team ({loose.length})</p>
+                <p className="text-xs text-subtle">Diese Spieler sind in keinem Lineup und kommen nicht in den Spielplan.</p>
+                {loose.map(row)}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Angemeldete Spieler */}
-      {(filter === "all" || filter === "ready" || filter === "notReady") && <div>
+      {!event.teamMode && (filter === "all" || filter === "ready" || filter === "notReady") && <div>
         <p className="text-xs font-semibold text-success uppercase tracking-widest mb-1.5">
           Spieler ({registeredIds.size}{event.maxPlayers ? `/${event.maxPlayers}` : ""})
         </p>

@@ -286,11 +286,31 @@ export function countUse(row: StoredRow, kind: CalibrationKind, edited: boolean)
   return { ...row, hits: { ...row.hits, [kind]: { used: h.used + 1, edited: h.edited + (edited ? 1 : 0) } } };
 }
 
+/**
+ * Namen und Schreibweisen aller Spiele, 10 Minuten im Speicher der Server-Instanz gehalten.
+ * Die Desktop-App fragt Kalibrierungen regelmäßig ab – ohne Zwischenspeicher würde jedes Mal die ganze
+ * Spieletabelle aus der Datenbank gelesen (Datenvolumen der Datenbank!).
+ */
+type GameName = { name: string; nameKey: string; aliases: string[] };
+const GAME_NAMES_TTL_MS = 10 * 60 * 1000;
+let gameNamesCache: { at: number; games: Promise<GameName[]> } | null = null;
+export function cachedGameNames(): Promise<GameName[]> {
+  if (!gameNamesCache || Date.now() - gameNamesCache.at > GAME_NAMES_TTL_MS) {
+    const games = prisma.game.findMany({ select: { name: true, nameKey: true, aliases: true } });
+    gameNamesCache = { at: Date.now(), games };
+    games.catch(() => { gameNamesCache = null; }); // Fehler nicht zwischenspeichern
+  }
+  return gameNamesCache.games;
+}
+
 /** Spielname -> Schlüssel des bekannten Spiels ("RL" -> Schlüssel von "Rocket League"), sonst gameNameKey. */
 export async function resolveGameKey(name: string | null | undefined): Promise<{ key: string; name: string } | null> {
   const k = gameNameKey(name ?? "");
   if (!k) return null;
-  const games = await prisma.game.findMany({ select: { name: true, nameKey: true, aliases: true } });
+  // meist genau der Name eines Spiels: eine Zeile über den eindeutigen Schlüssel
+  const exact = await prisma.game.findUnique({ where: { nameKey: k }, select: { name: true, nameKey: true } });
+  if (exact) return { key: exact.nameKey, name: exact.name };
+  const games = await cachedGameNames();
   let hit = games.find((g) => g.nameKey === k) ?? games.find((g) => g.aliases.some((a) => gameNameKey(a) === k));
   if (!hit) {
     // anderer gängiger Name desselben Spiels ("Rainbow Six Siege" -> "Tom Clancy's Rainbow Six Siege") – nur wenn eindeutig
@@ -316,7 +336,7 @@ export async function recordCalibrationUse(gameName: string | null | undefined, 
 
 /**
  * Wer darf kalibrieren? Moderatoren/Admins sowie alle, die Events oder Eventreihen verwalten
- * (Ersteller eines Events/einer Reihe oder Captain eines Squads mit Events/Reihen — wie lib/roles.ts).
+ * (Ersteller eines Events/einer Reihe — wie lib/roles.ts).
  */
 export async function canCalibrate(user: { id: string; role: string } | null): Promise<boolean> {
   if (!user) return false;
@@ -325,13 +345,5 @@ export async function canCalibrate(user: { id: string; role: string } | null): P
     prisma.event.findFirst({ where: { createdById: user.id }, select: { id: true } }),
     prisma.eventSeries.findFirst({ where: { createdById: user.id }, select: { id: true } }),
   ]);
-  if (ownEvent || ownSeries) return true;
-  const captainOf = await prisma.squadMembership.findMany({ where: { userId: user.id, role: "captain" }, select: { squadId: true } });
-  if (!captainOf.length) return false;
-  const squadIds = captainOf.map((c) => c.squadId);
-  const [squadEvent, squadSeries] = await Promise.all([
-    prisma.event.findFirst({ where: { squadId: { in: squadIds } }, select: { id: true } }),
-    prisma.eventSeries.findFirst({ where: { squadId: { in: squadIds } }, select: { id: true } }),
-  ]);
-  return Boolean(squadEvent || squadSeries);
+  return Boolean(ownEvent || ownSeries);
 }

@@ -5,7 +5,7 @@ import { Save, Trophy, CheckCircle2, ExternalLink } from "@/components/icons";
 import SeriesIcon from "@/components/SeriesIcon";
 import EventCategoryBadge from "@/components/EventCategoryBadge";
 import { LIFECYCLE_STEPS } from "@/lib/event-manage";
-import { HeaderMenu, SNAPSHOT_TAB, type EventEditProps, type PlacementReward, type TabKey } from "./edit-shared";
+import { HeaderMenu, SNAPSHOT_TAB, type EventEditProps, type TabKey } from "./edit-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { useEventEdit } from "./useEventEdit";
 import TabDetails from "./TabDetails";
@@ -13,15 +13,15 @@ import TabRewards from "./TabRewards";
 import TabSchedule from "./TabSchedule";
 import TabBracket from "./TabBracket";
 import TabParticipants from "./TabParticipants";
-import TabSeries from "./TabSeries";
 import TabGoal from "./TabGoal";
+import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 
 /** Bearbeiten-Seite eines Events: Kopf, Ablauf-Leiste, Reiter und Speicherleiste. Zustand und Aktionen
  *  in ./useEventEdit.tsx, die Reiter in ./Tab*.tsx, gemeinsame Bausteine in ./edit-shared.tsx. */
 export default function EventEditClient(props: EventEditProps) {
   const ctx = useEventEdit(props);
   const { event, isSeriesEvent, loading, activeTab, setActiveTab, ConfirmDialogElement, dirty, changedCount, discardChanges, handleSave, isUpcoming, canDelete, deleteEvent, tabs, bracketTournament, step, statusLine, nextStep, backHref,
-    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart, rewardLimits, participationCoins, participationRankPts, placements } = ctx;
+    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart } = ctx;
   const overview = props.overview ?? null;
 
   // (7) Ungespeicherte Änderungen je Reiter
@@ -33,17 +33,10 @@ export default function EventEditClient(props: EventEditProps) {
       if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) dirtyTabs.add(SNAPSHOT_TAB[k] ?? "details");
     }
   }
-  // (6) Belohnungen über dem Limit (Mitglieder-Events)
-  const overLimit = !!rewardLimits && (
-    Number(participationCoins) > rewardLimits.participationCoins
-    || Number(participationRankPts) > rewardLimits.participationRankPts
-    || placements.some((p: PlacementReward) => p.coins > (rewardLimits.placementCoins[p.place - 1] ?? rewardLimits.placementCoinsOther))
-  );
   const readyCount = [...registeredIds].filter(id => checkedInIds.has(id)).length;
   const tabBadge = (key: TabKey): { text: string; tone: "count" | "alert" | "warn" } | null => {
     if (key === "participants") return { text: String(event._count.registrations), tone: "count" };
     if ((key === "tournament" || key === "bracket") && overview?.pendingReports) return { text: `${overview.pendingReports} offen`, tone: "alert" };
-    if (key === "rewards" && overLimit) return { text: "über Limit", tone: "warn" };
     return null;
   };
   // (5) Kennzahlen der Übersicht — jede führt dorthin, wo man etwas tun kann
@@ -67,7 +60,7 @@ export default function EventEditClient(props: EventEditProps) {
           <div className="min-w-0 flex-1">
             <h1 className="text-xl sm:text-2xl font-bold text-fg tracking-tight break-words">{event.title}</h1>
             <div className="mt-1 flex items-center gap-2 flex-wrap">
-              <EventCategoryBadge category={event.category ?? "fun"} />
+              <EventCategoryBadge category={event.series?.category ?? event.category ?? "fun"} />
               {event.hidden && <span className="rounded border border-danger/30 bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger">Ausgeblendet</span>}
             </div>
           </div>
@@ -175,10 +168,9 @@ export default function EventEditClient(props: EventEditProps) {
       {/* ── Tab: Teilnehmer ── */}
       {activeTab === "participants" && <TabParticipants ctx={ctx} waitlist={overview?.waitlist ?? []} />}
 
-      {/* ── Tab: Reihe ── */}
-      {activeTab === "series" && event.series &&
-        (event.format === "single_elimination" || event.format === "double_elimination" || event.format === "group_knockout") && <TabSeries ctx={ctx} />}
       {activeTab === "goal" && <TabGoal ctx={ctx} />}
+
+      {activeTab === "overlay" && <OverlayLookCard eventId={event.id} />}
 
       {/* ── Speicherleiste: erscheint bei ungespeicherten Änderungen (alle Einstellungen, siehe formSnapshot) ── */}
       {dirty && (

@@ -97,7 +97,7 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
       value: openQuests.length > 0 ? `bis ${fmt(questOpenCoins)}` : "erledigt",
     },
     {
-      key: "discord", icon: <MessageCircle className="w-4 h-4" />, title: "Discord: Voice und Chat", href: "/quests", done: discordEarned >= discordMax,
+      key: "discord", icon: <MessageCircle className="w-4 h-4" />, title: "Discord: Sprachkanal", href: "/quests", done: discordEarned >= discordMax,
       hint: `Heute ${fmt(discordEarned)} von ${fmt(discordMax)} möglich`,
       value: `bis ${fmt(discordMax)}/Tag`,
     },

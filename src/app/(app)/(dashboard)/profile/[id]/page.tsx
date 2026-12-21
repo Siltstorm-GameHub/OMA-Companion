@@ -60,10 +60,10 @@ export default async function PublicProfilePage({
   const [data, coaches, captainOf] = await Promise.all([
     loadProfileData(id),
     listKnownCoaches(),
-    // Squads, in denen der Betrachter Captain ist und die Person noch nicht Mitglied ist.
+    // Teams, in denen der Betrachter Captain/Co-Captain ist und die Person noch nicht Mitglied ist.
     viewerId
       ? prisma.squadMembership.findMany({
-          where: { userId: viewerId, role: "captain", squad: { memberships: { none: { userId: id } } } },
+          where: { userId: viewerId, role: { in: ["captain", "co_captain"] }, squad: { memberships: { none: { userId: id } } } },
           select: { squad: { select: { id: true, name: true } } },
         })
       : Promise.resolve([]),

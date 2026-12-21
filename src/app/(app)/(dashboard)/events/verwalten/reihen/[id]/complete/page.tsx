@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/roles";
 import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
+import { capPlacements, TEAM_EVENT_REWARD_LIMITS } from "@/lib/captain-reward-limits";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import SeriesCompleteClient from "./SeriesCompleteClient";
@@ -84,6 +85,8 @@ export default async function SeriesCompletePage({ params }: { params: Promise<{
   if (series.approvalStatus) {
     rewardsConfig.placements = capSeasonPlacements(rewardsConfig.placements, (await getCommunityLimits()).season, series.events.length);
   }
+  // Team-Reihe: keine Siegerbelohnungen (wie bei der Auszahlung)
+  if (series.squadId) rewardsConfig.placements = capPlacements(rewardsConfig.placements, TEAM_EVENT_REWARD_LIMITS);
 
   // Noch offene Termine — beim ersten Abschluss fragt der Assistent, was mit ihnen passiert
   // Getrennt: kommende (verschieben/löschen/lassen) und bereits gespielte, aber nicht abgeschlossene

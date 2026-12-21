@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ImagePlus, Lightbulb, Loader2, Megaphone, Newspaper, ThumbsUp } from "@/components/icons";
+import { BookOpen, CalendarDays, Clapperboard, ImagePlus, Lightbulb, Loader2, Megaphone, Newspaper, ThumbsUp } from "@/components/icons";
 import { GateLink } from "@/components/GuestGate";
 import RankedAvatar from "@/components/RankedAvatar";
 import { isVideoUrl } from "@/lib/upload-limits";
 import { buttonClasses } from "@/components/ui/button-styles";
+import GameCover from "@/components/GameCover";
+import { ArtSurface, quoteFrom } from "@/components/community/CardArt";
 
 /**
  * "Aus der Community" auf der Übersicht: die neuesten Einträge des Community-Boards als waagerechte Reihe
@@ -16,7 +18,7 @@ import { buttonClasses } from "@/components/ui/button-styles";
  * Gäste sehen eine Vorschau, was es im Board gibt, statt eines leeren Bereichs.
  */
 
-type Kind = "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal";
+type Kind = "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal" | "clip";
 
 interface FeedEntry {
   kind: Kind;
@@ -36,6 +38,13 @@ interface FeedEntry {
   imageUrl?: string | null;
   asset?: { url: string } | null;
   media?: { url: string }[];
+  excerpt?: string;
+  description?: string | null;
+  game?: string | null;
+  event?: { coverImageUrl?: string | null } | null;
+  /** Clip (Studio-Clip oder Clip des Monats) */
+  clip?: { ref: string; title: string; thumbnailUrl: string | null; award: string | null } | null;
+  moreClips?: unknown[];
 }
 
 const KIND_META: Record<Kind, { label: string; icon: typeof Newspaper; tone: string }> = {
@@ -45,17 +54,21 @@ const KIND_META: Record<Kind, { label: string; icon: typeof Newspaper; tone: str
   idea: { label: "Idee", icon: Lightbulb, tone: "text-coin" },
   guide: { label: "Anleitung", icon: BookOpen, tone: "text-violet-300" },
   proposal: { label: "Event-Vorschlag", icon: CalendarDays, tone: "text-success" },
+  clip: { label: "Clip", icon: Clapperboard, tone: "text-danger" },
 };
 
 function entryHref(e: FeedEntry): string {
   if (e.kind === "report") return `/community-board/report/${e.id}`;
   if (e.kind === "idea") return `/community-board/idea/${e.id}`;
+  if (e.kind === "clip" && e.clip) return `/community-board/clip/${e.clip.ref}`;
   return `/community-board#${e.kind}-${e.id}`;
 }
 
 function entryImage(e: FeedEntry): string | null {
   if (e.kind === "asset") return e.url ?? null;
-  if (e.kind === "report") return e.coverAsset?.url ?? e.gameCover?.url ?? e.media?.find(m => !isVideoUrl(m.url))?.url ?? null;
+  if (e.kind === "clip") return e.clip?.thumbnailUrl ?? null;
+  // Ohne eigenes Bild: Cover des Events, zu dem der Beitrag gehört
+  if (e.kind === "report") return e.coverAsset?.url ?? e.gameCover?.url ?? e.media?.find(m => !isVideoUrl(m.url))?.url ?? e.event?.coverImageUrl ?? null;
   if (e.kind === "marketing_post") return e.imageUrl ?? e.asset?.url ?? null;
   return null;
 }
@@ -171,36 +184,49 @@ export default function CommunityBoardWidget() {
   return (
     <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0">
       {feed.map(entry => {
-        const meta = KIND_META[entry.kind] ?? KIND_META.report;
+        const baseMeta = KIND_META[entry.kind] ?? KIND_META.report;
+        // Clip des Monats: Auszeichnung statt "Clip" (bei mehreren Siegern mit Zahl)
+        const meta = entry.kind === "clip" && entry.clip?.award
+          ? { ...baseMeta, label: (entry.moreClips?.length ?? 0) > 0 ? `Clip des Monats · ${(entry.moreClips?.length ?? 0) + 1} Sieger` : "Clip des Monats", tone: "text-coin" }
+          : baseMeta;
         const image = entryImage(entry);
         const name = entry.author.username ?? entry.author.name ?? "?";
-        const title = entry.title ?? entry.caption ?? "Neuer Beitrag";
+        const title = entry.clip?.title ?? entry.title ?? entry.caption ?? "Neuer Beitrag";
+        // Eventvorschläge und Anleitungen ohne Bild: Cover des Spiels
+        const useGameCover = !image && !!entry.game && (entry.kind === "proposal" || entry.kind === "guide");
+        const hasPicture = !!image || useGameCover;
+        const quote = hasPicture ? null : quoteFrom(entry.excerpt ?? entry.description, 140);
         return (
           <article key={`${entry.kind}-${entry.id}`}
-            className="group relative h-56 w-fit shrink-0 snap-start overflow-hidden rounded-card border border-line bg-surface shadow-card sm:h-64"
-            style={{ minWidth: image ? "120px" : "170px", maxWidth: image ? "300px" : "240px" }}>
+            className="group relative h-56 w-[13.5rem] shrink-0 snap-start overflow-hidden rounded-card border border-line bg-surface shadow-card sm:h-64 sm:w-[16rem]">
             {/* Ganze Karte führt zum Eintrag — die Aktion liegt darüber (z-20) */}
             <Link href={entryHref(entry)} aria-label={`${meta.label}: ${title}`} className="absolute inset-0 z-10" />
             {image ? (
               isVideoUrl(image)
-                ? <video src={image} muted playsInline className="relative h-full w-auto object-cover transition-transform duration-700 group-hover:scale-105" />
-                // eslint-disable-next-line @next/next/no-img-element -- beliebiger Blob-Host, Breite folgt dem Seitenverhältnis
-                : <img src={image} alt="" className="relative h-full w-auto object-cover transition-transform duration-700 group-hover:scale-105" />
+                ? <video src={image} muted playsInline className="relative h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                // eslint-disable-next-line @next/next/no-img-element -- beliebiger Blob-Host
+                : <img src={image} alt="" className="relative h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            ) : useGameCover ? (
+              <GameCover game={entry.game} className="h-full w-full" rounded="" fallbackVariant="plain"
+                imgClassName="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
             ) : (
-              // Ohne Bild bestimmt der Text die Breite
-              <div className="relative flex h-full flex-col gap-2 p-3">
-                <p className="line-clamp-6 whitespace-normal text-sm font-bold leading-snug text-fg group-hover:text-primary-fg">{title}</p>
-              </div>
+              // Ohne Bild: Farbverlauf je Art, Titel groß, darunter der Anfang des Textes als Zitat
+              <ArtSurface kind={entry.kind} className="h-full w-full">
+                <div className="flex h-full flex-col gap-2 px-3 pb-24 pt-10">
+                  <p className="line-clamp-3 text-base font-extrabold leading-snug text-fg group-hover:text-primary-fg">{title}</p>
+                  {quote && <p className="line-clamp-4 text-xs leading-relaxed text-fg/75">„{quote}“</p>}
+                </div>
+              </ArtSurface>
             )}
             <span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-canvas/85 px-2 py-0.5 text-xs font-semibold ${meta.tone}`}>
               <meta.icon className="size-3.5" /> {meta.label}
             </span>
-            <div className={`absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-2.5 ${image ? "bg-gradient-to-t from-canvas via-canvas/80 to-transparent pt-10" : ""}`}>
+            <div className={`absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-2.5 ${hasPicture ? "bg-gradient-to-t from-canvas via-canvas/80 to-transparent pt-10" : ""}`}>
               <div className="flex items-center gap-1.5">
                 <RankedAvatar userId={entry.author.id} src={entry.author.image} alt={name} size={20} />
                 <span className="truncate text-xs text-fg/85">{name}</span>
               </div>
-              {image && <p className="line-clamp-2 text-xs font-semibold leading-snug text-fg">{title}</p>}
+              {hasPicture && <p className="line-clamp-2 text-xs font-semibold leading-snug text-fg">{title}</p>}
               <CardAction entry={entry} meId={meId} />
             </div>
           </article>

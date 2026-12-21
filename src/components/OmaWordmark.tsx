@@ -1,10 +1,12 @@
-// Marke für eigene OMA-Produkte (OMA Blocks, OMA GameSwipe): das runde OMA-Logo direkt vor dem Produktnamen
+// Marke für eigene OMA-Produkte (OMA Blocks, OMA GameSwipe, OMA Rewind, Dein Replay): das runde OMA-Logo direkt vor dem Produktnamen
 // in der Produktfarbe. "OMA" steht nicht mehr als Wort da — das Logo ist das "OMA" (Screenreader lesen
 // trotzdem "OMA Blocks"). Ein Muster für Überschriften, Seitenleiste, Reiter und Karten.
 
 export const OMA_PRODUCTS = {
   blocks: { name: "Blocks", color: "#a78bfa", tagline: "Das Community-Spiel der Old Masters Allies" }, // Violett
   gameSwipe: { name: "GameSwipe", color: "#fb7185", tagline: "Spiele entdecken, bewerten und Mitspieler finden" }, // Rosé
+  rewind: { name: "Rewind", color: "#fb923c", tagline: "Der Monat der Community – jeden 1. um 18 Uhr" }, // Orange (lib/news/types.ts NEWS_BRAND)
+  replay: { name: "Replay", color: "#fb923c", tagline: "Deine Woche bei OMA als Story" },
 } as const;
 
 export type OmaProduct = keyof typeof OMA_PRODUCTS;

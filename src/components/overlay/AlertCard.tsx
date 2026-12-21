@@ -3,19 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Heart, Star, Gift, Gem, Rocket } from "@/components/icons";
 import {
-  ALERT_TYPE_LABELS, ALERT_WINDOW_MS, alertDetail, alertText, alertWanted,
+  ALERT_TYPE_LABELS, ALERT_WINDOW_MS, alertDetail, alertText, alertWanted, resolveAlertSound,
   type AlertConfig, type AlertSound, type OverlayTwitch, type OverlayTwitchEvent, type TwitchEventType,
 } from "./twitchTypes";
+import { TopEdge, tileChrome } from "./tiles";
+import { THEME_VARS, type ThemePresetKey } from "./theme";
+import { ALERT_SKIN_CSS } from "./alertSkins";
 
 /**
- * Alerts im OMA-Design — fünf Designvorschläge (Glas, Banner, Neon, Pokal, Dezent), je Streamer
+ * Alerts im OMA-Design — „Wie Stil“ (folgt dem Overlay-Stil) und fünf feste Designs (Glas, Banner, Neon, Pokal, Dezent), je Streamer
  * mit eigener Farbe, Position, Dauer, Ton und Texten (AlertConfig). AlertCard zeichnet einen
  * einzelnen Alert (auch für die Vorschau in den Einstellungen), AlertLayer spielt neue
  * Twitch-Ereignisse im Overlay nacheinander ab.
  */
 
 const EXIT_MS = 650;
-const FONT = "var(--font-display, 'Space Grotesk', sans-serif)";
+const FONT = "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))";
 
 const TYPE_ICON: Record<TwitchEventType, typeof Heart> = { follow: Heart, sub: Star, gift: Gift, cheer: Gem, raid: Rocket };
 
@@ -223,8 +226,67 @@ function ToastAlert({ event, config, phase }: CardProps) {
   );
 }
 
+// ── 0. Wie Stil: die Kachel des Overlay-Stils, mit Partikeln und Auftritt je Stil (alertSkins.ts) ──
+const BURST = Array.from({ length: 18 }, (_, i) => i);
+function ThemedAlert({ event, config, phase }: CardProps) {
+  const { Icon, headline, detail, message, eyebrow } = useParts({ event, config });
+  // Eigene Farbe je Ereignis überschreibt die Stilfarbe — für alles darunter, auch die Verzierungen.
+  const own = config.types[event.type]?.accent ?? null;
+  const ownVars = own ? { "--oma-accent": own, "--oma-accent-rgb": rgba(own, 1).slice(5, -3) } as React.CSSProperties : undefined;
+  const accent = "var(--oma-accent, #2dd4bf)";
+  const ring: React.CSSProperties = {
+    width: 88, height: 88, borderRadius: 999, flexShrink: 0, overflow: "hidden", position: "relative", zIndex: 1,
+    boxShadow: `0 0 0 3px ${accent}, 0 0 28px rgba(var(--oma-accent-rgb, 45,212,191),0.6)`,
+    display: "flex", alignItems: "center", justifyContent: "center",
+    background: "rgba(var(--oma-accent-rgb, 45,212,191),0.18)", color: accent,
+  };
+  return (
+    <div className={`oma-al-themed ${phase === "in" ? "oma-al-themed-in" : "oma-al-themed-out"}`} style={{ width: 700, ...ownVars }}>
+      {phase === "in" && (
+        <span className="oma-al-burst" aria-hidden>
+          {BURST.map(i => (
+            <span key={i} className="oma-al-p" style={{
+              ["--a" as string]: `${(360 / BURST.length) * i + (i % 2) * 7}deg`,
+              ["--d" as string]: `${200 + ((i * 37) % 5) * 34}px`,
+              animationDelay: `${180 + (i % 5) * 40}ms`,
+            }} />
+          ))}
+        </span>
+      )}
+      <div data-oma-tile data-oma-alert style={{
+        position: "relative", ...tileChrome(0.9, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg),
+        padding: "26px 30px", display: "flex", alignItems: "center", gap: 24, overflow: "hidden",
+      }}>
+        <TopEdge radius={THEME_VARS.radiusLg} />
+        {config.showAvatar && event.image
+          ? <ThemedAvatar src={event.image} ring={ring} Icon={Icon} />
+          : <span style={ring}><Icon size={40} /></span>}
+        <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+          <span data-oma-title style={{
+            fontSize: 15, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", width: "fit-content",
+            color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad,
+          }}>{eyebrow}</span>
+          <span style={{ fontSize: 32, fontWeight: 700, color: "#fff", lineHeight: 1.15 }}>{headline}</span>
+          {(detail || message) && (
+            <span style={{ fontSize: 17, color: "rgba(255,255,255,0.65)" }}>{[detail, message && `„${message}“`].filter(Boolean).join(" · ")}</span>
+          )}
+        </div>
+        <Timer accent={accent} durationSec={config.durationSec} />
+      </div>
+    </div>
+  );
+}
+
+function ThemedAvatar({ src, ring, Icon }: { src: string; ring: React.CSSProperties; Icon: typeof Heart }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span style={ring}><Icon size={40} /></span>;
+  // eslint-disable-next-line @next/next/no-img-element -- OBS-Browserquelle, Twitch-CDN
+  return <span style={ring}><img src={src} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>;
+}
+
 export function AlertCard(props: CardProps) {
   switch (props.config.style) {
+    case "theme": return <ThemedAlert {...props} />;
     case "banner": return <BannerAlert {...props} />;
     case "neon": return <NeonAlert {...props} />;
     case "trophy": return <TrophyAlert {...props} />;
@@ -282,6 +344,7 @@ export function AlertStyles() {
       .oma-al-toast-in { animation: oma-al-toast-in 550ms cubic-bezier(0.16,1,0.3,1) both; }
       .oma-al-toast-out { animation: oma-al-toast-out ${EXIT_MS}ms ease-in both; }
       .oma-lite .oma-al-spark, .oma-lite .oma-al-confetti, .oma-lite .oma-al-shine { display: none; }
+      ${ALERT_SKIN_CSS}
       @media (prefers-reduced-motion: reduce) {
         [class*="oma-al-"]:not(.oma-al-timer) { animation-duration: 1ms !important; }
       }
@@ -295,7 +358,8 @@ let audioCtx: AudioContext | null = null;
 
 /** Kurzer Alert-Ton, synthetisch erzeugt. In OBS braucht die Browserquelle Ton-Ausgabe
  *  (Standard: läuft über den Desktop-Ton bzw. "Audio über OBS steuern"). */
-export function playAlertSound(sound: AlertSound, volume: number) {
+export function playAlertSound(soundSetting: AlertSound, volume: number, preset?: ThemePresetKey | null) {
+  const sound = resolveAlertSound(soundSetting, preset);
   if (sound === "none" || volume <= 0 || typeof window === "undefined") return;
   try {
     audioCtx ??= new AudioContext();
@@ -323,6 +387,11 @@ export function playAlertSound(sound: AlertSound, volume: number) {
       case "pop": tone(620, 0, 0.16, "sine", 1, 180); tone(1200, 0.02, 0.08, "triangle", 0.3); break;
       case "fanfare": [523.25, 659.25, 783.99].forEach((f, i) => tone(f, i * 0.11, 0.22, "triangle", 0.7)); tone(1046.5, 0.33, 0.8, "triangle", 0.8); tone(783.99, 0.33, 0.8, "sine", 0.35); break;
       case "coin": tone(1046.5, 0, 0.09, "square", 0.25); tone(1568, 0.08, 0.45, "square", 0.25); break;
+      case "synth": [261.63, 329.63, 392, 523.25].forEach((f, i) => { tone(f, i * 0.07, 0.5, "sawtooth", 0.18); tone(f * 1.005, i * 0.07, 0.5, "sawtooth", 0.12); }); tone(1046.5, 0.3, 0.9, "triangle", 0.3); break;
+      case "glitch": [0, 0.05, 0.1, 0.17, 0.22].forEach((t, i) => tone([220, 1760, 330, 2637, 440][i], t, 0.05, "square", 0.22)); tone(880, 0.3, 0.35, "square", 0.18, 440); break;
+      case "bells": [1318.5, 1567.98, 1318.5, 1975.53].forEach((f, i) => { tone(f, i * 0.12, 0.9, "sine", 0.5); tone(f * 2.76, i * 0.12, 0.35, "sine", 0.08); }); break;
+      case "levelup": [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.07, i === 4 ? 0.6 : 0.12, "square", 0.2)); break;
+      case "sparkle": [1567.98, 2093, 2637, 3135.96, 2637].forEach((f, i) => tone(f, i * 0.06, 0.5, "sine", 0.35)); break;
       case "whoosh": {
         const len = Math.floor(ctx.sampleRate * 0.7);
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -354,7 +423,7 @@ export function playAlertSound(sound: AlertSound, volume: number) {
 
 /** Neue Twitch-Ereignisse nacheinander als Alert zeigen (mit Ton). Beim Öffnen der Quelle werden
  *  nur ganz frische Ereignisse (< 15 s) noch gezeigt, ältere gelten als gesehen. */
-export function AlertLayer({ twitch, config }: { twitch: OverlayTwitch | null; config: AlertConfig }) {
+export function AlertLayer({ twitch, config, preset }: { twitch: OverlayTwitch | null; config: AlertConfig; /** Wirksamer Overlay-Stil — für den Ton „Wie Stil“. */ preset?: ThemePresetKey | null }) {
   const seen = useRef<Set<string> | null>(null);
   // Warteschlange und Ablauf über Timer (Ref) — gerendert wird nur der aktuelle Alert.
   const queue = useRef<OverlayTwitchEvent[]>([]);
@@ -363,6 +432,8 @@ export function AlertLayer({ twitch, config }: { twitch: OverlayTwitch | null; c
   const [current, setCurrent] = useState<{ event: OverlayTwitchEvent; phase: AlertPhase } | null>(null);
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
+  const presetRef = useRef(preset);
+  useEffect(() => { presetRef.current = preset; }, [preset]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   useEffect(() => {
@@ -388,7 +459,7 @@ export function AlertLayer({ twitch, config }: { twitch: OverlayTwitch | null; c
       busy.current = true;
       const durationMs = configRef.current.durationSec * 1000;
       setCurrent({ event: next, phase: "in" });
-      playAlertSound(configRef.current.sound, configRef.current.volume);
+      playAlertSound(configRef.current.sound, configRef.current.volume, presetRef.current);
       later(() => setCurrent(c => (c ? { ...c, phase: "out" } : c)), durationMs);
       later(showNext, durationMs + EXIT_MS + 250);
     };

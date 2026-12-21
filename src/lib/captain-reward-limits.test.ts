@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { capCaptainRewardFields } from "./captain-reward-limits";
 
-describe("Belohnungs-Obergrenzen für Squad-Captains", () => {
+describe("Belohnungs-Obergrenzen für Team-Captains", () => {
   test("Platzierungen und Teilnahme werden gekappt, Zusatzfelder bleiben", () => {
     const out = capCaptainRewardFields({
       placementRewardsJson: {

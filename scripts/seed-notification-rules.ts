@@ -8,7 +8,7 @@
  * vorhanden — alles andere bekommt einen neuen sinnvollen Default.
  */
 import { prisma } from "@/lib/prisma";
-import { EVENT_PERSONAL_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
+import { EVENT_PERSONAL_RULES, NEWS_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
 
 // Typ und die persönlichen Event-Meldungen (Check-in, Auslosung, …) liegen in src/lib, damit
 // notify-dispatch.ts sie auch ohne Seed-Lauf als Standard nutzen kann.
@@ -474,6 +474,16 @@ const RULES: RuleSeed[] = [
     urlTemplate: "{url}",
   },
   {
+    key: "feature_feedback",
+    label: "Funktionen: Antwort auf dein Feedback",
+    description: "Wenn das Team auf dein Feedback antwortet oder ein gemeldetes Problem bzw. ein Wunsch erledigt ist — auch wenn du dort „Ich auch“ geklickt hast.",
+    category: "community_jobs",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
+    titleTemplate: "{title}",
+    bodyTemplate: "{text}",
+    urlTemplate: "{url}",
+  },
+  {
     key: "event_proposal_interest",
     label: "Event-Vorschlag: jemand wäre dabei",
     description: "Wenn jemand bei deinem Event-Vorschlag „Ich wäre dabei“ sagt.",
@@ -729,6 +739,7 @@ const RULES: RuleSeed[] = [
     urlTemplate: "/profile",
   },
   ...EVENT_PERSONAL_RULES,
+  ...NEWS_RULES,
 ];
 
 async function main() {

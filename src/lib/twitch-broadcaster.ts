@@ -1,3 +1,4 @@
+import type { ModAction } from "@/lib/studio/chat";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -7,14 +8,20 @@ import { appBaseUrl } from "@/lib/brand";
 /**
  * Optionaler Twitch-Login des Streamers ("Mit Twitch anmelden" im Profil) — zusätzlich zum bloßen
  * Kanalnamen. Nur damit sind Follower, Subs, Bits und Raids fürs Overlay (Letzter Follower/Sub,
- * Follower-Ziel, Alerts) zugänglich. Berechtigungen: nur lesen, nichts im Namen des Streamers tun.
+ * Follower-Ziel, Alerts) zugänglich. Berechtigungen: lesen – und Streamtitel/Kategorie ändern, aber nur auf
+ * Knopfdruck des Streamers in OMA Hub Studio (lib/studio/broadcast.ts). Chat-Nachrichten (user:write:chat) schreibt
+ * nur OMA Hub Studio und nur, was der Streamer dort selbst einschaltet (lib/studio/chat.ts) – die Webseite postet nichts.
  *
  * Ereignisse kommen per EventSub-Webhook (/api/twitch/eventsub) in Echtzeit; ohne öffentliche URL
  * (lokal) oder falls Twitch die Abos widerruft, fragt lib/twitch-events.ts die Follower ab.
  * Tokens liegen AES-256-GCM-verschlüsselt in TwitchBroadcaster (Schlüssel aus AUTH_SECRET).
  */
 
-export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read"];
+export const BROADCASTER_SCOPES = [
+  "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast", "user:write:chat",
+  // Moderieren aus OMA Hub Studio (Nachricht löschen, Timeout, Bann) – im eigenen Kanal und dort, wo der Streamer Mod ist
+  "moderator:manage:chat_messages", "moderator:manage:banned_users",
+];
 export const BROADCASTER_STATE_COOKIE = "oma_twitch_bc_state";
 
 const CLIENT_ID = process.env.TWITCH_CLIENT_ID ?? "";
@@ -138,6 +145,106 @@ export async function broadcasterToken(userId: string): Promise<{ token: string;
     },
   });
   return { token: fresh.access_token, twitchUserId: row.twitchUserId };
+}
+
+/** Titel und Kategorie des eigenen Kanals (Helix "Get Channel Information"). canEdit = Recht zum Ändern erteilt. */
+export async function fetchChannelInfo(userId: string): Promise<
+  { connected: false } | { connected: true; login: string; canEdit: boolean; title: string; gameId: string; gameName: string }
+> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { login: true, scopes: true } });
+  if (!row) return { connected: false };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { connected: false };
+  const res = await fetch(`https://api.twitch.tv/helix/channels?broadcaster_id=${auth.twitchUserId}`, {
+    headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${auth.token}` }, cache: "no-store",
+  }).catch(() => null);
+  if (!res?.ok) throw new Error("Twitch antwortet nicht");
+  const c = ((await res.json()) as { data?: { title?: string; game_id?: string; game_name?: string }[] }).data?.[0] ?? {};
+  return {
+    connected: true, login: row.login, canEdit: row.scopes.split(" ").includes("channel:manage:broadcast"),
+    title: c.title ?? "", gameId: c.game_id ?? "", gameName: c.game_name ?? "",
+  };
+}
+
+/** Titel und/oder Kategorie setzen (Helix "Modify Channel Information"). */
+export async function updateChannelInfo(userId: string, patch: { title?: string; gameId?: string }): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  if (!row.scopes.split(" ").includes("channel:manage:broadcast")) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Ändern von Titel und Spiel fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const body: Record<string, string> = {};
+  if (patch.title !== undefined) body.title = patch.title;
+  if (patch.gameId !== undefined) body.game_id = patch.gameId;
+  const res = await fetch(`https://api.twitch.tv/helix/channels?broadcaster_id=${auth.twitchUserId}`, {
+    method: "PATCH", cache: "no-store",
+    headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (res?.status === 204 || res?.ok) return { ok: true };
+  const msg = res ? (((await res.json().catch(() => ({}))) as { message?: string }).message ?? `Twitch: Fehler ${res.status}`) : "Twitch nicht erreichbar";
+  return { error: msg, status: res?.status === 400 ? 400 : 502 };
+}
+
+/** Nachricht im eigenen Twitch-Chat senden (Helix "Send Chat Message", braucht user:write:chat). */
+export async function sendChatMessage(userId: string, message: string): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  if (!row.scopes.split(" ").includes("user:write:chat")) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Schreiben im Chat fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const res = await fetch("https://api.twitch.tv/helix/chat/messages", {
+    method: "POST", cache: "no-store",
+    headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ broadcaster_id: auth.twitchUserId, sender_id: auth.twitchUserId, message }),
+  }).catch(() => null);
+  if (!res) return { error: "Twitch nicht erreichbar", status: 502 };
+  const body = (await res.json().catch(() => ({}))) as { data?: { is_sent?: boolean; drop_reason?: { message?: string } | null }[]; message?: string };
+  if (!res.ok) return { error: body.message ?? `Twitch: Fehler ${res.status}`, status: res.status === 400 || res.status === 429 ? res.status : 502 };
+  const d = body.data?.[0];
+  if (d && d.is_sent === false) return { error: d.drop_reason?.message ?? "Twitch hat die Nachricht nicht gesendet", status: 422 };
+  return { ok: true };
+}
+
+/**
+ * Moderieren (Helix "Delete Chat Messages" / "Ban User" / "Unban User") – als Moderator ist immer der Streamer selbst
+ * eingetragen; broadcasterId ist der Kanal (eigener oder einer, in dem er Mod ist).
+ */
+export async function moderateChat(userId: string, a: ModAction): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  const need = a.action === "delete" ? "moderator:manage:chat_messages" : "moderator:manage:banned_users";
+  if (!row.scopes.split(" ").includes(need)) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Moderieren fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const q = new URLSearchParams({ broadcaster_id: a.broadcasterId, moderator_id: auth.twitchUserId });
+  let url: string;
+  let init: RequestInit;
+  const headers: Record<string, string> = { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}` };
+  if (a.action === "delete") {
+    q.set("message_id", a.messageId);
+    url = `https://api.twitch.tv/helix/moderation/chat?${q}`;
+    init = { method: "DELETE", headers };
+  } else if (a.action === "unban") {
+    q.set("user_id", a.userId);
+    url = `https://api.twitch.tv/helix/moderation/bans?${q}`;
+    init = { method: "DELETE", headers };
+  } else {
+    url = `https://api.twitch.tv/helix/moderation/bans?${q}`;
+    const data: Record<string, string | number> = { user_id: a.userId };
+    if (a.action === "timeout") data.duration = a.duration;
+    if (a.reason) data.reason = a.reason;
+    init = { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ data }) };
+  }
+  const res = await fetch(url, { ...init, cache: "no-store" }).catch(() => null);
+  if (!res) return { error: "Twitch nicht erreichbar", status: 502 };
+  if (res.ok) return { ok: true };
+  const msg = ((await res.json().catch(() => ({}))) as { message?: string }).message;
+  if (res.status === 403) return { error: "Du bist in diesem Kanal kein Moderator", status: 403 };
+  if (res.status === 404) return { error: "Nachricht nicht gefunden (zu alt oder schon gelöscht)", status: 404 };
+  if (res.status === 400) return { error: msg ?? "Twitch hat die Aktion abgelehnt", status: 400 };
+  if (res.status === 429) return { error: "Zu viele Aktionen – kurz warten", status: 429 };
+  return { error: msg ?? `Twitch: Fehler ${res.status}`, status: 502 };
 }
 
 /** Follower-Zahl und neuester Follower (Helix "Get Channel Followers", braucht moderator:read:followers). */

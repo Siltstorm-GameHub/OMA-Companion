@@ -42,7 +42,7 @@ describe("Startseiten-Event: Priorität", () => {
   test("Empfehlung: Relevanz vor Datum, volle Events nie", () => {
     const soon = ev({ startAt: day(1) });
     const mine = ev({ startAt: day(4), relevance: ["Dein Spiel"] });
-    const full = ev({ startAt: day(1), relevance: ["Dein Squad", "Dein Spiel"], maxPlayers: 4, playerCount: 4 });
+    const full = ev({ startAt: day(1), relevance: ["Dein Team", "Dein Spiel"], maxPlayers: 4, playerCount: 4 });
     const f = pickHomeFeature([soon, mine, full], null, NOW);
     assert.ok(f.kind === "recommend" && f.ev.id === mine.id);
     const g = pickHomeFeature([ev({ startAt: day(6) }), soon], null, NOW);

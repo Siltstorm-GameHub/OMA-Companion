@@ -18,18 +18,22 @@ export type SeriesEvent = {
   id: string; title: string; startAt: Date | string; endAt?: Date | string | null; status: string; slotIndex?: number | null;
   maxPlayers: number | null; hidden: boolean; tournamentStatus: string | null;
   _count: { registrations: number };
+  completionData?: string | null;
 };
 // "closed" heißt nur "voll" und braucht nach dem Termin trotzdem einen Abschluss
 export const NOT_ACTIVE_STATUSES = ["finished", "archived", "cancelled"];
-export type SettingsTabKey = "general" | "schedule" | "goal" | "rewards" | "polls" | "stats";
+export type SettingsTabKey = "general" | "schedule" | "scoring" | "extras" | "overlay";
 export const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
-  { key: "general", label: "Allgemein" },
-  { key: "schedule", label: "📅 Termine" },
-  { key: "goal",    label: "🎯 Ziel" },
-  { key: "rewards", label: "Belohnungen" },
-  { key: "polls",   label: "Umfragen" },
-  { key: "stats",   label: "Stats & Bonus" },
+  { key: "general",  label: "Allgemein" },
+  { key: "schedule", label: "Termine" },
+  // Statistiken, Tabellenpunkte, Dominion, Saisonbonus und feste Belohnungen
+  { key: "scoring",  label: "Wertung" },
+  // Community-Ziel und Umfragen
+  { key: "extras",   label: "Ziel & Umfragen" },
+  // Overlay-Look der Termine (components/overlay/eventLook.ts)
+  { key: "overlay",  label: "Overlay" },
 ];
+
 // Spiegelt die Logik der "Braucht Aufmerksamkeit"-Kacheln im Admin-Dashboard, damit man
 // auch direkt in der Eventreihe sieht, welches Event gerade Handlung braucht.
 export function needsAttention(ev: SeriesEvent): { label: string; href: string } | null {
@@ -82,9 +86,10 @@ export const DEFAULT_POLL_ITEM: PollConfig = {
   customAnswers: [],
   startOffsetHours: 0,
   endOffsetHours: 24,
-  participationCoins: 10,
+  // Münzen fürs Abstimmen und den Umfragesieg sind fest (lib/reward-rules.ts)
+  participationCoins: 0,
   participationSeriesPoints: 0,
-  winnerCoins: 100,
+  winnerCoins: 0,
   winnerRankPoints: 0,
 };
 export const STATUS_CONFIG: Record<string, { label: string; cls: string }> = {
@@ -172,6 +177,17 @@ export function Section({ title, children, overflowVisible, instant }: { title: 
     </div>
   );
 }
+/** Eingeklappter Bereich für Übersichten und selten Gebrauchtes */
+export function Collapsible({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <details className="rounded-control border border-line bg-surface-2/50">
+      <summary className="cursor-pointer select-none px-4 py-2.5 text-xs font-semibold text-subtle uppercase tracking-wider">
+        {title}{hint && <span className="ml-1.5 font-normal normal-case tracking-normal">· {hint}</span>}
+      </summary>
+      <div className="px-4 pb-3 pt-1 space-y-3">{children}</div>
+    </details>
+  );
+}
 /** Kennzeichen für Bereiche/Knöpfe, die sofort speichern */
 export function InstantBadge() {
   return (
@@ -201,6 +217,8 @@ export type SeriesDetailProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   series: any; allUsers: User[]; squads?: SquadOption[]; hasActiveSibling?: boolean; isModerator?: boolean;
   isAdmin?: boolean;
+  /** Auszahlung je abgeschlossenem Termin (Summe aus dem Abschluss-Ledger) */
+  payouts?: { id: string; title: string; startAt: string; coins: number; rankPoints: number; users: number }[];
   /** Archivierte Saison ohne spätere Saison — der Abschluss kann noch aufgehoben werden */
   canUndoCompletion?: boolean;
   /** Anzahl Saisons der Saison-Gruppe (inkl. dieser) */

@@ -7,7 +7,7 @@
 // erreicht, bekommt jeder mit mindestens `minContribution` die Belohnung. Idempotent über finalizedAt.
 
 import { prisma } from "@/lib/prisma";
-import { createNotification } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
 
 export type ChallengeMetric = "lines" | "score";
@@ -156,8 +156,7 @@ export async function finalizeDueBlocksChallenges(now: Date = new Date()): Promi
     const unit = METRIC_LABEL[metric];
     for (const r of qualified) {
       if (succeeded) await payReward(r.userId, c.rewardCoins, c.rewardRankPoints, `OMA Blocks Challenge: ${event.title}`);
-      await createNotification(r.userId, {
-        type: "badge",
+      await notifyUsers([r.userId], "event_personal", {
         title: succeeded ? `Challenge geschafft: ${event.title}` : `Challenge knapp verfehlt: ${event.title}`,
         body: succeeded
           ? `Die Community hat ${total.toLocaleString("de-DE")} ${unit} geschafft — dein Beitrag: ${r.value.toLocaleString("de-DE")}.` +

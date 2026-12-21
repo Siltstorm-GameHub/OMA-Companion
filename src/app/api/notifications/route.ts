@@ -10,7 +10,7 @@ export async function GET() {
     prisma.inAppNotification.findMany({
       where: { userId: session.user.id },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 150,
       select: { id: true, type: true, title: true, body: true, url: true, read: true, createdAt: true },
     }),
     prisma.inAppNotification.count({

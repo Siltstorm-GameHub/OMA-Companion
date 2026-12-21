@@ -7,7 +7,8 @@ import { Tv2, ArrowRight, ArrowLeft, Check, Smartphone } from "@/components/icon
 import PresetPicker from "@/components/overlay/PresetPicker";
 import { matchingPreset, type LayoutPreset } from "@/components/overlay/layoutPresets";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
-import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBackgrounds";
+import { ThemePresetPicker } from "@/components/overlay/ThemeEditor";
+import { DEFAULT_THEME, type OverlayTheme, type ThemePresetKey } from "@/components/overlay/theme";
 import type { OverlayLayouts } from "@/components/overlay/OverlayLayoutsEditor";
 import SceneLink, { obsDragUrl } from "./SceneLink";
 import LiveControlQr, { LIVE_CONTROL_PATH } from "./LiveControlQr";
@@ -22,11 +23,11 @@ const STEPS = ["In OBS einfügen", "Verbindung prüfen", "Aussehen wählen", "Li
  * gespeichert, danach geht es zur normalen Einstellungsseite.
  */
 export default function OverlaySetupWizard({
-  overlayUrl, layouts, pauseBackground: initialBackground, onClose,
-}: { overlayUrl: string; layouts: OverlayLayouts; pauseBackground: string; onClose: () => void }) {
+  overlayUrl, layouts, theme: initialTheme, onClose,
+}: { overlayUrl: string; layouts: OverlayLayouts; theme: OverlayTheme; onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [preset, setPreset] = useState<string | null>(() => matchingPreset(layouts.event, layouts.profile));
-  const [background, setBackground] = useState(initialBackground);
+  const [style, setStyle] = useState<ThemePresetKey>(initialTheme.preset);
   const connection = useOverlayConnection(5000);
 
   async function save(body: Record<string, unknown>) {
@@ -42,9 +43,11 @@ export default function OverlaySetupWizard({
     await save({ event: p.event, profile: p.profile });
   }
 
-  async function pickBackground(key: string) {
-    setBackground(key);
-    await save({ pauseBackground: key });
+  // Ein neuer Stil bringt seinen ganzen Look mit (wie unter Aussehen); den Hintergrund der Pause passt
+  // „Passend zum Stil“ von selbst an.
+  async function pickStyle(preset: ThemePresetKey) {
+    setStyle(preset);
+    await save({ theme: { ...DEFAULT_THEME, preset } });
   }
 
   function finish() {
@@ -113,29 +116,12 @@ export default function OverlaySetupWizard({
             <p className="text-sm text-gray-400 mt-1">Wird sofort übernommen – in OBS siehst du es nach wenigen Sekunden. Alles lässt sich später ändern.</p>
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-200 mb-2">Anordnung</p>
-            <PresetPicker active={preset} onPick={pickPreset} />
+            <p className="text-sm font-medium text-gray-200 mb-2">Stil</p>
+            <ThemePresetPicker active={style} onPick={pickStyle} />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-200 mb-2">Hintergrund für Pause & Clips</p>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {PAUSE_BACKGROUNDS.slice(0, 12).map(bg => (
-                <button
-                  key={bg.key}
-                  type="button"
-                  onClick={() => pickBackground(bg.key)}
-                  aria-pressed={background === bg.key}
-                  title={bg.label}
-                  className={`relative aspect-video rounded-lg overflow-hidden ${background === bg.key ? "ring-2 ring-teal-400" : "ring-1 ring-white/10 hover:ring-white/30"}`}
-                  style={{
-                    backgroundImage: bg.image ? `${bg.overlay}, url(${pauseThumbnail(bg)})` : `${bg.overlay}, repeating-conic-gradient(#2a2a32 0% 25%, #1c1c22 0% 50%) 50% / 12px 12px`,
-                    backgroundSize: "cover", backgroundPosition: "center",
-                  }}
-                >
-                  <span className="absolute inset-x-0 bottom-0 px-1 py-0.5 text-[10px] text-white bg-black/60 truncate">{bg.label}</span>
-                </button>
-              ))}
-            </div>
+            <p className="text-sm font-medium text-gray-200 mb-2">Anordnung</p>
+            <PresetPicker active={preset} onPick={pickPreset} />
           </div>
         </div>
       )}

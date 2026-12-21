@@ -4,6 +4,16 @@ import { timelineStates } from "./series-timeline";
 import { timelineWindow } from "./series-context";
 
 describe("Saison-Verlauf", () => {
+  test("Termin, der nicht stattfand, ist weder gespielt noch der nächste", () => {
+    assert.deepEqual(
+      timelineStates([
+        { status: "finished", gamePhaseDone: true, notHeld: true },
+        { status: "open", gamePhaseDone: false },
+      ]),
+      ["notHeld", "next"],
+    );
+  });
+
   test("erster offener Termin ist der nächste", () => {
     assert.deepEqual(
       timelineStates([

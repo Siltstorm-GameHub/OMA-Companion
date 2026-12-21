@@ -24,3 +24,13 @@ export function isRecentlyFinished(
 ): boolean {
   return now.getTime() - getEventEndedAt(ev).getTime() <= RECENTLY_FINISHED_MS;
 }
+
+/**
+ * Abschluss "Fand nicht statt" (completionData.notHeld): niemand war da bzw. kein Match wurde gespielt.
+ * Das Event ist abgeschlossen, hat aber kein Ergebnis — keine Belohnungen, keine Ergebnis-Hinweise,
+ * in Reihen als "fand nicht statt" markiert (zählt nicht als gespielt, unterbricht keine Dominion-Serie).
+ */
+export function isNotHeld(completionData: string | null | undefined): boolean {
+  if (!completionData) return false;
+  try { return (JSON.parse(completionData) as { notHeld?: boolean }).notHeld === true; } catch { return false; }
+}

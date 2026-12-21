@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { clampHandling, DEFAULT_HANDLING, Input, type HandlingSettings } from "@/lib/blocks/engine";
+import { blocksAudio } from "./audio";
 
 export type Action = "left" | "right" | "soft" | "cw" | "ccw" | "r180" | "hard" | "hold";
 
@@ -194,10 +195,21 @@ export interface BlocksSettings {
   gamepad: boolean;
   /** Controller-Belegung. */
   pad: PadBindings;
+  /** Musik-Lautstärke 0–100 (0 = aus). */
+  musicVolume: number;
+  /** Effekt-Lautstärke 0–100 (0 = aus). */
+  sfxVolume: number;
+}
+
+export const DEFAULT_MUSIC_VOLUME = 40;
+export const DEFAULT_SFX_VOLUME = 60;
+
+export function normalizeVolume(v: unknown, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : fallback;
 }
 
 const STORAGE_KEY = "oma-blocks-settings";
-const DEFAULTS: BlocksSettings = { handling: DEFAULT_HANDLING, ghost: true, touchControls: "auto", gestures: true, gestureSensitivity: 3, haptics: true, keys: defaultKeyBindings(), gamepad: true, pad: defaultPadBindings() };
+const DEFAULTS: BlocksSettings = { handling: DEFAULT_HANDLING, ghost: true, touchControls: "auto", gestures: true, gestureSensitivity: 3, haptics: true, keys: defaultKeyBindings(), gamepad: true, pad: defaultPadBindings(), musicVolume: DEFAULT_MUSIC_VOLUME, sfxVolume: DEFAULT_SFX_VOLUME };
 
 function load(): BlocksSettings {
   try {
@@ -214,6 +226,8 @@ function load(): BlocksSettings {
       keys: normalizeKeyBindings(p.keys),
       gamepad: p.gamepad !== false,
       pad: normalizePadBindings(p.pad),
+      musicVolume: normalizeVolume(p.musicVolume, DEFAULT_MUSIC_VOLUME),
+      sfxVolume: normalizeVolume(p.sfxVolume, DEFAULT_SFX_VOLUME),
     };
   } catch {
     return DEFAULTS;
@@ -227,8 +241,15 @@ export function useBlocksSettings(): [BlocksSettings, (s: BlocksSettings) => voi
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSettings(load());
   }, []);
+  // Lautstärken gelten sofort (auch mitten in der Runde)
+  useEffect(() => {
+    blocksAudio.setVolumes(settings.musicVolume / 100, settings.sfxVolume / 100);
+  }, [settings.musicVolume, settings.sfxVolume]);
   const save = useCallback((s: BlocksSettings) => {
-    const next = { ...s, handling: clampHandling(s.handling), keys: normalizeKeyBindings(s.keys), pad: normalizePadBindings(s.pad) };
+    const next = {
+      ...s, handling: clampHandling(s.handling), keys: normalizeKeyBindings(s.keys), pad: normalizePadBindings(s.pad),
+      musicVolume: normalizeVolume(s.musicVolume, DEFAULT_MUSIC_VOLUME), sfxVolume: normalizeVolume(s.sfxVolume, DEFAULT_SFX_VOLUME),
+    };
     setSettings(next);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

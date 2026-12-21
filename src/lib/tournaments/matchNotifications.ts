@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import { knockoutRoundLabel } from "./groupStage";
+import { teamEntryInfo } from "@/lib/team-entries";
 
 const displayName = (u: { username: string | null; name: string | null } | null) => u?.username ?? u?.name ?? "deinem Gegner";
 
@@ -29,6 +30,8 @@ async function send(eventId: string, matchIds: string[]) {
     where: { id: { in: userIds } },
     select: { id: true, username: true, name: true },
   })).map(u => [u.id, u]));
+  // Team-Modus: im Baum stehen Team-Meldungen — Meldung an das ganze Lineup, Gegner = Teamname
+  const teams = await teamEntryInfo(userIds.filter(id => !users.has(id)));
 
   for (const m of matches) {
     if (!m.player1Id || !m.player2Id) continue;
@@ -37,10 +40,10 @@ async function send(eventId: string, matchIds: string[]) {
       : `Runde ${m.round}`;
     for (const [me, opp] of [[m.player1Id, m.player2Id], [m.player2Id, m.player1Id]] as const) {
       await dispatchNotification("match_ready", {
-        users: [me],
+        users: teams.get(me)?.userIds ?? [me],
         placeholders: {
           "{eventName}": event.title,
-          "{opponent}": displayName(users.get(opp) ?? null),
+          "{opponent}": teams.get(opp)?.name ?? displayName(users.get(opp) ?? null),
           "{round}": stage,
         },
         urlOverride: `/tournament/${eventId}`,

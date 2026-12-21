@@ -1,32 +1,34 @@
 "use client";
-import SeriesTabLegacy from "./SeriesTabLegacy";
-import { Coins, Vote, Flame, Trophy } from "@/components/icons";
+import { DOMINION_POINTS, DOMINION_STREAK } from "@/lib/reward-rules";
+import { ruleCategory } from "@/lib/event-rules-guard";
+import { Vote, Flame, Trophy } from "@/components/icons";
 import { dominionTriggerOptions, DOMINION_SPECTATOR } from "@/lib/dominion-triggers";
-import RankPointsIcon from "@/components/RankPointsIcon";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
 import MatchParticipationField from "@/components/admin/MatchParticipationField";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, Section } from "./series-shared";
-import { LimitHint } from "../../neu/wizard/shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
-/** Reiter "Stats & Bonus": Statistiken, Sieger-Ermittlung, Dominion Bonus. */
+/** Teil des Reiters "Wertung" (SeriesTabScoring): Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isModerator, rewardLimits, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionCoins, setDominionCoins, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, lockedNotice, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
+  const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
+  // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
+  // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
+  const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
   return (
     <>
-          {lockedNotice}
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
           {/* Statistiken — EINE Liste: wird in jedem Event erfasst, Punkte gelten für den Skill-Index im
               Event und (gleich oder mit ⇄ abweichend) für die Reihentabelle */}
           <Section title="Statistiken">
             <p className="text-xs text-subtle mb-2">
-              Werden in jedem Event der Reihe erfasst. Die Punkte gelten im Event (Eventpunkte) und in der
-              Reihentabelle — mit ⇄ legst du für die Reihentabelle eigene Punkte fest. Zusatz-Stats nur für ein
-              einzelnes Event ergänzt du dort im Reiter „Spielplan“.
+              {eventPointsUsed
+                ? <>Werden in jedem Event der Reihe erfasst. Die Punkte sind <strong className="text-muted">Eventpunkte</strong> (ihre Summe entscheidet den Platz im Termin) und zählen gleichzeitig als <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle — mit ⇄ legst du eigene Tabellenpunkte fest.</>
+                : <>Werden in jedem Event der Reihe erfasst. Den Platz im Termin entscheidet „{winnerStatField}“ (Sieger-Ermittlung), daher sind die Punkte hier reine <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle.</>}
+              {" "}Zusatz-Stats nur für ein einzelnes Event ergänzt du dort im Reiter „Spielplan“.
             </p>
             <StatRowsEditor
               rows={statRows}
@@ -35,6 +37,7 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                 if (winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT && !deriveEventStatFields(rows).includes(winnerStatField)) setWinnerStatField("");
               }}
               showLeagueOverride
+              eventPointsUsed={eventPointsUsed}
               showLatestToggle
               // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (ohne festes Format: je Termin möglich)
               showMatchWinToggle={isTournamentSeries && (!fixedFormat || supportsMatchWin(fixedFormat))}
@@ -55,7 +58,8 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
             </Section>
           )}
 
-          {/* Dominion Bonus */}
+          {/* Dominion Bonus — nur Turnier und Special, nur Tabellenpunkte (lib/event-rules-guard.ts) */}
+          {(ruleCat === "competitive" || ruleCat === "special" || dominionEnabled) && (
           <Section title="Dominion Bonus">
             <div className="space-y-3">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -92,41 +96,29 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-xs text-subtle mb-1 block">Streak-Schwelle</label>
-                      <NumberInput min={1} value={dominionThreshold}
-                        onChange={e => setDominionThreshold(Number(e.target.value))} className={inputCls} />
+                  {dominionThreshold === DOMINION_STREAK && dominionSeriesPoints === DOMINION_POINTS ? (
+                    <p className="text-xs text-amber-300">Feste Regel: {DOMINION_STREAK}× in Folge → {DOMINION_POINTS} Tabellenpunkte.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-amber-200/80">
+                        Bisherige Einstellung: {dominionThreshold}× in Folge → {dominionSeriesPoints} Tabellenpunkte. Sie gilt bis zum Saisonende weiter, solange du sie nicht änderst.
+                      </p>
+                      <button type="button" onClick={() => { setDominionThreshold(DOMINION_STREAK); setDominionSeriesPoints(DOMINION_POINTS); }}
+                        className="text-xs rounded-control border border-warning/30 px-2.5 py-1.5 text-amber-300 hover:bg-amber-500/10 max-lg:min-h-10">
+                        Auf feste Regel umstellen ({DOMINION_STREAK}× → {DOMINION_POINTS} Tabellenpunkte)
+                      </button>
                     </div>
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><Coins className="w-3 h-3 text-amber-400" /> Münzen</label>
-                      <NumberInput min={0} value={dominionCoins}
-                        onChange={e => setDominionCoins(Number(e.target.value))} className={inputCls} />
-                      <LimitHint value={dominionCoins} max={rewardLimits?.dominionCoins} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={12} /> Tabellenpkt.</label>
-                      <NumberInput min={0} value={dominionSeriesPoints}
-                        onChange={e => setDominionSeriesPoints(Number(e.target.value))} className={inputCls} />
-                    </div>
-                  </div>
+                  )}
+                  <p className="text-xs text-subtle">Nur Tabellenpunkte für die Reihentabelle — keine Münzen und keine Rang-Punkte.</p>
                 </div>
               )}
             </div>
           </Section>
+          )}
 
           </fieldset>
           {aliasSection}
 
-          {/* Selten gebraucht: Altstand aus der Zeit vor der App (nur Mods) — eingeklappt */}
-          {isModerator && (
-            <details className="rounded-control border border-line bg-surface-2/50">
-              <summary className="cursor-pointer select-none px-4 py-2.5 text-xs font-semibold text-subtle uppercase tracking-wider">
-                Erweitert: Altstand (Legacy)
-              </summary>
-              <div className="p-3"><SeriesTabLegacy ctx={ctx} /></div>
-            </details>
-          )}
           </>
   );
 }

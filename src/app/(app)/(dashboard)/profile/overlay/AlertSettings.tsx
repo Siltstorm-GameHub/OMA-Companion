@@ -2,24 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Play, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw } from "@/components/icons";
-import { useOverlayAutoSave, SaveStatusBar } from "@/components/overlay/useOverlayAutoSave";
+import { Play, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw, Sparkles } from "@/components/icons";
+import type { SaveStatus } from "@/components/overlay/useOverlayAutoSave";
 import { AlertCard, AlertStyles, alertSlotStyle, playAlertSound, type AlertPhase } from "@/components/overlay/AlertCard";
 import {
   ALERT_ACCENTS, ALERT_POSITIONS, ALERT_SOUNDS, ALERT_STYLES, ALERT_TEXT_MAX, ALERT_TYPE_LABELS, DEFAULT_ALERT_CONFIG,
-  SAMPLE_EVENTS, TWITCH_EVENT_TYPES,
+  SAMPLE_EVENTS, TWITCH_EVENT_TYPES, resolveAlertSound,
   type AlertConfig, type AlertStyle, type OverlayTwitchEvent, type TwitchEventType,
 } from "@/components/overlay/twitchTypes";
+import { SKIN_CSS, THEME_PRESETS, themeCssVars, themeSkin, type OverlayTheme } from "@/components/overlay/theme";
 
 const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wide";
+/** Abschnitt innerhalb des Feinschliffs (dort schon in einer Glas-Karte). */
+const box = "rounded-xl border border-white/[0.06] p-4";
 const LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=alerts")}`;
 
 function sample(type: TwitchEventType): OverlayTwitchEvent {
   return { ...SAMPLE_EVENTS[type], id: `preview-${type}`, at: Date.now(), test: true };
 }
 
-/** 1920×1080-Bühne, auf die verfügbare Breite verkleinert. */
-function Stage({ children, className = "", background = true }: { children: React.ReactNode; className?: string; background?: boolean }) {
+/** 1920×1080-Bühne mit dem Overlay-Stil (für „Wie Stil“), auf die verfügbare Breite verkleinert. */
+function Stage({ children, theme, className = "" }: { children: React.ReactNode; theme: OverlayTheme; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   useEffect(() => {
@@ -31,11 +34,15 @@ function Stage({ children, className = "", background = true }: { children: Reac
   }, []);
   return (
     <div ref={ref} className={`relative w-full aspect-video overflow-hidden rounded-xl border border-white/[0.08] ${className}`}
-      style={background ? {
+      style={{
         // Angedeutetes Gameplay: Alerts sollen auch über bunten Szenen lesbar bleiben.
         background: "radial-gradient(circle at 20% 30%, #2d4a3e 0%, transparent 45%), radial-gradient(circle at 80% 70%, #4a2d3e 0%, transparent 50%), linear-gradient(135deg, #1a2130, #0f1218 60%, #23201a)",
-      } : undefined}>
-      <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transform: `scale(${scale})`, transformOrigin: "0 0", fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)", color: "#fff" }}>
+      }}>
+      <div data-oma-skin={themeSkin(theme)} style={{
+        ...(themeCssVars(theme) as React.CSSProperties),
+        position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transform: `scale(${scale})`, transformOrigin: "0 0",
+        fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff",
+      }}>
         {children}
       </div>
     </div>
@@ -43,17 +50,95 @@ function Stage({ children, className = "", background = true }: { children: Reac
 }
 
 /**
- * Reiter "Alerts" der Overlay-Einstellungen: Designvorschläge, Live-Vorschau, Farbe, Position,
- * Dauer, Ton, Texte je Ereignis, Follower-Ziel — und Test-Alerts direkt ins OBS-Overlay.
+ * Feinschliff → Alerts (Bereich „Aussehen“): Look, Farbe und Ton. „Wie Stil“ folgt dem Overlay-Stil.
+ */
+export function AlertLookPicker({ value: cfg, onChange: setCfg, theme }: {
+  value: AlertConfig; onChange: React.Dispatch<React.SetStateAction<AlertConfig>>; theme: OverlayTheme;
+}) {
+  const [run, setRun] = useState(0);
+  const set = <K extends keyof AlertConfig>(key: K, value: AlertConfig[K]) => setCfg(c => ({ ...c, [key]: value }));
+  const swatch = (color: string, active: boolean, onClick: () => void) => (
+    <button key={color} type="button" onClick={onClick} title={color}
+      className={`w-7 h-7 rounded-full border-2 transition-transform ${active ? "border-white scale-110" : "border-transparent hover:scale-105"}`}
+      style={{ background: color }} />
+  );
+  const styleLabel = THEME_PRESETS[theme.preset].label;
+  const soundName = ALERT_SOUNDS.find(s => s.key === resolveAlertSound("theme", theme.preset))?.label;
+
+  return (
+    <div className="space-y-5">
+      <style>{SKIN_CSS}</style>
+      <AlertStyles />
+      <div>
+        <p className="text-sm text-gray-200 font-medium mb-1.5">Look</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {ALERT_STYLES.map(s => {
+            const active = cfg.style === s.key;
+            const styleCfg = { ...cfg, style: s.key as AlertStyle, position: "center" as const };
+            return (
+              <button key={s.key} type="button" onClick={() => { set("style", s.key); setRun(r => r + 1); }} aria-pressed={active}
+                className={`text-left rounded-xl border p-2 transition-all ${active ? "border-teal-400/60 bg-teal-500/10" : "border-white/[0.08] hover:border-white/20"}`}>
+                <Stage theme={theme}>
+                  <div style={alertSlotStyle(styleCfg)}>
+                    <AlertCard key={`${s.key}-${active ? run : 0}`} event={sample("follow")} config={styleCfg} phase="in" />
+                  </div>
+                </Stage>
+                <p className={`mt-2 text-sm font-semibold flex items-center gap-1.5 ${active ? "text-teal-300" : "text-gray-200"}`}>
+                  {active && <Check className="w-3.5 h-3.5" />}
+                  {s.key === "theme" ? <>{s.label} <span className="text-[11px] font-normal text-gray-500">· {styleLabel}</span></> : s.label}
+                </p>
+                <p className="text-[11px] text-gray-500 leading-snug">{s.hint}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {cfg.style !== "theme" && (
+        <div>
+          <p className="text-sm text-gray-200 font-medium mb-1.5">Farbe</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {ALERT_ACCENTS.map(c => swatch(c, cfg.accent === c, () => set("accent", c)))}
+            <label className="relative w-7 h-7 rounded-full overflow-hidden border border-white/20 cursor-pointer" title="Eigene Farbe">
+              <input type="color" value={cfg.accent} onChange={e => set("accent", e.target.value)} className="absolute -inset-2 w-12 h-12 cursor-pointer" />
+            </label>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <p className="text-sm text-gray-200 font-medium mb-1.5">Ton</p>
+        <div className="flex items-center gap-2">
+          <select value={cfg.sound} onChange={e => set("sound", e.target.value as AlertConfig["sound"])} className="input-glass !w-auto !py-1.5 text-sm" aria-label="Ton">
+            {ALERT_SOUNDS.map(s => <option key={s.key} value={s.key}>{s.key === "theme" ? `Wie Stil (${soundName})` : s.label}</option>)}
+          </select>
+          <button type="button" onClick={() => playAlertSound(cfg.sound, Math.max(cfg.volume, 40), theme.preset)} disabled={cfg.sound === "none"}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-white/[0.08] text-gray-400 hover:text-white disabled:opacity-40">
+            <Play className="w-3.5 h-3.5" /> Probehören
+          </button>
+        </div>
+        <p className="text-[11px] text-gray-500 mt-1">Die Lautstärke stellst du weiter unten ein.</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Alerts unter Aussehen → Feinschliff → Alerts: an/aus, Vorschau, Test, Look und Ton (`lookPicker`),
+ * Position, Dauer, Lautstärke, Texte je Ereignis und Follower-Ziel. Gespeichert wird von der Seite;
+ * der Speicherstand steht in der gemeinsamen Statuszeile von „Aussehen“.
  */
 export default function AlertSettings({
-  initialAlerts, initialFollowGoal, connected, embedded = false,
-}: { initialAlerts: AlertConfig; initialFollowGoal: number | null; connected: boolean; /** In die Desktop-App eingebettet */ embedded?: boolean }) {
-  const [cfg, setCfg] = useState(initialAlerts);
-  const [goal, setGoal] = useState(initialFollowGoal ? String(initialFollowGoal) : "");
-  // Automatisch gespeichert wie die übrigen Reiter.
-  const goalNumber = Number(goal);
-  const saveStatus = useOverlayAutoSave({ alerts: cfg, followGoal: goal.trim() && goalNumber > 0 ? Math.round(goalNumber) : null });
+  value: cfg, onChange: setCfg, goal, onGoalChange: setGoal, saveStatus, theme, connected, embedded = false, lookPicker,
+}: {
+  value: AlertConfig; onChange: React.Dispatch<React.SetStateAction<AlertConfig>>;
+  goal: string; onGoalChange: (goal: string) => void; saveStatus: SaveStatus;
+  /** Wirksamer Grundstil — für Vorschau und Ton „Wie Stil“. */
+  theme: OverlayTheme;
+  connected: boolean; /** In die Desktop-App eingebettet */ embedded?: boolean;
+  /** Auswahl von Look, Farbe und Ton — steht direkt unter der Vorschau. */
+  lookPicker?: React.ReactNode;
+}) {
   const dirty = saveStatus !== "saved";
 
   // Vorschau: welcher Typ, Durchlauf-Zähler (key → Animation neu), Phase
@@ -77,12 +162,7 @@ export default function AlertSettings({
   function play(type: TwitchEventType = previewType) {
     setPreviewType(type);
     restart();
-    playAlertSound(cfg.sound, cfg.volume);
-  }
-
-  function pickStyle(style: AlertStyle) {
-    set("style", style);
-    restart();
+    playAlertSound(cfg.sound, cfg.volume, theme.preset);
   }
 
   async function testInObs(type: TwitchEventType) {
@@ -94,19 +174,17 @@ export default function AlertSettings({
     else toast.error("Test-Alert fehlgeschlagen");
   }
 
-  const swatch = (color: string, active: boolean, onClick: () => void) => (
-    <button key={color} type="button" onClick={onClick} title={color}
-      className={`w-7 h-7 rounded-full border-2 transition-transform ${active ? "border-white scale-110" : "border-transparent hover:scale-105"}`}
-      style={{ background: color }} />
-  );
+  // Allgemeine Farbe der festen Looks; bei „Wie Stil“ die Hauptfarbe des Stils.
+  const baseAccent = cfg.style === "theme" ? (theme.accent ?? THEME_PRESETS[theme.preset].accent) : cfg.accent;
 
   return (
     <div className="space-y-4">
+      <style>{SKIN_CSS}</style>
       <AlertStyles />
 
       {/* ── Twitch-Login ── */}
       {!connected && (
-        <div className="glass rounded-2xl p-5 border border-[#9146ff]/30 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="rounded-xl p-4 border border-[#9146ff]/30 bg-[#9146ff]/[0.06] flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex-1">
             <p className="flex items-center gap-2 text-sm font-semibold text-white"><Bell className="w-4 h-4 text-[#bf94ff]" /> Alerts brauchen den Twitch-Login</p>
             <p className="text-xs text-gray-400 mt-1">
@@ -120,42 +198,14 @@ export default function AlertSettings({
         </div>
       )}
 
-      {/* ── Designvorschläge ── */}
-      <div className="glass rounded-2xl p-5">
-        <div className="flex items-center justify-between gap-3 mb-1">
-          <h2 className={sectionTitle}>Design wählen</h2>
-          <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
+      {/* ── Vorschau ── */}
+      <div className={box}>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <h2 className={`${sectionTitle} mr-auto`}>Vorschau</h2>
+          <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer mr-2">
             <input type="checkbox" checked={cfg.enabled} onChange={e => set("enabled", e.target.checked)} className="accent-teal-500" />
             Alerts aktiv
           </label>
-        </div>
-        <p className="text-xs text-gray-500 mb-3">Fünf Vorschläge im OMA-Stil – Farbe, Texte und Ton passt du darunter an.</p>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          {ALERT_STYLES.map(s => {
-            const active = cfg.style === s.key;
-            const styleCfg = { ...cfg, style: s.key, position: "center" as const };
-            return (
-              <button key={s.key} type="button" onClick={() => pickStyle(s.key)}
-                className={`text-left rounded-xl border p-2 transition-all ${active ? "border-teal-400/60 bg-teal-500/10" : "border-white/[0.08] hover:border-white/20"}`}>
-                <Stage>
-                  <div style={alertSlotStyle(styleCfg)}>
-                    <AlertCard key={`${s.key}-${active ? run : 0}`} event={sample("follow")} config={styleCfg} phase="in" />
-                  </div>
-                </Stage>
-                <p className={`mt-2 text-sm font-semibold flex items-center gap-1.5 ${active ? "text-teal-300" : "text-gray-200"}`}>
-                  {active && <Check className="w-3.5 h-3.5" />}{s.label}
-                </p>
-                <p className="text-[11px] text-gray-500 leading-snug">{s.hint}</p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Vorschau ── */}
-      <div className="glass rounded-2xl p-5">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <h2 className={`${sectionTitle} mr-auto`}>Vorschau</h2>
           {TWITCH_EVENT_TYPES.map(t => (
             <button key={t} type="button" onClick={() => play(t)}
               className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${previewType === t ? "border-teal-500/50 bg-teal-500/15 text-teal-200" : "border-white/[0.08] text-gray-400 hover:text-gray-200"}`}>
@@ -163,7 +213,7 @@ export default function AlertSettings({
             </button>
           ))}
         </div>
-        <Stage>
+        <Stage theme={theme}>
           <div style={alertSlotStyle(cfg)}>
             <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} />
           </div>
@@ -180,17 +230,15 @@ export default function AlertSettings({
         </div>
       </div>
 
-      {/* ── Anpassen ── */}
-      <div className="glass rounded-2xl p-5 grid md:grid-cols-2 gap-x-8 gap-y-5">
-        <div>
-          <h3 className={`${sectionTitle} mb-2`}>Farbe</h3>
-          <div className="flex flex-wrap items-center gap-2">
-            {ALERT_ACCENTS.map(c => swatch(c, cfg.accent === c, () => set("accent", c)))}
-            <label className="relative w-7 h-7 rounded-full overflow-hidden border border-white/20 cursor-pointer" title="Eigene Farbe">
-              <input type="color" value={cfg.accent} onChange={e => set("accent", e.target.value)} className="absolute -inset-2 w-12 h-12 cursor-pointer" />
-            </label>
-          </div>
+      {lookPicker && (
+        <div className={box}>
+          <h2 className={`${sectionTitle} mb-3 flex items-center gap-1.5`}><Sparkles className="w-3.5 h-3.5 text-teal-300" /> Look &amp; Ton</h2>
+          {lookPicker}
         </div>
+      )}
+
+      {/* ── Anpassen ── */}
+      <div className={`${box} grid md:grid-cols-2 gap-x-8 gap-y-5`}>
         <div>
           <h3 className={`${sectionTitle} mb-2`}>Position</h3>
           <div className="flex rounded-lg border border-white/[0.08] overflow-hidden text-xs w-fit">
@@ -208,15 +256,12 @@ export default function AlertSettings({
           <input type="range" min={3} max={20} value={cfg.durationSec} onChange={e => set("durationSec", Number(e.target.value))} className="w-full accent-teal-500" />
         </div>
         <div>
-          <h3 className={`${sectionTitle} mb-2`}>Ton</h3>
+          <h3 className={`${sectionTitle} mb-2`}>Lautstärke</h3>
           <div className="flex items-center gap-2">
-            <select value={cfg.sound} onChange={e => set("sound", e.target.value as AlertConfig["sound"])} className="input-glass !w-auto !py-1.5 text-sm">
-              {ALERT_SOUNDS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
             <Volume2 className="w-4 h-4 text-gray-500 shrink-0" />
             <input type="range" min={0} max={100} value={cfg.volume} onChange={e => set("volume", Number(e.target.value))}
-              disabled={cfg.sound === "none"} className="flex-1 accent-teal-500 disabled:opacity-40" />
-            <button type="button" onClick={() => playAlertSound(cfg.sound, cfg.volume)} disabled={cfg.sound === "none"}
+              disabled={cfg.sound === "none"} className="flex-1 accent-teal-500 disabled:opacity-40" aria-label="Lautstärke" />
+            <button type="button" onClick={() => playAlertSound(cfg.sound, cfg.volume, theme.preset)} disabled={cfg.sound === "none"}
               className="p-1.5 rounded-lg border border-white/[0.08] text-gray-400 hover:text-white disabled:opacity-40" title="Probehören">
               <Play className="w-3.5 h-3.5" />
             </button>
@@ -227,18 +272,20 @@ export default function AlertSettings({
               : "In OBS muss die Browserquelle Ton ausgeben dürfen (Standard)."}
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
-          <input type="checkbox" checked={cfg.showAvatar} onChange={e => set("showAvatar", e.target.checked)} className="accent-teal-500" />
-          Profilbild der Person zeigen
-        </label>
-        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
-          <input type="checkbox" checked={cfg.showMessage} onChange={e => set("showMessage", e.target.checked)} className="accent-teal-500" />
-          Nachricht zu Sub/Bits zeigen <span className="text-[11px] text-gray-500">(ungefiltert)</span>
-        </label>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <input type="checkbox" checked={cfg.showAvatar} onChange={e => set("showAvatar", e.target.checked)} className="accent-teal-500" />
+            Profilbild der Person zeigen
+          </label>
+          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <input type="checkbox" checked={cfg.showMessage} onChange={e => set("showMessage", e.target.checked)} className="accent-teal-500" />
+            Nachricht zu Sub/Bits zeigen <span className="text-[11px] text-gray-500">(ungefiltert)</span>
+          </label>
+        </div>
       </div>
 
       {/* ── Je Ereignis ── */}
-      <div className="glass rounded-2xl p-5">
+      <div className={box}>
         <h2 className={`${sectionTitle} mb-1`}>Texte je Ereignis</h2>
         <p className="text-xs text-gray-500 mb-3">
           Platzhalter: <code className="text-teal-300">{"{name}"}</code>, <code className="text-teal-300">{"{amount}"}</code> (Anzahl, Bits, Zuschauer, Monate),{" "}
@@ -266,12 +313,12 @@ export default function AlertSettings({
                   )}
                   <span className="flex items-center gap-1">
                     <label className="relative w-7 h-7 rounded-full overflow-hidden border-2 border-white/20 cursor-pointer"
-                      style={{ background: tc.accent ?? cfg.accent }} title="Eigene Farbe für dieses Ereignis">
-                      <input type="color" value={tc.accent ?? cfg.accent} onChange={e => setType(t, { accent: e.target.value })}
+                      style={{ background: tc.accent ?? baseAccent }} title="Eigene Farbe für dieses Ereignis">
+                      <input type="color" value={tc.accent ?? baseAccent} onChange={e => setType(t, { accent: e.target.value })}
                         className="absolute inset-0 opacity-0 cursor-pointer" aria-label={`Farbe ${meta.label}`} />
                     </label>
                     {tc.accent && (
-                      <button type="button" onClick={() => setType(t, { accent: null })} className="text-gray-500 hover:text-white" title="Allgemeine Farbe nutzen">
+                      <button type="button" onClick={() => setType(t, { accent: null })} className="text-gray-500 hover:text-white" title="Wieder die allgemeine Farbe nutzen">
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
                     )}
@@ -287,15 +334,14 @@ export default function AlertSettings({
       </div>
 
       {/* ── Follower-Ziel ── */}
-      <div className="glass rounded-2xl p-5">
+      <div className={box}>
         <h2 className={`${sectionTitle} mb-1 flex items-center gap-1.5`}><Target className="w-3.5 h-3.5" /> Follower-Ziel</h2>
         <p className="text-xs text-gray-500 mb-3">
-          Für die Kachel „Follower-Ziel“ (Position unter Layout → Twitch-Kacheln). Leer lassen = nur die Follower-Zahl zeigen.
+          Für die Kachel „Follower-Ziel“ (Position unter Szenen → Im Spiel → Twitch-Kacheln). Leer lassen = nur die Follower-Zahl zeigen.
         </p>
         <input type="number" min={1} value={goal} onChange={e => setGoal(e.target.value)} placeholder="z.B. 1000" className="input-glass !w-48" />
       </div>
 
-      <SaveStatusBar status={saveStatus} />
     </div>
   );
 }

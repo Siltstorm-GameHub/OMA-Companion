@@ -1,6 +1,10 @@
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
-import { normalizeCategory } from "@/lib/event-category";
-import { getCommunityLimits, seriesConfigLimits } from "@/lib/community-event-limits";
+import {
+  applyGoalAllowance, buildPlacementRewardsJson, goalAllowance, mayUseCategory, ruleCategory,
+  sanitizePollsForRules, sanitizeStatConfigForRules, spectatorModeFor,
+} from "@/lib/event-rules-guard";
+import { SPECTATOR_COINS } from "@/lib/reward-rules";
+import type { EventCategory } from "@prisma/client";
 import { isPresetCover } from "@/lib/event-cover-presets";
 import { freezeGoalForStartedEvent, parseOwnGoalConfig, withGoalMode } from "@/lib/event-goal";
 import { GOAL_FORMATS } from "@/lib/community-goal";
@@ -8,8 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { requireRole, requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { capCaptainRewardFields, capMatchResultPoints, capSpectatorRewardJson } from "@/lib/captain-reward-limits";
-import { parseTermTemplate, sanitizeTermTemplate, templateTermFields } from "@/lib/series-term-template";
+import { parseTermTemplate, sanitizeTermTemplate, templateTeamFields, templateTermFields } from "@/lib/series-term-template";
 import { mergeTermStatFields, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseStatAliases, parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { discardUnusedPolls } from "@/lib/event-polls";
@@ -89,17 +92,52 @@ export async function PATCH(req: NextRequest) {
   if (!seriesId) return NextResponse.json({ error: "seriesId fehlt" }, { status: 400 });
 
   const currentUser = await requireSeriesManager(seriesId);
-  // Captains dürfen die Squad-Bindung ihrer Reihe nur auf ein eigenes Squad setzen, nicht entfernen
-  // oder auf ein fremdes Squad umbiegen.
-  if (!hasMinRole(currentUser.role, "moderator") && "squadId" in fields) {
+  // Team-Bindung: Nicht-Moderatoren nur an Teams, die sie als Captain/Co-Captain leiten (oder entfernen).
+  if ("squadId" in fields) fields.squadId = fields.squadId || null;
+  if (!hasMinRole(currentUser.role, "moderator") && fields.squadId) {
     const captainedSquadIds = await getCaptainedSquadIds(currentUser.id);
-    if (!fields.squadId || !captainedSquadIds.includes(fields.squadId)) delete fields.squadId;
+    if (!captainedSquadIds.includes(fields.squadId)) delete fields.squadId;
   }
-  // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt (Reihen-Konfiguration,
-  // siehe lib/community-event-limits.ts). Ankündigungskanal und Freigabe bleiben Mods vorbehalten.
-  const limits = hasMinRole(currentUser.role, "moderator") ? null : await getCommunityLimits();
+  // Ankündigungskanal und Freigabe bleiben Mods vorbehalten (limits = Nicht-Moderator)
+  const limits = hasMinRole(currentUser.role, "moderator") ? null : true;
+  // Feste Regeln (lib/event-rules-guard.ts, Beträge in lib/reward-rules.ts): Eventtyp = Kategorie,
+  // Team-Reihen immer Training, Special nur für Mods/Admins, Zuschauer nur bei Special, höchstens 3
+  // Umfragen, Tabelle ohne Münzen/Übertragung, Dominion nur Turnier/Special als 3er/5er-Bonus.
+  const ruleStored = await prisma.eventSeries.findUnique({
+    where: { id: seriesId },
+    select: { squadId: true, category: true, placementRewardsJson: true, seriesStatConfig: true, scheduleMode: true },
+  });
+  const ruleScheduleMode = ruleStored?.scheduleMode ?? null;
+  const ruleSquadId: string | null = "squadId" in fields ? fields.squadId : ruleStored?.squadId ?? null;
+  const teamBound = !!ruleSquadId;
+  const ruleCat = ruleCategory(fields.category !== undefined ? fields.category : ruleStored?.category, teamBound);
+  if (fields.category !== undefined && ruleCat !== ruleStored?.category && !mayUseCategory(ruleCat, currentUser.role)) {
+    return NextResponse.json({ error: "Special-Reihen können nur Mods und Admins anlegen" }, { status: 403 });
+  }
+  const ruleCatTouched = fields.category !== undefined || "squadId" in fields;
+  if (ruleCatTouched) fields.category = ruleCat;
+  delete fields.placementRewardsJson;
+  if (body.specialRewards !== undefined || (ruleCatTouched && ruleCat !== ruleStored?.category)) {
+    fields.placementRewardsJson = buildPlacementRewardsJson({
+      category: ruleCat, role: currentUser.role, input: body.specialRewards,
+      currentJson: ruleStored?.placementRewardsJson ?? null, isSeries: true,
+    });
+  }
+  if (fields.pollsConfigJson !== undefined) {
+    const p = sanitizePollsForRules(fields.pollsConfigJson);
+    fields.pollsConfigJson = p == null ? null : typeof p === "string" ? p : JSON.stringify(p);
+  }
+  if (fields.seriesStatConfig !== undefined || ruleCatTouched) {
+    const raw = fields.seriesStatConfig !== undefined ? fields.seriesStatConfig : ruleStored?.seriesStatConfig;
+    const c = sanitizeStatConfigForRules(raw, ruleCat, ruleStored?.seriesStatConfig);
+    const next = c == null ? null : typeof c === "string" ? c : JSON.stringify(c);
+    if (fields.seriesStatConfig !== undefined || next !== (ruleStored?.seriesStatConfig ?? null)) fields.seriesStatConfig = next;
+  }
+  const goalRule = goalAllowance({
+    role: currentUser.role, category: ruleCat,
+    isTeamCaptain: !!ruleSquadId && (await getCaptainedSquadIds(currentUser.id)).includes(ruleSquadId),
+  });
   if (limits) {
-    Object.assign(fields, capCaptainRewardFields(fields, seriesConfigLimits(limits)));
     delete fields.discordChannelId;
     delete fields.omaOriginal;
     // Cover: nur Vorlagen (oder entfernen) — eine eigene URL bleibt unverändert stehen
@@ -147,7 +185,11 @@ export async function PATCH(req: NextRequest) {
   // Turniervorlage für neue Termine — normalisiert, für Captains auf die Standard-Obergrenzen gekappt
   if (fields.tournamentTemplateJson !== undefined) {
     const t = parseTournamentTemplate(fields.tournamentTemplateJson);
-    if (limits && t.matchResultPoints) t.matchResultPoints = capMatchResultPoints(t.matchResultPoints, limits.seriesEvent);
+    // Keine Münzen pro Match mehr; Community-Ziel nach Rolle (lib/event-rules-guard.ts)
+    t.matchResultPoints = null;
+    // Challenge-Reihen (asynchrone Runden) haben keinen Check-in
+    if (ruleScheduleMode === "runden") delete t.checkInEnabled;
+    t.communityGoal = applyGoalAllowance(t.communityGoal ?? null, goalRule);
     fields.tournamentTemplateJson = serializeTournamentTemplate(t);
   }
 
@@ -156,9 +198,10 @@ export async function PATCH(req: NextRequest) {
     let raw: unknown = fields.termTemplateJson;
     if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = null; } }
     const tpl = sanitizeTermTemplate(raw);
-    if (tpl && limits) {
-      const capped = capSpectatorRewardJson(JSON.stringify(tpl.spectatorReward), limits.seriesEvent);
-      if (typeof capped === "string") tpl.spectatorReward = sanitizeTermTemplate({ spectatorReward: JSON.parse(capped) })!.spectatorReward;
+    if (tpl) {
+      // Zuschauer nur bei Specials, immer 20 Münzen (lib/reward-rules.ts)
+      tpl.spectatorMode = spectatorModeFor(ruleCat, tpl.spectatorMode);
+      tpl.spectatorReward = { coins: SPECTATOR_COINS, rankPoints: 0 };
     }
     fields.termTemplateJson = tpl ? JSON.stringify(tpl) : null;
   }
@@ -179,7 +222,8 @@ export async function PATCH(req: NextRequest) {
 
   // Festes Spiel gewechselt und kein Genre gesetzt → Genre aus der Spieleliste
   const gameChanged = fields.fixedGame !== undefined && (fields.fixedGame || null) !== (current.fixedGame ?? null);
-  const derivedGenre = gameChanged && fields.fixedGame && !fields.genre ? await eventGenreForGameName(fields.fixedGame) : null;
+  // Steht das Spiel in der Spieleliste, gilt deren Genre (auch wenn eins mitgeschickt wurde)
+  const derivedGenre = gameChanged && fields.fixedGame ? await eventGenreForGameName(fields.fixedGame) : null;
 
   // 1) Reihe selbst aktualisieren
   const series = await prisma.eventSeries.update({
@@ -200,7 +244,7 @@ export async function PATCH(req: NextRequest) {
       ...(fields.legacyStandings       !== undefined && { legacyStandings:       fields.legacyStandings }),
       ...(fields.placementRewardsJson  !== undefined && { placementRewardsJson:  fields.placementRewardsJson }),
       ...(fields.pollsConfigJson        !== undefined && { pollsConfigJson:       fields.pollsConfigJson }),
-      ...(fields.category              !== undefined && { category:              normalizeCategory(fields.category) ?? "fun" }),
+      ...(fields.category              !== undefined && { category:              fields.category as EventCategory }),
       ...(fields.hidden                !== undefined && { hidden:                fields.hidden }),
       ...(hiddenByModAt                !== undefined && { hiddenByModAt }),
       ...(fields.registrationLocked    !== undefined && { registrationLocked:    fields.registrationLocked }),
@@ -298,13 +342,30 @@ export async function PATCH(req: NextRequest) {
     });
   }
 
-  // 2b) Kategorie und Genre der Reihe auf die offenen Termine übertragen (Übersicht und Filter lesen die des Termins)
+  // 2b) Eventtyp (Kategorie) der Reihe auf ALLE Termine übertragen — auch abgeschlossene, damit Anzeige und
+  //     Neuberechnung (lib/reward-recalc-server.ts) den richtigen Typ sehen. Genre nur auf offene Termine.
+  //     Termine mit abweichendem Typ werden ebenfalls angeglichen (z.B. nach einem versehentlichen Wechsel).
   const categoryChanged = fields.category !== undefined && series.category !== current.category;
+  const categorySet = fields.category !== undefined && !!series.category;
   const genreChanged = series.genre !== current.genre;
-  if (categoryChanged || genreChanged) {
+  if (categoryChanged || categorySet) {
+    await prisma.event.updateMany({
+      where: { seriesId, category: { not: series.category } },
+      data: { category: series.category },
+    });
+  }
+  if (genreChanged) {
     await prisma.event.updateMany({
       where: { seriesId, status: OPEN_EVENT_STATUS_FILTER },
-      data: { ...(categoryChanged && { category: series.category }), ...(genreChanged && { genre: series.genre }) },
+      data: { genre: series.genre },
+    });
+  }
+
+  // 2c) Special-Werte (Podium-Münzen, Umfrage-Belohnungen) auf die offenen Termine übertragen
+  if (fields.placementRewardsJson !== undefined && fields.placementRewardsJson !== (ruleStored?.placementRewardsJson ?? null)) {
+    await prisma.event.updateMany({
+      where: { seriesId, status: OPEN_EVENT_STATUS_FILTER },
+      data: { placementRewardsJson: fields.placementRewardsJson },
     });
   }
 
@@ -361,10 +422,22 @@ export async function PATCH(req: NextRequest) {
   if (fields.termTemplateJson && fields.applyTermTemplateToUpcoming === true) {
     const tpl = parseTermTemplate(fields.termTemplateJson);
     if (tpl) {
-      await prisma.event.updateMany({
+      // Team-Modus wechseln nur bei Terminen ohne Spieler-Anmeldungen (sonst passen Einzel-Anmeldungen und
+      // Team-Meldungen nicht zusammen); dort, wo er nicht wechseln darf, nur die Zuschauer-Einstellungen
+      const upcoming = await prisma.event.findMany({
         where: { seriesId, startAt: { gt: new Date() }, status: { in: ["open", "closed"] } },
-        data: templateTermFields(tpl),
+        select: { id: true, teamMode: true, _count: { select: { registrations: { where: { role: { not: "spectator" } } } } } },
       });
+      const full = { ...templateTermFields(tpl), ...templateTeamFields(tpl) };
+      const canSwitch = upcoming.filter(e => e.teamMode === !!tpl.team || e._count.registrations === 0).map(e => e.id);
+      const keepMode = upcoming.filter(e => !canSwitch.includes(e.id)).map(e => e.id);
+      if (canSwitch.length) await prisma.event.updateMany({ where: { id: { in: canSwitch } }, data: full });
+      if (keepMode.length) {
+        await prisma.event.updateMany({
+          where: { id: { in: keepMode } },
+          data: { spectatorMode: full.spectatorMode, spectatorRewardJson: full.spectatorRewardJson },
+        });
+      }
     }
   }
 

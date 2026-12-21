@@ -11,6 +11,7 @@ import { BRAND_LOGO } from "@/lib/brand";
 import { Crown, Megaphone, Star, Trophy } from "@/components/icons";
 import { buildResultView, detectMoments, type Moment, type ResultView } from "@/lib/overlay-moments";
 import { TopEdge } from "./tiles";
+import { THEME_VARS } from "./theme";
 import {
   CEREMONY_MS, displayName,
   type EventOverlayState, type OverlayAnnouncement, type OverlayUser,
@@ -116,20 +117,20 @@ function BannerShell({ children, accent = false }: { children: React.ReactNode; 
       className="oma-anim-slidein"
       style={{
         position: "relative", width: "100%", boxSizing: "border-box",
-        background: "rgba(9,9,14,0.9)",
-        backdropFilter: "blur(18px) saturate(1.4)", WebkitBackdropFilter: "blur(18px) saturate(1.4)",
-        border: accent ? "1px solid rgba(196,163,255,0.45)" : "1px solid rgba(94,234,212,0.25)",
-        borderRadius: 16, boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+        background: THEME_VARS.surface(0.9),
+        backdropFilter: THEME_VARS.blur(), WebkitBackdropFilter: THEME_VARS.blur(),
+        border: accent ? "1px solid rgba(var(--oma-accent2-rgb, 196,163,255),0.45)" : "1px solid rgba(var(--oma-accent-rgb, 94,234,212),0.25)",
+        borderRadius: THEME_VARS.radiusLg, boxShadow: THEME_VARS.shadow, clipPath: THEME_VARS.clip,
         padding: "16px 26px", overflow: "hidden",
       }}
     >
-      <TopEdge radius={16} breathe />
+      <TopEdge radius={THEME_VARS.radiusLg} breathe />
       {children}
     </div>
   );
 }
 
-const smallCaps: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(94,234,212,0.85)" };
+const smallCaps: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(var(--oma-accent-rgb, 94,234,212),0.85)" };
 
 /** Durchsage des Veranstalters, optional mit Countdown bis zum Ablauf. */
 export function AnnouncementBanner({ announcement }: { announcement: OverlayAnnouncement | null }) {
@@ -150,10 +151,10 @@ export function AnnouncementBanner({ announcement }: { announcement: OverlayAnno
   return (
     <BannerShell key={announcement.id} accent>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-        <Megaphone size={30} style={{ color: "#c4a3ff", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(196,163,255,0.5))" }} />
+        <Megaphone size={30} style={{ color: "var(--oma-accent2, #c4a3ff)", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(var(--oma-accent2-rgb, 196,163,255),0.5))" }} />
         <span style={{ flex: 1, fontSize: 24, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>{announcement.text}</span>
         {counting && (
-          <span style={{ fontSize: 30, fontWeight: 800, color: "#c4a3ff", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{clock}</span>
+          <span style={{ fontSize: 30, fontWeight: 800, color: "var(--oma-accent2, #c4a3ff)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{clock}</span>
         )}
       </div>
     </BannerShell>
@@ -168,10 +169,10 @@ export function MomentBanner({
     return (
       <BannerShell key={moment.key}>
         <div style={{ display: "flex", alignItems: "center", gap: 18, justifyContent: "center" }}>
-          <Trophy size={40} style={{ color: "#5eead4", filter: "drop-shadow(0 0 10px rgba(45,212,191,0.5))" }} />
+          <Trophy size={40} style={{ color: "var(--oma-accent, #5eead4)", filter: "drop-shadow(0 0 10px rgba(var(--oma-accent-rgb, 45,212,191),0.5))" }} />
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 34, fontWeight: 800, color: "#fff", letterSpacing: "-0.01em" }}>{moment.title}</span>
-            {moment.detail && <span style={{ fontSize: 18, color: "#5eead4", fontWeight: 600 }}>{moment.detail}</span>}
+            {moment.detail && <span style={{ fontSize: 18, color: "var(--oma-accent, #5eead4)", fontWeight: 600 }}>{moment.detail}</span>}
           </div>
         </div>
       </BannerShell>
@@ -201,8 +202,8 @@ function ResultBody({ view, userOf, highlightUserId }: { view: ResultView; userO
           <span
             style={{
               fontSize: 24, fontWeight: winner ? 800 : 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-              color: winner ? "#5eead4" : id === highlightUserId ? "#c4a3ff" : "#fff",
-              textShadow: winner ? "0 0 18px rgba(45,212,191,0.5)" : "none", textAlign: align === "right" ? "right" : "left",
+              color: winner ? "var(--oma-accent, #5eead4)" : id === highlightUserId ? "var(--oma-accent2, #c4a3ff)" : "#fff",
+              textShadow: winner ? "0 0 18px rgba(var(--oma-accent-rgb, 45,212,191),0.5)" : "none", textAlign: align === "right" ? "right" : "left",
             }}
           >
             {displayName(user)}
@@ -234,7 +235,7 @@ function ResultBody({ view, userOf, highlightUserId }: { view: ResultView; userO
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
       <span style={smallCaps}>Ergebnis · {view.label}</span>
-      {view.headline && <span className="oma-anim-pop" style={{ fontSize: 30, fontWeight: 800, color: "#5eead4" }}>{view.headline}</span>}
+      {view.headline && <span className="oma-anim-pop" style={{ fontSize: 30, fontWeight: 800, color: "var(--oma-accent, #5eead4)" }}>{view.headline}</span>}
       <div style={{ display: "flex", justifyContent: "center", gap: 26, width: "100%" }}>
         {view.rows.map(r => {
           const user = userOf(r.userId);
@@ -243,7 +244,7 @@ function ResultBody({ view, userOf, highlightUserId }: { view: ResultView; userO
               <span style={{ fontSize: 22, fontWeight: 800, color: medal(r.place), flexShrink: 0 }}>{r.place}.</span>
               <RankedAvatar userId={user?.id} src={user?.image} alt={displayName(user)} size={40} />
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                <span style={{ fontSize: 19, fontWeight: 700, color: r.userId === highlightUserId ? "#c4a3ff" : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 190 }}>
+                <span style={{ fontSize: 19, fontWeight: 700, color: r.userId === highlightUserId ? "var(--oma-accent2, #c4a3ff)" : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 190 }}>
                   {displayName(user)}
                 </span>
                 {r.text && <span style={{ fontSize: 14, color: "rgba(255,255,255,0.65)", whiteSpace: "nowrap" }}>{r.text}</span>}
@@ -277,7 +278,7 @@ export function CeremonyView({ state, userOf }: { state: EventOverlayState; user
     <div className="oma-anim-zoomin" style={{ position: "absolute", inset: 0, zIndex: 60, background: "rgba(6,6,9,0.93)" }}>
       <div style={{ position: "absolute", top: 40, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-        <img src={BRAND_LOGO} alt="" width={76} height={76} style={{ display: "block", filter: "drop-shadow(0 0 16px rgba(20,184,166,0.5))" }} />
+        <img src={BRAND_LOGO} alt="" width={76} height={76} style={{ display: "block", filter: "drop-shadow(0 0 16px rgba(var(--oma-accent-rgb, 20,184,166),0.5))" }} />
         <span style={{ ...smallCaps, fontSize: 16 }}>Siegerehrung</span>
         <span style={{ fontSize: 44, fontWeight: 800, color: "#fff", letterSpacing: "-0.01em", maxWidth: 1400, textAlign: "center" }}>{state.title}</span>
       </div>
@@ -296,10 +297,10 @@ export function CeremonyView({ state, userOf }: { state: EventOverlayState; user
                       <div className={place === 1 ? "oma-anim-flare" : undefined} style={{ borderRadius: 999 }}>
                         <RankedAvatar userId={user.id} src={user.image} alt={displayName(user)} size={place === 1 ? 112 : 88} />
                       </div>
-                      <span style={{ fontSize: place === 1 ? 28 : 22, fontWeight: 800, color: id === state.streamer?.id ? "#c4a3ff" : "#fff", textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>
+                      <span style={{ fontSize: place === 1 ? 28 : 22, fontWeight: 800, color: id === state.streamer?.id ? "var(--oma-accent2, #c4a3ff)" : "#fff", textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>
                         {displayName(user)}
                       </span>
-                      {points ? <span style={{ fontSize: 16, fontWeight: 700, color: "#5eead4" }}>+{Math.round(points)} Tabellenpunkte</span> : null}
+                      {points ? <span style={{ fontSize: 16, fontWeight: 700, color: "var(--oma-accent, #5eead4)" }}>+{Math.round(points)} Tabellenpunkte</span> : null}
                     </div>
                   );
                 })}
@@ -319,15 +320,15 @@ export function CeremonyView({ state, userOf }: { state: EventOverlayState; user
         </div>
       ) : (
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <span style={{ fontSize: 40, fontWeight: 700, color: "#5eead4" }}>Turnier beendet — danke fürs Mitspielen!</span>
+          <span style={{ fontSize: 40, fontWeight: 700, color: "var(--oma-accent, #5eead4)" }}>Turnier beendet — danke fürs Mitspielen!</span>
         </div>
       )}
 
       {mvp && (
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 60, display: "flex", justifyContent: "center" }}>
-          <div className="oma-anim-slidein" style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 26px", borderRadius: 999, background: "rgba(196,163,255,0.12)", border: "1px solid rgba(196,163,255,0.45)", animationDelay: "1200ms", animationFillMode: "both" }}>
-            <Star size={28} style={{ color: "#c4a3ff" }} />
-            <span style={{ ...smallCaps, color: "#c4a3ff" }}>MVP</span>
+          <div className="oma-anim-slidein" style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 26px", borderRadius: 999, background: "rgba(var(--oma-accent2-rgb, 196,163,255),0.12)", border: "1px solid rgba(var(--oma-accent2-rgb, 196,163,255),0.45)", animationDelay: "1200ms", animationFillMode: "both" }}>
+            <Star size={28} style={{ color: "var(--oma-accent2, #c4a3ff)" }} />
+            <span style={{ ...smallCaps, color: "var(--oma-accent2, #c4a3ff)" }}>MVP</span>
             <RankedAvatar userId={mvp.id} src={mvp.image} alt={displayName(mvp)} size={44} />
             <span style={{ fontSize: 24, fontWeight: 800, color: "#fff" }}>{displayName(mvp)}</span>
           </div>

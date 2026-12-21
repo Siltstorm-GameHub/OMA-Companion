@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { parseAvgDirection, type AvgDirection } from "@/lib/avg-stats";
+import { compareAvg, parseAvgDirection, type AvgDirection } from "@/lib/avg-stats";
 import { checkWinnerStat, rewardTotals, rewardLines } from "@/lib/event-complete-checks";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { confirmEventTiming, eventTimingWarning } from "@/lib/event-timing-warning";
@@ -11,8 +11,8 @@ import { noopSubscribe, PlacementReward, DominionChange, userName, computeGroups
 /** Zustand, abgeleitete Werte und Aktionen von EventCompleteClient (aufgeteilt in Hook + Reiter-Komponenten). */
 export function useEventComplete({
   eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon,
-  registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField,
-  winnerStatSource = "auto", seriesWinnerStatField = null, userStats, format, userAvgScore, defaultAvgDirection = "high",
+  registeredUsers, rankingUnits, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField,
+  winnerStatSource = "auto", seriesWinnerStatField = null, userStats, format, userAvgScore, userAvgPlace = null, defaultAvgDirection = "high",
   seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson,
   currentDominionStreaks,
   isAdmin, isMod, isReEdit, status, hasPlacement = true,
@@ -20,7 +20,17 @@ export function useEventComplete({
   pendingSubmissions = 0, matchCheck = null, predictionInfo = null, spectatorActivity = {}, rewardHistory = null, rewardsCapped = false, defaultAbsentIds = [],
 }: Props) {
   const router = useRouter();
+  // Was in der Platzierung sortiert wird: Spieler bzw. im Team-Modus die Teams
+  const rankUsers = rankingUnits ?? registeredUsers;
   const isAvgFormat = format === "avg_stats";
+  // Durchschnittswerte mit "Endplatzierung tracken": der Ø Platz entscheidet, der kombinierte Ø nur bei Gleichstand
+  const avgPlacement = isAvgFormat && !!userAvgPlace;
+  // Ohne Wert (kein Ø bzw. kein Ø Platz) immer ans Ende — sonst würde eine fiktive 0 bei "niedrigster gewinnt" oben landen
+  const avgUnscored = (uid: string) => isAvgFormat && (avgPlacement ? userAvgPlace![uid] === undefined : userAvgScore[uid] === undefined);
+  const compareAvgUsers = (a: string, b: string, direction: AvgDirection) =>
+    (Number(avgUnscored(a)) - Number(avgUnscored(b)))
+    || (avgPlacement ? compareAvg(userAvgPlace![a], userAvgPlace![b], "low") : 0)
+    || compareAvg(userAvgScore[a], userAvgScore[b], direction);
   const { confirm, ConfirmDialogElement } = useConfirm();
   // Hinweis oben auf der Seite, solange noch gar nicht abgeschlossen wurde. Nur im Browser berechnet
   // (Server-Snapshot null), damit Server- und Client-Render nicht auseinanderlaufen; als String,
@@ -101,13 +111,13 @@ export function useEventComplete({
   // IDs in finalRankingJson that no longer exist (e.g. merged stub accounts) are dropped;
   // registered users missing from the saved ranking are appended at the end.
   const [rankingOrder, setRankingOrder] = useState<string[]>(() => {
-    const registeredIds = new Set(registeredUsers.map(u => u.id));
+    const registeredIds = new Set(rankUsers.map(u => u.id));
     if (initialFinalRanking?.length) {
       const valid = initialFinalRanking.filter(id => registeredIds.has(id));
-      const missing = registeredUsers.map(u => u.id).filter(id => !valid.includes(id));
+      const missing = rankUsers.map(u => u.id).filter(id => !valid.includes(id));
       return [...valid, ...missing];
     }
-    return registeredUsers.map(u => u.id);
+    return rankUsers.map(u => u.id);
   });
   const [tiedAbove, setTiedAbove] = useState<Set<string>>(() => {
     // Reconstruct tied set from initialRankingGroups
@@ -160,7 +170,7 @@ export function useEventComplete({
   const hasMissingUsers = (() => {
     if (!initialFinalRanking?.length) return false;
     const savedIds = new Set(initialFinalRanking);
-    return registeredUsers.some(u => !savedIds.has(u.id));
+    return rankUsers.some(u => !savedIds.has(u.id));
   })();
   useEffect(() => {
     // Nicht manuell geänderte Platzierungen folgen immer den aktuellen Stats und Voreinstellungen
@@ -218,14 +228,8 @@ export function useEventComplete({
   const previewWinners = useMemo(() => {
     if (rankingGroups.length > 0) return rankingGroups[0].filter(id => !excludedUsers.has(id));
     if (isAvgFormat) {
-      let bestVal: number | null = null;
-      let best: string[] = [];
-      for (const [uid, v] of Object.entries(userAvgScore)) {
-        const better = bestVal === null || (avgDirection === "high" ? v > bestVal : v < bestVal);
-        if (better) { bestVal = v; best = [uid]; }
-        else if (v === bestVal) { best.push(uid); }
-      }
-      return best;
+      const scored = Object.keys(avgPlacement ? userAvgPlace! : userAvgScore).sort((a, b) => compareAvgUsers(a, b, avgDirection));
+      return scored.filter(uid => compareAvgUsers(uid, scored[0], avgDirection) === 0);
     }
     if (!winnerStatField) return [];
     let bestVal = -Infinity;
@@ -236,7 +240,8 @@ export function useEventComplete({
       else if (v === bestVal && bestVal > -Infinity) { best.push(uid); }
     }
     return best;
-  }, [rankingGroups, excludedUsers, isAvgFormat, avgDirection, userAvgScore, winnerStatField, userStats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- compareAvgUsers hängt nur an userAvgPlace/userAvgScore
+  }, [rankingGroups, excludedUsers, isAvgFormat, avgDirection, userAvgScore, userAvgPlace, winnerStatField, userStats]);
 
   const pollEligible = useMemo(
     () => registeredUsers.filter(u => !pollExcluded.has(u.id)),
@@ -257,19 +262,18 @@ export function useEventComplete({
 
   // Teilnahme-/Zuschauer-Münzen: bei Events innerhalb einer Reihe seriesweit fix aus der
   // Reihentabellen-Konfiguration, sonst aus den Event-eigenen Belohnungen
-  const effectiveParticipationCoins = seriesId ? (seriesStatConfig?.participationCoins ?? 0) : rewardsConfig.participationCoins;
-  const effectiveSpectatorCoins = seriesId ? (seriesStatConfig?.spectatorParticipationCoins ?? 0) : (spectatorRewardJson?.coins ?? 0);
+  // Feste Werte (lib/reward-rules.ts) — auch für Termine einer Reihe
+  const effectiveParticipationCoins = rewardsConfig.participationCoins;
+  const effectiveSpectatorCoins = spectatorRewardJson?.coins ?? 0;
 
-  // Platzierungs-Belohnung für dieses einzelne Event: bei Events innerhalb einer Reihe gibt es hier
-  // höchstens die seriesweit konfigurierten Bonus-Münzen (keine Rang-Punkte) — die volle Belohnung
-  // (Münzen + Rang-Punkte) kommt erst bei Abschluss der gesamten Reihe anhand der Endplatzierung.
+  // Platzierungs-Belohnung: jeder Termin einer Reihe zählt wie ein Event (lib/reward-rules.ts) —
+  // dieselben Münzen und Rang-Punkte, dazu die Tabellenpunkte der Reihe für diesen Platz.
   function getPlacementReward(place: number): PlacementReward | undefined {
-    if (seriesId) {
-      const coins = seriesStatConfig?.eventPlacementCoins?.find(p => p.place === place)?.coins ?? 0;
-      const tablePoints = seriesStatConfig?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0;
-      return coins > 0 || tablePoints > 0 ? { place, coins, rankPoints: 0, tablePoints } : undefined;
-    }
-    return rewardsConfig.placements.find(p => p.place === place);
+    const reward = rewardsConfig.placements.find(p => p.place === place);
+    if (!seriesId) return reward;
+    const tablePoints = seriesStatConfig?.eventPlacementPoints?.find(p => p.place === place)?.points ?? 0;
+    if (!reward && tablePoints <= 0) return undefined;
+    return { place, coins: reward?.coins ?? 0, rankPoints: reward?.rankPoints ?? 0, ...(tablePoints > 0 && { tablePoints }) };
   }
 
   /* ── Prüfung des Gewinner-Stats (Vergleich mit dem Stat der Reihe, fehlende Werte) ── */
@@ -305,6 +309,14 @@ export function useEventComplete({
   }
   // direction explizit übergebbar: direkt nach setAvgDirection() hält avgDirection noch den alten Wert
   function computeAutoRanking(order: string[], field: string, direction: AvgDirection) {
+    if (isAvgFormat) {
+      const sorted = [...order].sort((a, b) => compareAvgUsers(a, b, direction));
+      const newTied = new Set<string>();
+      for (let i = 1; i < sorted.length; i++) {
+        if (compareAvgUsers(sorted[i], sorted[i - 1], direction) === 0) newTied.add(sorted[i]);
+      }
+      return { sorted, tied: newTied };
+    }
     const dirMul = isAvgFormat && direction === "low" ? 1 : -1;
     // avg_stats: Spieler ohne gespielte Runde (kein Ø) immer ans Ende — sonst würde ihre fiktive 0
     // bei "niedrigster Ø gewinnt" ganz oben landen.
@@ -379,6 +391,35 @@ export function useEventComplete({
   // Admins (die sie sonst beim Speichern automatisch mit abschließen). Damit können Änderungen an der
   // Finalen Platzierung/Begründung während der Umfragephase gesichert werden, ohne das Event dadurch
   // schon komplett abzuschließen.
+  /* ── "Fand nicht statt": niemand da bzw. kein Match gespielt — abschließen ohne Ergebnis ── */
+  const notHeld = (initialData as { notHeld?: boolean } | null)?.notHeld === true;
+  const noMatchPlayed = !!matchCheck && (matchCheck.played ?? 0) === 0;
+  async function completeNotHeld() {
+    if (!(await confirm({
+      title: "Als „Fand nicht statt“ abschließen",
+      description: `„${eventTitle}“ wird ohne Ergebnis abgeschlossen: alle Angemeldeten gelten als nicht da, niemand bekommt Münzen, Rang-Punkte oder Tabellenpunkte, es startet keine Umfrage und es gibt keine Ergebnis-Meldungen.${seriesId ? " In der Reihe steht der Termin als „fand nicht statt“." : ""} Fand es doch statt, kannst du es später normal abschließen.`,
+      confirmLabel: "Fand nicht statt",
+    }))) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/events/${eventId}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notHeld: true, finalRanking: [], finalRankingGroups: [], absentPlayerIds: [] }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error((err as { error?: string }).error ?? "Fehler beim Abschließen");
+        return;
+      }
+      setRankingDirty(false);
+      toast.success(`"${eventTitle}" als „Fand nicht statt“ abgeschlossen`);
+      router.push(`/events/verwalten/${eventId}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleConfirm(pollOnly = false, keepPollOpen = false) {
     // Erster Abschluss vor Start bzw. vor eingetragenem Ende → Warnung (Korrekturen später nicht mehr)
     if (!isReEdit && !(await confirmEventTiming(confirm, "complete", { startAt: eventStartAt, endAt: eventEndAt }))) return;
@@ -451,9 +492,9 @@ export function useEventComplete({
   const firstStep = hasPlacement ? "Platzierung" : "Teilnehmer";
   const steps = [firstStep, ...(hasExtras ? ["Extras"] : []), ...(hasPolls ? ["Umfrage"] : [])];
   const stepNo = (name: string) => steps.indexOf(name) + 1;
-  const noRanking = hasPlacement && !isFinishedSummary && !isPollOnly && registeredUsers.length > 0 && rankingOrder.length === 0;
-  // Teilnahme-Rang-Punkte gibt es nur bei eigenständigen Events (in einer Reihe: Reihentabelle)
-  const participationRankPts = seriesId ? 0 : (rewardsConfig.participationRankPts ?? 0);
+  const noRanking = hasPlacement && !isFinishedSummary && !isPollOnly && rankUsers.length > 0 && rankingOrder.length === 0;
+  // Teilnahme-Rang-Punkte: 1 RP ohne Sieger bzw. bei Training (lib/reward-rules.ts)
+  const participationRankPts = rewardsConfig.participationRankPts ?? 0;
   const mainLabel = loading
     ? "Wird gespeichert…"
     : willFinalizePolls ? "Umfrage beenden und Event abschließen"
@@ -463,7 +504,7 @@ export function useEventComplete({
     : "Abschließen und Belohnungen vergeben";
   const winnerSourceText = winnerStatSource === "event" ? "aus den Einstellungen dieses Events"
     : winnerStatSource === "series" ? "aus den Einstellungen der Eventreihe" : "automatisch gewählt";
-  const nameOf = (uid: string) => userName(registeredUsers.find(u => u.id === uid) ?? { id: uid, name: uid, username: null, image: null });
+  const nameOf = (uid: string) => userName(rankUsers.find(u => u.id === uid) ?? registeredUsers.find(u => u.id === uid) ?? { id: uid, name: uid, username: null, image: null });
 
   // Was der Hauptknopf genau tut — ein Satz über dem Knopf (statt nur der wechselnden Beschriftung)
   const actionSummary = (() => {
@@ -489,7 +530,7 @@ export function useEventComplete({
     ? openEventPolls.map(p => p.endAt).sort().at(-1) ?? null
     : null;
 
-  return { pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf };
+  return { notHeld, noMatchPlayed, completeNotHeld, rankUsers, pendingSubmissions, matchCheck, predictionInfo, spectatorActivity, rewardHistory, rewardsCapped, absentPlayers, toggleAbsent, unrewarded, presentOrder, actionSummary, pollAutoEnd, eventId, eventTitle, eventStartAt, eventEndAt, seriesId, seriesName, seriesIcon, registeredUsers, spectatorUsers, allUsers, tournamentStatFields, winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField, userStats, format, userAvgScore, defaultAvgDirection, seriesStatConfig, rewardsConfig, pollConfig, pollsConfig, pendingEventPolls, spectatorRewardJson, currentDominionStreaks, isAdmin, isMod, isReEdit, status, hasPlacement, initialData, initialFinalRanking, initialRankingGroups, initialFinalRankingNote, router, isAvgFormat, confirm, ConfirmDialogElement, timingWarningJson, timingWarning, isPollOnly, isFinishedSummary, winnerLocked, openEventPolls, willFinalizePolls, winnerStatField, setWinnerStatField, avgDirection, setAvgDirection, seriesWinnerTargetField, setSeriesWinnerTargetField, mvpUserId, setMvpUserId, pollExcluded, setPollExcluded, pollVotes, setPollVotes, spectatorAttended, setSpectatorAttended, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingNote, setRankingNote, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, rankingDirty, setRankingDirty, excludedUsers, setExcludedUsers, toggleExcluded, hasMissingUsers, loading, setLoading, seriesStatFields, dominionCfg, dominionTriggerLabel, dominionChanges, dominionAwarded, rankingGroups, placementMap, previewWinners, pollEligible, pollWinners, canDeferPoll, pollPhasePending, effectiveParticipationCoins, effectiveSpectatorCoins, getPlacementReward, winnerCheck, totals, lines, scoreOf, computeAutoRanking, autoSort, toggleTied, moveUp, moveDown, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, firstStep, steps, stepNo, noRanking, participationRankPts, mainLabel, winnerSourceText, nameOf, avgPlacement, userAvgPlace };
 }
 
 export type EventComplete = ReturnType<typeof useEventComplete>;

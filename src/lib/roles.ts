@@ -46,7 +46,8 @@ export async function requireRole(minRole: Role) {
   return user;
 }
 
-/** Moderator/Admin dürfen immer, sonst nur Captains des jeweiligen Squads (z.B. für Roster-Pflege). */
+/** Moderator/Admin dürfen immer, sonst nur Captain/Co-Captain des Teams (Squad) — z.B. um ein Event
+ *  oder eine Reihe an dieses Team zu binden. */
 export async function requireModeratorOrSquadCaptain(squadId: string) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
@@ -54,14 +55,15 @@ export async function requireModeratorOrSquadCaptain(squadId: string) {
   const membership = await prisma.squadMembership.findUnique({
     where: { squadId_userId: { squadId, userId: user.id } },
   });
-  if (membership?.role !== "captain") redirect("/dashboard?error=unauthorized");
+  if (membership?.role !== "captain" && membership?.role !== "co_captain") redirect("/dashboard?error=unauthorized");
   return user;
 }
 
-/** IDs aller Squads, deren Captain dieser User ist. */
+/** IDs aller Teams (Squads), die dieser User als Captain oder Co-Captain leitet. Nur noch dafür da,
+ *  Events/Reihen an diese Teams binden zu dürfen — verwalten darf man ausschließlich eigene Events. */
 export async function getCaptainedSquadIds(userId: string) {
   const rows = await prisma.squadMembership.findMany({
-    where: { userId, role: "captain" },
+    where: { userId, role: { in: ["captain", "co_captain"] } },
     select: { squadId: true },
   });
   return rows.map(r => r.squadId);
@@ -71,17 +73,8 @@ export async function getCaptainedSquadIds(userId: string) {
 // Ein Event (bzw. eine Reihe) verwalten dürfen:
 //   - Moderatoren/Admins: immer
 //   - der Ersteller (Event.createdById, bzw. Ersteller der Reihe, zu der das Event gehört)
-//   - Captains des Squads, dem das Event (direkt oder über seine Reihe) zugeordnet ist
-// Belohnungen von Nicht-Moderatoren sind gekappt (lib/captain-reward-limits.ts).
-
-async function isSquadCaptain(userId: string, squadId: string | null) {
-  if (!squadId) return false;
-  const membership = await prisma.squadMembership.findUnique({
-    where: { squadId_userId: { squadId, userId } },
-    select: { role: true },
-  });
-  return membership?.role === "captain";
-}
+// Team-Captains haben seit dem Teams-Umbau (2026-12) keine Verwaltungsrechte mehr über Team-Events.
+// Belohnungen von Nicht-Moderatoren sind gekappt (lib/captain-reward-limits.ts), Team-Events für alle.
 
 /** Darf `user` dieses Event verwalten? (ohne Redirect, z.B. für Anzeige-Entscheidungen) */
 export async function canManageEvent(user: { id: string; role: string } | null, eventId: string) {
@@ -89,21 +82,18 @@ export async function canManageEvent(user: { id: string; role: string } | null, 
   if (hasMinRole(user.role, "moderator")) return true;
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { createdById: true, squadId: true, series: { select: { createdById: true, squadId: true } } },
+    select: { createdById: true, series: { select: { createdById: true } } },
   });
   if (!event) return false;
-  if (event.createdById === user.id || event.series?.createdById === user.id) return true;
-  return isSquadCaptain(user.id, event.squadId ?? event.series?.squadId ?? null);
+  return event.createdById === user.id || event.series?.createdById === user.id;
 }
 
 /** Darf `user` diese Eventreihe verwalten? */
 export async function canManageSeries(user: { id: string; role: string } | null, seriesId: string) {
   if (!user) return false;
   if (hasMinRole(user.role, "moderator")) return true;
-  const series = await prisma.eventSeries.findUnique({ where: { id: seriesId }, select: { createdById: true, squadId: true } });
-  if (!series) return false;
-  if (series.createdById === user.id) return true;
-  return isSquadCaptain(user.id, series.squadId);
+  const series = await prisma.eventSeries.findUnique({ where: { id: seriesId }, select: { createdById: true } });
+  return !!series && series.createdById === user.id;
 }
 
 /** Zugriff auf ein bestehendes Event (siehe oben), sonst Redirect.
@@ -123,8 +113,8 @@ export async function requireSeriesManager(seriesId: string) {
   return user;
 }
 
-/** Was ein Nicht-Moderator in der Event-Verwaltung sieht: eigene Events/Reihen + die seiner Squads.
- *  null = Moderator/Admin (alles). */
+/** Was ein Nicht-Moderator in der Event-Verwaltung sieht: eigene Events/Reihen. captainedSquadIds =
+ *  Teams, an die er neue Events binden darf (nicht: deren Events verwalten). null = Moderator/Admin (alles). */
 export type EventScope = { userId: string; captainedSquadIds: string[] } | null;
 
 /** Einstieg in die Event-Verwaltung ("Neues Event", Event-Liste): jeder eingeloggte User. */
@@ -137,15 +127,13 @@ export async function requireEventArea() {
   return { user, scope, captainedSquadIds };
 }
 
-/** Prisma-Filter: Events, die im Scope liegen (eigene, eigene Reihe, Squad direkt oder über die Reihe). */
+/** Prisma-Filter: Events, die im Scope liegen (eigene oder in einer eigenen Reihe). */
 export function eventScopeWhere(scope: EventScope) {
   if (!scope) return {};
-  const squads = { in: scope.captainedSquadIds };
   return {
     OR: [
       { createdById: scope.userId },
       { series: { createdById: scope.userId } },
-      ...(scope.captainedSquadIds.length ? [{ squadId: squads }, { series: { squadId: squads } }] : []),
     ],
   };
 }
@@ -153,10 +141,5 @@ export function eventScopeWhere(scope: EventScope) {
 /** Prisma-Filter: Reihen, die im Scope liegen. */
 export function seriesScopeWhere(scope: EventScope) {
   if (!scope) return {};
-  return {
-    OR: [
-      { createdById: scope.userId },
-      ...(scope.captainedSquadIds.length ? [{ squadId: { in: scope.captainedSquadIds } }] : []),
-    ],
-  };
+  return { createdById: scope.userId };
 }

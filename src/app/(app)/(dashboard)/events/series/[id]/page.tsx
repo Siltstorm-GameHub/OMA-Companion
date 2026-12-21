@@ -16,11 +16,15 @@ import RulesSection from "@/components/RulesSection";
 import SeriesIcon from "@/components/SeriesIcon";
 import GameCover from "@/components/GameCover";
 import { resolveSeriesColor } from "@/lib/series-icons";
+import { loadSeriesTeamTable } from "@/lib/team-entries";
+import { parseTermTemplate } from "@/lib/series-term-template";
+import SeriesTeamTable from "@/components/teams/SeriesTeamTable";
 import PollsSection from "@/app/(app)/(dashboard)/tournament/[id]/PollsSection";
 import SeriesStandingsTable from "./SeriesStandingsTable";
 import SeriesEventList from "./SeriesEventList";
 import SeriesEventExtras from "./SeriesEventExtras";
-import { eventPayout } from "@/lib/placement-rewards";
+import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
+import { describeEventRewards, parseSpecialRewards } from "@/lib/reward-rules";
 import PlaceMedal from "@/components/PlaceMedal";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
@@ -36,13 +40,13 @@ import { EVENT_CARD_INCLUDE, toEventCardData } from "@/lib/event-card-data";
 import { getCommentCounts } from "@/lib/event-comments";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import FullStandingsToggle from "./FullStandingsToggle";
-import type { DeltaInfo } from "./SeriesStandingsTable";
+import type { DeltaInfo, SeasonBonusInfo } from "./SeriesStandingsTable";
 import { computeEventPoints, computeStatStandings, latestStatFields, resolveWinnerTargetKeys, type StatConfig } from "@/lib/series-event-points";
 import {
   ALL_TIME_COLS, buildAllTimeStandings, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
   resolveStatAlias, seasonPlacements, seasonStandings,
 } from "@/lib/series-seasons";
-import { getEventEndedAt, isRecentlyFinished } from "@/lib/event-completion";
+import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
 import EventWanderpokalCard from "@/components/EventWanderpokalCard";
 import { loadEventWanderpokal } from "@/lib/wanderpokal-event";
 import { FORMAT_LABELS } from "@/lib/tournament-formats";
@@ -192,12 +196,14 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   });
   const eventTitleMap = new Map(series.events.map(e => [e.id, e.title]));
   const eventRegsMap  = new Map(series.events.map(e => [e.id, e.registrations]));
+  // Feste Umfrage-Belohnungen je Termin (nicht die Altwerte an der Umfrage)
+  const eventPollRewardsMap = new Map(series.events.map(e => [e.id, eventPollRewards({ ...e, series })]));
   type ActivePollAnswerOption = { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number };
   type ActivePoll = {
     id: string; label: string; question: string; voterEligibility: string; answerType: string;
     customAnswers: string[]; startAt: string; endAt: string; rewardsPaid: boolean;
     winnerIds: string[] | null; participationCoins: number; participationSeriesPoints: number;
-    winnerCoins: number; winnerRankPoints: number;
+    winnerCoins: number; winnerRankPoints: number; winnerTablePoints: number;
     voteCounts: Record<string, number>; myVote: string | null;
     answerOptions: ActivePollAnswerOption[] | null;
     excludedUserIds: string[];
@@ -234,8 +240,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     group.polls.push({
       id: p.id, label: p.label, question: p.question, voterEligibility: p.voterEligibility, answerType: p.answerType,
       customAnswers, startAt: p.startAt.toISOString(), endAt: p.endAt.toISOString(), rewardsPaid: p.rewardsPaid, winnerIds,
-      participationCoins: p.participationCoins, participationSeriesPoints: p.participationSeriesPoints,
-      winnerCoins: p.winnerCoins, winnerRankPoints: p.winnerRankPoints, voteCounts, myVote, answerOptions, excludedUserIds,
+      participationSeriesPoints: p.participationSeriesPoints,
+      ...pollRewardView(eventPollRewardsMap.get(p.eventId) ?? eventPollRewards({ seriesId: series.id, category: series.category, placementRewardsJson: null, series }), p),
+      voteCounts, myVote, answerOptions, excludedUserIds,
     });
     activePollGroupsMap.set(p.eventId, group);
   }
@@ -364,7 +371,8 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const gamePhaseCompleteEvents = series.events
     .filter(e => {
       if (!e.completionData) return false;
-      try { return (JSON.parse(e.completionData) as { gamePhaseComplete?: boolean }).gamePhaseComplete === true; }
+      // "Fand nicht statt": kein Ergebnis, zählt nicht als letzter gespielter Termin
+      try { const cd = JSON.parse(e.completionData) as { gamePhaseComplete?: boolean; notHeld?: boolean }; return cd.gamePhaseComplete === true && cd.notHeld !== true; }
       catch { return false; }
     })
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
@@ -426,8 +434,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     .sort((a, b) => getEventEndedAt(b).getTime() - getEventEndedAt(a).getTime());
   // Kürzlich beendete Events bleiben eine Zeit lang oben bei den anstehenden Events sichtbar,
   // bevor sie in die eingeklappten "Vergangenen Events" wandern.
-  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e));
-  const finishedEvents = finishedEventsAll.filter(e => !isRecentlyFinished(e));
+  // "Fand nicht statt" hat kein Ergebnis — nicht oben hervorheben, gleich zu den vergangenen
+  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e) && !isNotHeld(e.completionData));
+  const finishedEvents = finishedEventsAll.filter(e => !recentlyFinishedEvents.includes(e));
   // Max. 5 kommende Termine (laufende zuerst)
   const upcomingEventIds = [
     ...recentlyFinishedEvents,
@@ -472,7 +481,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     if (seriesIsOriginal) card.omaOriginal = false;
     return (
       <EventCard key={ev.id} ev={card} variant="row"
-        extra={<SeriesEventExtras partners={ev.streamingPartners} bonus={eventPayout(ev).placements} />}
+        extra={<SeriesEventExtras partners={ev.streamingPartners} bonus={eventPayout({ ...ev, series }).placements} />}
         actions={<EventCardActions ev={ev} card={card} viewer={viewer} userId={userId} />} />
     );
   };
@@ -509,19 +518,17 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       who: `${statCfg.dominionBonus.threshold}× in Folge`,
     });
   }
-  // Münzen: was es nach JEDEM Termin gibt vs. was erst die Endwertung der Reihe bringt
-  const coinList = (list: { place: number; coins: number; rankPoints?: number }[]) =>
-    list.map(p => `${p.place}. ${p.coins.toLocaleString("de-DE")}${p.rankPoints ? ` +${p.rankPoints} RP` : ""}`).join(" · ");
-  // Dieselbe Quelle wie die Auszahlung (lib/placement-rewards.ts): Reihentabelle bzw. Reihen-Belohnungen
-  const seriesPayout = eventPayout({ seriesId: series.id, placementRewardsJson: null, series });
-  const bonusPerEvent = seriesPayout.placements;
-  if (bonusPerEvent.length > 0) {
-    punkteItems.push({ emoji: "🪙", label: "Platzierungs-Bonus je Event", pts: coinList(bonusPerEvent), who: "Münzen direkt nach jedem Termin" });
-  }
-  const seriesFinalRewards = (seriesPayout.seriesFinal ?? []).sort((a, b) => a.place - b.place);
-  if (seriesFinalRewards.length > 0) {
-    punkteItems.push({ emoji: "🏁", label: "Endwertung der Reihe", pts: coinList(seriesFinalRewards), who: "Münzen zum Abschluss der Reihe" });
-  }
+  // Münzen und Rang-Punkte je Termin: feste Regeln (lib/reward-rules.ts), dieselbe Quelle wie der Abschluss.
+  // Eine Endwertung gibt es nicht mehr — nur Turnier- und Special-Reihen können einen optionalen Saisonbonus haben (seriesFinal).
+  const seriesHasWinner = series.events.length > 0 ? series.events.some(e => e.type === "tournament") : true;
+  const seriesPayout = eventPayout({
+    seriesId: series.id, placementRewardsJson: null, category: series.category, squadId: series.squadId,
+    type: seriesHasWinner ? "tournament" : "community", series,
+  });
+  const termRewardLines = describeEventRewards({
+    category: series.category, teamBound: !!series.squadId, hasWinner: seriesHasWinner,
+    spectatorMode: hasSpectatorTracking, special: parseSpecialRewards(series.placementRewardsJson),
+  });
 
   const totalParticipantIds = new Set(series.events.flatMap(e => e.registrations.map(r => r.userId)));
 
@@ -662,7 +669,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const gamePhaseDoneIds = new Set(gamePhaseCompleteEvents.map(e => e.id));
   // Abgesagte Termine sind ausgeblendet, stehen im Verlauf aber als "fällt aus"
   const timelineSource = [...series.events].filter(e => !e.hidden || e.status === "cancelled").sort(byStart);
-  const timelineStateList = timelineStates(timelineSource.map(e => ({ status: e.status, gamePhaseDone: gamePhaseDoneIds.has(e.id) })));
+  const timelineStateList = timelineStates(timelineSource.map(e => ({ status: e.status, gamePhaseDone: gamePhaseDoneIds.has(e.id), notHeld: isNotHeld(e.completionData) })));
   const timelineEvents: TimelineEvent[] = timelineSource.map((e, i) => {
     const state = timelineStateList[i];
     const winnerId = state === "done" && eventHasPlacement(e) ? parseRanking(e.finalRankingJson)[0] : undefined;
@@ -697,6 +704,24 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       value: showPoints ? `${r.totalPoints.toLocaleString("de-DE")} Punkte` : `${r.participations} ${r.participations === 1 ? "Teilnahme" : "Teilnahmen"}`,
     }];
   });
+  // Saisonbonus in der Tabelle: nach dem Abschluss die gebuchten Beträge, vorher die aktuell Führenden
+  // (Platz 1–3 nach Tabellenpunkten) mit dem eingestellten Saisonbonus
+  const seasonBonusByUser: Record<string, SeasonBonusInfo> = {};
+  {
+    const paid = parseSeriesCompletion(series.seriesCompletionData).placementRewards ?? null;
+    if (series.status === "archived" && paid) {
+      for (const r of paid) if (r.coins > 0 || r.rankPoints > 0) seasonBonusByUser[r.userId] = { place: r.place, coins: r.coins, rankPoints: r.rankPoints, paid: true };
+    } else if (!isArchived && showPoints && seriesPayout.seriesFinal) {
+      let place = 1;
+      for (let i = 0; i < standings.length && place <= 3; i++) {
+        // Gleichstand: gleicher Platz wie der Vordermann (wie beim Abschluss)
+        if (i > 0 && standings[i].totalPoints !== standings[i - 1].totalPoints) place = i + 1;
+        if (place > 3 || standings[i].totalPoints <= 0) break;
+        const b = seriesPayout.seriesFinal.find(p => p.place === place);
+        if (b) seasonBonusByUser[standings[i].userId] = { place, coins: b.coins, rankPoints: b.rankPoints, paid: false };
+      }
+    }
+  }
   const seasonTable = (
     <div className="space-y-3">
       {podiumEntries.length === 3 && (
@@ -721,6 +746,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         dominionThreshold={statCfg.dominionBonus?.threshold}
         fallbackStatField={fallbackStatField}
         badges={isArchived ? undefined : standingBadges}
+        seasonBonus={seasonBonusByUser}
         mode="compact"
       />
       {standings.length === 0 && (
@@ -743,11 +769,24 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           dominionStreaks={dominionStreaks}
           dominionThreshold={statCfg.dominionBonus?.threshold}
           badges={standingBadges}
+          seasonBonus={seasonBonusByUser}
         />
       )}
     </div>
   );
+  // Team-Tabelle (Team-Modus, lib/series-team-table.ts): sobald ein Termin mit Teams abgeschlossen ist
+  // oder die Termin-Vorlage Teams vorsieht
+  const teamTable = await loadSeriesTeamTable(id);
+  const teamSeries = !!parseTermTemplate(series.termTemplateJson)?.team;
+  const mySquadIds = new Set(userId && (teamTable || teamSeries)
+    ? (await prisma.squadMembership.findMany({ where: { userId }, select: { squadId: true } })).map(m => m.squadId)
+    : []);
   const tableTabs = [
+    ...(teamTable || teamSeries ? [{
+      key: "teams",
+      label: <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" /> Teams</span>,
+      panel: <SeriesTeamTable rows={teamTable?.rows ?? []} terms={teamTable?.terms ?? 0} mySquadIds={mySquadIds} />,
+    }] : []),
     { key: "saison", label: isArchived ? "Endstand" : "Saison", panel: seasonTable },
     ...(showAllTime ? [{
       key: "all-time",
@@ -777,9 +816,10 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
 
   const participantCount = totalParticipantIds.size;
 
-  const scoringInfo = punkteItems.length > 0 ? (
+  const scoringInfo = (
     <>
-      <p>So sammelst du Tabellenpunkte für diese Eventreihe. Wer am Ende der Saison vorn liegt, bekommt die Belohnung der Reihe.</p>
+      {punkteItems.length > 0 && (<>
+      <p>So sammelst du Tabellenpunkte für die Tabelle dieser Eventreihe. Sie gelten nur hier und zählen nicht für die Rangliste.</p>
       <div className="flex flex-wrap gap-1.5">
         {punkteItems.map((p, i) => (
           <span key={i} className="flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3" title={p.who}>
@@ -789,9 +829,14 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           </span>
         ))}
       </div>
-      <p className="text-xs text-muted">Tabellenpunkte gelten nur für diese Reihe. Rang-Punkte für die Rangliste gibt es zusätzlich für gute Platzierungen.</p>
+      </>)}
+      <p className="font-semibold text-fg">Je Termin auf dein Konto</p>
+      <ul className="space-y-0.5 text-xs text-muted">
+        {termRewardLines.map(l => <li key={l}>{l}</li>)}
+      </ul>
+      <p className="text-xs text-muted">Diese Münzen und Rang-Punkte gibt es direkt nach jedem Termin — fest, für alle Events gleich. Die Platzierung im Termin entscheidet, nicht die Tabellenpunkte.</p>
     </>
-  ) : null;
+  );
 
   // Belohnungen im Kopf: Endwertung der Reihe (zum Abschluss) + Bonus je Termin (direkt nach jedem Event)
   const finalTop = (seriesPayout.seriesFinal ?? []).slice().sort((a, b) => a.place - b.place).slice(0, 3);
@@ -799,7 +844,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     <div className="rounded-control border border-coin/30 bg-coin-soft px-3 py-2.5 space-y-2">
       {finalTop.length > 0 && (
         <div>
-          <p className="text-xs font-bold text-coin">Belohnung der Eventreihe <span className="font-semibold text-muted">· zum Abschluss</span></p>
+          <p className="text-xs font-bold text-coin">Saisonbonus <span className="font-semibold text-muted">· zum Abschluss der Saison</span></p>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {finalTop.map(r => (
               <span key={r.place} className="flex items-center gap-1 text-sm font-semibold text-fg tabular-nums">
@@ -813,10 +858,12 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       )}
       {seriesPayout.placements.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          <span>Bonus je Termin:</span>
+          <span>Je Termin:</span>
           {seriesPayout.placements.slice(0, 3).map(p => (
             <span key={p.place} className="flex items-center gap-0.5 font-semibold text-coin tabular-nums">
-              <PlaceMedal place={p.place} /><CoinIcon size={11} />{p.coins.toLocaleString("de-DE")}
+              <PlaceMedal place={p.place} />
+              {p.coins > 0 && <><CoinIcon size={11} />{p.coins.toLocaleString("de-DE")}</>}
+              {p.rankPoints > 0 && <span className="flex items-center gap-0.5 text-primary-fg"><RankPointsIcon size={11} />{p.rankPoints}</span>}
             </span>
           ))}
         </p>

@@ -1,13 +1,15 @@
 "use client";
-import { GENRES } from "@/lib/app-icons";
-import AppIcon from "@/components/AppIcon";
+import { ruleCategory } from "@/lib/event-rules-guard";
+import GenreField from "@/components/GenreField";
 import Image from "next/image";
 import Link from "next/link";
 import { Repeat } from "@/components/icons";
-import { Trophy, AlertTriangle, AlertCircle, Tv2, Clapperboard } from "@/components/icons";
+import { Trophy, AlertTriangle, Tv2, Clapperboard } from "@/components/icons";
 import { EventCategory } from "@prisma/client";
 import GameNameInput from "@/components/GameNameInput";
-import DiscordChannelSelect from "@/components/DiscordChannelSelect";
+import DiscordChannelSelect, { useDiscordChannelName } from "@/components/DiscordChannelSelect";
+import SeriesOverrideField from "@/components/SeriesOverrideField";
+import { useState } from "react";
 import ImageUploadField from "@/components/ImageUploadField";
 import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import OmaOriginalToggle from "@/components/OmaOriginalToggle";
@@ -20,15 +22,37 @@ import GameCover from "@/components/GameCover";
 import { EVENT_KIND_LABEL, type EventKind } from "@/lib/event-placement";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { parseTermTemplate } from "@/lib/series-term-template";
-import { TMT_FORMATS, CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
+import FormatPicker from "@/components/FormatPicker";
+import { CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
 import type { EventEdit } from "./useEventEdit";
+import TeamModeFields from "@/components/teams/TeamModeFields";
+
+function ChannelName({ id }: { id: string }) {
+  return <>{useDiscordChannelName(id) ?? "Kanal der Reihe"}</>;
+}
 
 /** Reiter "Details": Grunddaten, Zeit und Teilnahme, Darstellung, Vorschau, Sichtbarkeit, Erweitert. */
 export default function TabDetails({ ctx }: { ctx: EventEdit }) {
-  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, participationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
+  const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
+  // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, Team-Events immer Training,
+  // Turnier immer mit Sieger, Zuschauer nur bei Special
+  const teamBound = !!(squadId || event.series?.squadId);
+  const ruleCat = ruleCategory(category, teamBound);
   // Mitglieder: von einem Mod ausgeblendet → nicht selbst einblendbar; wartet auf Freigabe → keine Ankündigung
   const lockedByMod = !isModerator && !!(event.hiddenByModAt || event.series?.hiddenByModAt);
   const awaitingApproval = event.approvalStatus === "pending" || event.series?.approvalStatus === "pending";
+  // Reihen-Termin: Regelwerk, Spielerzahl und Kanal kommen aus der Reihe — Eingabe nur als Abweichung
+  const seriesRules = event.series?.rules?.trim() || null;
+  const [rulesOpenState, setRulesOpen] = useState(false);
+  const rulesOpen = rulesOpenState || !!rules.trim();
+  const seriesTplMax = (() => {
+    const t = event.series ? parseTermTemplate(event.series.termTemplateJson) : null;
+    return t && !t.team ? (t.maxPlayers?.toString() ?? "") : null;
+  })();
+  const [playersOpenState, setPlayersOpen] = useState(false);
+  const playersOpen = playersOpenState || (seriesTplMax !== null && maxPlayers !== seriesTplMax);
+  const [discordOpenState, setDiscordOpen] = useState(false);
+  const discordOpen = discordOpenState || (!!discordChannelId && discordChannelId !== seriesDiscord);
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] items-start">
           <div className="space-y-4 min-w-0">
@@ -42,17 +66,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   Dieser Termin hat kein Format, deshalb fehlt der Reiter „Spielplan“. Format wählen und erstellen,
                   um ihn wiederherzustellen. Vorherige Matches und Ergebnisse lassen sich dabei nicht wiederherstellen.
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {TMT_FORMATS.map(f => (
-                    <button key={f.value} type="button" onClick={() => setTmtFormat(f.value)}
-                      className={`text-left px-3 py-2.5 rounded-control border transition-colors ${
-                        tmtFormat === f.value ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 bg-gray-800 text-muted hover:border-line-strong"
-                      }`}>
-                      <p className="text-xs font-medium leading-tight">{f.label}</p>
-                      <p className="text-xs text-subtle mt-0.5 leading-tight">{f.desc}</p>
-                    </button>
-                  ))}
-                </div>
+                <FormatPicker value={tmtFormat} onChange={setTmtFormat} homeAway={{ checked: tmtPlayHomeAway, onChange: setTmtPlayHomeAway }} />
                 <button onClick={() => saveTmtSettings()} disabled={tmtLoading}
                   className="w-full flex items-center justify-center gap-2 rounded-control py-2.5 text-sm font-semibold text-fg bg-red-700 hover:bg-red-600 transition-colors disabled:opacity-50">
                   <Trophy className="w-4 h-4" />
@@ -87,7 +101,31 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                       {!isBlocksEvent && <GameCoverPresetHint game={game} cover={coverImageUrl} onPickCover={setCoverImageUrl} />}
                     </div>
                     <div>
-                      <label className={labelCls}>Event-Typ</label>
+                      <label className={`${labelCls} flex items-center justify-between`}>
+                        <span>Eventtyp</span>
+                      </label>
+                      {teamBound ? (
+                        <p className="py-1.5 text-sm text-fg">🎓 Training <span className="text-xs text-subtle">— Team-Events sind immer Training</span></p>
+                      ) : event.series ? (
+                        // Reihen-Termine haben immer den Eventtyp der Reihe (serverseitig erzwungen)
+                        <p className="py-1.5 text-sm text-fg">
+                          {(() => { const c = CATEGORIES.find(x => x.value === ruleCategory(event.series!.category, false)); return c ? `${c.emoji} ${c.label}` : "—"; })()}
+                          <span className="text-xs text-subtle"> — wird in der Reihe eingestellt · </span>
+                          <Link href={`/events/verwalten/reihen/${event.series.id}?tab=general`} className="text-xs text-primary hover:text-primary-fg">Reihe bearbeiten →</Link>
+                        </p>
+                      ) : (
+                        <select value={ruleCat} disabled={kindLocked}
+                          onChange={e => { const c = e.target.value as EventCategory; setCategory(c); if (c === "competitive") setEventKind("tournament"); if (c !== "special") setSpectatorMode(false); }}
+                          className={`${inputCls} disabled:opacity-60`}>
+                          {CATEGORIES.filter(c => c.value !== "special" || isModerator || ruleCat === "special").map(cat => (
+                            <option key={cat.value} value={cat.value} disabled={cat.value === "special" && !isModerator}>{cat.emoji} {cat.label}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {ruleCat !== "competitive" && (
+                    <div>
+                      <label className={labelCls}>Gibt es Sieger?</label>
                       <select value={eventKind} disabled={kindLocked} onChange={e => setEventKind(e.target.value as EventKind)}
                         title={kindLocked ? "Nach dem Abschluss nicht mehr änderbar" : undefined}
                         className={`${inputCls} disabled:opacity-60`}>
@@ -96,60 +134,36 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                         ))}
                       </select>
                       {eventKind === "community" && !kindLocked && (
-                        <p className="mt-1 text-xs text-violet-300/80">Keine Platzierung — alle Teilnehmer bekommen nur die Teilnahme-Belohnung.</p>
+                        <p className="mt-1 text-xs text-violet-300/80">Keine Platzierung — alle bekommen 20 Münzen und 1 Rang-Punkt fürs Mitmachen.</p>
                       )}
                       {kindLocked && <p className="mt-1 text-xs text-subtle">Nach dem Abschluss nicht mehr änderbar.</p>}
                     </div>
-                    <div>
-                      <label className={`${labelCls} flex items-center justify-between`}>
-                        <span>Kategorie</span>
-                        {event.series?.category && (
-                          <SeriesValueHint seriesId={event.series.id} tab="general" differs={category !== event.series.category}
-                            seriesLabel={CATEGORIES.find(c => c.value === event.series!.category)?.label ?? null}
-                            onReset={() => setCategory(event.series!.category as EventCategory)} />
-                        )}
-                      </label>
-                      <select value={category} onChange={e => setCategory(e.target.value as EventCategory)} className={inputCls}>
-                        {CATEGORIES.map(cat => <option key={cat.value} value={cat.value}>{cat.label}</option>)}
-                      </select>
-                    </div>
+                    )}
                   </div>
                   {isBlocksEvent && (
                     <BlocksEventSettings value={blocks} onChange={setBlocks} kindLocked={blocksKindLocked}
                       lockedReason={blocksLockedReason} inputCls={inputCls} labelCls={labelCls} />
                   )}
-                  {game && (
-                    <div>
-                      <label className={labelCls}>Genre</label>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {GENRES.map(g => (
-                          <button key={g.value} type="button" onClick={() => setGenre(genre === g.value ? null : g.value)}
-                            className={`flex flex-col items-center gap-1.5 rounded-control p-2 border transition-all ${
-                              genre === g.value ? "border-primary/60 bg-primary/10" : "border-line bg-surface-2 hover:border-line-strong"
-                            }`}>
-                            <AppIcon kind="genre" name={g.value} size={28} />
-                            <span className={`text-xs font-medium leading-tight text-center ${genre === g.value ? "text-primary-fg" : "text-subtle"}`}>{g.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <GenreField game={game} value={genre} onChange={setGenre} label="Genre" labelCls={labelCls} />
                   <div>
                     <label className={labelCls}>Beschreibung</label>
                     <textarea value={description} onChange={e => setDescription(e.target.value)}
                       rows={3} placeholder="Wird auch im Discord angezeigt" className={`${inputCls} resize-none`} />
                   </div>
+                  {seriesRules ? (
+                    <SeriesOverrideField label="Regelwerk" labelCls={labelCls} seriesValue={seriesRules.split("\n")[0].slice(0, 80)}
+                      open={rulesOpen} onOpen={() => { setRulesOpen(true); if (!rules.trim()) setRules(seriesRules); }}
+                      onReset={() => { setRulesOpen(false); setRules(""); }}>
+                      <textarea value={rules} onChange={e => setRules(e.target.value)}
+                        rows={4} placeholder="Regelwerk nur für diesen Termin" className={`${inputCls} resize-none`} />
+                    </SeriesOverrideField>
+                  ) : (
                   <div>
-                    <label className={`${labelCls} flex items-center justify-between`}>
-                      <span>Regelwerk</span>
-                      {event.series?.rules && (
-                        <SeriesValueHint seriesId={event.series.id} tab="general" differs={!!rules.trim() && rules.trim() !== event.series.rules.trim()}
-                          onReset={() => setRules("")} />
-                      )}
-                    </label>
+                    <label className={labelCls}>Regelwerk</label>
                     <textarea value={rules} onChange={e => setRules(e.target.value)}
-                      rows={4} placeholder={event.series?.rules ? "Leer = es gelten die Regeln der Reihe" : "Wird über dem Punktesystem angezeigt"} className={`${inputCls} resize-none`} />
+                      rows={4} placeholder="Wird über dem Punktesystem angezeigt" className={`${inputCls} resize-none`} />
                   </div>
+                  )}
                   {event.series && titleDescChanged && (
                     <label className="flex items-center gap-2 cursor-pointer text-sm">
                       <input type="checkbox" checked={propagateTitleDesc} onChange={e => setPropagateTitleDesc(e.target.checked)}
@@ -175,18 +189,34 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   <label className={labelCls}>Ende (optional)</label>
                   <input type="datetime-local" value={endAt} onChange={e => setEndAt(e.target.value)} className={inputCls} />
                 </div>
-                {!isSeriesEvent && (
+                {!isSeriesEvent && !(event.type === "tournament" && !isBlocksEvent) && (
+                  seriesTplMax !== null ? (
+                    <SeriesOverrideField label="Max. Spieler" labelCls={labelCls} seriesValue={seriesTplMax ? `max. ${seriesTplMax} Spieler` : "unbegrenzt"}
+                      open={playersOpen} onOpen={() => setPlayersOpen(true)} onReset={() => { setPlayersOpen(false); setMaxPlayers(seriesTplMax); }}>
+                      <NumberInput min={2} value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)} placeholder="unbegrenzt" className={inputCls} />
+                    </SeriesOverrideField>
+                  ) : (
                   <div>
                     <label className={labelCls}>Max. Spieler</label>
                     <NumberInput min={2} value={maxPlayers} onChange={e => setMaxPlayers(e.target.value)} placeholder="unbegrenzt" className={inputCls} />
                   </div>
+                  )
                 )}
               </div>
+              {(event.type === "tournament" && !isBlocksEvent) && (
+                <TeamModeFields
+                  teamMode={ctx.teamMode} setTeamMode={ctx.setTeamMode} max={maxPlayers} setMax={setMaxPlayers}
+                  teamSize={ctx.teamSize} setTeamSize={ctx.setTeamSize} teamMaxRoster={ctx.teamMaxRoster} setTeamMaxRoster={ctx.setTeamMaxRoster}
+                  locked={ctx.teamModeLocked} inputCls={inputCls} labelCls={labelCls} />
+              )}
               <DateHints scheduleMode={event.series?.scheduleMode ?? null} slotIndex={event.slotIndex ?? null} startAt={startAt} endAt={endAt} />
               {isSeriesEvent && event.series?.scheduleMode && (
                 <p className="text-xs text-subtle">Spieler-Limit legst du in der Reihe fest (<Link href={`/events/verwalten/reihen/${event.series!.id}?tab=schedule`} className="text-primary-fg hover:underline">Reiter „Termine“ → Vorlage</Link>).</p>
               )}
-              {!registrationLocked && (
+              {!registrationLocked && ctx.checkInEnabled && event.type === "tournament" && !registrationClosesAt && (
+                <p className="text-xs text-subtle">Anmeldeschluss: Mit Check-in läuft die Anmeldung bis zum Start, die Spieler checken vorher ein.</p>
+              )}
+              {!registrationLocked && !(ctx.checkInEnabled && event.type === "tournament" && !registrationClosesAt) && (
                 <div>
                   <label className={labelCls}>Anmeldeschluss (optional)</label>
                   <input type="datetime-local" value={registrationClosesAt} onChange={e => setRegistrationClosesAt(e.target.value)} className={inputCls} />
@@ -199,9 +229,11 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               <Switch checked={!registrationLocked} onChange={v => setRegistrationLocked(!v)}
                 label="Selbst anmelden erlaubt"
                 hint={registrationLocked ? "Nur du trägst Teilnehmer ein (Reiter Teilnehmer)" : "Mitglieder melden sich selbst an"} />
+              {ruleCat === "special" && (
               <Switch checked={spectatorMode} onChange={setSpectatorMode}
                 label="Zuschauer erlauben"
-                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (Belohnung im Reiter Belohnungen)" : "Nur Spieler"} />
+                hint={spectatorMode ? "Mitglieder können sich bis zum Abschluss als Zuschauer anmelden (40 Münzen + 2 Rang-Punkte)" : "Nur Spieler"} />
+              )}
               {(() => {
                 // Reihe mit Vorlage für neue Termine: Zuschauer kommen von dort
                 const tpl = event.series ? parseTermTemplate(event.series.termTemplateJson ?? null) : null;
@@ -214,7 +246,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               })()}
               {squads.length > 0 && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-fg/90">Nur für ein Squad</span>
+                  <span className="text-sm text-fg/90">Nur für ein Team</span>
                   <select value={squadId} onChange={e => setSquadId(e.target.value)}
                     className="rounded-control px-2.5 py-1.5 text-xs text-fg outline-none bg-surface-2 border border-line max-w-[55%]">
                     <option value="">Für alle offen</option>
@@ -297,7 +329,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                 <p className="px-2.5 py-2 text-xs text-muted">
                   {startAt ? formatBerlinDate(fromDatetimeLocalBerlin(startAt), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "kein Termin"}
                   {" · "}{playerCount}{maxPlayers ? `/${maxPlayers}` : ""} Spieler
-                  {!event.series && participationCoins > 0 && <> · +{participationCoins} Münzen</>}
+                  {previewParticipationCoins > 0 && <> · +{previewParticipationCoins} Münzen</>}
                 </p>
               </div>
               {!coverImageUrl && <p className="text-xs text-subtle">Ohne eigenes Bild zeigt die App das Spiel-Cover.</p>}
@@ -355,18 +387,17 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               </div>
               )}
               {isModerator && !isSeriesEvent && (
+                seriesDiscord ? (
+                  <SeriesOverrideField label="Discord-Kanal" labelCls={labelCls} seriesValue={<ChannelName id={seriesDiscord} />}
+                    open={discordOpen} onOpen={() => setDiscordOpen(true)} onReset={() => { setDiscordOpen(false); setDiscordChannelId(""); }}>
+                    <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId} emptyLabel="Wie Eventreihe" />
+                  </SeriesOverrideField>
+                ) : (
                 <div>
-                  <label className={`${labelCls} flex items-center justify-between`}>
-                    <span>Discord-Kanal</span>
-                    {seriesDiscord && discordChannelId && seriesDiscord !== discordChannelId && (
-                      <span className="flex items-center gap-1 text-amber-400 text-xs">
-                        <AlertCircle className="w-3 h-3" /> Abweichend von Reihe
-                      </span>
-                    )}
-                  </label>
-                  <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId}
-                    emptyLabel={seriesDiscord ? "Wie Eventreihe" : "Standard (News-Kanal)"} />
+                  <label className={labelCls}>Discord-Kanal</label>
+                  <DiscordChannelSelect value={discordChannelId} onChange={setDiscordChannelId} emptyLabel="Standard (News-Kanal)" />
                 </div>
+                )
               )}
               <p className="text-xs text-subtle">Duplizieren und {isUpcoming ? "Absagen" : "Löschen"} findest du oben im ⋯-Menü.</p>
             </Panel>

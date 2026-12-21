@@ -25,6 +25,7 @@ export function parsePostExtras(body: Record<string, unknown>) {
     campaignId: opt("campaignId"),
     trainingSessionId: opt("trainingSessionId"),
     photoRequestId: opt("photoRequestId"),
+    clipRef: opt("clipRef"),
     // ISO-Zeitpunkt = einplanen, null = Planung aufheben, fehlt = unverändert
     scheduledAt: body.scheduledAt === undefined ? undefined
       : typeof body.scheduledAt === "string" && body.scheduledAt ? new Date(body.scheduledAt) : null,

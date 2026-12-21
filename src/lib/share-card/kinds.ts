@@ -7,7 +7,7 @@
  * Auf jeder Karte steht ein QR-Code + Kurzlink zur passenden Seite (mit ?ref=share zum Messen).
  */
 
-export const SHARE_KINDS = ["event", "result", "wanderpokal", "series", "year", "week", "profile"] as const;
+export const SHARE_KINDS = ["event", "result", "wanderpokal", "series", "year", "week", "profile", "rewind", "replay"] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];
 
 export function isShareKind(v: string): v is ShareKind {
@@ -38,6 +38,8 @@ export function shareTargetPath(kind: ShareKind, id: string): string {
     case "year":        return "/dashboard";
     case "week":        return "/events";
     case "profile":     return `/profile/${id}`;
+    case "rewind":      return `/rewind/${id}/story`;
+    case "replay":      return "/rewind"; // persönlich — Fremde landen bei der öffentlichen Monatsausgabe
   }
 }
 

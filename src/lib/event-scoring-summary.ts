@@ -16,6 +16,8 @@ export interface EventScoringSummary {
   table: ScoringRow[] | null;
   /** Münzen / Rang-Punkte je Endplatzierung */
   rewards: { label: string; coins: number; rankPoints: number }[];
+  /** Special-Bonus: Faktor, der in den Belohnungen schon steckt (1 = kein Bonus) */
+  bonusFactor: number;
 }
 
 const placeLabel = (p: number | string) => `${p}. Platz`;
@@ -78,9 +80,12 @@ export function buildEventScoringSummary(
   }
 
   const rewards = [
-    ...(payout.participationCoins > 0 ? [{ label: "Teilnahme", coins: payout.participationCoins, rankPoints: 0 }] : []),
+    ...(payout.participationCoins > 0 || payout.participationRankPoints > 0
+      ? [{ label: "Teilnahme", coins: payout.participationCoins, rankPoints: payout.participationRankPoints }] : []),
+    ...(payout.spectator && (payout.spectator.coins > 0 || payout.spectator.rankPoints > 0)
+      ? [{ label: "Zuschauer", coins: payout.spectator.coins, rankPoints: payout.spectator.rankPoints }] : []),
     ...payout.placements.map(p => ({ label: placeLabel(p.place), coins: p.coins, rankPoints: p.rankPoints })),
   ];
 
-  return { eventStats, roundPlacement, table, rewards };
+  return { eventStats, roundPlacement, table, rewards, bonusFactor: payout.bonusFactor ?? 1 };
 }

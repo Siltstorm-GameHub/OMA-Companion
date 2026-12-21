@@ -119,7 +119,7 @@ export const EVENT_PERSONAL_RULES: RuleSeed[] = [
   personal({
     key: "game_vote_reminder",
     label: "Spielwahl: endet bald",
-    description: "Wenige Stunden vor dem Ende der Spielwahl an Stammspieler (bzw. das Squad), die noch nicht abgestimmt haben.",
+    description: "Wenige Stunden vor dem Ende der Spielwahl an Stammspieler (bzw. das Team), die noch nicht abgestimmt haben.",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false,
     titleTemplate: "🗳️ Noch {hours} Std.: Welches Spiel bei {eventName}?",
     bodyTemplate: "Du hast noch nicht abgestimmt. Zur Wahl: {games}.",
@@ -182,7 +182,21 @@ export const EVENT_PERSONAL_RULES: RuleSeed[] = [
   }),
 ];
 
-/** Standardwert einer Regel (nur für die persönlichen Event-Meldungen oben). */
+/** OMA Rewind (lib/news): Monatsausgabe erschienen — Cron /api/cron/monthly-news am 1. um 18 Uhr. */
+export const NEWS_RULES: RuleSeed[] = [
+  {
+    key: "news_monthly_ready",
+    label: "OMA Rewind erschienen",
+    description: "Am 1. jedes Monats um 18 Uhr (Cron /api/cron/monthly-news): Die neue Ausgabe von OMA Rewind ist da. Geht an alle Mitglieder und in den Discord-Kanal. Platzhalter: {month}, {number}, {events}, {highlight}.",
+    category: "system",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "⏪ OMA Rewind #{number}: Das war der {month}",
+    bodyTemplate: "{highlight} Schau dir die Story an – fürs Ansehen bis zum Ende gibt's 10 Münzen.",
+    urlTemplate: "/rewind",
+  },
+];
+
+/** Standardwert einer Regel (persönliche Event-Meldungen und Community-News oben). */
 export function defaultRule(key: string): RuleSeed | null {
-  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? null;
+  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? NEWS_RULES.find(r => r.key === key) ?? null;
 }

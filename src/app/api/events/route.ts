@@ -1,13 +1,13 @@
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
 import { linkProposalEvent } from "@/lib/event-proposal-service";
-import { normalizeCategory } from "@/lib/event-category";
 import { NextRequest, NextResponse, after } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canManageSeries, getCaptainedSquadIds, getSessionUser, hasMinRole } from "@/lib/roles";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { APPROVAL_APPROVED, assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
-import { capCaptainRewardFields, capMatchResultPoints, capPlacementRewardsJson } from "@/lib/captain-reward-limits";
+import { parseTeamModeFields } from "@/lib/teams-shared";
+import { parseTermTemplate, seriesInheritKeys, templateTeamFields } from "@/lib/series-term-template";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
@@ -17,6 +17,10 @@ import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { BLOCKS_GAME, sanitizeBlocksEventConfig } from "@/lib/blocks/event-config";
 import { RESULT_SCORE_FIELD, isResultGoalFormat, sanitizeCommunityGoal, supportsCommunityGoal } from "@/lib/community-goal";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
+import {
+  applyGoalAllowance, buildPlacementRewardsJson, eventTypeFor, goalAllowance, mayUseCategory, eventRuleCategory,
+  sanitizePollsForRules, spectatorModeFor,
+} from "@/lib/event-rules-guard";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -44,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
   const body = await req.json();
   const {
-    title, description, game, genre, category, startAt, endAt, maxPlayers, type, seriesId,
+    title, description, game: bodyGame, genre, category, startAt, endAt, maxPlayers: bodyMaxPlayers, type, seriesId,
     discordChannelId, spectatorMode, hidden, registrationLocked, squadId,
     format: bodyFormat, statFields: bodyStatFields, statConfig: bodyStatConfig,
   } = body;
@@ -52,10 +56,15 @@ export async function POST(req: NextRequest) {
   const series = seriesId
     ? await prisma.eventSeries.findUnique({
         where: { id: seriesId },
-        select: { fixedFormat: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true },
+        select: { fixedFormat: true, fixedGame: true, discordChannelId: true, termTemplateJson: true, placementRewardsJson: true, seriesStatConfig: true, squadId: true, status: true, tournamentTemplateJson: true, approvalStatus: true, scheduleMode: true, category: true },
       })
     : null;
   if (seriesId && !series) return NextResponse.json({ error: "Eventreihe nicht gefunden" }, { status: 400 });
+  // Termin einer Reihe: was nicht ausdrücklich abweicht, kommt aus der Reihe (lib/series-term-template.ts)
+  const inherit = seriesInheritKeys(series ? body.inheritFromSeries : null);
+  const termTpl = inherit.has("players") ? parseTermTemplate(series?.termTemplateJson) : null;
+  const game: string | null | undefined = inherit.has("game") && series?.fixedGame ? series.fixedGame : bodyGame;
+  const maxPlayers = termTpl ? (termTpl.team ? null : termTpl.maxPlayers) : bodyMaxPlayers;
   if (series?.status === "archived") {
     return NextResponse.json({ error: "Diese Saison ist abgeschlossen — neue Termine gehören in die aktuelle Saison." }, { status: 409 });
   }
@@ -68,17 +77,26 @@ export async function POST(req: NextRequest) {
   }
 
   // Jeder eingeloggte User darf Events erstellen (Community-Events). Nicht-Moderatoren:
-  //   - Squad-Bindung nur an Squads, die sie selbst captainen
-  //   - Termine nur in Reihen, die sie selbst verwalten dürfen (Ersteller oder Squad-Captain)
+  //   - Team-Bindung (squadId) nur an Teams, die sie als Captain/Co-Captain leiten
+  //   - Termine nur in Reihen, die sie selbst angelegt haben
   //   - Mengenlimits (offene Einzel-Events / aktive Reihen) und gekappte Belohnungen
   //   - Discord/Push erst nach Mod-Freigabe (approvalStatus "pending")
   const currentUser = await getSessionUser();
   if (!currentUser) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
   const isModerator = hasMinRole(currentUser.role, "moderator");
   const limits = isModerator ? null : await getCommunityLimits();
+  const captained = isModerator ? [] : await getCaptainedSquadIds(currentUser.id);
+  // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, interne Team-Events immer Training,
+  // Special nur für Mods/Admins, Turnier immer mit Sieger, Zuschauer nur bei Special
+  const teamBound = !!(squadId || series?.squadId);
+  // Termine einer Reihe bekommen immer den Eventtyp der Reihe
+  const ruleCat = eventRuleCategory({ requested: category, seriesCategory: series?.category, inSeries: !!series, teamBound });
+  if (!series && !mayUseCategory(ruleCat, currentUser.role)) {
+    return NextResponse.json({ error: "Special-Events können nur Mods und Admins anlegen" }, { status: 403 });
+  }
+  const eventType = eventTypeFor(ruleCat, type);
   if (!isModerator) {
-    const captained = await getCaptainedSquadIds(currentUser.id);
-    if (squadId && !captained.includes(squadId)) return NextResponse.json({ error: "Keine Berechtigung für dieses Squad" }, { status: 403 });
+    if (squadId && !captained.includes(squadId)) return NextResponse.json({ error: "Nur Captain oder Co-Captain können Events für dieses Team anlegen" }, { status: 403 });
     if (seriesId && !(await canManageSeries(currentUser, seriesId))) {
       return NextResponse.json({ error: "Keine Berechtigung für diese Eventreihe" }, { status: 403 });
     }
@@ -90,12 +108,12 @@ export async function POST(req: NextRequest) {
       throw err;
     }
   }
-  const inSeries = !!(seriesId || body.newSeries);
-  const rewardLimits = limits ? (inSeries ? limits.seriesEvent : limits.standalone) : null;
-
-  // Belohnungen — für Nicht-Moderatoren auf die Community-Obergrenzen gekappt (Einzel-Event bzw.
-  // Reihen-Termin, siehe lib/community-event-limits.ts)
-  const { spectatorRewardJson, pollsConfigJson, placementRewardsJson } = rewardLimits ? capCaptainRewardFields(body, rewardLimits) : body;
+  // Belohnungsbeträge sind fest (lib/reward-rules.ts): Zuschauer bekommen immer 20 Münzen, Umfragen
+  // höchstens 3, Special-Werte nur nach Rolle (lib/event-rules-guard.ts)
+  const pollsConfigJson = sanitizePollsForRules(body.pollsConfigJson);
+  const placementRewardsJson = buildPlacementRewardsJson({
+    category: ruleCat, role: currentUser.role, input: body.specialRewards, currentJson: series?.placementRewardsJson ?? null, isSeries: false,
+  });
   // Freigabe: Termine einer bereits freigegebenen Reihe brauchen keine eigene Freigabe mehr
   const approvalStatus = !isModerator && series?.approvalStatus === APPROVAL_APPROVED
     ? APPROVAL_APPROVED
@@ -117,6 +135,10 @@ export async function POST(req: NextRequest) {
   if (maxPlayersValue !== null && (!Number.isInteger(maxPlayersValue) || maxPlayersValue < 2)) {
     return NextResponse.json({ error: "Max. Spieler muss eine ganze Zahl ab 2 sein" }, { status: 400 });
   }
+  // Team-Modus (lib/team-entries.ts): nur bei Turnieren; maxPlayers entfällt, stattdessen maxTeams
+  const teamFields = termTpl && eventType === "tournament" ? templateTeamFields(termTpl) : parseTeamModeFields(body, eventType === "tournament");
+  if ("error" in teamFields) return NextResponse.json({ error: teamFields.error }, { status: 400 });
+
   if (category && !(Object.values(EventCategory) as string[]).includes(category)) {
     return NextResponse.json({ error: "Unbekannte Kategorie" }, { status: 400 });
   }
@@ -125,8 +147,9 @@ export async function POST(req: NextRequest) {
   }
   // Genre kommt aus der Spieleliste, wenn keins gesetzt ist (der Assistent fragt es nicht mehr ab);
   // Kategorie: Altwerte Casual/Community → Fun (lib/event-category.ts)
-  const eventGenre: EventGenre | null = genre || (await eventGenreForGameName(game));
-  const eventCategory = normalizeCategory(category) ?? "fun";
+  // Steht das Spiel in der Spieleliste, gilt deren Genre — die Auswahl gibt es nur für andere Spiele
+  const eventGenre: EventGenre | null = (await eventGenreForGameName(game)) || genre || null;
+  const eventCategory: EventCategory = ruleCat;
   const newSeriesName = typeof body.newSeries?.name === "string" ? body.newSeries.name.trim() : "";
   const newSeriesDescription = typeof body.newSeries?.description === "string" ? body.newSeries.description.trim() || null : null;
   if (body.newSeries && !newSeriesName) {
@@ -148,7 +171,7 @@ export async function POST(req: NextRequest) {
   if (registrationClosesDate && isNaN(registrationClosesDate.getTime())) {
     return NextResponse.json({ error: "Ungültiger Anmeldeschluss" }, { status: 400 });
   }
-  const eventRules = typeof body.rules === "string" && body.rules.trim() ? body.rules.trim().slice(0, 10_000) : null;
+  const eventRules = !inherit.has("rules") && typeof body.rules === "string" && body.rules.trim() ? body.rules.trim().slice(0, 10_000) : null;
   // Streaming-Partner legen nur Mods fest (wie in den Event-Einstellungen)
   const partnerIds = isModerator && Array.isArray(body.partnerIds)
     ? (await prisma.partner.findMany({
@@ -190,6 +213,8 @@ export async function POST(req: NextRequest) {
   const eventFormat = seriesFormat ?? (typeof bodyFormat === "string" && VALID_FORMAT_VALUES.includes(bodyFormat) ? bodyFormat : null);
   let eventStatFields = seriesStatFields;
   let eventStatConfigJson: string | null = null;
+  // Community-Ziele: nur Mods; bei Training auch Captain/Co-Captain des Teams, dann ohne Münzen
+  const goalRule = goalAllowance({ role: currentUser.role, category: ruleCat, isTeamCaptain: !!squadId && captained.includes(squadId) });
   if (!seriesFormat && eventFormat) {
     let raw: unknown = bodyStatFields;
     if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = null; } }
@@ -204,7 +229,7 @@ export async function POST(req: NextRequest) {
       // avg_stats: "niedrigster Ø gewinnt" schon ab Event-Erstellung, siehe resolveAvgDirection
       const avgDirection = eventFormat === "avg_stats" && bodyStatConfig?.avgDirection === "low" ? "low" : undefined;
       // Skill-Index / Durchschnittswerte: optionales Community-Ziel (Zähler bis zur Zielmarke), siehe lib/community-goal.ts
-      const goal = supportsCommunityGoal(eventFormat) ? sanitizeCommunityGoal(bodyStatConfig?.goal, fields) : null;
+      const goal = supportsCommunityGoal(eventFormat) ? applyGoalAllowance(sanitizeCommunityGoal(bodyStatConfig?.goal, fields), goalRule) : null;
       // Eventpunkte je gespieltem Match und je Match Win (nur Punktewertung/Durchschnittswerte), wie im Reiter "Spielplan"
       const pts = (v: unknown) => { const n = Math.round(Number(v) * 10) / 10; return Number.isFinite(n) && n > 0 ? Math.min(n, 1000) : 0; };
       const matchPts = supportsMatchWin(eventFormat) ? {
@@ -217,7 +242,7 @@ export async function POST(req: NextRequest) {
     }
     // Liga, K.O. & Co.: Community-Ziel auf die Tore laut Spielergebnis
     if (isResultGoalFormat(eventFormat) && bodyStatConfig?.goal) {
-      const goal = sanitizeCommunityGoal(bodyStatConfig.goal, [RESULT_SCORE_FIELD]);
+      const goal = applyGoalAllowance(sanitizeCommunityGoal(bodyStatConfig.goal, [RESULT_SCORE_FIELD]), goalRule);
       if (goal) eventStatConfigJson = JSON.stringify({ stats: [], goal });
     }
   }
@@ -231,7 +256,9 @@ export async function POST(req: NextRequest) {
         draw: Math.max(0, Math.floor(Number(body.matchResultPoints.draw) || 0)),
       }
     : null;
-  const cappedMatchResultPoints = rewardLimits ? capMatchResultPoints(matchResultPoints, rewardLimits) : matchResultPoints;
+  // Seit den festen Belohnungsregeln gibt es keine Münzen pro Match mehr
+  void matchResultPoints;
+  const cappedMatchResultPoints = null as { win: number; draw: number } | null;
 
   // Check-in und Punktemodus füllt der Wizard aus der Vorlage vor (der Admin kann sie dort ändern), die
   // Gruppenphase übernimmt der Server direkt
@@ -243,17 +270,8 @@ export async function POST(req: NextRequest) {
   const templateGroupStageJson = templateFields.groupStageJson;
   // Community-Ziel der Reihe wird nicht kopiert — der Termin erbt es (lib/event-goal.ts)
 
-  // Derive participation coin default (10) from placementRewardsJson or series config
-  const rawRewardsData = placementRewardsJson
-    ? JSON.stringify(placementRewardsJson)
-    : seriesId
-      ? series?.placementRewardsJson ?? null
-      : JSON.stringify({ participationCoins: 10, placements: [{ place: 1, coins: 500, rankPoints: 3 }, { place: 2, coins: 250, rankPoints: 2 }, { place: 3, coins: 100, rankPoints: 1 }] });
-  // Auch Standardwerte bzw. die von der Reihe geerbten Werte kappen (die Reihe darf für ihre
-  // Endwertung mehr haben als ein einzelner Termin, siehe community-event-limits.ts)
-  const rewardsData = rewardLimits && rawRewardsData
-    ? (capPlacementRewardsJson(rawRewardsData, rewardLimits) as string | null)
-    : rawRewardsData;
+  // Nur Specials speichern Belohnungswerte (Podium-Münzen, Umfrage-Belohnungen) — alles andere ist fest
+  const rewardsData = placementRewardsJson;
 
   // "Neue Reihe" aus dem Wizard: Reihe und Event entstehen gemeinsam in einer Transaktion. Vorher legte
   // der Wizard die Reihe vorab separat an — scheiterte danach das Event, blieb eine leere Reihe zurück,
@@ -265,8 +283,8 @@ export async function POST(req: NextRequest) {
             name: newSeriesName,
             description: newSeriesDescription,
             category: eventCategory,
-            // Captains brauchen die Squad-Bindung, um die Reihe später selbst verwalten zu können
-            squadId: isModerator ? null : (squadId || null),
+            // Team-Event in neuer Reihe: die ganze Reihe gehört zum Team (Anmeldung nur für Mitglieder)
+            squadId: squadId || null,
             createdById: currentUser.id,
             approvalStatus: initialApprovalStatus(isModerator),
           },
@@ -281,13 +299,14 @@ export async function POST(req: NextRequest) {
       category:        eventCategory,
       startAt: startDate,
       endAt: endDate,
-      maxPlayers: maxPlayersValue,
+      maxPlayers: teamFields.teamMode ? null : maxPlayersValue,
+      ...teamFields,
       rules: eventRules,
       registrationClosesAt: registrationClosesDate,
-      type:            type ?? "community",
+      type:            eventType,
       seriesId:        seriesId || createdSeriesId,
       // Ankündigungskanal legen nur Mods fest (Community-Events landen im Standardkanal)
-      discordChannelId: isModerator ? (discordChannelId || null) : null,
+      discordChannelId: inherit.has("discord") ? (series?.discordChannelId ?? null) : isModerator ? (discordChannelId || null) : null,
       createdById:     currentUser.id,
       approvalStatus,
       // Mit geplanter Veröffentlichung in der Zukunft immer erst unsichtbar
@@ -296,9 +315,9 @@ export async function POST(req: NextRequest) {
       // OMA Original legen nur Mods fest (lib/oma-original.ts)
       omaOriginal:     isModerator && body.omaOriginal === true,
       squadId:         squadId || null,
-      spectatorMode:   spectatorMode ? true : false,
-      spectatorRewardJson: spectatorRewardJson ? JSON.stringify(spectatorRewardJson) : null,
-      pollsConfigJson: pollsConfigJson ? JSON.stringify(pollsConfigJson) : null,
+      spectatorMode:   spectatorModeFor(ruleCat, spectatorMode === true),
+      spectatorRewardJson: null,
+      pollsConfigJson: pollsConfigJson ? (typeof pollsConfigJson === "string" ? pollsConfigJson : JSON.stringify(pollsConfigJson)) : null,
       placementRewardsJson: rewardsData,
       ...(allowedCoverUrl(body.coverImageUrl, isModerator)
         ? { coverImageUrl: allowedCoverUrl(body.coverImageUrl, isModerator) }

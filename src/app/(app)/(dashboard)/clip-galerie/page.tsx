@@ -4,7 +4,10 @@ import { Images, Monitor, Trophy } from "@/components/icons";
 import TwitchClipEmbed from "@/components/TwitchClipEmbed";
 import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
+import BoardSectionNav from "@/components/community/BoardSectionNav";
 import { clipYearOf } from "@/lib/clip-order";
+import Link from "next/link";
+import { clipPath, clipPostHref, clipRefOf } from "@/lib/clip-ref";
 
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -58,7 +61,8 @@ export default async function ClipGaleriePage() {
   const sortedYears = [...years.entries()].sort((a, b) => b[0] - a[0]);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+    <div className="px-4 pb-4 pt-0 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+      <BoardSectionNav active="clips" />
       <ClipsNav active="galerie" />
 
       {studioClips.length > 0 && (
@@ -78,6 +82,10 @@ export default async function ClipGaleriePage() {
                     von <span className="text-primary-fg">{c.user.name ?? c.user.username ?? "Unbekannt"}</span>
                     {c.game && <> · {c.game}</>}
                     {" · "}{c.createdAt.toLocaleDateString("de-DE", { day: "numeric", month: "short" })}
+                  </p>
+                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    <Link href={clipPath(clipRefOf("studio", c.id))} className="font-semibold text-primary-fg hover:underline">Beiträge zum Clip →</Link>
+                    <Link href={clipPostHref(clipRefOf("studio", c.id))} className="text-muted hover:text-fg">Beitrag schreiben</Link>
                   </p>
                 </div>
               </div>

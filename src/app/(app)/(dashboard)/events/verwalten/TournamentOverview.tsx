@@ -183,10 +183,13 @@ export function InlineSubmissions({ eventId, items, resultsHref }: { eventId: st
 }
 
 /** Live-Tabelle der Stat-Formate (Summen bzw. Ø, optional Eventpunkte) */
-export function StatStandingsTable({ rows, fields, isAvg, hasPoints, nameOf, maxRounds }: {
+export function StatStandingsTable({ rows, fields, isAvg, hasPoints, nameOf, maxRounds, placement = false }: {
   rows: StandingRow[]; fields: string[]; isAvg: boolean; hasPoints: boolean;
   nameOf: (uid: string) => string; maxRounds: number;
+  /** Durchschnittswerte mit "Endplatzierung tracken": Ø Platz als Wertungsspalte */
+  placement?: boolean;
 }) {
+  const showPlace = isAvg && placement;
   if (rows.length === 0) return <p className="py-4 text-center text-sm text-subtle">Noch keine Werte eingetragen.</p>;
   const medal = ["🥇", "🥈", "🥉"];
   return (
@@ -199,6 +202,7 @@ export function StatStandingsTable({ rows, fields, isAvg, hasPoints, nameOf, max
             {fields.map(f => <th key={f} className="py-1.5 px-2 text-right font-medium">{isAvg ? `Ø ${f}` : f}</th>)}
             <th className="py-1.5 px-2 text-right font-medium">Runden</th>
             {isAvg && <th className="py-1.5 pl-2 text-right font-medium">Ø gesamt</th>}
+            {showPlace && <th className="py-1.5 pl-2 text-right font-medium" title="Leere Plätze zählen als nächster Platz nach dem letzten eingetragenen">Ø Platz</th>}
             {hasPoints && <th className="py-1.5 pl-2 text-right font-medium">Eventpunkte</th>}
           </tr>
         </thead>
@@ -216,7 +220,8 @@ export function StatStandingsTable({ rows, fields, isAvg, hasPoints, nameOf, max
                 title={isAvg && r.rounds < maxRounds ? `Ø aus ${r.rounds} ${r.rounds === 1 ? "Runde" : "Runden"}` : undefined}>
                 {r.rounds}{maxRounds > 0 && `/${maxRounds}`}
               </td>
-              {isAvg && <td className="py-1.5 pl-2 text-right tabular-nums font-semibold text-fg">{r.avg == null ? "–" : formatFixed(r.avg, 2)}</td>}
+              {isAvg && <td className={`py-1.5 pl-2 text-right tabular-nums ${showPlace ? "text-fg/90" : "font-semibold text-fg"}`}>{r.avg == null ? "–" : formatFixed(r.avg, 2)}</td>}
+              {showPlace && <td className="py-1.5 pl-2 text-right tabular-nums font-semibold text-fg">{r.place == null ? "–" : formatFixed(r.place, 2)}</td>}
               {hasPoints && <td className="py-1.5 pl-2 text-right tabular-nums font-semibold text-fg">{formatDecimal(r.points ?? 0)}</td>}
             </tr>
           ))}

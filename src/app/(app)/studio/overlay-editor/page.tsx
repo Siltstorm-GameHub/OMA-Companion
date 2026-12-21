@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getStudioUser } from "@/lib/studio/auth";
 import StreamerOverlaySettings from "@/app/(app)/(dashboard)/profile/overlay/StreamerOverlaySettings";
-import { SETTINGS_TABS, type SettingsTab } from "@/app/(app)/(dashboard)/profile/overlay/settingsTabs";
+import { parseSettingsFocus, parseSettingsTab } from "@/app/(app)/(dashboard)/profile/overlay/settingsTabs";
 import { loadOverlaySettings } from "@/app/(app)/(dashboard)/profile/overlay/loadSettings";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function StudioOverlayEditorPage({ searchParams }: { search
     <StreamerOverlaySettings
       {...data}
       embedded
-      initialSettingsTab={SETTINGS_TABS.includes(tab as SettingsTab) ? tab as SettingsTab : undefined}
+      initialSettingsTab={parseSettingsTab(tab)} initialFocus={parseSettingsFocus(tab)}
     />
   );
 }

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { eventPayout, payoutForPlace } from "@/lib/placement-rewards";
-import { compareAvg, computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
+import { avgHeadline, compareAvgTotals, computeAvgTotals, resolveAvgRanking } from "@/lib/avg-stats";
 import { GROUP_KNOCKOUT_FORMAT, computeLeagueStandings, groupKnockoutRanking, leagueMemberIds } from "@/lib/tournaments/groupStage";
 
 // Berechnet die Endplatzierung als Vorschau (ohne Punkte zu vergeben)
@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       participants: { include: { user: { select: { id: true, name: true, username: true, image: true } } } },
       matches: { include: { entries: true }, where: { playedAt: { not: null } } },
-      series: { select: { seriesStatConfig: true, placementRewardsJson: true } },
+      series: { select: { seriesStatConfig: true, placementRewardsJson: true, squadId: true } },
     },
   });
 
@@ -54,19 +54,21 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     if (format === "avg_stats") {
       // Gemeinsame Ø-Regeln + Richtung (Abschluss bzw. Event-Einstellung), siehe avg-stats.ts
-      const direction = resolveAvgDirection(event.completionData, event.statConfigJson);
-      const avgTotals = computeAvgTotals(event.matches, fields);
+      // Mit "Endplatzierung tracken" zählt der Ø Platz (niedriger = besser), siehe avg-stats.ts
+      const avgRanking = resolveAvgRanking(event.completionData, event.statConfigJson);
+      const avgTotals = computeAvgTotals(event.matches, fields, avgRanking.placement);
       const sorted = [...totals.values()]
         .map(t => ({ userId: t.userId, avg: avgTotals.get(t.userId) }))
-        .sort((a, b) => compareAvg(a.avg?.combined, b.avg?.combined, direction));
+        .sort((a, b) => compareAvgTotals(a.avg, b.avg, avgRanking));
 
       ranking = sorted.map(({ userId, avg }) => {
-        const combined = avg?.combined ?? null;
+        const combined = avgHeadline(avg, avgRanking);
         const display = combined === null ? "–" : combined % 1 === 0 ? String(combined) : formatFixed(combined, 2);
+        const prefix = avgRanking.placement ? "Ø Platz" : "Ø";
         return {
           userId,
           score:  combined === null ? 0 : Math.round(combined * 100) / 100,
-          label:  `Ø ${display} (${avg?.rounds ?? 0}R)`,
+          label:  `${prefix} ${display} (${avg?.rounds ?? 0}R)`,
         };
       });
     } else {

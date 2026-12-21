@@ -31,3 +31,12 @@ export function sanitizeCheckInMinutes(value: unknown): number {
   if (!Number.isFinite(n) || n < 5) return DEFAULT_CHECK_IN_MINUTES;
   return Math.min(n, MAX_CHECK_IN_MINUTES);
 }
+
+/**
+ * Zeitfenster für das Einchecken von Hand durch den Ersteller (seit 2026-12): wie beim Selbst-Einchecken
+ * ab CHECK_IN_MINUTES vor dem Start bis zur Auslosung — egal, ob Check-in für das Event Pflicht ist.
+ * Mods/Admins dürfen jederzeit (die Route prüft die Rolle). Auschecken geht immer.
+ */
+export function manualCheckInAllowed(event: Pick<CheckInEvent, "startAt">, drawn: boolean, now: Date = new Date()): boolean {
+  return !drawn && now >= checkInOpensAt(event);
+}

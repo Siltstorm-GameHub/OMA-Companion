@@ -14,7 +14,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { notifyNotDrawn } from "@/lib/checkin-notify";
-import { createNotification } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { MAX_ROOM_PLAYERS } from "./protocol";
 import type { TournamentStage, TournamentTicket } from "./mp-token";
 import {
@@ -225,8 +225,7 @@ export async function startTournament(eventId: string): Promise<string | null> {
   await Promise.all(
     players.map((id) => {
       const g = groups.findIndex((list) => list.includes(id));
-      return createNotification(id, {
-        type: "event_personal",
+      return notifyUsers([id], "event_personal", {
         title: `${event.title}: Es geht los!`,
         body: direct ? "Das Finale startet — ab in den Turnier-Raum." : `Du spielst in ${groupLabel(g)}. Ab in den Turnier-Raum!`,
         url,
@@ -259,8 +258,7 @@ export async function advanceTournament(eventId: string, force = false): Promise
     if (claim.count === 1) {
       await Promise.all(
         finalists.map((id) =>
-          createNotification(id, {
-            type: "event_personal",
+          notifyUsers([id], "event_personal", {
             title: `${event.title}: Du bist im Finale!`,
             body: "Das Finale startet, sobald alle im Turnier-Raum sind.",
             url: `/games/blocks/turnier/${eventId}`,
@@ -285,8 +283,7 @@ export async function advanceTournament(eventId: string, force = false): Promise
     await prisma.event.update({ where: { id: eventId }, data: { finalRankingJson: JSON.stringify(ranking.map((r) => r.userId)) } });
     await Promise.all(
       ranking.slice(0, 3).map((r, i) =>
-        createNotification(r.userId, {
-          type: "badge",
+        notifyUsers([r.userId], "event_personal", {
           title: `${event.title}: Platz ${i + 1}!`,
           body: `Mit ${r.points} Punkten im Finale. Die Belohnung kommt mit dem Event-Abschluss.`,
           url: `/tournament/${eventId}`,

@@ -13,6 +13,8 @@ export const PAGE_LINKS: { label: string; url: string }[] = [
   { label: "Clip des Monats",  url: "/clip-des-monats" },
   { label: "Clip des Jahres",  url: "/clip-des-jahres" },
   { label: "Clip-Galerie",     url: "/clip-galerie" },
+  { label: "OMA Rewind",       url: "/rewind" },
+  { label: "Dein Replay",      url: "/replay" },
   { label: "Gameserver",       url: "/servers" },
   { label: "OMA Hub",          url: "/hub" },
   { label: "Spendenpool",      url: "/hub" },

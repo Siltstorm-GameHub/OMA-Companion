@@ -1,19 +1,25 @@
 // ============================================
-// OMA Blocks — Belohnungen für die Monatssieger (im Adminbereich einstellbar)
+// OMA Blocks — Belohnungen zum Monatsende (fest, siehe lib/reward-rules.ts)
 // ============================================
 // Platz 1–3 der Solo-Monatswertung bekommen beim Monatsabschluss (cron/blocks-season) Münzen und/oder
 // Rang-Punkte. Gespeichert als JSON in BotConfig (Key BLOCKS_REWARDS_KEY), bearbeitet unter
 // Admin → Tools → Minigames.
 
 import { prisma } from "@/lib/prisma";
+import { BLOCKS_MONTH_PLACES, blocksMonthPlaceReward } from "@/lib/reward-rules";
 
 export interface BlocksPlaceReward {
   coins: number;
   rankPoints: number;
 }
 
-/** Index 0 = Platz 1, 1 = Platz 2, 2 = Platz 3. */
+/** Index 0 = Platz 1, 1 = Platz 2, 2 = Platz 3 (Altformat der einstellbaren Belohnung). */
 export type BlocksRewardsConfig = [BlocksPlaceReward, BlocksPlaceReward, BlocksPlaceReward];
+
+/** Feste Monatsabschluss-Belohnung je Platz (Index 0 = Platz 1) — lib/reward-rules.ts. */
+export function fixedBlocksMonthRewards(): BlocksPlaceReward[] {
+  return Array.from({ length: BLOCKS_MONTH_PLACES }, (_, i) => blocksMonthPlaceReward(i + 1));
+}
 
 const BLOCKS_REWARDS_KEY = "blocks_monthly_rewards";
 const MAX_VALUE = 1_000_000;
@@ -61,8 +67,10 @@ export async function updateMonthlyRewards(key: string, input: unknown): Promise
   return value;
 }
 
-export const getBlocksRewards = (): Promise<BlocksRewardsConfig> => getMonthlyRewards(BLOCKS_REWARDS_KEY);
-export const updateBlocksRewards = (input: unknown): Promise<BlocksRewardsConfig> => updateMonthlyRewards(BLOCKS_REWARDS_KEY, input);
+/** Seit dem festen Belohnungssystem (2026-12) nicht mehr einstellbar: Platz 1–10 nach lib/reward-rules.ts.
+ *  Der alte BotConfig-Wert (BLOCKS_REWARDS_KEY) wird nicht mehr gelesen. */
+export const getBlocksRewards = async (): Promise<BlocksPlaceReward[]> => fixedBlocksMonthRewards();
+export { BLOCKS_REWARDS_KEY as LEGACY_BLOCKS_REWARDS_KEY };
 
 /** Kurztext für Anzeige/Benachrichtigung, z.B. "500 Münzen + 100 Rang-Punkte". */
 export function rewardLabel(r: BlocksPlaceReward): string {

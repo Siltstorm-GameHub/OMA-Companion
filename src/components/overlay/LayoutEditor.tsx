@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { Move, Repeat, Maximize2, Timer } from "@/components/icons";
 import PositionCanvas, { type CanvasElementOption, type Pos } from "./PositionCanvas";
-import { SCALE_STEPS, snapScale, type LayoutEntry, type OverlayLayout } from "./types";
+import { SCALE_STEPS, EDGE_MARGIN, snapScale, type LayoutEntry, type OverlayLayout } from "./types";
 import HelpTip from "./HelpTip";
 import { NumberInput } from "@/components/ui/NumberInput";
 
 export type EditorElementOption<K extends string> = CanvasElementOption<K> & {
   /** Kurzer Hinweis unter dem Schalter, z.B. "nur bei K.-o.-Turnieren". */
   hint?: string;
+  /** Frei wählbare Breite in px (Regler statt der fünf Größenstufen) — z.B. der Kamera-Rahmen. */
+  resizable?: { min: number; max: number; default: number };
 };
 
 const DEFAULT_CYCLE = { onSec: 10, offSec: 6 };
@@ -21,8 +23,10 @@ const DEFAULT_CYCLE = { onSec: 10, offSec: 6 };
  * `value.elements`).
  */
 export default function LayoutEditor<K extends string>({
-  options, stackable, elementSize, defaultPositions, value, onChange, stacking = true, preview,
+  options, stackable, elementSize, defaultPositions, value, onChange, stacking = true, preview, allowEmpty = false,
 }: {
+  /** Alle Elemente dürfen aus sein (Rahmen-Ebene: ohne Kamera-Rahmen ist sie einfach leer). */
+  allowEmpty?: boolean;
   options: EditorElementOption<K>[];
   stackable: readonly K[];
   elementSize: Record<K, { width: number; height: number }>;
@@ -77,7 +81,7 @@ export default function LayoutEditor<K extends string>({
   function toggle(key: K) {
     const elements = { ...value.elements };
     if (elements[key]) {
-      if (activeElements.length === 1) return; // mindestens ein Element muss aktiv bleiben
+      if (activeElements.length === 1 && !allowEmpty) return; // mindestens ein Element muss aktiv bleiben
       const removed = elements[key];
       setParked(p => ({ ...p, [key]: removed }));
       delete elements[key];
@@ -145,6 +149,27 @@ export default function LayoutEditor<K extends string>({
                 <span className="flex items-center gap-1.5 text-gray-300 font-medium w-48 shrink-0">
                   <option.icon className="w-3.5 h-3.5 text-gray-500" /> {option.label}
                 </span>
+                {option.resizable ? (
+                  <label className="flex items-center gap-2 text-gray-500 flex-1 min-w-48">
+                    <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                    <input
+                      type="range" min={option.resizable.min} max={option.resizable.max} step={8}
+                      value={entry.w ?? option.resizable.default}
+                      onChange={e => {
+                        // Beim Vergrößern im Bild bleiben: rechts/unten am Rand verankerte Rahmen wachsen nach links/oben.
+                        const w = Number(e.target.value);
+                        const h = w * elementSize[key].height / elementSize[key].width;
+                        const maxX = Math.max(0, 100 - ((w + EDGE_MARGIN) / 1920) * 100);
+                        const maxY = Math.max(0, 100 - ((h + EDGE_MARGIN) / 1080) * 100);
+                        const round = (v: number) => Math.round(v * 100) / 100;
+                        patchEntry(key, { w, x: round(Math.min(entry.x, maxX)), y: round(Math.min(entry.y, maxY)) });
+                      }}
+                      className="flex-1 accent-teal-400"
+                      aria-label={`Breite ${option.label}`}
+                    />
+                    <span className="text-xs w-14 text-right tabular-nums">{entry.w ?? option.resizable.default} px</span>
+                  </label>
+                ) : (
                 <span className="flex items-center gap-2 text-gray-500">
                   <Maximize2 className="w-3.5 h-3.5" />
                   <span className="flex rounded-lg border border-white/[0.08] overflow-hidden">
@@ -163,6 +188,7 @@ export default function LayoutEditor<K extends string>({
                     ))}
                   </span>
                 </span>
+                )}
                 {showMore && <label className="flex items-center gap-1.5 text-gray-500 cursor-pointer">
                   <input
                     type="checkbox"

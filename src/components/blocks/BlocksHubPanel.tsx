@@ -44,7 +44,7 @@ export default async function BlocksHubPanel({ userId }: { userId: string }) {
     getActiveChallenges(userId),
     getActiveTournaments(),
   ]);
-  const rewardRows = rewards.map((r, i) => ({ place: i + 1, label: rewardLabel(r) })).filter((r) => r.label);
+  const rewardRows = rewards.slice(0, 3).map((r, i) => ({ place: i + 1, label: rewardLabel(r) })).filter((r) => r.label);
   const daysLeft = seasonDaysLeft();
   // Wer direkt vor einem liegt (bzw. als Erster: direkt dahinter) — aus der geladenen Top 100.
   const neighbourScore = !monthPlace

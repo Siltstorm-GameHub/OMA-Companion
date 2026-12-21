@@ -3,21 +3,28 @@
  *  - Ideen kurz vor dem Ziel (1–2 Unterstützer fehlen, du hast noch nicht unterstützt)
  *  - Event-Vorschlag sucht jemanden, der organisiert (mit Interessierten, nicht dein eigener)
  *  - Neu umgesetzt auf der Roadmap (letzte 3 Tage, wegklickbar)
+ *  - Neu im Community-Board seit dem letzten Besuch (lib/board-news.ts)
  * Nur Server; jede Quelle scheitert für sich (dann fehlt nur die Kachel).
  */
 
 import { prisma } from "./prisma";
 import { countSupporters, IDEA_SUPPORT_THRESHOLD, SUPPORT_KINDS } from "./idea-lifecycle";
+import { IDEAS_OPEN } from "./visionaer-service";
+import { loadBoardNews } from "./board-news-server";
+import type { BoardNews } from "./board-news";
 
 export interface CommunityTaskInputs {
   ideasNearGoal: { count: number; href: string } | null;
   proposalOpen: { id: string; title: string; interested: number } | null;
   roadmapNew: { key: string; title: string; href: string } | null;
+  /** Neu im Community-Board — auch für die Stories-Leiste unter der Begrüßung */
+  boardNews: BoardNews | null;
 }
 
 const DAY = 86_400_000;
 
 async function ideasNearGoal(userId: string, now: Date): Promise<CommunityTaskInputs["ideasNearGoal"]> {
+  if (!IDEAS_OPEN) return null; // Ideen sind seit 2026-12 geschlossen (Wünsche auf /funktionen)
   const ideas = await prisma.communityIdea.findMany({
     where: { lifecycle: "OPEN", hiddenByAdminAt: null, createdAt: { gte: new Date(now.getTime() - 60 * DAY) }, authorId: { not: userId } },
     select: { id: true, interests: { select: { userId: true, kind: true } } },
@@ -53,17 +60,18 @@ async function roadmapNew(now: Date): Promise<CommunityTaskInputs["roadmapNew"]>
   ]);
   if (!item && !idea) return null;
   if (item && (!idea || (item.doneAt?.getTime() ?? 0) >= (idea.lifecycleAt?.getTime() ?? 0))) {
-    return { key: `rm-item-${item.id}`, title: item.title, href: `/community-board/roadmap#item-${item.id}` };
+    return { key: `rm-item-${item.id}`, title: item.title, href: "/funktionen" };
   }
   return { key: `rm-idea-${idea!.id}`, title: idea!.title, href: `/community-board/idea/${idea!.id}` };
 }
 
 export async function loadCommunityTaskInputs(userId: string | undefined, now: Date): Promise<CommunityTaskInputs> {
-  if (!userId) return { ideasNearGoal: null, proposalOpen: null, roadmapNew: null };
-  const [a, b, c] = await Promise.all([
+  if (!userId) return { ideasNearGoal: null, proposalOpen: null, roadmapNew: null, boardNews: null };
+  const [a, b, c, d] = await Promise.all([
     ideasNearGoal(userId, now).catch(() => null),
     proposalOpen(userId, now).catch(() => null),
     roadmapNew(now).catch(() => null),
+    loadBoardNews(userId, now).catch(err => { console.error("[home] board news", err); return null; }),
   ]);
-  return { ideasNearGoal: a, proposalOpen: b, roadmapNew: c };
+  return { ideasNearGoal: a, proposalOpen: b, roadmapNew: c, boardNews: d };
 }

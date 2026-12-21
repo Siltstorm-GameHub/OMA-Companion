@@ -1,29 +1,32 @@
 "use client";
 import { useState } from "react";
-import { Info, Trophy } from "@/components/icons";
+import { Info } from "@/components/icons";
+import PointsInfographic from "@/components/PointsInfographic";
 import CoinIcon from "@/components/CoinIcon";
 import { Modal } from "@/components/ui/Modal";
+import {
+  DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS, SPECIAL_BONUS_FACTOR,
+  participationCoinsFor, voteRewardFor,
+} from "@/lib/reward-rules";
 
-const COIN_SOURCES = [
-  {
-    group: "🎰 Shop & Belohnungen",
-    items: [
-      { label: "Tages-Spin",            note: "Einmal täglich", value: "bis 500" },
-      { label: "Quest abschließen",      note: "Monatliche Quests", value: "variabel" },
-      { label: "Geburtstag 🎂",         note: "Einmal pro Jahr + 24h Boost ×2", value: "150" },
-      { label: "Erstes Login",           note: "Einmalig", value: "100" },
-    ],
-  },
-  {
-    group: "🎙️ Discord-Aktivität",
-    items: [
-      { label: "Sprachkanal",            note: "Pro Stunde (max. 6h/Tag)", value: "15" },
-      { label: "Täglich im Voice aktiv", note: "Tages-Bonus",           value: "30" },
-      { label: "10 Nachrichten",         note: "Max. 50 Nachrichten/Tag", value: "8" },
-      { label: "Täglich im Chat aktiv",  note: "Tages-Bonus",           value: "20" },
-      { label: "Reaktion erhalten",      note: "Max. 20 Pts/Tag",        value: "2" },
-    ],
-  },
+type Source = { label: string; note: string; value: string };
+
+// Nur, was die Grafik (components/PointsInfographic) nicht zeigt. Werte aus lib/reward-rules.ts.
+const EXTRA_COINS: Source[] = [
+  { label: "Tages-Spin", note: "Einmal täglich", value: "bis 500" },
+  { label: "Quest abschließen", note: "Monatliche Quests", value: "variabel" },
+  { label: "Geburtstag", note: "Einmal pro Jahr, dazu 24 Stunden Münz-Boost ×2", value: "150" },
+  { label: "Erstes Login", note: "Einmalig", value: "100" },
+  { label: "Discord-Sprachkanal", note: `Je volle Stunde, höchstens ${DISCORD_VOICE_MAX_HOURS} Stunden am Tag`, value: String(DISCORD_VOICE_HOUR_COINS) },
+];
+
+const NOTES: string[] = [
+  `Special ohne Sieger: Mitmachen gibt ${participationCoinsFor("special")} Münzen und ${NO_WINNER_PARTICIPATION_RANK_POINTS * SPECIAL_BONUS_FACTOR} Rang-Punkte, Abstimmen ${voteRewardFor("special").coins} Münzen.`,
+  "Bei Specials legen Admins die Münzen für Platz 1 bis 3 und die Umfrage-Belohnungen selbst fest. Die Grafik zeigt die Standardwerte.",
+  "Der Umfragesieg wird je gewonnener Umfrage ausgezahlt.",
+  "Den Saisonbonus einer Reihe legen Admins für Platz 1 bis 3 fest. Die Werte stehen auf der Seite der Reihe.",
+  "Nachrichten und Reaktionen auf Discord geben keine Münzen.",
+  "Wer ausgeschlossen wird oder nicht erscheint, bekommt für das Event nichts.",
 ];
 
 export default function PointsInfoModal() {
@@ -40,54 +43,40 @@ export default function PointsInfoModal() {
         Info
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Punktesystem" size="sm">
-            <div className="space-y-5">
+      <Modal open={open} onClose={() => setOpen(false)} title="Punktesystem" size="xl">
+        <div className="space-y-5">
+          <PointsInfographic sizes="(max-width: 1480px) 100vw, 1400px" />
 
-              {/* Zwei Währungen */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-amber-500/8 border border-amber-500/15 p-3">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <CoinIcon size={16} />
-                    <p className="text-sm font-bold text-amber-400">Münzen</p>
-                  </div>
-                  <p className="text-xs text-gray-400 leading-relaxed">Shop-Währung. Damit kaufst du Figuren und Items im Shop.</p>
-                </div>
-                <div className="rounded-xl bg-primary-soft border border-primary/40 p-3">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Trophy className="w-4 h-4 text-primary-fg shrink-0" />
-                    <p className="text-sm font-bold text-primary-fg">Rang-Punkte</p>
-                  </div>
-                  <p className="text-xs text-gray-400 leading-relaxed">Prestige-Währung. Bestimmt deinen Platz in der Rangliste.</p>
-                </div>
+          {/* Ergänzungen, die die Grafik nicht zeigt */}
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <CoinIcon size={14} />
+                <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Weitere Münzen</p>
               </div>
-
-              {/* Münzen verdienen */}
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <CoinIcon size={14} />
-                  <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Münzen verdienen</p>
-                </div>
-                <div className="space-y-2">
-                  {COIN_SOURCES.map(group => (
-                    <div key={group.group}>
-                      <p className="text-xs text-gray-600 font-medium mb-1 ml-1">{group.group}</p>
-                      <div className="rounded-xl bg-surface-2 border border-line divide-y divide-line">
-                        {group.items.map(s => (
-                          <div key={s.label} className="flex items-center justify-between px-3 py-2.5 gap-3">
-                            <div className="min-w-0">
-                              <p className="text-xs text-gray-200">{s.label}</p>
-                              <p className="text-xs text-gray-600">{s.note}</p>
-                            </div>
-                            <span className="text-xs font-bold text-amber-400 shrink-0 tabular-nums">+{s.value}</span>
-                          </div>
-                        ))}
-                      </div>
+              <div className="rounded-xl bg-surface-2 border border-line divide-y divide-line">
+                {EXTRA_COINS.map(s => (
+                  <div key={s.label} className="flex items-center justify-between px-3 py-2.5 gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-gray-200">{s.label}</p>
+                      <p className="text-xs text-gray-600">{s.note}</p>
                     </div>
-                  ))}
-                </div>
+                    <span className="text-xs font-bold shrink-0 tabular-nums text-amber-400">+{s.value}</span>
+                  </div>
+                ))}
               </div>
-
             </div>
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Info className="w-3.5 h-3.5 text-primary-fg" />
+                <p className="text-xs font-semibold text-primary-fg uppercase tracking-widest">Gut zu wissen</p>
+              </div>
+              <ul className="rounded-xl bg-surface-2 border border-line divide-y divide-line">
+                {NOTES.map(n => <li key={n} className="px-3 py-2.5 text-xs text-gray-400 leading-relaxed">{n}</li>)}
+              </ul>
+            </div>
+          </div>
+        </div>
       </Modal>
     </>
   );

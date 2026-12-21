@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTermTemplate, sanitizeTermTemplate, templateFromEvent, templateTermFields } from "./series-term-template";
+import { parseTermTemplate, sanitizeTermTemplate, templateFromEvent, templateTermFields, seriesInheritKeys } from "./series-term-template";
 
 describe("Termin-Vorlage", () => {
   test("normalisiert Eingaben", () => {
@@ -17,5 +17,13 @@ describe("Termin-Vorlage", () => {
   test("Vorbelegung aus dem letzten Termin", () => {
     assert.deepEqual(templateFromEvent({ maxPlayers: 12, spectatorMode: true, spectatorRewardJson: '{"coins":10,"rankPoints":1}' }),
       { maxPlayers: 12, spectatorMode: true, spectatorReward: { coins: 10, rankPoints: 1 } });
+  });
+});
+
+describe("Werte aus der Reihe", () => {
+  test("nur bekannte Schlüssel zählen", () => {
+    assert.deepEqual([...seriesInheritKeys(["game", "rules", "foo", 3])], ["game", "rules"]);
+    assert.equal(seriesInheritKeys(null).size, 0);
+    assert.equal(seriesInheritKeys("game").size, 0);
   });
 });

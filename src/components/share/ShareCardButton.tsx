@@ -161,7 +161,7 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
           </div>
 
           {multi && (
-            <div role="tablist" aria-label="Bild" className="flex justify-center gap-2">
+            <div role="tablist" aria-label="Bild" className="flex flex-wrap justify-center gap-2">
               {pageLabels.map((l, i) => (
                 <button key={i} type="button" role="tab" aria-selected={page === i} onClick={() => setPage(i)}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${page === i ? "border-primary bg-primary/15 text-fg" : "border-line text-muted hover:text-fg"}`}>

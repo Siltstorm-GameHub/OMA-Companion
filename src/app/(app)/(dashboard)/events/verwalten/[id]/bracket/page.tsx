@@ -8,7 +8,7 @@ import TournamentManager from "../../TournamentManager";
 import type { InlineSubmission } from "../../TournamentOverview";
 import { applyEventStatOverride, eventPointsActive, resolveRankStatField } from "@/lib/series-event-points";
 import { resolveEventGoal } from "@/lib/event-goal";
-import { resolveAvgDirection } from "@/lib/avg-stats";
+import { resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 import { loadReviewData } from "@/lib/tournaments/review-data";
 
 export default async function AdminEventBracketPage({ params }: { params: Promise<{ id: string }> }) {
@@ -148,6 +148,7 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
         rankStatField={rankStatField}
         goal={goal}
         avgDirection={avgDirection}
+        avgPlacement={resolveAvgPlacement(event.statConfigJson)}
       />
     </div>
   );

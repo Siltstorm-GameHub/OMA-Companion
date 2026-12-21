@@ -5,8 +5,7 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { createNotificationForUsers, prefAllows } from "@/lib/notifications";
-import { sendPushToUsers } from "@/lib/push";
+import { notifyUsers } from "@/lib/notify-dispatch";
 import { matchesGameName } from "./match";
 import {
   autoServerValue, canMemberSetServer, candidateScore, isReadyForServer, isServerSource, mightBeServerGame,
@@ -313,9 +312,6 @@ export async function onServerCreated(server: { id: string; name: string; game: 
       : `Du wolltest bei ${game.name} dabei sein — deine Bewerbung ist angelegt, das Team schaltet dich frei.`,
     url: "/servers",
   };
-  await createNotificationForUsers(userIds, { type: "server", ...msg });
-  const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, notificationPrefs: true } });
-  const eligible = users.filter(u => prefAllows(u.notificationPrefs, "server")).map(u => u.id);
-  await sendPushToUsers(eligible, msg).catch(err => console.error("[servers] Push", err));
+  await notifyUsers(userIds, "server", msg);
   return { notified: userIds.length };
 }

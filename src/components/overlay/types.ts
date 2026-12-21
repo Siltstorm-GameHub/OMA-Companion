@@ -4,8 +4,11 @@
  * Speichern der Einstellungen) dieselben Definitionen nutzt.
  */
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
-import type { PauseElementKey, ClipElementKey } from "./sceneLayouts";
+import type { PauseWidgets, ClipWidgets, CameraScene } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
+import type { OverlayTheme } from "./theme";
+import type { EventLook } from "./eventLook";
+import type { FrameElementKey, FrameConfig } from "./frames";
 
 export type OverlayEntry = {
   id: string;
@@ -70,6 +73,8 @@ export type EventOverlayState = {
   statFields: string | null;
   /** Nur avg_stats: höchster oder niedrigster Ø gewinnt (siehe resolveAvgDirection) — fehlt = "high" */
   avgDirection?: "high" | "low";
+  /** Nur avg_stats: "Endplatzierung tracken" an — der Ø Platz entscheidet (siehe avg-stats.ts) */
+  avgPlacement?: boolean;
   matches: OverlayMatch[];
   participants: OverlayParticipant[];
   /** Profildaten des Streamers, dem dieses Overlay gehört — null bei Event-Links ohne
@@ -78,6 +83,9 @@ export type EventOverlayState = {
   /** Tabellenpunkte je User, die dieses Event zu seiner Eventreihe beiträgt — leer, wenn das Event
    *  zu keiner Reihe gehört oder die Spielphase noch nicht abgeschlossen ist. */
   ligaPunkteByUser: Record<string, number>;
+  /** Nur FFA-Formate: Eventpunkte je User (Stats × Punkte + Punkte je Rundenplatz) — bestimmen wie
+   *  auf der Turnierseite die Reihenfolge des Gesamtrankings. Leer/fehlt = keine Eventpunkte. */
+  eventPointsByUser?: Record<string, number>;
   /** Reihentabelle (separat von der Einzelevent-"table") — null, wenn das Event
    *  zu keiner Reihe gehört. */
   seriesTable: SeriesTable | null;
@@ -87,6 +95,10 @@ export type EventOverlayState = {
   control: EventControl;
   /** Erster Abschluss (ISO) — null, solange das Event läuft. Treibt die Siegerehrung. */
   completedAt: string | null;
+  /** Overlay-Look des Events bzw. seiner Reihe — null = keiner (siehe eventLook.ts). */
+  look?: EventLook | null;
+  /** Eventreihe des Events (für eigene Design-Regeln je Reihe, siehe themeRules.ts). */
+  seriesId?: string | null;
   /** Endergebnis fürs Overlay (Siegerehrung) — null, solange das Event nicht abgeschlossen ist. */
   ceremony: OverlayCeremony | null;
 };
@@ -163,7 +175,8 @@ export type ProfileOverlayState = {
  *  sein statt dauerhaft zu stehen — z.B. um Platz mit dem Gameplay zu teilen, ohne zu stapeln. */
 export type ElementCycle = { onSec: number; offSec: number };
 /** Position in Prozent von 1920×1080 (oben links des Elements), optional Größe und Zyklus. */
-export type LayoutEntry = { x: number; y: number; scale?: number; cycle?: ElementCycle };
+/** `w` = feste Breite in px (nur frei skalierbare Bausteine wie der Kamera-Rahmen; ersetzt `scale`). */
+export type LayoutEntry = { x: number; y: number; scale?: number; cycle?: ElementCycle; w?: number };
 export type LayoutPositions<K extends string> = Partial<Record<K, LayoutEntry>>;
 
 /** Ein vollständiges Layout: welche Elemente wo stehen plus Rotationstakt gestapelter Elemente. */
@@ -255,6 +268,8 @@ export type StreamerOverlayPayload = (
   pauseText: string | null;
   /** Leicht-Modus: keine Unschärfe-/Glas-Effekte, keine Dauer-Animationen. */
   lite: boolean;
+  /** Übergänge beim Szenenwechsel und Einflug der Kacheln (Einstellung, Standard an). */
+  sceneTransitions: boolean;
   /** Per Live-Steuerung gewählte Szene — gilt für den Link ohne `&scene=`. */
   scene: OverlayScene;
   /** Hintergrund der Pausen-Szene (Schlüssel aus pauseBackgrounds.ts). */
@@ -265,19 +280,35 @@ export type StreamerOverlayPayload = (
   countdownUntil: number | null;
   /** "Nächster Clip" aus der Live-Steuerung (Zeitstempel, jede Änderung = weiterspringen). */
   clipSkip: number | null;
-  /** Layouts der Pausen- und der Clip-Szenen (gespeichert oder Standard). */
-  pauseLayout: OverlayLayout<PauseElementKey>;
-  clipLayout: OverlayLayout<ClipElementKey>;
+  /** Widgets der Pausen- und der Clip-Szenen (gespeichert oder Standard). */
+  pauseLayout: PauseWidgets;
+  clipLayout: ClipWidgets;
+  /** Kamera-Szene: Variante, Widgets, Leisten (gespeichert oder Standard). */
+  cameraScene: CameraScene;
   /** "Zusammen ansehen": laufende Einladungs-Session oder Mitstreamer im selben Event (null = keins). */
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */
   togetherHint: boolean;
+  /** Andere Community-Mitglieder, die gerade live sind (Raid-Tipps fürs Outro), höchstens 4. */
+  raidTips: LiveMember[];
+  /** Chats anderer Community-Kanäle, die gerade live sind und dazugeschaltet sind (Einstellung „Chat“). */
+  communityChat: { login: string; name: string }[];
+  /** Twitch-Kanallogos der Chat-Kanäle (Login → Bild-URL), für die Markierung im Overlay-Chat. */
+  chatLogos: Record<string, string>;
   /** Twitch-Daten (nur mit Twitch-Login im Profil, sonst null). */
   twitch: OverlayTwitch | null;
   twitchLayout: OverlayLayout<TwitchElementKey>;
   /** Per Live-Steuerung ausgeblendete Twitch-Kacheln. */
   twitchHidden: TwitchElementKey[];
   alerts: AlertConfig;
+  /** Design des Overlays (Stil-Vorlage + eigene Regler), siehe theme.ts. */
+  theme: OverlayTheme;
+  /** Woher das Design kommt (eigenes, Event-Look, eigener Stil in Event-Farben) — nur zur Anzeige. */
+  themeSource?: "own" | "event" | "colors";
+  /** Rahmen-Ebene (Kamera-Rahmen, Namensbanner, Social-Leiste) der Spiel- und der Pausen-Szene. */
+  frameLayout: OverlayLayout<FrameElementKey>;
+  pauseFrameLayout: OverlayLayout<FrameElementKey>;
+  frames: FrameConfig;
 };
 
 /** Gemeinsames Streamen — Grundlage für den Overlay-Hinweis und die OBS-Chat-Quelle. */
@@ -291,8 +322,9 @@ export type OverlayTogether = {
 };
 
 /** Szenen des festen Streamer-Links (`&scene=…`) — je OBS-Szene eine eigene Browser-Quelle. */
-export type OverlayScene = "gameplay" | "pause" | "intro" | "clips" | "outro";
-export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "intro", "clips", "outro"];
+// "rewind": die neueste Ausgabe von OMA Rewind als Folien-Schleife (components/news/NewsOverlayView.tsx)
+export type OverlayScene = "gameplay" | "pause" | "camera" | "intro" | "clips" | "outro" | "rewind";
+export const OVERLAY_SCENES: OverlayScene[] = ["gameplay", "pause", "camera", "intro", "clips", "outro", "rewind"];
 export const DEFAULT_PAUSE_TEXT = "Gleich geht's weiter";
 export const DEFAULT_INTRO_TEXT = "Stream startet gleich";
 export const DEFAULT_OUTRO_TEXT = "Danke fürs Zuschauen!";
@@ -302,7 +334,7 @@ export type ClipSource = "all" | "top" | "recent" | "game";
 export const CLIP_SOURCES: ClipSource[] = ["all", "top", "recent", "game"];
 
 export const SCENE_LABELS: Record<OverlayScene, string> = {
-  gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro",
+  gameplay: "Spiel", pause: "Pause", camera: "Kamera", intro: "Intro", clips: "Clips", outro: "Outro", rewind: "Rewind",
 };
 
 export type ClipSceneConfig = {
@@ -342,7 +374,7 @@ export type OverlayControl = {
   zoom: string | null;
   /** Zeitpunkt (ms), ab dem der Zoom automatisch endet — null = bis zum Zurücksetzen. */
   zoomUntil: number | null;
-  /** Aktive Szene des Links ohne `&scene=` (Spiel, Pause, Intro, Clips, Outro). */
+  /** Aktive Szene des Links ohne `&scene=` (Spiel, Pause, Kamera, Intro, Clips, Outro). */
   scene: OverlayScene;
   /** Ende des Intro-Countdowns (ms seit Epoch), null = keiner. */
   countdownUntil: number | null;

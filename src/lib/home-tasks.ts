@@ -3,10 +3,12 @@
 // home-tasks.test.ts. Die Tagesumfrage ist keine Kachel, sie steht immer direkt aufgeklappt auf
 // der Startseite (HomeTaskBar → DailyPollBanner).
 
+import { boardNewsTask, type BoardNews } from "./board-news";
+
 export type HomeTaskTone = "amber" | "violet" | "orange" | "teal" | "twitch";
 
 export type HomeTask = {
-  key: "spin" | "vote" | "clip" | "clip-year" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "roadmap" | "wanderpokal" | "year_review";
+  key: "spin" | "vote" | "clip" | "clip-year" | "swipe" | "results" | "thanks" | "quest" | "idea" | "proposal" | "board" | "roadmap" | "wanderpokal" | "year_review";
   /** Kurzer Titel der Kachel */
   label: string;
   /** Zweite Zeile: Nutzen oder Frist */
@@ -37,12 +39,16 @@ export function addHiddenResults(current: string[], ids: string[]): string[] {
   return [...current.filter(id => !ids.includes(id)), ...ids].slice(-RESULTS_HIDE_MAX);
 }
 
+/** Tagesbonus bei GameSwipe: heute entschiedene Spiele, Ziel, schon geholt?, Münzen */
+export type SwipeDaily = { done: number; goal: number; claimed: boolean; coins: number };
+
 export interface HomeTaskInput {
   loggedIn: boolean;
   spunToday: boolean;
   /** Höchster Münz-Gewinn am Glücksrad (aus der Shop-Konfiguration) */
   spinMaxCoins?: number;
-  swipe: { open: number; drop: { open: number } | null } | null;
+  /** GameSwipe: offene Karten und Tagesbonus-Stand (lib/games/deck.ts getSwipeSummary) */
+  swipe: { open: number; daily: SwipeDaily } | null;
   /** Laufende Event-Abstimmungen, in denen deine Stimme fehlt (wer zuerst endet zuerst) */
   pollsOpen?: { id: string; title: string; href: string; endsAt: string | Date }[];
   clipVotingOpen: boolean;
@@ -68,6 +74,8 @@ export interface HomeTaskInput {
   proposalOpen?: { id: string; title: string; interested: number } | null;
   /** key: für das Wegklicken (Cookie wie bei Ergebnissen) */
   roadmapNew?: { key: string; title: string; href: string } | null;
+  /** Neu im Community-Board seit dem letzten Besuch (lib/board-news.ts) */
+  boardNews?: BoardNews | null;
   /** Wanderpokal: eigener Pokal steht bald auf dem Spiel ("defend") oder nächste Chance ("chance"),
    *  siehe pickWanderpokalTask(). startsIn: "morgen", "in 3 Tagen" … Beide Hinweise lassen sich je Event
    *  wegklicken (Cookie wie bei Ergebnissen, Schlüssel wanderpokalDismissKey(kind, eventId)). */
@@ -187,12 +195,18 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     });
   }
 
-  const drop = input.swipe?.drop?.open ?? 0;
-  if (drop > 0) {
-    tasks.push({ key: "swipe", label: "Drop der Woche", sub: `${drop} neue${drop === 1 ? "s Spiel" : " Spiele"} swipen`, href: "/spiele", tone: "orange" });
-  } else if ((input.swipe?.open ?? 0) > 0) {
-    const n = input.swipe!.open;
-    tasks.push({ key: "swipe", label: "GameSwipe", sub: `${n} ${n === 1 ? "Spiel" : "Spiele"} bewerten`, href: "/spiele", tone: "orange" });
+  // GameSwipe: nur der Tagesbonus — solange er heute noch offen ist und genug Karten dafür übrig sind
+  const daily = input.swipe?.daily;
+  if (daily && !daily.claimed) {
+    const left = Math.max(0, daily.goal - daily.done);
+    if (left > 0 && input.swipe!.open >= left) {
+      tasks.push({
+        key: "swipe", label: "GameSwipe-Tagesbonus", href: "/spiele", tone: "orange", coins: daily.coins,
+        sub: daily.done > 0
+          ? `Noch ${left} ${left === 1 ? "Spiel" : "Spiele"} swipen · +${daily.coins}`
+          : `${daily.goal} Spiele swipen · +${daily.coins}`,
+      });
+    }
   }
 
   const hidden = new Set(input.hiddenResultIds ?? []);
@@ -219,6 +233,10 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       dismissIds: thanks.map(x => x.id),
     });
   }
+
+  // Neu im Community-Board: Persönliches (Lieblingsspiel, eigenes Event) zuerst, sonst die Zahl
+  const board = boardNewsTask(input.boardNews);
+  if (board) tasks.push({ key: "board", tone: "teal", ...board });
 
   const near = input.quests
     .filter(q => !q.completed && q.target > 0 && q.current / q.target >= QUEST_NEAR_DONE)

@@ -13,7 +13,6 @@ describe("Admin-Menü", () => {
   test("Moderatoren sehen Community-Jobs, aber keine Admin-Einstellungen", () => {
     const k = keys("moderator");
     assert.ok(k.includes("jobs"));
-    assert.ok(k.includes("limits"));
     assert.ok(!k.includes("users"));
     assert.ok(!k.includes("shop"));
   });
@@ -51,7 +50,7 @@ describe("Admin-Menü", () => {
   test("Schnellsuche über Namen und Suchbegriffe, Umlaute egal", () => {
     const g = visibleAdminNav("admin");
     assert.deepEqual(searchAdminNav(g, "glucksrad").map((i) => i.key), ["shop"]);
-    assert.deepEqual(searchAdminNav(g, "minigames").map((i) => i.key), ["blocks"]);
+    assert.deepEqual(searchAdminNav(g, "minigames"), []); // Seite „OMA Blocks“ entfernt, Werte fest
     assert.ok(searchAdminNav(g, "umfrage").some((i) => i.key === "messages"));
     assert.ok(searchAdminNav(g, "twitch").some((i) => i.key === "partners"));
     assert.deepEqual(searchAdminNav(g, "  "), []);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { VOTE_COINS } from "@/lib/reward-rules";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { collectNominations, notifyNewContest } from "@/lib/clip-contest";
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
       periodEnd: end,
       votingEndsAt,
       rewardCoins: lastContest?.rewardCoins ?? 500,
-      participationCoins: lastContest?.participationCoins ?? 10,
+      participationCoins: VOTE_COINS,
       channelsJson: JSON.stringify(twitchLogins),
       nominations: { create: nominations },
     },
@@ -96,7 +97,7 @@ export async function PATCH(req: NextRequest) {
     where: { id: contestId },
     data: {
       ...(rewardCoins !== undefined && { rewardCoins }),
-      ...(participationCoins !== undefined && { participationCoins }),
+      ...(participationCoins !== undefined && { participationCoins: VOTE_COINS }),
       ...(month !== undefined && { month }),
       ...(year !== undefined && { year }),
     },

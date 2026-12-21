@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { eventPayout, payoutForPlace } from "@/lib/placement-rewards";
 import { requireWidgetKey } from "@/lib/widgetAuth";
 import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, PLACEMENT_STAT_KEY, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
-import { compareAvg, computeAvgTotals, resolveAvgDirection } from "@/lib/avg-stats";
+import { avgHeadline, compareAvgTotals, computeAvgTotals, resolveAvgRanking } from "@/lib/avg-stats";
 import { GROUP_KNOCKOUT_FORMAT, computeLeagueStandings, groupKnockoutRanking, leagueMemberIds } from "@/lib/tournaments/groupStage";
 
 type UserLite = { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number };
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     include: {
       participants: { include: { user: { select: { id: true, name: true, username: true, image: true, rankPoints: true } } } },
       matches: { include: { entries: true }, where: { playedAt: { not: null } } },
-      series: { select: { seriesStatConfig: true, placementRewardsJson: true } },
+      series: { select: { seriesStatConfig: true, placementRewardsJson: true, squadId: true } },
     },
   });
   if (!event) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
@@ -124,20 +124,24 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     if (format === "avg_stats") {
       // Gemeinsame Ø-Regeln + Richtung (Abschluss bzw. Event-Einstellung), siehe avg-stats.ts
-      const direction = resolveAvgDirection(event.completionData, event.statConfigJson);
-      const avgTotals = computeAvgTotals(event.matches, fields);
+      // Mit "Endplatzierung tracken" zählt der Ø Platz (niedriger = besser), siehe avg-stats.ts
+      const avgRanking = resolveAvgRanking(event.completionData, event.statConfigJson);
+      const avgTotals = computeAvgTotals(event.matches, fields, avgRanking.placement);
       const sorted = [...totals.values()]
         .map((t) => ({ userId: t.userId, avg: avgTotals.get(t.userId) }))
-        .sort((a, b) => compareAvg(a.avg?.combined, b.avg?.combined, direction));
+        .sort((a, b) => compareAvgTotals(a.avg, b.avg, avgRanking));
       ranking = sorted.map(({ userId, avg }) => {
-        const combined = avg?.combined ?? null;
+        const combined = avgHeadline(avg, avgRanking);
         const display = combined === null ? "–" : combined % 1 === 0 ? String(combined) : formatFixed(combined, 2);
+        const prefix = avgRanking.placement ? "Ø Platz" : "Ø";
         const statsAvg: Record<string, number> = {};
         for (const f of fields) {
           const v = avg?.fieldAvgs[f];
           if (v !== null && v !== undefined) statsAvg[f] = Math.round(v * 100) / 100;
         }
-        return { userId, score: combined === null ? 0 : Math.round(combined * 100) / 100, label: `Ø ${display} (${avg?.rounds ?? 0}R)`, stats: statsAvg };
+        // Ø Platz inkl. aufgefüllter Runden (leere Plätze = nächster Platz), siehe avg-stats.ts
+        if (avgRanking.placement && avg?.placement != null) statsAvg[`Ø ${PLACEMENT_STAT_KEY}`] = Math.round(avg.placement * 100) / 100;
+        return { userId, score: combined === null ? 0 : Math.round(combined * 100) / 100, label: `${prefix} ${display} (${avg?.rounds ?? 0}R)`, stats: statsAvg };
       });
     } else {
       const sorted = [...totals.values()].sort((a, b) => {

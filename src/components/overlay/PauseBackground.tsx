@@ -2,6 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { getPauseBackground } from "./pauseBackgrounds";
+import { cameraHoleMask } from "./FrameTiles";
 
 /**
  * Hintergrund der Pausen-Szene: Bild (bzw. Farbfläche) plus — außer im Leicht-Modus — eine auf das
@@ -13,10 +14,14 @@ import { getPauseBackground } from "./pauseBackgrounds";
  * weiche Formen entstehen über radiale Verläufe. Zufällige Positionen kommen aus einem festen
  * Seed, damit Server- und Client-Render identisch sind.
  */
-export default function PauseBackground({ backgroundKey, lite }: { backgroundKey: string; lite: boolean }) {
+export default function PauseBackground({ backgroundKey, lite, hole = null }: {
+  backgroundKey: string; lite: boolean;
+  /** Kamera-Rahmen der Pause: Rechteck (px) wird ausgespart, damit die Kamera-Quelle darunter durchscheint. */
+  hole?: { x: number; y: number; width: number; height: number } | null;
+}) {
   const bg = getPauseBackground(backgroundKey);
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", ...cameraHoleMask(hole) }}>
       {!lite && <EffectStyles />}
       {bg.image && (
         <div

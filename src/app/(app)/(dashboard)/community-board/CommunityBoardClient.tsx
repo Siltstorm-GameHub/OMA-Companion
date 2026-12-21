@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ThumbsUp, Loader2, Star, Flag, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Lightbulb, Plus, Pencil } from "@/components/icons";
+import { ThumbsUp, Loader2, Star, Flag, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Plus, Pencil } from "@/components/icons";
 import { useRouter } from "next/navigation";
-import { stashCompose } from "./compose";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -22,11 +21,14 @@ import { formatBerlinDate } from "@/lib/time";
 import TrimmedVideo from "@/components/community-jobs/TrimmedVideo";
 import PostPollCard from "@/components/community-jobs/PostPollCard";
 import type { PollView } from "@/lib/post-poll";
+import type { BoardClip } from "@/lib/clip-ref";
+import { ClipFeedCard, ClipMini } from "@/components/clips/BoardClipCards";
+import { ArtSurface, QuoteArt } from "@/components/community/CardArt";
 
 interface Author { id: string; username: string | null; name: string | null; image: string | null; rankPoints: number }
 interface SubEntity { id: string; author: Author; upvotes: number; url?: string; caption?: string }
 export interface FeedEntry {
-  kind: "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal";
+  kind: "report" | "asset" | "marketing_post" | "idea" | "guide" | "proposal" | "clip";
   id: string;
   publishedAt: string;
   title?: string;
@@ -90,6 +92,13 @@ export interface FeedEntry {
   poll?: PollView | null;
   hasOwnTitle?: boolean;
   template?: string | null;
+  /** Clip (Eintrag "clip") bzw. der Clip, zu dem ein Beitrag geschrieben wurde */
+  clip?: BoardClip | null;
+  /** Clip des Monats mit mehreren Siegern: die weiteren Sieger */
+  moreClips?: BoardClip[];
+  clipRef?: string | null;
+  /** Clip: Zahl der Beiträge dazu */
+  postCount?: number;
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -106,7 +115,8 @@ function kindLabel(e: FeedEntry): string {
   if (e.kind === "idea") return "Idee";
   if (e.kind === "guide") return "Anleitung";
   if (e.kind === "proposal") return "Event-Vorschlag";
-  return reportCategoryLabel(e.category) ?? "Beitrag";
+  if (e.kind === "clip") return "Clip";
+  return reportCategoryLabel(e.category) ?? (e.clip ? "Beitrag zum Clip" : "Beitrag");
 }
 
 function authorLabel(a: Author): string {
@@ -237,6 +247,10 @@ function ReportBody({ entry, currentUserId, onChanged, onReportPage, contributin
   }
 
   const categoryLabel = reportCategoryLabel(entry.category);
+  // Ohne eigenes Bild: Event-Cover als Titelbild, sonst der Text als gestaltetes Zitat
+  const hasVisual = !!(entry.coverAsset || entry.gameCover || (entry.media && entry.media.length > 0) || entry.clip || entry.poll);
+  const eventCover = !hasVisual ? entry.event?.coverImageUrl ?? null : null;
+  const textOnly = !hasVisual && !eventCover;
   return (
     <>
       {entry.hasOwnTitle !== false && (onReportPage
@@ -266,9 +280,18 @@ function ReportBody({ entry, currentUserId, onChanged, onReportPage, contributin
         <img src={entry.gameCover.url} alt={entry.gameCover.name ? `Cover: ${entry.gameCover.name}` : ""} className="w-full aspect-video object-cover rounded-control" />
       )}
 
+      {eventCover && (
+        // eslint-disable-next-line @next/next/no-img-element -- Event-Cover (beliebiger Host)
+        <img src={eventCover} alt={entry.event ? `Cover: ${entry.event.title}` : ""} className="w-full aspect-[16/7] object-cover rounded-control" />
+      )}
+
       {open && full !== null
         ? <MarkdownLite text={full} className="text-xs" />
-        : entry.excerpt ? <p className="text-xs text-muted whitespace-pre-line"><EmojiText text={entry.excerpt} /></p> : null}
+        : entry.excerpt
+          ? textOnly
+            ? <QuoteArt kind="report"><EmojiText text={entry.excerpt} /></QuoteArt>
+            : <p className="text-xs text-muted whitespace-pre-line"><EmojiText text={entry.excerpt} /></p>
+          : null}
       {entry.media && <MediaGallery media={entry.media} />}
       {entry.poll && <PostPollCard key={entry.poll.id} poll={entry.poll} isAuthor={entry.author.id === currentUserId} canVote={!!currentUserId} />}
       <div>
@@ -433,6 +456,11 @@ export function FeedCard({ entry, currentUserId, isJournalist, onChanged, expand
   const mine = entry.author.id === currentUserId;
   const loggedIn = !!currentUserId && isJournalist;
 
+  // Clip als eigener Eintrag: eigene Karte (Beitrag schreiben, Beiträge dazu, Teilen)
+  if (entry.kind === "clip" && entry.clip) {
+    return <ClipFeedCard clip={entry.clip} publishedAt={entry.publishedAt} postCount={entry.postCount ?? 0} highlight={highlight} moreClips={entry.moreClips} />;
+  }
+
   return (
     <article id={`${entry.kind}-${entry.id}`}
       className={`scroll-mt-24 rounded-card border bg-surface p-4 sm:p-5 space-y-3 shadow-card transition-colors duration-700 ${highlight ? "border-primary/60 ring-2 ring-primary/30" : "border-line"}`}>
@@ -456,6 +484,7 @@ export function FeedCard({ entry, currentUserId, isJournalist, onChanged, expand
       {entry.kind === "guide" && <GuideBody entry={entry} />}
       {entry.kind === "proposal" && <ProposalBody entry={entry} currentUserId={currentUserId} onChanged={onChanged} />}
 
+      {entry.kind === "report" && entry.clip && <ClipMini clip={entry.clip} />}
       {(entry.kind === "report" || entry.kind === "proposal") && entry.event?.startAt && <EventMiniCard event={entry.event} />}
 
       {/* Aktionsleiste: gleich für alle Arten */}
@@ -527,11 +556,10 @@ function ShareButton({ entry }: { entry: FeedEntry }) {
   );
 }
 
-/** "⋯"-Menü: Idee dazu, Ergänzen, Bearbeiten, Bewertungen ansehen */
+/** "⋯"-Menü: Ergänzen, Bearbeiten, Bewertungen ansehen ("Idee dazu" entfällt seit 2026-12 — Ideen laufen über /funktionen) */
 function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: FeedEntry; mine: boolean; loggedIn: boolean; onContribute: () => void; onRemoved?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -560,12 +588,6 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
   }
   if (!items) return null;
 
-  function ideaFrom() {
-    setOpen(false);
-    stashCompose({ kind: "idea", prefill: { title: `Idee zu \u201e${entry.title ?? "Beitrag"}\u201c`, reportId: entry.id } });
-    router.push("/community-board?neu=1");
-  }
-
   return (
     <div ref={ref} className="relative ml-auto">
       <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Weitere Aktionen"
@@ -576,7 +598,6 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
         <div role="menu" className="absolute right-0 bottom-full z-20 mb-1 w-56 rounded-card border border-line-strong bg-surface-2 p-1 shadow-pop">
           {entry.kind === "report" && loggedIn && (
             <>
-              <button type="button" role="menuitem" onClick={ideaFrom} className={MENU_ITEM}><Lightbulb className="size-4" /> Idee dazu</button>
               <button type="button" role="menuitem" onClick={() => { setOpen(false); onContribute(); }} className={MENU_ITEM}><Plus className="size-4" /> Ergänzen</button>
             </>
           )}
@@ -755,7 +776,9 @@ function GuideBody({ entry }: { entry: FeedEntry }) {
   const long = text.length > GUIDE_PREVIEW_CHARS;
   return (
     <>
-      {entry.game && <GameCover game={entry.game} className="w-full h-32" rounded="rounded-lg" fallbackVariant="plain" />}
+      {entry.game
+        ? <GameCover game={entry.game} className="w-full h-32" rounded="rounded-lg" fallbackVariant="plain" />
+        : <ArtSurface kind="guide" className="h-20 rounded-control border border-white/5" />}
       <p className="text-sm font-semibold text-fg">{entry.title}</p>
       {long && !expanded
         ? <p className="text-xs text-muted whitespace-pre-line">{plainExcerpt(text, GUIDE_PREVIEW_CHARS)}</p>
@@ -871,30 +894,42 @@ function ProposalBody({ entry, currentUserId, onChanged }: { entry: FeedEntry; c
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {status === "SCHEDULED"
-          ? <Badge tone="success">Event steht</Badge>
-          : entry.organizer
-            ? <Badge tone="info">{iOrganize ? "Du organisierst das" : `${entry.organizer.name} organisiert das`}</Badge>
-            : <Badge tone="warning">Sucht jemanden, der organisiert</Badge>}
-        {entry.preferredTime && <span className="text-xs text-subtle">Wunschtermin: {entry.preferredTime}</span>}
+      {/* Plakat: Spiel-Cover (sonst Farbverlauf) mit Titel, Spiel und Wunschtermin */}
+      <div className="relative overflow-hidden rounded-control border border-white/5">
+        {entry.game
+          ? <GameCover game={entry.game} className="w-full aspect-[16/8] sm:aspect-[16/6]" rounded="" fallbackVariant="plain" />
+          : <ArtSurface kind="proposal" className="w-full aspect-[16/8] sm:aspect-[16/6]" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/35 to-transparent" />
+        <div className="absolute left-3 top-3">
+          {status === "SCHEDULED"
+            ? <Badge tone="success">Event steht</Badge>
+            : entry.organizer
+              ? <Badge tone="info">{iOrganize ? "Du organisierst das" : `${entry.organizer.name} organisiert das`}</Badge>
+              : <Badge tone="warning">Sucht jemanden, der organisiert</Badge>}
+        </div>
+        <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-3 sm:p-4">
+          <p className="text-lg font-extrabold leading-tight text-fg sm:text-xl [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]">{entry.title}</p>
+          {(entry.game || entry.preferredTime) && (
+            <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+              {entry.game && <span className="rounded-full bg-canvas/80 px-2.5 py-1 text-fg/90">🎮 {entry.game}</span>}
+              {entry.preferredTime && <span className="inline-flex items-center gap-1 rounded-full bg-canvas/80 px-2.5 py-1 text-fg/90"><CalendarDays className="size-3" /> {entry.preferredTime}</span>}
+            </div>
+          )}
+        </div>
       </div>
-      <p className="text-base font-extrabold leading-snug text-fg">{entry.title}</p>
-      {entry.game && (
-        <div className="flex items-center gap-2.5">
-          <GameCover game={entry.game} className="h-10 w-16 shrink-0" rounded="rounded-[0.5rem]" fallbackVariant="plain" />
-          <span className="text-sm font-semibold text-fg/90">{entry.game}</span>
-        </div>
-      )}
       {entry.description && <MarkdownLite text={entry.description} className="text-sm text-fg/90" />}
-      {people.length > 0 && (
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
+        {people.length > 0 && (
           <div className="flex -space-x-2">
-            {people.slice(0, 8).map(p => <RankedAvatar key={p.id} userId={p.id} src={p.image} alt={p.name} size={24} />)}
+            {people.slice(0, 8).map(p => <RankedAvatar key={p.id} userId={p.id} src={p.image} alt={p.name} size={28} />)}
           </div>
-          <span className="text-xs text-subtle">{entry.interested} {entry.interested === 1 ? "wäre" : "wären"} dabei</span>
-        </div>
-      )}
+        )}
+        <span className="text-sm text-muted">
+          {(entry.interested ?? 0) === 0
+            ? "Noch niemand dabei — sei die erste Person!"
+            : <><b className="text-fg">{entry.interested}</b> {entry.interested === 1 ? "wäre" : "wären"} dabei</>}
+        </span>
+      </div>
       {status !== "SCHEDULED" && currentUserId && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface-2 p-2.5">
           {iOrganize ? (

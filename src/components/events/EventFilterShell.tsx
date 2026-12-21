@@ -193,7 +193,7 @@ export default function EventFilterShell({
             : filter.kind === "registered"
               ? "Du bist gerade für kein Event angemeldet."
               : filter.kind === "mine"
-                ? "Gerade passt kein Event zu deinen Spielen oder Squads. Markier Spiele im GameSwipe, dann tauchen sie hier auf."
+                ? "Gerade passt kein Event zu deinen Spielen oder Teams. Markier Spiele im GameSwipe, dann tauchen sie hier auf."
                 : filter.kind === "tournament"
                   ? "Gerade ist kein Turnier geplant."
                   : filter.kind === "day"

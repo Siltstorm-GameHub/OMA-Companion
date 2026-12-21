@@ -70,7 +70,11 @@ function validateIdea(data: { title?: string; description?: string; category?: s
   return null;
 }
 
+/** Seit 2026-12 geschlossen: Ideen für die App wünscht man sich auf /funktionen (Bestand bleibt lesbar). */
+export const IDEAS_OPEN = false;
+
 export async function submitIdea(authorId: string, data: IdeaInput): Promise<SubmitIdeaResult> {
+  if (!IDEAS_OPEN) return { error: "Ideen für die App wünschst du dir jetzt unter „Funktionen“ → „Neue Funktion“." };
   if (!(await requireActiveVisionaer(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
   const invalid = validateIdea(data);
   if (invalid) return { error: invalid };

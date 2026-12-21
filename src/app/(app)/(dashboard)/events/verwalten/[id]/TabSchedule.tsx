@@ -4,17 +4,19 @@ import StatFieldEditor from "@/components/StatFieldEditor";
 import StatPointsTable from "@/components/StatPointsTable";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import TournamentManager from "../TournamentManager";
+import { resolveAvgPlacement } from "@/lib/avg-stats";
 import GoalSummaryLink from "./GoalSummaryLink";
 import CheckInPanel from "./CheckInPanel";
 import { supportsCommunityGoal } from "@/lib/community-goal";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import { NumberInput } from "@/components/ui/NumberInput";
-import { TMT_FORMATS, inputCls, labelCls } from "./edit-shared";
+import { inputCls, labelCls } from "./edit-shared";
+import FormatPicker from "@/components/FormatPicker";
 import type { EventEdit } from "./useEventEdit";
 
 /** Reiter "Spielplan" (Einzel-Event): Check-in, Format, Wertung und Turnierbaum. */
 export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
-  const { event, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtPointsMode, setTmtPointsMode, tmtPoints, setTmtPoints, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, hasTournament, hasStat, isRoundRobinFamily, usesMatchResultPoints, saveTmtSettings, startTournament, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
+  const { event, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, hasTournament, hasStat, isRoundRobinFamily, saveTmtSettings, startTournament, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
   // Standardwert der Reihe für Eventpunkte je gespieltem Match (null = Reihe gibt keinen vor)
   const seriesMatchParticipationPoints: number | null = (() => {
     try {
@@ -34,17 +36,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
           {!hasTournament && (
           <div>
             <label className={labelCls}>Format</label>
-            <div className="grid grid-cols-2 gap-2">
-              {TMT_FORMATS.map(f => (
-                <button key={f.value} type="button" onClick={() => setTmtFormat(f.value)}
-                  className={`text-left px-3 py-2.5 rounded-control border transition-colors ${
-                    tmtFormat === f.value ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 bg-gray-800 text-muted hover:border-line-strong"
-                  }`}>
-                  <p className="text-xs font-medium leading-tight">{f.label}</p>
-                  <p className="text-xs text-subtle mt-0.5 leading-tight">{f.desc}</p>
-                </button>
-              ))}
-            </div>
+            <FormatPicker value={tmtFormat} onChange={setTmtFormat} />
           </div>
           )}
 
@@ -57,47 +49,14 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                   className="rounded shrink-0" />
                 <span className="text-sm text-fg">Hin- und Rückrunde spielen</span>
               </label>
-              <div>
-                <label className={labelCls}>Punktemodus</label>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setTmtPointsMode("placement")}
-                    className={`flex-1 text-xs rounded-control px-3 py-1.5 border transition-colors ${
-                      tmtPointsMode === "placement" ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 text-muted hover:border-line-strong"
-                    }`}>
-                    Platzierungspunkte
-                  </button>
-                  <button type="button" onClick={() => setTmtPointsMode("matchResult")}
-                    className={`flex-1 text-xs rounded-control px-3 py-1.5 border transition-colors ${
-                      tmtPointsMode === "matchResult" ? "border-amber-500 bg-warning-soft text-fg" : "border-gray-700 text-muted hover:border-line-strong"
-                    }`}>
-                    Sieg/Unentschieden-Münzen
-                  </button>
-                </div>
-              </div>
+              {/* Münzen pro Match gibt es nicht mehr (feste Belohnungsregeln, lib/reward-rules.ts) */}
             </div>
           )}
 
-          {/* Belohnungen pro Platzierung werden zentral im Reiter "Belohnungen" gepflegt */}
+          {/* Belohnungen sind fest (lib/reward-rules.ts), siehe Reiter "Belohnungen" */}
           <p className="text-xs text-subtle">
-            Platzierungsbelohnungen (Münzen/Rang-Punkte je Platz) kommen ausschließlich aus dem Reiter
-            {event.series ? " der Eventreihe" : " „Belohnungen“"} und werden beim Abschluss des Events ausgezahlt.
-            {usesMatchResultPoints && " Die Münzen pro Match-Ergebnis unten kommen zusätzlich, direkt beim Eintragen."}
+            Die Belohnungen sind fest und werden beim Abschluss des Events ausgezahlt (siehe Reiter „Belohnungen“).
           </p>
-          {usesMatchResultPoints && (
-            <div className="rounded-control border border-warning/30 bg-amber-500/5 p-4">
-              <label className="text-xs text-subtle block mb-3">Münzen pro Match-Ergebnis</label>
-              <div className="grid grid-cols-2 gap-3">
-                {([["🏆 Sieg", "win"], ["🤝 Unentschieden", "draw"]] as const).map(([label, key]) => (
-                  <div key={key}>
-                    <label className={labelCls}>{label}</label>
-                    <NumberInput min={0} value={tmtPoints[key]}
-                      onChange={e => setTmtPoints(p => ({ ...p, [key]: Number(e.target.value) }))}
-                      className={inputCls} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {hasStat && (
             <div className="rounded-control border border-warning/30 bg-amber-500/5 p-4">
@@ -220,6 +179,24 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 </p>
               </div>
 
+              {/* Durchschnittswerte: Plätze je Runde fließen in den Ø Platz ein (keine Punkte je Platz),
+                  leere Plätze zählen als nächster Platz, siehe roundPlacements in avg-stats.ts */}
+              {tmtFormat === "avg_stats" ? (
+                <div className="pt-2 border-t border-line space-y-3">
+                  <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">
+                    <input type="checkbox" checked={tmtStatConfig.placementEnabled}
+                      onChange={e => setTmtStatConfig(c => ({ ...c, placementEnabled: e.target.checked }))}
+                      className="rounded" />
+                    <span>Endplatzierung tracken</span>
+                  </label>
+                  <p className="text-xs text-subtle -mt-2">
+                    Im Reiter „Spielplan“ trägst du dann jedem Spieler pro Runde einen Platz ein. Gewertet wird der Ø Platz
+                    (niedrigster gewinnt), die übrigen Stats entscheiden nur bei Gleichstand. Du musst nicht alle Plätze eintragen:
+                    Wer in der Runde steht, aber keinen Platz hat, bekommt den nächsten Platz nach dem letzten eingetragenen
+                    (nur Platz 1–3 eingetragen → alle anderen Platz 4). Runden ganz ohne Platz zählen nicht.
+                  </p>
+                </div>
+              ) : (
               <div className="pt-2 border-t border-line space-y-3">
                 <label className="flex items-center gap-2 text-sm text-fg/90 cursor-pointer select-none">
                   <input type="checkbox" checked={tmtStatConfig.placementEnabled}
@@ -272,6 +249,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -319,6 +297,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 rankStatField={tmRankStatField}
                 goal={resolvedGoal.goal}
                 avgDirection={tmAvgDirection}
+                avgPlacement={resolveAvgPlacement(event.statConfigJson)}
                 notReadyNames={notReadyNames}
               />
             </div>

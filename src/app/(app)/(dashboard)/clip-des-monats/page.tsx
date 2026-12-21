@@ -6,6 +6,7 @@ import { Trophy, Clapperboard } from "@/components/icons";
 import ClipVotingClient from "./ClipVotingClient";
 import ClipWinnerCard from "@/components/ClipWinnerCard";
 import ClipsNav from "@/components/clips/ClipsNav";
+import BoardSectionNav from "@/components/community/BoardSectionNav";
 import ClipVoteHeader from "@/components/clips/ClipVoteHeader";
 import ClipHowItWorks from "@/components/clips/ClipHowItWorks";
 import { seededShuffle } from "@/lib/clip-order";
@@ -79,7 +80,8 @@ export default async function ClipDesMonatsPage() {
     : [];
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+    <div className="px-4 pb-4 pt-0 sm:p-6 max-w-6xl mx-auto space-y-6 animate-fade-in">
+      <BoardSectionNav active="clips" />
       <ClipsNav active="abstimmung" />
 
       {/* ── Laufende Abstimmung ── */}

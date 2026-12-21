@@ -9,7 +9,7 @@ import type { GamePrefill } from "./wizard/useEventWizard";
 import { eventGenreForGame } from "@/lib/games/event-genre";
 import { BLOCKS_GAME } from "@/lib/blocks/event-config";
 import { proposalForWizard } from "@/lib/event-proposal-service";
-import type { EventTemplate, PlacementReward, PollConfig } from "./wizard/shared";
+import type { EventTemplate, PollConfig } from "./wizard/shared";
 
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -27,8 +27,6 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
   });
   if (!e) return null;
 
-  const rewards = parseJson<{ participationCoins?: number; participationRankPts?: number; placements?: PlacementReward[] }>(e.placementRewardsJson, {});
-  const spectator = parseJson<{ coins?: number; rankPoints?: number }>(e.spectatorRewardJson, {});
   const pointsConfig = parseJson<Record<string, unknown>>(e.pointsConfig, {});
   const statConfig = parseJson<{ stats?: { field: string; pointsPer: number }[]; avgDirection?: unknown; matchParticipationPoints?: unknown; matchWinPoints?: unknown }>(e.statConfigJson, {});
   const duration = e.endAt ? e.endAt.getTime() - e.startAt.getTime() : null;
@@ -57,13 +55,6 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     omaOriginal: e.omaOriginal,
     squadId: e.squadId ?? "",
     spectatorMode: e.spectatorMode,
-    spectatorCoins: spectator.coins ?? 5,
-    spectatorRankPts: spectator.rankPoints ?? 0,
-    participationCoins: rewards.participationCoins ?? 10,
-    participationRankPts: rewards.participationRankPts ?? 0,
-    placements: Array.isArray(rewards.placements) && rewards.placements.length ? rewards.placements : [
-      { place: 1, coins: 500, rankPoints: 3 }, { place: 2, coins: 250, rankPoints: 2 }, { place: 3, coins: 100, rankPoints: 1 },
-    ],
     polls: parseJson<PollConfig[]>(e.pollsConfigJson, []),
     format: e.format === "liga" ? "round_robin" : (e.format ?? "single_elimination"),
     playHomeAway: e.format === "liga",
@@ -126,6 +117,12 @@ export default async function NewEventPage({
         fixedFormat: true,
         tournamentTemplateJson: true,
         omaOriginal: true,
+        squadId: true,
+        // Werte, die ein neuer Termin aus der Reihe übernimmt (lib/series-term-template.ts)
+        fixedGame: true,
+        rules: true,
+        discordChannelId: true,
+        termTemplateJson: true,
         _count: { select: { events: true } },
       },
     }),
@@ -150,6 +147,7 @@ export default async function NewEventPage({
       series={series}
       squads={squads}
       isCommunity={scope !== null}
+      isAdmin={user.role === "admin"}
       communityLimits={communityLimits ? { standalone: communityLimits.standalone, seriesEvent: communityLimits.seriesEvent } : null}
       initialSquadId={eventTemplate?.squadId || initialSquadId}
       initialMode={eventTemplate || gamePrefill || proposalPrefill || mode === "event" ? "event" : mode === "series" ? "series" : "select"}

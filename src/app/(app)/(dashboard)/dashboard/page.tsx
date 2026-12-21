@@ -9,22 +9,25 @@ import { cachedInMemory } from "@/lib/memory-cache";
 import Link from "next/link";
 import LiveStreamsBanner from "@/components/LiveStreamsBanner";
 import WatchTogetherTeaser from "@/components/watch/WatchTogetherTeaser";
-import { getEventEndedAt, isRecentlyFinished } from "@/lib/event-completion";
+import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
 import { getBerlinDateParts, fromDatetimeLocalBerlin, formatBerlinDate } from "@/lib/time";
+import { monthlyRanking, myStanding } from "@/lib/leaderboard";
+import { RANK_PREFIX } from "@/lib/points";
 import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { spinDateKey } from "@/lib/daily-spin";
 import { getSwipeSummary } from "@/lib/games/deck";
 import StyledUserName from "@/components/cosmetics/StyledUserName";
-import ClipOfMonthTile, { type ActiveClipContest } from "@/components/ClipOfMonthTile";
+import ClipOfMonthTile, { type ActiveClipContest, type YearWinner } from "@/components/ClipOfMonthTile";
+import { YEAR_WINNER_ROW_DAYS, yearWinnerPhase } from "@/lib/clip-home";
 import EventsTile from "@/components/EventsTile";
 import { EVENT_CARD_INCLUDE, isUserRegistered, playersOf } from "@/lib/event-card-data";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import { friendsFirst, parseRanking, rankingWithTies, relevanceTags, startsInLabel } from "@/lib/event-display";
 import { buildHomeTasks, closestQuests, parseHiddenResults, pickWanderpokalTask, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
 import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
-import { loadWeeklyRecap, RECAP_HIDE_COOKIE } from "@/lib/weekly-recap";
-import WeeklyRecap from "./WeeklyRecap";
+import { loadHomeNewsTiles } from "@/lib/news/home";
+import NewsHomeTiles from "@/components/news/NewsHomeTiles";
 import QuietRefresh from "@/components/QuietRefresh";
 import { cookies, headers } from "next/headers";
 import { getShopConfig } from "@/lib/shop-config";
@@ -40,6 +43,7 @@ import { computeStatStandings, type StatConfig, type LegacyStandingRow } from "@
 import HomeGameservers from "./HomeGameservers";
 import { Suspense } from "react";
 import CommunityBoardWidget from "./CommunityBoardWidget";
+import BoardStories from "./BoardStories";
 import EventChatModule from "./EventChatModule";
 import {
   ModuleHeader, MyMatchModule, QuestsModule, RankingModule, SeriesModule, SquadsModule, UpcomingEventsModule,
@@ -176,7 +180,8 @@ const getGlobalDashboardData = unstable_cache(
 function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
-    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, homeWanderpokale, activeYearContest] = await Promise.all([
+    const monthStart = fromDatetimeLocalBerlin(`${year}-${String(month).padStart(2, "0")}-01T00:00`);
+    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, monthRankGains, homeWanderpokale, activeYearContest, finishedYearContest] = await Promise.all([
       prisma.quest.findMany({ where: { month, year }, orderBy: { reward: "desc" } }),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
@@ -193,11 +198,11 @@ function getHomeGlobals(month: number, year: number) {
         orderBy: [{ year: "desc" }, { month: "desc" }],
         select:  { id: true, month: true, year: true, votingEndsAt: true, _count: { select: { nominations: true } } },
       }),
-      prisma.user.findMany({
-        where: { deletedAt: null, rankPoints: { gt: 0 } },
-        orderBy: { rankPoints: "desc" },
-        take: 5,
-        select: { id: true, username: true, name: true, image: true, rankPoints: true },
+      // Monatsrangliste: Rang-Punkte dieses Monats je Mitglied (wie /leaderboard, Ansicht "Diesen Monat")
+      prisma.pointTransaction.groupBy({
+        by: ["userId"],
+        where: { reason: { startsWith: RANK_PREFIX }, createdAt: { gte: monthStart } },
+        _sum: { amount: true },
       }),
       // Mini-Regal, jüngste Übergabe und nächstes Event je Pokal (lib/wanderpokal-vitrine.ts)
       loadHomeWanderpokale(now),
@@ -207,11 +212,18 @@ function getHomeGlobals(month: number, year: number) {
         orderBy: { year: "desc" },
         select:  { id: true, year: true, votingEndsAt: true, nominationIds: true },
       }),
+      // Frisch entschiedene Wahl zum Clip des Jahres — ihr Sieger steht ein paar Wochen in der Clip-Kachel (lib/clip-home.ts)
+      prisma.yearlyClipContest.findFirst({
+        where:   { status: "finished", votingEndsAt: { gte: new Date(now.getTime() - YEAR_WINNER_ROW_DAYS * 24 * 60 * 60 * 1000) } },
+        orderBy: { year: "desc" },
+        select:  { id: true, year: true, votingEndsAt: true, winnerNominationIds: true },
+      }),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand
     const winnerNominationIds = finishedClipContest?.winnerNominationIds ?? [];
-    const [winnerClipsUnordered, clipRankingRows] = await Promise.all([
+    const yearWinnerIds = finishedYearContest?.winnerNominationIds ?? [];
+    const [winnerClipsUnordered, clipRankingRows, yearWinnerClipsUnordered, yearWinnerVotes] = await Promise.all([
       winnerNominationIds.length > 0
         ? prisma.clipNomination.findMany({
             where:  { id: { in: winnerNominationIds } },
@@ -226,11 +238,39 @@ function getHomeGlobals(month: number, year: number) {
             select:  { id: true, clipTitle: true, customTitle: true, _count: { select: { votes: true } } },
           })
         : Promise.resolve([]),
+      yearWinnerIds.length > 0
+        ? prisma.clipNomination.findMany({
+            where:  { id: { in: yearWinnerIds } },
+            select: { id: true, clipUrl: true, thumbnailUrl: true, clipTitle: true, customTitle: true, twitchCreatorLogin: true, submittedBy: { select: { name: true, username: true } } },
+          })
+        : Promise.resolve([]),
+      // Stimmen des (ersten) Jahressiegers — bei Gleichstand haben alle Sieger gleich viele
+      finishedYearContest && yearWinnerIds.length > 0
+        ? prisma.yearlyClipContestVote.count({ where: { contestId: finishedYearContest.id, nominationId: yearWinnerIds[0] } })
+        : Promise.resolve(null),
     ]);
 
+    // Gelöschte Konten raus, dann Plätze mit Gleichstand (1, 1, 3) — lib/leaderboard.ts
+    const gainIds = monthRankGains.map(g => g.userId);
+    const deleted = gainIds.length
+      ? new Set((await prisma.user.findMany({ where: { id: { in: gainIds }, deletedAt: { not: null } }, select: { id: true } })).map(u => u.id))
+      : new Set<string>();
+    const monthRanking = monthlyRanking(new Map(
+      monthRankGains.filter(g => !deleted.has(g.userId)).map(g => [g.userId, g._sum.amount ?? 0] as [string, number]),
+    ));
+    const topIds = monthRanking.slice(0, 5).map(e => e.id);
+    const topPeople = topIds.length
+      ? await prisma.user.findMany({ where: { id: { in: topIds } }, select: { id: true, username: true, name: true, image: true } })
+      : [];
+    const topRankUsers = monthRanking.slice(0, 5).flatMap(e => {
+      const u = topPeople.find(p => p.id === e.id);
+      return u ? [{ ...u, rankPoints: e.points }] : [];
+    });
+
     return {
-      monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
+      monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
       homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
+      finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
     };
   });
 }
@@ -251,7 +291,7 @@ export default async function DashboardPage() {
 
   // Zusätzlich 60 s im Speicher: spart pro Render den Data-Cache-Lesezugriff samt JSON-Parse
   // (revalidateTag("dashboard-global") greift dadurch bis zu 60 s später).
-  const { memberCount, activeSeries, recentSummaries, recentlyFinishedCandidates } =
+  const { activeSeries, recentSummaries, recentlyFinishedCandidates } =
     await cachedInMemory("dashboard-global", 60_000, getGlobalDashboardData);
 
   // Namen der Spitzenreiter außerhalb des globalen Caches auflösen, damit Namensänderungen sofort
@@ -265,7 +305,7 @@ export default async function DashboardPage() {
   const recentResultEvents: RecentResultEvent[] = recentlyFinishedCandidates
     // completionData wird nur beim Abschluss-Flow (Turnierbaum/Ergebnisse eintragen) gesetzt —
     // ein Event, das nur manuell auf "finished" gesetzt wurde, hat hier keine Ergebnisse zu zeigen.
-    .filter(ev => ev.completionData && isRecentlyFinished(ev, now))
+    .filter(ev => ev.completionData && !isNotHeld(ev.completionData) && isRecentlyFinished(ev, now))
     .sort((a, b) => getEventEndedAt(b).getTime() - getEventEndedAt(a).getTime())
     .map(ev => ({
       id:    ev.id,
@@ -283,7 +323,7 @@ export default async function DashboardPage() {
     spunToday,
     swipe,
     communityTasks,
-    weeklyRecap,
+    newsTiles,
   ] = await Promise.all([
     getHomeGlobals(month, year),
     userId
@@ -323,13 +363,14 @@ export default async function DashboardPage() {
     userId ? getSwipeSummary(userId).catch(() => null) : null,
     // Ideen kurz vor dem Ziel, Event-Vorschlag sucht Organisator, Neu umgesetzt, Blocks-Monatsende
     loadCommunityTaskInputs(userId, now),
-    // Montags/dienstags: Rückblick auf die letzte Woche (wegklickbar)
-    (async () => loadWeeklyRecap(userId, now, (await cookies()).get(RECAP_HIDE_COOKIE)?.value).catch(() => null))(),
+    // News: Monatsausgabe (14 Tage nach Erscheinen) und "Deine Woche" (Mo–Mi, ersetzt den Wochenrückblick)
+    (async () => { const jar = await cookies(); return loadHomeNewsTiles(userId ?? null, now, name => jar.get(name)?.value).catch(() => ({ monthly: null, week: null })); })(),
   ]);
 
   const {
-    monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers,
+    monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
     homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
+    finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
   } = homeGlobals;
   // Eigener Fortschritt zu den (gecachten) Quests des Monats
   const progressByQuest = new Map(myQuestProgress.map(p => [p.questId, p]));
@@ -340,7 +381,6 @@ export default async function DashboardPage() {
   const totalMonthQuests = monthQuests.length;
   const myQuestsDone = myQuestProgress.filter(p => p.completed).length;
 
-  const myRankPoints = sessionUser?.rankPoints ?? 0;
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const lastMonth = month === 1 ? 12 : month - 1;
@@ -352,10 +392,7 @@ export default async function DashboardPage() {
   const startOfNextMonth = fromDatetimeLocalBerlin(`${nextMonthYear}-${pad2(nextMonth)}-01T00:00`);
 
   // Unabhängige Follow-up-Queries parallelisieren
-  const [leaderboardRank, rankGainThisMonth, rankGainLastMonth] = await Promise.all([
-    userId
-      ? prisma.user.count({ where: { rankPoints: { gt: myRankPoints } } }).then(n => n + 1)
-      : Promise.resolve(null),
+  const [rankGainThisMonth, rankGainLastMonth] = await Promise.all([
     userId
       ? prisma.pointTransaction.aggregate({
           where: { userId, reason: { startsWith: "[Rang-Punkte]" }, createdAt: { gte: startOfThisMonth } },
@@ -430,6 +467,19 @@ export default async function DashboardPage() {
     .filter((c): c is NonNullable<typeof c> => !!c)
     .map(({ customTitle, ...c }) => ({ ...c, clipTitle: customTitle ?? c.clipTitle }));
 
+  // Clip des Jahres: erst groß in der Kachel, dann als goldene Zeile, dann nicht mehr (lib/clip-home.ts)
+  const yearPhase = finishedYearContest ? yearWinnerPhase(finishedYearContest.votingEndsAt, now) : null;
+  const yearWinner: YearWinner | null = finishedYearContest && yearPhase && yearWinnerIds.length > 0 ? {
+    contestId: finishedYearContest.id,
+    year: finishedYearContest.year,
+    clips: yearWinnerIds
+      .map(id => yearWinnerClipsUnordered.find(c => c.id === id))
+      .filter((c): c is NonNullable<typeof c> => !!c)
+      .map(({ customTitle, ...c }) => ({ ...c, clipTitle: customTitle ?? c.clipTitle })),
+    votes: yearWinnerVotes,
+    phase: yearPhase,
+  } : null;
+
   // ── Startseiten-Kacheln: Events (eine Priorität statt Karussell) + Clip-Platzierung ──
   const [viewer, myRecentResult, myClipVote, dailyPolls, myCommunityEvents, myYearClipVote, embedParent] = await Promise.all([
     loadEventViewerContext(userId),
@@ -464,6 +514,8 @@ export default async function DashboardPage() {
       ? prisma.event.findMany({
           where: {
             hidden: false, status: "finished", type: "community",
+            // "Fand nicht statt" (lib/event-completion.ts): kein "Danke fürs Mitmachen"
+            NOT: { completionData: { contains: '"notHeld":true' } },
             completedAt: { gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
             registrations: { some: { userId, role: "player" } },
           },
@@ -714,6 +766,7 @@ export default async function DashboardPage() {
       finishedContestId={finishedClipContest?.id ?? null}
       active={active}
       ranking={clipRanking}
+      yearWinner={yearWinner}
       nowIso={now.toISOString()}
       embedParent={embedParent}
     />
@@ -765,7 +818,10 @@ export default async function DashboardPage() {
           <GuestWelcome />
         )}
 
-        {weeklyRecap && <WeeklyRecap data={weeklyRecap} />}
+        {/* ── Neu im Community-Board seit deinem letzten Besuch (Stories, lib/board-news.ts) ── */}
+        {communityTasks.boardNews && <BoardStories stories={communityTasks.boardNews.stories} />}
+
+        <NewsHomeTiles tiles={newsTiles} loggedIn={!!userId} />
 
         {/* ── Mitteilung des Teams (nur wenn es eine gibt, wegklickbar) ── */}
         {activeDailyMessage && (
@@ -801,8 +857,9 @@ export default async function DashboardPage() {
             {userId && <EventChatModule />}
             <RankingModule
               top={rankTop}
-              me={userId && leaderboardRank ? { rank: leaderboardRank, rankPoints: myRankPoints } : null}
-              memberCount={memberCount}
+              me={userId ? { rank: myStanding(monthRanking, userId)?.entry.rank ?? null, rankPoints: rankGainThisMonth } : null}
+              memberCount={monthRanking.length}
+              monthLabel={MONTH_NAMES[month - 1]}
               trend={rankTrend}
               wanderpokale={homeWanderpokale}
               viewerId={userId ?? null}

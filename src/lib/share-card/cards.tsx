@@ -12,6 +12,7 @@ import { buildStorySlides } from "@/lib/year-story";
 import { cardPerson, emblemDataUri, loadAvatar, loadImage, personSelect, type CardPerson } from "./assets";
 import { Avatar, Pill, RankRow, StatTile, cut, hexA } from "./frame";
 import type { ShareFormat, ShareKind } from "./kinds";
+import { replayCard, rewindCard } from "./news-cards";
 
 /**
  * Inhalte der Share-Karten. Jede Karte lädt ihre Daten selbst und liefert Kopfzeile, Akzentfarbe,
@@ -757,4 +758,6 @@ export const CARDS: Record<ShareKind, (ctx: CardContext) => Promise<CardResult |
   year:        yearCard,
   week:        weekCard,
   profile:     profileCard,
+  rewind:      rewindCard,
+  replay:      replayCard,
 };
