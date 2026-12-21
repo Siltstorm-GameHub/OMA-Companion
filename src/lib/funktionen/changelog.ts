@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-21", feature: "gameswipe", kind: "update",
+    text: "GameSwipe-Karten sind aufgeräumter: Die Beschreibung steht nur noch auf der Rückseite (Karte antippen), vorn sind dafür Badges wie Game Pass größer und besser zu sehen.",
+  },
+  {
     date: "2026-12-21", feature: "gameswipe", kind: "fix",
     text: "GameSwipe am Handy: Die Karte nutzt wieder die ganze Höhe bis knapp über die untere Leiste, ohne darunter zu rutschen. Der Hinweis nach jedem Wischen entfällt am Handy – Rückgängig geht über den Knopf oben.",
   },

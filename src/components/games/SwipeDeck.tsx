@@ -232,6 +232,8 @@ function wishDeal(c: DeckCard): string | null {
 /** Unter dieser Kartenhöhe lässt die Vorderseite die Screenshots weg (nur sehr kleine Handys wie das iPhone SE —
  *  normale Handys haben mit App-Kopf, Tabs und Navigation nur ~450–500 px für die Karte) */
 const COMPACT_CARD_PX = 420;
+/** Ab dieser Kartenhöhe sind Badges und Steckbrief größer — darunter würden sie die Fußzeile verdrängen */
+const ROOMY_CARD_PX = 520;
 
 export default function SwipeDeck({
   initial, onShowList, sales, saleCounts,
@@ -273,6 +275,7 @@ export default function SwipeDeck({
   const undoRef = useRef<() => void>(() => {});
   const stackRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  const [roomy, setRoomy] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const fetching = useRef(false);
@@ -448,7 +451,10 @@ export default function SwipeDeck({
     const el = stackRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(entries => {
-      for (const e of entries) setCompact(e.contentRect.height < COMPACT_CARD_PX);
+      for (const e of entries) {
+        setCompact(e.contentRect.height < COMPACT_CARD_PX);
+        setRoomy(e.contentRect.height >= ROOMY_CARD_PX);
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -636,7 +642,7 @@ export default function SwipeDeck({
                   onRated={rating => setCards(cur => cur.map((x, k) => (k === 0 && x.kind === "game" ? { ...x, myRating: rating } : x)))} />
               ) : (
                 <CardFront
-                  card={c} hint={isTop ? hint : null} compact={compact}
+                  card={c} hint={isTop ? hint : null} compact={compact} roomy={roomy}
                   extras={extras[keyOf(c)] ?? null} extrasLoading={!!extrasQuery(c) && !(keyOf(c) in extras)}
                   onGallery={isTop ? (shots, startAt) => setGallery({ shots, start: startAt, title: c.name }) : undefined}
                   onCorrect={isTop && c.kind === "game" ? () => { setCorrectOnFlip(true); setFlipped(true); } : undefined}
@@ -777,26 +783,16 @@ const reviewTone = (score: number) => (score >= 7 ? "text-success" : score >= 5 
 /** Klick auf ein Bedienelement der Vorderseite: weder umdrehen noch ziehen */
 const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onClick: (e: React.MouseEvent) => e.stopPropagation() };
 
-function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCorrect }: {
+function CardFront({ card, hint, extras, extrasLoading, compact, roomy = false, onGallery, onCorrect }: {
   card: DeckCard; hint: SwipeStatus | null; extras: CardExtras | null; extrasLoading: boolean; compact: boolean;
+  /** Genug Höhe: Badges und Steckbrief größer (vorn steht keine Beschreibung mehr) */
+  roomy?: boolean;
   /** Screenshot antippen → Galerie (nur oberste Karte) */
   onGallery?: (shots: CardScreenshot[], start: number) => void;
   /** "Stimmt was nicht?" → Rückseite mit Korrektur (nur oberste Listen-Karte) */
   onCorrect?: () => void;
 }) {
   const deal = wishDeal(card);
-  // Beschreibung abgeschnitten? Dann blendet sie am Ende aus
-  const descRef = useRef<HTMLParagraphElement>(null);
-  const [descCut, setDescCut] = useState(false);
-  useEffect(() => {
-    const el = descRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const check = () => setDescCut(el.scrollHeight > el.clientHeight + 2);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [card.fields.description]);
   const f = card.fields;
   // Steam kennt keine Höchstzahl → die von IGDB nehmen (lädt mit den Zusatzinfos nach)
   const igdbPlayers = f.maxPlayers === null ? extras?.players ?? null : null;
@@ -816,6 +812,8 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
   const subs = subscriptionBadges(card.subscriptions);
   const reviews = extras?.reviews ?? null;
   const screenshots = compact ? [] : extras?.screenshots ?? [];
+  // Badges: vorn ist ohne Beschreibung Platz — auf ausreichend hohen Karten etwas größer
+  const chip = roomy ? "text-sm px-2.5 py-1" : "text-xs px-2 py-0.5";
 
   // Steckbrief: nur, was bekannt ist
   const facts: { icon: React.ReactNode; text: string }[] = [];
@@ -873,27 +871,28 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
             </span>
           )}
         </div>
-        <div className="shrink-0 flex flex-wrap gap-1.5">
+        <div className={`shrink-0 flex flex-wrap ${roomy ? "gap-2" : "gap-1.5"}`}>
           {f.genres.slice(0, 2).map(g => (
-            <span key={g} className="text-xs px-2 py-0.5 rounded-full bg-line text-fg/85">{GAME_GENRES[g]}</span>
+            <span key={g} className={`${chip} rounded-full bg-line text-fg/85`}>{GAME_GENRES[g]}</span>
           ))}
           {f.modes.map(m => (
-            <span key={m} className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary-fg">{GAME_MODES[m]}</span>
+            <span key={m} className={`${chip} rounded-full bg-primary/10 text-primary-fg`}>{GAME_MODES[m]}</span>
           ))}
           {unspecifiedMultiplayer(f) && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary-fg" title="Laut Steam mehrspielerfähig — ob Koop oder gegeneinander, ist nicht angegeben">Mehrspieler</span>
+            <span className={`${chip} rounded-full bg-primary/10 text-primary-fg`} title="Laut Steam mehrspielerfähig — ob Koop oder gegeneinander, ist nicht angegeben">Mehrspieler</span>
           )}
           {f.tags.slice(0, 2).map(t => (
-            <span key={t} className="text-xs px-2 py-0.5 rounded-full border border-line-strong text-fg/75">{GAME_TAGS[t]}</span>
+            <span key={t} className={`${chip} rounded-full border border-line-strong text-fg/75`}>{GAME_TAGS[t]}</span>
           ))}
           {subs.map(b => (
-            <span key={b} className="text-xs px-2 py-0.5 rounded-full bg-success-soft text-success">{b}</span>
+            <span key={b} className={`inline-flex items-center gap-1 rounded-full bg-success-soft text-success border border-success/30 font-bold ${
+              roomy ? "text-sm px-3 py-1" : "text-xs px-2 py-0.5"}`}><Check className={roomy ? "w-3.5 h-3.5" : "w-3 h-3"} /> {b}</span>
           ))}
         </div>
 
         {/* Steckbrief */}
         {facts.length > 0 && (
-          <ul className="shrink-0 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-fg/80">
+          <ul className={`shrink-0 grid grid-cols-2 gap-x-3 gap-y-1 text-fg/80 ${roomy ? "text-sm" : "text-xs"}`}>
             {facts.map(x => (
               <li key={x.text} className="flex items-center gap-1.5 min-w-0" title={x.text}>
                 <span className="text-subtle shrink-0">{x.icon}</span>
@@ -921,19 +920,18 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
             💬 Empfohlen{card.tip.by ? ` von ${card.tip.by}` : ""}{card.tip.note ? `: „${card.tip.note}“` : ""}
           </p>
         )}
-        {/* Beschreibung füllt den freien Platz und blendet am Ende aus, wenn sie nicht ganz passt */}
-        {f.description && (
-          <div className="flex-1 min-h-0">
-            <p ref={descRef} className="h-full overflow-hidden text-xs leading-relaxed text-muted"
-              style={descCut ? { maskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)", WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 1.25rem), transparent)" } : undefined}>
-              {f.description}
-            </p>
-          </div>
-        )}
+        {/* Die Beschreibung steht auf der Rückseite — vorn nur der Hinweis darauf. Er weicht als Erstes,
+            wenn die Karte knapp ist (statt die Fußzeile zu verdrängen) */}
+        <div className="min-h-0 overflow-hidden">
+          <p className="flex items-center gap-1.5 text-xs text-subtle">
+            <Info className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Beschreibung &amp; mehr: Karte <span className="lg:hidden">antippen</span><span className="max-lg:hidden">anklicken</span></span>
+          </p>
+        </div>
 
         {/* Screenshots */}
         {screenshots.length > 0 ? (
-          <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`}>
+          <div className={"shrink-0 grid gap-1.5 grid-cols-3 mt-auto"}>
             {screenshots.map((s, i) => (
               <button key={s.thumb} type="button" disabled={!onGallery} aria-label={`Screenshot ${i + 1} vergrößern`}
                 {...stop} onClick={e => { e.stopPropagation(); onGallery?.(screenshots, i); }}
@@ -944,7 +942,7 @@ function CardFront({ card, hint, extras, extrasLoading, compact, onGallery, onCo
             ))}
           </div>
         ) : extrasLoading && !compact && (
-          <div className={`shrink-0 grid gap-1.5 grid-cols-3 ${f.description ? "" : "mt-auto"}`} aria-hidden>
+          <div className={"shrink-0 grid gap-1.5 grid-cols-3 mt-auto"} aria-hidden>
             {[0, 1, 2].map(i => <span key={i} className="w-full aspect-video rounded-md bg-line animate-pulse" />)}
           </div>
         )}
