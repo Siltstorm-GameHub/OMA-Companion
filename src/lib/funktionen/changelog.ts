@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-21", feature: "gameswipe", kind: "fix",
+    text: "GameSwipe am Handy: Die Karte nutzt wieder die ganze Höhe bis knapp über die untere Leiste, ohne darunter zu rutschen. Der Hinweis nach jedem Wischen entfällt am Handy – Rückgängig geht über den Knopf oben.",
+  },
+  {
     date: "2026-12-20", feature: "obs-overlay", kind: "neu",
     text: "Übergänge beim Szenenwechsel: Schaltest du über die Live-Steuerung um, läuft eine kurze Blende im Stil deines Overlays, und die Kacheln fliegen herein.",
     details: "Jeder Stil hat seine eigene Blende – z. B. Lichtstreifen bei Neon, Bildstörung bei Glitch, Pixel bei Retro; OMA Originals bringen ihre eigene mit. Nutzt du in OBS je Szene eine eigene Quelle, fliegen die Kacheln herein, sobald OBS die Szene zeigt – dazu passt in OBS der Übergang „Überblenden“ mit etwa 300 ms. Abschalten kannst du alles unter **Aussehen** neben dem Leicht-Modus.",

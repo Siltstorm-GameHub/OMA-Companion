@@ -20,9 +20,11 @@ const GAP = 12;
  *  innerHeight/visualViewport je nach Adressleiste und Systemleiste von der Lage fixer Elemente ab. */
 function bottomLimit(): number {
   const viewport = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
-  const nav = document.querySelector<HTMLElement>('nav[aria-label="Hauptnavigation"]');
-  if (!nav || getComputedStyle(nav).display === "none") return viewport;
-  return Math.min(viewport, nav.getBoundingClientRect().top);
+  const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+  const rect = nav?.getBoundingClientRect();
+  // Ausgeblendet (Desktop) oder noch nicht gelayoutet: Fensterrand
+  if (!rect || rect.height === 0) return viewport;
+  return Math.min(viewport, rect.top);
 }
 
 export default function SwipeStage({ children }: { children: ReactNode }) {
@@ -53,7 +55,7 @@ export default function SwipeStage({ children }: { children: ReactNode }) {
     // nach unten schieben — dann neu messen, sonst rutscht ihr unterer Teil unter die Navigation
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure()) : null;
     ro?.observe(document.body);
-    const nav = document.querySelector<HTMLElement>('nav[aria-label="Hauptnavigation"]');
+    const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
     if (nav) ro?.observe(nav);
     document.fonts?.ready.then(measure).catch(() => {});
     return () => {
