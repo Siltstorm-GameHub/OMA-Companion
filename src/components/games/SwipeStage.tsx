@@ -15,10 +15,14 @@ const MAX_HEIGHT = 860;
 /** Luft zur unteren Navigation bzw. zum Fensterrand */
 const GAP = 12;
 
-function bottomNavHeight(): number {
+/** Untere Kante, bis zu der die Bühne reichen darf (Bildschirmkoordinaten): Oberkante der Navigation, sonst
+ *  der Fensterrand. Direkt an der Navigation gemessen statt „Fensterhöhe − Navi-Höhe“ — auf Android weichen
+ *  innerHeight/visualViewport je nach Adressleiste und Systemleiste von der Lage fixer Elemente ab. */
+function bottomLimit(): number {
+  const viewport = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
   const nav = document.querySelector<HTMLElement>('nav[aria-label="Hauptnavigation"]');
-  if (!nav || getComputedStyle(nav).display === "none") return 0;
-  return nav.getBoundingClientRect().height;
+  if (!nav || getComputedStyle(nav).display === "none") return viewport;
+  return Math.min(viewport, nav.getBoundingClientRect().top);
 }
 
 export default function SwipeStage({ children }: { children: ReactNode }) {
@@ -33,9 +37,9 @@ export default function SwipeStage({ children }: { children: ReactNode }) {
     const prev = { overflow: root.style.overflow, overscroll: root.style.overscrollBehavior };
 
     const measure = () => {
+      // Beide Werte in Bildschirmkoordinaten bei Scrollstand 0 (die Bühne sperrt das Scrollen ohnehin)
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const viewport = window.visualViewport?.height ?? window.innerHeight;
-      const available = Math.floor(viewport - top - bottomNavHeight() - GAP);
+      const available = Math.floor(bottomLimit() + window.scrollY - top - GAP);
       const fits = available >= MIN_HEIGHT;
       setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, available)));
       root.style.overflow = fits ? "hidden" : prev.overflow;

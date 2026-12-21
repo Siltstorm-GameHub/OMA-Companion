@@ -372,10 +372,14 @@ export default function SwipeDeck({
         if (typeof data.streak === "number") setStreak(data.streak);
         if (typeof data.today === "number") setToday(data.today);
         // Rückgängig direkt im Hinweis (nur der jeweils letzte Swipe — gleiche Toast-ID ersetzt den vorigen)
-        toast(`${SWIPE_LABELS[status]}: ${card.name}`, {
-          id: "swipe-undo", duration: 4000,
-          action: { label: "Rückgängig", onClick: () => undoRef.current() },
-        });
+        // Am Handy nicht: der Hinweis liegt über der Karte und stört beim Wischen; Rückgängig gibt es dort
+        // als Knopf in der Kopfzeile.
+        if (window.matchMedia("(min-width: 1024px)").matches) {
+          toast(`${SWIPE_LABELS[status]}: ${card.name}`, {
+            id: "swipe-undo", duration: 4000,
+            action: { label: "Rückgängig", onClick: () => undoRef.current() },
+          });
+        }
         for (const r of data.rewards ?? []) {
           vibrate(HAPTIC.reward);
           toast.success(`+${r.coins} Münzen`, { description: r.label, duration: 6000 });
