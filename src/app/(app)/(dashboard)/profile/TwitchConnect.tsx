@@ -96,7 +96,7 @@ export function TwitchConnectChoice({ status, onDisconnect }: { status: TwitchCo
       <div className={card(connected)}>
         <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-200"><Zap className="w-3.5 h-3.5 text-[#bf94ff]" /> Mit Twitch anmelden</p>
         <p className="text-xs text-gray-500 mt-1">
-          Zusätzlich Letzter Follower/Sub, Follower-Ziel und Alerts im Overlay, und in OMA Hub Studio Streamtitel und Spiel ändern. Liest Follower, Subs und Bits. Chat-Nachrichten schreibt nur OMA Hub Studio – und nur, wenn du sie dort einschaltest.
+          Zusätzlich Letzter Follower/Sub, Follower-Ziel und Alerts im Overlay, und in OMA Hub Studio Streamtitel und Spiel ändern. Liest Follower, Subs und Bits. Chat-Nachrichten schreibt und moderiert nur OMA Hub Studio – und nur, wenn du das dort selbst auslöst oder einschaltest.
         </p>
         {status === null ? (
           <Loader2 className="w-3.5 h-3.5 mt-2 animate-spin text-gray-500" />

@@ -1,3 +1,4 @@
+import type { ModAction } from "@/lib/studio/chat";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +17,11 @@ import { appBaseUrl } from "@/lib/brand";
  * Tokens liegen AES-256-GCM-verschlüsselt in TwitchBroadcaster (Schlüssel aus AUTH_SECRET).
  */
 
-export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast", "user:write:chat"];
+export const BROADCASTER_SCOPES = [
+  "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast", "user:write:chat",
+  // Moderieren aus OMA Hub Studio (Nachricht löschen, Timeout, Bann) – im eigenen Kanal und dort, wo der Streamer Mod ist
+  "moderator:manage:chat_messages", "moderator:manage:banned_users",
+];
 export const BROADCASTER_STATE_COOKIE = "oma_twitch_bc_state";
 
 const CLIENT_ID = process.env.TWITCH_CLIENT_ID ?? "";
@@ -199,6 +204,47 @@ export async function sendChatMessage(userId: string, message: string): Promise<
   const d = body.data?.[0];
   if (d && d.is_sent === false) return { error: d.drop_reason?.message ?? "Twitch hat die Nachricht nicht gesendet", status: 422 };
   return { ok: true };
+}
+
+/**
+ * Moderieren (Helix "Delete Chat Messages" / "Ban User" / "Unban User") – als Moderator ist immer der Streamer selbst
+ * eingetragen; broadcasterId ist der Kanal (eigener oder einer, in dem er Mod ist).
+ */
+export async function moderateChat(userId: string, a: ModAction): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  const need = a.action === "delete" ? "moderator:manage:chat_messages" : "moderator:manage:banned_users";
+  if (!row.scopes.split(" ").includes(need)) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Moderieren fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const q = new URLSearchParams({ broadcaster_id: a.broadcasterId, moderator_id: auth.twitchUserId });
+  let url: string;
+  let init: RequestInit;
+  const headers: Record<string, string> = { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}` };
+  if (a.action === "delete") {
+    q.set("message_id", a.messageId);
+    url = `https://api.twitch.tv/helix/moderation/chat?${q}`;
+    init = { method: "DELETE", headers };
+  } else if (a.action === "unban") {
+    q.set("user_id", a.userId);
+    url = `https://api.twitch.tv/helix/moderation/bans?${q}`;
+    init = { method: "DELETE", headers };
+  } else {
+    url = `https://api.twitch.tv/helix/moderation/bans?${q}`;
+    const data: Record<string, string | number> = { user_id: a.userId };
+    if (a.action === "timeout") data.duration = a.duration;
+    if (a.reason) data.reason = a.reason;
+    init = { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ data }) };
+  }
+  const res = await fetch(url, { ...init, cache: "no-store" }).catch(() => null);
+  if (!res) return { error: "Twitch nicht erreichbar", status: 502 };
+  if (res.ok) return { ok: true };
+  const msg = ((await res.json().catch(() => ({}))) as { message?: string }).message;
+  if (res.status === 403) return { error: "Du bist in diesem Kanal kein Moderator", status: 403 };
+  if (res.status === 404) return { error: "Nachricht nicht gefunden (zu alt oder schon gelöscht)", status: 404 };
+  if (res.status === 400) return { error: msg ?? "Twitch hat die Aktion abgelehnt", status: 400 };
+  if (res.status === 429) return { error: "Zu viele Aktionen – kurz warten", status: 429 };
+  return { error: msg ?? `Twitch: Fehler ${res.status}`, status: 502 };
 }
 
 /** Follower-Zahl und neuester Follower (Helix "Get Channel Followers", braucht moderator:read:followers). */

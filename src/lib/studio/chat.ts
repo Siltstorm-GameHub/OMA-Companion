@@ -6,6 +6,8 @@
  */
 
 export const WRITE_SCOPE = "user:write:chat";
+/** Moderieren aus OMA Hub Studio: beide Rechte nötig (Nachrichten löschen, Timeout/Bann). */
+export const MOD_SCOPES = ["moderator:manage:chat_messages", "moderator:manage:banned_users"];
 /** Twitch erlaubt höchstens 500 Zeichen je Nachricht. */
 export const MAX_CHAT_CHARS = 500;
 /** Ereignisse höchstens so weit zurück (App holt alle paar Sekunden ab). */
@@ -62,4 +64,45 @@ export function mapChatEvents(rows: EventRow[]): StudioChatEvent[] {
   return rows.map(r => ({
     id: r.id, type: r.type, name: r.name, amount: r.amount, tier: r.tier, message: r.message, test: r.test, at: r.createdAt.getTime(),
   }));
+}
+
+/** Twitch: Timeout höchstens zwei Wochen. */
+export const MAX_TIMEOUT_SEC = 1_209_600;
+
+export type ModAction =
+  | { action: "delete"; broadcasterId: string; messageId: string }
+  | { action: "timeout"; broadcasterId: string; userId: string; duration: number; reason?: string }
+  | { action: "ban"; broadcasterId: string; userId: string; reason?: string }
+  | { action: "unban"; broadcasterId: string; userId: string };
+
+const TWITCH_ID = /^\d{1,20}$/;
+const MSG_ID = /^[0-9a-f-]{8,64}$/i;
+
+/** Moderations-Aktion aus der App prüfen (Kanal- und Nutzer-IDs von Twitch, Nachrichten-ID als UUID). */
+export function parseModAction(body: unknown): ModAction | { error: string } {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const broadcasterId = String(b.broadcasterId ?? "");
+  if (!TWITCH_ID.test(broadcasterId)) return { error: "Kanal fehlt" };
+  const reason = typeof b.reason === "string" ? b.reason.replace(/[\r\n\t]+/g, " ").trim().slice(0, 500) : "";
+  const userId = String(b.userId ?? "");
+  switch (b.action) {
+    case "delete": {
+      const messageId = String(b.messageId ?? "");
+      return MSG_ID.test(messageId) ? { action: "delete", broadcasterId, messageId } : { error: "Nachricht fehlt" };
+    }
+    case "timeout": {
+      if (!TWITCH_ID.test(userId)) return { error: "Nutzer fehlt" };
+      const duration = Math.round(Number(b.duration));
+      if (!Number.isFinite(duration) || duration < 1 || duration > MAX_TIMEOUT_SEC) return { error: "Dauer zwischen 1 Sekunde und 14 Tagen" };
+      return { action: "timeout", broadcasterId, userId, duration, ...(reason ? { reason } : {}) };
+    }
+    case "ban":
+      if (!TWITCH_ID.test(userId)) return { error: "Nutzer fehlt" };
+      return { action: "ban", broadcasterId, userId, ...(reason ? { reason } : {}) };
+    case "unban":
+      if (!TWITCH_ID.test(userId)) return { error: "Nutzer fehlt" };
+      return { action: "unban", broadcasterId, userId };
+    default:
+      return { error: "Unbekannte Aktion" };
+  }
 }

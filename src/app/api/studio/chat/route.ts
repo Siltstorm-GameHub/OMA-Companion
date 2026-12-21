@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getStudioUser } from "@/lib/studio/auth";
 import { sendChatMessage } from "@/lib/twitch-broadcaster";
 import { pollIfDue } from "@/lib/twitch-events";
-import { WRITE_SCOPE, parseChatMessage, eventsSince, createChatLimiter, mapChatEvents } from "@/lib/studio/chat";
+import { WRITE_SCOPE, MOD_SCOPES, parseChatMessage, eventsSince, createChatLimiter, mapChatEvents } from "@/lib/studio/chat";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,10 @@ export async function GET(req: NextRequest) {
     select: { id: true, type: true, name: true, amount: true, tier: true, message: true, test: true, createdAt: true },
   });
   return NextResponse.json({
-    twitch: { connected: true, login: row.login, canWrite: row.scopes.split(" ").includes(WRITE_SCOPE) },
+    twitch: {
+      connected: true, login: row.login, canWrite: row.scopes.split(" ").includes(WRITE_SCOPE),
+      canMod: MOD_SCOPES.every(s => row.scopes.split(" ").includes(s)),
+    },
     events: mapChatEvents(rows),
     profileUrl: `${req.nextUrl.origin}/profile`,
   }, { headers: NO_STORE });
