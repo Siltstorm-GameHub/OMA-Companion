@@ -89,7 +89,7 @@ async function cleanup(userId: string) {
 }
 
 /** Follower abfragen (Gesamtzahl + neuer Follower als Ereignis), höchstens alle POLL_MS. */
-async function pollIfDue(userId: string) {
+export async function pollIfDue(userId: string) {
   const row = await prisma.twitchBroadcaster.findUnique({
     where: { userId }, select: { lastPolledAt: true, eventSubAt: true, createdAt: true },
   });

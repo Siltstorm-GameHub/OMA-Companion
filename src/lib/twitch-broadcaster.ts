@@ -8,14 +8,15 @@ import { appBaseUrl } from "@/lib/brand";
  * Optionaler Twitch-Login des Streamers ("Mit Twitch anmelden" im Profil) — zusätzlich zum bloßen
  * Kanalnamen. Nur damit sind Follower, Subs, Bits und Raids fürs Overlay (Letzter Follower/Sub,
  * Follower-Ziel, Alerts) zugänglich. Berechtigungen: lesen – und Streamtitel/Kategorie ändern, aber nur auf
- * Knopfdruck des Streamers in OMA Hub Studio (lib/studio/broadcast.ts). OMA postet nichts.
+ * Knopfdruck des Streamers in OMA Hub Studio (lib/studio/broadcast.ts). Chat-Nachrichten (user:write:chat) schreibt
+ * nur OMA Hub Studio und nur, was der Streamer dort selbst einschaltet (lib/studio/chat.ts) – die Webseite postet nichts.
  *
  * Ereignisse kommen per EventSub-Webhook (/api/twitch/eventsub) in Echtzeit; ohne öffentliche URL
  * (lokal) oder falls Twitch die Abos widerruft, fragt lib/twitch-events.ts die Follower ab.
  * Tokens liegen AES-256-GCM-verschlüsselt in TwitchBroadcaster (Schlüssel aus AUTH_SECRET).
  */
 
-export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast"];
+export const BROADCASTER_SCOPES = ["moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast", "user:write:chat"];
 export const BROADCASTER_STATE_COOKIE = "oma_twitch_bc_state";
 
 const CLIENT_ID = process.env.TWITCH_CLIENT_ID ?? "";
@@ -178,6 +179,26 @@ export async function updateChannelInfo(userId: string, patch: { title?: string;
   if (res?.status === 204 || res?.ok) return { ok: true };
   const msg = res ? (((await res.json().catch(() => ({}))) as { message?: string }).message ?? `Twitch: Fehler ${res.status}`) : "Twitch nicht erreichbar";
   return { error: msg, status: res?.status === 400 ? 400 : 502 };
+}
+
+/** Nachricht im eigenen Twitch-Chat senden (Helix "Send Chat Message", braucht user:write:chat). */
+export async function sendChatMessage(userId: string, message: string): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  if (!row) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  if (!row.scopes.split(" ").includes("user:write:chat")) return { error: "Bitte im Profil auf oma-app.de einmal neu mit Twitch anmelden (Recht zum Schreiben im Chat fehlt)", status: 403 };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { error: "Twitch-Anmeldung abgelaufen – im Profil neu anmelden", status: 409 };
+  const res = await fetch("https://api.twitch.tv/helix/chat/messages", {
+    method: "POST", cache: "no-store",
+    headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ broadcaster_id: auth.twitchUserId, sender_id: auth.twitchUserId, message }),
+  }).catch(() => null);
+  if (!res) return { error: "Twitch nicht erreichbar", status: 502 };
+  const body = (await res.json().catch(() => ({}))) as { data?: { is_sent?: boolean; drop_reason?: { message?: string } | null }[]; message?: string };
+  if (!res.ok) return { error: body.message ?? `Twitch: Fehler ${res.status}`, status: res.status === 400 || res.status === 429 ? res.status : 502 };
+  const d = body.data?.[0];
+  if (d && d.is_sent === false) return { error: d.drop_reason?.message ?? "Twitch hat die Nachricht nicht gesendet", status: 422 };
+  return { ok: true };
 }
 
 /** Follower-Zahl und neuester Follower (Helix "Get Channel Followers", braucht moderator:read:followers). */
