@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAY_GENRES, PLAY_GENRE_KEYS } from "@/lib/games/play-genres";
 import { useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
@@ -18,8 +19,8 @@ import {
   type GameFilters, type GameListItem, type GameSort,
 } from "@/lib/games/filter";
 import {
-  GAME_GENRES, GAME_PLATFORMS, GAME_SUBSCRIPTIONS, SESSION_LENGTHS,
-  type GameGenre, type GameMode, type GamePlatform, type GameSubscription,
+  GAME_PLATFORMS, GAME_SUBSCRIPTIONS, SESSION_LENGTHS,
+  type GameMode, type GamePlatform, type GameSubscription,
 } from "@/lib/games/options";
 
 const PLAYER_CHOICES = [1, 2, 3, 4, 5, 6, 8];
@@ -186,9 +187,10 @@ export default function GameListClient({
             <div className="space-y-2">
               <p className="text-xs font-semibold text-fg/85">Genre</p>
               <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(GAME_GENRES) as GameGenre[]).map(g => (
-                  <Chip key={g} active={filters.genre === g} onClick={() => set("genre", filters.genre === g ? null : g)}>{GAME_GENRES[g]}</Chip>
+                {PLAY_GENRE_KEYS.map(g => (
+                  <Chip key={g} active={filters.genre === g} onClick={() => set("genre", filters.genre === g ? null : g)}>{PLAY_GENRES[g]}</Chip>
                 ))}
+                <Chip active={filters.genre === "none"} onClick={() => set("genre", filters.genre === "none" ? null : "none")}>Ohne Genre</Chip>
               </div>
             </div>
             <div className="space-y-2">

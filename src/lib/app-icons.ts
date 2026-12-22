@@ -16,7 +16,7 @@ export const GENRES: GenreMeta[] = [
   { value: "racing",     label: "Racing",      icon: "/icons/genres/racing.png" },
   { value: "shooter",    label: "Shooter",     icon: "/icons/genres/shooter.png" },
   { value: "community",  label: "Community",   icon: "/icons/genres/community.png" },
-  { value: "strategy",   label: "Strategie",   icon: "/icons/genres/strategy.png" },
+  { value: "strategy",   label: "Simulation/Strategie", icon: "/icons/genres/strategy.png" },
   { value: "card_game",  label: "Kartenspiel", icon: "/icons/genres/card-game.png" },
   { value: "board_game", label: "Brettspiel",  icon: "/icons/genres/board-game.png" },
 ];

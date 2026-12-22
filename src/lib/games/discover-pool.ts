@@ -17,6 +17,7 @@ import { igdbReady } from "./options";
 import { fetchSteamGameDraft } from "./steam";
 import { fillSteamReviews } from "./steam-reviews";
 import { refinePoolModes } from "./mode-refine";
+import { refinePoolGenres } from "./genre-refine";
 
 const UA = { "User-Agent": "OMA-Companion/1.0 (Spieleliste)" };
 const CURSOR_KEY = "games_pool_cursor";
@@ -200,6 +201,8 @@ export async function refreshDiscoverPool() {
   const removed = await dropListedFromPool().catch(err => ({ error: String(err) }));
   // Unklare Mehrspieler-Angaben (kein Koop/PvP) oder fehlende Höchstzahl bei IGDB nachschlagen
   const modes = await refinePoolModes().catch(err => ({ error: String(err) }));
+  // Steam-Genres sind grob — einmalig um die von IGDB ergänzen (Spielgenres, play-genres.ts)
+  const genres = await refinePoolGenres().catch(err => ({ error: String(err) }));
   // Steam-Bewertungen der beliebtesten Karten vorab speichern (Steam lehnt Live-Abfragen manchmal ab)
   const reviews = await prisma.discoverPoolGame
     .findMany({ where: { status: "ready" }, orderBy: { rank: "asc" }, take: 200, select: { steamAppId: true } })
@@ -209,7 +212,7 @@ export async function refreshDiscoverPool() {
     poolStats(),
     prisma.discoverPoolGame.count({ where: { status: "pending" } }),
   ]);
-  return { crawl, details, removed, modes, reviews, ...stats, pendingTotal };
+  return { crawl, details, removed, modes, genres, reviews, ...stats, pendingTotal };
 }
 
 type PoolRow = Awaited<ReturnType<typeof readyRows>>[number];

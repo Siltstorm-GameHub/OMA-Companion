@@ -18,11 +18,13 @@ import { fetchCombinedDraft } from "./sources";
 import type { GroupGameInfo } from "./group";
 import { DAILY_FILL_LIMIT, FILLABLE_FIELDS, applicableFills, type FillableField } from "./edits";
 import type { GameListItem } from "./filter";
+import { playGenresOf } from "./play-genres";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
 import { GAME_SUBSCRIPTIONS, pickKeys, type GameGenre, type GameMode, type GamePlatform, type GameStatus, type GameTag, type SessionLength } from "./options";
 import { gameNameKey, uniqueGameSlug } from "./slug";
 import { searchSteamGames } from "./steam";
 import { SERVER_EDIT_FIELD, revertServerEdit } from "./server-candidates-server";
+import { PLAY_GENRES_EDIT_FIELD, revertPlayGenresEdit } from "./play-genres-server";
 
 /** Wie viele Spiele ein normales Mitglied pro 24 h hinzufügen darf */
 export const DAILY_ADD_LIMIT = 10;
@@ -141,6 +143,7 @@ export async function listApprovedGames(userId: string | undefined): Promise<Gam
     return {
       id: g.id, slug: g.slug, name: g.name, coverUrl: g.coverUrl,
       ...pickListFields(gameFieldsOf(g)),
+      playGenres: playGenresOf(g),
       ratingSum: g.ratingSum, ratingCount: g.ratingCount, inCount: g.inCount, wishCount: g.wishCount,
       priceCents: g.priceCents, discountPercent: g.discountPercent, subscriptions: g.subscriptions,
       playingCount: holders.filter(h => h.games.some(f => favoriteMatchesGame(f, g))).length,
@@ -923,6 +926,10 @@ export async function revertGameEdit(editId: string): Promise<Result<{ slug: str
   if (edit.revertedAt) return { ok: false, status: 400, error: "Schon zurückgesetzt" };
   if (edit.field === SERVER_EDIT_FIELD) {
     const r = await revertServerEdit(edit);
+    return r.ok ? { ok: true, slug: edit.game.slug } : r;
+  }
+  if (edit.field === PLAY_GENRES_EDIT_FIELD) {
+    const r = await revertPlayGenresEdit(edit);
     return r.ok ? { ok: true, slug: edit.game.slug } : r;
   }
   if (!(FILLABLE_FIELDS as readonly string[]).includes(edit.field)) return { ok: false, status: 400, error: "Unbekanntes Feld" };

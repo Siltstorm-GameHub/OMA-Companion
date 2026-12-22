@@ -13,6 +13,8 @@ import GameReactionPanel from "./GameReactionPanel";
 import MissingFieldsPanel from "./MissingFieldsPanel";
 import CorrectFieldsPanel from "./CorrectFieldsPanel";
 import TipPanel from "./TipPanel";
+import PlayGenrePanel from "./PlayGenrePanel";
+import { cleanPlayGenres, playGenresOf } from "@/lib/games/play-genres";
 import ServerFitPanel from "./ServerFitPanel";
 import { getGameServerFit } from "@/lib/games/server-candidates-server";
 import { userMatchFor } from "@/lib/games/matches";
@@ -20,7 +22,7 @@ import { othersLabel, planRoundUrl } from "@/lib/games/swipe";
 import { missingFields } from "@/lib/games/edits";
 import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, ExternalLink, Pencil, Server, Users } from "@/components/icons";
 import {
-  GAME_GENRES, GAME_PLATFORMS, GAME_SUBSCRIPTIONS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, modeLabels,
+  GAME_PLATFORMS, GAME_SUBSCRIPTIONS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, modeLabels,
 } from "@/lib/games/options";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +61,8 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
   const modes = modeLabels(fields).join(", ");
   const platforms = fields.platforms.map(p => GAME_PLATFORMS[p]).join(", ");
   const session = labelOf(SESSION_LENGTHS, fields.sessionLength);
-  const chips = [...fields.genres.map(g => GAME_GENRES[g]), ...fields.tags.map(t => GAME_TAGS[t])];
+  const chips = fields.tags.map(t => GAME_TAGS[t]);
+  const playGenres = playGenresOf(game);
   const steamUrl = game.steamAppId ? `https://store.steampowered.com/app/${game.steamAppId}/` : null;
   const addedByName = game.addedBy ? game.addedBy.username ?? game.addedBy.name : null;
   const missing = missingFields(fields);
@@ -154,6 +157,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
           )}
           {game.aliases.length > 0 && <p className="text-xs text-subtle -mt-1">Auch bekannt als: {game.aliases.join(", ")}</p>}
           {fields.description && <p className="text-sm text-fg/85 leading-relaxed">{fields.description}</p>}
+          <PlayGenrePanel slug={game.slug} initial={playGenres} initialManual={cleanPlayGenres(game.playGenresManual).length > 0} isModerator={isModerator} />
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {chips.map(c => (

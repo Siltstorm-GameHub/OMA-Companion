@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "gameswipe", kind: "neu",
+    text: "Alle Spiele im Katalog und in GameSwipe sind jetzt Spielgenres zugeordnet – Action/Adventure, RPG, Simulation/Strategie, Shooter, Racing, Sport und mehr. Ein Spiel kann mehrere haben, und in der Spieleliste filterst du danach.",
+    details: "Die Zuordnung kommt automatisch aus Steam und IGDB. Passt sie nicht oder fehlt sie, ordnen Mods das Spiel auf seiner Seite von Hand zu. Das Event-Genre „Strategie“ heißt jetzt „Simulation/Strategie“.",
+  },
+  {
     date: "2026-12-21", feature: "gameswipe", kind: "update",
     text: "GameSwipe-Karten sind aufgeräumter: Die Beschreibung steht nur noch auf der Rückseite (Karte antippen), vorn sind dafür Badges wie Game Pass größer und besser zu sehen.",
   },

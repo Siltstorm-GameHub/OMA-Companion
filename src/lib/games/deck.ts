@@ -6,6 +6,7 @@
  * nächsten Karten für die Anzeige an. "Nicht meins" kommt nie wieder (shouldReask).
  */
 
+import { derivePlayGenres, playGenresOf, type PlayGenre } from "./play-genres";
 import { prisma } from "@/lib/prisma";
 import type { GameFields } from "./draft";
 import {
@@ -43,6 +44,8 @@ export interface DeckGameCard extends Price {
   igdbId: number | null;
   releaseYear: number | null;
   fields: GameFields;
+  /** Spielgenres (play-genres.ts) — von Hand gesetzt oder aus fields.genres abgeleitet */
+  playGenres: PlayGenre[];
   ratingSum: number;
   ratingCount: number;
   inCount: number;
@@ -75,6 +78,7 @@ export interface DeckDiscoverCard extends Price {
   name: string;
   coverUrl: string | null;
   fields: GameFields;
+  playGenres: PlayGenre[];
   releaseYear: number | null;
   releaseDate: string | null;
   freeUntil: string | null;
@@ -258,7 +262,7 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
       const ev = ctx.eventOf.get(g.id);
       cards.push({
         kind: "game",
-        id: g.id, slug: g.slug, name: g.name, coverUrl: g.coverUrl, fields: gameFieldsOf(g),
+        id: g.id, slug: g.slug, name: g.name, coverUrl: g.coverUrl, fields: gameFieldsOf(g), playGenres: playGenresOf(g),
         steamAppId: g.steamAppId, igdbId: g.igdbId, releaseYear: g.releaseYear,
         ratingSum: g.ratingSum, ratingCount: g.ratingCount, inCount: g.inCount, wishCount: g.wishCount,
         myRating: user.ratings.get(g.id) ?? null, myStatus: effectiveStatus(mine.get(g.id)), inPeople: peopleOf(g.id),
@@ -288,7 +292,7 @@ function discoverCard(item: DiscoverItem, drop: boolean, because: string | null 
     because,
     kind: "discover", source: item.source, steamAppId: item.steamAppId, igdbId: item.igdbId, name: item.name, coverUrl: item.coverUrl,
     releaseYear: item.releaseYear, releaseDate: item.releaseDate, freeUntil: item.freeUntil, store: item.store, storeUrl: item.storeUrl,
-    subscriptions: item.subscriptions, drop,
+    subscriptions: item.subscriptions, drop, playGenres: derivePlayGenres(item.genres),
     fields: {
       description: item.description, genres: item.genres, tags: [], modes: item.modes, platforms: item.platforms,
       crossplay: item.crossplay, isFree: item.isFree, minPlayers: item.minPlayers, maxPlayers: item.maxPlayers,

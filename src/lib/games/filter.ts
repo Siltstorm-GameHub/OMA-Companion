@@ -4,6 +4,7 @@
  * die Filter verzögerungsfrei und spart eine API.
  */
 
+import type { PlayGenre } from "./play-genres";
 import type { GameGenre, GameMode, GamePlatform, GameTag, SessionLength } from "./options";
 import { gameNameKey } from "./slug";
 import { weightedRating } from "./rating";
@@ -15,6 +16,8 @@ export interface GameListItem {
   name:          string;
   coverUrl:      string | null;
   genres:        GameGenre[];
+  /** Spielgenres (play-genres.ts) */
+  playGenres:    PlayGenre[];
   tags:          GameTag[];
   modes:         GameMode[];
   platforms:     GamePlatform[];
@@ -53,7 +56,8 @@ export interface GameFilters {
   q:             string;
   players:       number | null;
   modes:         GameMode[];
-  genre:         GameGenre | null;
+  /** Spielgenre, "none" = Spiele ohne Spielgenre (zum Nachpflegen) */
+  genre:         PlayGenre | "none" | null;
   platforms:     GamePlatform[];
   sessionLength: SessionLength | null;
   freeOnly:      boolean;
@@ -92,7 +96,7 @@ export function filterGames(games: GameListItem[], f: GameFilters): GameListItem
     if (qKey && !gameNameKey(g.name).includes(qKey)) return false;
     if (f.players !== null && !fitsPlayerCount(g, f.players)) return false;
     if (f.modes.length > 0 && !f.modes.some(m => g.modes.includes(m))) return false;
-    if (f.genre && !g.genres.includes(f.genre)) return false;
+    if (f.genre === "none" ? g.playGenres.length > 0 : f.genre && !g.playGenres.includes(f.genre)) return false;
     if (f.platforms.length > 0 && !f.platforms.some(p => g.platforms.includes(p))) return false;
     if (f.sessionLength && g.sessionLength !== f.sessionLength) return false;
     if (f.freeOnly && g.isFree !== true) return false;

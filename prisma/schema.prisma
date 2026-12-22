@@ -2747,6 +2747,9 @@ model Game {
   fieldSources         Json? // { feld: "steam" | "user" }
   enrichedAt           DateTime? // letzter Steam-Abgleich (auch erfolglos) — verhindert Endlos-Wiederholungen
   modesCheckedAt       DateTime? // unklarer Mehrspieler (nur "Mehrspieler", kein Koop/PvP) bei IGDB nachgeschlagen (mode-refine.ts)
+  genresCheckedAt      DateTime? // Genres einmalig um die von IGDB ergänzt (genre-refine.ts)
+  // Spielgenres von Hand (Mods/Admins, siehe lib/games/play-genres.ts) — nicht leer = gilt statt der Ableitung aus genres
+  playGenresManual     String[]  @default([])
   status               String    @default("APPROVED") // APPROVED | PENDING | HIDDEN
   ratingSum            Int       @default(0)
   ratingCount          Int       @default(0)
@@ -2990,6 +2993,7 @@ model DiscoverPoolGame {
   // Details von Steam geladen (status ready/rejected)
   checkedAt         DateTime?
   // Modi bei IGDB nachgeschlagen (nur Spiele, bei denen Steam bloß "Mehrspieler" ohne Koop/PvP angibt)
+  genresCheckedAt   DateTime? // Genres einmalig um die von IGDB ergänzt (genre-refine.ts)
   igdbCheckedAt     DateTime?
 
   @@index([status, rank])

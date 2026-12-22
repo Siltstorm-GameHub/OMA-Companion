@@ -22,6 +22,7 @@ import CorrectFieldsForm from "@/components/games/CorrectFieldsForm";
 import { StarDisplay, StarRatingInput } from "@/components/games/StarRating";
 import { Calendar, CalendarPlus, Check, ChevronRight, Clock, ExternalLink, Flame, Heart, Info, LayoutGrid, List, Monitor, Pencil, RotateCcw, Tag, ThumbsUp, Timer, Users, X } from "@/components/icons";
 import { DAILY_GOAL } from "@/lib/games/swipe-streak";
+import { PLAY_GENRES } from "@/lib/games/play-genres";
 import { EMPTY_EXTRAS, formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } from "@/lib/games/card-extras-parse";
 import type { UserMatch } from "@/lib/games/matches";
 import {
@@ -30,7 +31,7 @@ import {
 import type { DeckCard, SwipeDeckData, ThemeInfo } from "@/lib/games/deck";
 import type { SwipeTheme } from "@/lib/games/swipe-themes";
 import type { GameMatchInfo } from "@/lib/games/matches";
-import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, modeLabels, unspecifiedMultiplayer, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
+import { GAME_MODES, GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, modeLabels, unspecifiedMultiplayer, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
 import { SWIPE_LABELS, othersLabel, planRoundUrl, type SwipeStatus } from "@/lib/games/swipe";
 
@@ -872,8 +873,8 @@ function CardFront({ card, hint, extras, extrasLoading, compact, roomy = false, 
           )}
         </div>
         <div className={`shrink-0 flex flex-wrap ${roomy ? "gap-2" : "gap-1.5"}`}>
-          {f.genres.slice(0, 2).map(g => (
-            <span key={g} className={`${chip} rounded-full bg-line text-fg/85`}>{GAME_GENRES[g]}</span>
+          {card.playGenres.slice(0, 3).map(g => (
+            <span key={g} className={`${chip} rounded-full bg-line text-fg/85`}>{PLAY_GENRES[g]}</span>
           ))}
           {f.modes.map(m => (
             <span key={m} className={`${chip} rounded-full bg-primary/10 text-primary-fg`}>{GAME_MODES[m]}</span>

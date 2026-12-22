@@ -9,6 +9,7 @@
 
 import type { GameFields } from "./draft";
 import { GAME_GENRES, GAME_MODES, GAME_PLATFORMS, SESSION_LENGTHS, labelOf } from "./options";
+import { playGenreLabel } from "./play-genres";
 
 export const FILLABLE_FIELDS = ["modes", "minPlayers", "maxPlayers", "platforms", "crossplay", "sessionLength", "genres", "isFree"] as const;
 export type FillableField = (typeof FILLABLE_FIELDS)[number];
@@ -27,6 +28,7 @@ export const FIELD_LABELS: Record<FillableField, string> = {
 /** Bezeichnung eines Protokoll-Felds (auch für Angaben außerhalb von FILLABLE_FIELDS) */
 export function editFieldLabel(field: string): string {
   if (field === "serverCapable") return "OMA-Server-tauglich";
+  if (field === "playGenresManual") return "Spielgenres (von Hand)";
   return FIELD_LABELS[field as FillableField] ?? field;
 }
 
@@ -51,6 +53,7 @@ export function formatFieldValue(field: string, value: unknown): string {
     const v = value && typeof value === "object" && !Array.isArray(value) ? (value as { value?: unknown }).value : value;
     return v === true ? "Ja" : v === false ? "Nein" : "Unbekannt";
   }
+  if (field === "playGenresManual") return isEmptyValue(value) ? "Automatisch" : (value as string[]).map(playGenreLabel).join(", ");
   if (isEmptyValue(value)) return "–";
   if (field === "isFree") return value ? "Kostenlos" : "Kostenpflichtig";
   if (field === "crossplay") return value ? "Ja" : "Nein";

@@ -13,7 +13,7 @@ export const GENRE_LABELS: Record<string, string> = {
   racing:      "Racing",
   shooter:     "Shooter",
   community:   "Community",
-  strategy:    "Strategie",
+  strategy:    "Simulation/Strategie",
   card_game:   "Kartenspiel",
   board_game:  "Brettspiel",
 };

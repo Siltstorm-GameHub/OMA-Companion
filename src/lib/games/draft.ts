@@ -153,9 +153,9 @@ function union<T extends string>(a: T[], b: T[], order: Record<string, string>):
 }
 
 /**
- * Steam + IGDB zu einem Entwurf zusammenführen. Steam gewinnt bei Beschreibung (deutsch), Genres,
- * Cover und Preis; IGDB liefert Konsolen und die Spieleranzahl. Modi, Plattformen und Merkmale
- * werden vereinigt. Die Quelle je Feld landet in `sources`.
+ * Steam + IGDB zu einem Entwurf zusammenführen. Steam gewinnt bei Beschreibung (deutsch),
+ * Cover und Preis; IGDB liefert Konsolen und die Spieleranzahl. Genres, Modi, Plattformen und Merkmale
+ * werden vereinigt (Steam kennt z. B. weder Shooter noch Survival). Die Quelle je Feld landet in `sources`.
  */
 export function combineDrafts(steam: GameDraft | null, igdb: GameDraft | null): { draft: GameDraft; sources: FieldSources } | null {
   if (!steam && !igdb) return null;
@@ -176,7 +176,7 @@ export function combineDrafts(steam: GameDraft | null, igdb: GameDraft | null): 
     if (hasValue(second[field])) sources[field] = b;
     return second[field];
   };
-  const merged = <K extends "modes" | "platforms" | "tags">(field: K, order: Record<string, string>): GameFields[K] => {
+  const merged = <K extends "modes" | "platforms" | "tags" | "genres">(field: K, order: Record<string, string>): GameFields[K] => {
     const value = union(steam[field] as string[], igdb[field] as string[], order) as GameFields[K];
     if (hasValue(value)) sources[field] = hasValue(igdb[field]) && !sameValue(igdb[field], steam[field]) ? "igdb" : "steam";
     return value;
@@ -196,7 +196,7 @@ export function combineDrafts(steam: GameDraft | null, igdb: GameDraft | null): 
     releaseYear: steam.releaseYear ?? igdb.releaseYear,
     steamPrice: steam.steamPrice ?? null,
     description: pick("description"),
-    genres: pick("genres"),
+    genres: merged("genres", GAME_GENRES),
     tags: merged("tags", GAME_TAGS),
     modes: merged("modes", GAME_MODES),
     platforms: merged("platforms", GAME_PLATFORMS),

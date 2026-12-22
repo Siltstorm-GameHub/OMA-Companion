@@ -75,6 +75,10 @@ const GENRE_MAP: Record<number, GameGenre> = {
   2: "adventure", 4: "fighting", 5: "shooter", 8: "action", 9: "puzzle", 10: "racing", 11: "strategy",
   12: "rpg", 13: "simulation", 14: "sport", 15: "strategy", 16: "strategy", 24: "strategy", 25: "action",
   26: "party", 31: "adventure", 35: "card_game", 36: "strategy",
+  7: "party",        // Musik
+  30: "casual",      // Flipper
+  33: "casual",      // Arcade
+  34: "adventure",   // Visual Novel
 };
 // IGDB-Themen → Genres bzw. Merkmale
 const THEME_GENRE: Record<number, GameGenre> = { 1: "action", 21: "survival", 33: "sandbox", 40: "party" };
@@ -106,6 +110,14 @@ function imageUrl(data: IgdbGameData): string | null {
   return cover ? `${IMG}/t_cover_big/${cover}.jpg` : null;
 }
 
+/** Unsere Genres aus IGDB-Genres und -Themen (rein) */
+export function igdbGenres(data: Pick<IgdbGameData, "genres" | "themes">): GameGenre[] {
+  return [...new Set([
+    ...(data.genres ?? []).map(g => GENRE_MAP[g]),
+    ...(data.themes ?? []).map(t => THEME_GENRE[t]),
+  ].filter((g): g is GameGenre => !!g))];
+}
+
 /** Wertet IGDB-Daten zu einem Entwurf aus (rein, ohne Netzwerk — siehe Tests). */
 export function parseIgdbGame(data: IgdbGameData): GameDraft {
   const modesIn = new Set(data.game_modes ?? []);
@@ -122,10 +134,7 @@ export function parseIgdbGame(data: IgdbGameData): GameDraft {
   if (modesIn.has(MODE.splitscreen) || mp.some(m => m.splitscreen)) tags.push("couch");
   for (const t of data.themes ?? []) if (THEME_TAG[t] && !tags.includes(THEME_TAG[t])) tags.push(THEME_TAG[t]);
 
-  const genres = [...new Set([
-    ...(data.genres ?? []).map(g => GENRE_MAP[g]),
-    ...(data.themes ?? []).map(t => THEME_GENRE[t]),
-  ].filter((g): g is GameGenre => !!g))];
+  const genres = igdbGenres(data);
 
   const platforms = [...new Set((data.platforms ?? []).map(p => platformOf(p.name ?? "")).filter((p): p is GamePlatform => !!p))];
 
@@ -218,6 +227,51 @@ export async function fetchUpcomingMultiplayer(days = 90, limit = 15): Promise<(
     .filter(r => r.first_release_date)
     .map(r => ({ ...parseIgdbGame(r), releaseDate: new Date(r.first_release_date! * 1000).toISOString() }))
     .filter(d => (d.modes.includes("coop") || d.modes.includes("pvp")) && d.platforms.some(p => p !== "mobile"));
+}
+
+// ── Genres im Stapel (genre-refine.ts) ───────────────────────────────────────
+
+/** Höchstens so viele IDs je Abfrage (IGDB liefert bis 500 Zeilen) */
+const BATCH = 200;
+
+/** IGDB-ID je Steam-App-ID, gebündelt über external_games. Neuere IGDB-Versionen kennen die Quelle als
+ *  external_game_source, ältere als category (Steam = 1 bei beiden). Wirft bei IGDB-Fehlern. */
+async function igdbIdsBySteamIds(steamAppIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  for (let i = 0; i < steamAppIds.length; i += BATCH) {
+    const uids = steamAppIds.slice(i, i + BATCH).map(id => `"${id}"`).join(",");
+    const query = (field: string) => `fields game,uid; where ${field} = 1 & uid = (${uids}); limit 500;`;
+    const rows = await igdbQuery<{ game?: number; uid?: string }[]>("external_games", query("external_game_source"))
+      .catch(() => igdbQuery<{ game?: number; uid?: string }[]>("external_games", query("category")));
+    for (const r of rows) {
+      const steam = Number(r.uid);
+      if (r.game && Number.isInteger(steam) && !out.has(steam)) out.set(steam, r.game);
+    }
+  }
+  return out;
+}
+
+/** Genres je IGDB-ID, gebündelt. Fehlende IDs sind IGDB unbekannt. Wirft bei IGDB-Fehlern. */
+export async function igdbGenresByIds(igdbIds: number[]): Promise<Map<number, GameGenre[]>> {
+  const out = new Map<number, GameGenre[]>();
+  const ids = [...new Set(igdbIds.filter(id => Number.isInteger(id) && id > 0))];
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const chunk = ids.slice(i, i + BATCH);
+    const rows = await igdbQuery<{ id: number; genres?: number[]; themes?: number[] }[]>("games",
+      `fields genres,themes; where id = (${chunk.join(",")}); limit 500;`);
+    for (const r of rows) out.set(r.id, igdbGenres(r));
+  }
+  return out;
+}
+
+/** Genres je Steam-App-ID (nur bei IGDB bekannte). Wirft bei IGDB-Fehlern. */
+export async function igdbGenresBySteamIds(steamAppIds: number[]): Promise<Map<number, GameGenre[]>> {
+  if (!igdbConfigured() || steamAppIds.length === 0) return new Map();
+  const idMap = await igdbIdsBySteamIds(steamAppIds);
+  const genres = await igdbGenresByIds([...idMap.values()]);
+  const out = new Map<number, GameGenre[]>();
+  for (const [steam, igdb] of idMap) { const g = genres.get(igdb); if (g) out.set(steam, g); }
+  return out;
 }
 
 // ── Zusatzinfos für GameSwipe-Karten (card-extras.ts) ────────────────────────

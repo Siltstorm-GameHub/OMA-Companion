@@ -149,7 +149,7 @@ describe("Steam-Auswertung", () => {
 
 function item(over: Partial<GameListItem>): GameListItem {
   return {
-    id: over.slug ?? "x", slug: "x", name: "X", coverUrl: null, genres: [], tags: [], modes: [], platforms: [],
+    id: over.slug ?? "x", slug: "x", name: "X", coverUrl: null, genres: [], playGenres: [], tags: [], modes: [], platforms: [],
     crossplay: false, isFree: null, minPlayers: null, maxPlayers: null, sessionLength: null,
     ratingSum: 0, ratingCount: 0, inCount: 0, wishCount: 0, playingCount: 0, createdAt: "2026-01-01T00:00:00.000Z",
     priceCents: null, discountPercent: 0, subscriptions: [],
@@ -264,10 +264,11 @@ describe("combineDrafts", () => {
     description: "English", genres: ["racing" as const], modes: ["coop" as const, "pvp" as const],
     platforms: ["pc" as const, "playstation" as const, "switch" as const], tags: ["couch" as const], minPlayers: 1, maxPlayers: 8, crossplay: false };
 
-  test("Steam gewinnt bei Text/Genre/Cover, IGDB liefert Konsolen und Spieleranzahl", () => {
+  test("Steam gewinnt bei Text/Cover, Genres vereinigt, IGDB liefert Konsolen und Spieleranzahl", () => {
     const r = combineDrafts(steam, igdb)!;
     assert.equal(r.draft.description, "Deutsch");
-    assert.deepEqual(r.draft.genres, ["sport"]);
+    assert.deepEqual(r.draft.genres, ["racing", "sport"]);
+    assert.equal(r.sources.genres, "igdb");
     assert.equal(r.draft.coverUrl, "https://steam/c.jpg");
     assert.equal(r.draft.steamAppId, 252950);
     assert.equal(r.draft.igdbId, 11198);
@@ -293,7 +294,7 @@ describe("combineDrafts", () => {
     const final = { ...r.draft, sessionLength: "kurz" as const };
     const src = computeFieldSources(final, r.draft, r.sources);
     assert.equal(src.platforms, "igdb");
-    assert.equal(src.genres, "steam");
+    assert.equal(src.genres, "igdb");
     assert.equal(src.sessionLength, "user");
   });
 });

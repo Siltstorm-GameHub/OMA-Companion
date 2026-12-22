@@ -219,7 +219,8 @@ export const FEATURES: FeatureDef[] = [
     href: "/spiele", routes: ["/spiele"],
     body:
       "Wische durch Spiele: rechts gefällt dir, links nicht. Aus allen Swipes entsteht, worauf die Community Lust hat. " +
-      "Unter **„Was zocken wir?“** findest du mit deiner Gruppe das Spiel, das allen gefällt. Tägliches Swipen und Serien bringen Münzen.",
+      "Unter **„Was zocken wir?“** findest du mit deiner Gruppe das Spiel, das allen gefällt. Tägliches Swipen und Serien bringen Münzen. " +
+      "Jedes Spiel gehört zu einem oder mehreren **Spielgenres** (z. B. Shooter, Racing, RPG, Simulation/Strategie) — danach kannst du die Liste filtern. Passt eine Zuordnung nicht, ordnen Mods sie von Hand neu zu.",
   },
   {
     slug: "blocks", kind: "feature", area: "games", title: "OMA Blocks", icon: "Puzzle",
