@@ -188,9 +188,13 @@ export function fileTypeBadge(fileName: string): { ext: string; color: string } 
   return { ext, color };
 }
 
-/** Same-origin-Variante einer Blob-Bild-URL über den Next-Bildoptimierer (Canvas-tauglich, verkleinert). */
+/**
+ * Same-origin-Variante einer Blob-Bild-URL über den Next-Bildoptimierer (Canvas-tauglich, verkleinert).
+ * Bewusst hohe Qualität: Bei 75 verschwindet das feine Korn der Hintergrundbilder, und dunkle Verläufe bekommen
+ * Stufen. Die Werte müssen in next.config unter images.qualities stehen, sonst antwortet der Optimierer mit 400.
+ */
 export function optimizedImageUrl(url: string, width: 640 | 1080 | 1920 | 3840): string {
-  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=${width >= 1080 ? 100 : 90}`;
 }
 
 export type HubDownloadDTO = {

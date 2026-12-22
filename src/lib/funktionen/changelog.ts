@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "downloads", kind: "update",
+    text: "Die Hintergrundbilder erscheinen in der Großansicht und im Wallpaper-Studio jetzt in deutlich besserer Qualität: Farbverläufe laufen weich aus, statt sichtbare Stufen zu zeigen.",
+  },
+  {
     date: "2026-12-22", feature: "turniere", kind: "neu",
     text: "In den Absprachen eines Events gibt es jetzt Umfragen, zum Beispiel zur ersten Map oder zur Uhrzeit. Bist du angemeldet, tippst du einfach auf deine Antwort und kannst sie bis zum Ende ändern.",
     details: "Laufende Umfragen stehen oben in den Absprachen. Alle sehen, wer wofür gestimmt hat. Münzen oder Punkte gibt es dafür nicht.\n\n**Für Veranstalter:** Über den Knopf neben dem Nachrichtenfeld startest du eine Umfrage mit zwei bis sechs Antworten, auf Wunsch mit Mehrfachauswahl und festem Ende.",

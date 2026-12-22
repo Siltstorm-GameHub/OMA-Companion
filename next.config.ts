@@ -69,6 +69,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // 75 = Standard; 90/100 für Hintergrundbilder: stärker komprimiert zeigen dunkle Verläufe sichtbare Stufen (lib/hub-downloads.ts)
+    qualities: [75, 90, 100],
     remotePatterns: [
       // Discord CDN (avatars, server icons)
       { protocol: "https", hostname: "cdn.discordapp.com" },
