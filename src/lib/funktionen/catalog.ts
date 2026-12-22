@@ -146,6 +146,8 @@ export const FEATURES: FeatureDef[] = [
     body:
       "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
       "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
+      "Das **Genre** legt fest, für welchen Wanderpokal das Event zählt: Es ist aus den Spielgenres vorausgewählt, wenn es eindeutig passt, sonst wählst du es selbst. " +
+      "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +
       "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },

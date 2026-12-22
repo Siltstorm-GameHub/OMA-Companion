@@ -116,9 +116,9 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
             <Field label={<><Swords className="w-3 h-3" /> Festes Turnierformat</>}>
               <FormatSelect value={fixedFormat} onChange={setFixedFormat} className={inputCls} noneLabel="– Kein festes Format –" />
             </Field>
-            {/* Genre: aus der Spieleliste, Auswahl nur für Spiele außerhalb der Liste */}
-            <GenreField game={fixedGame} value={genre || null} onChange={v => setGenre(v ?? "")} label="Genre"
-              labelCls="text-xs text-subtle mb-1.5" iconSize={32} allowWithoutGame />
+            {/* Genre = Wanderpokal: festes Spiel → ganze Reihe; ohne festes Spiel Community oder je Termin */}
+            <GenreField game={fixedGame} value={genre || null} onChange={v => setGenre(v ?? "")} label="Genre (Wanderpokal)"
+              labelCls="text-xs text-subtle mb-1.5" iconSize={32} series />
             <Field label={<><Monitor className="w-3 h-3" /> Plattform</>}>
               <div className="flex gap-2 flex-wrap">
                 {PLATFORMS.map(p => {

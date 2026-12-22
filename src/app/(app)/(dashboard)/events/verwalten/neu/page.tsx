@@ -76,9 +76,9 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
 }
 
 async function loadGamePrefill(slug: string): Promise<GamePrefill | null> {
-  const game = await prisma.game.findUnique({ where: { slug: slug.slice(0, 80) }, select: { name: true, slug: true, genres: true, status: true } });
+  const game = await prisma.game.findUnique({ where: { slug: slug.slice(0, 80) }, select: { name: true, slug: true, genres: true, playGenresManual: true, status: true } });
   if (!game || game.status !== "APPROVED") return null;
-  return { name: game.name, slug: game.slug, genre: eventGenreForGame(game.genres) };
+  return { name: game.name, slug: game.slug, genre: eventGenreForGame(game) };
 }
 
 export default async function NewEventPage({

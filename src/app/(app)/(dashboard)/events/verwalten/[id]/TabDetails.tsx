@@ -144,7 +144,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                     <BlocksEventSettings value={blocks} onChange={setBlocks} kindLocked={blocksKindLocked}
                       lockedReason={blocksLockedReason} inputCls={inputCls} labelCls={labelCls} />
                   )}
-                  <GenreField game={game} value={genre} onChange={setGenre} label="Genre" labelCls={labelCls} />
+                  <GenreField game={game} value={genre} onChange={setGenre} label="Genre (Wanderpokal)" labelCls={labelCls} />
                   <div>
                     <label className={labelCls}>Beschreibung</label>
                     <textarea value={description} onChange={e => setDescription(e.target.value)}

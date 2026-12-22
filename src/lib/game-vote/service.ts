@@ -50,7 +50,7 @@ function loadGames(where: { id?: { in: string[] } } = {}) {
   return prisma.game.findMany({
     where: { status: "APPROVED", ...where },
     select: {
-      id: true, name: true, nameKey: true, aliases: true, slug: true, coverUrl: true, modes: true, platforms: true, genres: true,
+      id: true, name: true, nameKey: true, aliases: true, slug: true, coverUrl: true, modes: true, platforms: true, genres: true, playGenresManual: true,
       minPlayers: true, maxPlayers: true, isFree: true, discountPercent: true, subscriptions: true, inCount: true, wishCount: true,
       priceCents: true, priceInitialCents: true, priceCurrency: true,
     },
@@ -463,7 +463,7 @@ async function notifyAttention(eventId: string, eventTitle: string, reason: stri
 
 /** Gewähltes Spiel eintragen und Regeln/Format zur Freigabe vorbelegen (aus dem Gedächtnis der Reihe). */
 async function applyWinner(
-  eventId: string, voteId: string, game: { id: string; name: string; genres: string[] }, gameRulesJson: string | null,
+  eventId: string, voteId: string, game: { id: string; name: string; genres: string[]; playGenresManual?: string[] }, gameRulesJson: string | null,
 ) {
   const remembered = parseGameRules(gameRulesJson)[game.id];
   const event = await prisma.event.findUnique({ where: { id: eventId }, select: { format: true } });
@@ -473,7 +473,7 @@ async function applyWinner(
       where: { id: eventId },
       data: {
         game: game.name,
-        genre: eventGenreForGame(game.genres) ?? undefined,
+        genre: eventGenreForGame(game) ?? undefined,
         gameRulesPending: true,
         ...(remembered?.rules !== undefined ? { rules: remembered.rules } : {}),
         ...(remembered?.format && event?.format && VALID_FORMAT_VALUES.includes(remembered.format) ? { format: remembered.format } : {}),

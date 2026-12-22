@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "events-verwalten", kind: "update",
+    text: "Beim Anlegen von Events und Eventreihen wählst du jetzt selbst, für welchen Wanderpokal sie zählen. Passt das Spiel eindeutig zu einem Pokal, ist er schon vorausgewählt.",
+    details: "Bei Reihen mit festem Spiel gilt die Wahl für alle Termine. Reihen ohne festes Spiel zählen entweder komplett für Community, oder jeder Termin wird einzeln zugeordnet.",
+  },
+  {
     date: "2026-12-22", feature: "gameswipe", kind: "neu",
     text: "Alle Spiele im Katalog und in GameSwipe sind jetzt Spielgenres zugeordnet – Action/Adventure, RPG, Simulation/Strategie, Shooter, Racing, Sport und mehr. Ein Spiel kann mehrere haben, und in der Spieleliste filterst du danach.",
     details: "Die Zuordnung kommt automatisch aus Steam und IGDB. Passt sie nicht oder fehlt sie, ordnen Mods das Spiel auf seiner Seite von Hand zu. Das Event-Genre „Strategie“ heißt jetzt „Simulation/Strategie“.",

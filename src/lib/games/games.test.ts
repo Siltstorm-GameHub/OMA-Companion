@@ -439,9 +439,14 @@ describe("Abos", () => {
 
 describe("Event aus Spiel", () => {
   test("Genre-Zuordnung: erstes passendes Genre gewinnt", () => {
-    assert.equal(eventGenreForGame(["action", "racing", "sport"]), "racing");
-    assert.equal(eventGenreForGame(["fighting"]), "beat_em_up");
-    assert.equal(eventGenreForGame(["rpg", "adventure"]), null);
+    // Mehrere Pokale möglich → kein Vorschlag, wer das Event anlegt, entscheidet
+    assert.equal(eventGenreForGame({ genres: ["action", "racing", "sport"] }), null);
+    assert.equal(eventGenreForGame({ genres: ["action", "racing"] }), "racing");
+    assert.equal(eventGenreForGame({ genres: ["fighting"] }), "beat_em_up");
+    assert.equal(eventGenreForGame({ genres: ["rpg", "adventure"] }), null);
+    // Kartenspiel und Brettspiel zählen beide für den Meisterstrategen → eindeutig
+    assert.equal(eventGenreForGame({ genres: ["card_game", "board_game"] }), "card_game");
+    assert.equal(eventGenreForGame({ genres: ["action"], playGenresManual: ["shooter"] }), "shooter");
   });
 });
 

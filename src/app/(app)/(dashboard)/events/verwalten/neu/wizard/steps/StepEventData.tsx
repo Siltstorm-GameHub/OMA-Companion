@@ -1,4 +1,6 @@
 "use client";
+import GenreField from "@/components/GenreField";
+import { genreMeta } from "@/lib/app-icons";
 import { useState } from "react";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
 import ImageUploadField from "@/components/ImageUploadField";
@@ -158,6 +160,13 @@ export default function StepEventData({ w }: { w: EventWizard }) {
           </button>
         )}
       </div>
+      )}
+
+      {/* Genre = Wanderpokal, für den das Event zählt. Termine einer Reihe mit Genre übernehmen das der Reihe */}
+      {inSeries && selectedSeries?.genre ? (
+        <p className="text-xs text-subtle">Wanderpokal: kommt aus der Reihe ({genreMeta(selectedSeries.genre)?.label ?? selectedSeries.genre}).</p>
+      ) : game !== BLOCKS_GAME && (
+        <GenreField game={game} value={w.genre} onChange={w.setGenre} label="Genre (Wanderpokal)" labelCls={labelCls} />
       )}
 
       {w.isBlocksEvent && (

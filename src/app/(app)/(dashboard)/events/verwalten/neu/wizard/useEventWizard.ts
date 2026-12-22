@@ -568,9 +568,8 @@ export function useEventWizard({
       startAt: fromDatetimeLocalBerlin(startAt).toISOString(),
       endAt: endAt ? fromDatetimeLocalBerlin(endAt).toISOString() : null,
       game: game || null,
-      // Genre fragt der Assistent nicht mehr ab: nur ein vorbelegtes (Vorlage/Spieleliste) mitschicken, solange
-      // das Spiel dasselbe ist — sonst ermittelt der Server es aus der Spieleliste (lib/games/event-genre-server.ts)
-      genre: (game === (tpl?.game ?? gamePrefill?.name ?? "") && genre) || null,
+      // Genre = Wanderpokal: Termin einer Reihe mit Genre übernimmt das der Reihe, sonst gilt die Auswahl
+      genre: (inSeries && selectedSeries?.genre) || genre || null,
       category: ruleCategoryValue,
       maxPlayers: maxPlayers && !teamModeOn ? Number(maxPlayers) : null,
       ...(teamModeOn && {
@@ -717,7 +716,7 @@ export function useEventWizard({
         // Team-Modus als Termin-Vorlage: jeder Termin der Reihe lässt Teams antreten
         ...(teamModeOn && { teamMode: true, teamSize: Number(teamSize), teamMaxRoster: teamMaxRoster ? Number(teamMaxRoster) : null }),
         category: ruleCategoryValue,
-        genre: (fixedGame === (seasonPrefill?.fixedGame ?? "") && fixedGenre) || null,
+        genre: fixedGenre || null,
         platform: fixedPlatforms.length > 0 ? fixedPlatforms.join(", ") : null,
         fixedGame: variousGames ? null : (fixedGame || null),
         // "Ohne Platzierung" mit Community-Ziel: Werte-Erfassung (Punktewertung) für alle Termine

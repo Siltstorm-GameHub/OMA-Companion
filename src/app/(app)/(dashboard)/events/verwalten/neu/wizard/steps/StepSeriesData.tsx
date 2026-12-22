@@ -1,4 +1,5 @@
 "use client";
+import GenreField from "@/components/GenreField";
 import ImageUploadField from "@/components/ImageUploadField";
 import GameCoverPresetHint from "@/components/GameCoverPresetHint";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
@@ -100,6 +101,11 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
               placeholder="z.B. Rocket League" className={inputCls} style={inputStyle} />
             <GameCoverPresetHint game={fixedGame} cover={w.seriesCoverUrl} onPickCover={w.setSeriesCoverUrl} />
           </>
+        )}
+        {/* Genre = Wanderpokal: festes Spiel → gilt für die ganze Reihe; sonst Community oder je Termin */}
+        {(variousGames || !isBlocksGame(fixedGame)) && (
+          <GenreField game={variousGames ? "" : fixedGame} value={w.fixedGenre} onChange={setFixedGenre}
+            label="Genre (Wanderpokal)" labelCls={labelCls} series />
         )}
         {variousGames && (w.isCommunity || !w.gameVoteEnabled) && (
           <p className="text-xs text-subtle px-1">
