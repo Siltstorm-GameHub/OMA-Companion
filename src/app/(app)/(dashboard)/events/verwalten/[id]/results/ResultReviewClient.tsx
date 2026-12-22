@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { NumberInput } from "@/components/ui/NumberInput";
+import ScoreFactorSelect, { factorChoicesOf } from "@/components/match-results/ScoreFactorSelect";
+import { factorKey, formatFactorValue, needsInput, resolveFactor, type ScoreFactor } from "@/lib/score-factor";
 
 type Sub = {
   id: string;
@@ -61,13 +63,16 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const inputCls =
   "w-full px-2.5 py-1.5 rounded-control bg-surface-2 border border-line-strong text-sm text-fg focus:border-primary/40 focus:outline-none";
 
-function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { eventId: string; match: ReviewMatch; sub: Sub; statFields: string[]; statStep?: string }) {
+function SubmissionCard({ eventId, match, sub, statFields, statStep = "1", scoreFactors = [] }: { eventId: string; match: ReviewMatch; sub: Sub; statFields: string[]; statStep?: string; scoreFactors?: ScoreFactor[] }) {
   const router = useRouter();
   const [score1, setScore1] = useState(sub.score1?.toString() ?? "");
   const [score2, setScore2] = useState(sub.score2?.toString() ?? "");
   const [stats, setStats] = useState<Record<string, string>>(
-    Object.fromEntries(Object.entries(sub.stats).map(([k, v]) => [k, String(v)])),
+    Object.fromEntries(Object.entries(sub.stats).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, String(v)])),
   );
+  // Angaben zu den Multiplikator-Regeln (Rolle, Wellen, …) — hier ergänz- und korrigierbar
+  const [choices, setChoices] = useState<Record<string, string>>(() => factorChoicesOf(sub.stats));
+  const missingChoice = !match.isDuel && scoreFactors.some(f => !resolveFactor(f, choices));
   const [reviewNote, setReviewNote] = useState(sub.reviewNote ?? "");
   const [advancerId, setAdvancerId] = useState(sub.advancerId ?? "");
   const tie = match.isDuel && score1 !== "" && score1 === score2;
@@ -76,7 +81,8 @@ function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { e
 
   const changed =
     (match.isDuel && (score1 !== (sub.score1?.toString() ?? "") || score2 !== (sub.score2?.toString() ?? "") || advancerId !== (sub.advancerId ?? ""))) ||
-    (!match.isDuel && statFields.some((f) => (stats[f] ?? "") !== String(sub.stats[f] ?? "")));
+    (!match.isDuel && (statFields.some((f) => (stats[f] ?? "") !== String(sub.stats[f] ?? ""))
+      || scoreFactors.some((f) => choices[factorKey(f)] !== factorChoicesOf(sub.stats)[factorKey(f)])));
 
   async function act(action: "approve" | "correct" | "reject") {
     setBusy(true);
@@ -87,7 +93,7 @@ function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { e
         body: JSON.stringify({
           submissionId: sub.id, action, reviewNote,
           ...(action === "correct"
-            ? match.isDuel ? { score1, score2, advancerId: tie ? advancerId || null : null } : { statsJson: stats }
+            ? match.isDuel ? { score1, score2, advancerId: tie ? advancerId || null : null } : { statsJson: stats, factors: choices }
             : {}),
         }),
       });
@@ -144,7 +150,20 @@ function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { e
               <NumberInput min={0} step={statStep} inputMode={statStep === "1" ? "numeric" : "decimal"} value={stats[f] ?? ""} disabled={done} onChange={(e) => setStats({ ...stats, [f]: e.target.value })} className={inputCls} />
             </label>
           ))}
+          <ScoreFactorSelect factors={scoreFactors} value={choices} disabled={done} className={inputCls}
+            onChange={(k, v) => setChoices({ ...choices, [k]: v })} />
         </div>
+      )}
+      {!match.isDuel && scoreFactors.some((f) => !needsInput(f)) && (
+        <p className="text-xs text-muted">
+          Aus den Werten berechnet: {scoreFactors.filter((f) => !needsInput(f)).map((f) => {
+            const r = resolveFactor(f, stats);
+            return r ? `${r.label} ${formatFactorValue(r, f)}` : f.name;
+          }).join(" · ")}
+        </p>
+      )}
+      {!done && missingChoice && (
+        <p className="text-xs text-warning">In der Meldung fehlt: {scoreFactors.filter(f => !resolveFactor(f, choices)).map(f => f.name).join(", ")}. Ergänze es anhand des Screenshots, dann kannst du übernehmen.</p>
       )}
 
       {/* Gleichstand: im K.O.-Spiel entscheidet, wer nach Elfmeterschießen weiterkommt */}
@@ -162,7 +181,12 @@ function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { e
         <p className="text-xs text-primary-fg">
           Ursprünglich gemeldet: {match.isDuel
             ? `${sub.original.score1 ?? "–"} : ${sub.original.score2 ?? "–"}`
-            : Object.entries(sub.original.statsJson ?? {}).map(([k, v]) => (k === "_team" ? `Team ${v}` : `${k} ${v}`)).join(", ") || "–"}
+            : Object.entries(sub.original.statsJson ?? {}).map(([k, v]) => {
+                if (k === "_team") return `Team ${v}`;
+                const f = scoreFactors.find((x) => factorKey(x) === k);
+                if (f) { const r = resolveFactor(f, { [k]: v }); return !r ? `${f.name}: –` : f.kind === "choice" ? `${f.name}: ${r.label}` : r.label; }
+                return k.startsWith("_") ? null : `${k} ${v}`;
+              }).filter(Boolean).join(", ") || "–"}
         </p>
       )}
 
@@ -172,7 +196,7 @@ function SubmissionCard({ eventId, match, sub, statFields, statStep = "1" }: { e
         <div className="space-y-2">
           <input value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} maxLength={500} placeholder="Notiz an den Spieler (optional)" className={inputCls} />
           <div className="flex flex-wrap gap-2">
-            <button disabled={busy} onClick={() => act(changed ? "correct" : "approve")}
+            <button disabled={busy || missingChoice} onClick={() => act(changed ? "correct" : "approve")}
               className="min-h-10 px-4 rounded-control bg-primary hover:bg-primary-hover text-primary-ink text-sm font-bold disabled:opacity-50">
               {changed ? "Korrigiert übernehmen" : "Übernehmen"}
             </button>
@@ -208,7 +232,7 @@ function conflictOf(m: ReviewMatch): boolean {
   return [...bySubject.values()].some((v) => v.size > 1);
 }
 
-export default function ResultReviewClient({ eventId, matches, statFields, statStep = "1", initialMode = "open" }: { eventId: string; matches: ReviewMatch[]; statFields: string[]; /** "0.01" bei Durchschnittswerten */ statStep?: string; initialMode?: "open" | "all" | "review" }) {
+export default function ResultReviewClient({ eventId, matches, statFields, statStep = "1", scoreFactors = [], initialMode = "open" }: { scoreFactors?: ScoreFactor[]; eventId: string; matches: ReviewMatch[]; statFields: string[]; /** "0.01" bei Durchschnittswerten */ statStep?: string; initialMode?: "open" | "all" | "review" }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"open" | "all" | "review">(initialMode);
   // (11) Prüfmodus: eine offene Meldung nach der anderen, Screenshot groß
@@ -223,7 +247,7 @@ export default function ResultReviewClient({ eventId, matches, statFields, statS
   const current = queue.length ? queue[Math.min(reviewIdx, queue.length - 1)] : null;
   const pos = Math.min(reviewIdx, Math.max(0, queue.length - 1));
   // Sammelaktion: alle offenen Meldungen ohne Widerspruch so übernehmen
-  const bulkSubs = openMatches.filter((m) => !conflictOf(m)).flatMap((m) => m.submissions.filter((s) => s.status === "pending"));
+  const bulkSubs = openMatches.filter((m) => !conflictOf(m)).flatMap((m) => m.submissions.filter((s) => s.status === "pending" && (m.isDuel || scoreFactors.every((f) => resolveFactor(f, s.stats)))));
 
   async function approveAll() {
     setBulkBusy(true);
@@ -286,7 +310,7 @@ export default function ResultReviewClient({ eventId, matches, statFields, statS
               )}
             </div>
             {/* Gemeldetes Ergebnis + Aktionen; nach Übernehmen/Ablehnen rückt die nächste Meldung nach */}
-            <SubmissionCard key={current.s.id} eventId={eventId} match={current.m} sub={current.s} statFields={statFields} statStep={statStep} />
+            <SubmissionCard key={current.s.id} eventId={eventId} match={current.m} sub={current.s} statFields={statFields} statStep={statStep} scoreFactors={scoreFactors} />
           </div>
         </section>
       ) : (
@@ -320,7 +344,7 @@ export default function ResultReviewClient({ eventId, matches, statFields, statS
               </div>
             )}
             {m.submissions.map((s) => (
-              <SubmissionCard key={s.id} eventId={eventId} match={m} sub={s} statFields={statFields} statStep={statStep} />
+              <SubmissionCard key={s.id} eventId={eventId} match={m} sub={s} statFields={statFields} statStep={statStep} scoreFactors={scoreFactors} />
             ))}
           </div>
         );

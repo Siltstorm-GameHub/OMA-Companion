@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, ExternalLink, X, Clock } from "@/components/icons";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
+import RegistrationRequestDialog, { type RequestStatus } from "@/components/events/RegistrationRequestDialog";
 
 /**
  * Anmelde-Knopf für Karten und Eventseite. Abmelden fragt vorher nach. Ist das Event voll, gibt es (wenn
  * `waitlist` gesetzt ist, z.B. auf der Eventseite) die Warteliste, sonst einen Link dorthin (`waitlistHref`).
  * `canUnregister = false`: Event läuft schon → "Dabei" ohne Abmelden.
+ * Verlangt das Event eine Bestätigung, antwortet der Server mit dem Grund "approval" — dann öffnet sich das
+ * Anfrage-Fenster. `request` zeigt den Stand einer schon gestellten Anfrage.
  */
 export default function RegisterButton({
   eventId,
@@ -23,6 +26,8 @@ export default function RegisterButton({
   waitlistHref,
   checkIn = false,
   spectatorSwitch = false,
+  gated = false,
+  request = null,
 }: {
   eventId: string;
   isRegistered: boolean;
@@ -42,12 +47,18 @@ export default function RegisterButton({
   checkIn?: boolean;
   /** Zuschauer erlaubt: angemeldete Spieler können auf "Lieber zuschauen" wechseln (Platz wird frei) */
   spectatorSwitch?: boolean;
+  /** Event verlangt eine Bestätigung — dann nicht vorab "Dabei" anzeigen */
+  gated?: boolean;
+  /** Stand der eigenen Anfrage (offen oder abgelehnt), sonst null */
+  request?: RequestStatus | null;
 }) {
   const [loading, setLoading]               = useState(false);
   const [registered, setRegistered]         = useState(isRegistered);
   const [justRegistered, setJustRegistered] = useState(false);
   const [burst, setBurst]                   = useState(0);
   const [waitPos, setWaitPos]               = useState<number | null>(waitlist?.position ?? null);
+  const [ownRequest, setOwnRequest]         = useState<RequestStatus | null>(request);
+  const [requestOpen, setRequestOpen]       = useState(false);
   const router = useRouter();
   const { confirm, ConfirmDialogElement } = useConfirm();
 
@@ -60,15 +71,20 @@ export default function RegisterButton({
       confirmLabel: "Abmelden",
       variant: "danger",
     }))) return;
-    // Optimistisch: Zustand sofort umschalten, bei Fehler zurückdrehen.
-    setRegistered(!wasRegistered);
-    setJustRegistered(!wasRegistered);
-    if (!wasRegistered) setBurst(b => b + 1);
+    // Optimistisch: Zustand sofort umschalten, bei Fehler zurückdrehen. Mit Bestätigung erst nach der Antwort.
+    const markDone = () => {
+      setRegistered(!wasRegistered);
+      setJustRegistered(!wasRegistered);
+      if (!wasRegistered) setBurst(b => b + 1);
+    };
+    const optimistic = wasRegistered || !gated;
+    if (optimistic) markDone();
     setLoading(true);
     try {
       const res = await fetch(`/api/events/${eventId}/register`, { method: wasRegistered ? "DELETE" : "POST" });
 
       if (res.ok) {
+        if (!optimistic) markDone();
         if (!wasRegistered) {
           const hints = [
             checkIn ? "Melde dich ab 30 Min. vor Start mit „Bin bereit“, sonst wirst du nicht ausgelost." : null,
@@ -87,6 +103,7 @@ export default function RegisterButton({
         setRegistered(wasRegistered);
         setJustRegistered(false);
         const err = await res.json().catch(() => ({}));
+        if ((err as { reason?: string }).reason === "approval") { setRequestOpen(true); return; }
         toast.error("Das hat nicht geklappt", {
           description: (err as { error?: string }).error ?? "Versuch es gleich noch mal.",
         });
@@ -130,6 +147,7 @@ export default function RegisterButton({
       const on = waitPos !== null;
       const res = await fetch(`/api/events/${eventId}/waitlist`, { method: on ? "DELETE" : "POST" });
       const data = await res.json().catch(() => ({}));
+      if ((data as { reason?: string }).reason === "approval") { setRequestOpen(true); return; }
       if (!res.ok) { toast.error((data as { error?: string }).error ?? "Das hat nicht geklappt"); return; }
       if (on) { setWaitPos(null); toast("Von der Warteliste genommen"); }
       else {
@@ -141,6 +159,27 @@ export default function RegisterButton({
     } finally {
       setLoading(false);
     }
+  }
+
+  const requestDialog = requestOpen ? (
+    <RegistrationRequestDialog eventId={eventId} onClose={() => setRequestOpen(false)}
+      onChanged={s => { setOwnRequest(s); router.refresh(); }} />
+  ) : null;
+
+  // Anfrage gestellt: Stand zeigen, Klick öffnet sie (ergänzen, zurückziehen, Grund lesen)
+  if (ownRequest && !registered && waitPos === null) {
+    return (
+      <>
+        <button type="button" onClick={() => setRequestOpen(true)}
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-control border px-3.5 text-sm font-bold transition-colors max-lg:min-h-10 ${
+            ownRequest === "rejected" ? "border-line bg-surface-2 text-muted hover:text-fg" : "border-warning/30 bg-warning-soft text-warning hover:border-warning/60"
+          }`}>
+          {ownRequest === "rejected" ? <X className="size-3.5" /> : <Clock className="size-3.5" />}
+          {ownRequest === "pending" ? "Wartet auf Bestätigung" : ownRequest === "needs_proof" ? "Angaben fehlen noch" : "Abgelehnt"}
+        </button>
+        {requestDialog}
+      </>
+    );
   }
 
   // Event läuft schon: angemeldet, aber nicht mehr abmeldbar
@@ -164,9 +203,10 @@ export default function RegisterButton({
                 : "bg-surface-2 text-fg border-line-strong hover:bg-surface-3"
             } max-lg:min-h-10`}>
             {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Clock className="w-3 h-3" />}
-            {waitPos !== null ? `Warteliste · Platz ${waitPos}` : "Voll · auf die Warteliste"}
+            {waitPos !== null ? `Warteliste · Platz ${waitPos}` : gated ? "Voll · trotzdem anfragen" : "Voll · auf die Warteliste"}
           </button>
           {ConfirmDialogElement}
+          {requestDialog}
         </>
       );
     }
@@ -232,6 +272,7 @@ export default function RegisterButton({
         </a>
       )}
       {ConfirmDialogElement}
+      {requestDialog}
     </div>
   );
 }

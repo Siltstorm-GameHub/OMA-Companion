@@ -1,6 +1,8 @@
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 import { TEAM_KEY, teamOf } from "@/lib/tournaments/match-teams";
 import { prisma } from "@/lib/prisma";
+import { missingFactors } from "@/lib/score-factor";
+import { activeScoreFactors } from "@/lib/score-factor-active";
 import { applyMatchResult, ApplyMatchResultError, isKnockoutMatch } from "@/lib/tournaments/applyMatchResult";
 
 export const MAX_SCREENSHOTS = 4;
@@ -89,7 +91,8 @@ export function cleanStats(v: unknown, decimals = 0): Record<string, number> | n
   if (typeof v !== "object" || Array.isArray(v)) throw new ApplyMatchResultError("Ungültige Stats", 400);
   const out: Record<string, number> = {};
   for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
-    if (val === null || val === "" || val === undefined) continue;
+    // Interne Marker ("_team", "_f_…") setzt nur der Server
+    if (k.startsWith("_") || val === null || val === "" || val === undefined) continue;
     const n = decimals > 0 ? cleanDecimal(val, decimals) : cleanInt(val, 1_000_000);
     if (n != null) out[k.slice(0, 40)] = n;
   }
@@ -103,7 +106,8 @@ export type SubmissionValues = {
   advancerId?: string | null;
   placement: number | null;
   score: number | null;
-  /** Zahlen je Stat; dazu höchstens der Team-Marker "_team" ("A"/"B", siehe lib/tournaments/match-teams.ts) */
+  /** Zahlen je Stat; dazu interne Marker: "_team" ("A"/"B", lib/tournaments/match-teams.ts) und "_f_…"
+   *  (Angabe zu einer Multiplikator-Regel, lib/score-factor.ts) */
   statsJson: Record<string, number | string> | null;
 };
 
@@ -207,6 +211,23 @@ async function withEntryTeam(entryId: string, stats: SubmissionValues["statsJson
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
+/** Ohne die Angaben zu den Multiplikator-Regeln (Rolle, Wellen, …) darf keine Meldung zählen — sie würde sonst still mit ×1
+ *  gewertet. Kommt vor bei Meldungen aus OMA Hub Studio oder wenn eine Regel erst später eingerichtet wurde. */
+async function requireFactorChoice(eventId: string, stats: SubmissionValues["statsJson"]) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      format: true, statFields: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
+      series: { select: { seriesStatConfig: true } },
+    },
+  });
+  if (!event) return;
+  const missing = missingFactors(activeScoreFactors({ ...event, seriesStatConfig: event.series?.seriesStatConfig ?? null }), stats);
+  if (missing.length > 0) {
+    throw new ApplyMatchResultError(`Es fehlt noch die Angabe „${missing.map(f => f.name).join("“ und „")}“`, 400);
+  }
+}
+
 export async function applySubmissionValues(
   eventId: string,
   submissionId: string,
@@ -217,6 +238,7 @@ export async function applySubmissionValues(
   actor?: { id: string | null; label: string },
 ) {
   const { plan } = await planFor(eventId, subjectUserId, matchId, v);
+  if (plan.kind === "entry") await requireFactorChoice(eventId, v.statsJson);
 
   if (plan.kind === "duel") {
     await applyMatchResult({

@@ -1,5 +1,6 @@
 import { PLACEMENT_STAT_KEY, readStatValue } from "./avg-stats";
 import { parseGoalState } from "./goal-state";
+import { multiplierFor, sanitizeScoreFactors, SCORE_FACTOR_FORMAT, type ScoreFactor } from "./score-factor";
 
 // Gemeinsame Logik zur Berechnung der Tabellenpunkte, die ein einzelnes Event zur Eventreihe
 // beisteuert (Teilnahme + Stats + Sieger-Zielfeld + MVP + Umfrage-Belohnungen, alt & neu).
@@ -27,6 +28,8 @@ export type StatConfig = {
   /** Eventpunkte je Match Win: nur Event-eigen und nur wirksam, wenn die Reihe keinen ⚔️-Stat
    *  (matchWinStatKeys) hat. Sonst bringen die ⚔️-Stats ihre Punkte aus der Reihe mit. */
   matchWinPoints?: number;
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen) — wirken nur auf die Eventpunkte, siehe score-factor.ts */
+  scoreFactors?: ScoreFactor[];
   /** Punkte je Endplatzierung (Platz → Punkte), siehe EventCompletionData.placements. Frei
    *  konfigurierbar (nicht auf 1./2./3. beschränkt) — kann seriesweit ODER pro Event (statConfigJson)
    *  gesetzt sein, siehe applyEventStatOverride. */
@@ -53,6 +56,8 @@ export type EventStatOverride = {
   matchParticipationPoints?: number;
   /** Eventpunkte je Match Win, siehe StatConfig.matchWinPoints */
   matchWinPoints?: number;
+  /** Eigene Multiplikator-Regeln des Events; leere Liste schaltet die der Reihe ab */
+  scoreFactors?: ScoreFactor[];
 };
 
 /** Ob ein Wert eine endliche Zahl ≠ 0 ist (gesetzte Match-Punkte) */
@@ -76,7 +81,7 @@ function mergeStatsByField(
  *  Nötig für Reihen ohne festes Format/Spiel (coop_stats), wo sich Stat-Felder und Platzierungspunkte
  *  von Event zu Event unterscheiden können — nur gesetzte, nicht-leere Werte überschreiben die
  *  Reihen-weiten Werte, alles andere (participationPoints, mvpStatField, …) bleibt seriesweit fix. */
-export function applyEventStatOverride<T extends { stats?: { field: string; pointsPer: number; eventPointsPer?: number }[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number }>(
+export function applyEventStatOverride<T extends { stats?: { field: string; pointsPer: number; eventPointsPer?: number }[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number; scoreFactors?: ScoreFactor[] }>(
   seriesCfg: T,
   overrideJson: string | null | undefined,
 ): T {
@@ -92,13 +97,15 @@ export function applyEventStatOverride<T extends { stats?: { field: string; poin
   // Teilnahme je Match: auch eine 0 zählt (schaltet den Reihen-Standardwert für dieses Event ab)
   const ownMatchPart = typeof override.matchParticipationPoints === "number" && Number.isFinite(override.matchParticipationPoints);
   const hasMatchPoints = ownMatchPart || setNum(override.matchWinPoints);
-  if (!override.stats?.length && !hasPlacementPoints && !hasMatchPoints) return cfg;
+  const ownFactors = Array.isArray(override.scoreFactors);
+  if (!override.stats?.length && !hasPlacementPoints && !hasMatchPoints && !ownFactors) return cfg;
   return {
     ...cfg,
     ...(override.stats?.length ? { stats: mergeStatsByField(cfg.stats ?? [], override.stats) } : {}),
     ...(hasPlacementPoints ? { placementPoints: override.placementPoints } : {}),
     ...(ownMatchPart ? { matchParticipationPoints: override.matchParticipationPoints } : {}),
     ...(setNum(override.matchWinPoints) ? { matchWinPoints: override.matchWinPoints } : {}),
+    ...(ownFactors ? { scoreFactors: sanitizeScoreFactors(override.scoreFactors) } : {}),
   };
 }
 
@@ -216,7 +223,7 @@ export function statDisplayName(field: string): string {
  *  unverändert additiv. */
 export function computeTurnierpunkte(
   matches: { entries: { userId: string | null; statsJson: string | null }[] }[],
-  cfg: { stats: { field: string; pointsPer: number }[]; matchWinStatKeys?: string[]; winnerStatKeys?: string[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number },
+  cfg: { stats: { field: string; pointsPer: number }[]; matchWinStatKeys?: string[]; winnerStatKeys?: string[]; placementPoints?: Record<string, number>; matchParticipationPoints?: number; matchWinPoints?: number; scoreFactors?: ScoreFactor[] },
   format?: string,
 ): Record<string, number> {
   const winnerStatSet = new Set(cfg.winnerStatKeys ?? []);
@@ -226,6 +233,8 @@ export function computeTurnierpunkte(
   const perMatch = setNum(cfg.matchParticipationPoints) ? cfg.matchParticipationPoints : 0;
   const perMatchWin = setNum(cfg.matchWinPoints) && matchWinStatSet.size === 0 ? cfg.matchWinPoints : 0;
   const isAvg = format === "avg_stats";
+  // Multiplikator-Regeln: multipliziert die eingetragenen Stats, nie Teilnahme, Platzierung oder Match Win
+  const factors = format === SCORE_FACTOR_FORMAT ? cfg.scoreFactors ?? [] : [];
   // avg_stats: Match Win zählt wie ein ⚔️-Stat im Durchschnitt (Siegquote × Punkte), nicht als Summe
   const statList = isAvg && perMatchWin ? [...cfg.stats, { field: "Match Win", pointsPer: perMatchWin }] : cfg.stats;
   const rawTotals: Record<string, number> = {};
@@ -261,7 +270,10 @@ export function computeTurnierpunkte(
           continue;
         }
         const val = Number(s[sourceKey] ?? 0);
-        if (val && pointsPer) rawTotals[entry.userId] = (rawTotals[entry.userId] ?? 0) + val * pointsPer;
+        if (val && pointsPer) {
+          const mult = factors.length && !matchWinStatSet.has(field) ? multiplierFor(field, factors, s) : 1;
+          rawTotals[entry.userId] = (rawTotals[entry.userId] ?? 0) + val * pointsPer * mult;
+        }
       }
       const placementPts = extractPlacementPoints(s, cfg.placementPoints);
       if (placementPts) placementTotals[entry.userId] = (placementTotals[entry.userId] ?? 0) + placementPts;
@@ -286,7 +298,8 @@ export function computeTurnierpunkte(
       if (sum) totals[userId] = sum;
     }
   } else {
-    Object.assign(totals, rawTotals);
+    // Mit Faktor auf 2 Nachkommastellen — sonst trennen Rundungsfehler einen Gleichstand (3 × 1,1)
+    for (const [uid, sum] of Object.entries(rawTotals)) totals[uid] = factors.length ? Math.round(sum * 100) / 100 : sum;
   }
   for (const [userId, pts] of Object.entries(placementTotals)) {
     totals[userId] = (totals[userId] ?? 0) + pts;

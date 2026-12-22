@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { playerRegistrationBlock } from "@/lib/event-registration";
+import { isApprovedFor, playerRegistrationBlock, REGISTRATION_SELECT } from "@/lib/event-registration";
+import { effectiveGate } from "@/lib/registration-gate";
 import { joinWaitlist, leaveWaitlist } from "@/lib/event-waitlist";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 
@@ -17,9 +18,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true, registrationLocked: true,
-      registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true, format: true,
-      series: { select: { registrationLocked: true, squadId: true, hidden: true } },
+      ...REGISTRATION_SELECT,
       _count: { select: { registrations: { where: { role: { not: "spectator" } } }, matches: true } },
     },
   });
@@ -28,9 +27,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (existing && existing.role !== "spectator") return NextResponse.json({ error: "Du bist schon als Spieler dabei" }, { status: 400 });
 
   const drawn = isDrawFormat(event.format) && event._count.matches > 0;
-  const block = await playerRegistrationBlock({ ...event, drawn }, userId, event._count.registrations);
+  const gate = effectiveGate(event);
+  const approvalMissing = !!gate && !(await isApprovedFor(prisma, userId, eventId, event.seriesId, gate));
+  const block = await playerRegistrationBlock({ ...event, drawn, approvalMissing }, userId, event._count.registrations);
   if (!block) return NextResponse.json({ error: "Es ist noch ein Platz frei. Melde dich direkt an." }, { status: 409 });
-  if (block.reason !== "full") return NextResponse.json({ error: block.error }, { status: block.status });
+  if (block.reason !== "full") return NextResponse.json({ error: block.error, reason: block.reason }, { status: block.status });
 
   const { position } = await joinWaitlist(userId, eventId);
   return NextResponse.json({ ok: true, position }, { status: 201 });

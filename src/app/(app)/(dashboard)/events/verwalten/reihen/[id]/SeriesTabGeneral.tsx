@@ -14,6 +14,8 @@ import IconPicker from "@/components/IconPicker";
 import { FormatSelect } from "@/components/FormatPicker";
 import { inputCls, PLATFORMS, Section, Field } from "./series-shared";
 import GameVoteSettings from "./GameVoteSettings";
+import SeriesRegistrationGate from "./SeriesRegistrationGate";
+import { gateAvailable } from "@/lib/registration-gate";
 import type { SeriesDetail } from "./useSeriesDetail";
 
 /** Reiter "Allgemein": Kategorie, Cover, Spiel und Format, Turniervorlage und Discord.
@@ -68,6 +70,12 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
                 </select>
               )}
             </div>
+            {!registrationLocked && !isArchived && gateAvailable({
+              category: series.category, type: ctx.isTournamentSeries || series.category === "competitive" ? "tournament" : "community", game: series.fixedGame,
+              teamMode: !!ctx.termTemplate?.team, squadId: squadId || null,
+            }) && (
+              <SeriesRegistrationGate seriesId={series.id} initialJson={series.registrationGateJson ?? null} />
+            )}
           </Section>
 
           {/* Kategorie */}

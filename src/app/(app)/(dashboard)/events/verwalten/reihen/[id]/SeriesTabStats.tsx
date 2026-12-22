@@ -5,6 +5,8 @@ import { Vote, Flame, Trophy } from "@/components/icons";
 import { dominionTriggerOptions, DOMINION_SPECTATOR } from "@/lib/dominion-triggers";
 import StatRowsEditor from "@/components/admin/StatRowsEditor";
 import MatchParticipationField from "@/components/admin/MatchParticipationField";
+import ScoreFactorEditor from "@/components/admin/ScoreFactorEditor";
+import { SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { inputCls, Section } from "./series-shared";
@@ -13,7 +15,7 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Teil des Reiters "Wertung" (SeriesTabScoring): Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
+  const { fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
   const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
   // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
   // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
@@ -43,6 +45,13 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               showMatchWinToggle={isTournamentSeries && (!fixedFormat || supportsMatchWin(fixedFormat))}
             />
             <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts} className={inputCls} />
+            {isTournamentSeries && (!fixedFormat || fixedFormat === SCORE_FACTOR_FORMAT) && (
+              <div className="mt-3 pt-3 border-t border-line">
+                <ScoreFactorEditor value={scoreFactors} onChange={setScoreFactors} statFields={eventStatFields}
+                  warning={!eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
+                  hint={fixedFormat ? "Einzelne Termine können abweichen (Reiter „Spielplan“)." : "Gilt für Termine im Skill-Index-Modus, einzelne können abweichen (Reiter „Spielplan“)."} />
+              </div>
+            )}
           </Section>
 
           {eventStatFields.length > 0 && (

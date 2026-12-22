@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { RotateCcw, Trash2, Check, Minus, Plus as PlusIcon, RefreshCw, Swords, X, Pencil } from "@/components/icons";
 import { PLACEMENT_STAT_KEY } from "@/lib/series-event-points";
 import { NumberInput } from "@/components/ui/NumberInput";
+import ScoreFactorSelect, { factorChoicesOf } from "@/components/match-results/ScoreFactorSelect";
+import type { ScoreFactor } from "@/lib/score-factor";
 import { userName, fmtDate, nowForDatetimeLocal, type User, type Match, type MatchEntry, type Tournament } from "./TournamentManager";
 import StatRoundFields, { StatRoundMetaEditor } from "./StatRoundFields";
 import { sortStatRounds, statRoundLabel } from "@/lib/tournaments/stat-rounds";
@@ -90,6 +92,8 @@ interface Props {
   /** Durchschnittswerte: Stat-Werte mit bis zu 2 Nachkommastellen (Eingabefeld statt +/−) */
   decimalStats?: boolean;
   visibleStatFields: string[];
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen), je Spieler zu wählen */
+  scoreFactors?: ScoreFactor[];
   placementPoints?: Record<string, number> | null;
   supportsDraw: boolean;
   rounds: number;
@@ -148,7 +152,7 @@ interface Props {
 export default function TournamentManagerMobile({
   tournament, allUsers, loading,
   isFfa, addBlocked = false, isCoop, trackMatchWin, trackPlacement, isLiga, is1v1, isRoundRobin, formatLabel, decimalStats = false,
-  visibleStatFields, placementPoints, supportsDraw, rounds,
+  visibleStatFields, scoreFactors = [], placementPoints, supportsDraw, rounds,
   scores1v1, setScores1v1, ffaEdits, setFfaField,
   teamAssign, setTeamAssign, matchWin, setMatchWin, matchWinAll, setMatchWinAll,
   validateTeamAssignment, submit1v1, submitFfa, changeMatchPlayer, resetMatch, deleteMatch, generateRoundRobinMatches, canGenerate, isBracketFormat,
@@ -320,6 +324,7 @@ export default function TournamentManagerMobile({
             trackPlacement={trackPlacement}
             placementPoints={placementPoints}
             visibleStatFields={visibleStatFields}
+            scoreFactors={scoreFactors}
             decimalStats={decimalStats}
             ffaEdits={ffaEdits}
             setFfaField={setFfaField}
@@ -644,7 +649,7 @@ function FocusedDuelCard({
 
 /* ── FFA / Kooperativ / Ø-Stats: pro Teilnehmer Stat-Stepper statt Zahlenfeld ── */
 function FocusedFfaCard({
-  match, changeMatchPlayer, allUsers, isCoop, trackMatchWin, trackPlacement, placementPoints, visibleStatFields, decimalStats = false,
+  match, changeMatchPlayer, allUsers, isCoop, trackMatchWin, trackPlacement, placementPoints, visibleStatFields, scoreFactors = [], decimalStats = false,
   ffaEdits, setFfaField, teamAssign, setTeamAssign, matchWin, setMatchWin, matchWinAll, setMatchWinAll,
   validateTeamAssignment, loading, onSave, onReset,
 }: {
@@ -656,6 +661,8 @@ function FocusedFfaCard({
   trackPlacement: boolean;
   placementPoints?: Record<string, number> | null;
   visibleStatFields: string[];
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen), je Spieler zu wählen */
+  scoreFactors?: ScoreFactor[];
   decimalStats?: boolean;
   ffaEdits: Record<string, Record<string, Record<string, string>>>;
   setFfaField: (matchId: string, userId: string, field: string, val: string) => void;
@@ -810,6 +817,10 @@ function FocusedFfaCard({
                   </div>
                 ))}
               </div>
+              <ScoreFactorSelect factors={scoreFactors} disabled={!entry.userId}
+                value={{ ...factorChoicesOf(parseStats(entry.statsJson)), ...factorChoicesOf(ed[entry.userId ?? ""]) }}
+                onChange={(k, v) => setFfaField(match.id, entry.userId ?? "", k, v)}
+                className="h-11 w-full rounded-control border border-line-strong bg-canvas px-3 text-sm text-fg" />
             </div>
           );
         })}

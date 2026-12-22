@@ -33,11 +33,8 @@ export interface Trophy3DItem {
   fixRotation?: [number, number, number];
   /** Zusatztext unter dem Titel, z.B. Datum. */
   meta?:        string;
-  /** Aktueller Halter (bei Wanderpokalen) — verlinkt auf dessen Profil. */
-  holderUserId?:     string | null;
-  holderName?:       string | null;
-  holderAvatarUrl?:  string | null;
-  holderRankPoints?: number | null;
+  /** Aktuelle Halter (bei Wanderpokalen, nach Teamsieg mehrere) — verlinkt auf deren Profile. */
+  holders?:     { userId: string; name: string; avatarUrl: string | null }[];
 }
 
 interface Props {
@@ -105,6 +102,28 @@ function TrophyCanvas({ item, interactive }: { item: Trophy3DItem; interactive: 
   );
 }
 
+/** Aktuelle Halter mit Profilbild und Rangrahmen — nach einem Teamsieg alle nebeneinander. */
+function TrophyHolders({ holders, className = "" }: { holders: Trophy3DItem["holders"]; className?: string }) {
+  if (!holders?.length) return null;
+  return (
+    <div className={className}>
+      <p className="text-[9px] text-amber-400/80 uppercase tracking-wider font-semibold">
+        {holders.length > 1 ? "Aktuelle Halter" : "Aktueller Halter"}
+      </p>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
+        {holders.map(h => (
+          <Link key={h.userId} href={`/profile/${h.userId}`} className="inline-flex items-center gap-2 min-w-0 group/holder">
+            <RankedAvatar userId={h.userId} src={h.avatarUrl} alt={h.name} size={holders.length > 1 ? 28 : 40} rounded="full" />
+            <span className="text-xs text-gray-200 font-medium group-hover/holder:text-primary-fg transition-colors truncate max-w-[140px]">
+              {h.name}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Trophy3DViewer({ items, emptyMessage = "Noch keine Pokale" }: Props) {
   const [index, setIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -147,18 +166,7 @@ export default function Trophy3DViewer({ items, emptyMessage = "Noch keine Pokal
           {current.meta && <p className="text-xs text-gray-500 mt-0.5 truncate">{current.meta}</p>}
 
           {/* Aktueller Halter (Wanderpokal) — deutlich sichtbar mit echtem Profilbild + Rangrahmen */}
-          {current.holderUserId && (
-            <Link href={`/profile/${current.holderUserId}`} className="inline-flex items-center gap-2 mt-2 group/holder">
-              <RankedAvatar userId={current.holderUserId} src={current.holderAvatarUrl ?? null}
-                alt={current.holderName ?? "Halter"} size={40} rounded="full" />
-              <span className="text-left min-w-0">
-                <span className="block text-[9px] text-amber-400/80 uppercase tracking-wider font-semibold">Aktueller Halter</span>
-                <span className="block text-xs text-gray-200 font-medium group-hover/holder:text-primary-fg transition-colors truncate max-w-[140px]">
-                  {current.holderName ?? "Unbekannt"}
-                </span>
-              </span>
-            </Link>
-          )}
+          <TrophyHolders holders={current.holders} className="mt-2" />
         </div>
       </div>
 
@@ -184,18 +192,7 @@ export default function Trophy3DViewer({ items, emptyMessage = "Noch keine Pokal
           <TrophyCanvas item={current} interactive />
         </div>
         {current.meta && <p className="text-xs text-gray-500 text-center mt-3">{current.meta}</p>}
-        {current.holderUserId && (
-          <Link href={`/profile/${current.holderUserId}`} className="flex items-center justify-center gap-2 mt-3 group/holder">
-            <RankedAvatar userId={current.holderUserId} src={current.holderAvatarUrl ?? null}
-              alt={current.holderName ?? "Halter"} size={40} rounded="full" />
-            <span className="text-left">
-              <span className="block text-[9px] text-amber-400/80 uppercase tracking-wider font-semibold">Aktueller Halter</span>
-              <span className="block text-sm text-gray-200 font-medium group-hover/holder:text-primary-fg transition-colors">
-                {current.holderName ?? "Unbekannt"}
-              </span>
-            </span>
-          </Link>
-        )}
+        <TrophyHolders holders={current.holders} className="mt-3 flex flex-col items-center" />
       </Modal>
     </div>
   );

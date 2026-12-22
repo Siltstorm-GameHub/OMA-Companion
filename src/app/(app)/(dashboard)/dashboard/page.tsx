@@ -50,6 +50,7 @@ import {
   type HomeMatch, type HomeRankRow, type HomeSeriesRow, type HomeSquad, type HomeUpcoming,
 } from "./HomeModules";
 import { getScopeTitle } from "@/lib/wanderpocal";
+import { effectiveGate } from "@/lib/registration-gate";
 import { loadHomeWanderpokale } from "@/lib/wanderpokal-vitrine";
 
 /** Kürzlich abgeschlossenes Event mit Ergebnis — Chip "Ergebnisse: …" in der Aufgabenleiste */
@@ -631,6 +632,8 @@ export default async function DashboardPage() {
       playerCount: players.length,
       isRegistered,
       canSelfRegister: !(ev.registrationLocked || ev.series?.registrationLocked) && squadOk,
+      gated: !!effectiveGate(ev),
+      request: effectiveGate(ev) ? viewer.requests.get(ev.id) ?? null : null,
       gameVoteOpen: ev.gameVote?.status === "open",
       gameVoteMissing: !!userId && ev.gameVote?.status === "open" && squadOk && (ev.gameVote?.ballots.length ?? 0) === 0,
       pollMissingVote: !!userId && !!openPoll && openPoll.votes.length === 0,

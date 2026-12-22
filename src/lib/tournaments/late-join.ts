@@ -5,6 +5,7 @@
 // Runde mit der höchsten Nummer.
 
 import { prisma } from "@/lib/prisma";
+import { isPeriodEvent } from "@/lib/event-period";
 import { isStatFormat, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Reine Auswahl (testbar): welche Runde bekommt den Nachzügler? */
@@ -13,6 +14,14 @@ export function pickCurrentRound<T extends { id: string; position: number; start
   const live = rounds.filter(r => r.startedAt);
   const pool = live.length > 0 ? live : rounds;
   return pool.reduce((best, r) => (r.position > best.position ? r : best));
+}
+
+/** Nach dem Anmelden: läuft das Zeitraum-Event schon, den Spieler gleich in die laufende Runde aufnehmen. */
+export async function joinRunningRound(eventId: string, userId: string, now = new Date()): Promise<void> {
+  const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { startAt: true, endAt: true, format: true } });
+  if (ev && isPeriodEvent(ev) && ev.endAt && ev.endAt > now && ev.startAt <= now) {
+    await addLateJoinerToCurrentRound(eventId, userId, ev.format);
+  }
 }
 
 /**

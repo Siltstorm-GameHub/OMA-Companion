@@ -9,6 +9,8 @@ import ProofUploader from "@/components/match-results/ProofUploader";
 import ImageLightbox from "@/components/ImageLightbox";
 import { Check, ChevronDown, X } from "@/components/icons";
 import { NumberInput } from "@/components/ui/NumberInput";
+import ScoreFactorSelect, { factorChoicesOf, FactorPreview, missingChoiceText, withUncheckedNo, type FactorPreviewConfig } from "@/components/match-results/ScoreFactorSelect";
+import { needsInput, type ScoreFactor } from "@/lib/score-factor";
 
 type U = { id: string; name: string | null; username: string | null; image?: string | null };
 export type ReportMatch = {
@@ -146,8 +148,11 @@ function SubmissionTimeline({ s }: { s: MySubmission }) {
 }
 
 export function MatchForm({
-  eventId, m, subject, s, statFields, locked, beforeSubmit, bare = false, statStep = "1",
+  eventId, m, subject, s, statFields, locked, beforeSubmit, bare = false, statStep = "1", scoreFactors = [], pointsCfg = null,
 }: {
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen), die der Spieler wählen muss, und die Eventpunkte-Konfiguration für die Vorschau */
+  scoreFactors?: ScoreFactor[];
+  pointsCfg?: FactorPreviewConfig | null;
   /** Schrittweite der Stat-Felder: "0.01" bei Durchschnittswerten (2 Nachkommastellen), sonst ganze Zahlen */
   statStep?: string;
   beforeSubmit: () => Promise<boolean>;
@@ -166,8 +171,10 @@ export function MatchForm({
   const [score1, setScore1] = useState(s?.score1?.toString() ?? "");
   const [score2, setScore2] = useState(s?.score2?.toString() ?? "");
   const [stats, setStats] = useState<Record<string, string>>(
-    Object.fromEntries(Object.entries(initialStats).map(([k, v]) => [k, String(v)])),
+    Object.fromEntries(Object.entries(initialStats).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, String(v)])),
   );
+  const [choices, setChoices] = useState<Record<string, string>>(() => withUncheckedNo(scoreFactors, factorChoicesOf(initialStats)));
+  const factorError = m.isDuel ? null : missingChoiceText(scoreFactors, choices);
   const [note, setNote] = useState(s?.note ?? "");
   const [advancerId, setAdvancerId] = useState(s?.advancerId ?? "");
   // K.O.-Spiel: Einzelspiel mit Gleichstand bzw. Rückspiel (Gleichstand im Gesamtergebnis möglich) → wer kommt weiter?
@@ -235,6 +242,7 @@ export function MatchForm({
 
   async function submit() {
     if (askAdvancer && m.leg !== 2 && !advancerId) return toast.error("Gleichstand im K.O.-Spiel: bitte angeben, wer nach Elfmeterschießen weiterkommt");
+    if (factorError) return toast.error(factorError);
     if (!(await beforeSubmit())) return;
     setBusy(true);
     try {
@@ -243,7 +251,7 @@ export function MatchForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           matchId: m.id,
-          ...(m.isDuel ? { score1, score2, advancerId: askAdvancer && advancerId ? advancerId : null } : { statsJson: stats, forUserId: subject?.id }),
+          ...(m.isDuel ? { score1, score2, advancerId: askAdvancer && advancerId ? advancerId : null } : { statsJson: stats, factors: choices, forUserId: subject?.id }),
           note,
           screenshotUrls: urls,
         }),
@@ -391,7 +399,7 @@ export function MatchForm({
               </div>
             )}
 
-            <Step n={1} title={m.isDuel ? "Ergebnis" : "Werte"} done={m.isDuel ? score1 !== "" && score2 !== "" : Object.values(stats).some(v => v !== "")}>
+            <Step n={1} title={m.isDuel ? "Ergebnis" : "Werte"} done={m.isDuel ? score1 !== "" && score2 !== "" : Object.values(stats).some(v => v !== "") && !factorError}>
               {m.isDuel ? (
                 <div className="space-y-2 rounded-control bg-surface-2/60 p-3">
                   <div className="grid grid-cols-2 gap-3">
@@ -419,7 +427,15 @@ export function MatchForm({
                       />
                     </label>
                   ))}
+                  <ScoreFactorSelect checkbox factors={scoreFactors} value={choices} className={inputCls}
+                    onChange={(k, v) => setChoices({ ...choices, [k]: v })} />
                 </div>
+              )}
+              {!m.isDuel && scoreFactors.length > 0 && (
+                <>
+                  <p className="text-xs text-muted">Trag deine Werte so ein, wie sie im Spiel stehen. Multiplikatoren werden automatisch eingerechnet.</p>
+                  {pointsCfg && <FactorPreview factors={scoreFactors} cfg={pointsCfg} stats={stats} choices={choices} />}
+                </>
               )}
 
               {askAdvancer && m.player1 && m.player2 && (
@@ -494,8 +510,9 @@ const MULTI = "__multi__";
  * werden übersprungen.
  */
 function MultiForm({
-  eventId, m, userId, submissions, statFields, locked, beforeSubmit, statStep = "1",
+  eventId, m, userId, submissions, statFields, locked, beforeSubmit, statStep = "1", scoreFactors = [],
 }: {
+  scoreFactors?: ScoreFactor[];
   statStep?: string;
   beforeSubmit: () => Promise<boolean>;
   eventId: string;
@@ -511,7 +528,7 @@ function MultiForm({
     m.players.map(p => {
       const s = submissions.find(x => x.matchId === m.id && x.subjectId === p.id);
       const st: Record<string, number> = s?.statsJson ? JSON.parse(s.statsJson) : {};
-      return [p.id, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, String(v)]))];
+      return [p.id, withUncheckedNo(scoreFactors, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, String(v)])))];
     }),
   ));
   const [urls, setUrls] = useState<string[]>([]);
@@ -522,6 +539,8 @@ function MultiForm({
 
   async function submit() {
     if (filled.length === 0) return toast.error("Bitte für mindestens einen Spieler Werte eintragen");
+    const incomplete = filled.filter(p => missingChoiceText(scoreFactors, rows[p.id]));
+    if (incomplete.length > 0) return toast.error(`${missingChoiceText(scoreFactors, rows[incomplete[0].id])} (${incomplete.map(uname).join(", ")})`);
     if (!(await beforeSubmit())) return;
     setBusy(true);
     let ok = 0;
@@ -529,11 +548,11 @@ function MultiForm({
     try {
       // Nacheinander — jede Meldung wird serverseitig einzeln geprüft und eingetragen
       for (const p of filled) {
-        const stats = Object.fromEntries(Object.entries(rows[p.id] ?? {}).filter(([, v]) => v.trim() !== ""));
+        const stats = Object.fromEntries(Object.entries(rows[p.id] ?? {}).filter(([k, v]) => !k.startsWith("_") && v.trim() !== ""));
         const res = await fetch(`/api/tournaments/${eventId}/submissions`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ matchId: m.id, statsJson: stats, forUserId: p.id, note, screenshotUrls: urls }),
+          body: JSON.stringify({ matchId: m.id, statsJson: stats, factors: rows[p.id], forUserId: p.id, note, screenshotUrls: urls }),
         });
         if (res.ok) ok++;
         else {
@@ -564,6 +583,7 @@ function MultiForm({
             <tr className="text-xs text-subtle uppercase tracking-wider">
               <th className="text-left py-1 pr-2 font-medium">Spieler</th>
               {statFields.map(f => <th key={f} className="text-left py-1 px-1 font-medium">{f}</th>)}
+              {scoreFactors.filter(needsInput).map(f => <th key={f.id} className="text-left py-1 px-1 font-medium">{f.name}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -575,6 +595,12 @@ function MultiForm({
                     <NumberInput min={0} step={statStep} inputMode={statStep === "1" ? "numeric" : "decimal"} value={rows[p.id]?.[f] ?? ""}
                       onChange={e => setRows(prev => ({ ...prev, [p.id]: { ...prev[p.id], [f]: e.target.value } }))}
                       className={inputCls} />
+                  </td>
+                ))}
+                {scoreFactors.filter(needsInput).map(f => (
+                  <td key={f.id} className="py-1 px-1 min-w-[130px]">
+                    <ScoreFactorSelect checkbox factors={[f]} value={factorChoicesOf(rows[p.id])} showLabel={false} className={inputCls}
+                      onChange={(k, v) => setRows(prev => ({ ...prev, [p.id]: { ...prev[p.id], [k]: v } }))} />
                   </td>
                 ))}
               </tr>
@@ -607,7 +633,12 @@ export default function MatchResultSubmit({
   locked,
   startAt,
   statStep = "1",
+  scoreFactors = [],
+  pointsCfg = null,
 }: {
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen), die der Spieler wählen muss, und die Eventpunkte-Konfiguration für die Vorschau */
+  scoreFactors?: ScoreFactor[];
+  pointsCfg?: FactorPreviewConfig | null;
   /** "0.01" bei Durchschnittswerten (Ergebnisse mit bis zu 2 Nachkommastellen) */
   statStep?: string;
   eventId: string;
@@ -711,6 +742,7 @@ export default function MatchResultSubmit({
               userId={userId}
               submissions={submissions}
               statFields={statFields}
+              scoreFactors={scoreFactors}
               statStep={statStep}
               locked={locked}
               beforeSubmit={guardEarly}
@@ -723,6 +755,8 @@ export default function MatchResultSubmit({
               subject={subject}
               s={submission}
               statFields={statFields}
+              scoreFactors={scoreFactors}
+              pointsCfg={pointsCfg}
               statStep={statStep}
               locked={locked}
               beforeSubmit={guardEarly}

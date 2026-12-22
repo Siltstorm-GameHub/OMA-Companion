@@ -24,6 +24,8 @@ import { isChallengeSeriesEvent } from "@/lib/series-schedule-server";
 import { getStudioUser } from "@/lib/studio/auth";
 import { recordCalibrationUse } from "@/lib/studio/calibration";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
+import { pickFactorChoices } from "@/lib/score-factor";
+import { activeScoreFactors } from "@/lib/score-factor-active";
 import { TEAM_KEY, isTeamRelation, teamForReport, teamOf } from "@/lib/tournaments/match-teams";
 
 /** Angaben der Desktop-App zur Ergebniserkennung (siehe MatchResultSubmission.ocrJson) säubern. */
@@ -142,6 +144,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     body.note = "Ergebnis des Gegners bestätigt";
   }
 
+  // Angaben zu den Multiplikator-Regeln (z.B. Rolle, Wellen), siehe lib/score-factor.ts
+  const factorChoices = isDuel ? {} : pickFactorChoices(
+    activeScoreFactors({ ...match.event, seriesStatConfig: match.event.series?.seriesStatConfig ?? null }), body.factors);
+
   try {
     const data = {
       eventId,
@@ -153,7 +159,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       score: cleanInt(body.score, 10_000_000),
       statsJson: (() => {
         const s: Record<string, number | string> | null = cleanStats(body.statsJson, statDecimalsFor(match.event.format));
-        if (isDuel || !tracksMatchWin({ ...match.event, seriesStatConfig: match.event.series?.seriesStatConfig ?? null })) return s ? JSON.stringify(s) : null;
+        if (isDuel || !tracksMatchWin({ ...match.event, seriesStatConfig: match.event.series?.seriesStatConfig ?? null })) return s ? JSON.stringify({ ...s, ...factorChoices }) : null;
         // Match Win mit zwei Teams: die App meldet, ob der Spieler im Team des Melders war -> Team A/B der Runde
         const out: Record<string, number | string> = { ...(s ?? {}) };
         if (out["Match Win"] != null) out["Match Win"] = Number(out["Match Win"]) > 0 ? 1 : 0;
@@ -166,7 +172,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             matchWin: typeof out["Match Win"] === "number" ? out["Match Win"] : null,
           });
         }
-        return Object.keys(out).length ? JSON.stringify(out) : null;
+        return Object.keys(out).length ? JSON.stringify({ ...out, ...factorChoices }) : null;
       })(),
       note: typeof body.note === "string" && body.note.trim() ? body.note.trim().slice(0, MAX_NOTE_LENGTH) : null,
       screenshotUrls: JSON.stringify(urls),
@@ -258,7 +264,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const sub = await prisma.matchResultSubmission.findFirst({ where: { id: body.submissionId, eventId } });
   if (!sub) return NextResponse.json({ error: "Meldung nicht gefunden" }, { status: 404 });
   // Durchschnittswerte erlauben bei einer Korrektur ebenfalls 2 Nachkommastellen
-  const statDecimals = statDecimalsFor((await prisma.event.findUnique({ where: { id: eventId }, select: { format: true } }))?.format);
+  const ev = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      format: true, statFields: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
+      series: { select: { seriesStatConfig: true } },
+    },
+  });
+  const statDecimals = statDecimalsFor(ev?.format);
+  const factors = ev ? activeScoreFactors({ ...ev, seriesStatConfig: ev.series?.seriesStatConfig ?? null }) : [];
 
   const reviewNote =
     typeof body.reviewNote === "string" && body.reviewNote.trim() ? body.reviewNote.trim().slice(0, MAX_NOTE_LENGTH) : null;
@@ -297,7 +311,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               statsJson: (() => {
                 const s: Record<string, number | string> | null = cleanStats(body.statsJson, statDecimals);
                 const t = teamOf(original.statsJson);
-                return t ? { ...(s ?? {}), [TEAM_KEY]: t } : s;
+                const markers = { ...(t && { [TEAM_KEY]: t }), ...pickFactorChoices(factors, body.factors ?? original.statsJson) };
+                return Object.keys(markers).length ? { ...(s ?? {}), ...markers } : s;
               })(),
             }
           : original;

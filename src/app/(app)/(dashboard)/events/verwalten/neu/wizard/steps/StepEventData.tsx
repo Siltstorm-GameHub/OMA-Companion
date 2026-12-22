@@ -18,6 +18,7 @@ import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
 import TeamModeFields from "@/components/teams/TeamModeFields";
+import RegistrationGateFields from "@/components/events/RegistrationGateFields";
 
 // Anzeige der Spielerzahl aus der Termin-Vorlage der Reihe
 function playersLabel(d: ReturnType<typeof seriesTermDefaults>): string {
@@ -312,6 +313,11 @@ export default function StepEventData({ w }: { w: EventWizard }) {
             <input type="datetime-local" value={w.registrationClosesAt} onChange={e => w.setRegistrationClosesAt(e.target.value)}
               className={inputCls} style={inputStyle} />
             <p className="text-xs text-subtle mt-1">Leer = Anmeldung bis zum Start. Praktisch bei Turnieren, damit vor der Auslosung niemand mehr dazukommt.</p>
+          </div>
+        )}
+        {w.eventGateAvail && (
+          <div className="mt-4">
+            <RegistrationGateFields value={w.eventGate} onChange={w.setEventGate} series={w.seriesMode === "new"} inherited={w.inheritedGate} />
           </div>
         )}
       </div>

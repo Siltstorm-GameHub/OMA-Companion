@@ -28,6 +28,12 @@ const same = (): SeasonState => ({
 });
 
 describe("seasonChanges", () => {
+  test("Bestätigung der Anmeldungen", () => {
+    const gate = { approval: true, proof: true, proofText: "Profil", askName: false, askRank: false, scope: "season" as const };
+    assert.equal(seasonChanges({ ...prev, registrationGate: gate }, { ...same(), registrationGate: { ...gate } }).length, 0);
+    assert.match(seasonChanges(prev, { ...same(), registrationGate: gate }).join(), /Keine Bestätigung nötig → Bestätigung nötig/);
+    assert.match(seasonChanges({ ...prev, registrationGate: gate }, { ...same(), registrationGate: { ...gate, proofText: "Rang" } }).join(), /Text zum Screenshot/);
+  });
   test("Wechsel auf Spielwahl per Abstimmung wird genannt", () => {
     const cur = same();
     cur.variousGames = true; cur.fixedGame = ""; cur.gameVote = true;

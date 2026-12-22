@@ -6,15 +6,17 @@ import { Camera, X, Loader2 } from "@/components/icons";
 import FileDropZone from "@/components/FileDropZone";
 import ImageLightbox from "@/components/ImageLightbox";
 
-/** Mehrere Screenshots als Ergebnis-Nachweis hochladen (Upload-Kind "match-proof"). */
+/** Mehrere Screenshots als Nachweis hochladen: Ergebnis-Meldung ("match-proof") oder Anmeldung ("registration-proof"). */
 export default function ProofUploader({
   value,
   onChange,
   max = 4,
+  kind = "match-proof",
 }: {
   value: string[];
   onChange: (urls: string[]) => void;
   max?: number;
+  kind?: "match-proof" | "registration-proof";
 }) {
   const [uploading, setUploading] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -27,7 +29,7 @@ export default function ProofUploader({
       for (const file of Array.from(files).slice(0, max - value.length)) {
         const body = new FormData();
         body.append("file", file);
-        body.append("kind", "match-proof");
+        body.append("kind", kind);
         const res = await fetch("/api/upload", { method: "POST", body });
         const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
         if (!res.ok || !data.url) {

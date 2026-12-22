@@ -1,5 +1,7 @@
 "use client";
 import StatFieldEditor from "@/components/StatFieldEditor";
+import ScoreFactorEditor from "@/components/admin/ScoreFactorEditor";
+import { SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
 import StatPointsTable from "@/components/StatPointsTable";
 import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
@@ -82,6 +84,13 @@ export default function StepTournament({ w }: { w: EventWizard }) {
               Eventpunkte, 0 = aus. Später änderbar im Reiter „Spielplan“.
             </p>
           </div>
+          {format === SCORE_FACTOR_FORMAT && (
+            <div className="mt-4 pt-4 border-t border-line">
+              <ScoreFactorEditor value={w.scoreFactors} onChange={w.setScoreFactors} statFields={statFields}
+                hint={selectedSeries ? "Ohne eigene Regeln gelten die der Reihe, falls sie welche hat." : undefined}
+                warning={statFields.some(f => statPointsByField[f]) ? null : "Noch gibt keine Statistik Punkte. Trage oben Punkte pro Statistik ein, z. B. 1."} />
+            </div>
+          )}
           {supportsCommunityGoal(format) && (
             <div className="mt-4 pt-4 border-t border-line">
               <CommunityGoalEditor value={communityGoal} onChange={setCommunityGoal} statFields={statFields} inSeries={!!selectedSeries}

@@ -1,4 +1,5 @@
 import React from "react";
+import { SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
 import { Glyph } from "@/components/ui/Glyph";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { eventHasPlacement, eventRewardOf, participationRewardOf } from "@/lib/event-placement";
@@ -92,6 +93,8 @@ import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-r
 import { bookedEventRankPoints, type RecalcCompletion } from "@/lib/reward-recalc";
 import { buildEventScoringSummary } from "@/lib/event-scoring-summary";
 import { DEFAULT_ADVANCE_PER_GROUP, GROUP_KNOCKOUT_FORMAT, aggregateKnockoutTies, computeLeagueStandings, groupLetter, groupMembers, knockoutRoundLabel, leagueMemberIds, parseGroupStageConfig, resolveGroupCount } from "@/lib/tournaments/groupStage";
+import { effectiveGate } from "@/lib/registration-gate";
+import type { RequestStatus } from "@/components/events/RegistrationRequestDialog";
 import NextMatches, { type UpcomingMatch } from "./NextMatches";
 import MyMatchCard from "./MyMatchCard";
 import { duelProgress, statProgress } from "@/lib/tournaments/progress";
@@ -166,7 +169,7 @@ export default async function TournamentDetailPage({
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true } },
+      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true, category: true, registrationGateJson: true } },
       streamingPartners: { include: { partner: { include: { user: { select: { id: true } } } } } },
       blocksTournament: { select: { stage: true } },
       blocksChallenge: { select: { id: true } },
@@ -335,6 +338,12 @@ export default async function TournamentDetailPage({
   const canUnregister = !(regStarted && !regPeriodOpen) && !lateReportPhase && event.matches.length === 0 && !event.completionData;
   // Warteliste: eigener Platz, falls voll und noch nicht dabei
   const myWaitlistPos = userId && isFullEvent && !isRegistered ? await waitlistPosition(userId, event.id) : null;
+  // Anmeldung mit Bestätigung (lib/registration-gate.ts): eigene offene oder abgelehnte Anfrage
+  const gate = effectiveGate(event);
+  const myRequest = gate && userId && !isRegistered ? await prisma.eventRegistrationRequest.findFirst({
+    where: { eventId, userId, status: { in: ["pending", "needs_proof", "rejected"] } }, select: { status: true, reviewNote: true },
+  }) : null;
+  const requestExpired = !!myRequest && myRequest.status !== "rejected" && ((regStarted && !regPeriodOpen) || isDrawn);
   const discordEventUrl = event.discordEventId && GUILD_ID
     ? `https://discord.com/events/${GUILD_ID}/${event.discordEventId}` : null;
   const discordChannelId = event.discordChannelId ?? event.series?.discordChannelId ?? null;
@@ -769,6 +778,8 @@ export default async function TournamentDetailPage({
     statFields: eventStatFieldList, seriesEventConfigJson: event.seriesEventConfigJson,
     seriesCfg: rawSeriesStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string }, completionData: event.completionData,
   });
+  // Multiplikator-Regeln (z.B. Rolle, Wellen): Auswahl beim Melden, multipliziert die Eventpunkte
+  const scoreFactors = usesEventPoints && format === SCORE_FACTOR_FORMAT ? turnierpunkteCfg.scoreFactors ?? [] : [];
   const turnierpunkteByUser: Record<string, number> = usesEventPoints
     ? computeTurnierpunkte(event.matches, turnierpunkteCfg, format)
     : {};
@@ -779,7 +790,7 @@ export default async function TournamentDetailPage({
     catch { return null; }
   })();
   const scoringSummary = buildEventScoringSummary(
-    turnierpunkteCfg, event.series ? (frozenSeriesCfg ?? rawSeriesStatCfg) : null, payout, usesEventPoints,
+    turnierpunkteCfg, event.series ? (frozenSeriesCfg ?? rawSeriesStatCfg) : null, payout, usesEventPoints, scoreFactors,
   );
   const rankStatField = usesEventPoints
     ? undefined
@@ -1054,6 +1065,9 @@ export default async function TournamentDetailPage({
         ),
       };
     }
+    if (canRegister && myRequest && !requestExpired && !(joinClosed && myRequest.status === "rejected")) {
+      return { dock: myRequest.status === "needs_proof", node: <RegisterButton key={myRequest.status} eventId={event.id} isRegistered={false} isFull={false} gated request={myRequest.status as RequestStatus} coins={participationCoins} /> };
+    }
     if (canRegister && joinClosed) {
       return { dock: false, node: <span className="text-sm text-muted">{isDrawn ? "Ausgelost · Anmeldung geschlossen" : deadlinePassed && !regStarted ? "Anmeldeschluss vorbei" : "Anmeldung geschlossen"}</span> };
     }
@@ -1069,7 +1083,7 @@ export default async function TournamentDetailPage({
         node: (
           <RegisterButton eventId={event.id} isRegistered={false} isFull={isFullEvent} discordEventUrl={discordEventUrl}
             joinLabel={lateReportPhase ? "Nachträglich einsteigen" : regPeriodOpen && regStarted ? "Jetzt einsteigen" : "Anmelden"} coins={participationCoins}
-            waitlist={{ position: myWaitlistPos }} checkIn={event.checkInEnabled} />
+            waitlist={{ position: myWaitlistPos }} checkIn={event.checkInEnabled} gated={!!gate} />
         ),
       };
     }
@@ -1094,6 +1108,12 @@ export default async function TournamentDetailPage({
     if (myPendingVote) return { tone: "teal", glyph: "vote", title: "Deine Stimme fehlt noch", text: "Die Abstimmung nach dem Event läuft.", action: jumpBtn("abstimmung", "Abstimmen") };
     if (pagePhase === "voting") return null;
     if (myWaitlistPos) return { tone: "amber", glyph: "clock", title: `Warteliste · Platz ${myWaitlistPos}`, text: "Wird ein Spielerplatz frei, rückst du automatisch nach und bekommst Bescheid." };
+    if (myRequest && !isSpectator) {
+      if (requestExpired) return { tone: "muted", glyph: "clock", title: "Nicht rechtzeitig bestätigt", text: "Deine Anfrage war beim Start noch offen. Frag beim Veranstalter nach, ob noch etwas geht." };
+      if (myRequest.status === "rejected") return { tone: "muted", glyph: "cross", title: "Anmeldung abgelehnt", text: myRequest.reviewNote ?? "Melde dich beim Veranstalter, wenn das ein Irrtum ist." };
+      if (myRequest.status === "needs_proof") return { tone: "amber", glyph: "warning", title: "Deine Anmeldung ist noch nicht fertig", text: myRequest.reviewNote ?? (gameVote && gameVote.status !== "closed" ? "Sobald das Spiel feststeht, reichst du die fehlenden Angaben nach." : "Es fehlen noch Angaben. Tipp auf „Angaben fehlen noch“ und reich sie nach.") };
+      return { tone: "amber", glyph: "clock", title: "Wartet auf Bestätigung", text: "Der Veranstalter prüft deine Anmeldung. Du bekommst Bescheid, bis dahin hast du noch keinen festen Platz." };
+    }
     if (isSpectator) {
       return {
         tone: "teal", glyph: "eye", title: "Du schaust zu",
@@ -1160,6 +1180,9 @@ export default async function TournamentDetailPage({
   const actionBar = (
     <div id="aktion" className="scroll-mt-36 border-t border-line px-3 py-3 sm:px-4 flex flex-wrap items-center gap-2">
       {primaryAction}
+      {gate && !isRegistered && !myRequest && canRegister && !joinClosed && !isRegistrationLocked && isSquadMember && (
+        <span className="text-sm text-muted">{gate.proof ? "Anmeldung mit Screenshot und Bestätigung" : "Der Veranstalter bestätigt jede Anmeldung"}</span>
+      )}
       {/* Zuschauen geht bis zum Abschluss der Spielphase — auch während das Event läuft */}
       {canRegister && event.spectatorMode && !isRegistered && (isSpectator || !gamePhaseComplete) && (
         <SpectatorRegisterButton eventId={event.id} isSpectator={isSpectator} reward={spectatorReward} />
@@ -1542,6 +1565,8 @@ export default async function TournamentDetailPage({
               locked={isParticipantEditLocked(event)}
               startAt={event.startAt.toISOString()}
               nextHint={myNextHint}
+              scoreFactors={scoreFactors}
+              pointsCfg={turnierpunkteCfg}
             />
           </div>
         )}
@@ -1669,6 +1694,7 @@ export default async function TournamentDetailPage({
             rankStatField={rankStatField}
             placementPoints={turnierpunkteCfg.placementPoints}
             scoringSummary={scoringSummary}
+            scoreFactors={scoreFactors}
             isLigaPunkteLive={isLigaPunkteLive}
             projectedWinnerIds={liveLigaPunkte?.projectedWinnerIds ?? []}
             projectedWinnerBonusByUser={liveLigaPunkte?.projectedWinnerBonusByUser ?? {}}
@@ -1702,6 +1728,8 @@ export default async function TournamentDetailPage({
               statStep={format === "avg_stats" ? "0.01" : "1"}
               locked={isParticipantEditLocked(event)}
               startAt={event.startAt.toISOString()}
+              scoreFactors={scoreFactors}
+              pointsCfg={turnierpunkteCfg}
             />
           </div>
         )}
@@ -1718,7 +1746,7 @@ export default async function TournamentDetailPage({
                 Alle Meldungen (auch erledigte) →
               </Link>
             </div>
-            <ResultReviewClient eventId={event.id} matches={reviewData.matches} statFields={reviewData.statFields} statStep={reviewData.statStep} />
+            <ResultReviewClient eventId={event.id} matches={reviewData.matches} statFields={reviewData.statFields} statStep={reviewData.statStep} scoreFactors={reviewData.scoreFactors} />
           </div>
         )}
       </div>

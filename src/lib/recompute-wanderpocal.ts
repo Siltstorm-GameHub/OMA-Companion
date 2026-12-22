@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
-import { replayWanderpokale, type Reign, type ReplayEvent } from "@/lib/wanderpokal-replay";
+import { countedTrophy, replayWanderpokale, type Reign, type ReplayEvent } from "@/lib/wanderpokal-replay";
 import { announceWanderpokalHandovers } from "@/lib/wanderpokal-announce";
 
 export interface RecomputeOptions {
@@ -10,6 +10,31 @@ export interface RecomputeOptions {
    * oder Löschen) wird nichts gemeldet.
    */
   announceForEventId?: string;
+}
+
+const RELEVANT_SELECT = {
+  status: true, completionData: true, genre: true, category: true, hidden: true,
+  series: { select: { genre: true, hidden: true } },
+} as const;
+
+/**
+ * Nach dem Bearbeiten von Events bzw. einer Reihe: VOR dem Speichern aufrufen und die zurückgegebene
+ * Funktion danach ausführen. Zählt ein abgeschlossenes Event dadurch für einen anderen Pokal oder nicht
+ * mehr (Genre, Kategorie, Sichtbarkeit, Reihe geändert), werden die Wanderpokale ohne Meldung neu berechnet.
+ */
+export async function trackWanderpokalChange(where: { id: string } | { seriesId: string }): Promise<() => Promise<void>> {
+  const load = async () => new Map(
+    (await prisma.event.findMany({ where, select: { id: true, ...RELEVANT_SELECT } })).map(e => [e.id, countedTrophy(e)]),
+  );
+  const before = await load();
+  return async () => {
+    try {
+      const now = await load();
+      if ([...now].some(([id, trophy]) => (before.get(id) ?? null) !== trophy)) await recomputeWanderpocalHolders();
+    } catch (err) {
+      console.error("[Wanderpokal] Neuberechnung fehlgeschlagen:", err);
+    }
+  };
 }
 
 /**

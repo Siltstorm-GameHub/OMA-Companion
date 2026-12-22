@@ -21,8 +21,9 @@ import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 export default function EventEditClient(props: EventEditProps) {
   const ctx = useEventEdit(props);
   const { event, isSeriesEvent, loading, activeTab, setActiveTab, ConfirmDialogElement, dirty, changedCount, discardChanges, handleSave, isUpcoming, canDelete, deleteEvent, tabs, bracketTournament, step, statusLine, nextStep, backHref,
-    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart } = ctx;
+    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart, settleElement } = ctx;
   const overview = props.overview ?? null;
+  const openRequestCount = (overview?.requests ?? []).filter(r => r.status === "pending").length;
 
   // (7) Ungespeicherte Änderungen je Reiter
   const dirtyTabs = new Set<TabKey>();
@@ -35,6 +36,7 @@ export default function EventEditClient(props: EventEditProps) {
   }
   const readyCount = [...registeredIds].filter(id => checkedInIds.has(id)).length;
   const tabBadge = (key: TabKey): { text: string; tone: "count" | "alert" | "warn" } | null => {
+    if (key === "participants" && openRequestCount > 0) return { text: `${openRequestCount} offen`, tone: "alert" };
     if (key === "participants") return { text: String(event._count.registrations), tone: "count" };
     if ((key === "tournament" || key === "bracket") && overview?.pendingReports) return { text: `${overview.pendingReports} offen`, tone: "alert" };
     return null;
@@ -45,6 +47,7 @@ export default function EventEditClient(props: EventEditProps) {
     { label: "Angemeldet", value: `${playerCount}${event.maxPlayers ? `/${event.maxPlayers}` : ""}`, onClick: () => setActiveTab("participants") },
     ...(checkInEnabled && step === 0 ? [{ label: "Bereit", value: `${readyCount}/${playerCount}`, tone: readyCount === playerCount && playerCount > 0 ? "ok" as const : undefined, onClick: () => setActiveTab("participants") }] : []),
     ...(overview?.pendingReports ? [{ label: "Meldungen offen", value: String(overview.pendingReports), tone: "alert" as const, href: `/events/verwalten/${event.id}/results` }] : []),
+    ...(openRequestCount > 0 ? [{ label: "Anmeldungen prüfen", value: String(openRequestCount), tone: "alert" as const, onClick: () => setActiveTab("participants") }] : []),
     ...(overview?.waitlistCount ? [{ label: "Warteliste", value: String(overview.waitlistCount), onClick: () => setActiveTab("participants") }] : []),
   ];
 
@@ -166,7 +169,7 @@ export default function EventEditClient(props: EventEditProps) {
       {activeTab === "bracket" && bracketTournament && <TabBracket ctx={ctx} />}
 
       {/* ── Tab: Teilnehmer ── */}
-      {activeTab === "participants" && <TabParticipants ctx={ctx} waitlist={overview?.waitlist ?? []} />}
+      {activeTab === "participants" && <TabParticipants ctx={ctx} waitlist={overview?.waitlist ?? []} requests={overview?.requests ?? []} gateOn={overview?.gateOn ?? false} asks={overview?.asks ?? null} />}
 
       {activeTab === "goal" && <TabGoal ctx={ctx} />}
 
@@ -193,6 +196,7 @@ export default function EventEditClient(props: EventEditProps) {
         </div>
       )}
       {ConfirmDialogElement}
+      {settleElement}
     </div>
   );
 }

@@ -10,30 +10,26 @@ import { formatBerlinDate } from "@/lib/time";
 import RankedAvatar from "@/components/RankedAvatar";
 
 export interface WanderpocalHolderInfo {
-  holderUserId:     string | null;
-  holderName:       string | null;
-  holderAvatarUrl:  string | null;
-  holderRankPoints: number | null;
+  userId:    string;
+  name:      string;
+  avatarUrl: string | null;
 }
 
 interface Props {
   trophies: WanderpocalHolder[];  // currently held (may be empty)
   userStats: WanderpocalStat[];   // all scopes where user has ≥1 win
   rankMap: Record<string, number>; // key: "scopeType:scopeValue" → 1-based rank
-  /** Aktueller Halter je Scope ("scopeType:scopeValue" → Halter-Info), für den Klick-zum-Profil-Chip. */
-  holders?: Record<string, WanderpocalHolderInfo>;
+  /** Aktuelle Halter je Scope ("scopeType:scopeValue" → alle Halter, leer = nie vergeben), für die Klick-zum-Profil-Chips. */
+  holders?: Record<string, WanderpocalHolderInfo[]>;
 }
 
 function HolderChip({ holder }: { holder: WanderpocalHolderInfo }) {
-  if (!holder.holderUserId) {
-    return <span className="text-xs text-gray-600 italic">noch nie vergeben</span>;
-  }
   return (
-    <Link href={`/profile/${holder.holderUserId}`}
+    <Link href={`/profile/${holder.userId}`}
       className="inline-flex items-center gap-1.5 group/holder">
-      <RankedAvatar userId={holder.holderUserId} src={holder.holderAvatarUrl} alt={holder.holderName ?? "Halter"} size={16} />
+      <RankedAvatar userId={holder.userId} src={holder.avatarUrl} alt={holder.name} size={16} />
       <span className="text-xs text-gray-500 group-hover/holder:text-primary-fg transition-colors truncate max-w-[90px]">
-        {holder.holderName ?? "Unbekannt"}
+        {holder.name}
       </span>
     </Link>
   );
@@ -90,7 +86,7 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
             const isHolder = trophies.some(
               (t) => t.scopeType === stat.scopeType && t.scopeValue === stat.scopeValue
             );
-            const holder = holders?.[`${stat.scopeType}:${stat.scopeValue}`];
+            const scopeHolders = holders?.[`${stat.scopeType}:${stat.scopeValue}`];
             return (
               <div
                 key={stat.id}
@@ -108,8 +104,12 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
                       <span className="ml-1.5 text-xs text-amber-400 font-medium">🏆 Pokalhalter</span>
                     )}
                   </span>
-                  {holder && !isHolder && (
-                    <div className="mt-1"><HolderChip holder={holder} /></div>
+                  {scopeHolders && !isHolder && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                      {scopeHolders.length === 0
+                        ? <span className="text-xs text-gray-600 italic">noch nie vergeben</span>
+                        : scopeHolders.map(h => <HolderChip key={h.userId} holder={h} />)}
+                    </div>
                   )}
                 </div>
                 <span className="text-xs text-gray-400 tabular-nums">

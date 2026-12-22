@@ -31,6 +31,7 @@ const REGISTRATION_TOAST: Record<string, string | null> = {
   already: "Stimme gespeichert",
   none: "Stimme gespeichert",
   full: "Stimme gespeichert — das Event ist voll, angemeldet bist du nicht",
+  approval: "Stimme gespeichert — deine Anmeldung muss noch bestätigt werden",
   locked: "Stimme gespeichert — die Anmeldung ist gesperrt, angemeldet bist du nicht",
   squad: "Stimme gespeichert",
   closed: "Stimme gespeichert — die Anmeldung ist geschlossen",

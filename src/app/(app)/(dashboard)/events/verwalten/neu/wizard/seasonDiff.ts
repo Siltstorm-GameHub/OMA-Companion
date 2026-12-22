@@ -1,6 +1,8 @@
 // "Was ändert sich gegenüber der Vorsaison?" — vergleicht die aus der alten Saison übernommenen Werte
 // (SeasonPrefill) mit dem aktuellen Stand im Saison-Assistenten. Reine Funktion, siehe seasonDiff.test.ts.
+import { gateSummary, type RegistrationGate } from "@/lib/registration-gate";
 import type { TournamentTemplate } from "@/lib/series-seasons";
+import { formatFactor, ruleSummary, totalCap, type ScoreFactor } from "@/lib/score-factor";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
 import { MODE_LABEL, describeSchedule, type SeriesSchedule } from "@/lib/series-schedule";
 import type { PollConfig, SeasonPrefill, StatRow } from "./shared";
@@ -20,6 +22,7 @@ export type SeasonState = {
   statSpectatorParticipationPts: number;
   /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
   statMatchParticipationPts?: number;
+  scoreFactors?: ScoreFactor[];
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
@@ -29,10 +32,13 @@ export type SeasonState = {
   dominion: { enabled: boolean; triggerStats: string[]; threshold: number; seriesPoints: number };
   seriesHidden: boolean;
   seriesRegistrationLocked: boolean;
+  registrationGate?: RegistrationGate | null;
   seriesSquadId: string;
   tournamentTemplate: TournamentTemplate;
 };
 
+const factorLabel = (fs: ScoreFactor[] | undefined) =>
+  [...(fs ?? []).map(ruleSummary), ...(totalCap(fs ?? []) !== null ? [`höchstens ${formatFactor(totalCap(fs ?? [])!)}`] : [])].join(" | ");
 const yesNo = (b: boolean) => (b ? "an" : "aus");
 /** Regel ohne Datum ("Eventreihe · Jeden Donnerstag, 20:00–23:00") — der erste Termin einer neuen Saison ist immer ein anderer */
 const scheduleLabel = (s: SeriesSchedule | null) => (s ? `${MODE_LABEL[s.mode]} · ${describeSchedule(s)}` : "keine");
@@ -69,6 +75,7 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   changed("Tabellenpunkte je Teilnahme", prev.statParticipationPts, cur.statParticipationPts);
   if (cur.spectatorMode) changed("Tabellenpunkte je Zuschauer-Teilnahme", prev.statSpectatorParticipationPts, cur.statSpectatorParticipationPts);
   if (cur.eventType === "tournament") changed("Eventpunkte je gespieltem Match", prev.statMatchParticipationPts ?? 0, cur.statMatchParticipationPts ?? 0);
+  if (cur.eventType === "tournament") changed("Multiplikatoren", factorLabel(prev.scoreFactors), factorLabel(cur.scoreFactors));
   const prevStats = new Map(prev.statRows.filter(r => r.field).map(r => [r.field, r]));
   const curStats = new Map(cur.statRows.filter(r => r.field).map(r => [r.field, r]));
   for (const [field, r] of curStats) {
@@ -109,6 +116,9 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   // Sichtbarkeit & Anmeldung
   if (prev.seriesHidden !== cur.seriesHidden) out.push(`Sichtbarkeit: ${prev.seriesHidden ? "unsichtbar" : "sichtbar"} → ${cur.seriesHidden ? "unsichtbar" : "sichtbar"}`);
   if (prev.seriesRegistrationLocked !== cur.seriesRegistrationLocked) out.push(`Selbst-Anmeldung: ${prev.seriesRegistrationLocked ? "gesperrt" : "offen"} → ${cur.seriesRegistrationLocked ? "gesperrt" : "offen"}`);
+  const gateFrom = gateSummary(prev.registrationGate ?? null, true), gateTo = gateSummary(cur.registrationGate ?? null, true);
+  if (gateFrom !== gateTo) out.push(`Anmeldung: ${gateFrom} → ${gateTo}`);
+  else if ((prev.registrationGate?.proofText ?? "") !== (cur.registrationGate?.proofText ?? "")) out.push("Anmeldung: Text zum Screenshot geändert");
   if (prev.seriesSquadId !== cur.seriesSquadId) out.push("Team-Beschränkung geändert");
 
   return out;

@@ -38,6 +38,9 @@ export interface HomeEventCandidate {
   isRegistered: boolean;
   /** Selbst-Anmeldung möglich (nicht gesperrt, Squad passt) */
   canSelfRegister: boolean;
+  /** Anmeldung mit Bestätigung (lib/registration-gate.ts) und Stand der eigenen Anfrage */
+  gated?: boolean;
+  request?: "pending" | "needs_proof" | "rejected" | null;
   gameVoteOpen: boolean;
   /** Spielwahl offen UND du darfst, hast aber noch nicht gewählt */
   gameVoteMissing: boolean;

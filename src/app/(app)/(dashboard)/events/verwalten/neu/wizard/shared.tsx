@@ -1,5 +1,7 @@
 // Typen und Konstanten des Event-Wizards (aufgeteilt aus EventSetupWizard.tsx)
 import { EventCategory, EventGenre } from "@prisma/client";
+import type { ScoreFactor } from "@/lib/score-factor";
+import type { RegistrationGate } from "@/lib/registration-gate";
 import { TOURNAMENT_FORMATS } from "@/lib/tournament-formats";
 import type { CommunityGoalForm } from "@/components/CommunityGoalEditor";
 import type { SeriesSchedule } from "@/lib/series-schedule";
@@ -25,6 +27,8 @@ export type SeriesOption = {
   rules?: string | null;
   discordChannelId?: string | null;
   termTemplateJson?: string | null;
+  /** Bestätigung/Nachweis der Reihe — gilt für Termine ohne eigene Einstellung (lib/registration-gate.ts) */
+  registrationGateJson?: string | null;
   _count: { events: number };
 };
 
@@ -74,6 +78,7 @@ export type SeasonPrefill = {
   schedule: SeriesSchedule | null;
   seriesHidden: boolean;
   seriesRegistrationLocked: boolean;
+  registrationGate?: RegistrationGate | null;
   seriesSquadId: string;
   /** OMA Original der Vorsaison */
   seriesOmaOriginal?: boolean;
@@ -88,6 +93,8 @@ export type SeasonPrefill = {
   eventPlacementPoints?: { place: number; points: number }[];
   /** Eventpunkte je gespieltem Match (seriesStatConfig.matchParticipationPoints) */
   statMatchParticipationPts?: number;
+  /** Multiplikator-Regeln der Reihe (seriesStatConfig.scoreFactors) */
+  scoreFactors?: ScoreFactor[];
   statRows: StatRow[];
   eventStatFields: string[];
   winnerStatField: string;
@@ -149,6 +156,7 @@ export type EventTemplate = {
   discordChannelId: string;
   seriesId: string | null;
   registrationLocked: boolean;
+  registrationGate?: RegistrationGate | null;
   squadId: string;
   /** OMA Original (nur das Event selbst, nicht über die Reihe geerbt) */
   omaOriginal?: boolean;
@@ -167,6 +175,8 @@ export type EventTemplate = {
   /** Punktewertung/Durchschnittswerte: Eventpunkte je gespieltem Match und je Match Win */
   matchParticipationPoints?: number;
   matchWinPoints?: number;
+  /** Skill-Index: Multiplikator-Regeln, siehe lib/score-factor.ts */
+  scoreFactors?: ScoreFactor[];
   /** Regelwerk und eigenes Bild des Originals */
   rules?: string;
   coverImageUrl?: string;

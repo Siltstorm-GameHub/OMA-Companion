@@ -4,11 +4,12 @@ import { requireEventManager } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { generateBracket, generateRoundRobin } from "@/lib/tournaments/generate";
 import { withSanitizedGoal } from "@/lib/community-goal";
+import { withSanitizedFactors } from "@/lib/score-factor";
 
 export async function POST(req: NextRequest) {
   const { eventId, format, participantIds, pointsConfig: rawPointsConfig, statFields, statConfig: rawStatConfig, autoGenerate, status, keepType } = await req.json();
   // Community-Ziel nur bei Skill-Index und nur mit vorhandenen Stat-Feldern, siehe lib/community-goal.ts
-  const statConfig = withSanitizedGoal(rawStatConfig, format ?? "single_elimination", statFields);
+  const statConfig = withSanitizedFactors(withSanitizedGoal(rawStatConfig, format ?? "single_elimination", statFields));
   if (!eventId) return NextResponse.json({ error: "eventId ist Pflicht" }, { status: 400 });
   await requireEventManager(eventId);
   // Spielwahl: Turnier erst starten, wenn Spiel gewählt und Regeln freigegeben sind (lib/game-vote)

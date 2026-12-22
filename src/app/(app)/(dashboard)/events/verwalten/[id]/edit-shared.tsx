@@ -8,6 +8,8 @@ import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { parseAvgDirection, type AvgDirection } from "@/lib/avg-stats";
 import { TOURNAMENT_FORMATS } from "@/lib/tournament-formats";
 import { type CommunityGoal } from "@/lib/community-goal";
+import { unpinScoreFactors } from "@/lib/score-factor-active";
+import { ownScoreFactors, sanitizeScoreFactors, SCORE_FACTOR_FORMAT, type ScoreFactor } from "@/lib/score-factor";
 
 // Aus EventEditClient.tsx ausgelagert: Typen, Konstanten und kleine Bausteine, die Hook und Reiter teilen.
 
@@ -91,10 +93,13 @@ export type EventStatConfigForm = {
   matchParticipationPoints: number | null;
   /** Eventpunkte je Match Win. Nur wirksam ohne ⚔️-Stat der Reihe (siehe computeTurnierpunkte). 0 = aus */
   matchWinPoints: number;
+  /** Multiplikator-Regeln (nur Skill-Index). null = Standard der Reihe (ohne Reihe: aus), leere Liste = aus */
+  scoreFactors: ScoreFactor[] | null;
 };
 export const EMPTY_EVENT_STAT_CONFIG: EventStatConfigForm = {
   pointsByField: {},
   matchParticipationPoints: null,
+  scoreFactors: null,
   matchWinPoints: 0,
   placementEnabled: false,
   placementPoints: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }],
@@ -127,21 +132,25 @@ export function parseEventStatConfig(json: string | null | undefined): EventStat
     return {
       pointsByField, placementEnabled, placementPoints, avgDirection: parseAvgDirection(cfg.avgDirection) ?? "high",
       matchParticipationPoints: num(cfg.matchParticipationPoints), matchWinPoints: num(cfg.matchWinPoints) ?? 0,
+      // Beim Abschluss festgehaltene Faktoren der Reihe zählen hier weiter als geerbt
+      scoreFactors: ownScoreFactors(unpinScoreFactors(json)),
     };
   } catch { return EMPTY_EVENT_STAT_CONFIG; }
 }
 /** Baut statConfigJson (siehe schema.prisma) aus der Bearbeitungsform. Gibt null zurück, wenn weder
  * Stat-Punkte noch Platzierungspunkte noch "niedrigster Ø gewinnt" noch ein Community-Ziel gesetzt
  * sind — dann gilt weiter die Reihen-Konfiguration. */
-export function buildEventStatConfig(fields: string[], form: EventStatConfigForm, isAvg: boolean, goal: CommunityGoal | null): {
+export function buildEventStatConfig(fields: string[], form: EventStatConfigForm, format: string, goal: CommunityGoal | null, seriesHasFactors: boolean): {
   stats: { field: string; pointsPer: number }[];
   placementPoints: Record<string, number>;
   trackPlacement?: true;
   avgDirection?: AvgDirection;
   matchParticipationPoints?: number;
   matchWinPoints?: number;
+  scoreFactors?: ScoreFactor[];
   goal?: CommunityGoal;
 } | null {
+  const isAvg = format === "avg_stats";
   // avg_stats: gewertet wird der Durchschnitt der eingetragenen Werte — keine Punkte je Einheit
   const stats = isAvg ? [] : fields
     .filter(f => (form.pointsByField[f] ?? 0) !== 0)
@@ -158,11 +167,15 @@ export function buildEventStatConfig(fields: string[], form: EventStatConfigForm
   // null = Standard der Reihe übernehmen (nicht speichern); eine 0 wird gespeichert und schaltet ihn ab
   const matchParticipationPoints = form.matchParticipationPoints;
   const matchWinPoints = form.matchWinPoints || 0;
+  // Leere Liste nur speichern, wenn sie einen Faktor der Reihe abschaltet
+  const ownFactors = format === SCORE_FACTOR_FORMAT && form.scoreFactors ? sanitizeScoreFactors(form.scoreFactors) : null;
+  const scoreFactors = ownFactors && (ownFactors.length > 0 || seriesHasFactors) ? ownFactors : null;
   if (stats.length === 0 && Object.keys(placementPoints).length === 0 && !trackPlacement && avgDirection !== "low" && !goal
-    && matchParticipationPoints === null && !matchWinPoints) return null;
+    && matchParticipationPoints === null && !matchWinPoints && !scoreFactors) return null;
   return {
     stats, placementPoints, ...(trackPlacement && { trackPlacement: true as const }), ...(avgDirection && { avgDirection }),
     ...(matchParticipationPoints !== null ? { matchParticipationPoints } : {}), ...(matchWinPoints ? { matchWinPoints } : {}),
+    ...(scoreFactors && { scoreFactors }),
     ...(goal && { goal }),
   };
 }
@@ -267,7 +280,16 @@ export type EventEditProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   event: any; registeredUsers: User[]; squads?: SquadOption[]; rewardLimits?: RewardLimits | null; goalStatus?: GoalStatus | null;
   /** Übersicht oben: offene Ergebnis-Meldungen, Warteliste */
-  overview?: { pendingReports: number; waitlistCount: number; waitlist: { id: string; name: string }[] } | null;
+  overview?: { pendingReports: number; waitlistCount: number; waitlist: { id: string; name: string }[]; requests?: RequestRow[]; gateOn?: boolean; asks?: "proof" | "fields" | null } | null;
+  /** Reiter aus dem Link (?tab=participants, z.B. aus der Meldung über offene Anmeldungen) */
+  initialTab?: TabKey;
+};
+
+/** Anmelde-Anfrage im Reiter "Teilnehmer" (lib/registration-requests.ts) */
+export type RequestRow = {
+  userId: string; name: string; status: string; screenshotUrls: string[]; ingameName: string | null; rank: string | null;
+  /** Was das Mitglied noch nachreichen muss ("" = nichts) */
+  missing: string; reviewNote: string | null; at: string;
 };
 
 /** Welche Einstellungen gehören zu welchem Reiter (für den Punkt "ungespeichert" am Reiter) */

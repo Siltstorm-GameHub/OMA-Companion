@@ -3,6 +3,7 @@
 // Tabellenpunkte der Reihe und Belohnungen je Platz.
 
 import type { EventPayout } from "./placement-rewards";
+import type { ScoreFactor } from "./score-factor";
 import { resolveWinnerTargetKeys, type StatConfig } from "./series-event-points";
 
 export type ScoringRow = { label: string; value: number };
@@ -10,6 +11,8 @@ export type ScoringRow = { label: string; value: number };
 export interface EventScoringSummary {
   /** Eventpunkte je Einheit eines Stats (entscheiden die Platzierung in diesem Event) */
   eventStats: ScoringRow[];
+  /** Multiplikator-Regeln (z.B. Rolle, Wellen), die die Eventpunkte multiplizieren */
+  factors: ScoreFactor[];
   /** Eventpunkte je Platz in einer Runde */
   roundPlacement: ScoringRow[];
   /** Tabellenpunkte für die Eventreihe — null ohne Reihe */
@@ -28,6 +31,7 @@ const byPlace = (a: [string, number], b: [string, number]) => Number(a[0]) - Num
  *                  siehe computeTurnierpunkte)
  * @param seriesCfg reine Reihen-Konfiguration (Grundlage der Tabellenpunkte, siehe computeEventPoints);
  *                  null bei Events ohne Reihe
+ * @param factors  wirksame Multiplikator-Regeln (score-factor.ts)
  * @param usesEventPoints false, wenn ein Sieger-Stat statt Eventpunkten entscheidet
  */
 export function buildEventScoringSummary(
@@ -35,6 +39,7 @@ export function buildEventScoringSummary(
   seriesCfg: StatConfig | null,
   payout: EventPayout,
   usesEventPoints: boolean,
+  factors: ScoreFactor[] = [],
 ): EventScoringSummary {
   const winnerKeys = new Set(eventCfg.winnerStatKeys ?? []);
   const matchWinKeys = new Set(eventCfg.matchWinStatKeys ?? []);
@@ -87,5 +92,5 @@ export function buildEventScoringSummary(
     ...payout.placements.map(p => ({ label: placeLabel(p.place), coins: p.coins, rankPoints: p.rankPoints })),
   ];
 
-  return { eventStats, roundPlacement, table, rewards, bonusFactor: payout.bonusFactor ?? 1 };
+  return { eventStats, factors, roundPlacement, table, rewards, bonusFactor: payout.bonusFactor ?? 1 };
 }

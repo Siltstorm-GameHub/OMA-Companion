@@ -10,6 +10,7 @@ import { Trophy, Clock, Vote, Eye, CheckCircle2, StickyNote, Flame, Camera } fro
 import RankPointsIcon from "@/components/RankPointsIcon";
 import TablePointsIcon from "@/components/TablePointsIcon";
 import RankedAvatar from "@/components/RankedAvatar";
+import { describeRule, formatFactor, formatFactorValue, resolveFactor, totalCap, type ScoreFactor } from "@/lib/score-factor";
 import { PLACEMENT_STAT_KEY } from "@/lib/series-event-points";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
 import { compareAvg, compareAvgTotals, computeAvgTotals, entryAvg, parseEntryStats, readStatValue, roundPlacements, roundWinnerIds, type AvgRanking, type AvgTotals } from "@/lib/avg-stats";
@@ -68,9 +69,12 @@ export default function FfaView({
   avgPlacement = false,
   proofsByEntry = {},
   scoringSummary,
+  scoreFactors = [],
 }: {
   /** Tatsächlich eingestellte Wertung für "Wie wird gewertet?" (lib/event-scoring-summary.ts) */
   scoringSummary?: EventScoringSummary;
+  /** Multiplikator-Regeln: was je Spieler und Runde gilt, steht neben dem Namen */
+  scoreFactors?: ScoreFactor[];
   /** Bestätigte Nachweis-Screenshots je Runde und Spieler (Schlüssel "matchId:userId") — nur für
    *  angemeldete Teilnehmer bzw. Verwalter gefüllt, siehe tournament/[id]/page.tsx */
   proofsByEntry?: Record<string, string[]>;
@@ -779,6 +783,15 @@ export default function FfaView({
                                       <span className={`font-medium ${isWinner ? "text-amber-300" : isMe ? "text-primary-fg" : "text-fg"}`}>
                                         {u ? <>{uname(u)}</> : "?"}{isMe && " (du)"}
                                       </span>
+                                      {scoreFactors.map(f => {
+                                        const v = Object.keys(stats).length > 0 ? resolveFactor(f, stats) : null;
+                                        // Zahl und Ja/Nein nur zeigen, wenn sie etwas ändern; die Auswahl (Rolle …) immer
+                                        return v && (f.kind === "choice" || v.byField || v.factor !== 1) && (
+                                          <span key={f.id} title={f.name} className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">
+                                            {v.label} {formatFactorValue(v, f)}
+                                          </span>
+                                        );
+                                      })}
                                       {(proofsByEntry[`${match.id}:${e.userId}`] ?? []).map((url, i, all) => (
                                         <a key={url} href={url} target="_blank" rel="noopener noreferrer"
                                           title={`Nachweis${all.length > 1 ? ` ${i + 1}` : ""} ansehen (vom Admin bestätigt)`}
@@ -856,6 +869,20 @@ function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; av
   return (
     <div className="space-y-2.5 pt-1">
       <ScoringRows title="Eventpunkte je Wert" note={avg ? "auf den Durchschnitt" : "entscheiden die Platzierung"} rows={eventStats} unit="Pkt." />
+      {summary.factors.map(f => (
+        <div key={f.id}>
+          <p className="text-xs font-bold text-fg">{f.name}<span className="font-normal text-muted"> · multipliziert {f.fields?.length ? f.fields.join(", ") : "die Eventpunkte je Wert"}</span></p>
+          <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
+            {describeRule(f).map(r => (
+              <li key={r.label} className="contents">
+                <span className="text-muted">{r.label}</span>
+                <span className="text-right font-semibold tabular-nums text-fg">{r.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {totalCap(summary.factors) !== null && <p className="text-xs text-muted">Alle Multiplikatoren zusammen höchstens {formatFactor(totalCap(summary.factors)!)}</p>}
       <ScoringRows title="Eventpunkte je Platz in einer Runde" rows={roundPlacement} unit="Pkt." />
       {table && <ScoringRows title="Tabellenpunkte" note="für die Tabelle der Eventreihe" rows={table} unit="TP" />}
       {rewards.length > 0 && (

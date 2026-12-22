@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { revokePointsByReason } from "@/lib/points";
 import { GROUP_KNOCKOUT_FORMAT } from "./groupStage";
 import { notifyMatchReady } from "./matchNotifications";
+import { factorMarkers } from "@/lib/score-factor";
 
 // Begründungen der früheren automatischen Finale-Prämien (werden nicht mehr vergeben, siehe Finale
 // unten) — enthalten die eventId, damit eine Korrektur genau die Vergabe dieses einen Turniers
@@ -277,6 +278,10 @@ async function applyMatchResultInner({
 
   // FFA / coop_stats: Stats pro Match speichern
   if (entries) {
+    // Angabe zu einer Multiplikator-Regel ("_f_…", lib/score-factor.ts) bleibt stehen, wenn die Eingabe ihn nicht
+    // mitschickt — z.B. das Stream-Widget, das nur Zahlen kennt
+    const stored = new Map((await prisma.matchEntry.findMany({ where: { matchId }, select: { id: true, statsJson: true } }))
+      .map(e => [e.id, factorMarkers(e.statsJson)]));
     await Promise.all(
       entries.map((e: { id: string; statsJson?: Record<string, number> | null }) =>
         prisma.matchEntry.update({
@@ -284,7 +289,7 @@ async function applyMatchResultInner({
           data: {
             placement: null,
             score:     null,
-            statsJson: e.statsJson ? JSON.stringify(e.statsJson) : null,
+            statsJson: e.statsJson ? JSON.stringify({ ...stored.get(e.id), ...e.statsJson }) : null,
           },
         })
       )

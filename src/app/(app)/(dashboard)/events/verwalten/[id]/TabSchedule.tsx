@@ -11,6 +11,9 @@ import { supportsCommunityGoal } from "@/lib/community-goal";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { inputCls, labelCls } from "./edit-shared";
+import ScoreFactorEditor from "@/components/admin/ScoreFactorEditor";
+import { ownScoreFactors, ruleSummary, SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
+import { resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import FormatPicker from "@/components/FormatPicker";
 import type { EventEdit } from "./useEventEdit";
 
@@ -23,6 +26,21 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
       const v = event.series?.seriesStatConfig ? (JSON.parse(event.series.seriesStatConfig) as { matchParticipationPoints?: unknown }).matchParticipationPoints : undefined;
       return typeof v === "number" && v !== 0 ? v : null;
     } catch { return null; }
+  })();
+  // Multiplikatoren: Vorgabe der Reihe und ob sie überhaupt wirken (nur, wenn Eventpunkte den Platz entscheiden)
+  const seriesFactors = ownScoreFactors(event.series?.seriesStatConfig) ?? [];
+  const factorMode = tmtStatConfig.scoreFactors === null ? "inherit" : tmtStatConfig.scoreFactors.length > 0 ? "own" : "off";
+  const factorWarning = (() => {
+    let cfg: { winnerStatField?: string; defaultWinnerStatField?: string } | null = null;
+    let own: string | null | undefined;
+    try { cfg = event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : null; } catch { cfg = null; }
+    try { own = event.seriesEventConfigJson ? (JSON.parse(event.seriesEventConfigJson) as { winnerStatField?: string }).winnerStatField : null; } catch { own = null; }
+    const winner = [own, cfg?.winnerStatField, cfg?.defaultWinnerStatField].find(f => !!f && (f === TURNIERPUNKTE_STAT || tmtStatFields.includes(f)));
+    if (winner && winner !== TURNIERPUNKTE_STAT) {
+      return `Den Sieger entscheidet gerade „${resolveRankStatField(tmtStatFields, event.seriesEventConfigJson, cfg) ?? winner}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.`;
+    }
+    const anyPoints = seriesStatRows.some(r => r.points) || tmtStatFields.some(f => tmtStatConfig.pointsByField[f]);
+    return anyPoints ? null : "Noch gibt keine Statistik Punkte. Trage oben Punkte pro Statistik ein, z. B. 1.";
   })();
   const notReadyNames =event.checkInEnabled ? bracketRegisteredUsers.filter(u => !ctx.checkedInIds.has(u.id)).map(ctx.userName) : null;
   return (
@@ -136,6 +154,37 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                   onChange={(f, v) => setTmtStatConfig(c => ({ ...c, pointsByField: { ...c.pointsByField, [f]: v } }))}
                 />
               </div>
+              )}
+
+              {/* Multiplikator-Regeln (lib/score-factor.ts) für die Eventpunkte */}
+              {tmtFormat === SCORE_FACTOR_FORMAT && (
+                <div className="pt-3 border-t border-line space-y-3">
+                  {seriesFactors.length > 0 && (
+                    <label className="block space-y-1">
+                      <span className={labelCls}>Multiplikatoren</span>
+                      <select value={factorMode} className={inputCls}
+                        onChange={e => {
+                          const mode = e.target.value;
+                          // Eigene Regeln starten mit denen der Reihe
+                          setTmtStatConfig(c => ({ ...c, scoreFactors: mode === "inherit" ? null : mode === "off" ? [] : seriesFactors }));
+                        }}>
+                        <option value="inherit">Wie in der Reihe ({seriesFactors.map(f => f.name).join(", ")})</option>
+                        <option value="own">Eigene für dieses Event</option>
+                        <option value="off">Aus</option>
+                      </select>
+                      {factorMode === "inherit" && (
+                        <span className="block text-xs text-subtle">
+                          {seriesFactors.map(f => <span key={f.id} className="block">{ruleSummary(f)}</span>)}
+                          {factorWarning && <span className="block text-warning">{factorWarning}</span>}
+                        </span>
+                      )}
+                    </label>
+                  )}
+                  {(seriesFactors.length === 0 || factorMode === "own") && (
+                    <ScoreFactorEditor value={tmtStatConfig.scoreFactors ?? []} statFields={tmtStatFields} warning={factorWarning}
+                      onChange={v => setTmtStatConfig(c => ({ ...c, scoreFactors: v }))} />
+                  )}
+                </div>
               )}
 
               {/* Punkte je Match: Teilnahme (jeder Spieler der Runde, auch bei Niederlage) und Match Win */}

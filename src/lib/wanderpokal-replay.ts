@@ -42,6 +42,23 @@ export interface ReplayResult {
   wins:    Map<string, Map<string, number>>;
 }
 
+/** Felder eines abgeschlossenen Events, von denen seine Wanderpokal-Wertung abhängt. */
+export interface WanderpokalRelevant {
+  status:         string;
+  completionData: string | null;
+  genre:          string | null;
+  category:       string;
+  hidden:         boolean;
+  series:         { genre: string | null; hidden: boolean } | null;
+}
+
+/** Pokal, für den das abgeschlossene Event zählt — null, wenn es (noch) nicht in die Wertung eingeht. */
+export function countedTrophy(ev: WanderpokalRelevant): string | null {
+  if (ev.status !== "finished" || !ev.completionData || ev.hidden || ev.series?.hidden) return null;
+  if (ev.category === "training") return null;
+  return wanderpokalForGenre(ev.genre ?? ev.series?.genre ?? null)?.key ?? null;
+}
+
 function sameSet(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   const s = new Set(a);

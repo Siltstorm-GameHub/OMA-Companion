@@ -1,4 +1,5 @@
 import { normalizeCategory } from "@/lib/event-category";
+import { sanitizeScoreFactors } from "@/lib/score-factor";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
@@ -7,6 +8,7 @@ import EventSetupWizard from "../../../neu/EventSetupWizard";
 import type { EventCategory, EventGenre } from "@prisma/client";
 import { parseTournamentTemplate } from "@/lib/series-seasons";
 import { parseTermTemplate } from "@/lib/series-term-template";
+import { parseGate } from "@/lib/registration-gate";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { MAX_END_COUNT, nextSeasonSchedule, parseSchedule, planUpcoming, suggestSchedule } from "@/lib/series-schedule";
 
@@ -30,6 +32,7 @@ type StatConfig = {
   participationPoints?: number;
   spectatorParticipationPoints?: number;
   matchParticipationPoints?: number;
+  scoreFactors?: unknown;
   stats?: StatRow[];
   winnerStatKeys?: string[];
   matchWinStatKeys?: string[];
@@ -148,6 +151,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     schedule,
     seriesHidden: series.hidden,
     seriesRegistrationLocked: series.registrationLocked,
+    registrationGate: parseGate(series.registrationGateJson),
     seriesOmaOriginal: series.omaOriginal,
     seriesSquadId: series.squadId ?? "",
     icon: series.icon ?? "",
@@ -158,6 +162,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     statSpectatorParticipationPts: statCfg.spectatorParticipationPoints ?? 3,
     eventPlacementPoints: statCfg.eventPlacementPoints,
     statMatchParticipationPts: statCfg.matchParticipationPoints ?? 0,
+    scoreFactors: sanitizeScoreFactors(statCfg.scoreFactors),
     statRows,
     eventStatFields: statCfg.eventStatFields ?? [],
     winnerStatField: statCfg.winnerStatField ?? "",

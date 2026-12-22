@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { isPeriodEvent } from "@/lib/event-period";
-import { addLateJoinerToCurrentRound } from "@/lib/tournaments/late-join";
+import { joinRunningRound } from "@/lib/tournaments/late-join";
 import { registerForEvent, switchToSpectator, unregisterFromEvent } from "@/lib/event-registration";
 
 // Anmelden (POST, Body { role?: "player" | "spectator" }) und Abmelden (DELETE) für das eigene Konto.
@@ -28,13 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Nachmeldung nach dem Start (nur Zeitraum-Events): Spieler gleich in die laufende Runde aufnehmen,
   // damit er sofort Ergebnisse melden kann (nur Punktewertung/Durchschnittswerte, siehe late-join.ts)
-  if (role === "player") {
-    const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { startAt: true, endAt: true, format: true } });
-    const now = new Date();
-    if (ev && isPeriodEvent(ev) && ev.endAt && ev.endAt > now && ev.startAt <= now) {
-      await addLateJoinerToCurrentRound(eventId, userId, ev.format);
-    }
-  }
+  if (role === "player") await joinRunningRound(eventId, userId);
   return NextResponse.json({ ok: true, role: result.role, converted: result.result === "converted" }, { status: 201 });
 }
 

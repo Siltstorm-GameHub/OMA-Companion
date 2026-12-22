@@ -1,11 +1,14 @@
 /**
  * Warteliste voller Events (Model EventWaitlistEntry). Wird ein Spielerplatz frei (Abmeldung, Verwalter
  * entfernt jemanden, Höchstzahl erhöht), rückt der Erste nach, der sich noch anmelden darf, und bekommt
- * eine Meldung (In-App + Push). Wer nicht mehr darf (z.B. Squad gewechselt), fällt von der Liste.
+ * eine Meldung (In-App + Push). Wer nicht mehr darf (z.B. Squad gewechselt), fällt von der Liste. Wurde
+ * "Bestätigung nötig" erst später eingeschaltet, wird aus dem Wartelisten-Platz eine offene Anfrage.
  */
 
 import { prisma } from "@/lib/prisma";
 import { dispatchNotification } from "@/lib/notify-dispatch";
+import { effectiveGate } from "@/lib/registration-gate";
+import { GATE_SELECT } from "@/lib/registration-gate-select";
 
 /** Auf die Warteliste — nur sinnvoll, wenn das Event voll ist (prüft der Aufrufer über die Anmeldung). */
 export async function joinWaitlist(userId: string, eventId: string): Promise<{ position: number }> {
@@ -35,15 +38,22 @@ export async function waitlistPosition(userId: string, eventId: string): Promise
  */
 export async function promoteFromWaitlist(eventId: string): Promise<number> {
   const { registerForEvent } = await import("@/lib/event-registration");
-  const event = await prisma.event.findUnique({ where: { id: eventId }, select: { title: true, maxPlayers: true } });
+  const event = await prisma.event.findUnique({ where: { id: eventId }, select: { title: true, maxPlayers: true, ...GATE_SELECT } });
   if (!event) return 0;
+  // Mit Bestätigung: Nachrücken gilt auch nach dem Anmeldeschluss — die Wartenden sind ja schon bestätigt
+  const gated = !!effectiveGate(event);
   let promoted = 0;
   // Höchstens so viele Durchläufe wie Einträge — jeder Eintrag wird entweder angemeldet oder entfernt
   const entries = await prisma.eventWaitlistEntry.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, take: 50 });
   for (const entry of entries) {
-    const r = await registerForEvent(entry.userId, eventId, "player");
+    const r = await registerForEvent(entry.userId, eventId, "player", new Date(), { managerApproved: gated });
     if (r.result === "blocked") {
       if (r.block.reason === "full") break; // kein Platz mehr frei → Liste bleibt, wie sie ist
+      if (r.block.reason === "approval") {
+        const { createBareRequest } = await import("@/lib/registration-requests");
+        await createBareRequest(entry.userId, eventId, "Du standest auf der Warteliste. Das Event verlangt inzwischen eine Bestätigung.", { ignoreDeadline: true })
+          .catch(err => console.error("[waitlist] Anfrage anlegen fehlgeschlagen", eventId, err));
+      }
       await prisma.eventWaitlistEntry.deleteMany({ where: { id: entry.id } }); // darf nicht mehr (Squad, Schluss …)
       continue;
     }

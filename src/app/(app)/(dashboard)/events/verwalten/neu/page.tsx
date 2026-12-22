@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { ownScoreFactors } from "@/lib/score-factor";
+import { unpinScoreFactors } from "@/lib/score-factor-active";
 import { goalToForm } from "@/lib/community-goal-form";
 import { requireEventArea, seriesScopeWhere, canManageEvent } from "@/lib/roles";
 import { toDatetimeLocalBerlin } from "@/lib/time";
+import { parseGate } from "@/lib/registration-gate";
 import { parseCommunityGoal } from "@/lib/community-goal";
 import EventSetupWizard from "./EventSetupWizard";
 import { getCommunityLimits } from "@/lib/community-event-limits";
@@ -52,6 +55,7 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     // Nur aktive Reihen anbieten — beendete Reihen tauchen in der Auswahl nicht auf
     seriesId: e.seriesId && e.series?.status === "active" ? e.seriesId : null,
     registrationLocked: e.registrationLocked,
+    registrationGate: parseGate(e.registrationGateJson),
     omaOriginal: e.omaOriginal,
     squadId: e.squadId ?? "",
     spectatorMode: e.spectatorMode,
@@ -66,6 +70,8 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     avgDirection: statConfig.avgDirection === "low" ? "low" : "high",
     matchParticipationPoints: Number(statConfig.matchParticipationPoints) || 0,
     matchWinPoints: Number(statConfig.matchWinPoints) || 0,
+    // Nur eigene Faktoren — geerbte kommen beim neuen Termin wieder aus der Reihe
+    scoreFactors: ownScoreFactors(unpinScoreFactors(e.statConfigJson)) ?? [],
     // Community-Ziel mit übernehmen, Formularform siehe lib/community-goal-form.ts
     communityGoal: (() => {
       const g = parseCommunityGoal(e.statConfigJson);
@@ -123,6 +129,7 @@ export default async function NewEventPage({
         rules: true,
         discordChannelId: true,
         termTemplateJson: true,
+        registrationGateJson: true,
         _count: { select: { events: true } },
       },
     }),

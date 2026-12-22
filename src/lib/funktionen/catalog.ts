@@ -112,7 +112,9 @@ export const FEATURES: FeatureDef[] = [
     body:
       "In der Eventliste stehen alle Turniere, Spieleabende, Trainings und Specials der Community. " +
       "Du siehst Spiel, Termin, freie Plätze und wer schon dabei ist, und meldest dich direkt an. " +
-      "Vor dem Start erinnern dich die App und der Discord-Bot.",
+      "Vor dem Start erinnern dich die App und der Discord-Bot.\n\n" +
+      "Bei manchen Turnieren und Specials bestätigt der Veranstalter jede Anmeldung, auf Wunsch mit Screenshot, zum Beispiel von deinem Rang im Spiel. " +
+      "Dann schickst du eine Anfrage, siehst auf der Eventseite ihren Stand und bekommst Bescheid, sobald darüber entschieden ist. Einen festen Platz hast du erst mit der Bestätigung.",
     steps: ["Event in der Liste antippen", "„Anmelden“ drücken", "Vor dem Start einchecken", "Mitspielen und Ergebnisse ansehen"],
   },
   {
@@ -122,7 +124,9 @@ export const FEATURES: FeatureDef[] = [
     body:
       "Jedes Event hat eine eigene Seite mit Teilnehmern, Check-in, Turnierbaum oder Gruppenphase, Umfragen und Ergebnissen. " +
       "Spieler melden ihre Match-Ergebnisse selbst, die Event-Leitung bestätigt sie. Nach dem Abschluss stehen Platzierungen, " +
-      "Belohnungen und Beiträge zum Event auf derselben Seite.",
+      "Belohnungen und Beiträge zum Event auf derselben Seite.\n\n" +
+      "Bei manchen Skill-Index-Events gibt es Multiplikatoren auf deine Eventpunkte, zum Beispiel für deine Rolle, den Schwierigkeitsgrad oder die erreichte Welle. " +
+      "Du gibst sie beim Melden mit an, gerechnet wird automatisch — trag deine Werte also so ein, wie sie im Spiel stehen.",
     steps: ["Event öffnen", "Rechtzeitig einchecken", "Nach jedem Match das Ergebnis melden", "Am Ende Platzierung und Belohnung ansehen"],
   },
   {
@@ -149,8 +153,12 @@ export const FEATURES: FeatureDef[] = [
     body:
       "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
       "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
+      "Bei Turnieren und Specials mit Siegern kannst du **Anmeldungen bestätigen** lassen und dafür einen Screenshot, den Namen oder den Rang im Spiel verlangen. Offene Anmeldungen prüfst du im Reiter „Teilnehmer“, einzeln oder mehrere auf einmal. " +
+      "Bei Reihen gilt eine Bestätigung für die ganze Saison oder nur für den einzelnen Termin. " +
       "Das **Genre** legt fest, für welchen Wanderpokal das Event zählt: Es ist aus den Spielgenres vorausgewählt, wenn es eindeutig passt, sonst wählst du es selbst. " +
       "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +
+      "Im Skill-Index-Modus kannst du **Multiplikatoren** für die Eventpunkte einrichten. Wovon sie abhängen, legst du frei fest: eine Auswahl (Rolle, Schwierigkeitsgrad, Charakter), eine erreichte Zahl (Wellen, Level) oder Ja/Nein. " +
+      "Mehrere Regeln werden miteinander multipliziert, und bei Auswahlen kann der Faktor je Statistik verschieden sein. " +
       "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },

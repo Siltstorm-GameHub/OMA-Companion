@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { parseScreenshotUrls, isDuelMatch, submissionSubject } from "@/lib/tournaments/matchSubmissions";
 import { statRoundLabel } from "@/lib/tournaments/stat-rounds";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { activeScoreFactors } from "@/lib/score-factor-active";
 import type { ReviewMatch } from "@/app/(app)/(dashboard)/events/verwalten/[id]/results/ResultReviewClient";
 
 /** Ergebniserkennung der Desktop-App (MatchResultSubmission.ocrJson) */
@@ -21,7 +22,7 @@ export async function loadReviewData(eventId: string, opts: { onlyPending?: bool
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      id: true, title: true, statFields: true, format: true,
+      id: true, title: true, statFields: true, format: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
       series: { select: { seriesStatConfig: true } },
       matches: {
         where: { submissions: opts.onlyPending ? { some: { status: "pending" } } : { some: {} } },
@@ -81,5 +82,6 @@ export async function loadReviewData(eventId: string, opts: { onlyPending?: bool
 
   // Durchschnittswerte: Stat-Werte mit bis zu 2 Nachkommastellen
   const statStep = event.format === "avg_stats" ? "0.01" : "1";
-  return { event: { id: event.id, title: event.title }, matches, statFields, statStep };
+  const scoreFactors = activeScoreFactors({ ...event, seriesStatConfig: event.series?.seriesStatConfig ?? null });
+  return { event: { id: event.id, title: event.title }, matches, statFields, statStep, scoreFactors };
 }

@@ -8,6 +8,7 @@ import { ApplyMatchResultError } from "./applyMatchResult";
 import { withDrawLock } from "./draw";
 import { isDrawFormat } from "./draw-plan";
 import { drawLineFor } from "./drawNotifications";
+import { markApprovedByManager } from "@/lib/registration-requests";
 
 export async function replacePlayer(eventId: string, fromId: string, toId: string): Promise<{ replaced: number }> {
   if (!fromId || !toId || fromId === toId) throw new ApplyMatchResultError("Bitte zwei verschiedene Spieler wählen.", 400);
@@ -50,6 +51,7 @@ export async function replacePlayer(eventId: string, fromId: string, toId: strin
     if (!reg) await tx.eventRegistration.create({ data: { userId: toId, eventId, role: "player", checkedInAt: new Date() } });
     else await tx.eventRegistration.update({ where: { id: reg.id }, data: { role: "player", checkedInAt: reg.checkedInAt ?? new Date() } });
     await tx.eventWaitlistEntry.deleteMany({ where: { eventId, userId: toId } });
+    await markApprovedByManager(eventId, [toId], null, tx);
 
     return { replaced: open.length };
   });

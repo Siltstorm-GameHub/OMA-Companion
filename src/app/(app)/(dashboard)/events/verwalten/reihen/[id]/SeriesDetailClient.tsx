@@ -572,6 +572,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
         </div>
       )}
       {ConfirmDialogElement}
+      {ctx.settleElement}
     </div>
   );
 }

@@ -8,13 +8,18 @@ import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { confirmEventTiming } from "@/lib/event-timing-warning";
 import { formatBerlinDateTime } from "@/lib/time";
 import { MatchForm, ReportHint, type MySubmission, type ReportMatch } from "./MatchResultSubmit";
+import type { FactorPreviewConfig } from "@/components/match-results/ScoreFactorSelect";
+import type { ScoreFactor } from "@/lib/score-factor";
 import type { UpcomingMatch } from "./NextMatches";
 
 const uname = (u: { name: string | null; username: string | null }) => u.username ?? u.name ?? "?";
 
 export default function MyMatchCard({
-  match, report, submission, eventId, userId, statFields, locked, startAt, nextHint, statStep = "1",
+  match, report, submission, eventId, userId, statFields, locked, startAt, nextHint, statStep = "1", scoreFactors, pointsCfg,
 }: {
+  /** Multiplikator-Regeln und Punkte-Konfiguration, siehe MatchForm */
+  scoreFactors?: ScoreFactor[];
+  pointsCfg?: FactorPreviewConfig | null;
   match: UpcomingMatch;
   /** Meldbares Match (null = Melden hier nicht möglich, z. B. Zuschauer) */
   report: ReportMatch | null;
@@ -79,6 +84,8 @@ export default function MyMatchCard({
             s={submission}
             statFields={statFields}
             statStep={statStep}
+            scoreFactors={scoreFactors}
+            pointsCfg={pointsCfg}
             locked={locked}
             beforeSubmit={guardEarly}
             bare

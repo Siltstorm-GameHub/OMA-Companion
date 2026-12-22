@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { COIN_PREFIX } from "@/lib/points";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import { ensurePlayerRegistration } from "@/lib/event-registration";
+import { createBareRequest, notifyIncompleteAfterVote } from "@/lib/registration-requests";
 import { refreshEventAnnouncement } from "@/lib/discord-events";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
 import { matchesGameName } from "@/lib/games/match";
@@ -332,7 +333,7 @@ const berlinDateTime = (d: Date) =>
  */
 export async function castBallot(
   userId: string, eventId: string, candidateIdsInput: unknown, join = true,
-): Promise<Result<{ registration: "registered" | "already" | "none" | "full" | "locked" | "squad" | "closed"; candidateIds: string[] }>> {
+): Promise<Result<{ registration: "registered" | "already" | "none" | "full" | "locked" | "squad" | "closed" | "approval"; candidateIds: string[] }>> {
   await syncGameVotes();
   const vote = await prisma.gameVote.findUnique({
     where: { eventId },
@@ -355,10 +356,16 @@ export async function castBallot(
   ]);
 
   // Erste Teilnahme → als Mitspieler anmelden. Später (auch nach Abmeldung) nicht erneut.
-  let registration: "registered" | "already" | "none" | "full" | "locked" | "squad" | "closed" = "none";
+  let registration: "registered" | "already" | "none" | "full" | "locked" | "squad" | "closed" | "approval" = "none";
   if (!hadBallots && ids.length > 0 && join) {
     const reg = await ensurePlayerRegistration(userId, eventId);
     // Neue Sperrgründe (ausgeblendet, Anmeldeschluss) zählen für die Spielwahl wie "geschlossen"
+    if (reg.result === "blocked" && reg.block.reason === "approval") {
+      // Event mit Bestätigung: die Stimme zählt, die Anmeldung wird eine Anfrage. Nachweise folgen, sobald das
+      // Spiel feststeht (applyWinner) — deshalb hier ohne eigene Meldung.
+      const open = await createBareRequest(userId, eventId, "", { notify: false });
+      return { ok: true, registration: open ? "approval" : "closed", candidateIds: ids };
+    }
     registration = reg.result === "blocked"
       ? (["full", "locked", "squad"].includes(reg.block.reason) ? reg.block.reason as "full" | "locked" | "squad" : "closed")
       : reg.result;
@@ -563,7 +570,7 @@ async function applyWinner(
   const remembered = parseGameRules(gameRulesJson)[game.id];
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { format: true, startAt: true, gameVote: { select: { allowedGenres: true } }, series: { select: { genre: true, voteGenrePlanJson: true } } },
+    select: { title: true, format: true, startAt: true, gameVote: { select: { allowedGenres: true } }, series: { select: { genre: true, voteGenrePlanJson: true } } },
   });
   // Wanderpokal: fest aus dem Plan bzw. der Reihe, sonst aus dem Siegerspiel (nur erlaubte Genres) — geht das
   // nicht eindeutig, bleibt er offen und Verwalter wählen ihn bei der Freigabe
@@ -583,6 +590,7 @@ async function applyWinner(
     }),
   ]);
   await refreshEventAnnouncement(eventId).catch(err => console.error("[game-vote] Discord-Ankündigung aktualisieren", err));
+  if (event) await notifyIncompleteAfterVote(eventId, event.title, game.name).catch(err => console.error("[game-vote] Nachweise anfordern", err));
 }
 
 // ── Regeln freigeben ────────────────────────────────────────────────────────────

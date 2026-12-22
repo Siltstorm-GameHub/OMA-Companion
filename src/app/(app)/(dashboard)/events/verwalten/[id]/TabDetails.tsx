@@ -26,6 +26,8 @@ import FormatPicker from "@/components/FormatPicker";
 import { CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_LABELS_DE, Panel, Switch, SeriesValueHint } from "./edit-shared";
 import type { EventEdit } from "./useEventEdit";
 import TeamModeFields from "@/components/teams/TeamModeFields";
+import RegistrationGateFields from "@/components/events/RegistrationGateFields";
+import { parseGate } from "@/lib/registration-gate";
 
 function ChannelName({ id }: { id: string }) {
   return <>{useDiscordChannelName(id) ?? "Kanal der Reihe"}</>;
@@ -229,6 +231,10 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
               <Switch checked={!registrationLocked} onChange={v => setRegistrationLocked(!v)}
                 label="Selbst anmelden erlaubt"
                 hint={registrationLocked ? "Nur du trägst Teilnehmer ein (Reiter Teilnehmer)" : "Mitglieder melden sich selbst an"} />
+              {!registrationLocked && ctx.gateAvail && (
+                <RegistrationGateFields value={ctx.registrationGate} onChange={ctx.setRegistrationGate}
+                  inherited={event.series ? parseGate(event.series.registrationGateJson) : undefined} />
+              )}
               {ruleCat === "special" && (
               <Switch checked={spectatorMode} onChange={setSpectatorMode}
                 label="Zuschauer erlauben"

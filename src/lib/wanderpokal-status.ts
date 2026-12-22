@@ -11,10 +11,18 @@ export interface OwnedWanderpokal {
   defenses:   number;
 }
 
+export interface WanderpokalHolderPerson {
+  userId:    string;
+  name:      string;
+  avatarUrl: string | null;
+  winCount:  number;
+}
+
 /**
  * ALLE 7 Wanderpokale (lib/wanderpocal.ts → WANDERPOKALE), unabhängig vom eigenen
  * Besitz — für die "wer hält gerade die anderen Wanderpokale"-Anzeige.
- * `holder*`/`winCount` sind null, wenn der Scope noch nie vergeben wurde.
+ * `holders` ist leer, wenn der Scope noch nie vergeben wurde; nach einem Teamsieg oder Gleichstand
+ * stehen alle Halter drin (`userId` selbst zuerst).
  * `myWinCount` kommt aus `WanderpocalStat` (kumulierte Siege pro Scope,
  * unabhängig davon wer GERADE hält) — für den Vergleich "eigene Siege vs.
  * aktueller Halter", auch wenn man selbst nie Halter war.
@@ -24,11 +32,7 @@ export interface WanderpokalHolderStatus {
   scopeValue:       string;
   title:            string;
   ownedByMe:        boolean;
-  holderUserId:     string | null;
-  holderName:       string | null;
-  holderAvatarUrl:  string | null;
-  holderRankPoints: number | null;
-  winCount:         number | null;
+  holders:          WanderpokalHolderPerson[];
   heldSince:        string | null;
   defenses:         number | null;
   myWinCount:       number;
@@ -45,11 +49,11 @@ export async function loadWanderpokalStatus(userId: string): Promise<{
   // Alle 7 Pokale zusammen sind eine Handvoll Zeilen — genauso teuer, ALLE
   // Halter auf einmal zu laden (statt nur die des Users), damit die Anzeige
   // zeigen kann, wer die Wanderpokale hält, die man selbst nicht besitzt.
-  // Inkl. Avatar/Rang für die Profilbild-Anzeige.
+  // Inkl. Avatar für die Profilbild-Anzeige.
   const [wanderpokalHolders, myWanderpokalStats] = await Promise.all([
     prisma.wanderpocalHolder.findMany({
       where: { scopeType: WANDERPOKAL_SCOPE },
-      include: { user: { select: { id: true, username: true, name: true, image: true, rankPoints: true } } },
+      include: { user: { select: { id: true, username: true, name: true, image: true } } },
     }),
     // Eigene kumulierte Siege pro Scope (WanderpocalStat, unabhängig vom
     // AKTUELLEN Halter) — für den "Du: X Siege"-Vergleich, auch bei Scopes,
@@ -70,18 +74,18 @@ export async function loadWanderpokalStatus(userId: string): Promise<{
   const allScopes: [string, string][] = WANDERPOKALE.map(w => [WANDERPOKAL_SCOPE, w.key]);
   const myStatsMap = new Map(myWanderpokalStats.map(s => [`${s.scopeType}:${s.scopeValue}`, s.winCount]));
   const wanderpokalStatus: WanderpokalHolderStatus[] = allScopes.map(([scopeType, scopeValue]) => {
-    const holder = wanderpokalHolders.find(h => h.scopeType === scopeType && h.scopeValue === scopeValue);
+    const rows = wanderpokalHolders
+      .filter(h => h.scopeType === scopeType && h.scopeValue === scopeValue)
+      .sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId));
     return {
       scopeType, scopeValue,
       title:            getScopeTitle(scopeType, scopeValue),
-      ownedByMe:        holder?.userId === userId,
-      holderUserId:     holder?.userId ?? null,
-      holderName:       holder ? (holder.user.username ?? holder.user.name ?? "Unbekannt") : null,
-      holderAvatarUrl:  holder?.user.image ?? null,
-      holderRankPoints: holder?.user.rankPoints ?? null,
-      winCount:         holder?.winCount ?? null,
-      heldSince:        holder?.heldSince.toISOString() ?? null,
-      defenses:         holder?.defenses ?? null,
+      ownedByMe:        rows.some(h => h.userId === userId),
+      holders:          rows.map(h => ({
+        userId: h.userId, name: h.user.username ?? h.user.name ?? "Unbekannt", avatarUrl: h.user.image, winCount: h.winCount,
+      })),
+      heldSince:        rows[0]?.heldSince.toISOString() ?? null,
+      defenses:         rows[0]?.defenses ?? null,
       myWinCount:       myStatsMap.get(`${scopeType}:${scopeValue}`) ?? 0,
     };
   });

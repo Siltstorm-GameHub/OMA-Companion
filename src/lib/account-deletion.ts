@@ -35,6 +35,8 @@ export async function anonymizeUser(userId: string): Promise<void> {
     prisma.inAppNotification.deleteMany({ where: { userId } }),
     prisma.twitchClipperLink.deleteMany({ where: { userId } }),
     prisma.shareCardEvent.deleteMany({ where: { userId } }),
+    // Anmelde-Anfragen mit Screenshots, Namen im Spiel und Rang (die Bilder räumt der tägliche Lauf weg)
+    prisma.eventRegistrationRequest.deleteMany({ where: { userId } }),
     // Event-Absprachen: Lesestand ist rein persönlich (Nachrichten bleiben wie Beiträge erhalten)
     prisma.eventCommentRead.deleteMany({ where: { userId } }),
     // Spieleliste: Bewertungen/"Würde ich zocken" (Schnitte werden unten neu berechnet)
@@ -91,6 +93,7 @@ export async function buildUserExport(userId: string) {
     include: {
       pointTransactions: { orderBy: { createdAt: "asc" } },
       eventRegistrations: { include: { event: { select: { title: true, startAt: true } } } },
+      registrationRequests: { include: { event: { select: { title: true, startAt: true } } } },
       tournamentParticipants: true,
       squadMemberships: true,
       matchResultSubmissions: true,

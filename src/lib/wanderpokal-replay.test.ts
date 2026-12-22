@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { replayWanderpokale, type ReplayEvent } from "./wanderpokal-replay";
+import { countedTrophy, replayWanderpokale, type ReplayEvent, type WanderpokalRelevant } from "./wanderpokal-replay";
 
 let n = 0;
 const ev = (genre: string | null, winnerIds: string[], day: number, category = "competitive"): ReplayEvent =>
@@ -51,5 +51,24 @@ describe("replayWanderpokale", () => {
     assert.equal(r.reigns[0].defenses, 1);
     assert.deepEqual(r.current.get("community")!.holderIds, ["a"]);
     assert.deepEqual(r.current.get("community")!.previousHolderIds, ["a", "b"]);
+  });
+});
+
+describe("countedTrophy", () => {
+  const done: WanderpokalRelevant = { status: "finished", completionData: "{}", genre: "racing", category: "competitive", hidden: false, series: null };
+
+  test("Genre des Events, sonst das der Reihe", () => {
+    assert.equal(countedTrophy(done), "racing");
+    assert.equal(countedTrophy({ ...done, genre: "sport" }), "sport");
+    assert.equal(countedTrophy({ ...done, genre: null, series: { genre: "shooter", hidden: false } }), "shooter");
+  });
+
+  test("Offen, versteckt, Training oder ohne Genre zählt nicht", () => {
+    assert.equal(countedTrophy({ ...done, status: "umfrage" }), null);
+    assert.equal(countedTrophy({ ...done, completionData: null }), null);
+    assert.equal(countedTrophy({ ...done, hidden: true }), null);
+    assert.equal(countedTrophy({ ...done, series: { genre: null, hidden: true } }), null);
+    assert.equal(countedTrophy({ ...done, category: "training" }), null);
+    assert.equal(countedTrophy({ ...done, genre: null }), null);
   });
 });

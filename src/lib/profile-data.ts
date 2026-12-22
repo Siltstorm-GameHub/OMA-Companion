@@ -134,24 +134,19 @@ export async function loadProfileData(userId: string) {
   }, {});
   const topGames = Object.entries(gameCounts).sort((a, b) => b[1] - a[1]).map(([g]) => g);
 
-  const wanderpocalHolders: Record<string, WanderpocalHolderInfo> = {};
+  const wanderpocalHolders: Record<string, WanderpocalHolderInfo[]> = {};
   for (const s of wanderpokalStatusData.wanderpokalStatus) {
-    wanderpocalHolders[`${s.scopeType}:${s.scopeValue}`] = {
-      holderUserId: s.holderUserId, holderName: s.holderName,
-      holderAvatarUrl: s.holderAvatarUrl, holderRankPoints: s.holderRankPoints,
-    };
+    wanderpocalHolders[`${s.scopeType}:${s.scopeValue}`] = s.holders;
   }
   const wanderpokalItems: Trophy3DItem[] = wanderpokalStatusData.wanderpokale.map(w => {
     const cfg = WANDERPOKAL_MODELS[w.scopeValue] ?? WANDERPOKAL_MODEL_DEFAULT;
-    const holder = wanderpocalHolders[`${w.scopeType}:${w.scopeValue}`];
     return {
       id: `${w.scopeType}:${w.scopeValue}`, title: w.title, modelUrl: cfg.url,
       meta: [
         `seit ${formatBerlinDate(new Date(w.heldSince), { day: "2-digit", month: "2-digit", year: "numeric" })}`,
         w.defenses > 0 ? `${w.defenses}× verteidigt` : null,
       ].filter(Boolean).join(" · "),
-      holderUserId: holder?.holderUserId, holderName: holder?.holderName,
-      holderAvatarUrl: holder?.holderAvatarUrl, holderRankPoints: holder?.holderRankPoints,
+      holders: wanderpocalHolders[`${w.scopeType}:${w.scopeValue}`],
     };
   });
 

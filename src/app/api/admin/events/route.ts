@@ -20,13 +20,18 @@ import { BLOCKS_GAME, sanitizeBlocksEventConfig } from "@/lib/blocks/event-confi
 import { checkRoundChain } from "@/lib/series-schedule-server";
 import { parseSchedule, serializeSchedule } from "@/lib/series-schedule";
 import { rescheduleFields, scheduleChanged } from "@/lib/event-reschedule";
+import { trackWanderpokalChange } from "@/lib/recompute-wanderpocal";
 import { syncRescheduledEvent } from "@/lib/event-reschedule-server";
+import { gateToJson } from "@/lib/registration-gate";
+import { isSettleDecision, OPEN_REQUEST_STATUSES, openRequestsLosingGate, revokeApproval, settleQuestion, settleRequests } from "@/lib/registration-requests";
 
 export async function PATCH(req: NextRequest) {
   const body = await req.json();
   const {
     eventId, removeUserId, seriesScope, discordChannelId, category, genre, spectatorMode, spectatorRewardJson,
     pollsConfigJson, twitchClipUrl, seriesEventConfigJson, endAt, blocks: blocksBody,
+    // Anmeldung mit Bestätigung (lib/registration-gate.ts): Einstellung und Entscheidung über offene Anfragen
+    registrationGate, openRequests,
     // Special-Werte werden unten über body.specialRewards in placementRewardsJson übernommen — kein DB-Feld
     // (stand es in data, brach das Speichern jedes Special-Events mit einem Prisma-Fehler ab)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -121,7 +126,7 @@ export async function PATCH(req: NextRequest) {
   const targetSeriesId = "seriesId" in data ? data.seriesId : stored?.seriesId;
   const targetSquadId = "squadId" in data ? data.squadId : stored?.squadId;
   const targetSeries = targetSeriesId
-    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true } })
+    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true, registrationGateJson: true } })
     : null;
   const teamBound = !!(targetSquadId || targetSeries?.squadId);
   // Reihen-Termine haben immer den Eventtyp der Reihe — auch beim Verschieben in eine Reihe
@@ -218,10 +223,27 @@ export async function PATCH(req: NextRequest) {
   // Teilnehmer aus Event entfernen (Moderator-Aktion)
   if (removeUserId) {
     await prisma.eventRegistration.deleteMany({ where: { eventId, userId: removeUserId } });
+    await revokeApproval(eventId, removeUserId);
     // Frei gewordener Platz → Erster der Warteliste rückt nach (lib/event-waitlist.ts)
     after(() => promoteFromWaitlist(eventId).catch(err => console.error("[waitlist]", err)));
     return NextResponse.json({ ok: true });
   }
+
+  // Bestätigung/Nachweis: null = wie die Reihe bzw. ohne. Fällt die Bestätigung weg (abgeschaltet, Eventtyp
+  // gewechselt …), entscheidet der Verwalter vorher über die offenen Anfragen.
+  delete data.registrationGateJson;
+  if (registrationGate !== undefined) data.registrationGateJson = gateToJson(registrationGate, { keepOff: inSeries });
+  const losing = await openRequestsLosingGate({ id: eventId }, {
+    ...(data.category !== undefined && { category: data.category }),
+    ...(data.type !== undefined && { type: data.type }),
+    ...(data.game !== undefined && { game: data.game }),
+    ...(data.teamMode !== undefined && { teamMode: data.teamMode }),
+    ...("squadId" in data && { squadId: data.squadId }),
+    ...(data.registrationGateJson !== undefined && { registrationGateJson: data.registrationGateJson }),
+    series: targetSeries,
+  });
+  if (losing.count > 0 && !isSettleDecision(openRequests)) return NextResponse.json(settleQuestion(losing.count), { status: 409 });
+  const settleOpen = () => (losing.count > 0 && isSettleDecision(openRequests) ? settleRequests(losing.eventIds, openRequests, currentUser.id) : Promise.resolve());
 
   // Anmeldeschluss (optional, vor dem Start)
   if ("registrationClosesAt" in data) {
@@ -283,6 +305,9 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
+  // Abgeschlossenes Event zählt nach der Änderung für einen anderen Wanderpokal → nach der Antwort neu berechnen
+  after(await trackWanderpokalChange({ id: eventId }));
+
   // Wenn seriesScope === "all", Titel + Beschreibung für alle Events der Reihe übernehmen
   if (seriesScope === "all") {
     const current = await prisma.event.findUnique({ where: { id: eventId }, select: { seriesId: true } });
@@ -304,6 +329,7 @@ export async function PATCH(req: NextRequest) {
       if (Object.keys(singleFields).length > 0) {
         await prisma.event.update({ where: { id: eventId }, data: singleFields });
       }
+      await settleOpen();
       return NextResponse.json({ ok: true, scope: "all" });
     }
   }
@@ -316,6 +342,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   const event = await prisma.event.update({ where: { id: eventId }, data });
+  await settleOpen();
   // Umfrage-Einstellung geändert: früher vorab angelegte, unbenutzte Umfragen verwerfen — sie entstehen
   // zum Ende der Spielphase neu, dann mit der neuen Einstellung (lib/event-polls.ts)
   if (pollsConfigJson !== undefined && !["umfrage", "finished", "archived"].includes(event.status)) {
@@ -389,6 +416,7 @@ export async function DELETE(req: NextRequest) {
     where: { id: eventId },
     select: {
       title: true, startAt: true, slotIndex: true, seriesId: true, registrations: { select: { userId: true } },
+      registrationRequests: { where: { status: { in: OPEN_REQUEST_STATUSES } }, select: { userId: true } },
       series: { select: { scheduleMode: true, scheduleJson: true } },
     },
   });
@@ -407,7 +435,7 @@ export async function DELETE(req: NextRequest) {
   await deleteEventRecord(eventId);
 
   if (upcoming && upcoming.startAt > now) {
-    const recipients = upcoming.registrations.map((r) => r.userId).filter((id) => id !== currentUser.id);
+    const recipients = [...new Set([...upcoming.registrations, ...upcoming.registrationRequests].map((r) => r.userId))].filter((id) => id !== currentUser.id);
     if (recipients.length > 0) {
       const when = formatBerlinDateTime(upcoming.startAt, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
       // Regel "event_cancelled" (Admin → Benachrichtigungen)

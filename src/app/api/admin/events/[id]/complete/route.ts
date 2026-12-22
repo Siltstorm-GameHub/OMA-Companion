@@ -19,6 +19,7 @@ import { isPeriodEvent } from "@/lib/event-period";
 import { expandTeamRanking } from "@/lib/teams-shared";
 import { updateQuestProgress } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
+import { pinScoreFactors } from "@/lib/score-factor-active";
 import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { bestAvgTotalsIds, computeAvgTotals, parseAvgDirection, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 
@@ -1325,6 +1326,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
         }),
         ...(body.finalRankingNote !== undefined && { finalRankingNote: body.finalRankingNote?.trim() || null }),
         completionData: JSON.stringify(completionData),
+        // Multiplikator-Regeln der Reihe im Event festhalten (spätere Änderungen verschieben die Eventpunkte nicht)
+        ...(event.format === "coop_stats" && { statConfigJson: pinScoreFactors(event.statConfigJson, event.series?.seriesStatConfig) }),
       },
     }),
     ...(event.series && updatedStandings

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { rollbackResolvedPredictions } from "@/lib/predictions";
 import { recomputeSeriesDominionBonus } from "@/lib/dominion-bonus";
+import { unpinScoreFactors } from "@/lib/score-factor-active";
 import { recomputeWanderpocalHolders } from "@/lib/recompute-wanderpocal";
 
 type SeriesStatConfig = {
@@ -138,7 +139,7 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      id: true, title: true, seriesId: true, completionData: true,
+      id: true, title: true, seriesId: true, completionData: true, statConfigJson: true,
       placementRewardsJson: true, spectatorRewardJson: true,
       registrations: { select: { userId: true, role: true } },
       matches: { select: { entries: { select: { userId: true, statsJson: true } } } },
@@ -494,7 +495,7 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
   // Platzierung gehört zum Abschluss und fällt mit weg — sonst tauchte sie beim erneuten Abschließen
   // als "manuell geänderte" Platzierung (ohne Gleichstände) wieder auf und Profil/Reihe zeigten
   // weiterhin Plätze eines nicht mehr abgeschlossenen Events.
-  await prisma.event.update({ where: { id: eventId }, data: { completionData: null, finalRankingJson: null } });
+  await prisma.event.update({ where: { id: eventId }, data: { completionData: null, finalRankingJson: null, statConfigJson: unpinScoreFactors(event.statConfigJson) } });
 
   // Dominion Bonus der ganzen Reihe chronologisch neu berechnen — das Event fällt jetzt aus der
   // Historie heraus, was verschieben kann, welches (spätere) Event einen Bonus auslöst.

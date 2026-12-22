@@ -8,6 +8,8 @@ import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points
 import { inputCls, inputStyle, labelCls } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { dominionTriggerOptions } from "@/lib/dominion-triggers";
+import ScoreFactorEditor from "@/components/admin/ScoreFactorEditor";
+import { SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 // ── Step 3 (Series): Statistiken & Events ────────────────────────────────────
@@ -72,6 +74,13 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
         {eventType === "tournament" && (
           <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts}
             className={inputCls} style={inputStyle} />
+        )}
+        {eventType === "tournament" && (variousGames || seriesFormat === SCORE_FACTOR_FORMAT) && (
+          <div className="mt-3 pt-3 border-t border-line">
+            <ScoreFactorEditor value={w.scoreFactors} onChange={w.setScoreFactors} statFields={eventStatFields}
+              warning={!eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
+              hint={variousGames ? "Gilt für Termine im Skill-Index-Modus, einzelne können abweichen." : "Einzelne Termine können abweichen."} />
+          </div>
         )}
       </div>
 

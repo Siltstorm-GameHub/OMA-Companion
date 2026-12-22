@@ -15,6 +15,7 @@ import { previewTerms, sanitizeSchedule, scheduleProblem, serializeSchedule } fr
 import { ensureSeriesSchedule } from "@/lib/series-schedule-server";
 import { sanitizeTermTemplate, templateTermFields } from "@/lib/series-term-template";
 import { teamModeProblem } from "@/lib/teams-shared";
+import { gateToJson } from "@/lib/registration-gate";
 import { publishEvent } from "@/lib/event-publish";
 import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
@@ -190,6 +191,8 @@ export async function POST(req: NextRequest) {
           seriesStatConfig: seriesStatConfig ?? null,
           hidden: hidden ?? false,
           registrationLocked: registrationLocked ?? false,
+          // Bestätigung/Nachweis — die Termine erben sie (lib/registration-gate.ts)
+          registrationGateJson: gateToJson(rawBody.registrationGate, { keepOff: false }),
           // OMA Original legen nur Mods fest; Termine der Reihe erben es (lib/oma-original.ts)
           omaOriginal: isModerator && rawBody.omaOriginal === true,
           squadId: squadId || null,

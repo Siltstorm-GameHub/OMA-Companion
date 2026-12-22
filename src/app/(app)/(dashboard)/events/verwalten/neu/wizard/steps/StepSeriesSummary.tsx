@@ -7,6 +7,7 @@ import { formatBerlinDateTime } from "@/lib/time";
 import { MODE_LABEL, TERM_LABEL, describeSchedule } from "@/lib/series-schedule";
 import { CATEGORIES, FORMATS } from "../shared";
 import type { EventWizard } from "../useEventWizard";
+import { gateSummary } from "@/lib/registration-gate";
 import { seasonChanges } from "../seasonDiff";
 
 // ── Step 4 (Series): Zusammenfassung ──────────────────────────────────────────
@@ -19,10 +20,10 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
   // Neue Saison: was ist anders als in der Vorsaison?
   const changes = seasonPrefill ? seasonChanges(seasonPrefill, {
     name: seriesName, category, eventType, variousGames, fixedGame, gameVote: variousGames && w.gameVoteEnabled, seriesFormat, schedule, spectatorMode,
-    statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, statRows, eventStatFields, winnerStatField,
+    statParticipationPts, statSpectatorParticipationPts, statMatchParticipationPts, scoreFactors: w.scoreFactors, statRows, eventStatFields, winnerStatField,
     eventPlacementPoints, polls,
     dominion: { enabled: dominionEnabled, triggerStats: dominionTriggerStats, threshold: dominionThreshold, seriesPoints: dominionSeriesPoints },
-    seriesHidden, seriesRegistrationLocked, seriesSquadId, tournamentTemplate,
+    seriesHidden, seriesRegistrationLocked, registrationGate: w.seriesGateAvail ? w.seriesGate : null, seriesSquadId, tournamentTemplate,
   }) : [];
   return (
     <div className="space-y-4">
@@ -65,6 +66,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
           {((w.seriesOmaOriginal && !w.isCommunity) || (!w.variousGames && isBlocksGame(w.fixedGame))) && <p className="text-primary-fg font-semibold">OMA Original · Logo auf allen Termin-Covern</p>}
           {seriesHidden && <p className="text-primary-fg">🔒 Unsichtbar – wird nicht veröffentlicht</p>}
           {seriesRegistrationLocked && <p className="text-primary-fg">🔐 Selbst-Anmeldung deaktiviert</p>}
+          {w.seriesGateAvail && w.seriesGate?.approval && <p className="text-primary-fg">✅ {gateSummary(w.seriesGate, true)}</p>}
           {seriesSquadId && <p className="text-primary-fg">🛡️ Nur für Team: {squads.find(s => s.id === seriesSquadId)?.name}</p>}
         </div>
       </div>

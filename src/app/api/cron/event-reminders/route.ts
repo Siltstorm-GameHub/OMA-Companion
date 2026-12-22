@@ -9,6 +9,7 @@ import { endsSoonLabel, isPeriodEvent } from "@/lib/event-period";
 import { autoStartPeriodRounds } from "@/lib/tournaments/period-rounds";
 import { settleEndedGoals } from "@/lib/community-goal-milestones";
 import { ensureAllSeriesSchedules } from "@/lib/series-schedule-server";
+import { remindOpenRequests } from "@/lib/registration-requests";
 
 const ENDING_SOON_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -38,6 +39,9 @@ export async function GET(req: NextRequest) {
   const endingSoon = await remindEndingSoon();
   // Community-Ziele: nach Ende des Zeitraums einmalig abrechnen (Ø-Ziele, Endstand-Meldung)
   await settleEndedGoals().catch(err => console.error("[cron] Community-Ziele abrechnen fehlgeschlagen", err));
+
+  // Offene Anmelde-Anfragen: Verwalter erinnern, wenn Start oder Anmeldeschluss naht
+  await remindOpenRequests().catch(err => console.error("[cron] Erinnerung an offene Anmeldungen fehlgeschlagen", err));
 
   const rule  = await getNotificationRule("event_reminder");
   if (!rule) return NextResponse.json({ ok: true, skipped: "no rule configured", endingSoon });

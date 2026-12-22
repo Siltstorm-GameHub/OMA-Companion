@@ -9,6 +9,7 @@ import { formatLabel } from "@/lib/tournament-formats";
 import AnnouncementPreview from "./AnnouncementPreview";
 import { useDiscordChannelName } from "@/components/DiscordChannelSelect";
 import type { EventWizard } from "../useEventWizard";
+import { gateSummary } from "@/lib/registration-gate";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
 
 // ── Step 4 (Event): Zusammenfassung ───────────────────────────────────────────
@@ -56,6 +57,7 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
           )}
           {startInPast && <p className="text-amber-400">⚠️ Start liegt in der Vergangenheit</p>}
           {eventRegistrationLocked && <p className="text-primary-fg">🔐 Selbst-Anmeldung deaktiviert</p>}
+          {w.eventGateAvail && (w.eventGate ?? w.inheritedGate)?.approval && <p className="text-primary-fg">✅ {gateSummary(w.eventGate ?? w.inheritedGate ?? null, seriesMode !== "none")}</p>}
           {eventSquadId && <p className="text-primary-fg">🛡️ Nur für Team: {squads.find(s => s.id === eventSquadId)?.name}</p>}
         </div>
       </div>

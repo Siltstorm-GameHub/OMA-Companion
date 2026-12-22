@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEventManager } from "@/lib/roles";
 import { dispatchNotification } from "@/lib/notify-dispatch";
+import { markApprovedByManager } from "@/lib/registration-requests";
 
 /**
  * Verwalter tragen Mitglieder als Spieler oder Zuschauer ein (Reiter "Teilnehmer"). Bewusst ohne die
@@ -11,7 +12,7 @@ import { dispatchNotification } from "@/lib/notify-dispatch";
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: eventId } = await params;
-  await requireEventManager(eventId);
+  const manager = await requireEventManager(eventId);
   const { userIds, role } = await req.json();
   if (!Array.isArray(userIds) || !userIds.length) return NextResponse.json({ error: "Keine User angegeben" }, { status: 400 });
   const registrationRole = role === "spectator" ? "spectator" : "player";
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Wer jetzt dabei ist, steht nicht mehr auf der Warteliste
   if (registrationRole === "player" && addedIds.length) {
     await prisma.eventWaitlistEntry.deleteMany({ where: { eventId, userId: { in: addedIds } } });
+    // … und gilt als bestätigt, falls das Event eine Bestätigung verlangt
+    await markApprovedByManager(eventId, addedIds, manager.id);
   }
 
   // Hinweise für den Verwalter

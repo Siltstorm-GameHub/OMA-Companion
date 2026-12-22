@@ -13,6 +13,7 @@ import GameVoteFields from "@/components/GameVoteFields";
 import IconPicker from "@/components/IconPicker";
 import { NumberInput } from "@/components/ui/NumberInput";
 import TeamModeFields from "@/components/teams/TeamModeFields";
+import RegistrationGateFields from "@/components/events/RegistrationGateFields";
 
 // ── Step 1 (Series): Reihen-Grunddaten ───────────────────────────────────────
 export default function StepSeriesData({ w }: { w: EventWizard }) {
@@ -183,6 +184,11 @@ export default function StepSeriesData({ w }: { w: EventWizard }) {
             </p>
           </div>
         </label>
+        {w.seriesGateAvail && (
+          <div className="mt-4">
+            <RegistrationGateFields value={w.seriesGate} onChange={w.setSeriesGate} series />
+          </div>
+        )}
       </div>
 
       {squads.length > 0 && (

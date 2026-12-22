@@ -8,7 +8,8 @@ import type { EventCategory } from "@prisma/client";
 import { isPresetCover } from "@/lib/event-cover-presets";
 import { freezeGoalForStartedEvent, parseOwnGoalConfig, withGoalMode } from "@/lib/event-goal";
 import { GOAL_FORMATS } from "@/lib/community-goal";
-import { NextRequest, NextResponse } from "next/server";
+import { trackWanderpokalChange } from "@/lib/recompute-wanderpocal";
+import { NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { requireRole, requireSeriesManager, hasMinRole, getCaptainedSquadIds } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,8 @@ import { parseTermTemplate, sanitizeTermTemplate, templateTeamFields, templateTe
 import { mergeTermStatFields, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseStatAliases, parseTournamentTemplate, serializeTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { discardUnusedPolls } from "@/lib/event-polls";
+import { gateToJson } from "@/lib/registration-gate";
+import { isSettleDecision, openRequestsLosingGate, settleQuestion, settleRequests } from "@/lib/registration-requests";
 
 /**
  * GET /api/admin/event-series        → Liste aller Reihen (mit Event-Zähler + nächstes Event)
@@ -206,6 +209,18 @@ export async function PATCH(req: NextRequest) {
     fields.termTemplateJson = tpl ? JSON.stringify(tpl) : null;
   }
 
+  // Bestätigung/Nachweis (lib/registration-gate.ts) — Termine ohne eigene Einstellung erben sie. Fällt sie für
+  // Termine mit offenen Anfragen weg, entscheidet der Verwalter vorher, was mit ihnen passiert.
+  const gateJson = fields.registrationGate !== undefined ? gateToJson(fields.registrationGate, { keepOff: false }) : undefined;
+  const losing = await openRequestsLosingGate({ seriesId }, {
+    series: {
+      ...(gateJson !== undefined && { registrationGateJson: gateJson }),
+      ...(fields.category !== undefined && { category: fields.category }),
+      ...("squadId" in fields && { squadId: fields.squadId || null }),
+    },
+  });
+  if (losing.count > 0 && !isSettleDecision(fields.openRequests)) return NextResponse.json(settleQuestion(losing.count), { status: 409 });
+
   // Stat-Aliase der All-Time-Tabelle gelten für die ganze Saison-Gruppe
   if (fields.statAliasesJson !== undefined) {
     const aliases = parseStatAliases(fields.statAliasesJson);
@@ -224,6 +239,9 @@ export async function PATCH(req: NextRequest) {
   const gameChanged = fields.fixedGame !== undefined && (fields.fixedGame || null) !== (current.fixedGame ?? null);
   // Ausgewähltes Genre (Wanderpokal) gilt; nur ohne Auswahl der Vorschlag aus den Spielgenres, wenn eindeutig
   const derivedGenre = gameChanged && fields.fixedGame && fields.genre === undefined ? await eventGenreForGameName(fields.fixedGame) : null;
+
+  // Zählen abgeschlossene Termine danach für einen anderen Wanderpokal → nach der Antwort neu berechnen
+  after(await trackWanderpokalChange({ seriesId }));
 
   // 1) Reihe selbst aktualisieren
   const series = await prisma.eventSeries.update({
@@ -248,6 +266,7 @@ export async function PATCH(req: NextRequest) {
       ...(fields.hidden                !== undefined && { hidden:                fields.hidden }),
       ...(hiddenByModAt                !== undefined && { hiddenByModAt }),
       ...(fields.registrationLocked    !== undefined && { registrationLocked:    fields.registrationLocked }),
+      ...(gateJson                    !== undefined && { registrationGateJson: gateJson }),
       // OMA Original — nur Mods (für Captains oben entfernt), siehe lib/oma-original.ts
       ...(fields.omaOriginal           !== undefined && { omaOriginal:           fields.omaOriginal === true }),
       ...(fields.squadId               !== undefined && { squadId:               fields.squadId || null }),
@@ -255,6 +274,8 @@ export async function PATCH(req: NextRequest) {
       ...(fields.termTemplateJson      !== undefined && { termTemplateJson:      fields.termTemplateJson }),
     },
   });
+
+  if (losing.count > 0 && isSettleDecision(fields.openRequests)) await settleRequests(losing.eventIds, fields.openRequests, currentUser.id);
 
   // 1b) Event-Titel anpassen, wenn sich der Reihen-Name geändert hat: ALLE Events der Reihe werden
   // umbenannt (auch bereits bestehende) — nur die Nummerierung "#<N>" am Ende des Titels bleibt erhalten,

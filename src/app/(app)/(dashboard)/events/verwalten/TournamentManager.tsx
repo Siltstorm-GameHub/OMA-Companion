@@ -21,6 +21,8 @@ import { duelProgress, nextDuelMatches, statProgress, statStandings } from "@/li
 import { bracketColumns } from "@/lib/tournaments/bracket-tree";
 import BracketTree from "./BracketTree";
 import { computeTurnierpunkte } from "@/lib/series-event-points";
+import ScoreFactorSelect, { factorChoicesOf } from "@/components/match-results/ScoreFactorSelect";
+import { factorKey, needsInput, resolveFactor, SCORE_FACTOR_FORMAT, type ScoreFactor } from "@/lib/score-factor";
 import { computeCommunityGoalProgress, goalUnit, isAvgGoal, type CommunityGoal } from "@/lib/community-goal";
 import type { AvgDirection } from "@/lib/avg-stats";
 import { formatDecimal } from "@/lib/format-number";
@@ -133,7 +135,7 @@ export default function TournamentManager({
   pendingSubmissions?: InlineSubmission[];
   pendingCount?: number;
   /** Eventpunkte-Konfiguration (wie beim Abschluss) — für die Live-Tabelle der Stat-Formate */
-  pointsCfg?: { stats: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[]; matchParticipationPoints?: number; matchWinPoints?: number } | null;
+  pointsCfg?: { stats: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[]; matchParticipationPoints?: number; matchWinPoints?: number; scoreFactors?: ScoreFactor[] } | null;
   /** Community-Ziel (Punktewertung) — Fortschrittsbalken über der Tabelle */
   goal?: CommunityGoal | null;
   /** Durchschnittswerte: höchster oder niedrigster Ø gewinnt */
@@ -299,6 +301,8 @@ export default function TournamentManager({
   // Stat darauf aufbaut (⚔️ in der Reihentabellen-Konfiguration) — sonst unnötig. Ohne Reihe immer
   // erfassbar; die Turnierseite zeigt es erst, sobald eine Runde gewonnen wurde.
   // Event-eigene Punkte je Match Win (Reiter "Spielplan") schalten die Erfassung ebenfalls ein.
+  // Multiplikator-Regeln, zu denen je Spieler und Runde eine Angabe nötig ist (Rolle, Wellen, …)
+  const scoreFactors = tournament.format === SCORE_FACTOR_FORMAT ? (pointsCfg?.scoreFactors ?? []).filter(needsInput) : [];
   const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent || !!pointsCfg?.matchWinPoints);
   // Platzierungs-Spalte pro Runde nur anzeigen, wenn für dieses Event Punkte je Platz konfiguriert
   // sind (Reiter "Turnier" → Format Kooperativ (Stats), siehe EventEditClient) — sonst unnötig.
@@ -791,6 +795,18 @@ export default function TournamentManager({
    *  (Inline-Warnung während der Eingabe) als auch vor dem Speichern verwendet, damit der Fehler
    *  nicht erst als Toast nach einem Klick auf "Speichern" auftaucht. */
   function validateTeamAssignment(matchId: string, matchEntries: MatchEntry[]): string | null {
+    // Wer Werte hat, braucht auch die Angaben zu den Multiplikatoren — sonst würde still mit ×1 gewertet
+    for (const f of scoreFactors) {
+      const open = matchEntries.filter(e => {
+        const saved: Record<string, unknown> = e.statsJson ? JSON.parse(e.statsJson as string) : {};
+        const merged = { ...saved, ...ffaEdits[matchId]?.[e.userId ?? ""] };
+        return !!e.userId && visibleStatFields.some(s => merged[s] !== undefined && merged[s] !== "") && !resolveFactor(f, merged);
+      });
+      if (open.length > 0) {
+        const names = open.map(e => { const u = allUsers.find(x => x.id === e.userId); return u ? userName(u) : "?"; });
+        return `„${f.name}“ fehlt noch bei: ${names.join(", ")}`;
+      }
+    }
     if (!trackMatchWin) return null;
     const teams = teamAssign[matchId] ?? {};
     const usesTeams = matchEntries.some(e => e.userId && teams[e.userId]);
@@ -816,6 +832,7 @@ export default function TournamentManager({
       const row = ed[e.userId ?? ""] ?? {};
       const stats: Record<string, number | string> = { ...existing };
       visibleStatFields.forEach(f => { if (row[f] !== undefined && row[f] !== "") stats[f] = Number(row[f]); });
+      for (const f of scoreFactors) if (row[factorKey(f)]) stats[factorKey(f)] = row[factorKey(f)];
       if (trackPlacement && row[PLACEMENT_STAT_KEY] !== undefined) {
         if (row[PLACEMENT_STAT_KEY] === "") delete stats[PLACEMENT_STAT_KEY];
         else stats[PLACEMENT_STAT_KEY] = Number(row[PLACEMENT_STAT_KEY]);
@@ -881,7 +898,7 @@ export default function TournamentManager({
     }
     setLoading(false);
     if (saved > 0) toast.success(`${saved} Match(es) gespeichert`);
-    if (failedTitles.length > 0) toast.error(`Nicht gespeichert (Team-Zuordnung unvollständig): ${failedTitles.join(", ")}`);
+    if (failedTitles.length > 0) toast.error(`Nicht gespeichert (Angaben unvollständig): ${failedTitles.join(", ")}`);
     router.refresh();
   }
 
@@ -1392,7 +1409,7 @@ export default function TournamentManager({
                         (() => {
                           // Breite Bildschirme: wenige Stat-Spalten → Spieler in zwei Tabellen nebeneinander,
                           // damit große Runden nicht endlos in die Höhe wachsen. Schmal: untereinander.
-                          const statCols = visibleStatFields.length + (trackMatchWin ? 1 : 0) + (trackPlacement ? 1 : 0);
+                          const statCols = visibleStatFields.length + scoreFactors.length + (trackMatchWin ? 1 : 0) + (trackPlacement ? 1 : 0);
                           const twoCol = statCols <= 3 && match.entries.length >= 2;
                           const half = Math.ceil(match.entries.length / 2);
                           const groups = twoCol ? [match.entries.slice(0, half), match.entries.slice(half)] : [match.entries];
@@ -1408,6 +1425,9 @@ export default function TournamentManager({
                                 {trackPlacement && <th className="text-center py-1.5 px-2 font-medium">Platz</th>}
                                 {visibleStatFields.map(f => (
                                   <th key={f} className="text-center py-1.5 px-2 font-medium">{f}</th>
+                                ))}
+                                {scoreFactors.map(f => (
+                                  <th key={f.id} className="text-center py-1.5 px-2 font-medium">{f.name}</th>
                                 ))}
                               </tr>
                             </thead>
@@ -1466,6 +1486,14 @@ export default function TournamentManager({
                                           onChange={e => setFfaField(match.id, entry.userId ?? "", f, e.target.value)}
                                           className="w-16 bg-surface-3 border border-gray-600 text-fg rounded px-1.5 py-1 text-center text-xs"
                                         />
+                                      </td>
+                                    ))}
+                                    {scoreFactors.map(f => (
+                                      <td key={f.id} className="py-1 px-2 text-center">
+                                        <ScoreFactorSelect factors={[f]} showLabel={false} disabled={!entry.userId}
+                                          value={{ ...factorChoicesOf(existing), ...factorChoicesOf(row) }}
+                                          onChange={(k, v) => setFfaField(match.id, entry.userId ?? "", k, v)}
+                                          className="w-32 bg-surface-3 border border-gray-600 text-fg rounded px-1.5 py-1 text-xs" />
                                       </td>
                                     ))}
                                   </tr>
@@ -1809,6 +1837,7 @@ export default function TournamentManager({
           formatLabel={formatLabel}
           decimalStats={tournament.format === "avg_stats"}
           visibleStatFields={visibleStatFields}
+          scoreFactors={scoreFactors}
           placementPoints={placementPoints}
           supportsDraw={supportsDraw}
           rounds={rounds}

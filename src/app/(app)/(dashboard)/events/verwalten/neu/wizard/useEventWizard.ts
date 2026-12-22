@@ -1,11 +1,13 @@
 // Zustand, abgeleitete Werte und Aktionen des Event-Wizards (aufgeteilt aus EventSetupWizard.tsx).
 // Die Schritt-Komponenten unter ./steps bekommen dieses Objekt und lesen nur, was sie brauchen.
 import type { GenrePlan } from "@/lib/game-vote/genre-plan";
+import { sanitizeScoreFactors, SCORE_FACTOR_FORMAT, type ScoreFactor } from "@/lib/score-factor";
 import { normalizeCategory } from "@/lib/event-category";
 import { DEFAULT_GAME_VOTE_CONFIG, sanitizeGameVoteConfig, type GameVoteConfig } from "@/lib/game-vote/rules";
 import { eventVoteReward } from "@/lib/poll-vote-reward";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { SERIES_INHERIT_KEYS, seriesTermDefaults, type SeriesInheritKey } from "@/lib/series-term-template";
+import { gateAvailable, parseGate, type RegistrationGate } from "@/lib/registration-gate";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EventCategory, EventGenre } from "@prisma/client";
@@ -154,6 +156,8 @@ export function useEventWizard({
   // Punktewertung/Durchschnittswerte: Eventpunkte je gespieltem Match (Teilnahme) und je Match Win
   const [matchParticipationPts, setMatchParticipationPts] = useState(tpl?.matchParticipationPoints ?? 0);
   const [matchWinPts, setMatchWinPts] = useState(tpl?.matchWinPoints ?? 0);
+  // Skill-Index: Multiplikator-Regeln (z.B. Rolle, Wellen) des Events bzw. als Vorgabe der neuen Reihe
+  const [scoreFactors, setScoreFactors] = useState<ScoreFactor[]>(tpl?.scoreFactors ?? seasonPrefill?.scoreFactors ?? []);
   // Skill-Index: optionales Community-Ziel (siehe lib/community-goal.ts)
   const [communityGoal, setCommunityGoal] = useState<CommunityGoalForm>(tpl?.communityGoal ?? EMPTY_COMMUNITY_GOAL_FORM);
   // Veröffentlichung: sofort (sichtbar + angekündigt), unsichtbar, oder geplant zu publishAt
@@ -164,6 +168,8 @@ export function useEventWizard({
   // Liga-Modus: die Tabelle wertet immer Sieg/Unentschieden/Niederlage — ohne Münzen pro Match
   const [checkInEnabled, setCheckInEnabled] = useState(tpl?.checkInEnabled ?? false);
   const [eventRegistrationLocked, setEventRegistrationLocked] = useState(tpl?.registrationLocked ?? false);
+  // Bestätigung und Nachweis (lib/registration-gate.ts); beim Termin einer Reihe heißt null "wie die Reihe"
+  const [eventGate, setEventGate] = useState<RegistrationGate | null>(tpl?.registrationGate ?? null);
   const [eventOmaOriginal, setEventOmaOriginal] = useState(tpl?.omaOriginal ?? false);
   const [eventSquadId, setEventSquadId] = useState(initialSquadId ?? (forceSquad ? (squads[0]?.id ?? "") : ""));
 
@@ -218,6 +224,7 @@ export function useEventWizard({
   });
   const [seriesHidden, setSeriesHidden] = useState(seasonPrefill?.seriesHidden ?? false);
   const [seriesRegistrationLocked, setSeriesRegistrationLocked] = useState(seasonPrefill?.seriesRegistrationLocked ?? false);
+  const [seriesGate, setSeriesGate] = useState<RegistrationGate | null>(seasonPrefill?.registrationGate ?? null);
   const [seriesOmaOriginal, setSeriesOmaOriginal] = useState(seasonPrefill?.seriesOmaOriginal ?? false);
   const [seriesSquadId, setSeriesSquadId] = useState(seasonPrefill?.seriesSquadId ?? initialSquadId ?? (forceSquad ? (squads[0]?.id ?? "") : ""));
   const eventStatFields = useMemo(() => deriveEventStatFields(statRows), [statRows]);
@@ -313,12 +320,15 @@ export function useEventWizard({
     avgDirection,
     matchParticipationPts,
     matchWinPts,
+    scoreFactors,
     communityGoal,
     publishMode,
     publishAt,
     playHomeAway,
     checkInEnabled,
     eventRegistrationLocked,
+    eventGate,
+    seriesGate,
     eventOmaOriginal,
     eventSquadId,
     blocks,
@@ -379,12 +389,15 @@ export function useEventWizard({
     avgDirection: setAvgDirection,
     matchParticipationPts: setMatchParticipationPts,
     matchWinPts: setMatchWinPts,
+    scoreFactors: setScoreFactors,
     communityGoal: setCommunityGoal,
     publishMode: setPublishMode,
     publishAt: setPublishAt,
     playHomeAway: setPlayHomeAway,
     checkInEnabled: setCheckInEnabled,
     eventRegistrationLocked: setEventRegistrationLocked,
+    eventGate: (v: unknown) => setEventGate(parseGate(v)),
+    seriesGate: (v: unknown) => setSeriesGate(parseGate(v)),
     eventOmaOriginal: setEventOmaOriginal,
     eventSquadId: setEventSquadId,
     blocks: setBlocks,
@@ -435,6 +448,7 @@ export function useEventWizard({
   // Reihe gewählt: Check-in und Punktemodus aus ihrer Turniervorlage vorbelegen (bleiben änderbar)
   function chooseSeries(id: string) {
     setSelectedSeriesId(id);
+    setEventGate(null); // wie die neue Reihe
     const s = series.find(x => x.id === id);
     if (s) applySeriesDefaults(s);
     const t = parseTournamentTemplate(s?.tournamentTemplateJson);
@@ -464,6 +478,15 @@ export function useEventWizard({
   }
   /** Bestehende Reihe gewählt: Werte kommen aus ihr, solange nicht abgewichen wird */
   const inSeries = seriesMode === "existing" && !!selectedSeries;
+  // Bestätigung/Nachweis gibt es nur bei Turnieren und Specials mit Siegern
+  const eventGateAvail = !eventRegistrationLocked && gateAvailable({
+    category: ruleCategoryValue, type: ruleEventType, game, teamMode: teamModeOn, squadId: eventSquadId || null, series: inSeries ? selectedSeries : null,
+  });
+  const seriesGateAvail = !seriesRegistrationLocked && gateAvailable({
+    category: ruleCategoryValue, type: ruleEventType, game: variousGames ? null : fixedGame, teamMode: teamModeOn, squadId: seriesSquadId || null,
+  });
+  /** Vorgabe der gewählten Reihe — undefined, wenn das Event in keiner bestehenden Reihe liegt */
+  const inheritedGate = inSeries ? parseGate(selectedSeries?.registrationGateJson) : undefined;
   // Nur was die Reihe auch vorgibt: festes Spiel, Regelwerk und Kanal sind optional
   const seriesProvides: Record<SeriesInheritKey, boolean> = {
     game: inSeries && !!selectedSeries?.fixedGame,
@@ -597,6 +620,7 @@ export function useEventWizard({
       hidden: publishMode === "hidden",
       publishAt: publishMode === "scheduled" && publishAt ? fromDatetimeLocalBerlin(publishAt).toISOString() : null,
       registrationLocked: eventRegistrationLocked,
+      registrationGate: eventGateAvail ? eventGate : null,
       // Nur Mods dürfen ein Original anlegen — der Server ignoriert das Feld sonst ohnehin
       ...(!isCommunity && eventOmaOriginal && { omaOriginal: true }),
       squadId: eventSquadId || null,
@@ -626,7 +650,8 @@ export function useEventWizard({
           ...(matchParticipationPts ? { matchParticipationPoints: matchParticipationPts } : {}),
           ...(matchWinPts ? { matchWinPoints: matchWinPts } : {}),
         };
-        if (stats.length || avgDir || goal || Object.keys(matchPts).length) body.statConfig = { stats, ...(avgDir && { avgDirection: avgDir }), ...(goal && { goal }), ...matchPts };
+        const factors = (seriesFixedFormat ?? format) === SCORE_FACTOR_FORMAT ? sanitizeScoreFactors(scoreFactors) : [];
+        if (stats.length || avgDir || goal || factors.length || Object.keys(matchPts).length) body.statConfig = { stats, ...(avgDir && { avgDirection: avgDir }), ...(goal && { goal }), ...(factors.length && { scoreFactors: factors }), ...matchPts };
       } else if (!seriesFixedFormat && isResultGoalFormat(format)) {
         // Liga, K.O. & Co.: Ziel auf die Tore laut Ergebnis
         const goal = formToGoal(communityGoal, [RESULT_SCORE_FIELD]);
@@ -690,6 +715,7 @@ export function useEventWizard({
           spectatorParticipationPoints: spectatorMode ? statSpectatorParticipationPts : 0,
           ...(placementPointsSet && { eventPlacementPoints }),
           ...(eventType === "tournament" && statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),
+          ...(eventType === "tournament" && (variousGames || seriesFormat === SCORE_FACTOR_FORMAT) && scoreFactors.length > 0 && { scoreFactors: sanitizeScoreFactors(scoreFactors) }),
           stats: statRows.filter(r => r.field.trim()).map(r => ({ ...r, field: r.field.trim() })),
           ...(eventStatFields.length > 0 && { eventStatFields }),
           ...(winnerStatField && (eventStatFields.includes(winnerStatField) || winnerStatField === TURNIERPUNKTE_STAT) && { winnerStatField }),
@@ -736,6 +762,7 @@ export function useEventWizard({
         eventType: ruleEventType,
         hidden: seriesHidden,
         registrationLocked: seriesRegistrationLocked,
+        registrationGate: seriesGateAvail ? seriesGate : null,
         ...(!isCommunity && seriesOmaOriginal && { omaOriginal: true }),
         squadId: seriesSquadId || null,
         spectatorMode: ruleSpectatorMode,
@@ -829,7 +856,8 @@ export function useEventWizard({
     description,
     setDescription,
     eventCoverUrl,
-    matchParticipationPts, setMatchParticipationPts, matchWinPts, setMatchWinPts,
+    matchParticipationPts, setMatchParticipationPts, matchWinPts, setMatchWinPts, scoreFactors, setScoreFactors,
+    eventGate, setEventGate, seriesGate, setSeriesGate, eventGateAvail, seriesGateAvail, inheritedGate,
     eventRules, setEventRules, registrationClosesAt, setRegistrationClosesAt, partnerIds, setPartnerIds,
     setEventCoverUrl,
     discordChannelId,

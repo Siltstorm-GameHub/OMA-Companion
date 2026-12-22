@@ -67,6 +67,7 @@ const KINDS = {
   "battle-card-avatar":  { minRole: "admin",     maxBytes: 8_000_000 },
   "tactic-card-art":     { minRole: "admin",     maxBytes: 8_000_000 },
   "match-proof":         { minRole: "user",      maxBytes: 4_000_000 }, // Ergebnis-Nachweis (Screenshots) für Match-Meldungen
+  "registration-proof":  { minRole: "user",      maxBytes: 4_000_000 }, // Nachweis zur Anmeldung (lib/registration-requests.ts)
   "feedback-shot":       { minRole: "user",      maxBytes: 6_000_000 }, // Screenshots zu Feedback auf /funktionen
   "community-job-asset": { minRole: "user",      maxBytes: 6_000_000 }, // Fotograf-Uploads (Clips-Standbild/Collage/Screenshot/Banner/Grafik)
 } as const;
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
   // Nachweis-Screenshots verkleinern (max. 1920 px, WebP): spart auf dem kostenlosen
   // Blob-Kontingent ca. 80–90 % Speicher, Text/Scoreboards bleiben gut lesbar.
   // Team-Cover ebenso (max. 1600 px) — Captains laden oft Handyfotos in voller Größe hoch.
-  if (kind === "match-proof" || kind === "team-cover") {
+  if (kind === "match-proof" || kind === "registration-proof" || kind === "team-cover") {
     const edge = kind === "team-cover" ? 1600 : 1920;
     try {
       body = await sharp(Buffer.from(await file.arrayBuffer()))

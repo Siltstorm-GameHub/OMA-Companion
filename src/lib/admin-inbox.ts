@@ -72,15 +72,20 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
  */
 export async function loadManageAttentionCount(scope: EventScope, now: Date = new Date()): Promise<number> {
   const inScope = eventScopeWhere(scope);
-  const [tournaments, polls, overdue, approvals] = await Promise.all([
+  const [tournaments, polls, overdue, registrations, approvals] = await Promise.all([
     prisma.event.count({ where: { AND: [inScope, tournamentWhere(now)] } }),
     prisma.event.count({ where: { AND: [inScope, { status: "umfrage" }] } }),
     prisma.event.count({ where: { AND: [inScope, overdueWhere(now)] } }),
+    // Anmeldungen, die auf Bestätigung warten (lib/registration-requests.ts) — je Event einmal
+    prisma.event.count({ where: { AND: [inScope, {
+      status: { in: ["open", "active", "closed"] }, OR: [{ startAt: { gte: now } }, { endAt: { gte: now } }],
+      registrationRequests: { some: { status: "pending" } },
+    }] } }),
     scope
       ? Promise.resolve(0)
       : Promise.all([prisma.event.count({ where: pendingEventWhere }), prisma.eventSeries.count({ where: pendingSeriesWhere })]).then(([a, b]) => a + b),
   ]);
-  return tournaments + polls + overdue + approvals;
+  return tournaments + polls + overdue + registrations + approvals;
 }
 
 export type InboxTone = "amber" | "teal" | "blue" | "red" | "violet";

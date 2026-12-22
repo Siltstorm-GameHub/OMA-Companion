@@ -98,6 +98,7 @@ model User {
   sessions                    Session[]
   eventRegistrations          EventRegistration[]
   eventWaitlist               EventWaitlistEntry[]
+  registrationRequests        EventRegistrationRequest[]
   pointTransactions           PointTransaction[]
   activityYears               UserActivityYear[]
   tournamentParticipants      TournamentParticipant[]
@@ -318,6 +319,8 @@ model EventSeries {
   status                 String        @default("active") // "active" | "archived"
   hidden                 Boolean       @default(false) // true = nur im Admin sichtbar
   registrationLocked     Boolean       @default(false) // true = User können sich nicht selbst anmelden, nur Admins tragen Teilnehmer ein
+  // Anmeldung mit Bestätigung/Nachweis (lib/registration-gate.ts) — Termine ohne eigene Einstellung erben sie live
+  registrationGateJson   String?
   // Wenn gesetzt: sichtbar für alle, Spieler-Selbst-Anmeldung nur für Mitglieder dieses Squads
   // (Zuschauer-Anmeldung bleibt für alle offen). Unabhängig von registrationLocked — beide Felder
   // können kombiniert sein (dann sperrt registrationLocked ausnahmslos alle, auch Squad-Mitglieder).
@@ -377,6 +380,9 @@ model Event {
   status               String           @default("open")
   hidden               Boolean          @default(false) // true = nur im Admin sichtbar
   registrationLocked   Boolean          @default(false) // true = User können sich nicht selbst anmelden, nur Admins tragen Teilnehmer ein
+  // JSON: { approval, proof?, proofText?, askName?, askRank?, scope? } (lib/registration-gate.ts). null = wie die Reihe
+  // bzw. keine Bedingung, { approval: false } = ausdrücklich ohne
+  registrationGateJson String?
   // Optionaler Anmeldeschluss vor dem Start (z.B. 1 Std vorher für die Auslosung). null = bis zum Start.
   registrationClosesAt DateTime?
   // Check-in vor Turnierstart: Fenster öffnet checkInMinutes vor startAt und schließt mit der Auslosung.
@@ -479,6 +485,7 @@ model Event {
   lulSpieltag        LulSpieltag?
   registrations      EventRegistration[]
   waitlist           EventWaitlistEntry[]
+  registrationRequests EventRegistrationRequest[]
   participants       TournamentParticipant[]
   matches            Match[]
   teams              Team[]
@@ -907,6 +914,30 @@ model EventWaitlistEntry {
 
   @@unique([eventId, userId])
   @@index([eventId, createdAt])
+}
+
+/// Offene und entschiedene Anmelde-Anfragen bei Events mit Bestätigung (lib/registration-requests.ts).
+/// Belegt keinen Platz — erst die Bestätigung legt eine EventRegistration (oder einen Wartelisten-Platz) an.
+model EventRegistrationRequest {
+  id             String    @id @default(cuid())
+  eventId        String
+  userId         String
+  status         String    @default("pending") // "pending" | "needs_proof" | "approved" | "rejected"
+  screenshotUrls String    @default("[]") // JSON string[] — wird nach dem Event geleert (Cron match-proof-cleanup)
+  ingameName     String?
+  rank           String?
+  hasProof       Boolean   @default(false) // Nachweis akzeptiert — bleibt auch nach dem Löschen der Bilder
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([eventId, status])
+  @@index([userId, status])
 }
 
 model TournamentParticipant {

@@ -5,6 +5,8 @@
  *    und Wechsel Zuschauer → Spieler
  *  - wann man sich nicht mehr abmelden kann (unregisterBlock) und was beim Abmelden passiert
  *    (unregisterFromEvent: Turnier-Eintrag weg, Nachrücken von der Warteliste, Meldung an den Ersteller)
+ *  - Bestätigung/Nachweis (lib/registration-gate.ts): ohne bestätigte Anfrage endet die Anmeldung mit dem
+ *    Grund "approval" — die Anfrage selbst läuft über lib/registration-requests.ts
  * Genutzt vom Anmelde-Knopf (api/events/[id]/register) und der automatischen Anmeldung bei der Spielwahl
  * (lib/game-vote/service.ts). Der Quest-Fortschritt "Events besuchen" zählt erst beim Abschluss.
  */
@@ -16,10 +18,12 @@ import { isEventHidden } from "@/lib/event-visibility";
 import { promoteFromWaitlist } from "@/lib/event-waitlist";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import { eventManagerIds } from "@/lib/event-managers";
+import { effectiveGate, type RegistrationGate } from "@/lib/registration-gate";
+import type { Prisma } from "@prisma/client";
 
 export type RegistrationBlock = {
   status: number; error: string;
-  reason: "closed" | "locked" | "squad" | "full" | "hidden" | "deadline" | "spectators_off" | "team";
+  reason: "closed" | "locked" | "squad" | "full" | "hidden" | "deadline" | "spectators_off" | "team" | "approval";
 };
 
 type EventForRegistration = {
@@ -39,13 +43,16 @@ type EventForRegistration = {
   completionData?: string | null;
   /** Turnier schon ausgelost (Spielplan steht) — neue Spieler kämen nicht mehr in den Baum */
   drawn?: boolean;
+  /** Bestätigung nötig und noch nicht vorhanden (needsApproval) */
+  approvalMissing?: boolean;
 };
 
-const REGISTRATION_SELECT = {
+export const REGISTRATION_SELECT = {
   status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true, registrationLocked: true,
   registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true, format: true, title: true,
   createdById: true, checkInEnabled: true, completionData: true, teamMode: true,
-  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true } },
+  category: true, type: true, game: true, seriesId: true, registrationGateJson: true,
+  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true, category: true, registrationGateJson: true } },
 } as const;
 
 /** Gemeinsame Sperren für Spieler und Zuschauer: beendet, unsichtbar/abgelehnt, gesperrt, Anmeldeschluss, Start. */
@@ -86,8 +93,31 @@ export async function playerRegistrationBlock(
     const membership = await prisma.squadMembership.findUnique({ where: { squadId_userId: { squadId: restrictedSquadId, userId } } });
     if (!membership) return { status: 403, error: "Anmeldung nur für Mitglieder des zugehörigen Teams", reason: "squad" };
   }
+  if (event.approvalMissing) {
+    return { status: 409, error: "Bei diesem Event wird deine Anmeldung erst geprüft. Schick deine Anfrage über „Anmelden“ ab.", reason: "approval" };
+  }
   if (event.maxPlayers && playerCount >= event.maxPlayers) return { status: 409, error: "Event ist voll. Du kannst dich auf die Warteliste setzen.", reason: "full" };
   return null;
+}
+
+/**
+ * Ist jemand für dieses Event bestätigt? Entweder für den Termin selbst — oder, wenn eine Bestätigung für die
+ * ganze Saison gilt, für einen anderen Termin der Reihe (mit akzeptiertem Nachweis, falls einer verlangt wird).
+ */
+export async function isApprovedFor(
+  db: Prisma.TransactionClient, userId: string, eventId: string, seriesId: string | null, gate: RegistrationGate,
+): Promise<boolean> {
+  const found = await db.eventRegistrationRequest.findFirst({
+    where: {
+      userId, status: "approved",
+      OR: [
+        { eventId },
+        ...(gate.scope === "season" && seriesId ? [{ event: { seriesId }, ...(gate.proof && { hasProof: true }) }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  return !!found;
 }
 
 /** Warum sich jemand nicht als Zuschauer anmelden kann (null = geht). Die Spielerplätze (voll) und die
@@ -110,8 +140,13 @@ export type RegisterResult =
  * derselben Transaktion — zwei gleichzeitige Anmeldungen können das Event so nicht mehr überbuchen.
  * Zuschauer, die sich als Spieler anmelden, werden umgewandelt (kein Ab- und wieder Anmelden nötig).
  */
-export async function registerForEvent(userId: string, eventId: string, role: "player" | "spectator", now = new Date()): Promise<RegisterResult> {
-  const event = await prisma.event.findUnique({ where: { id: eventId }, select: REGISTRATION_SELECT });
+export async function registerForEvent(userId: string, eventId: string, role: "player" | "spectator", now = new Date(), opts: { managerApproved?: boolean } = {}): Promise<RegisterResult> {
+  const found = await prisma.event.findUnique({ where: { id: eventId }, select: REGISTRATION_SELECT });
+  // Vom Verwalter Bestätigte (und ihr Nachrücken) kommen auch nach dem Anmeldeschluss oder bei gesperrter
+  // Selbst-Anmeldung rein — bis zur Auslosung bzw. zum Start
+  const event = found && opts.managerApproved
+    ? { ...found, registrationClosesAt: null, registrationLocked: false, series: found.series && { ...found.series, registrationLocked: false } }
+    : found;
   if (!event) return { result: "blocked", block: { status: 404, error: "Event nicht gefunden", reason: "hidden" } };
 
   if (role === "spectator") {
@@ -130,7 +165,9 @@ export async function registerForEvent(userId: string, eventId: string, role: "p
     const playerCount = await tx.eventRegistration.count({ where: { eventId, role: { not: "spectator" } } });
     // Ausgelost wird unter derselben Sperre (lib/tournaments/draw.ts) — der Stand hier ist verlässlich
     const drawn = isDrawFormat(event.format) && await tx.match.count({ where: { eventId } }) > 0;
-    const block = await playerRegistrationBlock({ ...event, drawn }, userId, playerCount, now);
+    const gate = effectiveGate(event);
+    const approvalMissing = !!gate && !(await isApprovedFor(tx, userId, eventId, event.seriesId, gate));
+    const block = await playerRegistrationBlock({ ...event, drawn, approvalMissing }, userId, playerCount, now);
     if (block) return { result: "blocked" as const, block };
     if (existing) {
       await tx.eventRegistration.update({ where: { id: existing.id }, data: { role: "player" } });

@@ -118,6 +118,8 @@ export type InlineSubmission = {
   score1: number | null;
   score2: number | null;
   stats: Record<string, number>;
+  /** Angaben zu den Multiplikator-Regeln, z.B. "Schwer ×1,5" bzw. "Schwierigkeitsgrad fehlt" */
+  choice?: string | null;
   createdAt: string;
   hasScreenshots: boolean;
 };
@@ -157,7 +159,7 @@ export function InlineSubmissions({ eventId, items, resultsHref }: { eventId: st
       {items.map(s => {
         const what = s.isDuel
           ? <>{s.player1 ?? "?"} <b className="text-fg tabular-nums">{s.score1 ?? "–"} : {s.score2 ?? "–"}</b> {s.player2 ?? "?"}</>
-          : <>{s.forUser ?? s.by}: {Object.entries(s.stats).filter(([k]) => !k.startsWith("_")).map(([k, v]) => `${formatDecimal(v)} ${k}`).join(" · ") || "keine Werte"}</>;
+          : <>{s.forUser ?? s.by}: {Object.entries(s.stats).filter(([k]) => !k.startsWith("_")).map(([k, v]) => `${formatDecimal(v)} ${k}`).join(" · ") || "keine Werte"}{s.choice && ` · ${s.choice}`}</>;
         return (
           <li key={s.id} className="flex items-center gap-2 py-2 flex-wrap">
             <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">gemeldet</span>

@@ -12,6 +12,9 @@ import { planSchedule } from "@/lib/tournaments/schedule";
 import { ApplyMatchResultError } from "@/lib/tournaments/applyMatchResult";
 import { GROUP_STAGE_ACTIONS, runGroupStageAction } from "@/lib/tournaments/groupStageServer";
 import { withSanitizedGoal } from "@/lib/community-goal";
+import { withSanitizedFactors } from "@/lib/score-factor";
+import { keepScoreFactors } from "@/lib/score-factor-active";
+import { isParticipantEditLocked } from "@/lib/tournaments/matchSubmissions";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // [id] ist jetzt die Event.id
@@ -23,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { status, format, pointsConfig, statFields, generateMatches, finalRanking, finalRankingNote } = body;
   // Community-Ziel in statConfig prüfen (nur Skill-Index, nur vorhandene Stat-Felder), siehe lib/community-goal.ts.
   // Ohne format im Body wird nur gegen die Stat-Felder geprüft — das Ziel wird ohnehin nur bei coop_stats angezeigt.
-  const statConfig = withSanitizedGoal(body.statConfig, format === undefined ? "coop_stats" : format, statFields);
+  let statConfig = withSanitizedFactors(withSanitizedGoal(body.statConfig, format === undefined ? "coop_stats" : format, statFields));
 
   // Spielwahl: keine Auslosung, solange das Spiel gewählt wird bzw. die Regeln nicht freigegeben sind
   if ((GROUP_STAGE_ACTIONS.includes(generateMatches) && generateMatches !== "reset_groups" && generateMatches !== "reset_knockout") || generateMatches === "single_elimination" || generateMatches === "round_robin" || generateMatches === "liga") {
@@ -122,8 +125,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // Event muss existieren
-  const existing = await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+  const existing = await prisma.event.findUnique({ where: { id: eventId }, select: { status: true, tournamentStatus: true, completionData: true, statConfigJson: true } });
   if (!existing) return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
+  // Nach dem Abschluss der Spielphase stehen die Multiplikator-Regeln fest
+  if (statConfig !== undefined && isParticipantEditLocked(existing)) statConfig = keepScoreFactors(statConfig, existing.statConfigJson);
 
   // Event updaten (Turnier-Felder)
   const event = await prisma.event.update({

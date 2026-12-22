@@ -27,6 +27,7 @@ export async function cancelEvent(eventId: string, actorId: string | null, now: 
       title: true, startAt: true, status: true, completionData: true, seriesId: true, slotIndex: true,
       discordEventId: true, discordMessageId: true, discordChannelId: true,
       registrations: { select: { userId: true } },
+      registrationRequests: { where: { status: { in: ["pending", "needs_proof"] } }, select: { userId: true } },
       series: { select: { discordChannelId: true, scheduleMode: true, scheduleJson: true } },
     },
   });
@@ -45,6 +46,8 @@ export async function cancelEvent(eventId: string, actorId: string | null, now: 
     await tx.tournamentParticipant.deleteMany({ where: { eventId } });
     await tx.eventRegistration.deleteMany({ where: { eventId } });
     await tx.eventWaitlistEntry.deleteMany({ where: { eventId } });
+    // Offene Anfragen auflösen; Bestätigungen bleiben (gelten bei "einmal pro Saison" weiter)
+    await tx.eventRegistrationRequest.deleteMany({ where: { eventId, status: { in: ["pending", "needs_proof"] } } });
     await tx.event.update({
       where: { id: eventId },
       data: {
@@ -70,7 +73,7 @@ export async function cancelEvent(eventId: string, actorId: string | null, now: 
   if (event.discordEventId) await deleteDiscordScheduledEvent(event.discordEventId).catch(() => {});
 
   // Angemeldete benachrichtigen (Regel "event_cancelled") — der Absagende selbst nicht
-  const recipients = event.registrations.map(r => r.userId).filter(id => id !== actorId);
+  const recipients = [...new Set([...event.registrations, ...event.registrationRequests].map(r => r.userId))].filter(id => id !== actorId);
   if (recipients.length > 0) {
     const when = formatBerlinDateTime(event.startAt, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
     await dispatchNotification("event_cancelled", {

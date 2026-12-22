@@ -1,4 +1,5 @@
 import { requireEventManager } from "@/lib/roles";
+import { formatFactorValue, resolveFactor } from "@/lib/score-factor";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -117,6 +118,10 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
       score1: s.score1,
       score2: s.score2,
       stats: s.stats,
+      choice: m.isDuel ? null : (review?.scoreFactors ?? []).map(f => {
+        const v = resolveFactor(f, s.stats);
+        return v ? `${v.label} ${formatFactorValue(v, f)}` : `${f.name} fehlt`;
+      }).join(" · ") || null,
       createdAt: s.createdAt,
       hasScreenshots: s.screenshotUrls.length > 0,
     })),

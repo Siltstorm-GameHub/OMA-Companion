@@ -16,6 +16,7 @@
 //     Turnier/Special, als 3er- oder 5er-Bonus (3 bzw. 5 in Folge → 3 bzw. 5 Eventpunkte).
 //   - Community-Ziele: nur Mods (Münzen frei); bei Training auch Captain/Co-Captain des Teams — dort nie Münzen.
 
+import { sanitizeScoreFactors } from "./score-factor";
 import { DOMINION_POINTS, DOMINION_STREAK,
   categoryForRewardType, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, normalizeSpecialRewards, rewardEventTypeOf,
   type SeasonBonus, type SpecialRewards,
@@ -143,6 +144,7 @@ export function sanitizeStatConfigForRules(input: unknown, category: RuleCategor
   delete out.participationCoins;
   delete out.spectatorParticipationCoins;
   delete out.eventPlacementCoins;
+  if ("scoreFactors" in out) out.scoreFactors = sanitizeScoreFactors(out.scoreFactors);
   if ("transferToGlobalRanking" in out) out.transferToGlobalRanking = false;
 
   const dom = out.dominionBonus as DominionCfg | undefined;

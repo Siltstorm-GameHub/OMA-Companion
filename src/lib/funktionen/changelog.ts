@@ -30,6 +30,20 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "events", kind: "neu",
+    text: "Bei manchen Turnieren und Specials prüft der Veranstalter jetzt jede Anmeldung, manchmal mit Screenshot, zum Beispiel von deinem Rang oder einem zurückgesetzten Profil. Du siehst auf der Eventseite, ob du schon bestätigt bist, und bekommst Bescheid.",
+    details: "Beim Anmelden steht, was verlangt wird. Bis zur Bestätigung hast du noch keinen festen Platz, ist das Event dann voll, kommst du auf die Warteliste. Du kannst deine Angaben ändern oder die Anfrage zurückziehen. In der App sehen deinen Screenshot nur du und die Veranstalter, nach dem Event wird er gelöscht.\n\n**Für Veranstalter:** Unter „Zeit und Teilnahme“ schaltest du „Anmeldungen bestätigen“ ein, auf Wunsch mit Screenshot, Name und Rang im Spiel. Bei Reihen gilt es für alle Termine, wahlweise einmal pro Saison oder bei jedem Termin neu. Offene Anmeldungen prüfst du im Reiter „Teilnehmer“.",
+  },
+  {
+    date: "2026-12-22", feature: "profil", kind: "fix",
+    text: "Halten nach einem Teamsieg oder Gleichstand mehrere einen Wanderpokal, zeigt das Profil jetzt alle Halter statt nur einen. Und wird das Genre eines beendeten Events korrigiert, wandert der Pokal sofort zum richtigen Halter.",
+  },
+  {
+    date: "2026-12-22", feature: "turniere", kind: "neu",
+    text: "Bei Skill-Index-Events zählt jetzt mit, wie du gespielt hast: Je nach Event bringen dir zum Beispiel deine Rolle, der Schwierigkeitsgrad oder die erreichte Welle einen Multiplikator auf deine Eventpunkte.",
+    details: "Trag deine Werte so ein, wie sie im Spiel stehen – im Formular siehst du sofort, welche Multiplikatoren gelten und was am Ende herauskommt. Veranstalter legen die **Multiplikatoren** beim Event oder für eine ganze Reihe selbst fest: als Auswahl, als erreichte Zahl (in Stufen oder gleichmäßig) oder als Ja/Nein, auch mehrere zusammen und auf Wunsch je Statistik verschieden. Sie zählen nur für die Platzierung im Event, die Reihentabelle rechnet ohne sie. Fehlt eine Angabe in einer Meldung, ergänzt sie ein Verwalter beim Prüfen.",
+  },
+  {
     date: "2026-12-22", feature: "eventreihen", kind: "neu",
     text: "Bei Spielwahlen kannst du jetzt selbst Spiele vorschlagen – sie stehen sofort zur Abstimmung. Gibt die Reihe für den Termin Genres vor, sind nur Spiele aus diesen Genres möglich; andere siehst du ausgegraut mit dem Hinweis „falsches Genre“.",
     details: "Veranstalter legen beim Einrichten einer Reihe für jeden Termin fest, welche Genres zur Wahl stehen. Bei einem Genre steht der Wanderpokal gleich fest, bei mehreren entscheidet das Siegerspiel – passt es zu mehreren Pokalen, legen die Veranstalter ihn fest.",

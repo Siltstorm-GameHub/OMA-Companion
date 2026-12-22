@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Copy, Loader2, Search, UserMinus, UserPlus, X } from "@/components/icons";
-import type { User } from "./edit-shared";
+import type { RequestRow, User } from "./edit-shared";
+import OpenRequests from "./OpenRequests";
 import type { EventEdit } from "./useEventEdit";
 
 function Avatar({ u, name, tone }: { u: User; name: string; tone: string }) {
@@ -18,7 +19,9 @@ function Avatar({ u, name, tone }: { u: User; name: string; tone: string }) {
  */
 type Filter = "all" | "ready" | "notReady" | "spectators" | "waitlist";
 
-export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit; waitlist?: { id: string; name: string }[] }) {
+export default function TabParticipants({ ctx, waitlist = [], requests = [], gateOn = false, asks = null }: {
+  ctx: EventEdit; waitlist?: { id: string; name: string }[]; requests?: RequestRow[]; gateOn?: boolean; asks?: "proof" | "fields" | null;
+}) {
   // (8) Filter-Chips und "Nicht Bereite kopieren"
   const [filter, setFilter] = useState<Filter>("all");
   const {
@@ -57,6 +60,8 @@ export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit
   return (
     <div className="space-y-4">
       <p className="text-xs text-subtle">Änderungen in diesem Reiter gelten sofort, ohne Speichern.</p>
+
+      <OpenRequests eventId={event.id} requests={requests} gateOn={gateOn} asks={asks} maxPlayers={event.maxPlayers ?? null} playerCount={registeredIds.size} />
 
       {/* Filter */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -98,14 +103,16 @@ export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit
             onChange={e => setSearch(e.target.value)} aria-label="Mitglied suchen"
             className="w-full text-sm bg-surface-2 border border-line text-fg rounded-control pl-9 pr-3 py-2 placeholder:text-subtle" />
         </div>
-        <button type="button" onClick={() => setPasteImportOpen(o => !o)}
-          className="shrink-0 text-xs text-muted hover:text-fg border border-gray-700 rounded-control px-3 py-2 transition-colors">
-          {pasteImportOpen ? "Liste schließen" : "Liste einfügen"}
-        </button>
+        {!event.teamMode && (
+          <button type="button" onClick={() => setPasteImportOpen(o => !o)}
+            className="shrink-0 text-xs text-muted hover:text-fg border border-gray-700 rounded-control px-3 py-2 transition-colors">
+            {pasteImportOpen ? "Liste schließen" : "Liste einfügen"}
+          </button>
+        )}
       </div>
 
       {/* Namen-Liste einfügen (z.B. aus Discord kopiert) statt einzeln zu suchen */}
-      {pasteImportOpen && (
+      {pasteImportOpen && !event.teamMode && (
         <div className="rounded-control border border-line bg-surface-2 p-3 space-y-2">
           <p className="text-xs text-subtle">
             Namen oder Usernamen einfügen, getrennt durch Zeilenumbruch oder Komma. Gefundene Mitglieder werden als Spieler ausgewählt.
@@ -185,9 +192,12 @@ export default function TabParticipants({ ctx, waitlist = [] }: { ctx: EventEdit
                   <div key={u.id} className={`flex items-center gap-3 px-3 py-2 rounded-control transition-colors ${
                     asPlayer || asSpectator ? "bg-primary-soft border border-primary/30" : "bg-gray-800 border border-transparent"
                   }`}>
-                    <input type="checkbox" checked={asPlayer} aria-label={`${userName(u)} als Spieler auswählen`}
-                      onChange={e => toggleSelected(u, "player", e.target.checked)}
-                      className="rounded accent-primary shrink-0" />
+                    {/* Team-Modus: Spieler kommen nur über die Team-Meldung */}
+                    {!event.teamMode && (
+                      <input type="checkbox" checked={asPlayer} aria-label={`${userName(u)} als Spieler auswählen`}
+                        onChange={e => toggleSelected(u, "player", e.target.checked)}
+                        className="rounded accent-primary shrink-0" />
+                    )}
                     <Avatar u={u} name={userName(u)} tone="bg-gray-700 text-fg/90" />
                     <span className="flex-1 text-sm text-fg truncate">{userName(u)}</span>
                     {ctx.spectatorMode && (

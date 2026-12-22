@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { EventCategory, EventGenre } from "@prisma/client";
 import { resolveAvgDirection } from "@/lib/avg-stats";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
+import { useSettleRequests } from "@/components/events/useSettleRequests";
+import { gateAvailable, parseGate, type RegistrationGate } from "@/lib/registration-gate";
 import { BLOCKS_GAME, DEFAULT_BLOCKS_EVENT, type BlocksEventConfig } from "@/lib/blocks/event-config";
 import { toDatetimeLocalBerlin, fromDatetimeLocalBerlin } from "@/lib/time";
 import { lifecycleStep } from "@/lib/event-manage";
@@ -18,19 +20,21 @@ import { eventHasPlacement, eventKindOf, type EventKind } from "@/lib/event-plac
 import { goalFieldsFor, supportsCommunityGoal } from "@/lib/community-goal";
 import { resolveEventGoal } from "@/lib/event-goal";
 import { applyEventStatOverride, eventPointsActive, resolveRankStatField } from "@/lib/series-event-points";
+import { ownScoreFactors } from "@/lib/score-factor";
 import { confirmEventTiming } from "@/lib/event-timing-warning";
 import { type EventEditProps, type User, type PollConfig, deriveStatFieldsFromSeries, seriesEventStatRows, type EventStatConfigForm, parseEventStatConfig, buildEventStatConfig, parsePolls, type TabKey } from "./edit-shared";
 
 /** Zustand, abgeleitete Werte und Aktionen von EventEditClient (aufgeteilt in Hook + Reiter-Komponenten). */
-export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits = null, goalStatus = null }: EventEditProps) {
+export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits = null, goalStatus = null, initialTab = "details" }: EventEditProps) {
   const router        = useRouter();
   const { data: session } = useSession();
   const isAdmin       = session?.user?.role === "admin";
   // Community-Ersteller und Squad-Captains (keine Mod-Rolle) wählen Cover nur aus den Vorlagen
   const isModerator   = session?.user?.role === "moderator" || isAdmin;
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabKey>("details");
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const { confirm, ConfirmDialogElement } = useConfirm();
+  const { patch: patchSettling, settleElement } = useSettleRequests();
 
   /* ── Details state ── */
   const [status, setStatus]           = useState<string>(event.status);
@@ -159,6 +163,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   // EINEN Speichern-Weg — die Speicherleiste unten (früher wurden diese sofort einzeln gespeichert)
   const [hidden, setHidden] = useState<boolean>(event.hidden ?? false);
   const [registrationLocked, setRegistrationLocked] = useState<boolean>(event.registrationLocked ?? false);
+  // Bestätigung und Nachweis (null = normale Anmeldung bzw. wie die Reihe)
+  const [registrationGate, setRegistrationGate] = useState<RegistrationGate | null>(() => parseGate(event.registrationGateJson));
   // Zuschauer erlauben — vorher nur beim Anlegen einstellbar
   const [spectatorMode, setSpectatorMode] = useState<boolean>(event.spectatorMode ?? false);
   // Special: Podium-Münzen (Admins) und Umfrage-Belohnungen (Mods) — lib/reward-rules.ts
@@ -298,7 +304,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const formSnapshot = JSON.stringify({
     status, title, description, rules, game, genre, category, startAt, endAt, maxPlayers, teamMode, teamSize, teamMaxRoster, registrationClosesAt, discordChannelId,
     eventKind, polls, twitchClipUrl, coverImageUrl,
-    blocks: isBlocksEvent ? blocks : null, hidden, registrationLocked, spectatorMode, squadId, omaOriginal,
+    blocks: isBlocksEvent ? blocks : null, hidden, registrationLocked, registrationGate, spectatorMode, squadId, omaOriginal,
     partners: [...selectedPartnerIds].sort(),
     checkInEnabled,
     goal: goalCapable ? { mode: goalMode, form: goalMode === "override" ? goalForm : null } : null,
@@ -331,7 +337,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     setDiscordChannelId(s.discordChannelId);
     setPolls(s.polls);
     setTwitchClipUrl(s.twitchClipUrl); setCoverImageUrl(s.coverImageUrl); if (s.blocks) setBlocks(s.blocks);
-    setHidden(s.hidden); setRegistrationLocked(s.registrationLocked); setSpectatorMode(s.spectatorMode); setSquadId(s.squadId); setOmaOriginal(s.omaOriginal);
+    setHidden(s.hidden); setRegistrationLocked(s.registrationLocked); setRegistrationGate(s.registrationGate); setSpectatorMode(s.spectatorMode); setSquadId(s.squadId); setOmaOriginal(s.omaOriginal);
     setSelectedPartnerIds(s.partners); setPropagateTitleDesc(false);
     setCheckInEnabled(s.checkInEnabled);
     const g = s.goal as { mode: "inherit" | "override" | "off"; form: CommunityGoalForm | null } | null;
@@ -352,11 +358,9 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     setLoading(true);
     const scope = (event.series && titleDescChanged && propagateTitleDesc) ? "all" : "single";
     const partnersChanged = JSON.stringify([...selectedPartnerIds].sort()) !== JSON.stringify(before.partners);
-    const res = await fetch("/api/admin/events", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const res = await patchSettling("/api/admin/events", {
         eventId: event.id,
+        ...(JSON.stringify(registrationGate) !== JSON.stringify(before.registrationGate) && { registrationGate }),
         ...(hidden !== before.hidden && { hidden }),
         ...(registrationLocked !== before.registrationLocked && { registrationLocked }),
         ...(spectatorMode !== before.spectatorMode && { spectatorMode }),
@@ -387,8 +391,8 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
         coverImageUrl: coverImageUrl.trim() || null,
         seriesScope: scope,
         ...(isBlocksEvent && !blocksLockedReason && { blocks }),
-      }),
     });
+    if (!res) { setLoading(false); return; } // offene Anfragen: abgebrochen, nichts gespeichert
     if (!res.ok) {
       setLoading(false);
       const err = await res.json().catch(() => ({}));
@@ -505,7 +509,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
     // Reihen-weite seriesStatConfig (nötig, wenn sich das Spiel/die Stat-Felder von Event zu Event
     // ändern und daher kein seriesweit fixes Punktesystem greifen kann).
     const builtStatConfig = ["ffa", "coop_stats", "avg_stats"].includes(tmtFormat)
-      ? buildEventStatConfig(tmtStatFields, tmtStatConfig, tmtFormat === "avg_stats", null) : null;
+      ? buildEventStatConfig(tmtStatFields, tmtStatConfig, tmtFormat, null, (ownScoreFactors(event.series?.seriesStatConfig) ?? []).length > 0) : null;
     // Das Ziel gehört dem Reiter "Ziel" und darf beim Speichern der Spielplan-Einstellungen nicht verloren
     // gehen — gespeicherten Stand (eigenes Ziel / "kein Ziel") übernehmen (lib/event-goal.ts)
     const keptGoalKeys: Record<string, unknown> = supportsCommunityGoal(tmtFormat)
@@ -798,7 +802,10 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   const selectedPartners = allPartners.filter(p => selectedPartnerIds.includes(p.id));
   const backHref = event.series ? `/events/verwalten/reihen/${event.series.id}` : "/events/verwalten";
 
+  const gateAvail = gateAvailable({ category, type: eventKind, game, teamMode, squadId: squadId || null, series: event.series ?? null });
+
   return {
+    registrationGate, setRegistrationGate, gateAvail, settleElement,
     event, squads, rewardLimits, previewParticipationCoins, router, specialRewards, setSpecialRewards, session, isAdmin, isModerator, loading, setLoading, activeTab, setActiveTab, confirm, ConfirmDialogElement, status, setStatus, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, teamMode, setTeamMode, teamSize, setTeamSize, teamMaxRoster, setTeamMaxRoster, teamModeLocked, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, eventKind, setEventKind, kindLocked, hasPlacement, polls, setPolls, initialTmtFormat, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, setTmtLoading, hasTournament, hasStat, isRoundRobinFamily, isLiga, resolvedTmtFormat, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, checkInEnabled, setCheckInEnabled, checkedInIds, setCheckedInIds, setPlayerCheckIn, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, setAllPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, setPartnersLoaded, partnersOpen, setPartnersOpen, registeredUsers, knownUsers, setKnownUsers, searchResults, searching, addableUsers, searchActive, toggleSelected, search, setSearch, bulkSelected, setBulkSelected, bulkSelectedSpectators, setBulkSelectedSpectators, pasteImportOpen, setPasteImportOpen, pasteImportText, setPasteImportText, pasteImportResult, setPasteImportResult, registeredIds, spectatorIds, userName, filteredUsers, seriesGame, seriesDiscord, addPoll, updatePoll, removePoll, formSnapshot, savedSnapshot, setSavedSnapshot, dirty, changedCount, savedRef, discardChanges, handleSave, formTiming, pickStatus, saveTmtSettings, startTournament, removeUser, addSingleUser, applyPasteImport, bulkAdd, bulkAddSpectators, loadedAt, isUpcoming, canDelete, deleteEvent, isSeriesEvent, bracketTab, tabs, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers, bracketPlanUsers, teamPlan, nowDate, savedStart, savedEnd, step, playerCount, completeHref, tournamentTab, relTime, statusLine, nextStep, selectedPartners, backHref, goalStatus, goalMode, setGoalMode, goalForm, setGoalForm, goalCapable, goalSetupLoading, createGoalTracking, reevaluating, reevaluateGoal, undoCompletion, registrationClosesAt, setRegistrationClosesAt,
   };
 }

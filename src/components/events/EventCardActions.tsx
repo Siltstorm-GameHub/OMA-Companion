@@ -5,6 +5,7 @@ import { Lock } from "@/components/icons";
 import { eventDiscordUrl, type EventCardSource } from "@/lib/event-card-data";
 import type { EventViewerContext } from "@/lib/event-viewer";
 import type { EventCardData } from "./EventCard";
+import { effectiveGate } from "@/lib/registration-gate";
 
 // Eine Knopffarbe für alle Aktionen (Teal) — dass gerade abgestimmt wird, zeigt die lila Pille auf der Karte.
 const TEAL = "inline-flex min-h-9 items-center rounded-control bg-primary px-3.5 text-sm font-bold text-primary-ink hover:bg-primary-hover transition-colors";
@@ -58,6 +59,12 @@ export default function EventCardActions({
         canUnregister={!live} />
     );
   }
+  // Anmeldung mit Bestätigung: Stand der eigenen Anfrage — auch nach dem Anmeldeschluss, bis es losgeht
+  const gated = !!effectiveGate(ev);
+  const request = gated ? viewer.requests.get(ev.id) ?? null : null;
+  if (request && !(live && !period)) {
+    return <RegisterButton eventId={ev.id} isRegistered={false} isFull={false} gated request={request} coins={card.coins} />;
+  }
   if ((live && !period) || deadlinePassed) {
     return <span className="text-xs text-gray-500">{deadlinePassed && !live ? "Anmeldeschluss vorbei" : "Anmeldung geschlossen"}</span>;
   }
@@ -71,6 +78,7 @@ export default function EventCardActions({
         joinLabel={period ? "Einsteigen" : "Anmelden"}
         coins={card.coins}
         waitlistHref={card.href}
+        gated={gated}
       />
     );
   }

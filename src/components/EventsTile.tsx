@@ -204,7 +204,7 @@ export default function EventsTile({ feature, rows, periodEvents = [], weekCount
         : <Pill tone="red"><span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />Live</Pill>
       : null;
     const register = (label: string) => loggedIn && ev.canSelfRegister && !ev.isRegistered
-      ? <RegisterButton eventId={ev.id} isRegistered={false} isFull={false} discordEventUrl={ev.discordUrl} joinLabel={label} coins={ev.coins} />
+      ? <RegisterButton eventId={ev.id} isRegistered={false} isFull={false} discordEventUrl={ev.discordUrl} joinLabel={label} coins={ev.coins} gated={ev.gated} request={ev.request} />
       : <Link href={href} className={BTN_SECONDARY}>Details</Link>;
 
     let pill: ReactNode = statusPill;

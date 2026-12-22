@@ -1,4 +1,6 @@
+import { gateToJson } from "@/lib/registration-gate";
 import { eventGenreForGameName } from "@/lib/games/event-genre-server";
+import { sanitizeScoreFactors, SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
 import { linkProposalEvent } from "@/lib/event-proposal-service";
 import { NextRequest, NextResponse, after } from "next/server";
 import { auth } from "@/auth";
@@ -237,8 +239,10 @@ export async function POST(req: NextRequest) {
         ...(pts(bodyStatConfig?.matchParticipationPoints) ? { matchParticipationPoints: pts(bodyStatConfig?.matchParticipationPoints) } : {}),
         ...(pts(bodyStatConfig?.matchWinPoints) ? { matchWinPoints: pts(bodyStatConfig?.matchWinPoints) } : {}),
       } : {};
-      if (stats.length || avgDirection || goal || Object.keys(matchPts).length) {
-        eventStatConfigJson = JSON.stringify({ stats, ...(avgDirection && { avgDirection }), ...(goal && { goal }), ...matchPts });
+      // Skill-Index: Multiplikator-Regeln (z.B. Rolle, Wellen), siehe lib/score-factor.ts
+      const scoreFactors = eventFormat === SCORE_FACTOR_FORMAT ? sanitizeScoreFactors(bodyStatConfig?.scoreFactors) : [];
+      if (stats.length || avgDirection || goal || scoreFactors.length || Object.keys(matchPts).length) {
+        eventStatConfigJson = JSON.stringify({ stats, ...(avgDirection && { avgDirection }), ...(goal && { goal }), ...(scoreFactors.length && { scoreFactors }), ...matchPts });
       }
     }
     // Liga, K.O. & Co.: Community-Ziel auf die Tore laut Spielergebnis
@@ -277,6 +281,9 @@ export async function POST(req: NextRequest) {
   // "Neue Reihe" aus dem Wizard: Reihe und Event entstehen gemeinsam in einer Transaktion. Vorher legte
   // der Wizard die Reihe vorab separat an — scheiterte danach das Event, blieb eine leere Reihe zurück,
   // und jeder weitere Versuch erzeugte eine weitere.
+  // Bestätigung/Nachweis (lib/registration-gate.ts): bei einer neuen Reihe gilt sie für die ganze Reihe,
+  // Termine bestehender Reihen erben sie, solange nichts Eigenes mitkommt
+  const gateJson = gateToJson(body.registrationGate, { keepOff: !!series });
   const event = await prisma.$transaction(async (tx) => {
     const createdSeriesId = newSeriesName
       ? (await tx.eventSeries.create({
@@ -288,6 +295,7 @@ export async function POST(req: NextRequest) {
             squadId: squadId || null,
             createdById: currentUser.id,
             approvalStatus: initialApprovalStatus(isModerator),
+            registrationGateJson: gateJson,
           },
         })).id
       : null;
@@ -313,6 +321,7 @@ export async function POST(req: NextRequest) {
       // Mit geplanter Veröffentlichung in der Zukunft immer erst unsichtbar
       hidden:          hidden || scheduledPublishAt ? true : false,
       registrationLocked: registrationLocked ? true : false,
+      registrationGateJson: createdSeriesId ? null : gateJson,
       // OMA Original legen nur Mods fest (lib/oma-original.ts)
       omaOriginal:     isModerator && body.omaOriginal === true,
       squadId:         squadId || null,

@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { dispatchEventNotification } from "@/lib/notify-dispatch";
 import { notifyEventStarted } from "@/lib/event-started-notify";
 import { FORMAT_LABELS } from "@/lib/event-placeholders";
+import { effectiveGate } from "@/lib/registration-gate";
+import { GATE_SELECT } from "@/lib/registration-gate-select";
+import { isApprovedFor } from "@/lib/event-registration";
+import { createBareRequest, withdrawRequest } from "@/lib/registration-requests";
 
 // Turnier-Start-Nachricht mit Erwähnung der Teilnehmer — Regel "event_tournament_started" (Admin →
 // Benachrichtigungen: Text, An/Aus, Kanal). Kanal wie alle Event-Nachrichten: Event → Reihe → Regel →
@@ -84,6 +88,18 @@ export async function syncAttendee(
     }
 
     if (action === "add") {
+      // Event mit Bestätigung: "Interessiert" meldet nicht direkt an, sondern stellt eine Anfrage
+      const gated = await prisma.event.findUnique({ where: { id: event.id }, select: { seriesId: true, ...GATE_SELECT } });
+      const gate = gated ? effectiveGate(gated) : null;
+      if (gated && gate) {
+        const registered = await prisma.eventRegistration.count({ where: { eventId: event.id, userId: user.id } });
+        if (registered > 0) return;
+        if (!(await isApprovedFor(prisma, user.id, event.id, gated.seriesId, gate))) {
+          const open = await createBareRequest(user.id, event.id, "Du hast in Discord „Interessiert“ gewählt.");
+          console.log(`  ⏳ ${user.name ?? discordUserId} → Event "${event.title}": ${open ? "Anfrage angelegt" : "Anfrage nicht möglich"} (Discord)`);
+          return;
+        }
+      }
       await prisma.eventRegistration.upsert({
         where:  { userId_eventId: { userId: user.id, eventId: event.id } },
         create: { userId: user.id, eventId: event.id },
@@ -94,6 +110,7 @@ export async function syncAttendee(
       await prisma.eventRegistration.deleteMany({
         where: { userId: user.id, eventId: event.id },
       });
+      await withdrawRequest(user.id, event.id);
       console.log(`  ✖ ${user.name ?? discordUserId} → Event "${event.title}" abgemeldet (Discord)`);
     }
   } catch (err) {

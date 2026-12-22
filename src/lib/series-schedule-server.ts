@@ -10,13 +10,16 @@
 import { prisma } from "@/lib/prisma";
 import { parseSchedule, planUpcoming } from "@/lib/series-schedule";
 import { createSeriesTerm } from "@/lib/series-generate";
+import { dispatchNotification } from "@/lib/notify-dispatch";
+import { effectiveGate, parseGate } from "@/lib/registration-gate";
+import { GATE_SELECT } from "@/lib/registration-gate-select";
 
 /** Spieler, die in den neuen Termin übernommen werden: aus dem jüngsten gestarteten Termin und allen danach. */
 async function carryRegistrations(seriesId: string, newEventId: string, newStart: Date, maxPlayers: number | null) {
   const before = await prisma.event.findMany({
     where: { seriesId, id: { not: newEventId }, startAt: { lt: newStart } },
     orderBy: { startAt: "desc" },
-    select: { id: true, startAt: true },
+    select: { id: true, startAt: true, registrationGateJson: true },
   });
   const now = new Date();
   const lastStartedIdx = before.findIndex(e => e.startAt <= now);
@@ -25,9 +28,24 @@ async function carryRegistrations(seriesId: string, newEventId: string, newStart
   const regs = await prisma.eventRegistration.findMany({
     where: { eventId: { in: sources.map(e => e.id) }, role: "player" },
     orderBy: { joinedAt: "asc" },
-    select: { userId: true },
+    select: { userId: true, eventId: true },
   });
+  // Bestätigung/Nachweis (lib/registration-gate.ts): "je Termin" übernimmt niemanden — alle melden sich neu an.
+  // "Einmal pro Saison" übernimmt, wer dabei war; aus Terminen ganz ohne Bestätigung nur bereits Bestätigte.
+  const target = await prisma.event.findUnique({ where: { id: newEventId }, select: { title: true, hidden: true, ...GATE_SELECT } });
+  const gate = target ? effectiveGate(target) : null;
+  if (target && gate?.scope === "term") {
+    if (!target.hidden) await notifyReapply(newEventId, target.title, [...new Set(regs.map(r => r.userId))]);
+    return 0;
+  }
   let userIds = [...new Set(regs.map(r => r.userId))];
+  if (gate) {
+    const ungated = new Set(sources.filter(e => parseGate(e.registrationGateJson)?.approval === false).map(e => e.id));
+    const approved = new Set((await prisma.eventRegistrationRequest.findMany({
+      where: { userId: { in: userIds }, status: "approved", event: { seriesId } }, select: { userId: true },
+    })).map(r => r.userId));
+    userIds = userIds.filter(id => approved.has(id) || regs.some(r => r.userId === id && !ungated.has(r.eventId)));
+  }
   if (maxPlayers && maxPlayers > 0) userIds = userIds.slice(0, maxPlayers);
   if (userIds.length === 0) return 0;
   const res = await prisma.eventRegistration.createMany({
@@ -35,6 +53,14 @@ async function carryRegistrations(seriesId: string, newEventId: string, newStart
     skipDuplicates: true,
   });
   return res.count;
+}
+
+/** Bestätigung gilt je Termin: Spieler des letzten Termins erfahren, dass sie sich neu anmelden müssen. */
+async function notifyReapply(eventId: string, title: string, users: string[]) {
+  if (users.length === 0) return;
+  await dispatchNotification("registration_reapply", {
+    users, placeholders: { "{eventName}": title }, urlOverride: `/tournament/${eventId}`, skipDiscordChannel: true,
+  }).catch(() => {});
 }
 
 /** Legt fehlende kommende Termine einer Reihe an. Gibt die Anzahl neuer Termine zurück. Wirft nie. */

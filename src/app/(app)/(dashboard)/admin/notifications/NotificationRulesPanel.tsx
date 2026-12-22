@@ -243,6 +243,35 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
   waitlist_promoted: [
     { key: "{eventName}", description: "Name des Events" },
   ],
+  registration_requests_open: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{pendingText}", description: "z.B. „3 Anmeldungen warten auf deine Bestätigung.“" },
+  ],
+  registration_requests_reminder: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{pendingText}", description: "z.B. „3 Anmeldungen warten auf deine Bestätigung.“" },
+  ],
+  registration_approved: [
+    { key: "{eventName}", description: "Name des Events" },
+  ],
+  registration_approved_waitlist: [
+    { key: "{eventName}", description: "Name des Events" },
+  ],
+  registration_rejected: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{reason}", description: "Grund des Verwalters" },
+  ],
+  registration_proof_needed: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{reason}", description: "Hinweis des Verwalters" },
+  ],
+  registration_incomplete: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{line}", description: "Was noch fehlt, z.B. „Es fehlt noch: ein Screenshot.“" },
+  ],
+  registration_reapply: [
+    { key: "{eventName}", description: "Name des neuen Termins" },
+  ],
   registered_by_manager: [
     { key: "{eventName}", description: "Name des Events" },
     { key: "{roleText}", description: "„als Spieler“ bzw. „als Zuschauer“" },

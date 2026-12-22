@@ -19,6 +19,7 @@ export const EVENT_CARD_INCLUDE = {
   series: {
     select: {
       id: true, name: true, icon: true, registrationLocked: true, squadId: true, approvalStatus: true,
+      category: true, registrationGateJson: true, // Anmeldung mit Bestätigung (lib/registration-gate.ts)
       coverImageUrl: true, omaOriginal: true, fixedGame: true,
       // Für eventPayout(): Reihen-Termine zahlen Teilnahme + Bonus je Event aus der Reihentabelle
       seriesStatConfig: true, placementRewardsJson: true,

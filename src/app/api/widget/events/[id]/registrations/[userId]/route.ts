@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
+import { revokeApproval } from "@/lib/registration-requests";
 
 /**
  * DELETE /api/widget/events/[id]/registrations/[userId]
@@ -12,5 +13,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const { id: eventId, userId } = await params;
   await prisma.eventRegistration.deleteMany({ where: { eventId, userId } });
+  await revokeApproval(eventId, userId);
   return NextResponse.json({ success: true });
 }
