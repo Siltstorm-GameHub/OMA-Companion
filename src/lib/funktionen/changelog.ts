@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "eventreihen", kind: "neu",
+    text: "Bei Spielwahlen kannst du jetzt selbst Spiele vorschlagen – sie stehen sofort zur Abstimmung. Gibt die Reihe für den Termin Genres vor, sind nur Spiele aus diesen Genres möglich; andere siehst du ausgegraut mit dem Hinweis „falsches Genre“.",
+    details: "Veranstalter legen beim Einrichten einer Reihe für jeden Termin fest, welche Genres zur Wahl stehen. Bei einem Genre steht der Wanderpokal gleich fest, bei mehreren entscheidet das Siegerspiel – passt es zu mehreren Pokalen, legen die Veranstalter ihn fest.",
+  },
+  {
     date: "2026-12-22", feature: "events-verwalten", kind: "update",
     text: "Beim Anlegen von Events und Eventreihen wählst du jetzt selbst, für welchen Wanderpokal sie zählen. Passt das Spiel eindeutig zu einem Pokal, ist er schon vorausgewählt.",
     details: "Bei Reihen mit festem Spiel gilt die Wahl für alle Termine. Reihen ohne festes Spiel zählen entweder komplett für Community, oder jeder Termin wird einzeln zugeordnet.",

@@ -20,6 +20,7 @@ import { allowedCoverUrl } from "@/lib/event-cover-presets";
 import { seriesEventStatFieldsFromConfig, seriesTermStatFields } from "@/lib/series-stat-fields";
 import { parseGameVoteConfig, sanitizeGameVoteConfig } from "@/lib/game-vote/rules";
 import { createGameVote } from "@/lib/game-vote/service";
+import { sanitizeGenrePlan } from "@/lib/game-vote/genre-plan";
 
 export async function GET() {
   const series = await prisma.eventSeries.findMany({
@@ -120,6 +121,9 @@ export async function POST(req: NextRequest) {
   const gameVoteJson = isModerator && rawBody.gameVote && typeof rawBody.gameVote === "object"
     ? JSON.stringify(sanitizeGameVoteConfig({ ...rawBody.gameVote, enabled: rawBody.gameVote.enabled === true && !fixedGame?.trim() }))
     : null;
+  // Genre-Plan der Spielwahl (erlaubte Spielgenres + Wanderpokal je Termin, lib/game-vote/genre-plan.ts)
+  const genrePlan = gameVoteJson && parseGameVoteConfig(gameVoteJson).enabled ? sanitizeGenrePlan(rawBody.genrePlan) : {};
+  const voteGenrePlanJson = Object.keys(genrePlan).length ? JSON.stringify(genrePlan) : null;
   if (planned && !groupId) return NextResponse.json({ error: "Eine Saison lässt sich nur für eine bestehende Reihe vorbereiten" }, { status: 400 });
   if (planned && !isModerator) return NextResponse.json({ error: "Die nächste Saison bereitet ein Mod vor" }, { status: 403 });
 
@@ -203,6 +207,7 @@ export async function POST(req: NextRequest) {
           tournamentTemplateJson: templateJson,
           // Spielwahl (lib/game-vote) legen nur Mods fest — sonst wie in der Vorsaison
           gameVoteJson: gameVoteJson ?? season?.gameVoteJson ?? null,
+          ...(voteGenrePlanJson && { voteGenrePlanJson }),
           gameRulesJson: season?.gameRulesJson ?? null,
           // Vorbereitete Saison: Art der Termine und "ersten Termin anlegen" für den späteren Start merken
           ...(planned && {

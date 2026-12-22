@@ -232,7 +232,10 @@ export type SeriesDetailProps = {
   /** Reiter beim Öffnen (aus ?tab=) */
   initialTab?: SettingsTabKey;
   /** Mods, laufende Saison: Spielwahl-Einstellungen (Reiter "Allgemein") */
-  gameVote?: { initial: import("@/lib/game-vote/rules").GameVoteConfig; upcoming: { id: string; title: string; startAt: string; game: string | null }[]; squadName: string | null } | null;
+  gameVote?: {
+    initial: import("@/lib/game-vote/rules").GameVoteConfig; upcoming: { id: string; title: string; startAt: string; game: string | null }[]; squadName: string | null;
+    genrePlan: import("@/lib/game-vote/genre-plan").GenrePlan; planTerms: { startAt: string; label: string | null }[]; seriesGenre: import("@prisma/client").EventGenre | null;
+  } | null;
   /** Übersicht: die ersten drei der Reihentabelle */
   top3?: { id: string; name: string; image: string | null; points: number }[];
   /** Saisonwechsel (lib/series-planned-season.ts): laufende Saison → schon vorbereitete Folgesaison,

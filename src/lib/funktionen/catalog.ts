@@ -131,7 +131,10 @@ export const FEATURES: FeatureDef[] = [
     href: "/events", routes: ["/events/series"],
     body:
       "Eine Eventreihe fasst mehrere Termine zusammen, zum Beispiel einen wöchentlichen Spieleabend oder eine Turnier-Saison. " +
-      "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus.",
+      "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus.\n\n" +
+      "Bei manchen Reihen stimmt ihr über das Spiel jedes Termins ab. Auf der Eventseite hakst du alle Spiele an, die du spielen würdest, " +
+      "und kannst selbst Spiele vorschlagen — sie stehen sofort zur Wahl. Legt die Reihe für einen Termin Genres fest, kommen nur Spiele " +
+      "aus diesen Genres infrage; andere siehst du in der Liste ausgegraut. Für welchen Wanderpokal der Termin zählt, steht dabei.",
   },
   {
     slug: "vorhersagen", kind: "feature", area: "events", title: "Vorhersagen", icon: "Target",

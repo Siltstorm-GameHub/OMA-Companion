@@ -10,21 +10,28 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { type GameVoteConfig } from "@/lib/game-vote/rules";
 import GameVoteFields from "@/components/GameVoteFields";
+import GenrePlanEditor, { type PlanTerm } from "@/components/GenrePlanEditor";
+import type { GenrePlan } from "@/lib/game-vote/genre-plan";
+import type { EventGenre } from "@prisma/client";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
-export default function GameVoteSettings({ seriesId, initial, fixedGame, upcoming, squadName }: {
+export default function GameVoteSettings({ seriesId, initial, fixedGame, upcoming, squadName, genrePlan, planTerms, seriesGenre }: {
   seriesId: string;
   initial: GameVoteConfig;
   fixedGame: string | null;
   /** Kommende Termine ohne Spielwahl */
   upcoming: { id: string; title: string; startAt: string; game: string | null }[];
   squadName: string | null;
+  genrePlan: GenrePlan;
+  planTerms: PlanTerm[];
+  seriesGenre: EventGenre | null;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<GameVoteConfig>(initial);
   const [saving, setSaving] = useState(false);
+  const [plan, setPlan] = useState<GenrePlan>(genrePlan);
   const set = <K extends keyof GameVoteConfig>(k: K, v: GameVoteConfig[K]) => setCfg(c => ({ ...c, [k]: v }));
 
   async function request(method: "PATCH" | "POST", body: unknown) {
@@ -39,9 +46,13 @@ export default function GameVoteSettings({ seriesId, initial, fixedGame, upcomin
   async function save() {
     setSaving(true);
     try {
-      const data = await request("PATCH", cfg);
+      const data = await request("PATCH", { ...cfg, genrePlan: plan });
       setCfg(data.config);
-      toast.success("Spielwahl-Einstellungen gespeichert");
+      if (data.genrePlan) setPlan(data.genrePlan);
+      const rebuilt = data.applied?.rebuilt ?? 0;
+      toast.success(rebuilt > 0
+        ? `Spielwahl-Einstellungen gespeichert — ${rebuilt === 1 ? "eine noch nicht geöffnete Wahl wurde" : `${rebuilt} noch nicht geöffnete Wahlen wurden`} mit den neuen Genres neu zusammengestellt`
+        : "Spielwahl-Einstellungen gespeichert");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
@@ -84,6 +95,12 @@ export default function GameVoteSettings({ seriesId, initial, fixedGame, upcomin
       )}
 
       {cfg.enabled && <GameVoteFields value={cfg} onChange={setCfg} />}
+      {cfg.enabled && (
+        <div className="space-y-2 border-t border-line pt-3">
+          <p className="text-sm font-medium text-fg">Genres je Termin</p>
+          <GenrePlanEditor terms={planTerms} value={plan} onChange={setPlan} seriesGenre={seriesGenre} />
+        </div>
+      )}
       <Button size="sm" onClick={save} disabled={saving}>Speichern</Button>
 
       {initial.enabled && upcoming.length > 0 && (

@@ -142,7 +142,8 @@ export default function SeriesTabGeneral({ ctx }: { ctx: SeriesDetail }) {
           {gameVote && (
             <Section title="🗳️ Spielwahl" instant>
               <GameVoteSettings seriesId={series.id} initial={gameVote.initial} fixedGame={series.fixedGame ?? null}
-                upcoming={gameVote.upcoming} squadName={gameVote.squadName} />
+                upcoming={gameVote.upcoming} squadName={gameVote.squadName}
+                genrePlan={gameVote.genrePlan} planTerms={gameVote.planTerms} seriesGenre={gameVote.seriesGenre} />
             </Section>
           )}
 

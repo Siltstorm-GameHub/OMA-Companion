@@ -68,7 +68,8 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
   // Umfragen-Konfiguration erben: Reihe hat Vorrang, sonst vom letzten Event übernehmen
   const pollsConfigJson = series.pollsConfigJson ?? lastEvent?.pollsConfigJson ?? null;
   const category = series.category ?? lastEvent?.category ?? undefined;
-  const genre    = series.genre    ?? lastEvent?.genre    ?? null;
+  // Spielwahl: Pokal kommt aus der Reihe, dem Genre-Plan oder dem Siegerspiel (createGameVote) — nicht vom letzten Termin
+  const genre    = gameVote ? series.genre ?? null : series.genre ?? lastEvent?.genre ?? null;
   // Stat-Felder aus der Reihen-Konfiguration — gleiche Regel wie beim Übertragen (series-stat-fields.ts)
   const termFields = seriesTermStatFields(series.seriesStatConfig);
   const statFields = termFields.length ? JSON.stringify(termFields) : null;

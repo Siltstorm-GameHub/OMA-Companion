@@ -2,18 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { sanitizeGameVoteConfig } from "@/lib/game-vote/rules";
-import { createGameVote } from "@/lib/game-vote/service";
+import { applyGenrePlan, createGameVote } from "@/lib/game-vote/service";
+import { sanitizeGenrePlan } from "@/lib/game-vote/genre-plan";
 import { refreshEventAnnouncement } from "@/lib/discord-events";
 
-/** PATCH — Spielwahl-Einstellungen der Reihe speichern (Admins/Mods). Body: GameVoteConfig (lib/game-vote/rules.ts) */
+/**
+ * PATCH — Spielwahl-Einstellungen der Reihe speichern (Admins/Mods). Body: GameVoteConfig (lib/game-vote/rules.ts),
+ * optional genrePlan (lib/game-vote/genre-plan.ts) — wird auch auf schon angelegte, laufende Wahlen übertragen.
+ */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await requireRole("moderator");
   const { id } = await params;
-  const cfg = sanitizeGameVoteConfig(await req.json().catch(() => ({})));
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const cfg = sanitizeGameVoteConfig(body);
   const series = await prisma.eventSeries.findUnique({ where: { id }, select: { id: true } });
   if (!series) return NextResponse.json({ error: "Eventreihe nicht gefunden" }, { status: 404 });
-  await prisma.eventSeries.update({ where: { id }, data: { gameVoteJson: JSON.stringify(cfg) } });
-  return NextResponse.json({ ok: true, config: cfg });
+  const plan = body.genrePlan !== undefined ? sanitizeGenrePlan(body.genrePlan) : undefined;
+  await prisma.eventSeries.update({
+    where: { id },
+    data: { gameVoteJson: JSON.stringify(cfg), ...(plan !== undefined && { voteGenrePlanJson: Object.keys(plan).length ? JSON.stringify(plan) : null }) },
+  });
+  const applied = plan !== undefined ? await applyGenrePlan(id, plan) : null;
+  return NextResponse.json({ ok: true, config: cfg, genrePlan: plan, applied });
 }
 
 /**

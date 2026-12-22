@@ -336,6 +336,9 @@ model EventSeries {
   // Spielwahl (lib/game-vote): JSON { enabled, opensMode: "on_create" | "days_before", opensDaysBefore,
   // closesHoursBefore, candidateCount, excludeLastN, voteCoins } — Mitglieder wählen das Spiel jedes Termins
   gameVoteJson           String?
+  // Genre-Plan der Spielwahl (lib/game-vote/genre-plan.ts): JSON { "YYYY-MM-DD": { genres: PlayGenre[], pokal: EventGenre | null } }
+  // je Termin-Tag (Berlin) — erlaubte Spielgenres und ggf. der Wanderpokal. Fehlt ein Tag: alle Genres.
+  voteGenrePlanJson      String?
   // Regeln je Spiel, die sich die Reihe nach der Freigabe merkt: JSON { [gameId]: { rules, format } }
   gameRulesJson          String?
   gameVotes              GameVote[]
@@ -2831,6 +2834,8 @@ model GameVote {
   decidedBy      String?
   // "Abstimmung endet bald" an Stammspieler ohne Stimme verschickt
   reminderSentAt DateTime?
+  // Erlaubte Spielgenres (play-genres.ts) — leer = alle. Kandidaten und Vorschläge nur aus diesen Genres
+  allowedGenres  String[]  @default([])
   createdAt      DateTime  @default(now())
 
   event      Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -2846,7 +2851,8 @@ model GameVoteCandidate {
   id        String  @id @default(cuid())
   voteId    String
   gameId    String
-  origin    String // "auto" | "mod" | "carryover" (Platz 2/3 der vorigen Wahl)
+  origin    String // "auto" | "mod" | "carryover" (Platz 2/3 der vorigen Wahl) | "member" (Vorschlag eines Mitglieds)
+  suggestedById String? // wer es vorgeschlagen hat (origin "member")
   fitScore  Int     @default(0)
   fitLabel  String? // z.B. "5 von 8 Stammspielern sind am Start"
   approvals Int? // Endstand (beim Schließen)

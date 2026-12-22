@@ -10,14 +10,18 @@ async function allowed(voteId: string) {
   return canManageEvent(await getSessionUser(), vote.eventId);
 }
 
-/** POST { gameId } — Kandidat zur Spielwahl hinzufügen (bis zum Ende der Abstimmung). */
+/** POST { gameId, force? } — Kandidat zur Spielwahl hinzufügen (bis zum Ende der Abstimmung). force = bewusst
+ *  an den erlaubten Spielgenres des Termins vorbei (sonst 400 mit wrongGenre). */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ voteId: string }> }) {
   const { voteId } = await params;
   if (!(await allowed(voteId))) return NextResponse.json({ error: "Nicht berechtigt" }, { status: 403 });
-  const body = await req.json().catch(() => ({})) as { gameId?: unknown };
+  const body = await req.json().catch(() => ({})) as { gameId?: unknown; force?: unknown };
   if (typeof body.gameId !== "string") return NextResponse.json({ error: "Spiel fehlt" }, { status: 400 });
-  const result = await addCandidate(voteId, body.gameId);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const result = await addCandidate(voteId, body.gameId, { force: body.force === true });
+  if (!result.ok) {
+    const wrongGenre = "wrongGenre" in result && result.wrongGenre === true;
+    return NextResponse.json({ error: result.error, wrongGenre }, { status: result.status });
+  }
   return NextResponse.json({ ok: true });
 }
 

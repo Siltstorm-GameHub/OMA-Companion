@@ -14,6 +14,14 @@ import { Check, Trash2, Trophy } from "@/components/icons";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import type { GameVoteView } from "@/lib/game-vote/service";
 import { FormatSelect } from "@/components/FormatPicker";
+import { GENRES } from "@/lib/app-icons";
+import { wanderpokalForGenre } from "@/lib/wanderpocal";
+import { PLAY_GENRES, type PlayGenre } from "@/lib/games/play-genres";
+import { suggestEventGenre } from "@/lib/games/event-genre";
+import type { SuggestableGame } from "@/lib/game-vote/service";
+
+const playLabel = (g: string) => PLAY_GENRES[g as PlayGenre] ?? g;
+const pokalTitle = (genre: string | null) => (genre ? wanderpokalForGenre(genre)?.title ?? null : null);
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
@@ -51,7 +59,7 @@ export default function GameVoteSection({
   /** Darf das Event verwalten (Mods, Ersteller, Reihen-Ersteller, Squad-Captains) */
   canManage: boolean;
   /** Spiele, die Verwalter hinzufügen bzw. (ohne Sieger) festlegen können */
-  addable: { id: string; name: string }[];
+  addable: { id: string; name: string; wrongGenre?: boolean }[];
   /** Aktuelle Regeln/Format des Events (Vorbelegung für die Freigabe) */
   rules: string | null;
   format: string | null;
@@ -121,6 +129,20 @@ export default function GameVoteSection({
     }
   }
 
+  async function addCandidate() {
+    const game = addable.find(g => g.id === addId);
+    if (!game) return;
+    // Genre-Filter des Termins bewusst übergehen?
+    if (game.wrongGenre && !(await confirm({
+      title: `${game.name} trotzdem aufnehmen?`,
+      description: `Das Spiel gehört nicht zu den Genres dieses Termins (${view.allowedGenres.map(playLabel).join(", ")}). Mitglieder könnten es nicht vorschlagen.`,
+      confirmLabel: "Trotzdem aufnehmen",
+    }))) return;
+    manageAction(() => call(`/api/admin/game-votes/${view.id}/candidates`, {
+      method: "POST", body: JSON.stringify({ gameId: addId, force: game.wrongGenre === true }),
+    }).then(() => setAddId("")), "Kandidat hinzugefügt");
+  }
+
   async function removeCandidate(c: GameVoteView["candidates"][number]) {
     const votes = c.approvals;
     if (!(await confirm({
@@ -152,6 +174,14 @@ export default function GameVoteSection({
           {view.status === "closed" && view.decidedByLabel && winner && (
             <p className="text-xs text-subtle mt-0.5">Entschieden durch: {view.decidedByLabel}</p>
           )}
+          <p className="text-xs text-subtle mt-0.5">
+            {view.allowedGenres.length > 0
+              ? <>Genres: <span className="text-fg/90">{view.allowedGenres.map(playLabel).join(", ")}</span> · </>
+              : null}
+            🏆 {pokalTitle(view.pokal)
+              ? <>Zählt für <span className="text-fg/90">{pokalTitle(view.pokal)}</span></>
+              : view.status === "closed" ? "Wanderpokal legt der Veranstalter fest" : "Wanderpokal entscheidet das Siegerspiel"}
+          </p>
         </div>
         {view.status === "closed" && view.rulesPending && (
           <span className="text-xs px-2.5 py-1 rounded-full bg-coin-soft font-semibold text-coin">
@@ -214,6 +244,8 @@ export default function GameVoteSection({
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {c.origin === "carryover" && <span className="text-xs px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-200">Knapp verpasst</span>}
+                  {c.suggestedBy && <span className="text-xs px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-200">Vorschlag von {c.suggestedBy}</span>}
+                  {c.wrongGenre && view.allowedGenres.length > 0 && <span className="text-xs px-1.5 py-0.5 rounded bg-warning-soft text-warning">Anderes Genre</span>}
                   {c.isFree === true
                     ? <span className="text-xs px-1.5 py-0.5 rounded bg-lime-400/10 text-lime-200">Kostenlos</span>
                     : c.subscriptionLabels.length > 0
@@ -250,18 +282,24 @@ export default function GameVoteSection({
         <p className="text-xs text-subtle">Wird gespeichert …</p>
       )}
 
+      {view.canSuggest && !canManage && <SuggestPanel eventId={eventId} allowedGenres={view.allowedGenres} />}
+
       {canManage && view.status !== "closed" && (
         <div className="flex gap-2 items-center flex-wrap border-t border-line pt-3">
           <span className="text-xs text-subtle">Verwalten:</span>
           <select value={addId} onChange={e => setAddId(e.target.value)}
             className="flex-1 min-w-[180px] bg-surface-2 border border-line rounded-control px-2.5 py-1.5 text-sm text-fg">
             <option value="">Spiel aus der Spieleliste hinzufügen …</option>
-            {addable.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+            {addable.map(g => <option key={g.id} value={g.id}>{g.name}{g.wrongGenre ? " (falsches Genre)" : ""}</option>)}
           </select>
-          <Button size="sm" variant="ghost" disabled={!addId || saving}
-            onClick={() => manageAction(() => call(`/api/admin/game-votes/${view.id}/candidates`, { method: "POST", body: JSON.stringify({ gameId: addId }) }).then(() => setAddId("")), "Kandidat hinzugefügt")}>
+          <Button size="sm" variant="ghost" disabled={!addId || saving} onClick={addCandidate}>
             Hinzufügen
           </Button>
+          {view.allowedGenres.length > 0 && (
+            <p className="w-full text-xs text-subtle">
+              Spiele mit falschem Genre kannst du bewusst trotzdem aufnehmen — du wirst dann noch einmal gefragt.
+            </p>
+          )}
         </div>
       )}
 
@@ -283,6 +321,13 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
   const [text, setText] = useState(rules ?? "");
   const [fmtValue, setFmtValue] = useState(format ?? "");
   const [saving, setSaving] = useState(false);
+  // Wanderpokal offen (mehrere Genres, Siegerspiel nicht eindeutig): Verwalter wählen — Vorschlag aus dem Spiel
+  const needsPokal = !view.pokal;
+  const pickedCand = view.candidates.find(c => c.gameId === gameId);
+  const suggested = pickedCand
+    ? suggestEventGenre((pickedCand.playGenres as PlayGenre[]).filter(g => view.allowedGenres.length === 0 || view.allowedGenres.includes(g)))
+    : null;
+  const [genre, setGenre] = useState<string>(suggested ?? "");
   // Knapper Ausgang: Platz 1 und 2 gleich viele Stimmen → bewusst prüfen
   const ranked = view.candidates.filter(c => c.place !== null).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   const close = ranked.length > 1 && ranked[0].approvals === ranked[1].approvals;
@@ -291,7 +336,7 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
     setSaving(true);
     try {
       await call(`/api/events/${eventId}/game-vote/rules`, {
-        method: "POST", body: JSON.stringify({ gameId, rules: text, ...(format ? { format: fmtValue } : {}) }),
+        method: "POST", body: JSON.stringify({ gameId, rules: text, ...(format ? { format: fmtValue } : {}), ...(needsPokal && genre ? { genre } : {}) }),
       });
       toast.success(allGames ? "Spiel festgelegt und Regeln freigegeben" : "Spiel und Regeln freigegeben");
       router.refresh();
@@ -336,11 +381,104 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
           <FormatSelect value={fmtValue} onChange={setFmtValue} className={input} />
         </label>
       )}
+      {needsPokal && (
+        <label className="block text-xs text-muted space-y-1">
+          <span>Wanderpokal — für welchen zählt der Termin?</span>
+          <select value={genre} onChange={e => setGenre(e.target.value)} className={input}>
+            <option value="">Bitte wählen …</option>
+            {GENRES.map(g => (
+              <option key={g.value} value={g.value}>{g.label} → {pokalTitle(g.value)}{g.value === suggested ? " (passt zum Spiel)" : ""}</option>
+            ))}
+          </select>
+          <span className="block text-subtle">Das Siegerspiel passt zu mehreren Pokalen (oder zu keinem) — deshalb entscheidest du.</span>
+        </label>
+      )}
       <label className="block text-xs text-muted space-y-1">
         <span>Regelwerk</span>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={5} className={input} placeholder="Regeln für dieses Spiel …" />
       </label>
-      <Button size="sm" onClick={save} disabled={saving || !gameId}>{allGames ? "Spiel festlegen und freigeben" : "Spiel und Regeln freigeben"}</Button>
+      <Button size="sm" onClick={save} disabled={saving || !gameId || (needsPokal && !genre)}>{allGames ? "Spiel festlegen und freigeben" : "Spiel und Regeln freigeben"}</Button>
+    </div>
+  );
+}
+
+/** Mitglieder schlagen Spiele vor — sie stehen sofort zur Wahl. Spiele mit falschem Genre sind sichtbar, aber gesperrt. */
+function SuggestPanel({ eventId, allowedGenres }: { eventId: string; allowedGenres: string[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [games, setGames] = useState<SuggestableGame[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function load() {
+    setOpen(true);
+    if (games) return;
+    try {
+      const data = await call(`/api/events/${eventId}/game-vote/suggest`, { method: "GET" });
+      setGames(data.games ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Spiele konnten nicht geladen werden");
+      setGames([]);
+    }
+  }
+
+  async function suggest(g: SuggestableGame) {
+    setBusy(g.id);
+    try {
+      await call(`/api/events/${eventId}/game-vote/suggest`, { method: "POST", body: JSON.stringify({ gameId: g.id }) });
+      toast.success(`${g.name} steht jetzt zur Wahl`);
+      setGames(list => list?.filter(x => x.id !== g.id) ?? null);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Vorschlag fehlgeschlagen");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="border-t border-line pt-3">
+        <Button size="sm" variant="ghost" onClick={load}>➕ Spiel vorschlagen</Button>
+      </div>
+    );
+  }
+  const q = query.trim().toLowerCase();
+  const shown = (games ?? []).filter(g => !q || g.name.toLowerCase().includes(q)).slice(0, 40);
+  return (
+    <div className="border-t border-line pt-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-fg">Spiel vorschlagen</p>
+        <button type="button" className="text-xs text-subtle hover:text-fg" onClick={() => setOpen(false)}>Schließen</button>
+      </div>
+      <p className="text-xs text-subtle">
+        Dein Vorschlag steht sofort zur Wahl.
+        {allowedGenres.length > 0 && <> Erlaubt sind nur Spiele aus: {allowedGenres.map(playLabel).join(", ")}.</>}
+      </p>
+      <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Spiel suchen …"
+        className="w-full bg-surface-2 border border-line rounded-control px-2.5 py-1.5 text-sm text-fg" />
+      {games === null ? (
+        <p className="text-xs text-subtle">Lädt …</p>
+      ) : shown.length === 0 ? (
+        <p className="text-xs text-subtle">Keine passenden Spiele gefunden.</p>
+      ) : (
+        <ul className="max-h-80 overflow-y-auto divide-y divide-line rounded-control border border-line">
+          {shown.map(g => (
+            <li key={g.id} className={`flex items-center gap-2.5 p-2 ${g.wrongGenre ? "opacity-50" : ""}`}>
+              <GameCover game={g.name} coverUrl={g.coverUrl} className="w-16 aspect-[16/9] shrink-0" rounded="rounded-control" fallbackVariant="plain" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-fg truncate">{g.name}</p>
+                <p className="text-xs text-subtle truncate">
+                  {g.wrongGenre ? "Falsches Genre für das Event" : g.playGenres.map(playLabel).join(", ") || "Ohne Genre"}
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" disabled={g.wrongGenre || busy !== null} onClick={() => suggest(g)}>
+                {busy === g.id ? "…" : "Vorschlagen"}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

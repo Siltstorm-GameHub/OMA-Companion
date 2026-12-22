@@ -1,5 +1,6 @@
 // Zustand, abgeleitete Werte und Aktionen des Event-Wizards (aufgeteilt aus EventSetupWizard.tsx).
 // Die Schritt-Komponenten unter ./steps bekommen dieses Objekt und lesen nur, was sie brauchen.
+import type { GenrePlan } from "@/lib/game-vote/genre-plan";
 import { normalizeCategory } from "@/lib/event-category";
 import { DEFAULT_GAME_VOTE_CONFIG, sanitizeGameVoteConfig, type GameVoteConfig } from "@/lib/game-vote/rules";
 import { eventVoteReward } from "@/lib/poll-vote-reward";
@@ -188,6 +189,8 @@ export function useEventWizard({
   const [gameVoteCfg, setGameVoteCfg] = useState<GameVoteConfig>(() => ({ ...(seasonPrefill?.gameVote ?? DEFAULT_GAME_VOTE_CONFIG) }));
   const gameVoteEnabled = gameVoteCfg.enabled;
   const setGameVoteEnabled = (enabled: boolean) => setGameVoteCfg(c => ({ ...c, enabled }));
+  // Genre-Plan der Spielwahl: erlaubte Spielgenres und Wanderpokal je Termin (lib/game-vote/genre-plan.ts)
+  const [genrePlan, setGenrePlan] = useState<GenrePlan>({});
   const [fixedGenre, setFixedGenre]     = useState<EventGenre | null>(seasonPrefill?.fixedGenre ?? null);
   const [fixedPlatforms, setFixedPlatforms] = useState<string[]>(seasonPrefill?.platforms ?? []);
   const [seriesDiscordId, setSeriesDiscordId] = useState(seasonPrefill?.seriesDiscordId ?? "");
@@ -738,6 +741,7 @@ export function useEventWizard({
         spectatorMode: ruleSpectatorMode,
         groupId: seasonPrefill?.groupId,
         ...(!isCommunity && { gameVote: { ...gameVoteCfg, enabled: variousGames && gameVoteEnabled } }),
+        ...(!isCommunity && variousGames && gameVoteEnabled && { genrePlan }),
         ...(seasonPrefill?.prepare && { planned: true }),
         tournamentTemplateJson: eventType === "tournament" ? tournamentTemplate
           : tournamentTemplate.communityGoal ? { communityGoal: tournamentTemplate.communityGoal } : null,
@@ -789,7 +793,7 @@ export function useEventWizard({
     initialSquadId,
     initialMode,
     seasonPrefill,
-    gameVoteEnabled, setGameVoteEnabled, gameVoteCfg, setGameVoteCfg,
+    gameVoteEnabled, setGameVoteEnabled, gameVoteCfg, setGameVoteCfg, genrePlan, setGenrePlan,
     tournamentTemplate, setTournamentTemplate,
     router,
     wizardMode,

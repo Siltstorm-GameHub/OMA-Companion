@@ -1,6 +1,8 @@
 "use client";
 import ScheduleEditor from "@/components/ScheduleEditor";
 import FormatPicker from "@/components/FormatPicker";
+import GenrePlanEditor from "@/components/GenrePlanEditor";
+import { previewTerms } from "@/lib/series-schedule";
 import type { EventWizard } from "../useEventWizard";
 
 // ── Step 2 (Series): Ablaufart und Termine ────────────────────────────────────
@@ -8,9 +10,20 @@ import type { EventWizard } from "../useEventWizard";
 // Beim Anlegen entsteht der erste Termin, die weiteren legt die Terminplanung im Vorlauf an.
 export default function StepSchedule({ w }: { w: EventWizard }) {
   const { eventType, variousGames, seriesFormat, setSeriesFormat, schedule, setSchedule, createFirstEvent, setCreateFirstEvent, seasonPrefill } = w;
+  // Spielwahl je Termin: Genres (und Wanderpokal) der ersten Termine schon hier festlegen
+  const withGenrePlan = variousGames && w.gameVoteEnabled && !w.isCommunity;
+  const planTerms = withGenrePlan ? previewTerms(schedule, 12).map(t => ({ startAt: t.startAt.toISOString() })) : [];
   return (
     <div className="space-y-5">
       <ScheduleEditor value={schedule} onChange={setSchedule} />
+
+      {withGenrePlan && (
+        <div className="rounded-control border border-line bg-surface-2 p-3 space-y-2">
+          <h2 className="text-base font-semibold text-fg">Spielwahl: Genres je Termin</h2>
+          <GenrePlanEditor terms={planTerms} value={w.genrePlan} onChange={w.setGenrePlan} seriesGenre={w.fixedGenre} />
+          <p className="text-xs text-subtle">Weitere Termine planst du später in der Reihen-Verwaltung (Reiter „Allgemein“ → Spielwahl).</p>
+        </div>
+      )}
 
       {!schedule.rhythm && (
         <label className="flex items-start gap-2 text-sm text-fg/90 cursor-pointer select-none">

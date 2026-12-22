@@ -11,6 +11,7 @@ import ApprovalBanner from "../../ApprovalBanner";
 import { APPROVAL_PENDING, APPROVAL_REJECTED } from "@/lib/community-events";
 import { parseSeriesCompletion, parseStatConfig, seasonStandings } from "@/lib/series-seasons";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
+import { parseGenrePlan } from "@/lib/game-vote/genre-plan";
 import { MAX_END_COUNT, parseSchedule, planUpcoming } from "@/lib/series-schedule";
 
 export default async function AdminSeriesDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -100,6 +101,19 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
         select: { id: true, title: true, startAt: true, game: true },
       })
     : [];
+  // Genre-Plan der Spielwahl: kommende Termine (angelegt + die nächsten nach dem Ablauf) — nur für Mods
+  const PLAN_TERMS = 12;
+  const now = new Date();
+  const planSchedule = isModerator ? parseSchedule(series.scheduleJson) : null;
+  const futureEvents = series.events.filter(e => e.startAt > now && e.status !== "cancelled")
+    .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+  const genrePlanTerms = isModerator
+    ? [
+        ...futureEvents.map(e => ({ startAt: e.startAt.toISOString(), label: e.title })),
+        ...(planSchedule ? planUpcoming({ ...planSchedule, aheadCount: PLAN_TERMS }, series.events, now) : [])
+          .filter(t => t.startAt > now).map(t => ({ startAt: t.startAt.toISOString(), label: null })),
+      ].slice(0, PLAN_TERMS)
+    : [];
   const squadName = series.squadId
     ? (await prisma.squad.findUnique({ where: { id: series.squadId }, select: { name: true } }))?.name ?? null
     : null;
@@ -172,6 +186,9 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
           initial: parseGameVoteConfig(series.gameVoteJson),
           upcoming: upcomingWithoutVote.map(e => ({ ...e, startAt: e.startAt.toISOString() })),
           squadName,
+          genrePlan: parseGenrePlan(series.voteGenrePlanJson),
+          planTerms: genrePlanTerms,
+          seriesGenre: series.genre ?? null,
         } : null}
       />
     </>
