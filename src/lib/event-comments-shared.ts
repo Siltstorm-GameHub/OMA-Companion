@@ -22,13 +22,64 @@ export const NOTIFY_BUNDLE_MS = 30 * 60_000;
 /** So lange nach Eventende darf noch geschrieben werden, danach nur noch lesen. */
 export const COMMENT_LOCK_AFTER_END_MS = 48 * 60 * 60_000;
 
+export const POLL_QUESTION_MAX = 200;
+export const POLL_OPTION_MAX = 80;
+export const POLL_OPTIONS_MIN = 2;
+export const POLL_OPTIONS_MAX = 6;
+
+export type CommentPollDTO = {
+  question: string;
+  multiple: boolean;
+  endsAt: string | null;
+  closed: boolean;
+  /** Personen, die abgestimmt haben (bei Mehrfachauswahl weniger als Stimmen) */
+  voterCount: number;
+  options: { id: string; label: string; mine: boolean; voters: string[] }[];
+  canVote: boolean;
+  canClose: boolean;
+};
+
+export type PollInput = { question: string; options: string[]; multiple: boolean; endsAt: Date | null };
+
+/** Prüft und bereinigt eine neue Umfrage; leere Antwortfelder werden ignoriert. */
+export function parsePollInput(raw: unknown, now: Date = new Date()): { poll: PollInput } | { error: string } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  const question = clean(r.question);
+  if (!question) return { error: "Die Frage fehlt" };
+  if (question.length > POLL_QUESTION_MAX) return { error: `Die Frage darf höchstens ${POLL_QUESTION_MAX} Zeichen haben` };
+  const options = (Array.isArray(r.options) ? r.options : []).map(clean).filter(Boolean);
+  if (options.length < POLL_OPTIONS_MIN) return { error: `Mindestens ${POLL_OPTIONS_MIN} Antworten` };
+  if (options.length > POLL_OPTIONS_MAX) return { error: `Höchstens ${POLL_OPTIONS_MAX} Antworten` };
+  if (options.some(o => o.length > POLL_OPTION_MAX)) return { error: `Antworten dürfen höchstens ${POLL_OPTION_MAX} Zeichen haben` };
+  if (new Set(options.map(o => o.toLowerCase())).size !== options.length) return { error: "Jede Antwort darf nur einmal vorkommen" };
+  let endsAt: Date | null = null;
+  if (r.endsAt != null && r.endsAt !== "") {
+    endsAt = new Date(typeof r.endsAt === "string" ? r.endsAt : NaN);
+    if (Number.isNaN(endsAt.getTime())) return { error: "Ungültiges Ende" };
+    if (endsAt <= now) return { error: "Das Ende muss in der Zukunft liegen" };
+  }
+  return { poll: { question, options, multiple: r.multiple === true, endsAt } };
+}
+
+export function isPollClosed(poll: { closedAt: Date | null; endsAt: Date | null }, now: Date = new Date()): boolean {
+  return !!poll.closedAt || (!!poll.endsAt && poll.endsAt <= now);
+}
+
+/** Auswahl nach dem Antippen einer Antwort: nochmal antippen nimmt die Stimme zurück. */
+export function togglePollChoice(selected: string[], optionId: string, multiple: boolean): string[] {
+  if (selected.includes(optionId)) return selected.filter(id => id !== optionId);
+  return multiple ? [...selected, optionId] : [optionId];
+}
+
 export type CommentReactionDTO = { emoji: string; count: number; mine: boolean; users: string[] };
 
 export type EventCommentDTO = {
   id: string;
   user: { id: string; name: string; image: string | null };
   content: string;
-  kind: "text" | "status";
+  kind: "text" | "status" | "poll";
+  poll: CommentPollDTO | null;
   status: CommentStatus | null;
   lateMin: number | null;
   pinned: boolean;
@@ -46,6 +97,8 @@ export type EventCommentsResponse = {
   locked: boolean;
   canWrite: boolean;
   canPin: boolean;
+  /** Darf Umfragen starten (nur Event-Verwalter) */
+  canStartPoll: boolean;
   /** Darf Status-Meldungen abgeben (nur Angemeldete: Spieler oder Zuschauer) */
   canSetStatus: boolean;
   myStatus: { status: CommentStatus; lateMin: number | null } | null;

@@ -4,8 +4,10 @@ import { Glyph, type GlyphName } from "@/components/ui/Glyph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, Loader2, MessageCircle, Pencil, Send, Smile, Trash2, X } from "@/components/icons";
+import { ChevronDown, Loader2, MessageCircle, Pencil, Send, Smile, Trash2, BarChart2, X } from "@/components/icons";
 import RankedAvatar from "@/components/RankedAvatar";
+import { commentApi as api } from "@/components/events/comment-api";
+import { PollCard, PollForm } from "@/components/events/EventCommentPoll";
 import { usePolling } from "@/lib/usePolling";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { SECTION_JUMP_EVENT } from "@/components/SectionJumpLink";
@@ -24,7 +26,7 @@ type FoundUser = { id: string; username: string | null; name: string | null; ima
 
 /**
  * Absprachen eines Events: Nachrichten, Status-Knöpfe ("komme später", "kann nicht", "bin bereit"),
- * angepinnte Orga-Infos, Reaktionen und @-Erwähnungen. Aktualisiert sich alle 20 s, solange sichtbar.
+ * angepinnte Orga-Infos, Umfragen der Event-Verwalter, Reaktionen und @-Erwähnungen. Aktualisiert sich alle 20 s, solange sichtbar.
  *
  * collapsedOnMobile: unter lg zunächst eingeklappt (Event läuft bereits) — ab lg immer offen.
  * variant "panel": im Schnellzugriff (Benachrichtigungs-Panel) — ohne Kopf, füllt die volle Höhe.
@@ -139,7 +141,7 @@ export default function EventComments({
         {data && (
           <>
             {pinned.length > 0 && (
-              <div className="shrink-0 border-b border-amber-500/15 bg-amber-500/[0.05] divide-y divide-amber-500/10">
+              <div className={`shrink-0 border-b border-amber-500/15 bg-amber-500/[0.05] divide-y divide-amber-500/10 ${isPanel ? "max-h-[45%] overflow-y-auto overscroll-contain" : ""}`}>
                 {pinned.map(c => <PinnedItem key={c.id} c={c} eventId={eventId} canPin={data.canPin} onChange={load} />)}
               </div>
             )}
@@ -174,7 +176,7 @@ export default function EventComments({
             {data.locked ? (
               <p className="shrink-0 border-t border-line px-4 py-3 text-xs text-gray-500">🔒 Die Absprachen zu diesem Event sind geschlossen.</p>
             ) : (
-              <Composer eventId={eventId} onSent={async () => { stickToBottom.current = true; await load(); }} />
+              <Composer eventId={eventId} canStartPoll={data.canStartPoll} onSent={async () => { stickToBottom.current = true; await load(); }} />
             )}
           </>
         )}
@@ -212,23 +214,12 @@ function CommentText({ content }: { content: string }) {
   );
 }
 
-async function api(url: string, method: string, body?: unknown) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? "Das hat nicht geklappt");
-  return json;
-}
-
-function PinnedItem({ c, eventId, canPin, onChange }: { c: EventCommentDTO; eventId: string; canPin: boolean; onChange: () => void }) {
+function PinnedItem({ c, eventId, canPin, onChange }: { c: EventCommentDTO; eventId: string; canPin: boolean; onChange: () => void | Promise<void> }) {
   return (
     <div className="px-4 py-2.5 flex items-start gap-2">
       <span className="shrink-0 mt-0.5" aria-hidden>📌</span>
       <div className="flex-1 min-w-0">
-        <CommentText content={c.content} />
+        {c.poll ? <PollCard poll={c.poll} eventId={eventId} commentId={c.id} onChange={onChange} /> : <CommentText content={c.content} />}
         <p className="text-xs text-amber-200/60 mt-0.5">
           {c.user.name} · {timeLabel(c.createdAt)}{c.mirrored && " · auch auf Discord"}
         </p>
@@ -257,7 +248,7 @@ function StatusItem({ c }: { c: EventCommentDTO }) {
 }
 
 function MessageItem({ c, grouped, isMe, eventId, canPin, locked, onChange }: {
-  c: EventCommentDTO; grouped: boolean; isMe: boolean; eventId: string; canPin: boolean; locked: boolean; onChange: () => void;
+  c: EventCommentDTO; grouped: boolean; isMe: boolean; eventId: string; canPin: boolean; locked: boolean; onChange: () => void | Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(c.content);
@@ -295,6 +286,11 @@ function MessageItem({ c, grouped, isMe, eventId, canPin, locked, onChange }: {
               <button type="button" onClick={() => { setEditing(false); setDraft(c.content); }} className="px-2.5 py-1 rounded-lg text-gray-400 hover:text-white">Abbrechen</button>
             </div>
           </div>
+        ) : c.poll ? (
+          // Angepinnt steht die Umfrage oben zum Abstimmen — im Verlauf reicht dann ein Hinweis
+          c.pinned
+            ? <p className="text-sm text-gray-400 break-words">hat eine Umfrage gestartet: <span className="text-gray-200">{c.poll.question}</span></p>
+            : <PollCard poll={c.poll} eventId={eventId} commentId={c.id} onChange={onChange} />
         ) : (
           <>
             <CommentText content={c.content} />
@@ -338,7 +334,7 @@ function MessageItem({ c, grouped, isMe, eventId, canPin, locked, onChange }: {
           )}
           {c.canEdit && <IconBtn label="Bearbeiten" onClick={() => setEditing(true)}><Pencil className="w-3.5 h-3.5" /></IconBtn>}
           {c.canDelete && (
-            <IconBtn label="Löschen" onClick={() => { if (confirm("Nachricht löschen?")) run(() => api(base, "DELETE")); }}>
+            <IconBtn label="Löschen" onClick={() => { if (confirm(c.poll ? "Umfrage mit allen Stimmen löschen?" : "Nachricht löschen?")) run(() => api(base, "DELETE")); }}>
               <Trash2 className="w-3.5 h-3.5" />
             </IconBtn>
           )}
@@ -458,7 +454,8 @@ export function StatusBar({ eventId, myStatus, isPlayer, readyOpensAt, onPosted,
 
 // ── Eingabe mit @-Erwähnungen ────────────────────────────────────────────────
 
-function Composer({ eventId, onSent }: { eventId: string; onSent: () => Promise<void> }) {
+function Composer({ eventId, canStartPoll, onSent }: { eventId: string; canStartPoll: boolean; onSent: () => Promise<void> }) {
+  const [pollOpen, setPollOpen] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -530,6 +527,10 @@ function Composer({ eventId, onSent }: { eventId: string; onSent: () => Promise<
     }
   }
 
+  if (pollOpen && canStartPoll) {
+    return <PollForm eventId={eventId} onCancel={() => setPollOpen(false)} onDone={async () => { setPollOpen(false); await onSent(); }} />;
+  }
+
   return (
     <div className="relative shrink-0 border-t border-line p-2.5">
       {mentionQuery && results.length > 0 && (
@@ -544,6 +545,12 @@ function Composer({ eventId, onSent }: { eventId: string; onSent: () => Promise<
         </div>
       )}
       <div className="flex items-end gap-2">
+        {canStartPoll && (
+          <button type="button" onClick={() => setPollOpen(true)} aria-label="Umfrage starten" title="Umfrage starten"
+            className="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl border border-line-strong bg-surface-2 text-gray-300 hover:text-white hover:bg-line transition-colors">
+            <BarChart2 className="w-4 h-4" />
+          </button>
+        )}
         <textarea ref={ref} value={text} rows={1} maxLength={1500}
           placeholder="Nachricht (@ zum Erwähnen)"
           onChange={e => { setText(e.target.value); updateMention(e.target.value, e.target.selectionStart); }}

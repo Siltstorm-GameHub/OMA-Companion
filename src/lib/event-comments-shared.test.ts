@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   COMMENT_LOCK_AFTER_END_MS, NOTIFY_BUNDLE_MS, commentLockAt, normalizeCommentInput, parseCommentSegments,
-  plainCommentText, sanitizeLateMin, shouldNotifyBundled, statusMessage,
+  isPollClosed, parsePollInput, plainCommentText, sanitizeLateMin, shouldNotifyBundled, statusMessage, togglePollChoice,
 } from "./event-comments-shared";
 
 const MENTION = "[@Scarz](user:abcdefghij123)";
@@ -83,4 +83,40 @@ test("buildAttendanceSummary: letzter Status zählt, Check-in ohne Status = bere
     { name: "Cem", checkedIn: false, status: { status: "late", lateMin: 15 } },
   ]);
   assert.deepEqual(s, { ready: ["Anna"], late: [{ name: "Cem", lateMin: 15 }], absent: ["Ben"], none: ["Zora"] });
+});
+
+test("parsePollInput bereinigt Frage und Antworten, leere Felder zählen nicht", () => {
+  assert.deepEqual(parsePollInput({ question: "  Welche   Map? ", options: ["A", " ", " B "] }), {
+    poll: { question: "Welche Map?", options: ["A", "B"], multiple: false, endsAt: null },
+  });
+});
+
+test("parsePollInput weist ungültige Umfragen ab", () => {
+  const now = new Date("2026-12-22T12:00:00Z");
+  const bad = (raw: unknown) => assert.ok("error" in parsePollInput(raw, now), JSON.stringify(raw));
+  bad(null);
+  bad({ question: "", options: ["A", "B"] });
+  bad({ question: "x".repeat(201), options: ["A", "B"] });
+  bad({ question: "Q", options: ["A"] });
+  bad({ question: "Q", options: ["A", "a"] });
+  bad({ question: "Q", options: ["1", "2", "3", "4", "5", "6", "7"] });
+  bad({ question: "Q", options: ["A", "x".repeat(81)] });
+  bad({ question: "Q", options: ["A", "B"], endsAt: "quatsch" });
+  bad({ question: "Q", options: ["A", "B"], endsAt: "2026-12-22T11:59:00Z" });
+  assert.ok("poll" in parsePollInput({ question: "Q", options: ["A", "B"], endsAt: "2026-12-22T13:00:00Z" }, now));
+});
+
+test("isPollClosed: von Hand beendet oder Ende erreicht", () => {
+  const now = new Date("2026-12-22T12:00:00Z");
+  assert.equal(isPollClosed({ closedAt: null, endsAt: null }, now), false);
+  assert.equal(isPollClosed({ closedAt: null, endsAt: new Date("2026-12-22T12:01:00Z") }, now), false);
+  assert.equal(isPollClosed({ closedAt: null, endsAt: now }, now), true);
+  assert.equal(isPollClosed({ closedAt: now, endsAt: null }, now), true);
+});
+
+test("togglePollChoice: wechseln, zurücknehmen, mehrere", () => {
+  assert.deepEqual(togglePollChoice(["a"], "b", false), ["b"]);
+  assert.deepEqual(togglePollChoice(["a"], "a", false), []);
+  assert.deepEqual(togglePollChoice(["a"], "b", true), ["a", "b"]);
+  assert.deepEqual(togglePollChoice(["a", "b"], "a", true), ["b"]);
 });

@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "turniere", kind: "neu",
+    text: "In den Absprachen eines Events gibt es jetzt Umfragen, zum Beispiel zur ersten Map oder zur Uhrzeit. Bist du angemeldet, tippst du einfach auf deine Antwort und kannst sie bis zum Ende ändern.",
+    details: "Laufende Umfragen stehen oben in den Absprachen. Alle sehen, wer wofür gestimmt hat. Münzen oder Punkte gibt es dafür nicht.\n\n**Für Veranstalter:** Über den Knopf neben dem Nachrichtenfeld startest du eine Umfrage mit zwei bis sechs Antworten, auf Wunsch mit Mehrfachauswahl und festem Ende.",
+  },
+  {
     date: "2026-12-22", feature: "events", kind: "neu",
     text: "Bei manchen Turnieren und Specials prüft der Veranstalter jetzt jede Anmeldung, manchmal mit Screenshot, zum Beispiel von deinem Rang oder einem zurückgesetzten Profil. Du siehst auf der Eventseite, ob du schon bestätigt bist, und bekommst Bescheid.",
     details: "Beim Anmelden steht, was verlangt wird. Bis zur Bestätigung hast du noch keinen festen Platz, ist das Event dann voll, kommst du auf die Warteliste. Du kannst deine Angaben ändern oder die Anfrage zurückziehen. In der App sehen deinen Screenshot nur du und die Veranstalter, nach dem Event wird er gelöscht.\n\n**Für Veranstalter:** Unter „Zeit und Teilnahme“ schaltest du „Anmeldungen bestätigen“ ein, auf Wunsch mit Screenshot, Name und Rang im Spiel. Bei Reihen gilt es für alle Termine, wahlweise einmal pro Saison oder bei jedem Termin neu. Offene Anmeldungen prüfst du im Reiter „Teilnehmer“.",

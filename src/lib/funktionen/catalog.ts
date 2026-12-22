@@ -125,6 +125,8 @@ export const FEATURES: FeatureDef[] = [
       "Jedes Event hat eine eigene Seite mit Teilnehmern, Check-in, Turnierbaum oder Gruppenphase, Umfragen und Ergebnissen. " +
       "Spieler melden ihre Match-Ergebnisse selbst, die Event-Leitung bestätigt sie. Nach dem Abschluss stehen Platzierungen, " +
       "Belohnungen und Beiträge zum Event auf derselben Seite.\n\n" +
+      "In den Absprachen klärst du alles rund ums Event mit den anderen. Die Event-Leitung kann dort Umfragen starten, zum Beispiel zur ersten Map. " +
+      "Abstimmen können alle Angemeldeten, und jeder sieht, wer wofür gestimmt hat.\n\n" +
       "Bei manchen Skill-Index-Events gibt es Multiplikatoren auf deine Eventpunkte, zum Beispiel für deine Rolle, den Schwierigkeitsgrad oder die erreichte Welle. " +
       "Du gibst sie beim Melden mit an, gerechnet wird automatisch — trag deine Werte also so ein, wie sie im Spiel stehen.",
     steps: ["Event öffnen", "Rechtzeitig einchecken", "Nach jedem Match das Ergebnis melden", "Am Ende Platzierung und Belohnung ansehen"],
@@ -159,6 +161,7 @@ export const FEATURES: FeatureDef[] = [
       "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +
       "Im Skill-Index-Modus kannst du **Multiplikatoren** für die Eventpunkte einrichten. Wovon sie abhängen, legst du frei fest: eine Auswahl (Rolle, Schwierigkeitsgrad, Charakter), eine erreichte Zahl (Wellen, Level) oder Ja/Nein. " +
       "Mehrere Regeln werden miteinander multipliziert, und bei Auswahlen kann der Faktor je Statistik verschieden sein. " +
+      "In den Absprachen auf der Eventseite startest du über den Knopf neben dem Nachrichtenfeld eine **Umfrage** für alle Angemeldeten. " +
       "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },

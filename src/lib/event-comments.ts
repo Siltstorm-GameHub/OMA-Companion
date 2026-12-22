@@ -2,6 +2,7 @@
 // Discord-Spiegelung), Reaktionen, Lesestand und Benachrichtigungen.
 // Reine Regeln/Typen: src/lib/event-comments-shared.ts
 import { createHash } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { canManageEvent, hasMinRole } from "@/lib/roles";
 import { isEventHidden } from "@/lib/event-visibility";
@@ -17,7 +18,7 @@ import { extractMentionedUserIds } from "@/lib/report-mentions";
 import {
   COMMENT_MAX_LENGTH, COMMENT_RATE_LIMIT_MS, COMMENT_STATUSES, REACTION_EMOJIS,
   commentLockAt, normalizeCommentInput, plainCommentText, sanitizeLateMin, shouldNotifyBundled, statusMessage,
-  buildAttendanceSummary, eventCommentsUrl, statusMessagesAllowed, threadPhase, type CommentStatus, type EventCommentDTO, type EventCommentsResponse, type EventThreadDTO,
+  buildAttendanceSummary, eventCommentsUrl, isPollClosed, parsePollInput, statusMessagesAllowed, threadPhase, type CommentStatus, type EventCommentDTO, type EventCommentsResponse, type EventThreadDTO,
 } from "@/lib/event-comments-shared";
 
 export type CommentViewer = { id: string; role: string };
@@ -26,6 +27,11 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string; status: num
 const fail = (error: string, status = 400) => ({ ok: false as const, error, status });
 
 const LIST_LIMIT = 200;
+
+/** Abgelaufene Umfragen gelten sofort als gelöst, auch wenn closeExpiredCommentPolls noch nicht lief. */
+const notExpiredPoll = (now: Date) => ({
+  OR: [{ poll: { is: null } }, { poll: { closedAt: { not: null } } }, { poll: { endsAt: null } }, { poll: { endsAt: { gt: now } } }],
+});
 
 // ── Event laden & Rechte ──────────────────────────────────────────────────────
 
@@ -61,20 +67,36 @@ export async function listEventComments(viewer: CommentViewer, eventId: string):
   const { ev, canView, canManage } = await access(viewer, eventId);
   if (!ev || !canView) return fail("Event nicht gefunden", 404);
 
-  const [rows, registration] = await Promise.all([
-    prisma.eventComment.findMany({
-      where: { eventId, deletedAt: null },
-      orderBy: { createdAt: "desc" },
-      take: LIST_LIMIT,
+  const select = {
+    id: true, content: true, kind: true, status: true, lateMin: true, pinned: true, discordMessageId: true,
+    editedAt: true, createdAt: true, userId: true,
+    user: { select: { id: true, username: true, name: true, image: true } },
+    reactions: { select: { emoji: true, userId: true, user: { select: { username: true, name: true } } } },
+    poll: {
       select: {
-        id: true, content: true, kind: true, status: true, lateMin: true, pinned: true, discordMessageId: true,
-        editedAt: true, createdAt: true, userId: true,
-        user: { select: { id: true, username: true, name: true, image: true } },
-        reactions: { select: { emoji: true, userId: true, user: { select: { username: true, name: true } } } },
+        question: true, multiple: true, endsAt: true, closedAt: true,
+        options: {
+          orderBy: { position: "asc" },
+          select: {
+            id: true, label: true,
+            votes: { orderBy: { createdAt: "asc" }, select: { userId: true, user: { select: { username: true, name: true } } } },
+          },
+        },
       },
-    }),
+    },
+  } satisfies Prisma.EventCommentSelect;
+  const now = new Date();
+  const [rows, registration] = await Promise.all([
+    prisma.eventComment.findMany({ where: { eventId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: LIST_LIMIT, select }),
     prisma.eventRegistration.findUnique({ where: { userId_eventId: { userId: viewer.id, eventId } }, select: { id: true } }),
   ]);
+  // Angepinntes (auch laufende Umfragen) bleibt sichtbar, wenn der Verlauf länger als LIST_LIMIT ist
+  if (rows.length === LIST_LIMIT) {
+    rows.push(...await prisma.eventComment.findMany({
+      where: { eventId, deletedAt: null, pinned: true, id: { notIn: rows.map(r => r.id) } },
+      orderBy: { createdAt: "desc" }, select,
+    }));
+  }
   rows.reverse();
 
   // Veranstalter-Übersicht: wer ist bereit, kommt später, sagt ab, hat sich nicht gemeldet
@@ -108,10 +130,25 @@ export async function listEventComments(viewer: CommentViewer, eventId: string):
       id: r.id,
       user: { id: r.user.id, name: displayName(r.user), image: r.user.image },
       content: r.content,
-      kind: r.kind === "status" ? "status" : "text",
+      kind: r.kind === "status" ? "status" : r.poll ? "poll" : "text",
+      poll: r.poll && {
+        question: r.poll.question,
+        multiple: r.poll.multiple,
+        endsAt: r.poll.endsAt?.toISOString() ?? null,
+        closed: ev.locked || isPollClosed(r.poll, now),
+        voterCount: new Set(r.poll.options.flatMap(o => o.votes.map(v => v.userId))).size,
+        options: r.poll.options.map(o => ({
+          id: o.id, label: o.label,
+          mine: o.votes.some(v => v.userId === viewer.id),
+          voters: o.votes.map(v => displayName(v.user)),
+        })),
+        canVote: (!!registration || canManage) && !ev.locked && !isPollClosed(r.poll, now),
+        canClose: canManage && !ev.locked && !isPollClosed(r.poll, now),
+      },
       status: (r.status as CommentStatus | null) ?? null,
       lateMin: r.lateMin,
-      pinned: r.pinned,
+      // Abgelaufen, aber noch nicht verarbeitet (closeExpiredCommentPolls) → schon als gelöst zeigen
+      pinned: r.pinned && !(r.poll && !r.poll.closedAt && isPollClosed(r.poll, now)),
       mirrored: !!r.discordMessageId,
       edited: !!r.editedAt,
       createdAt: r.createdAt.toISOString(),
@@ -129,6 +166,7 @@ export async function listEventComments(viewer: CommentViewer, eventId: string):
       locked: ev.locked,
       canWrite: !ev.locked,
       canPin: canManage && !ev.locked,
+      canStartPoll: canManage && !ev.locked,
       canSetStatus: !!registration && !ev.locked && statusMessagesAllowed(ev.status),
       myStatus: myStatus?.status ? { status: myStatus.status as CommentStatus, lateMin: myStatus.lateMin } : null,
       readyOpensAt: ev.checkInEnabled ? checkInOpensAt(ev).toISOString() : null,
@@ -139,22 +177,25 @@ export async function listEventComments(viewer: CommentViewer, eventId: string):
 
 /**
  * Günstige Versionskennung der Absprachen eines Events für den ETag (Polling): ändert sich bei neuen,
- * bearbeiteten, gepinnten oder gelöschten Nachrichten, Reaktionen, An-/Abmeldungen und Check-ins sowie
+ * bearbeiteten, gepinnten oder gelöschten Nachrichten, Reaktionen, Umfrage-Stimmen und -Enden, An-/Abmeldungen und Check-ins sowie
  * bei Rechten/Sperre des Betrachters. Ohne Rechte → null (dann normal antworten, inkl. Fehler).
  */
 export async function eventCommentsVersion(viewer: CommentViewer, eventId: string): Promise<string | null> {
   const { ev, canView, canManage } = await access(viewer, eventId);
   if (!ev || !canView) return null;
-  const [c, r, reg] = await Promise.all([
+  const [c, r, reg, votes, endedPolls] = await Promise.all([
     prisma.eventComment.aggregate({ where: { eventId }, _count: { _all: true }, _max: { updatedAt: true } }),
     prisma.eventCommentReaction.aggregate({ where: { comment: { eventId } }, _count: { _all: true }, _max: { createdAt: true } }),
     prisma.eventRegistration.aggregate({ where: { eventId }, _count: { _all: true, checkedInAt: true } }),
+    prisma.eventCommentPollVote.aggregate({ where: { poll: { comment: { eventId } } }, _count: { _all: true }, _max: { createdAt: true } }),
+    prisma.eventCommentPoll.count({ where: { comment: { eventId }, endsAt: { lte: new Date() } } }),
   ]);
   return hashVersion([
     viewer.id, canManage, ev.status, ev.locked,
     c._count._all, c._max.updatedAt?.getTime(),
     r._count._all, r._max.createdAt?.getTime(),
     reg._count._all, reg._count.checkedInAt,
+    votes._count._all, votes._max.createdAt?.getTime(), endedPolls,
   ]);
 }
 
@@ -287,7 +328,7 @@ export async function listEventThreads(userId: string): Promise<EventThreadDTO[]
       select: { eventId: true, content: true, createdAt: true, user: { select: { username: true, name: true } } },
     }),
     prisma.eventComment.findMany({
-      where: { eventId: { in: visibleIds }, deletedAt: null, pinned: true },
+      where: { eventId: { in: visibleIds }, deletedAt: null, pinned: true, ...notExpiredPoll(now) },
       orderBy: { pinnedAt: "desc" },
       distinct: ["eventId"],
       select: { eventId: true, content: true },
@@ -355,7 +396,7 @@ async function rateLimited(userId: string, eventId: string) {
   return !!recent;
 }
 
-export type CreatedComment = { id: string; eventId: string; authorId: string; kind: "text" | "status"; checkedIn?: boolean };
+export type CreatedComment = { id: string; eventId: string; authorId: string; kind: "text" | "status" | "poll"; checkedIn?: boolean; mirrored?: boolean };
 
 export async function createEventComment(viewer: CommentViewer, eventId: string, rawContent: unknown): Promise<Result<CreatedComment>> {
   const { ev, canView } = await access(viewer, eventId);
@@ -408,6 +449,105 @@ export async function createEventStatus(
     checkedIn = true;
   }
   return { ok: true, data: { id: c.id, eventId, authorId: viewer.id, kind: "status", checkedIn } };
+}
+
+// ── Umfragen ──────────────────────────────────────────────────────────────────
+
+/** Umfrage starten (nur Event-Verwalter). Wird gleich angepinnt und wie andere Pins nach Discord gespiegelt. */
+export async function createEventCommentPoll(viewer: CommentViewer, eventId: string, raw: unknown): Promise<Result<CreatedComment>> {
+  const { ev, canManage } = await access(viewer, eventId);
+  if (!ev || (ev.hiddenForUsers && !canManage)) return fail("Event nicht gefunden", 404);
+  if (!canManage) return fail("Nur Event-Verwalter können Umfragen starten", 403);
+  if (ev.locked) return fail("Die Absprachen zu diesem Event sind geschlossen", 403);
+  const v = parsePollInput(raw);
+  if ("error" in v) return fail(v.error);
+  if (await rateLimited(viewer.id, eventId)) return fail("Bitte kurz warten, bevor du die nächste Nachricht schickst", 429);
+
+  const { question, options, multiple, endsAt } = v.poll;
+  const c = await prisma.eventComment.create({
+    data: {
+      eventId, userId: viewer.id, kind: "poll", content: `📊 Umfrage: ${question}`, pinned: true, pinnedAt: new Date(),
+      poll: { create: { question, multiple, endsAt, options: { create: options.map((label, position) => ({ label, position })) } } },
+    },
+    select: { id: true, content: true, user: { select: { username: true, name: true, image: true } } },
+  });
+  const mirrored = hasMinRole(viewer.role, "moderator") && !ev.hiddenForUsers
+    ? await mirrorPinnedToDiscord(ev, c.id, c.content, c.user)
+    : false;
+  return { ok: true, data: { id: c.id, eventId, authorId: viewer.id, kind: "poll", mirrored } };
+}
+
+/** Eigene Stimme setzen: optionIds ist die vollständige Auswahl, leer = Stimme zurücknehmen. */
+export async function voteEventCommentPoll(viewer: CommentViewer, commentId: string, rawOptionIds: unknown): Promise<Result<{ id: string }>> {
+  if (!Array.isArray(rawOptionIds) || rawOptionIds.some(x => typeof x !== "string")) return fail("Ungültige Auswahl");
+  const optionIds = [...new Set(rawOptionIds as string[])];
+  const c = await prisma.eventComment.findUnique({
+    where: { id: commentId },
+    select: { eventId: true, deletedAt: true, poll: { select: { id: true, multiple: true, options: { select: { id: true } } } } },
+  });
+  if (!c?.poll || c.deletedAt) return fail("Umfrage nicht gefunden", 404);
+  const { ev, canView, canManage } = await access(viewer, c.eventId);
+  if (!ev || !canView) return fail("Umfrage nicht gefunden", 404);
+  if (ev.locked) return fail("Die Absprachen zu diesem Event sind geschlossen", 403);
+  if (!canManage) {
+    const registration = await prisma.eventRegistration.findUnique({
+      where: { userId_eventId: { userId: viewer.id, eventId: c.eventId } }, select: { id: true },
+    });
+    if (!registration) return fail("Abstimmen können nur Angemeldete", 403);
+  }
+  const { id: pollId, multiple, options } = c.poll;
+  if (!multiple && optionIds.length > 1) return fail("Nur eine Antwort möglich");
+  if (optionIds.some(id => !options.some(o => o.id === id))) return fail("Unbekannte Antwort");
+
+  const saved = await prisma.$transaction(async tx => {
+    // Zeile sperren: gleichzeitige Stimmen derselben Person bzw. das Beenden laufen nacheinander
+    await tx.$queryRaw`SELECT "id" FROM "EventCommentPoll" WHERE "id" = ${pollId} FOR UPDATE`;
+    const poll = await tx.eventCommentPoll.findUnique({ where: { id: pollId }, select: { closedAt: true, endsAt: true } });
+    if (!poll || isPollClosed(poll)) return false;
+    // Unveränderte Antworten behalten ihren Zeitpunkt (Reihenfolge der Namen)
+    await tx.eventCommentPollVote.deleteMany({ where: { pollId, userId: viewer.id, optionId: { notIn: optionIds } } });
+    await tx.eventCommentPollVote.createMany({
+      data: optionIds.map(optionId => ({ pollId, optionId, userId: viewer.id })), skipDuplicates: true,
+    });
+    return true;
+  });
+  return saved ? { ok: true, data: { id: commentId } } : fail("Die Umfrage ist beendet", 409);
+}
+
+/** Umfrage beenden (jeder Verwalter des Events) — löst sie auch oben und entfernt die Discord-Nachricht. */
+export async function closeEventCommentPoll(viewer: CommentViewer, commentId: string): Promise<Result<{ id: string }>> {
+  const c = await prisma.eventComment.findUnique({
+    where: { id: commentId },
+    select: { eventId: true, deletedAt: true, discordChannelId: true, discordMessageId: true, poll: { select: { closedAt: true, endsAt: true } } },
+  });
+  if (!c?.poll || c.deletedAt) return fail("Umfrage nicht gefunden", 404);
+  const { ev, canManage } = await access(viewer, c.eventId);
+  if (!ev) return fail("Event nicht gefunden", 404);
+  if (!canManage) return fail("Nur Event-Verwalter können Umfragen beenden", 403);
+  if (ev.locked) return fail("Die Absprachen zu diesem Event sind geschlossen", 403);
+  if (!c.poll.closedAt) await finishPoll({ ...c, id: commentId }, isPollClosed(c.poll) ? c.poll.endsAt! : new Date());
+  return { ok: true, data: { id: commentId } };
+}
+
+async function finishPoll(c: { id: string; discordChannelId: string | null; discordMessageId: string | null }, closedAt: Date) {
+  await prisma.eventComment.update({
+    where: { id: c.id },
+    data: { pinned: false, pinnedAt: null, discordChannelId: null, discordMessageId: null, poll: { update: { closedAt } } },
+  });
+  if (c.discordChannelId && c.discordMessageId) await deleteDiscordMessage(c.discordChannelId, c.discordMessageId).catch(() => {});
+}
+
+/**
+ * Umfragen, deren Ende erreicht ist, abschließen (lösen, Discord-Nachricht entfernen). Läuft beim Abruf der
+ * Absprachen und zur Sicherheit täglich im Cron close-event-polls.
+ */
+export async function closeExpiredCommentPolls(eventId?: string): Promise<number> {
+  const rows = await prisma.eventComment.findMany({
+    where: { ...(eventId ? { eventId } : {}), deletedAt: null, poll: { closedAt: null, endsAt: { lte: new Date() } } },
+    select: { id: true, discordChannelId: true, discordMessageId: true, poll: { select: { endsAt: true } } },
+  });
+  for (const r of rows) await finishPoll(r, r.poll!.endsAt!);
+  return rows.length;
 }
 
 /**
@@ -479,6 +619,9 @@ export async function setEventCommentPinned(viewer: CommentViewer, commentId: st
   if (!canManage) return fail("Nur Event-Verwalter können Nachrichten anpinnen", 403);
   if (ev.locked) return fail("Die Absprachen zu diesem Event sind geschlossen", 403);
 
+  // Abgelaufene Umfrage erst abschließen, sonst würde sie gleich wieder gelöst
+  if (pinned) await closeExpiredCommentPolls(c.eventId);
+
   if (!pinned) {
     await prisma.eventComment.update({
       where: { id: commentId },
@@ -505,9 +648,14 @@ async function mirrorPinnedToDiscord(
   if (!channelId || !process.env.DISCORD_BOT_TOKEN) return false;
   const base = process.env.NEXTAUTH_URL ?? "https://oma-app.de";
   try {
+    const poll = await prisma.eventCommentPoll.findUnique({
+      where: { commentId }, select: { options: { orderBy: { position: "asc" }, select: { label: true } } },
+    });
+    const text = plainCommentText(content)
+      + (poll ? `\n\n${poll.options.map(o => `• ${o.label}`).join("\n")}\n\n[In der App abstimmen](${base}${eventCommentsUrl(ev.id)})` : "");
     const messageId = await sendDiscordMessage(channelId, {
       title: `📌 ${ev.title}`,
-      description: plainCommentText(content).slice(0, 4000),
+      description: text.slice(0, 4000),
       url: `${base}/tournament/${ev.id}#absprachen`,
       color: DISCORD_COLORS.default,
       footer: { text: `Angepinnt von ${displayName(author)} · OMA Companion` },

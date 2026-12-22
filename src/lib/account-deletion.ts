@@ -102,6 +102,7 @@ export async function buildUserExport(userId: string) {
       donations: { omit: { note: true } },
       eventComments: { include: { event: { select: { title: true, startAt: true } } } },
       eventCommentReactions: true,
+      eventCommentPollVotes: { include: { option: { select: { label: true } }, poll: { select: { question: true } } } },
       gameReactions: { include: { game: { select: { name: true } } } },
       serverInterests: { include: { game: { select: { name: true } } } },
       gameEdits: { include: { game: { select: { name: true } } } },

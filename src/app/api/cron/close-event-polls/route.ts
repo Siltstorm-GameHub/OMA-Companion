@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { POST as completeEventRoute } from "@/app/api/admin/events/[id]/complete/route";
 import { buildRecompleteBody } from "@/lib/event-recomplete";
 import { parsePollsConfigJson } from "@/lib/event-polls";
+import { closeExpiredCommentPolls } from "@/lib/event-comments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ function legacyPollConfigured(pollConfigJson: string | null | undefined): boolea
  * den auch Admins nutzen (identische Sperr-/Auszahlungslogik), mit den zuletzt gespeicherten
  * Werten (completionData) als Body — es ändert sich inhaltlich nichts außer dem Status.
  *
+ * Schließt außerdem abgelaufene Umfragen in den Absprachen ab (closeExpiredCommentPolls).
+ *
  * Bleibt eine (nicht an eine feste Dauer gebundene) Legacy-Einzelumfrage ohne bereits gewählten
  * Sieger offen, wird das Event übersprungen — das erfordert weiterhin eine manuelle Entscheidung.
  */
@@ -35,6 +38,11 @@ export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const commentPolls = await closeExpiredCommentPolls().catch(e => {
+    console.error("[close-event-polls] Umfragen in Absprachen fehlgeschlagen:", e);
+    return 0;
+  });
 
   const now = new Date();
   const candidates = await prisma.event.findMany({
@@ -89,5 +97,5 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, finalized, skipped });
+  return NextResponse.json({ ok: true, finalized, skipped, commentPolls });
 }

@@ -180,6 +180,7 @@ model User {
   eventComments               EventComment[]
   eventCommentReactions       EventCommentReaction[]
   eventCommentReads           EventCommentRead[]
+  eventCommentPollVotes       EventCommentPollVote[]
   pokale                      Pokal[]
   blocksRuns                  BlocksRun[]
   blocksBests                 BlocksBest[]
@@ -522,7 +523,7 @@ model EventComment {
   userId           String
   // Klartext, @-Erwähnungen als `[@Name](user:<id>)` (lib/report-mentions.ts)
   content          String    @db.VarChar(1500)
-  kind             String    @default("text") // "text" | "status"
+  kind             String    @default("text") // "text" | "status" | "poll"
   status           String? // bei kind = status: "late" | "absent" | "ready"
   lateMin          Int? // bei status = late: ungefähre Verspätung in Minuten
   pinned           Boolean   @default(false)
@@ -539,6 +540,7 @@ model EventComment {
   event     Event                  @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   reactions EventCommentReaction[]
+  poll      EventCommentPoll?
 
   @@index([eventId, createdAt])
   @@index([userId])
@@ -555,6 +557,52 @@ model EventCommentReaction {
   user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([commentId, userId, emoji])
+}
+
+// Umfrage in den Absprachen (kind = "poll", nur Event-Verwalter starten sie). Bewusst getrennt von EventPoll:
+// keine Belohnungen, kein Einfluss auf den Event-Abschluss.
+model EventCommentPoll {
+  id        String    @id @default(cuid())
+  commentId String    @unique
+  question  String    @db.VarChar(200)
+  multiple  Boolean   @default(false)
+  endsAt    DateTime? // null = bis zum Beenden bzw. bis die Absprachen schließen
+  closedAt  DateTime? // beendet (von Hand oder nach endsAt verarbeitet: gelöst, Discord-Nachricht entfernt)
+  createdAt DateTime  @default(now())
+
+  comment EventComment             @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  options EventCommentPollOption[]
+  votes   EventCommentPollVote[]
+
+  @@index([closedAt, endsAt])
+}
+
+model EventCommentPollOption {
+  id       String @id @default(cuid())
+  pollId   String
+  label    String @db.VarChar(80)
+  position Int    @default(0)
+
+  poll  EventCommentPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes EventCommentPollVote[]
+
+  @@index([pollId])
+}
+
+model EventCommentPollVote {
+  id        String   @id @default(cuid())
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  poll   EventCommentPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option EventCommentPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, userId])
+  @@index([pollId, userId])
+  @@index([userId])
 }
 
 // Lesestand je User und Event: "neu"-Zähler auf den Eventkarten + Bündelung der Benachrichtigungen
