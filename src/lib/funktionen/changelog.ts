@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22", feature: "wallpaper-studio", kind: "neu",
+    text: "Im Wallpaper-Studio kannst du jetzt auch dein ganzes Team oder deinen letzten Sieg aufs Bild bringen. Dazu kommen Saison-Motive wie Weihnachten und Formate für Twitch und Discord.",
+    details: "- **Mein Team:** alle Mitglieder mit Bild und Name\n- **Mein Sieg:** gewonnene Events und deine Wanderpokale mit Platz und Datum. Nach einem Sieg kommst du auch direkt von der Eventseite dorthin\n- **Nur für kurze Zeit:** Motive passend zur Jahreszeit\n- **Alle Formate auf einmal:** nebeneinander ansehen, einzeln anpassen und zusammen herunterladen\n- **Neu dabei:** Twitch-Banner, Discord-Banner und Pausenbild für den Stream\n- **Auf dem Gerät:** zeigt dir vorab, was Uhr, Symbole oder Taskleiste verdecken\n- **Schriften:** Sci-Fi, Arcade und Einsatz",
+  },
+  {
+    date: "2026-12-22", feature: "wallpaper-studio", kind: "neu",
+    text: "Im Wallpaper-Studio sitzen dein Profilbild und dein Name jetzt mitten in unseren OMA-Motiven. Du kannst beides einzeln zeigen, frei verschieben, umfärben und in der Größe ändern.",
+    details: "- **Sechs Motive**, zum Beispiel dein Bild im leuchtenden Hexagon, mit frei wählbaren Farben\n- **Bild:** Kreis, Sechseck, Quadrat oder freigestellt, mit verschiedenen Rahmen\n- **Name:** fünf Schriftarten, dazu Neon, Umriss oder Farbverlauf\n- **Signatur:** Bild und Name klein in der Ecke\n- **Aus deinem Profil:** Rang, Titel, Team und Wanderpokale sowie Rahmen, Aura und Namensfarbe aus dem Shop\n\nDu öffnest das Studio im OMA Hub über die Seite Downloads. In der Navigation hat es keinen eigenen Eintrag mehr.",
+  },
+  {
     date: "2026-12-22", feature: "downloads", kind: "update",
     text: "Die Hintergrundbilder erscheinen in der Großansicht und im Wallpaper-Studio jetzt in deutlich besserer Qualität: Farbverläufe laufen weich aus, statt sichtbare Stufen zu zeigen.",
   },

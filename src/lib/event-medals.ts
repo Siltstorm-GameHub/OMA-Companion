@@ -11,7 +11,7 @@ export type Medals = { gold: number; silver: number; bronze: number };
 type Completion = {
   eventWinnerIds?: string[];
   eventWinnerId?: string;
-  finalRankingGroups?: string[][];
+  finalRankingGroups?: string[][] | null;
   finalRanking?: string[];
 };
 

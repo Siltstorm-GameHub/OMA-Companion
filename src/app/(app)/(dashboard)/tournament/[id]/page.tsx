@@ -36,6 +36,7 @@ import { TONE_CLASSES, dateBlock, eventPhase, parseRanking, startsInLabel } from
 import { SECTION_ORDER, isPrePhase, pagePhaseOf, type SectionKey } from "./event-page-layout";
 import { EventTimeline, eventTimeline } from "./EventHowTo";
 import MyEventResult from "./MyEventResult";
+import { userEventPlace } from "@/lib/event-medals";
 import ActionMoreMenu from "./ActionMoreMenu";
 import ShareCardButton from "@/components/share/ShareCardButton";
 import EventHero from "./EventHero";
@@ -1805,6 +1806,9 @@ export default async function TournamentDetailPage({
       absent={absentPlayerIds.has(userId)}
       excluded={excludedUserIds.has(userId)}
       spectator={isSpectator}
+      // Dieselbe Regel wie im Wallpaper-Studio (lib/wallpaper/profile.ts), sonst führt der Link ins Leere
+      wallpaperHref={!isSpectator && !event.hidden && event.completionData && userEventPlace(completionData, userId, myTeamEntry?.id)?.place === 1
+        ? `/hub/wallpaper?win=${event.id}` : null}
     />
   ) : null;
 

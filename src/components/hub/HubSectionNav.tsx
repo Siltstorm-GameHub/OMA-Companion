@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { HUB_SUBNAV, isChildActive } from "@/components/shell/nav-config";
 
 /**
- * Reiter des OMA Hubs (Spendenpool · Fanshop · Downloads · Wallpaper-Studio) — nur am Handy/Tablet,
+ * Reiter des OMA Hubs (Spendenpool · Fanshop · Downloads) — nur am Handy/Tablet,
  * gleiche Optik wie Events, Games und Community-Board. Ab lg stehen dieselben Einträge als
  * Untermenü unter "OMA Hub" in der Seitenleiste (nav-config HUB_SUBNAV).
  */

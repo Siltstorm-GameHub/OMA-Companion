@@ -1,0 +1,8 @@
+Schriften für das Wallpaper-Studio (Zeichensatz Latein), alle unter der SIL Open Font License 1.1.
+Quelle: Fontsource (@fontsource/<name> 5.3.1). Lizenztext: https://openfontlicense.org
+
+orbitron.woff2         Orbitron 900
+press-start-2p.woff2   Press Start 2P 400
+black-ops-one.woff2    Black Ops One 400
+cinzel.woff2           Cinzel 900
+share-tech-mono.woff2  Share Tech Mono 400

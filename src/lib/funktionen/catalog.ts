@@ -307,9 +307,18 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "wallpaper-studio", kind: "feature", area: "hub", title: "Wallpaper-Studio", icon: "Wand2",
-    summary: "Eigene Hintergründe mit OMA-Logo gestalten.",
+    summary: "Dein Profilbild und dein Name mitten in einem OMA-Motiv.",
     href: "/hub/wallpaper", routes: ["/hub/wallpaper"], since: "2026-12-05",
-    body: "Nimm ein Motiv aus den Downloads oder ein eigenes Bild, setze das OMA-Logo darauf und lade dein Wallpaper herunter.",
+    body: "Mach aus deinem Profilbild und deinem Namen ein eigenes Hintergrundbild für Desktop oder Handy, ein Banner für Twitch und Discord oder ein Pausenbild für deinen Stream. Auch dein ganzes Team oder ein gewonnenes Event passt darauf, und zu Zeiten wie Weihnachten oder Halloween gibt es eigene Motive. Du findest das Studio im OMA Hub unter Downloads. Dein Bild bleibt auf deinem Gerät und wird nicht hochgeladen.",
+    steps: [
+      "Motiv und Farben wählen: Bild und Name sitzen gleich an der passenden Stelle",
+      "Aussuchen, wer drauf ist: du, dein Team oder dein Sieg",
+      "Bild, Name oder Logo ein- und ausschalten, auf Wunsch mit Rang, Titel, Team und Wanderpokalen",
+      "In der Vorschau alles an die richtige Stelle ziehen und an der Ecke größer oder kleiner machen",
+      "Form, Rahmen und Schrift anpassen, auch mit Rahmen, Aura und Namensfarbe aus dem Shop",
+      "Mit „Auf dem Gerät“ prüfen, ob Uhr, Symbole oder Taskleiste etwas verdecken",
+      "Ein Format herunterladen oder mehrere anhaken und zusammen speichern",
+    ],
   },
 
   // ── Profil und App ──────────────────────────────────────────────────────────

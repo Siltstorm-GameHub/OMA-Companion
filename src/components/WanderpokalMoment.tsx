@@ -124,6 +124,12 @@ export function MomentCard({ m, more, onClose: close }: { m: WanderpokalMomentDa
           <ShareCardButton kind="wanderpokal" id={def.key} params={{ e: m.eventId }} variant="accent" className="w-full justify-center"
             label="Sieg teilen" text={`Ich habe den Wanderpokal ${def.title} geholt!`} />
         )}
+        {won && (
+          <Link href={`/hub/wallpaper?win=trophy:${def.key}`} onClick={close}
+            className="rounded-control border border-line px-3 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+            Sieger-Wallpaper gestalten
+          </Link>
+        )}
         {!won && (m.revanche ? (
           <Link href={`/tournament/${m.revanche.id}`} onClick={close}
             className="flex items-center gap-3 rounded-xl border border-primary/40 bg-primary-soft/40 px-3 py-2.5 text-left hover:border-primary/70">
