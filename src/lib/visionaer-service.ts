@@ -1,3 +1,4 @@
+import { updateQuestProgress } from "@/lib/quests";
 import { formatFixed } from "@/lib/format-number";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
@@ -375,6 +376,7 @@ export async function setIdeaInterest(userId: string, ideaId: string, kind: stri
   await prisma.ideaInterest.create({ data: { ideaId, userId, kind } });
 
   if (idea.authorId !== userId) {
+    await updateQuestProgress(userId, "PROPOSAL_SUPPORT", 1).catch(() => {});
     const [user] = await Promise.all([prisma.user.findUnique({ where: { id: userId }, select: { username: true, name: true } })]);
     const verb = IDEA_INTEREST_KINDS.find(k => k.id === kind)?.verb ?? "ist interessiert";
     dispatchNotification("idea_interest", {

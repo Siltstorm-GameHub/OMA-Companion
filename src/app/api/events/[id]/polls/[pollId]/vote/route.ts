@@ -84,7 +84,7 @@ export async function POST(
   });
 
   if (!existingVote) {
-    updateQuestProgress(userId, "POLL_VOTE", 1).catch(() => {});
+    await updateQuestProgress(userId, "POLL_VOTE", 1).catch(() => {});
   }
 
   return NextResponse.json({ ok: true, targetId, changed });

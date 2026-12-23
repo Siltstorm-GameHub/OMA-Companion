@@ -23,8 +23,8 @@
       "schedule": "0 9 * * *"
     },
     {
-      "path": "/api/cron/monthly-quests",
-      "schedule": "0 0 1 * *"
+      "path": "/api/cron/quests",
+      "schedule": "20 6 * * *"
     },
     {
       "path": "/api/cron/monthly-clip-contest",

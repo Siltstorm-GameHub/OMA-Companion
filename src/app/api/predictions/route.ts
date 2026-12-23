@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (isFirstPrediction) {
-      updateQuestProgress(userId, "PREDICTION_MADE", 1).catch(() => {});
+      await updateQuestProgress(userId, "PREDICTION_MADE", 1).catch(() => {});
     }
 
     return NextResponse.json({ ok: true, prediction: { ...prediction, predictedUser } });

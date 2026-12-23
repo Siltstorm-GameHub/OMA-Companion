@@ -24,6 +24,9 @@ import EventsTile from "@/components/EventsTile";
 import { EVENT_CARD_INCLUDE, isUserRegistered, playersOf } from "@/lib/event-card-data";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import { friendsFirst, parseRanking, rankingWithTies, relevanceTags, startsInLabel } from "@/lib/event-display";
+import { activeQuestWhere, ensureWeekQuests } from "@/lib/quests";
+import { daysLeftInWeek, isQuestHidden, WEEK_BONUS_NEEDED } from "@/lib/quest-week";
+import { MonthGoalHome } from "@/components/quests/MonthGoalCard";
 import { buildHomeTasks, closestQuests, parseHiddenResults, pickWanderpokalTask, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
 import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
 import { loadHomeNewsTiles } from "@/lib/news/home";
@@ -173,7 +176,7 @@ const getGlobalDashboardData = unstable_cache(
 );
 
 /**
- * Nicht nutzerbezogene Werte der Übersicht (Quests des Monats, Tagesnachricht, Clip des Monats,
+ * Nicht nutzerbezogene Werte der Übersicht (laufende Quests, Tagesnachricht, Clip des Monats,
  * Rangliste Top 5, Wanderpokal). Kamen früher bei JEDEM Render einzeln aus der DB — jetzt
  * höchstens einmal pro Minute und Server-Instanz (lib/memory-cache). Nutzerbezogenes (eigener
  * Quest-Fortschritt, eigene Stimme, eigener Rang …) wird weiterhin pro Request geladen.
@@ -182,8 +185,8 @@ function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
     const monthStart = fromDatetimeLocalBerlin(`${year}-${String(month).padStart(2, "0")}-01T00:00`);
-    const [monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, monthRankGains, homeWanderpokale, activeYearContest, finishedYearContest] = await Promise.all([
-      prisma.quest.findMany({ where: { month, year }, orderBy: { reward: "desc" } }),
+    const [activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, monthRankGains, homeWanderpokale, activeYearContest, finishedYearContest] = await Promise.all([
+      ensureWeekQuests(now).catch(err => console.error("[quests]", err)).then(() => prisma.quest.findMany({ where: activeQuestWhere(now), orderBy: [{ reward: "desc" }, { id: "asc" }] })),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
         orderBy: { createdAt: "desc" },
@@ -269,7 +272,7 @@ function getHomeGlobals(month: number, year: number) {
     });
 
     return {
-      monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
+      activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
       homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
       finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
     };
@@ -329,7 +332,7 @@ export default async function DashboardPage() {
     getHomeGlobals(month, year),
     userId
       ? prisma.userQuestProgress.findMany({
-          where: { userId, quest: { month, year } },
+          where: { userId, quest: activeQuestWhere(now) },
           select: { questId: true, completed: true, current: true },
         })
       : Promise.resolve([]),
@@ -369,28 +372,23 @@ export default async function DashboardPage() {
   ]);
 
   const {
-    monthQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
+    activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
     homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
     finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
   } = homeGlobals;
-  // Eigener Fortschritt zu den (gecachten) Quests des Monats
+  // Eigener Fortschritt zu den (gecachten) laufenden Quests: Wochenquests, dazu alte Monatsquests bis Monatsende
   const progressByQuest = new Map(myQuestProgress.map(p => [p.questId, p]));
-  const myMonthQuests = monthQuests.map(q => {
+  const myActiveQuests = activeQuests.map(q => {
     const p = progressByQuest.get(q.id);
     return { ...q, progress: p ? [{ completed: p.completed, current: p.current }] : [] };
   });
-  const totalMonthQuests = monthQuests.length;
-  const myQuestsDone = myQuestProgress.filter(p => p.completed).length;
 
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const lastMonth = month === 1 ? 12 : month - 1;
   const lastMonthYear = month === 1 ? year - 1 : year;
-  const nextMonth = month === 12 ? 1 : month + 1;
-  const nextMonthYear = month === 12 ? year + 1 : year;
   const startOfThisMonth = fromDatetimeLocalBerlin(`${year}-${pad2(month)}-01T00:00`);
   const startOfLastMonth = fromDatetimeLocalBerlin(`${lastMonthYear}-${pad2(lastMonth)}-01T00:00`);
-  const startOfNextMonth = fromDatetimeLocalBerlin(`${nextMonthYear}-${pad2(nextMonth)}-01T00:00`);
 
   // Unabhängige Follow-up-Queries parallelisieren
   const [rankGainThisMonth, rankGainLastMonth] = await Promise.all([
@@ -682,11 +680,14 @@ export default async function DashboardPage() {
   const firstName   = displayName.split(" ")[0];
 
   // ── Aufgabenleiste ("Heute für dich") ──
-  type QuestRow = (typeof myMonthQuests)[number] & { progress?: { completed: boolean; current: number }[] };
-  const questRows = (myMonthQuests as QuestRow[]).map(q => ({
+  type QuestRow = (typeof myActiveQuests)[number] & { progress?: { completed: boolean; current: number }[] };
+  const questRows = (myActiveQuests as QuestRow[]).map(q => ({
     id: q.id, title: q.title, reward: q.reward, target: q.target,
     current: q.progress?.[0]?.current ?? 0, completed: q.progress?.[0]?.completed ?? false,
+    weekStart: q.weekStart, surprise: q.surprise,
   }));
+  // Die Überraschungsquest bleibt bis Mittwoch verdeckt
+  const visibleQuests = questRows.filter(q => !isQuestHidden(q, now));
   // Höchster Münz-Gewinn am Glücksrad — nur laden, wenn heute noch gedreht werden kann
   const spinMaxCoins = userId && !spunToday
     ? Math.max(0, ...(await getShopConfig()).wheelPrizes.filter(p => p.type === "points").map(p => Number(p.value) || 0))
@@ -713,7 +714,7 @@ export default async function DashboardPage() {
     recentResults: recentResultEvents.map(r => ({ id: r.id, title: r.title, href: r.href })),
     communityThanks,
     hiddenResultIds: parseHiddenResults((await cookies()).get(RESULTS_HIDE_COOKIE)?.value),
-    quests: questRows,
+    quests: visibleQuests,
     now: now.getTime(),
     wanderpokal: wpPick ? {
       kind: wpPick.kind, trophyTitle: getScopeTitle("trophy", wpPick.trophy), eventTitle: wpPick.eventTitle,
@@ -722,7 +723,14 @@ export default async function DashboardPage() {
     yearReview,
     ...communityTasks,
   });
-  const nextQuests = closestQuests(questRows, 2);
+  const nextQuests = closestQuests(visibleQuests, 2);
+  const weekQuests = questRows.filter(q => q.weekStart);
+  const questsDone = (weekQuests.length > 0 ? weekQuests : questRows).filter(q => q.completed).length;
+  const questGoal = weekQuests.length > 0 ? Math.min(WEEK_BONUS_NEEDED, weekQuests.length) : questRows.length;
+  const weekDays = daysLeftInWeek(now);
+  const questHeadline = weekQuests.length === 0 ? `${questsDone} von ${questGoal} erledigt`
+    : (questsDone >= WEEK_BONUS_NEEDED ? `Wochenbonus geholt · ${questsDone} von ${weekQuests.length} erledigt` : `${questsDone} von ${WEEK_BONUS_NEEDED} für den Wochenbonus`)
+      + (weekDays === 1 ? " · endet heute" : ` · noch ${weekDays} Tage`);
   const questCoinsEarned = questRows.filter(q => q.completed).reduce((s, q) => s + q.reward, 0);
 
   // ── Deine Reihen: Reihen, in denen du Punkte hast oder für den nächsten Termin angemeldet bist ──
@@ -779,10 +787,11 @@ export default async function DashboardPage() {
       <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
       {userId && (
         <QuestsModule
-          done={myQuestsDone}
-          total={totalMonthQuests}
+          done={questsDone}
+          goal={questGoal}
+          headline={questHeadline}
+          hasOpen={questRows.some(q => !q.completed)}
           coinsEarned={questCoinsEarned}
-          monthEndsIn={startsInLabel(startOfNextMonth, now)}
           quests={nextQuests.map(q => ({ id: q.id, title: q.title, current: q.current, target: q.target, reward: q.reward }))}
         />
       )}
@@ -851,6 +860,10 @@ export default async function DashboardPage() {
             {/* Laufende Community-Ziele: "Gemeinsam schaffen wir …" mit Fortschritt */}
             <Suspense fallback={<div className="h-16 animate-pulse rounded-card border border-line bg-surface" aria-hidden />}>
               <CommunityGoalsBanner userId={userId} />
+            </Suspense>
+            {/* Monatsziel der ganzen Community (lib/month-goal.ts) */}
+            <Suspense fallback={null}>
+              <MonthGoalHome userId={userId ?? null} />
             </Suspense>
             <UpcomingEventsModule events={upcomingCovers} />
           </div>

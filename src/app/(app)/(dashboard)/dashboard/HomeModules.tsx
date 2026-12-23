@@ -356,29 +356,36 @@ export function SeriesModule({ rows, mine }: { rows: HomeSeriesRow[]; mine: bool
 export type HomeQuest = { id: string; title: string; current: number; target: number; reward: number };
 
 export function QuestsModule({
-  done, total, coinsEarned, monthEndsIn, quests,
-}: { done: number; total: number; coinsEarned: number; monthEndsIn: string | null; quests: HomeQuest[] }) {
-  if (total === 0) return null;
-  const pct = Math.round((done / total) * 100);
+  done, goal, headline, coinsEarned, hasOpen, quests,
+}: {
+  done: number;
+  /** So viele Quests füllen den Balken (Wochenquests: 3 für den Bonus) */
+  goal: number;
+  /** z. B. "2 von 3 für den Wochenbonus · noch 4 Tage" */
+  headline: string;
+  coinsEarned: number;
+  hasOpen: boolean;
+  quests: HomeQuest[];
+}) {
+  if (goal === 0) return null;
+  const pct = Math.min(100, Math.round((done / goal) * 100));
   return (
     <section aria-label="Quests">
       <ModuleHeader title="Quests" href="/quests" />
       <div className={`${CARD} overflow-hidden`}>
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex justify-between gap-2 text-xs text-muted">
-              <span>{done} von {total} erledigt{monthEndsIn && <> · Monat endet {monthEndsIn}</>}</span>
-            </div>
+            <p className="mb-1.5 text-xs text-muted">{headline}</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-line">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              <div className={`h-full rounded-full ${done >= goal ? "bg-success" : "bg-primary"}`} style={{ width: `${pct}%` }} />
             </div>
           </div>
-          <span className="flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums text-coin" title="Diesen Monat mit Quests verdient">
+          <span className="flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums text-coin" title="Mit den laufenden Quests verdient">
             {coinsEarned.toLocaleString("de-DE")} <CoinIcon size={14} />
           </span>
         </div>
         {quests.length === 0 ? (
-          <p className="px-4 py-3.5 text-sm text-muted">Alle Quests erledigt. Stark!</p>
+          <p className="px-4 py-3.5 text-sm text-muted">{hasOpen ? "Eine Überraschungsquest wartet. Am Mittwoch siehst du, was es ist." : "Alle Quests erledigt. Stark!"}</p>
         ) : quests.map((q) => {
           const p = q.target ? Math.min(100, Math.round((q.current / q.target) * 100)) : 0;
           return (

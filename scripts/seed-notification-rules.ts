@@ -8,7 +8,7 @@
  * vorhanden — alles andere bekommt einen neuen sinnvollen Default.
  */
 import { prisma } from "@/lib/prisma";
-import { EVENT_PERSONAL_RULES, NEWS_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
+import { EVENT_PERSONAL_RULES, NEWS_RULES, QUEST_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
 
 // Typ und die persönlichen Event-Meldungen (Check-in, Auslosung, …) liegen in src/lib, damit
 // notify-dispatch.ts sie auch ohne Seed-Lauf als Standard nutzen kann.
@@ -134,21 +134,11 @@ const RULES: RuleSeed[] = [
   {
     key: "quest_completed",
     label: "Quest erfüllt",
-    description: "Wenn ein Nutzer eine monatliche Quest abschließt.",
+    description: "Wenn ein Nutzer eine Quest abschließt.",
     category: "quests",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: true, discordChanEnabled: false,
     titleTemplate: "⭐ Quest erfüllt: {questTitle}",
     bodyTemplate: "Du erhältst {reward} Münzen!",
-    urlTemplate: "/quests",
-  },
-  {
-    key: "quest_new",
-    label: "Neue Quests verfügbar",
-    description: "Am 1. des Monats, wenn die neuen monatlichen Quests generiert werden.",
-    category: "quests",
-    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
-    titleTemplate: "🎯 Neue Quests für {month}!",
-    bodyTemplate: "Die Quests für **{month} {year}** sind da:\n{questTitles}",
     urlTemplate: "/quests",
   },
   // prediction_result → ersetzt durch prediction_settled (src/lib/notification-rule-defaults.ts)
@@ -670,15 +660,6 @@ const RULES: RuleSeed[] = [
     bodyTemplate: "Fragen zu Spielen, Einstieg oder Community? Melde dich direkt bei diesem Coach — verfügbar bis {until}.",
   },
   {
-    key: "admin_quests_late",
-    label: "Warnung: Quests verspätet erzeugt",
-    description: "An alle Admins, wenn die Monats-Quests nicht vom Cron am 1., sondern erst später erzeugt wurden (Hinweis auf einen ausgefallenen Cron-Job).",
-    category: "system",
-    pushEnabled: false, inAppEnabled: false, discordDmEnabled: true, discordChanEnabled: false,
-    titleTemplate: "⚠️ Quests verspätet generiert",
-    bodyTemplate: "Die Quests für {month} {year} wurden erst am {day}. des Monats erzeugt, nicht am 1. Der monatliche Cron-Job (/api/cron/monthly-quests) ist vermutlich nicht gelaufen.",
-  },
-  {
     key: "game_vote_open",
     label: "Spielwahl gestartet",
     description: "Wenn die Spielwahl eines Reihen-Termins beginnt — an die Stammspieler der Reihe (Mitspieler der letzten 6 Termine), bei Squad-Reihen an das Squad. Platzhalter: {eventName}, {seriesName}, {games}, {until}.",
@@ -739,6 +720,7 @@ const RULES: RuleSeed[] = [
     urlTemplate: "/profile",
   },
   ...EVENT_PERSONAL_RULES,
+  ...QUEST_RULES,
   ...NEWS_RULES,
 ];
 

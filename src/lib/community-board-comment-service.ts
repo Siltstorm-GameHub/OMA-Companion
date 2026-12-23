@@ -1,3 +1,5 @@
+import { updateQuestProgress } from "@/lib/quests";
+import { startOfBerlinDay } from "@/lib/time";
 import { prisma } from "./prisma";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { registerOwnVoteCounter } from "./community-job-service";
@@ -67,6 +69,10 @@ export async function addComment(
   const comment = await prisma.communityBoardComment.create({
     data: { entityType, entityId, authorId, bodyMarkdown: bodyMarkdown.trim() },
   });
+
+  // Quest: je Beitrag und Tag zählt nur der erste Kommentar
+  const today = await prisma.communityBoardComment.count({ where: { entityType, entityId, authorId, createdAt: { gte: startOfBerlinDay() } } });
+  if (today === 1) await updateQuestProgress(authorId, "BOARD_COMMENT", 1).catch(() => {});
 
   // Kommentar unter einem Bericht → den Autor benachrichtigen (nicht bei Kommentaren am eigenen Bericht).
   if (entityType === "report") {

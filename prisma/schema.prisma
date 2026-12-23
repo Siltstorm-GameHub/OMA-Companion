@@ -109,6 +109,10 @@ model User {
   matchEntries                MatchEntry[]
   matchResultSubmissions      MatchResultSubmission[]      @relation("MatchResultSubmitter")
   questProgress               UserQuestProgress[]
+  questWeekBonuses            QuestWeekBonus[]
+  monthGoalRewards            MonthGoalReward[]
+  monthGoalVotes              MonthGoalVote[]
+  voiceDays                   VoiceDay[]
   lulEntries                  LulEntry[]
   lulLegacyEntries            LulLegacyEntry[]
   dailySpins                  DailySpin[]
@@ -1174,9 +1178,77 @@ model Quest {
   reward      Int
   month       Int
   year        Int
+  // Wochenquests: Montag der Woche "YYYY-MM-DD" (Berlin). null = alte Monatsquest.
+  // Die id ist dann fest ("w-<weekStart>-<Platz>") — so können parallele Aufrufe keine Quest doppelt anlegen.
+  weekStart   String?
+  // Überraschungsquest: bis Mittwoch verdeckt, doppelte Münzen (lib/quest-week.ts)
+  surprise    Boolean  @default(false)
   createdAt   DateTime @default(now())
 
   progress UserQuestProgress[]
+
+  @@index([weekStart])
+}
+
+// Wochenbonus für drei erledigte Wochenquests — je Mitglied und Woche genau einmal
+model QuestWeekBonus {
+  userId    String
+  weekStart String
+  coins     Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, weekStart])
+}
+
+// Gemeinsames Monatsziel der ganzen Community (lib/month-goal.ts). Der Stand wird aus den vorhandenen Daten
+// berechnet, hier stehen nur Art, Zielhöhe und gemeldete Stufe.
+model MonthGoal {
+  month       String   @id // "YYYY-MM"
+  type        String
+  target      Int
+  notifiedPct Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  rewards MonthGoalReward[]
+}
+
+model MonthGoalReward {
+  month     String
+  userId    String
+  step      Int // 50 | 75 | 100
+  coins     Int
+  createdAt DateTime @default(now())
+
+  goal MonthGoal @relation(fields: [month], references: [month], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([month, userId, step])
+}
+
+// Abstimmung über das Monatsziel von "month" (öffnet, sobald das Ziel des Vormonats geschafft ist)
+model MonthGoalVote {
+  month     String
+  userId    String
+  type      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([month, userId])
+}
+
+// Minuten im Sprachkanal je Tag (Berlin, "YYYY-MM-DD") — für "an 3 Tagen im Sprachkanal" und das Monatsziel
+model VoiceDay {
+  userId  String
+  date    String
+  minutes Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+  @@index([date])
 }
 
 model UserQuestProgress {
@@ -1184,6 +1256,7 @@ model UserQuestProgress {
   userId      String
   questId     String
   current     Int       @default(0)
+  lastDay     String? // zuletzt gezählter Tag "YYYY-MM-DD" (Quests, die nur einmal am Tag zählen)
   completed   Boolean   @default(false)
   completedAt DateTime?
   rewarded    Boolean   @default(false)

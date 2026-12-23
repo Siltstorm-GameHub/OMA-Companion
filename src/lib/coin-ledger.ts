@@ -58,7 +58,7 @@ export function txLabel(reason: string): string {
 export function txSource(reason: string): CoinSource {
   const s = txLabel(reason);
   if (/^(Korrektur: )?Shop/i.test(s)) return "shop";
-  if (/Quest/i.test(s)) return "quests";
+  if (/Quest|Monatsziel/i.test(s)) return "quests";
   if (/Tages-Spin|Glücksrad/i.test(s)) return "spin";
   if (/Clip/i.test(s)) return "clips";
   if (/Sprachkanal|Voice|Nachrichten|Chat aktiv|Reaktion/i.test(s)) return "discord";

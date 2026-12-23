@@ -1,3 +1,5 @@
+import { activeQuestWhere } from "@/lib/quests";
+import { isQuestHidden } from "@/lib/quest-week";
 import { prisma } from "./prisma";
 import { RANK_PREFIX } from "./points";
 import { bookedEventRankPoints } from "./reward-recalc";
@@ -31,7 +33,6 @@ export type ProfilePlacement = {
  */
 export async function loadProfileData(userId: string) {
   const now = new Date();
-  const { month, year } = getBerlinDateParts(now);
 
   const [
     user, eventRegs, eventCount, startedEvents, questsWithProgress,
@@ -57,9 +58,9 @@ export async function loadProfileData(userId: string) {
       select: { game: true, finalRankingJson: true, completionData: true },
     }),
     prisma.quest.findMany({
-      where: { month, year },
+      where: activeQuestWhere(now),
       include: { progress: { where: { userId } } },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
     prisma.wanderpocalHolder.findMany({ where: { userId, scopeType: WANDERPOKAL_SCOPE } }),
     prisma.wanderpocalStat.findMany({ where: { userId, scopeType: WANDERPOKAL_SCOPE } }),
@@ -223,7 +224,7 @@ export async function loadProfileData(userId: string) {
     activeSeries,
     pollMasterCount: pollWinsFromEvents + lulPollWins,
     topGames,
-    questsWithProgress,
+    questsWithProgress: questsWithProgress.filter(q => !isQuestHidden({ ...q, completed: q.progress[0]?.completed }, now)),
     wanderpocalTrophies, wanderpocalStats,
     wanderpocalRankMap: Object.fromEntries(wanderpocalRankEntries) as Record<string, number>,
     wanderpocalHolders, wanderpokalItems,

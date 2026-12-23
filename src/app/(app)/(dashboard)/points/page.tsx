@@ -2,6 +2,7 @@
 import { buttonClasses } from "@/components/ui/button-styles";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { activeQuestWhere } from "@/lib/quests";
 import { getSessionUser } from "@/lib/roles";
 import { COIN_PREFIX, POINT_RULES, reasonVariants } from "@/lib/points";
 import { PROFILE_COMPLETION_ITEMS } from "@/lib/profile-completion";
@@ -43,7 +44,6 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
   const filter = FILTERS.find((f) => f.key === waehrung) ?? FILTERS[0];
 
   const now = new Date();
-  const { month, year } = getBerlinDateParts(now);
   // Wie awardPoints: Tages-Caps zählen ab lokaler Mitternacht
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
@@ -52,7 +52,7 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
   const [user, txs, quests, discordToday, spunToday, clipContest, profileTxs, nextEvent] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { points: true, rankPoints: true } }),
     prisma.pointTransaction.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 250 }),
-    prisma.quest.findMany({ where: { month, year }, select: { reward: true, progress: { where: { userId }, select: { completed: true } } } }),
+    prisma.quest.findMany({ where: activeQuestWhere(now), select: { reward: true, progress: { where: { userId }, select: { completed: true } } } }),
     prisma.pointTransaction.aggregate({ where: { userId, reason: { in: discordReasons() }, createdAt: { gte: todayStart } }, _sum: { amount: true } }),
     prisma.dailySpin.findUnique({ where: { userId_date: { userId, date: spinDateKey() } }, select: { id: true } }).then(Boolean).catch(() => false),
     prisma.monthlyClipContest.findFirst({
@@ -93,7 +93,7 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
     },
     {
       key: "quests", icon: <Target className="w-4 h-4" />, title: "Quests", href: "/quests", done: quests.length > 0 && openQuests.length === 0,
-      hint: quests.length === 0 ? "Neue Quests zum Monatsstart" : openQuests.length === 0 ? "Diesen Monat alle erledigt" : `${openQuests.length} offen diesen Monat`,
+      hint: quests.length === 0 ? "Neue Quests gibt es jeden Montag" : openQuests.length === 0 ? "Diese Woche alle erledigt" : `${openQuests.length} offen`,
       value: openQuests.length > 0 ? `bis ${fmt(questOpenCoins)}` : "erledigt",
     },
     {

@@ -260,7 +260,51 @@ export const NEWS_RULES: RuleSeed[] = [
   },
 ];
 
+/** Quests und Monatsziel (lib/quests.ts, lib/month-goal-service.ts) — Cron /api/cron/quests, täglich morgens. */
+export const QUEST_RULES: RuleSeed[] = [
+  {
+    key: "quest_week_new",
+    label: "Neue Wochenquests",
+    description: "Montagmorgens an alle Mitglieder: Die Quests der neuen Woche sind da. Platzhalter: {questTitles}, {needed}, {bonus}.",
+    category: "quests",
+    pushEnabled: false, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "🎯 Neue Quests für diese Woche",
+    bodyTemplate: "{questTitles}\n\n{needed} geschafft? Dann gibt es {bonus} Münzen extra.",
+    urlTemplate: "/quests",
+  },
+  {
+    key: "quest_week_bonus",
+    label: "Quest-Wochenbonus",
+    description: "An ein Mitglied, sobald es genug Wochenquests für den Bonus geschafft hat. Platzhalter: {bonus}.",
+    category: "quests",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
+    titleTemplate: "⭐ Wochenbonus geholt",
+    bodyTemplate: "Du hast genug Quests für diese Woche geschafft und bekommst {bonus} Münzen extra.",
+    urlTemplate: "/quests",
+  },
+  {
+    key: "month_goal_new",
+    label: "Neues Monatsziel",
+    description: "Am Monatsanfang an alle Mitglieder: das gemeinsame Ziel des Monats. Platzhalter: {month}, {goal}, {pitch}.",
+    category: "quests",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "🤝 Monatsziel im {month}: {goal}",
+    bodyTemplate: "{pitch} Wer mitmacht, bekommt bei 50, 75 und 100 % Münzen.",
+    urlTemplate: "/quests#monatsziel",
+  },
+  {
+    key: "month_goal_step",
+    label: "Monatsziel: Stufe erreicht",
+    description: "An alle, die zum Monatsziel beigetragen haben, wenn 50, 75 oder 100 % erreicht sind. Platzhalter: {goal}, {percent}, {total}, {target}, {unit}, {next}.",
+    category: "quests",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: true,
+    titleTemplate: "🤝 Monatsziel zu {percent} % geschafft",
+    bodyTemplate: "{goal}: {total} von {target} {unit}. Alle, die mitgemacht haben, bekommen Münzen. {next}",
+    urlTemplate: "/quests#monatsziel",
+  },
+];
+
 /** Standardwert einer Regel (persönliche Event-Meldungen und Community-News oben). */
 export function defaultRule(key: string): RuleSeed | null {
-  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? NEWS_RULES.find(r => r.key === key) ?? null;
+  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? NEWS_RULES.find(r => r.key === key) ?? QUEST_RULES.find(r => r.key === key) ?? null;
 }

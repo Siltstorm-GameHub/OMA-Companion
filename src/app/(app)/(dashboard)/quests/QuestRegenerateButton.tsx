@@ -10,9 +10,9 @@ export default function QuestRegenerateButton() {
 
   async function regenerate() {
     const confirmed = await new Promise<boolean>((resolve) => {
-      toast("Quests neu generieren?", {
-        description: "Alle bisherigen Fortschritte gehen verloren.",
-        action:  { label: "Ja, neu generieren", onClick: () => resolve(true)  },
+      toast("Wochenquests neu auslosen?", {
+        description: "Ersetzt nur Quests, die noch niemand geschafft hat. Angefangener Fortschritt darin geht verloren.",
+        action:  { label: "Neu auslosen", onClick: () => resolve(true)  },
         cancel:  { label: "Abbrechen",           onClick: () => resolve(false) },
         duration: 10000,
       });
@@ -20,14 +20,15 @@ export default function QuestRegenerateButton() {
     if (!confirmed) return;
 
     setLoading(true);
-    const toastId = toast.loading("Generiere neue Quests…");
+    const toastId = toast.loading("Lose neue Quests aus…");
     try {
       const res = await fetch("/api/quests", { method: "POST" });
       if (res.ok) {
-        toast.success("Quests erfolgreich neu generiert", { id: toastId });
+        const { replaced, kept } = await res.json();
+        toast.success(replaced === 0 ? "Nichts ausgetauscht" : `${replaced} ${replaced === 1 ? "Quest" : "Quests"} ausgetauscht, ${kept} behalten`, { id: toastId });
         router.refresh();
       } else {
-        toast.error("Fehler beim Generieren", { id: toastId });
+        toast.error("Das Auslosen hat nicht geklappt", { id: toastId });
       }
     } catch {
       toast.error("Netzwerkfehler", { id: toastId });
@@ -40,11 +41,11 @@ export default function QuestRegenerateButton() {
     <button
       onClick={regenerate}
       disabled={loading}
-      title="Quests neu generieren"
+      title="Wochenquests neu auslosen"
       className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-white glass border border-line hover:border-line-strong px-3 py-2 rounded-card transition-all disabled:opacity-50"
     >
       <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-      Neu generieren
+      Neu auslosen
     </button>
   );
 }

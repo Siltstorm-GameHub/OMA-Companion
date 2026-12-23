@@ -57,7 +57,7 @@ export async function POST() {
     }
   });
 
-  updateQuestProgress(userId, "DAILY_SPIN", 1).catch(() => {});
+  await updateQuestProgress(userId, "DAILY_SPIN", 1).catch(() => {});
 
   return NextResponse.json({
     ok: true,

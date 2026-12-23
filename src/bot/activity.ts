@@ -3,6 +3,22 @@ import { awardPoints, everAwarded } from "@/lib/points";
 import { DISCORD_VOICE_MAX_HOURS } from "@/lib/reward-rules";
 import { updateQuestProgress } from "@/lib/quests";
 import { bumpYearActivity } from "@/lib/activity-year";
+import { berlinDay } from "@/lib/quest-week";
+
+/** Ab so vielen Minuten zählt ein Tag für "an 3 Tagen im Sprachkanal" */
+const VOICE_DAY_MINUTES = 15;
+
+/** Minuten für Tageszähler (Monatsziel "Lagerfeuer") und Quests verbuchen */
+async function countVoice(userId: string, minutes: number) {
+  const date = berlinDay(new Date());
+  const day = await prisma.voiceDay.upsert({
+    where: { userId_date: { userId, date } },
+    create: { userId, date, minutes },
+    update: { minutes: { increment: minutes } },
+  });
+  await updateQuestProgress(userId, "VOICE_MINUTES", minutes);
+  if (day.minutes >= VOICE_DAY_MINUTES) await updateQuestProgress(userId, "VOICE_DAYS", 1);
+}
 
 /** User per Discord-ID finden. Nur discordId — kein unzuverlässiger Name-Fallback. */
 async function findUser(discordId: string) {
@@ -23,8 +39,9 @@ export async function trackMessage(discordId: string) {
   });
   await bumpYearActivity(user.id, { messages: 1 });
 
-  // Quest-Fortschritt: 1 Nachricht
+  // Quest-Fortschritt: alte Monatsquest zählt Nachrichten, die Wochenquest nur Tage
   await updateQuestProgress(user.id, "MESSAGES", 1);
+  await updateQuestProgress(user.id, "MESSAGE_DAYS", 1);
 }
 
 /**
@@ -46,7 +63,7 @@ export async function checkpointVoice(discordId: string, minutes: number) {
   });
   await bumpYearActivity(user.id, { voiceMinutes: floored });
 
-  await updateQuestProgress(user.id, "VOICE_MINUTES", floored);
+  await countVoice(user.id, floored);
   console.log(`  ⏱ Checkpoint ${user.name ?? user.username}: +${floored}min Voice`);
 }
 
@@ -80,7 +97,7 @@ export async function trackVoice(
       data:  { voiceMinutesTotal: { increment: remainingFloored } },
     });
     await bumpYearActivity(user.id, { voiceMinutes: remainingFloored });
-    await updateQuestProgress(user.id, "VOICE_MINUTES", remainingFloored);
+    await countVoice(user.id, remainingFloored);
   }
 
   // Münzen je voller Stunde der GESAMTEN Session — höchstens 2 Stunden am Tag (Cap in lib/points.ts).

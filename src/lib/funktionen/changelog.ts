@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-23", feature: "quests", kind: "neu",
+    text: "Ab Januar gibt es jeden Monat ein gemeinsames Monatsziel für die ganze Community. Wer etwas beiträgt, bekommt bei 50, 75 und 100 % Münzen.",
+    details: "- **Start im Januar:** Zusammen räumen wir Reihen in OMA Blocks ab\n- **Weitere Ziele:** zum Beispiel Event-Teilnahmen, Stimmen bei Umfragen, neue Ideen oder Münzen am Glücksrad\n- **Ihr entscheidet mit:** Ist ein Ziel geschafft, stimmt ihr über das nächste ab\n\nDen Stand siehst du auf der Startseite und bei den Quests.",
+  },
+  {
+    date: "2026-12-23", feature: "quests", kind: "update",
+    text: "Ab dem 28. Dezember gibt es jede Woche fünf neue Quests statt drei im Monat. Drei davon reichen für den Wochenbonus, du suchst dir also aus, was zu dir passt.",
+    details: "- **Mehr Abwechslung:** neue Aufgaben rund um Events, Community-Board, OMA Blocks, GameSwipe und Discord\n- **Überraschungsquest:** eine Quest bleibt bis Mittwoch verdeckt und bringt doppelte Münzen\n- **Tage statt Menge:** Auf Discord zählt, an wie vielen Tagen du schreibst, nicht wie viel\n- **Fair bei Events:** Ein Event zählt für die Woche, in der es stattfand\n\nDie Quests vom Dezember laufen noch bis zum Monatsende.",
+  },
+  {
     date: "2026-12-22", feature: "wallpaper-studio", kind: "neu",
     text: "Im Wallpaper-Studio kannst du jetzt auch dein ganzes Team oder deinen letzten Sieg aufs Bild bringen. Dazu kommen Saison-Motive wie Weihnachten und Formate für Twitch und Discord.",
     details: "- **Mein Team:** alle Mitglieder mit Bild und Name\n- **Mein Sieg:** gewonnene Events und deine Wanderpokale mit Platz und Datum. Nach einem Sieg kommst du auch direkt von der Eventseite dorthin\n- **Nur für kurze Zeit:** Motive passend zur Jahreszeit\n- **Alle Formate auf einmal:** nebeneinander ansehen, einzeln anpassen und zusammen herunterladen\n- **Neu dabei:** Twitch-Banner, Discord-Banner und Pausenbild für den Stream\n- **Auf dem Gerät:** zeigt dir vorab, was Uhr, Symbole oder Taskleiste verdecken\n- **Schriften:** Sci-Fi, Arcade und Einsatz",

@@ -17,7 +17,7 @@ import { notifyPollResults } from "@/lib/event-poll-notify";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
 import { isPeriodEvent } from "@/lib/event-period";
 import { expandTeamRanking } from "@/lib/teams-shared";
-import { updateQuestProgress } from "@/lib/quests";
+import { creditEventQuests } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 import { pinScoreFactors } from "@/lib/score-factor-active";
 import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
@@ -1338,9 +1338,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
       : []),
   ]);
 
-  for (const userId of questNew) {
-    await updateQuestProgress(userId, "EVENT_ATTEND", 1).catch(err => console.error("[complete] Quest-Fortschritt", userId, err));
-  }
+  await creditEventQuests(eventId, questNew).catch(err => console.error("[complete] Quest-Fortschritt", err));
 
   // Community-Ziel: Abrechnung zum Abschluss der Spielphase (Ø-Ziele, Endstand-Meldung; no-op ohne Ziel, wirft nie)
   // "Fand nicht statt": ohne Meldung (es gibt keinen Endstand zu verkünden)

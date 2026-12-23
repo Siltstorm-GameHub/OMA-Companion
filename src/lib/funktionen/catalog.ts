@@ -78,7 +78,8 @@ export const FEATURES: FeatureDef[] = [
       "- **Abstimmen:** 10 Münzen, wenn du bei einem Event abstimmst. Wer eine Turnier-Umfrage gewinnt, bekommt 50 Münzen.\n" +
       "- **Specials:** Bei Special-Events wird alles verdoppelt.\n" +
       "- **Discord:** 10 Münzen für jede volle Stunde im Sprachkanal, höchstens 2 Stunden am Tag.\n" +
-      "- **Quests:** Tägliche und wöchentliche Aufgaben bringen Münzen.\n" +
+      "- **Wochenquests:** 40 Münzen je Quest, 80 für die Überraschung und 60 extra, wenn du drei in einer Woche schaffst.\n" +
+      "- **Monatsziel:** 50 Münzen bei 50 %, weitere 50 bei 75 % und 100 bei 100 %, wenn du etwas beigetragen hast.\n" +
       "- **Glücksrad:** Einmal am Tag drehen im Shop.\n" +
       "- **Profil:** Je 500 Münzen einmalig für Bio, Geburtstag, Banner, Twitch-Kanal und Lieblingsspiele.\n" +
       "- **Community-Jobs:** Wochengehalt je nach Bewertung deiner Beiträge (siehe „Ansehen“).\n" +
@@ -246,9 +247,15 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "quests", kind: "feature", area: "games", title: "Quests", icon: "CheckSquare",
-    summary: "Tägliche und wöchentliche Aufgaben, die Münzen bringen.",
+    summary: "Jede Woche fünf Aufgaben für Münzen, dazu ein gemeinsames Ziel im Monat.",
     href: "/quests", routes: ["/quests"], membersOnly: true,
-    body: "Quests sind kleine Aufgaben — ein Event besuchen, im Sprachkanal sein, swipen und mehr. Zu jeder Quest steht, wie sie zählt und wo du sie gerade erledigen kannst.",
+    body:
+      "Jeden Montag gibt es fünf neue Quests aus Events, Community, Spielen und Discord. **Drei davon reichen** für den Wochenbonus, du suchst dir also aus, was zu dir passt. " +
+      "Zu jeder Quest steht, wie sie zählt und wo du sie erledigen kannst.\n\n" +
+      "**Überraschungsquest:** Eine der fünf bleibt bis Mittwoch verdeckt und bringt doppelte Münzen. Gezählt wird sie von Anfang an.\n\n" +
+      "**Events am Wochenende** zählen für die Woche, in der sie stattfinden, auch wenn das Ergebnis erst später eingetragen wird.\n\n" +
+      "**Monatsziel:** Ab Januar 2027 arbeitet die ganze Community jeden Monat auf ein gemeinsames Ziel hin. Bei 50, 75 und 100 % bekommen alle Münzen, die mindestens einmal etwas beigetragen haben. " +
+      "Ist das Ziel geschafft, stimmt ihr über das nächste ab.",
   },
   {
     slug: "shop", kind: "feature", area: "games", title: "Shop und Glücksrad", icon: "ShoppingBag",

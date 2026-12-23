@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { updateQuestProgress } from "@/lib/quests";
 import { awardPoints } from "@/lib/points";
 import { getBerlinDateParts } from "@/lib/time";
 import { collectGameNews, parseGamesJson } from "./games";
@@ -104,6 +105,7 @@ export async function completeIssue(issue: Pick<IssueRow, "id" | "year" | "month
   });
   if (claim.count === 0) return { rewarded: false };
   await awardPoints(userId, "NEWS_WATCHED", `OMA Rewind ${newsLabel(issue.year, issue.month)} angesehen ⏪`);
+  await updateQuestProgress(userId, "NEWS_WATCHED", 1).catch(() => {});
   return { rewarded: true };
 }
 

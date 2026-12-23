@@ -42,7 +42,7 @@ export default function ProfileQuestsAndTournaments({ questsWithProgress, tourna
       {/* Quest-Fortschritt */}
       {questsWithProgress.length > 0 && (
         <section>
-          <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Monatliche Quests</h2>
+          <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Laufende Quests</h2>
           <div className="space-y-2">
             {questsWithProgress.map(quest => {
               const meta    = QUEST_TYPE_META[quest.type as QuestType];

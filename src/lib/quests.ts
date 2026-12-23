@@ -1,212 +1,257 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { dispatchNotification } from "./notify-dispatch";
+import { isMinigameEnabled } from "./minigames-config";
 import type { QuestType } from "./quests-meta";
+import {
+  berlinDay, CONDITIONAL_TYPES, ONCE_A_DAY, pickForSlot, pickWeek, questWeek, SURPRISE_SLOT, WEEK_BONUS_COINS, WEEK_BONUS_NEEDED,
+  WEEK_QUEST_REWARD, WEEK_TEMPLATES, WEEKLY_QUESTS_START, weekQuestId, type QuestWeek, type WeekTemplate,
+} from "./quest-week";
 import { getBerlinDateParts } from "./time";
 
 export type { QuestType } from "./quests-meta";
 export { QUEST_TYPE_META } from "./quests-meta";
 
-interface QuestTemplate {
-  type: QuestType;
-  titles: string[];
-  descriptions: string[];
-  targets: number[];
-  rewards: number[];
+/** Quests, die zu einem Zeitpunkt laufen: die der Woche — und alte Monatsquests bis zum Monatsende. */
+export function activeQuestWhere(at: Date = new Date()): Prisma.QuestWhereInput {
+  const { month, year } = getBerlinDateParts(at);
+  return { OR: [{ weekStart: questWeek(at).key }, { weekStart: null, month, year }] };
 }
 
-const TEMPLATES: QuestTemplate[] = [
-  {
-    type: "VOICE_MINUTES",
-    titles: ["Stammgast im Voice", "Sprachkanal-Held", "Voice-Veteran", "Dauerredner"],
-    descriptions: ["Verbringe {target} Minuten in einem Sprachkanal"],
-    targets: [60, 90, 120, 180, 240, 300],
-    rewards: [150, 175, 200, 250, 275, 300],
-  },
-  {
-    type: "MESSAGES",
-    titles: ["Chatterbox", "Keyboard-Krieger", "Nachrichtenflut", "Vielschreiber"],
-    descriptions: ["Schreibe {target} Nachrichten in Textkanälen"],
-    targets: [20, 35, 50, 75, 100],
-    rewards: [100, 150, 200, 250, 300],
-  },
-  {
-    type: "EVENT_ATTEND",
-    titles: ["Event-Enthusiast", "Community-Held", "Dabei ist alles", "Teilnehmer des Monats"],
-    descriptions: ["Melde dich bei {target} Event(s) an"],
-    targets: [1, 2, 3],
-    rewards: [200, 350, 500],
-  },
-  {
-    type: "POLL_VOTE",
-    titles: ["Meinungsstark", "Abstimmungs-Ass", "Demokrat des Monats", "Stimmenfänger"],
-    descriptions: ["Stimme bei {target} Event-Umfrage(n) ab"],
-    targets: [1, 2, 3],
-    rewards: [100, 175, 250],
-  },
-  {
-    type: "DAILY_SPIN",
-    titles: ["Glücksritter", "Dauerdreher", "Spin-Champion", "Glücksrad-Fan"],
-    descriptions: ["Drehe an {target} Tagen am Glücksrad"],
-    targets: [5, 10, 15, 20],
-    rewards: [100, 150, 200, 275],
-  },
-  {
-    type: "GAME_SWIPE",
-    titles: ["Spiele-Scout", "Geschmackstester", "Wisch-Profi", "Spielekenner"],
-    descriptions: ["Entscheide bei {target} Spielen in OMA GameSwipe, ob du am Start bist"],
-    targets: [10, 20, 30],
-    rewards: [100, 175, 250],
-  },
-  {
-    type: "PREDICTION_MADE",
-    titles: ["Hellseher", "Tippkönig", "Sieger-Orakel", "Wettfreund"],
-    descriptions: ["Tippe bei {target} Event(s) auf den Sieger"],
-    targets: [1, 2, 3],
-    rewards: [100, 175, 250],
-  },
-  {
-    type: "COMMUNITY_JOB_VOTE",
-    titles: ["Aufmerksamer Leser", "Community-Kritiker", "Fleißiger Bewerter"],
-    descriptions: ["Bewerte {target} Community-Job-Beiträge anderer"],
-    targets: [3, 5, 10],
-    rewards: [100, 150, 250],
-  },
-];
+// ── Woche anlegen ─────────────────────────────────────────────────────────────
 
-function pick<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+/** Welche Aufgaben sind diese Woche schaffbar? Alles ohne Bedingung immer, der Rest nur mit passendem Anlass. */
+async function availableTypes(week: QuestWeek, now: Date): Promise<Set<string>> {
+  const from = now > week.startsAt ? now : week.startsAt;
+  const visible = { hidden: false, OR: [{ seriesId: null }, { series: { hidden: false } }] };
+  const eventInWeek = { ...visible, status: { notIn: ["finished", "cancelled", "archived"] }, startAt: { gte: from, lt: week.endsAt } };
+  const [events, polls, dailyPolls, proposals, ideas, reports, clip, news, duels, predictions] = await Promise.all([
+    prisma.event.findMany({ where: eventInWeek, select: { seriesId: true, game: true, teamMode: true, type: true } }),
+    prisma.eventPoll.count({ where: { startAt: { lt: week.endsAt }, endAt: { gt: from }, event: { hidden: false } } }),
+    prisma.dailyPoll.count({ where: { startDate: { gte: new Date(from.getTime() - 7 * 86_400_000), lte: from } } }),
+    prisma.eventProposal.count({ where: { status: "OPEN", hiddenByAdminAt: null } }),
+    prisma.communityIdea.count({ where: { status: "OPEN", lifecycle: "OPEN", hiddenByAdminAt: null } }),
+    prisma.jobReport.count({ where: { isDraft: false, hiddenByAdminAt: null, publishedAt: { gte: new Date(from.getTime() - 14 * 86_400_000) } } }),
+    prisma.monthlyClipContest.count({ where: { status: "voting", votingEndsAt: { gt: new Date(from.getTime() + 2 * 86_400_000) } } }),
+    prisma.newsIssue.count({ where: { hidden: false, publishedAt: { gte: new Date(from.getTime() - 14 * 86_400_000) } } }),
+    // Blocks gegen andere: nur, wenn das zuletzt wirklich gespielt wurde
+    prisma.blocksMatch.count({ where: { endedAt: { gte: new Date(from.getTime() - 30 * 86_400_000) } } }),
+    isMinigameEnabled("prediction").catch(() => false),
+  ]);
+  const ok: Record<(typeof CONDITIONAL_TYPES)[number], boolean> = {
+    EVENT_ATTEND: events.length > 0,
+    EVENT_SERIES: events.some(e => e.seriesId),
+    EVENT_NEW_GAME: new Set(events.map(e => e.game).filter(Boolean)).size >= 2,
+    EVENT_TEAM: events.some(e => e.teamMode),
+    PREDICTION_MADE: predictions && events.some(e => e.type === "tournament"),
+    POLL_VOTE: polls > 0,
+    DAILY_POLL_VOTE: dailyPolls >= 4,
+    PROPOSAL_SUPPORT: proposals + ideas >= 3,
+    COMMUNITY_JOB_VOTE: reports >= 3,
+    CLIP_VOTE: clip > 0,
+    NEWS_WATCHED: news > 0,
+    BLOCKS_DUEL: duels > 0,
+  };
+  return new Set(WEEK_TEMPLATES.map(t => t.type).filter(t => (ok as Record<string, boolean>)[t] ?? true));
 }
 
-const MONTH_NAMES = [
-  "Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember",
-];
+const weekQuestRow = (week: QuestWeek, slot: number, t: WeekTemplate): Prisma.QuestCreateManyInput => {
+  const { month, year } = getBerlinDateParts(week.startsAt);
+  const surprise = slot === SURPRISE_SLOT;
+  return {
+    id: weekQuestId(week.key, slot), title: t.title, description: t.title, type: t.type, target: t.target,
+    reward: surprise ? WEEK_QUEST_REWARD * 2 : WEEK_QUEST_REWARD, surprise, month, year, weekStart: week.key,
+  };
+};
 
-async function notifyNewQuests(month: number, year: number, quests: { title: string }[]) {
-  const users = await prisma.user.findMany({ select: { id: true } });
-  await dispatchNotification("quest_new", {
-    users: users.map((u) => u.id),
-    placeholders: {
-      "{month}": MONTH_NAMES[month - 1],
-      "{year}": String(year),
-      "{questTitles}": quests.map((q) => `• ${q.title}`).join("\n"),
-    },
-  });
-}
-
-/** Warnt Admins per Discord-DM, wenn Quests nicht durch den Monatsanfangs-Cron, sondern
- * verspätet durch den Lazy-Fallback erzeugt wurden (Hinweis auf einen ausgefallenen Cron-Lauf). */
-async function warnLateGeneration(month: number, year: number, day: number) {
-  // Regel "admin_quests_late" (Admin → Benachrichtigungen): standardmäßig nur Discord-DM an alle Admins
-  const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { id: true } });
-  await dispatchNotification("admin_quests_late", {
-    users: admins.map((a) => a.id),
-    placeholders: {
-      "{month}": MONTH_NAMES[month - 1],
-      "{year}": String(year),
-      "{day}": String(day),
-    },
-    discordColor: 0xf59e0b,
-  }).catch(() => {});
-}
-
-/** Generates exactly 3 quests for the month. Returns null if already generated. */
-export async function generateMonthlyQuests(month: number, year: number) {
-  const existing = await prisma.quest.findFirst({ where: { month, year } });
-  if (existing) return null;
-
-  // Pick 3 distinct types
-  const shuffled = [...TEMPLATES].sort(() => Math.random() - 0.5).slice(0, 3);
-
-  const created = await Promise.all(
-    shuffled.map((t) => {
-      const idx = Math.floor(Math.random() * t.targets.length);
-      const target = t.targets[idx];
-      const reward = t.rewards[idx];
-      return prisma.quest.create({
-        data: {
-          title: pick(t.titles),
-          description: pick(t.descriptions).replace("{target}", String(target)),
-          type: t.type,
-          target,
-          reward,
-          month,
-          year,
-        },
-      });
-    })
-  );
-
-  notifyNewQuests(month, year, created).catch(() => {});
-
-  const today = getBerlinDateParts();
-  if (today.year === year && today.month === month && today.day > 2) {
-    warnLateGeneration(month, year, today.day).catch(() => {});
+/**
+ * Wer eine einmalige Aufgabe vor dem Auslosen schon erledigt hat (Clip gewählt, Rewind angesehen, für ein
+ * Event dieser Woche getippt oder abgestimmt), könnte sie nicht mehr schaffen — deshalb gleich gutschreiben.
+ */
+async function creditAlreadyDone(type: string, week: QuestWeek, now: Date): Promise<void> {
+  let userIds: string[] = [];
+  if (type === "CLIP_VOTE") {
+    userIds = (await prisma.clipContestVote.findMany({ where: { contest: { status: "voting" } }, select: { userId: true } })).map(v => v.userId);
+  } else if (type === "NEWS_WATCHED") {
+    const issue = await prisma.newsIssue.findFirst({ where: { hidden: false }, orderBy: [{ year: "desc" }, { month: "desc" }], select: { id: true } });
+    if (issue) userIds = (await prisma.newsIssueView.findMany({ where: { issueId: issue.id, completedAt: { not: null } }, select: { userId: true } })).map(v => v.userId);
+  } else if (type === "PREDICTION_MADE") {
+    const events = await prisma.event.findMany({ where: { type: "tournament", hidden: false, startAt: { gte: now, lt: week.endsAt } }, select: { id: true } });
+    userIds = (await prisma.eventWinnerPrediction.findMany({ where: { eventId: { in: events.map(e => e.id) } }, select: { userId: true } })).map(v => v.userId);
+  } else if (type === "POLL_VOTE") {
+    userIds = (await prisma.eventPollVote.findMany({ where: { isManual: false, poll: { startAt: { lte: now }, endAt: { gt: now } } }, select: { voterId: true } })).map(v => v.voterId);
   }
+  for (const id of new Set(userIds)) await updateQuestProgress(id, type as QuestType, 1, now).catch(() => {});
+}
 
-  return created;
+let ensuredWeek: string | null = null;
+
+/** Legt die Quests der laufenden Woche an, falls sie noch fehlen. Mehrfach und parallel aufrufbar. */
+export async function ensureWeekQuests(now: Date = new Date()): Promise<void> {
+  const week = questWeek(now);
+  if (week.key < WEEKLY_QUESTS_START || ensuredWeek === week.key) return;
+  if (await prisma.quest.findFirst({ where: { weekStart: week.key }, select: { id: true } })) {
+    ensuredWeek = week.key;
+    return;
+  }
+  const lastWeek = questWeek(new Date(week.startsAt.getTime() - 86_400_000)).key;
+  const [available, recent] = await Promise.all([
+    availableTypes(week, now),
+    prisma.quest.findMany({ where: { weekStart: lastWeek }, select: { type: true } }),
+  ]);
+  const picked = pickWeek(available, recent.map(q => q.type));
+  // Feste ids + ein einziger INSERT: Von parallelen Aufrufen gewinnt genau einer mit der ganzen Woche.
+  const { count } = await prisma.quest.createMany({ data: picked.map((t, slot) => weekQuestRow(week, slot, t)), skipDuplicates: true });
+  ensuredWeek = week.key;
+  if (count === picked.length) {
+    for (const t of picked) await creditAlreadyDone(t.type, week, now);
+  }
 }
 
 /**
- * Update a user's progress toward this month's quests of a given type.
- * - Skips already-completed quests (no double rewards)
- * - Clamps progress to target
- * - Awards points exactly once on completion
+ * Team: Wochenquests neu auslosen. Nur Quests, die noch niemand geschafft hat — wer schon Münzen bekommen
+ * hat, behält seine Quest, und niemand kann für denselben Platz zweimal kassieren.
  */
-export async function updateQuestProgress(
-  userId: string,
-  type: QuestType,
-  increment: number
-): Promise<{ title: string; reward: number }[]> {
-  const nowParts = getBerlinDateParts();
-  const month = nowParts.month;
-  const year  = nowParts.year;
-
-  let quests = await prisma.quest.findMany({ where: { type, month, year } });
-  if (!quests.length) {
-    await generateMonthlyQuests(month, year);
-    quests = await prisma.quest.findMany({ where: { type, month, year } });
-  }
-  if (!quests.length) return [];
-
-  const completed: { title: string; reward: number }[] = [];
-
-  for (const quest of quests) {
-    const existing = await prisma.userQuestProgress.findUnique({
-      where: { userId_questId: { userId, questId: quest.id } },
-      select: { id: true, current: true, completed: true },
+export async function rerollOpenWeekQuests(now: Date = new Date()): Promise<{ replaced: number; kept: number }> {
+  await ensureWeekQuests(now);
+  const week = questWeek(now);
+  const quests = await prisma.quest.findMany({
+    where: { weekStart: week.key },
+    select: { id: true, type: true, _count: { select: { progress: { where: { completed: true } } } } },
+  });
+  const available = await availableTypes(week, now);
+  const current = new Map(quests.map(q => [q.id, q.type]));
+  const oldTypes = quests.map(q => q.type);
+  let replaced = 0;
+  for (const q of quests) {
+    if (q._count.progress > 0) continue;
+    const slot = Number(q.id.split("-").pop()) - 1;
+    const others = [...current].filter(([id]) => id !== q.id).map(([, type]) => type);
+    const t = pickForSlot(slot, available, others, oldTypes);
+    if (!t || t.type === q.type) continue;
+    const swapped = await prisma.$transaction(async tx => {
+      const del = await tx.quest.deleteMany({ where: { id: q.id, progress: { none: { completed: true } } } });
+      if (del.count === 0) return false;
+      await tx.quest.create({ data: weekQuestRow(week, slot, t) });
+      return true;
     });
-    if (existing?.completed) continue;
+    if (!swapped) continue;
+    current.set(q.id, t.type);
+    replaced++;
+    await creditAlreadyDone(t.type, week, now);
+  }
+  return { replaced, kept: quests.length - replaced };
+}
 
-    const prevCurrent = existing?.current ?? 0;
-    const newCurrent  = Math.min(prevCurrent + increment, quest.target);
+/** Montagmorgens (Cron): neue Wochenquests melden — je Woche einmal. Die Überraschung bleibt geheim. */
+export async function announceWeekQuests(now: Date = new Date()): Promise<boolean> {
+  const week = questWeek(now);
+  const quests = await prisma.quest.findMany({ where: { weekStart: week.key }, orderBy: { id: "asc" }, select: { title: true, surprise: true } });
+  if (quests.length === 0 || !(await claimOnce("quest_week_announced", week.key))) return false;
+  const users = await prisma.user.findMany({ where: { deletedAt: null, leftServerAt: null }, select: { id: true } });
+  await dispatchNotification("quest_week_new", {
+    users: users.map(u => u.id),
+    placeholders: {
+      "{questTitles}": quests.map(q => `• ${q.surprise ? "Überraschung (ab Mittwoch sichtbar, doppelte Münzen)" : q.title}`).join("\n"),
+      "{needed}": String(WEEK_BONUS_NEEDED), "{bonus}": String(WEEK_BONUS_COINS),
+    },
+  });
+  return true;
+}
 
-    if (existing) {
-      await prisma.userQuestProgress.update({ where: { id: existing.id }, data: { current: newCurrent } });
-    } else {
-      await prisma.userQuestProgress.create({ data: { userId, questId: quest.id, current: newCurrent } });
-    }
+/** true nur beim ersten Aufruf mit diesem Wert (Merker in BotConfig) */
+async function claimOnce(key: string, value: string): Promise<boolean> {
+  await prisma.botConfig.createMany({ data: [{ key, value: "" }], skipDuplicates: true });
+  const { count } = await prisma.botConfig.updateMany({ where: { key, value: { not: value } }, data: { value } });
+  return count === 1;
+}
 
-    if (newCurrent >= quest.target) {
-      await prisma.userQuestProgress.update({
-        where: { userId_questId: { userId, questId: quest.id } },
-        data:  { completed: true, completedAt: new Date(), rewarded: true },
+// ── Fortschritt ───────────────────────────────────────────────────────────────
+
+/**
+ * Fortschritt eines Mitglieds für alle laufenden Quests einer Art.
+ * `at` = wann es passiert ist: Ein Event vom Sonntag, das erst am Montag abgeschlossen wird, zählt für
+ * die Woche, in der es stattfand. Alles atomar — gleichzeitige Aufrufe verlieren nichts und zahlen nie doppelt.
+ */
+export async function updateQuestProgress(userId: string, type: QuestType, increment: number, at: Date = new Date()): Promise<void> {
+  if (increment <= 0) return;
+  await ensureWeekQuests();
+  const quests = await prisma.quest.findMany({ where: { type, ...activeQuestWhere(at) } });
+  for (const quest of quests) {
+    const key = { userId, questId: quest.id };
+    await prisma.userQuestProgress.createMany({ data: [key], skipDuplicates: true });
+    // Alte Monatsquests zählten Tagesaktionen einzeln — bei ihnen gilt die Tagesgrenze nicht
+    const day = quest.weekStart && ONCE_A_DAY.has(type) ? berlinDay(at) : null;
+    const counted = await prisma.userQuestProgress.updateMany({
+      where: { ...key, completed: false, ...(day && { OR: [{ lastDay: null }, { lastDay: { not: day } }] }) },
+      data: { current: { increment }, ...(day && { lastDay: day }) },
+    });
+    if (counted.count === 0) continue;
+
+    // Quest-Belohnung = Münzen (user.points), KEINE rankPoints
+    const paid = await prisma.$transaction(async tx => {
+      const done = await tx.userQuestProgress.updateMany({
+        where: { ...key, completed: false, current: { gte: quest.target } },
+        data: { current: quest.target, completed: true, completedAt: new Date(), rewarded: true },
       });
+      if (done.count === 0) return false;
+      await tx.user.update({ where: { id: userId }, data: { points: { increment: quest.reward } } });
+      await tx.pointTransaction.create({ data: { userId, amount: quest.reward, reason: `🎯 Quest: ${quest.title}` } });
+      return true;
+    });
+    if (!paid) continue;
+    dispatchNotification("quest_completed", {
+      users: [userId],
+      placeholders: { "{questTitle}": quest.title, "{reward}": String(quest.reward) },
+    }).catch(() => {});
+    if (quest.weekStart) await payWeekBonus(userId, quest.weekStart);
+  }
+}
 
-      // Quest-Belohnung = Münzen (user.points), KEINE rankPoints
-      await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { points: { increment: quest.reward } } }),
-        prisma.pointTransaction.create({ data: { userId, amount: quest.reward, reason: `🎯 Quest: ${quest.title}` } }),
-      ]);
+/** Wochenbonus, sobald drei Quests der Woche geschafft sind (Primärschlüssel verhindert doppelte Auszahlung). */
+async function payWeekBonus(userId: string, weekStart: string): Promise<void> {
+  const done = await prisma.userQuestProgress.count({ where: { userId, completed: true, quest: { weekStart } } });
+  if (done < WEEK_BONUS_NEEDED) return;
+  const paid = await prisma.$transaction(async tx => {
+    const { count } = await tx.questWeekBonus.createMany({ data: [{ userId, weekStart, coins: WEEK_BONUS_COINS }], skipDuplicates: true });
+    if (count === 0) return false;
+    await tx.user.update({ where: { id: userId }, data: { points: { increment: WEEK_BONUS_COINS } } });
+    await tx.pointTransaction.create({ data: { userId, amount: WEEK_BONUS_COINS, reason: "🎯 Quest-Wochenbonus" } });
+    return true;
+  });
+  if (paid) {
+    dispatchNotification("quest_week_bonus", { users: [userId], placeholders: { "{bonus}": String(WEEK_BONUS_COINS) } }).catch(() => {});
+  }
+}
 
-      completed.push({ title: quest.title, reward: quest.reward });
-
-      dispatchNotification("quest_completed", {
-        users: [userId],
-        placeholders: { "{questTitle}": quest.title, "{reward}": String(quest.reward) },
-      }).catch(() => {});
+/** Event abgeschlossen: Quests aller, die dabei waren — gezählt für die Woche, in der das Event stattfand. */
+export async function creditEventQuests(eventId: string, userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  const event = await prisma.event.findUnique({ where: { id: eventId }, select: { startAt: true, game: true, seriesId: true } });
+  if (!event) return;
+  const now = new Date();
+  // Zeitraum-Events und späte Abschlüsse (über 14 Tage her) zählen für jetzt statt für eine längst vergangene Woche
+  const at = event.startAt < now && now.getTime() - event.startAt.getTime() <= 14 * 86_400_000 ? event.startAt : now;
+  const [veterans, players] = await Promise.all([
+    event.game
+      ? prisma.eventRegistration.findMany({
+          where: { userId: { in: userIds }, eventId: { not: eventId }, role: "player", event: { game: event.game, completedAt: { not: null }, startAt: { lt: event.startAt } } },
+          select: { userId: true }, distinct: ["userId"],
+        })
+      : Promise.resolve([]),
+    prisma.eventRegistration.findMany({ where: { eventId, userId: { in: userIds }, role: "player" }, select: { userId: true, teamEntryId: true } }),
+  ]);
+  const knows = new Set(veterans.map(v => v.userId));
+  const played = new Set(players.map(v => v.userId));
+  const inTeam = new Set(players.filter(v => v.teamEntryId).map(v => v.userId));
+  for (const userId of userIds) {
+    try {
+      await updateQuestProgress(userId, "EVENT_ATTEND", 1, at);
+      if (event.seriesId) await updateQuestProgress(userId, "EVENT_SERIES", 1, at);
+      if (event.game && played.has(userId) && !knows.has(userId)) await updateQuestProgress(userId, "EVENT_NEW_GAME", 1, at);
+      if (inTeam.has(userId)) await updateQuestProgress(userId, "EVENT_TEAM", 1, at);
+    } catch (err) {
+      console.error("[quests] Event-Quests", userId, err);
     }
   }
-
-  return completed;
 }

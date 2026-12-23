@@ -10,6 +10,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hmac, safeEqual, SIGNATURE_HEADER } from "@/lib/blocks/mp-token";
 import { seasonKey } from "@/lib/month-season";
+import { updateQuestProgress } from "@/lib/quests";
 import { advanceTournament } from "@/lib/blocks/tournament";
 
 export const runtime = "nodejs";
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ ok: true, duplicate: true });
   }
+  for (const p of placements) await updateQuestProgress(p.userId, "BLOCKS_DUEL", 1, endedAt).catch(() => {});
   if (data.tournament) await advanceTournament(data.tournament.ev);
   return Response.json({ ok: true });
 }

@@ -10,6 +10,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { clampHandling, FPS } from "@/lib/blocks/engine";
 import { verifyReplay, MAX_REPLAY_INPUTS, MAX_REPLAY_FRAMES } from "@/lib/blocks/replay";
+import { updateQuestProgress } from "@/lib/quests";
 import { recordBlocksResult, getBlocksPlace, ALL_TIME } from "@/lib/blocks/scores";
 
 export const runtime = "nodejs";
@@ -51,6 +52,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/blocks/runs/[id
   }
 
   const record = await recordBlocksResult(userId, run.id, result.stats, now);
+  await updateQuestProgress(userId, "BLOCKS_LINES", result.stats.lines).catch(() => {});
   const [monthPlace, allTimePlace] = await Promise.all([
     getBlocksPlace(userId, record.season),
     getBlocksPlace(userId, ALL_TIME),

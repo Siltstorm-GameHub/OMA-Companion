@@ -9,6 +9,7 @@ import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
 import { monthBounds, personSelect, toPerson } from "./monthly-data";
 import { appBaseUrl } from "@/lib/brand";
 import type { NewsPerson } from "./types";
+import { activeQuestWhere } from "@/lib/quests";
 import { isMinigameEnabled } from "@/lib/minigames-config";
 import { fmt, joinNames } from "./templates";
 import { personalGameNews } from "./games";
@@ -214,14 +215,13 @@ async function loadBests(userId: string, start: Date, end: Date, weekKey: string
 
 /** Was man jetzt noch tun kann — Stand heute, nicht der Vorwoche. */
 async function loadTodos(userId: string, now: Date): Promise<WeekData["todos"]> {
-  const { year, month } = getBerlinDateParts(now);
   const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
   const [contest, quests, predictionsOn, tournaments, gameVotes] = await Promise.all([
     prisma.monthlyClipContest.findFirst({
       where: { status: "voting", votingEndsAt: { gt: now } }, orderBy: { votingEndsAt: "asc" },
       select: { votingEndsAt: true, participationCoins: true, votes: { where: { userId }, select: { id: true }, take: 1 } },
     }),
-    prisma.quest.findMany({ where: { month, year }, select: { reward: true, progress: { where: { userId, completed: true }, select: { id: true } } } }),
+    prisma.quest.findMany({ where: activeQuestWhere(now), select: { reward: true, progress: { where: { userId, completed: true }, select: { id: true } } } }),
     isMinigameEnabled("prediction").catch(() => false),
     prisma.event.findMany({
       where: { type: "tournament", hidden: false, status: { notIn: ["finished", "cancelled", "archived"] }, startAt: { gt: now, lt: weekAhead } },
@@ -239,7 +239,7 @@ async function loadTodos(userId: string, now: Date): Promise<WeekData["todos"]> 
   const open = quests.filter(q => q.progress.length === 0);
   if (open.length > 0) {
     const coins = open.reduce((n, q) => n + q.reward, 0);
-    out.push({ title: open.length === 1 ? "1 Quest offen" : `${open.length} Quests offen`, subtitle: `Bis Monatsende · bis zu ${fmt(coins)} Münzen`, href: "/quests" });
+    out.push({ title: open.length === 1 ? "1 Quest offen" : `${open.length} Quests offen`, subtitle: `Bis Sonntag · bis zu ${fmt(coins)} Münzen`, href: "/quests" });
   }
   if (predictionsOn && tournaments.length > 0) {
     const tipped = new Set((await prisma.eventWinnerPrediction.findMany({

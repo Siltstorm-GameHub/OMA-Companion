@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { updateQuestProgress } from "@/lib/quests";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest) {
     update: { nominationId },
     create: { contestId, nominationId, userId },
   });
+
+  await updateQuestProgress(userId, "CLIP_VOTE", 1).catch(() => {});
 
   return NextResponse.json({ ok: true });
 }

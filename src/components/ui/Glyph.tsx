@@ -41,6 +41,9 @@ export const QUEST_GLYPH: Record<QuestType, GlyphName> = {
   BATTLE_CARD_DUEL: "gem",
   COMMUNITY_JOB_VOTE: "thumbs",
   GAME_SWIPE: "gamepad",
+  VOICE_DAYS: "voice", MESSAGE_DAYS: "chat", SWIPE_DAYS: "gamepad", DAILY_POLL_VOTE: "vote", CLIP_VOTE: "clip",
+  NEWS_WATCHED: "eye", BOARD_COMMENT: "chat", PROPOSAL_SUPPORT: "handshake", BLOCKS_LINES: "gamepad",
+  BLOCKS_DUEL: "swords", EVENT_SERIES: "calendar", EVENT_NEW_GAME: "sparkles", EVENT_TEAM: "users",
 };
 
 export function QuestGlyph({ type, className }: { type: string; className?: string }) {

@@ -87,7 +87,7 @@ export const PREF_CATEGORIES: PrefCategoryInfo[] = [
   { key: "event",        group: "events", icon: "calendar", label: "Neue Events",      desc: "Ankündigungen und Ergebnisse für alle Mitglieder. Deine eigenen Events laufen über „Meine Events“." },
   { key: "team",         group: "events", icon: "users",    label: "Teams",            desc: "Einladungen, Beitrittsanfragen und Neuigkeiten aus deinen Teams." },
   { key: "points",       group: "belohnungen", icon: "coins",   label: "Münzen & Belohnungen", desc: "Münzen, Rang-Punkte und Preise, z.B. aus OMA Blocks oder Clips." },
-  { key: "quest",        group: "belohnungen", icon: "star",    label: "Quests",          desc: "Neue Quests und abgeschlossene Quests." },
+  { key: "quest",        group: "belohnungen", icon: "star",    label: "Quests",          desc: "Neue Wochenquests, geschaffte Quests und das Monatsziel." },
   { key: "badge",        group: "belohnungen", icon: "award",   label: "Battle Cards",    desc: "Stufenaufstieg deiner Community-Karte." },
   { key: "game",         group: "belohnungen", icon: "gamepad", label: "GameSwipe & Spiele", desc: "Angebote, Drop der Woche, neue Karten und Spiele-Matches." },
   { key: "server",       group: "belohnungen", icon: "server",  label: "Gameserver",      desc: "Bewerbungen auf OMA-Server: freigeschaltet, abgelehnt, neuer Server." },

@@ -5,6 +5,7 @@
  * Getrennt von Ideen (lib/visionaer-service.ts): Vorschläge zählen nicht für die Community-Jobs.
  */
 
+import { updateQuestProgress } from "@/lib/quests";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { hasMinRole } from "./roles";
@@ -46,6 +47,7 @@ export async function setProposalInterest(userId: string, proposalId: string, on
   if (existing) return { ok: true };
   await prisma.eventProposalInterest.create({ data: { proposalId, userId } });
   if (p.authorId !== userId) {
+    await updateQuestProgress(userId, "PROPOSAL_SUPPORT", 1).catch(() => {});
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, name: true } });
     dispatchNotification("event_proposal_interest", {
       users: [p.authorId], placeholders: { "{name}": displayName(u), "{title}": p.title, "{url}": proposalPath(proposalId) },

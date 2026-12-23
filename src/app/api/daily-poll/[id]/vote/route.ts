@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { updateQuestProgress } from "@/lib/quests";
 import { loadDailyPoll } from "@/lib/daily-poll";
 import { berlinDayKey } from "@/lib/month-season";
 import { FIXED_VOTE_COINS_SINCE, VOTE_COINS, dailyPollVoteDayPrefix, dailyPollVoteReason } from "@/lib/reward-rules";
@@ -85,6 +86,8 @@ export async function POST(
       paid = VOTE_COINS;
     }
   });
+
+  await updateQuestProgress(userId, "DAILY_POLL_VOTE", 1).catch(() => {});
 
   // Aktualisierte Umfrage gleich mitliefern — der Client muss dann nicht alle Umfragen neu laden
   return NextResponse.json({ ok: true, rewardCoins: paid, poll: await loadDailyPoll(pollId, userId) });
