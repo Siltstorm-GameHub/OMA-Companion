@@ -155,9 +155,9 @@ export const FEATURES: FeatureDef[] = [
     href: "/events/verwalten", routes: ["/events/verwalten"], membersOnly: true,
     body:
       "Mitglieder können eigene Events anlegen — Spieleabend, Training oder Turnier. Ein Assistent führt durch Spiel, Termin, Format und Plätze. " +
-      "Beim Verwalten zeigen dir Kacheln, welche Events in der Anmeldung sind, laufen, abgestimmt werden oder auf den Abschluss warten; was dich braucht, steht in der Liste oben. " +
+      "Beim Verwalten zeigen dir Kacheln, welche Events in der Anmeldung sind, laufen, abgestimmt werden oder auf den Abschluss warten; was dich braucht, steht direkt darin, und „Alle anzeigen“ klappt die ganze Liste auf. " +
       "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
-      "Bei Turnieren und Specials mit Siegern kannst du **Anmeldungen bestätigen** lassen und dafür einen Screenshot, den Namen oder den Rang im Spiel verlangen. Offene Anmeldungen siehst du beim Verwalten in der Eventliste; du prüfst sie im Reiter „Teilnehmer“, einzeln oder mehrere auf einmal. " +
+      "Bei Turnieren und Specials mit Siegern kannst du **Anmeldungen bestätigen** lassen und dafür einen Screenshot, den Namen oder den Rang im Spiel verlangen. Offene Anmeldungen siehst du beim Verwalten in den Kacheln; du prüfst sie im Reiter „Teilnehmer“, einzeln oder mehrere auf einmal. " +
       "Bei Reihen gilt eine Bestätigung für die ganze Saison oder nur für den einzelnen Termin. " +
       "Das **Genre** legt fest, für welchen Wanderpokal das Event zählt: Es ist aus den Spielgenres vorausgewählt, wenn es eindeutig passt, sonst wählst du es selbst. " +
       "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +

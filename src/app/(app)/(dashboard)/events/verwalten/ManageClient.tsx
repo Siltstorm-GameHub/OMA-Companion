@@ -38,6 +38,8 @@ export type ManageView = { key: string; label: string; href: string; count: numb
 
 /** So viele Events ohne Aufgabe zeigt die Liste zuerst */
 const QUIET_VISIBLE = 12;
+/** So viele Events mit Aufgabe stehen direkt in einer Phasen-Kachel */
+const TILE_VISIBLE = 4;
 const PAST_VISIBLE = 10;
 
 function since(d: Date | string, now: Date): string {
@@ -214,17 +216,39 @@ function whenText({ ev, phase }: ManageRow, now: Date): string {
   return `${time} · ${people}`;
 }
 
-/** Kachel einer Phase: Anzahl und ob dort etwas zu tun ist; Klick filtert die Liste */
-function PhaseTile({ label, count, on, onClick }: { label: string; count: PhaseCount; on: boolean; onClick: () => void }) {
-  const { total, needs, late } = count;
-  const note = late > 0 && late === needs ? `${late} überfällig` : needs > 0 ? `${needs} ${needs === 1 ? "braucht" : "brauchen"} dich` : total > 0 ? "Nichts zu tun" : "Kein Event";
+/** Kachel einer Phase: Anzahl, darin die Events mit Aufgabe (jede Aufgabe ein Link); "Alle anzeigen" klappt die Liste auf */
+function PhaseTile({ label, count, needs, open, onToggle }: { label: string; count: PhaseCount; needs: ManageRow[]; open: boolean; onToggle: () => void }) {
+  const { total, late } = count;
+  const n = needs.length;
+  const note = late > 0 && late === n ? `${late} überfällig` : n > 0 ? `${n} ${n === 1 ? "braucht" : "brauchen"} dich` : total > 0 ? "Nichts zu tun" : "Kein Event";
+  const more = n - TILE_VISIBLE;
   return (
-    <button type="button" aria-pressed={on} onClick={onClick}
-      className={`min-w-0 rounded-card border px-4 py-3 text-left transition-colors ${on ? "border-primary/60 bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2"}`}>
-      <span className="block text-sm font-semibold text-muted">{label}</span>
-      <span className={`block text-2xl font-extrabold tabular-nums ${total ? "text-fg" : "text-subtle"}`}>{total}</span>
-      <span className={`block text-xs font-semibold ${late ? "text-danger" : needs ? "text-warning" : "text-subtle"}`}>{note}</span>
-    </button>
+    <section aria-label={label} className={`flex min-w-0 flex-col rounded-card border bg-surface px-4 py-3 ${open ? "border-primary/60" : "border-line"}`}>
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-sm font-semibold text-muted">{label}</h2>
+        <span className={`text-xl font-extrabold tabular-nums ${total ? "text-fg" : "text-subtle"}`}>{total}</span>
+        <span className={`ml-auto text-xs font-semibold ${late ? "text-danger" : n ? "text-warning" : "text-subtle"}`}>{note}</span>
+      </div>
+      {n > 0 && (
+        <ul className="mt-1.5 divide-y divide-line border-t border-line">
+          {needs.slice(0, TILE_VISIBLE).map(({ ev, tasks }) => (
+            <li key={ev.id} className="py-2">
+              <Link href={`/events/verwalten/${ev.id}`} className="block truncate text-sm font-bold text-fg hover:text-primary-fg">{ev.title}</Link>
+              {tasks.map((t) => (
+                <Link key={t.kind} href={t.href} className={`block py-0.5 text-xs font-semibold hover:underline max-lg:py-1.5 ${t.late ? "text-danger" : "text-warning"}`}>{t.label}</Link>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      {more > 0 && <p className="text-xs text-subtle">und {more} {more === 1 ? "weiteres" : "weitere"}</p>}
+      {total > 0 && (
+        <button type="button" onClick={onToggle} aria-expanded={open} aria-controls="eventliste"
+          className="mt-auto inline-flex min-h-9 items-center gap-1 self-start pt-1 text-xs font-semibold text-primary-fg hover:text-fg">
+          {open ? "Einklappen" : "Alle anzeigen"} <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -292,8 +316,8 @@ function ManageLine({ row, now, approval, approving, onApprove }: {
 }
 
 /**
- * Events → Verwalten: Kopf (Anlegen, Ansichten), Kacheln je Phase (Anmeldung, Läuft, Umfrage, Abschluss),
- * eine gemeinsame Eventliste (Überfälliges und Aufgaben zuerst), Eventreihen mit Freigabe und
+ * Events → Verwalten: Kopf (Anlegen, Ansichten), Kacheln je Phase (Anmeldung, Läuft, Umfrage, Abschluss)
+ * mit den Events, die etwas brauchen, eine ausklappbare Liste aller Events (Aufgaben zuerst), Eventreihen mit Freigabe und
  * Saisonabschluss (Klick filtert die Liste) und Beendete — mit gemeinsamer Suche.
  * Logik in lib/event-manage.ts.
  */
@@ -319,6 +343,8 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   // Filter der Liste nach Reihe und Phase ("" = alles) — gesetzt per Klick auf Reihe bzw. Kachel
   const [seriesFilter, setSeriesFilter] = useState("");
   const [phase, setPhase] = useState<ManagePhase | "">("");
+  // Liste aller Events: zu, bis man sie öffnet, filtert oder sucht
+  const [listOpen, setListOpen] = useState(false);
   const [showAllQuiet, setShowAllQuiet] = useState(false);
   // Abgeschlossene Saisons stehen eingeklappt unter den laufenden Reihen
   const [showArchived, setShowArchived] = useState(false);
@@ -341,7 +367,8 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   const rows = inSeries.filter((r) => !phase || r.phase === phase);
   const needRows = rows.filter((r) => r.tasks.length > 0);
   const quietRows = rows.filter((r) => r.tasks.length === 0);
-  const quietShown = showAllQuiet || q ? quietRows : quietRows.slice(0, QUIET_VISIBLE);
+  const quietShown = showAllQuiet || q || phase ? quietRows : quietRows.slice(0, QUIET_VISIBLE);
+  const listShown = listOpen || !!phase || !!filterSeries || !!q;
   const pastShown = showAllPast || q ? groups.past : groups.past.slice(0, PAST_VISIBLE);
 
   async function approve(a: ManageApproval) {
@@ -353,6 +380,20 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
     } finally {
       setApproving(null);
     }
+  }
+
+  function toggleList() {
+    if (listShown) { setListOpen(false); setPhase(""); setSeriesFilter(""); }
+    else setListOpen(true);
+  }
+
+  function pickPhase(p: ManagePhase) {
+    if (phase === p) { setPhase(""); setListOpen(false); return; }
+    setPhase(p);
+    // Erst nach dem Aufklappen hat die Liste ihre Höhe
+    requestAnimationFrame(() => listRef.current?.scrollIntoView({
+      behavior: "smooth", block: window.matchMedia("(max-width: 1023px)").matches ? "start" : "nearest",
+    }));
   }
 
   function pickSeries(id: string) {
@@ -426,9 +467,10 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
 
       {/* ── Phasen ── */}
       {!empty && (
-        <div role="group" aria-label="Events nach Phase filtern" className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
           {PHASES.map((p) => (
-            <PhaseTile key={p.key} label={p.label} count={counts[p.key]} on={phase === p.key} onClick={() => setPhase(phase === p.key ? "" : p.key)} />
+            <PhaseTile key={p.key} label={p.label} count={counts[p.key]} open={phase === p.key} onToggle={() => pickPhase(p.key)}
+              needs={inSeries.filter((r) => r.phase === p.key && r.tasks.length > 0)} />
           ))}
         </div>
       )}
@@ -436,17 +478,23 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
       {/* ── Eventliste und Reihen — große Bildschirme nebeneinander, am Handy die Liste zuerst ── */}
       {!empty && (
         <div className={`grid gap-5 items-start ${seriesShown.length > 0 ? "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]" : ""}`}>
-          <div ref={listRef} className={`min-w-0 scroll-mt-36 ${seriesShown.length > 0 ? "lg:col-start-2" : ""}`}>
-            <Section title={phase ? PHASES.find((p) => p.key === phase)!.label : "Events"} count={rows.length}
-              extra={(filterSeries || phase) && (
-                <span className="ml-auto flex flex-wrap gap-1.5">
+          <div ref={listRef} id="eventliste" className={`min-w-0 scroll-mt-36 ${seriesShown.length > 0 ? "lg:col-start-2" : ""}`}>
+            <Section title={phase ? PHASES.find((p) => p.key === phase)!.label : "Alle Events"} count={rows.length}
+              extra={
+                <span className="ml-auto flex flex-wrap items-center gap-1.5">
                   {filterSeries && (
                     <button type="button" onClick={() => setSeriesFilter("")} className={FILTER_CHIP}>Nur {filterSeries.name} <X className="size-3.5" /></button>
                   )}
-                  {phase && <button type="button" onClick={() => setPhase("")} className={FILTER_CHIP}>Alle Phasen <X className="size-3.5" /></button>}
+                  {phase && <button type="button" onClick={() => { setPhase(""); setListOpen(true); }} className={FILTER_CHIP}>Alle Phasen <X className="size-3.5" /></button>}
+                  {!q && (
+                    <button type="button" onClick={toggleList} aria-expanded={listShown}
+                      className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-primary-fg hover:text-fg">
+                      {listShown ? "Einklappen" : "Alle anzeigen"} <ChevronDown className={`size-3.5 transition-transform ${listShown ? "rotate-180" : ""}`} />
+                    </button>
+                  )}
                 </span>
-              )}>
-              {rows.length === 0 ? (
+              }>
+              {!listShown ? null : rows.length === 0 ? (
                 <p className="mt-2 text-sm text-muted">
                   {q ? "Kein laufendes oder geplantes Event gefunden." : phase ? "In dieser Phase ist gerade kein Event." : filterSeries ? "Für diese Reihe ist kein Termin geplant." : "Kein Event geplant."}
                 </p>
@@ -458,7 +506,7 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                   })}
                 </ul>
               )}
-              {quietShown.length < quietRows.length && (
+              {listShown && quietShown.length < quietRows.length && (
                 <button type="button" onClick={() => setShowAllQuiet(true)} className="mt-2 text-sm font-semibold text-primary-fg hover:text-fg">
                   {quietRows.length - quietShown.length} weitere anzeigen
                 </button>
