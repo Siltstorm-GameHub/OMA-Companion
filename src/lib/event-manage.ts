@@ -124,6 +124,13 @@ export function registrationsWaiting(e: ManageEvent, now: Date = new Date()): bo
   return !!e.openRequests && e.openRequests.count > 0 && ["open", "active", "closed"].includes(e.status) && !isEnded(e, now);
 }
 
+/**
+ * Beendet, aber ohne Ergebnisse? Ausgefallene Events und solche ohne Teilnehmende haben keine, dort fehlt nichts.
+ */
+export function resultsMissing(e: Pick<ManageEvent, "status" | "completed" | "players" | "playedMatches">): boolean {
+  return !e.completed && e.status !== "cancelled" && (e.players > 0 || (e.playedMatches ?? 0) > 0);
+}
+
 /** Status in Klartext statt Admin-Begriffen (open/active/closed …) */
 export function statusText(e: ManageEvent, now: Date = new Date()): string {
   if (e.status === "cancelled") return "Fällt aus";

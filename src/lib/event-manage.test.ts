@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { actionFor, groupManageEvents, lifecycleStep, matchesQuery, phaseCounts, registrationsWaiting, seriesProgress, statusText, type ManageEvent } from "./event-manage";
+import { actionFor, groupManageEvents, lifecycleStep, matchesQuery, phaseCounts, registrationsWaiting, resultsMissing, seriesProgress, statusText, type ManageEvent } from "./event-manage";
 
 // Mo 16. Nov 2026, 15:00 Berlin
 const NOW = new Date("2026-11-16T14:00:00Z");
@@ -34,6 +34,15 @@ describe("Verwalten: Aktionen", () => {
     assert.equal(actionFor(ev({ tournamentStatus: "active", startAt: at(-5), playedMatches: 2 }), NOW)?.button, "Spielplan");
     assert.equal(actionFor(ev({ tournamentStatus: "active", startAt: at(-5) }), NOW)?.button, "Spielplan");
     assert.equal(actionFor(ev({ tournamentStatus: "pending", startAt: at(5), playedMatches: 0 }), NOW)?.button, "Spielplan");
+  });
+
+  test("Ergebnisse fehlen nur, wenn das Event stattfand und jemand dabei war", () => {
+    const done = { status: "finished", startAt: at(-80) };
+    assert.equal(resultsMissing(ev({ ...done, players: 4 })), true);
+    assert.equal(resultsMissing(ev({ ...done, players: 4, completed: true })), false);
+    assert.equal(resultsMissing(ev({ ...done, players: 0 })), false);
+    assert.equal(resultsMissing(ev({ ...done, players: 4, status: "cancelled" })), false);
+    assert.equal(resultsMissing(ev({ ...done, players: 0, playedMatches: 2 })), true);
   });
 
   test("Fand nicht statt", () => {

@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24", feature: "events-verwalten", kind: "fix",
+    text: "Beim Verwalten deiner Events steht „Ergebnisse fehlen“ nicht mehr bei Events, die ausgefallen sind oder keine Teilnehmenden hatten.",
+  },
+  {
     date: "2026-12-24", feature: "events-verwalten", kind: "update",
     text: "Beim Verwalten deiner Events siehst du jetzt auf einen Blick, welche Events gerade in der Anmeldung sind, laufen, abgestimmt werden oder auf den Abschluss warten – und welche davon dich brauchen.",
     details: "- **Kacheln:** Was gerade zu tun ist, steht direkt in der Kachel, ein Klick bringt dich hin\n- **Alle anzeigen:** Klappt die Liste mit allen Events der Phase auf, offene Aufgaben zuerst\n- **Anmeldungen bestätigen:** Warten Anmeldungen auf dich, siehst du die Anzahl und kommst direkt zum Prüfen",

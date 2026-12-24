@@ -14,7 +14,7 @@ import { FIELD_CLASSES } from "@/components/ui/field-styles";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { dateBlock } from "@/lib/event-display";
 import {
-  groupManageEvents, leftLabel, matchesQuery, phaseCounts, PHASES, statusText, type ManageEvent, type ManagePhase, type ManageRow, type PhaseCount,
+  groupManageEvents, leftLabel, matchesQuery, phaseCounts, PHASES, resultsMissing, statusText, type ManageEvent, type ManagePhase, type ManageRow, type PhaseCount,
 } from "@/lib/event-manage";
 import { remainingLabel } from "@/lib/event-period";
 import { formatBerlinDate } from "@/lib/time";
@@ -606,7 +606,7 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
             <span className="text-base font-extrabold text-fg">Beendet</span>
             <span className="rounded-full bg-surface-3 px-2 text-xs font-bold leading-5 tabular-nums text-muted">{groups.past.length}</span>
             {pastLimit && !q && <span className="text-xs text-subtle">letzte {pastLimit}</span>}
-            {groups.past.some((e) => !e.completed) && <Tag tone="amber">Ergebnisse fehlen</Tag>}
+            {groups.past.some(resultsMissing) && <Tag tone="amber">Ergebnisse fehlen</Tag>}
             <ChevronDown className={`ml-auto size-4 text-subtle transition-transform ${pastOpen || q ? "rotate-180" : ""}`} />
           </button>
           {(pastOpen || !!q) && (
@@ -616,7 +616,7 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                   <EventLine key={ev.id} ev={ev} now={now}
                     right={
                       <span className="flex shrink-0 items-center gap-1">
-                        {!ev.completed && <Link href={`/events/verwalten/${ev.id}/complete`} className={buttonClasses("secondary", "sm")}>Ergebnisse</Link>}
+                        {resultsMissing(ev) && <Link href={`/events/verwalten/${ev.id}/complete`} className={buttonClasses("secondary", "sm")}>Ergebnisse</Link>}
                         <RowMenu ev={ev} />
                       </span>
                     } />
