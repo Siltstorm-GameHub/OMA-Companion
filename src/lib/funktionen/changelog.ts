@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24", feature: "events-verwalten", kind: "update",
+    text: "Beim Verwalten deiner Events siehst du jetzt auf einen Blick, welche Events gerade in der Anmeldung sind, laufen, abgestimmt werden oder auf den Abschluss warten – und welche davon dich brauchen.",
+    details: "- **Kacheln:** Ein Klick auf eine Phase zeigt nur diese Events\n- **Eine Liste:** Überfälliges und offene Aufgaben stehen oben, der Rest folgt nach Termin\n- **Anmeldungen bestätigen:** Warten Anmeldungen auf dich, siehst du die Anzahl und kommst direkt zum Prüfen",
+  },
+  {
     date: "2026-12-24", feature: "wallpaper-studio", kind: "update",
     text: "Hast du im Wallpaper-Studio die Farben geändert, kommst du jetzt mit „Standardfarben“ zurück zu den ursprünglichen Farben des Motivs.",
   },

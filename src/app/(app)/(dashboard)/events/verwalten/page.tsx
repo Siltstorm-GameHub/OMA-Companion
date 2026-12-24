@@ -40,9 +40,9 @@ function rewardSummary(p: ReturnType<typeof eventPayout>): string {
 
 /**
  * Events → Reiter "Verwalten". Kopf mit Anlegen und — für Mitglieder — ihren Limits; für Mods die
- * Ansichten Alle / Meine / Von Mitgliedern (mit Anzahl offener Events). Darunter (ManageClient): "Braucht dich" (Freigaben,
- * Abschlüsse, Turniere, Saisonabschlüsse), "Anstehend" nach Heute / Diese Woche / Später, Eventreihen
- * mit Fortschritt und Beendete — mit Suche.
+ * Ansichten Alle / Meine / Von Mitgliedern (mit Anzahl offener Events). Darunter (ManageClient): Kacheln je
+ * Phase, die Eventliste (Aufgaben wie Freigaben, Anmeldungen und Abschlüsse zuerst), Eventreihen mit
+ * Fortschritt und Beendete — mit Suche.
  */
 export default async function EventsManagePage({ searchParams }: { searchParams: Promise<{ ansicht?: string }> }) {
   // Lazy Auto-Aktivierung fälliger Events (nur bei Spieler-Anmeldungen), muss vor dem Event-Fetch
@@ -65,7 +65,8 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
     tournamentStatus: true, hidden: true, approvalStatus: true, completionData: true, seriesId: true,
     polls: { orderBy: { endAt: "desc" as const }, take: 1, select: { endAt: true } },
     createdBy: { select: { name: true, username: true } },
-    _count: { select: { registrations: { where: { role: "player" } }, matches: { where: { playedAt: { not: null } } } } },
+    registrationRequests: { where: { status: "pending" }, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } },
+    _count: { select: { registrations: { where: { role: "player" } }, matches: { where: { playedAt: { not: null } } }, registrationRequests: { where: { status: "pending" } } } },
   } as const;
 
   const [limits, usage, openEvents, pastEvents, series, pendingEvents, pendingSeries] = await Promise.all([
@@ -139,6 +140,7 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
     createdBy: isStaff && e.approvalStatus ? who(e.createdBy) : null,
     goal: goalById.get(e.id) ?? null,
     pollEndsAt: e.status === "umfrage" ? e.polls[0]?.endAt?.toISOString() ?? null : null,
+    openRequests: e.registrationRequests[0] ? { count: e._count.registrationRequests, since: e.registrationRequests[0].createdAt.toISOString() } : null,
   });
 
   const now = new Date();
@@ -184,7 +186,7 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
       id: s.id, name: s.seasonNumber ? `${s.name} · Saison ${s.seasonNumber}` : s.name, icon: s.icon, hidden: s.hidden,
       awaitingApproval: false, rejected: false, played: s._count.events, total: s._count.events, next: null, seasonDone: false,
       createdBy: isStaff && s.approvalStatus ? who(s.createdBy) : null,
-      // Steht nur in der Reihen-Liste (eingeklappt), nicht unter "Braucht dich"
+      // Steht nur in der Reihen-Liste (eingeklappt), nicht als offene Aufgabe
       archived: true,
     });
   }

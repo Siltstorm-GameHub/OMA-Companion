@@ -1,8 +1,8 @@
-import { dayBucket, type DayBucket } from "./event-display";
+import { isPeriodEvent } from "./event-period";
 
 /*
  * Events → Reiter "Verwalten": reine Logik (ohne DB) — was eine Aktion braucht, Status in Klartext,
- * Gruppierung nach Zeit, Fortschritt von Eventreihen und Suche.
+ * Phasen, Fortschritt von Eventreihen und Suche.
  */
 
 export type ManageEvent = {
@@ -31,6 +31,8 @@ export type ManageEvent = {
   goal?: { percent: number; reached: boolean; settled: boolean } | null;
   /** Umfragephase: Ende der (letzten) Umfrage — fehlt = unbekannt */
   pollEndsAt?: Date | null;
+  /** Anmeldungen, die auf Bestätigung warten (lib/registration-requests.ts), und seit wann die älteste */
+  openRequests?: { count: number; since: Date } | null;
 };
 
 export type ManageAction = { kind: "tournament" | "poll" | "complete"; label: string; button: string; href: string; since: Date | null; late: boolean };
@@ -45,7 +47,7 @@ const isEnded = (e: Pick<ManageEvent, "startAt" | "endAt">, now: Date) => (e.end
 
 /**
  * Laufende Runde eines Dauer-Events (Zeitraum-Turnier, Challenge mit Zyklen): erst in den letzten 24 Std
- * vor dem Rundenende unter "Braucht dich" — vorher läuft es nur mit (Anstehend → Läuft gerade).
+ * vor dem Rundenende mit Aufgabe — vorher läuft es nur mit.
  * Gleiche Regel in lib/admin-inbox.ts (Admin-Übersicht und Zähler).
  */
 export const ROUND_ENDING_MS = 24 * 60 * 60 * 1000;
@@ -75,10 +77,17 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
       label: "Vorbei, kein Match eingetragen",
     };
   }
+  // Dauer-Event nach dem Ende des Zeitraums: Ergebnisse stehen, der Abschluss fehlt
+  if ((e.tournamentStatus === "active" || e.tournamentStatus === "pending") && isPeriodEvent(e) && isEnded(e, now)) {
+    return {
+      kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since: e.endAt, late: isLate(e.endAt!, now),
+      label: "Zeitraum vorbei, noch nicht abgeschlossen",
+    };
+  }
   if (e.tournamentStatus === "active" || e.tournamentStatus === "pending") {
     // Dauer-Event mitten in der Runde: noch nichts zu tun
     if (!roundEndingSoon(e, now)) return null;
-    const runningRound = !!e.endAt && e.startAt <= now;
+    const runningRound = !!e.endAt && e.startAt <= now && e.endAt > now;
     return {
       kind: "tournament", button: "Spielplan", href: `/events/verwalten/${e.id}/bracket`, since: null, late: false,
       label: runningRound
@@ -108,6 +117,13 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
   return null;
 }
 
+/**
+ * Warten hier Anmeldungen auf Bestätigung? Unabhängig von actionFor. Gleiche Regel wie der Zähler am Reiter (lib/admin-inbox.ts → loadManageAttentionCount).
+ */
+export function registrationsWaiting(e: ManageEvent, now: Date = new Date()): boolean {
+  return !!e.openRequests && e.openRequests.count > 0 && ["open", "active", "closed"].includes(e.status) && !isEnded(e, now);
+}
+
 /** Status in Klartext statt Admin-Begriffen (open/active/closed …) */
 export function statusText(e: ManageEvent, now: Date = new Date()): string {
   if (e.status === "cancelled") return "Fällt aus";
@@ -119,31 +135,69 @@ export function statusText(e: ManageEvent, now: Date = new Date()): string {
   return "Anmeldung offen";
 }
 
-/** "running" = läuft gerade (Zeitraum-Event mitten drin oder schon gestartet), sonst nach Starttag */
-export type ManageBucket = "running" | DayBucket;
-export type ManageGroups = { action: { ev: ManageEvent; action: ManageAction }[]; upcoming: Record<ManageBucket, ManageEvent[]>; past: ManageEvent[] };
+/** Phase eines nicht beendeten Events — die Kacheln oben auf der Verwalten-Seite */
+export type ManagePhase = "signup" | "running" | "poll" | "finish";
+export const PHASES: { key: ManagePhase; label: string }[] = [
+  { key: "signup", label: "Anmeldung" },
+  { key: "running", label: "Läuft" },
+  { key: "poll", label: "Umfrage" },
+  { key: "finish", label: "Abschluss" },
+];
+/** Was in einem Event zu tun ist; ein Event kann mehreres gleichzeitig brauchen */
+export type ManageTask = { kind: ManageAction["kind"] | "approval" | "registrations"; label: string; button: string; href: string; since: Date | null; late: boolean };
+export type ManageRow = { ev: ManageEvent; phase: ManagePhase; tasks: ManageTask[]; late: boolean };
+
+const pollOpen = (e: ManageEvent, now: Date) => !!e.pollEndsAt && e.pollEndsAt > now;
+
+function phaseOf(e: ManageEvent, action: ManageAction | null, now: Date): ManagePhase {
+  // Umfrage vorbei: das Event wartet auf den Abschluss
+  if (e.status === "umfrage") return e.pollEndsAt && !pollOpen(e, now) ? "finish" : "poll";
+  if (action?.kind === "complete") return "finish";
+  return e.startAt <= now || e.status === "active" ? "running" : "signup";
+}
+
+/** Nächster Zeitpunkt, an dem sich etwas tut: Start, Ende des Zeitraums oder Ende der Umfrage */
+function nextMoment({ ev, phase }: ManageRow): number {
+  return ((phase === "running" ? ev.endAt : phase === "poll" ? ev.pollEndsAt : null) ?? ev.startAt).getTime();
+}
 
 /**
- * Teilt Events auf: "Braucht dich" (mit Aktion, Überfälliges zuerst), "Anstehend" nach
- * Läuft gerade / Heute / Diese Woche / Später (ohne die mit Aktion) und "Beendet" (neueste zuerst).
+ * Eine Liste für alle nicht beendeten Events: Überfälliges zuerst (am längsten wartend), dann alles mit
+ * Aufgaben (nach Start), dann der Rest nach dem nächsten Zeitpunkt. Eine laufende Umfrage braucht nichts.
+ * `toApprove`: Events, die der Betrachter freigeben darf (nur Mods). "past" = beendet, neueste zuerst.
  */
-export function groupManageEvents(events: ManageEvent[], now: Date = new Date()): ManageGroups {
-  const action: ManageGroups["action"] = [];
-  const upcoming: ManageGroups["upcoming"] = { running: [], today: [], week: [], later: [] };
+export function groupManageEvents(events: ManageEvent[], now: Date = new Date(), toApprove: ReadonlySet<string> = new Set()): { rows: ManageRow[]; past: ManageEvent[] } {
+  const rows: ManageRow[] = [];
   const past: ManageEvent[] = [];
   for (const ev of events) {
-    const a = actionFor(ev, now);
-    if (a) { action.push({ ev, action: a }); continue; }
-    if (CLOSED.includes(ev.status) || isEnded(ev, now)) { past.push(ev); continue; }
-    if (ev.startAt <= now || ev.status === "active") { upcoming.running.push(ev); continue; }
-    upcoming[dayBucket(ev.startAt, now)].push(ev);
+    const action = actionFor(ev, now);
+    const tasks: ManageTask[] = [];
+    if (action && !(action.kind === "poll" && pollOpen(ev, now))) tasks.push(action);
+    if (toApprove.has(ev.id)) tasks.push({ kind: "approval", label: "Wartet auf Freigabe", button: "Freigeben", href: `/events/verwalten/${ev.id}`, since: null, late: false });
+    if (registrationsWaiting(ev, now)) {
+      const n = ev.openRequests!.count;
+      tasks.push({ kind: "registrations", label: n === 1 ? "1 Anmeldung prüfen" : `${n} Anmeldungen prüfen`, button: "Anmeldungen", href: `/events/verwalten/${ev.id}?tab=participants`, since: ev.openRequests!.since, late: false });
+    }
+    if (!action && !tasks.length && (CLOSED.includes(ev.status) || isEnded(ev, now))) { past.push(ev); continue; }
+    rows.push({ ev, phase: phaseOf(ev, action, now), tasks, late: tasks.some((t) => t.late) });
   }
-  action.sort((a, b) => Number(b.action.late) - Number(a.action.late)
-    || (a.action.since?.getTime() ?? Infinity) - (b.action.since?.getTime() ?? Infinity)
-    || a.ev.startAt.getTime() - b.ev.startAt.getTime());
-  for (const k of Object.keys(upcoming) as ManageBucket[]) upcoming[k].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+  const rank = (r: ManageRow) => (r.late ? 0 : r.tasks.length ? 1 : 2);
+  rows.sort((a, b) => rank(a) - rank(b)
+    || (rank(a) === 2 ? nextMoment(a) - nextMoment(b) : a.ev.startAt.getTime() - b.ev.startAt.getTime()));
   past.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
-  return { action, upcoming, past };
+  return { rows, past };
+}
+
+export type PhaseCount = { total: number; needs: number; late: number };
+/** Zahlen für die Phasen-Kacheln */
+export function phaseCounts(rows: ManageRow[]): Record<ManagePhase, PhaseCount> {
+  const out = Object.fromEntries(PHASES.map((p) => [p.key, { total: 0, needs: 0, late: 0 }])) as Record<ManagePhase, PhaseCount>;
+  for (const r of rows) {
+    out[r.phase].total++;
+    if (r.tasks.length) out[r.phase].needs++;
+    if (r.late) out[r.phase].late++;
+  }
+  return out;
 }
 
 export type SeriesProgress = { played: number; total: number; next: Date | null; seasonDone: boolean };

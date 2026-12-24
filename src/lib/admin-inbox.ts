@@ -14,7 +14,7 @@ import { featureTitle } from "./funktionen/catalog";
  */
 
 // "closed" heißt "voll" — das Event steht noch an bzw. braucht nach dem Ende einen Abschluss
-const NOT_ACTIVE = ["finished", "archived"];
+const NOT_ACTIVE = ["finished", "archived", "cancelled"];
 
 /** Event-Freigaben: Einzel-Events (nicht in wartender Reihe) und wartende Reihen */
 const pendingEventWhere = pendingApprovalEventWhere;
@@ -67,25 +67,28 @@ export async function loadAdminCounts(now: Date = new Date()): Promise<AdminCoun
 
 /**
  * Zahl am Reiter "Verwalten" (Events-Seite und Verwaltung): was gerade auf dich wartet —
- * laufende Turniere, Umfragephasen, vorbeigegangene Events ohne Abschluss; für Mods zusätzlich
+ * laufende Turniere, beendete Umfragen, offene Anmeldungen, vorbeigegangene Events ohne Abschluss; für Mods zusätzlich
  * Freigaben. Mitglieder zählen nur Events in ihrem Bereich (eigene, eigene Reihen, Squads als Captain).
  */
 export async function loadManageAttentionCount(scope: EventScope, now: Date = new Date()): Promise<number> {
   const inScope = eventScopeWhere(scope);
-  const [tournaments, polls, overdue, registrations, approvals] = await Promise.all([
-    prisma.event.count({ where: { AND: [inScope, tournamentWhere(now)] } }),
-    prisma.event.count({ where: { AND: [inScope, { status: "umfrage" }] } }),
-    prisma.event.count({ where: { AND: [inScope, overdueWhere(now)] } }),
-    // Anmeldungen, die auf Bestätigung warten (lib/registration-requests.ts) — je Event einmal
-    prisma.event.count({ where: { AND: [inScope, {
-      status: { in: ["open", "active", "closed"] }, OR: [{ startAt: { gte: now } }, { endAt: { gte: now } }],
-      registrationRequests: { some: { status: "pending" } },
-    }] } }),
-    scope
-      ? Promise.resolve(0)
-      : Promise.all([prisma.event.count({ where: pendingEventWhere }), prisma.eventSeries.count({ where: pendingSeriesWhere })]).then(([a, b]) => a + b),
+  // Jedes Event zählt einmal, auch wenn es mehreres braucht — wie in der Liste (lib/event-manage.ts)
+  const [events, series] = await Promise.all([
+    prisma.event.count({ where: { AND: [inScope, { OR: [
+      tournamentWhere(now),
+      // Läuft die Umfrage noch, ist nichts zu tun
+      { status: "umfrage", polls: { none: { endAt: { gt: now } } } },
+      overdueWhere(now),
+      // Anmeldungen, die auf Bestätigung warten (lib/registration-requests.ts)
+      {
+        status: { in: ["open", "active", "closed"] }, OR: [{ startAt: { gte: now } }, { endAt: { gte: now } }],
+        registrationRequests: { some: { status: "pending" } },
+      },
+      ...(scope ? [] : [pendingEventWhere]),
+    ] }] } }),
+    scope ? Promise.resolve(0) : prisma.eventSeries.count({ where: pendingSeriesWhere }),
   ]);
-  return tournaments + polls + overdue + registrations + approvals;
+  return events + series;
 }
 
 export type InboxTone = "amber" | "teal" | "blue" | "red" | "violet";

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
-  CalendarClock, Check, ChevronDown, Copy, Edit2, ExternalLink, Eye, EyeOff, Flag, Loader2, Search, Trophy, UserCheck, Vote, X,
+  Check, ChevronDown, Copy, Edit2, ExternalLink, Eye, EyeOff, Loader2, Search, X,
 } from "@/components/icons";
 import SeriesIcon from "@/components/SeriesIcon";
 import { Card } from "@/components/ui/Card";
@@ -13,11 +13,16 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { FIELD_CLASSES } from "@/components/ui/field-styles";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { dateBlock } from "@/lib/event-display";
-import { groupManageEvents, matchesQuery, statusText, type ManageAction, type ManageBucket, type ManageEvent } from "@/lib/event-manage";
+import {
+  groupManageEvents, leftLabel, matchesQuery, phaseCounts, PHASES, statusText, type ManageEvent, type ManagePhase, type ManageRow, type PhaseCount,
+} from "@/lib/event-manage";
+import { remainingLabel } from "@/lib/event-period";
 import { formatBerlinDate } from "@/lib/time";
 import { RejectControl } from "./ApprovalBanner";
 
-export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt" | "pollEndsAt"> & { startAt: string; endAt: string | null; pollEndsAt?: string | null };
+export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt" | "pollEndsAt" | "openRequests"> & {
+  startAt: string; endAt: string | null; pollEndsAt?: string | null; openRequests?: { count: number; since: string } | null;
+};
 export type ManageSeriesDTO = {
   id: string; name: string; icon: string | null; hidden: boolean; awaitingApproval: boolean; rejected: boolean;
   played: number; total: number; next: string | null; seasonDone: boolean; createdBy: string | null;
@@ -31,12 +36,8 @@ export type ManageApproval = { kind: "events" | "series"; id: string; title: str
 /** Ansicht-Chip für Mods (Alle / Meine / Von Mitgliedern) */
 export type ManageView = { key: string; label: string; href: string; count: number; active: boolean };
 
-const BUCKETS: { key: ManageBucket; label: string }[] = [
-  { key: "running", label: "Läuft gerade" },
-  { key: "today", label: "Heute" },
-  { key: "week", label: "Diese Woche" },
-  { key: "later", label: "Später" },
-];
+/** So viele Events ohne Aufgabe zeigt die Liste zuerst */
+const QUIET_VISIBLE = 12;
 const PAST_VISIBLE = 10;
 
 function since(d: Date | string, now: Date): string {
@@ -59,17 +60,16 @@ function MoreDots({ className = "" }: { className?: string }) {
   );
 }
 
-function Section({ title, count, extra, children, tone, className = "" }: {
-  title: ReactNode; count?: number; extra?: ReactNode; children: ReactNode; tone?: "attention"; className?: string;
+function Section({ title, count, extra, children, id, className = "" }: {
+  title: ReactNode; count?: number; extra?: ReactNode; children: ReactNode; id?: string; className?: string;
 }) {
   return (
-    <Card aria-label={typeof title === "string" ? title : undefined}
-      className={`min-w-0 ${tone === "attention" ? "border-warning/40" : ""} ${className}`}>
+    <Card id={id} aria-label={typeof title === "string" ? title : undefined} className={`min-w-0 ${className}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex items-center gap-2 text-base font-extrabold text-fg">
           {title}
           {count != null && (
-            <span className={`rounded-full px-2 text-xs font-bold leading-5 tabular-nums ${tone === "attention" ? "bg-warning text-canvas" : "bg-surface-3 text-muted"}`}>{count}</span>
+            <span className="rounded-full bg-surface-3 px-2 text-xs font-bold leading-5 tabular-nums text-muted">{count}</span>
           )}
         </h2>
         {extra}
@@ -79,10 +79,7 @@ function Section({ title, count, extra, children, tone, className = "" }: {
   );
 }
 
-/** Zwischenüberschrift innerhalb eines Abschnitts */
-function SubHead({ children, tone }: { children: ReactNode; tone?: "danger" }) {
-  return <p className={`mt-3 mb-0.5 text-xs font-bold uppercase tracking-wide ${tone === "danger" ? "text-danger" : "text-subtle"}`}>{children}</p>;
-}
+const FILTER_CHIP = "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-primary/40 bg-primary-soft px-3 text-xs font-semibold text-primary-fg hover:text-fg";
 
 function Tag({ children, tone = "gray", title }: { children: ReactNode; tone?: "gray" | "amber" | "rose" | "teal"; title?: string }) {
   const cls = {
@@ -206,34 +203,98 @@ function EventLine({ ev, now, right }: { ev: ManageEvent; now: Date; right?: Rea
   );
 }
 
-const ACTION_ICON: Record<ManageAction["kind"], typeof Trophy> = { tournament: Trophy, poll: Vote, complete: CalendarClock };
 const ICON_TILE = "grid size-10 shrink-0 place-items-center rounded-control";
 
-/** Eine Zeile unter "Braucht dich": Symbol, Text, Knöpfe */
-function AttentionRow({ icon, tone, title, href, hint, hintTone, children }: {
-  icon: ReactNode; tone: string; title: string; href?: string; hint: ReactNode; hintTone?: "danger"; children: ReactNode;
+/** Wann und wie viele: "Sa., 26.12., 20:00 · 4 von 16 dabei", laufend "Noch 87 Tage · 9 dabei" */
+function whenText({ ev, phase }: ManageRow, now: Date): string {
+  const people = ev.players === 0 ? "noch niemand dabei" : `${ev.maxPlayers ? `${ev.players} von ${ev.maxPlayers}` : ev.players} dabei`;
+  const time = phase === "poll" ? (ev.pollEndsAt ? `Umfrage läuft, ${leftLabel(ev.pollEndsAt, now)}` : "Umfragephase")
+    : phase === "running" && ev.endAt && ev.endAt > now ? remainingLabel(ev.endAt.getTime() - now.getTime())
+    : formatBerlinDate(ev.startAt, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return `${time} · ${people}`;
+}
+
+/** Kachel einer Phase: Anzahl und ob dort etwas zu tun ist; Klick filtert die Liste */
+function PhaseTile({ label, count, on, onClick }: { label: string; count: PhaseCount; on: boolean; onClick: () => void }) {
+  const { total, needs, late } = count;
+  const note = late > 0 && late === needs ? `${late} überfällig` : needs > 0 ? `${needs} ${needs === 1 ? "braucht" : "brauchen"} dich` : total > 0 ? "Nichts zu tun" : "Kein Event";
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={`min-w-0 rounded-card border px-4 py-3 text-left transition-colors ${on ? "border-primary/60 bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2"}`}>
+      <span className="block text-sm font-semibold text-muted">{label}</span>
+      <span className={`block text-2xl font-extrabold tabular-nums ${total ? "text-fg" : "text-subtle"}`}>{total}</span>
+      <span className={`block text-xs font-semibold ${late ? "text-danger" : needs ? "text-warning" : "text-subtle"}`}>{note}</span>
+    </button>
+  );
+}
+
+/** Freigeben und Ablehnen mit den wichtigsten Angaben (Event-Zeile und Reihe) */
+function ApprovalActions({ a, busy, onApprove }: { a: ManageApproval; busy: boolean; onApprove: () => void }) {
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-2">
+      <span className="flex basis-full flex-wrap gap-1">
+        <Tag>von {a.by}</Tag>
+        {a.facts.map((f) => <Tag key={f}>{f}</Tag>)}
+      </span>
+      <button type="button" onClick={onApprove} disabled={busy} className={buttonClasses("primary", "sm")}>
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Freigeben
+      </button>
+      <RejectControl kind={a.kind} id={a.id} compact />
+    </div>
+  );
+}
+
+/** Zeile der Eventliste: Punkt (rot überfällig, gelb zu tun), Titel, Aufgaben, Phase und Knöpfe */
+function ManageLine({ row, now, approval, approving, onApprove }: {
+  row: ManageRow; now: Date; approval?: ManageApproval; approving: boolean; onApprove: (a: ManageApproval) => void;
 }) {
-  const text = (
+  const { ev, phase, tasks, late } = row;
+  const color = ev.series ? resolveSeriesColor(ev.series.icon) : null;
+  const buttons = tasks.filter((t) => t.kind !== "approval");
+  const tags = (
     <>
-      <span className={`block truncate text-sm font-bold text-fg ${href ? "group-hover:text-primary-fg" : ""}`}>{title}</span>
-      <span className={`block truncate text-xs ${hintTone === "danger" ? "font-semibold text-danger" : "text-subtle"}`}>{hint}</span>
+      <EventTags ev={approval ? { ...ev, approvalStatus: "approved" } : ev} status={phase === "signup" && statusText(ev, now) === "Voll" ? "Voll" : "Anmeldung offen"} />
+      <Tag>{PHASES.find((p) => p.key === phase)!.label}</Tag>
     </>
   );
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-      <span className={`${ICON_TILE} ${tone}`}>{icon}</span>
-      {href
-        ? <Link href={href} className="group min-w-0 flex-1 basis-48">{text}</Link>
-        : <span className="min-w-0 flex-1 basis-48">{text}</span>}
-      {children}
+      <span aria-hidden className={`size-2 shrink-0 rounded-full ${late ? "bg-danger" : tasks.length ? "bg-warning" : "bg-line-strong"}`} />
+      <Link href={`/events/verwalten/${ev.id}`} className="group min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {color && <span className="h-3.5 w-1 shrink-0 rounded-full" style={{ background: color }} />}
+          <span className="truncate text-sm font-bold text-fg group-hover:text-primary-fg">{ev.title}</span>
+        </span>
+        {tasks.map((t) => (
+          <span key={t.kind} className={`block text-xs font-semibold ${t.late ? "text-danger" : "text-warning"}`}>
+            {t.label}{t.since && ` · ${since(t.since, now)}`}
+          </span>
+        ))}
+        <span className="block truncate text-xs text-subtle">
+          {whenText(row, now)} · {ev.series ? `${ev.series.name}, Termin ${ev.series.index} von ${ev.series.total}` : ev.game ?? "Kein Spiel festgelegt"}
+          {ev.createdBy && !approval && ` · von ${ev.createdBy}`}
+        </span>
+        <span className="mt-1 flex flex-wrap gap-1 sm:hidden">{tags}</span>
+      </Link>
+      <span className="hidden items-center gap-1 sm:flex">{tags}</span>
+      <span className="flex shrink-0 items-center sm:order-1">
+        <Link href={`/events/verwalten/${ev.id}`} aria-label={`${ev.title} bearbeiten`} className={`${ICON_BTN} max-sm:hidden`}><Edit2 className="size-4" /></Link>
+        <RowMenu ev={ev} />
+      </span>
+      {buttons.length > 0 && (
+        <span className="flex flex-wrap gap-2 max-sm:basis-full max-sm:pl-5">
+          {buttons.map((t) => <Link key={t.kind} href={t.href} className={buttonClasses(t.late ? "primary" : "secondary", "sm")}>{t.button}</Link>)}
+        </span>
+      )}
+      {approval && <div className="order-2 basis-full pl-5"><ApprovalActions a={approval} busy={approving} onApprove={() => onApprove(approval)} /></div>}
     </li>
   );
 }
 
 /**
- * Events → Verwalten: Kopf (Anlegen, Ansichten), "Braucht dich" (gegliedert: Überfällig, Freigaben,
- * Turniere, Umfragen, Abschließen, Saisonabschluss), Eventreihen (Klick filtert "Anstehend"), "Anstehend"
- * (Läuft gerade / Heute / Diese Woche / Später) und Beendete — mit gemeinsamer Suche.
+ * Events → Verwalten: Kopf (Anlegen, Ansichten), Kacheln je Phase (Anmeldung, Läuft, Umfrage, Abschluss),
+ * eine gemeinsame Eventliste (Überfälliges und Aufgaben zuerst), Eventreihen mit Freigabe und
+ * Saisonabschluss (Klick filtert die Liste) und Beendete — mit gemeinsamer Suche.
  * Logik in lib/event-manage.ts.
  */
 export default function ManageClient({ isStaff, nowIso, events, series, approvals, pastLimit, createActions, views, limits, notice = null }: {
@@ -255,30 +316,32 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   const [pastOpen, setPastOpen] = useState(false);
   const [showAllPast, setShowAllPast] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
-  // Filter "Anstehend" nach einer Reihe ("" = alle Events) — gesetzt per Klick auf eine Reihe
+  // Filter der Liste nach Reihe und Phase ("" = alles) — gesetzt per Klick auf Reihe bzw. Kachel
   const [seriesFilter, setSeriesFilter] = useState("");
+  const [phase, setPhase] = useState<ManagePhase | "">("");
+  const [showAllQuiet, setShowAllQuiet] = useState(false);
   // Abgeschlossene Saisons stehen eingeklappt unter den laufenden Reihen
   const [showArchived, setShowArchived] = useState(false);
-  const upcomingRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null, pollEndsAt: e.pollEndsAt ? new Date(e.pollEndsAt) : null }));
+  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null, pollEndsAt: e.pollEndsAt ? new Date(e.pollEndsAt) : null, openRequests: e.openRequests ? { ...e.openRequests, since: new Date(e.openRequests.since) } : null }));
   const q = query.trim().toLowerCase();
-  const groups = groupManageEvents(all.filter((e) => matchesQuery(e, query)), now);
+  const found = all.filter((e) => matchesQuery(e, query));
+  // Freigaben (nur Mods): am Event bzw. an der Reihe
+  const approvalFor = (kind: ManageApproval["kind"], id: string) => approvals.find((a) => a.kind === kind && a.id === id);
+  const groups = groupManageEvents(found, now, new Set(approvals.filter((a) => a.kind === "events").map((a) => a.id)));
   const seriesShown = series.filter((s) => !q || s.name.toLowerCase().includes(q) || (s.createdBy ?? "").toLowerCase().includes(q));
-  const approvalsShown = approvals.filter((a) => !q || a.title.toLowerCase().includes(q) || a.by.toLowerCase().includes(q));
   // Saisonabschluss (Endwertung, Auszahlung) machen nur Mods — Mitglieder sehen den Stand in der Reihen-Liste
-  const seasonsDone = isStaff ? seriesShown.filter((s) => s.seasonDone) : [];
-  const late = groups.action.filter((a) => a.action.late);
-  const running = groups.action.filter((a) => !a.action.late && a.action.kind === "tournament");
-  const polls = groups.action.filter((a) => !a.action.late && a.action.kind === "poll");
-  const toComplete = groups.action.filter((a) => !a.action.late && a.action.kind === "complete");
-  const attentionCount = approvalsShown.length + seasonsDone.length + groups.action.length;
+  const seriesNeeds = (s: ManageSeriesDTO) => (isStaff && s.seasonDone) || !!approvalFor("series", s.id);
+  const seriesOpen = seriesShown.filter(seriesNeeds).length;
+  const attentionCount = groups.rows.filter((r) => r.tasks.length > 0).length + seriesOpen;
   const filterSeries = series.find((s) => s.id === seriesFilter) ?? null;
-  const inFilter = (ev: ManageEvent) => !filterSeries || ev.series?.id === filterSeries.id;
-  const upcoming = Object.fromEntries(
-    BUCKETS.map(({ key }) => [key, groups.upcoming[key].filter(inFilter)]),
-  ) as Record<ManageBucket, ManageEvent[]>;
-  const upcomingCount = BUCKETS.reduce((n, { key }) => n + upcoming[key].length, 0);
+  const inSeries = groups.rows.filter((r) => !filterSeries || r.ev.series?.id === filterSeries.id);
+  const counts = phaseCounts(inSeries);
+  const rows = inSeries.filter((r) => !phase || r.phase === phase);
+  const needRows = rows.filter((r) => r.tasks.length > 0);
+  const quietRows = rows.filter((r) => r.tasks.length === 0);
+  const quietShown = showAllQuiet || q ? quietRows : quietRows.slice(0, QUIET_VISIBLE);
   const pastShown = showAllPast || q ? groups.past : groups.past.slice(0, PAST_VISIBLE);
 
   async function approve(a: ManageApproval) {
@@ -295,29 +358,18 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   function pickSeries(id: string) {
     const next = seriesFilter === id ? "" : id;
     setSeriesFilter(next);
-    // Auf dem Handy steht "Anstehend" unter den Reihen — dorthin scrollen, damit man das Ergebnis sieht
+    // Auf dem Handy steht die Liste über den Reihen — dorthin scrollen, damit man das Ergebnis sieht
     if (next && window.matchMedia("(max-width: 1023px)").matches) {
-      upcomingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
   const empty = all.length === 0 && series.length === 0 && approvals.length === 0;
   const summary = [
     attentionCount > 0 ? `${attentionCount} ${attentionCount === 1 ? "braucht" : "brauchen"} dich` : "Nichts offen",
-    `${groups.upcoming.running.length + groups.upcoming.today.length + groups.upcoming.week.length + groups.upcoming.later.length} anstehend`,
+    `${groups.rows.length} ${groups.rows.length === 1 ? "Event" : "Events"}`,
     series.length > 0 ? `${series.filter((s) => !s.archived).length} ${series.filter((s) => !s.archived).length === 1 ? "Reihe" : "Reihen"}` : null,
   ].filter(Boolean).join(" · ");
-
-  const actionRow = (ev: ManageEvent, action: ManageAction) => {
-    const I = ACTION_ICON[action.kind];
-    const tone = action.late ? "bg-danger-soft text-danger" : action.kind === "tournament" ? "bg-coin-soft text-coin" : action.kind === "poll" ? "bg-violet-500/15 text-violet-300" : "bg-surface-3 text-muted";
-    return (
-      <AttentionRow key={`e-${ev.id}`} icon={<I className="size-5" />} tone={tone} title={ev.title} href={`/events/verwalten/${ev.id}`}
-        hint={<>{action.label}{action.since && ` · ${since(action.since, now)}`}</>} hintTone={action.late ? "danger" : undefined}>
-        <Link href={action.href} className={buttonClasses(action.late ? "primary" : "secondary", "sm")}>{action.button}</Link>
-      </AttentionRow>
-    );
-  };
 
   return (
     <div className="space-y-5">
@@ -326,6 +378,9 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
         <div className="min-w-0">
           <h2 className="text-xl font-extrabold tracking-tight text-fg">Events verwalten</h2>
           {!empty && <p className="mt-0.5 text-sm text-muted">{summary}</p>}
+          {seriesOpen > 0 && (
+            <a href="#reihen" className="text-sm font-semibold text-warning hover:text-fg lg:hidden">{seriesOpen === 1 ? "1 Reihe braucht dich" : `${seriesOpen} Reihen brauchen dich`}</a>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">{createActions}</div>
       </div>
@@ -369,86 +424,51 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
         </Card>
       )}
 
-      {/* ── Braucht dich ── */}
-      {attentionCount > 0 && (
-        <Section title="Braucht dich" count={attentionCount} tone="attention">
-          {late.length > 0 && (
-            <>
-              <SubHead tone="danger">Überfällig</SubHead>
-              <ul className="divide-y divide-line">{late.map(({ ev, action }) => actionRow(ev, action))}</ul>
-            </>
-          )}
-
-          {approvalsShown.length > 0 && (
-            <>
-              <SubHead>Freigaben</SubHead>
-              <ul className="divide-y divide-line">
-                {approvalsShown.map((a) => (
-                  <AttentionRow key={`a-${a.id}`} icon={<UserCheck className="size-5" />} tone="bg-primary-soft text-primary-fg"
-                    title={a.title} href={a.href}
-                    hint={`${a.kind === "series" ? "Reihe" : "Event"} von ${a.by} · wartet ${since(a.since, now).replace("seit ", "")}`}>
-                    {/* "contents": die Knöpfe sind direkte Flex-Kinder der Zeile — so öffnet das Ablehnen-Feld
-                        (basis-full) in voller Breite unter der Zeile */}
-                    <span className="contents">
-                      <button type="button" onClick={() => approve(a)} disabled={approving === a.id} className={buttonClasses("primary", "sm")}>
-                        {approving === a.id ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Freigeben
-                      </button>
-                      <RejectControl kind={a.kind} id={a.id} compact />
-                    </span>
-                    {a.facts.length > 0 && (
-                      <span className="flex basis-full flex-wrap gap-1 sm:pl-[3.25rem]">
-                        {a.facts.map((f) => <Tag key={f}>{f}</Tag>)}
-                      </span>
-                    )}
-                  </AttentionRow>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {running.length > 0 && (
-            <>
-              <SubHead>Turniere</SubHead>
-              <ul className="divide-y divide-line">{running.map(({ ev, action }) => actionRow(ev, action))}</ul>
-            </>
-          )}
-
-          {polls.length > 0 && (
-            <>
-              <SubHead>Umfragen</SubHead>
-              <ul className="divide-y divide-line">{polls.map(({ ev, action }) => actionRow(ev, action))}</ul>
-            </>
-          )}
-
-          {toComplete.length > 0 && (
-            <>
-              <SubHead>Abschließen</SubHead>
-              <ul className="divide-y divide-line">{toComplete.map(({ ev, action }) => actionRow(ev, action))}</ul>
-            </>
-          )}
-
-          {seasonsDone.length > 0 && (
-            <>
-              <SubHead>Saisons</SubHead>
-              <ul className="divide-y divide-line">
-                {seasonsDone.map((s) => (
-                  <AttentionRow key={`s-${s.id}`} icon={<Flag className="size-5" />} tone="bg-violet-500/15 text-violet-300"
-                    title={s.name} hint={`Alle ${s.total} Termine gespielt · Endwertung offen`}>
-                    <Link href={`/events/verwalten/reihen/${s.id}/complete`} className={buttonClasses("secondary", "sm")}>Saison abschließen</Link>
-                  </AttentionRow>
-                ))}
-              </ul>
-            </>
-          )}
-        </Section>
+      {/* ── Phasen ── */}
+      {!empty && (
+        <div role="group" aria-label="Events nach Phase filtern" className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+          {PHASES.map((p) => (
+            <PhaseTile key={p.key} label={p.label} count={counts[p.key]} on={phase === p.key} onClick={() => setPhase(phase === p.key ? "" : p.key)} />
+          ))}
+        </div>
       )}
 
-      {/* ── Eventreihen und Anstehend — große Bildschirme nebeneinander ── */}
-      {(seriesShown.length > 0 || upcomingCount > 0 || (!empty && !q)) && (
+      {/* ── Eventliste und Reihen — große Bildschirme nebeneinander, am Handy die Liste zuerst ── */}
+      {!empty && (
         <div className={`grid gap-5 items-start ${seriesShown.length > 0 ? "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]" : ""}`}>
+          <div ref={listRef} className={`min-w-0 scroll-mt-36 ${seriesShown.length > 0 ? "lg:col-start-2" : ""}`}>
+            <Section title={phase ? PHASES.find((p) => p.key === phase)!.label : "Events"} count={rows.length}
+              extra={(filterSeries || phase) && (
+                <span className="ml-auto flex flex-wrap gap-1.5">
+                  {filterSeries && (
+                    <button type="button" onClick={() => setSeriesFilter("")} className={FILTER_CHIP}>Nur {filterSeries.name} <X className="size-3.5" /></button>
+                  )}
+                  {phase && <button type="button" onClick={() => setPhase("")} className={FILTER_CHIP}>Alle Phasen <X className="size-3.5" /></button>}
+                </span>
+              )}>
+              {rows.length === 0 ? (
+                <p className="mt-2 text-sm text-muted">
+                  {q ? "Kein laufendes oder geplantes Event gefunden." : phase ? "In dieser Phase ist gerade kein Event." : filterSeries ? "Für diese Reihe ist kein Termin geplant." : "Kein Event geplant."}
+                </p>
+              ) : (
+                <ul className="mt-1 divide-y divide-line">
+                  {[...needRows, ...quietShown].map((row) => {
+                    const a = approvalFor("events", row.ev.id);
+                    return <ManageLine key={row.ev.id} row={row} now={now} approval={a} approving={approving === row.ev.id} onApprove={approve} />;
+                  })}
+                </ul>
+              )}
+              {quietShown.length < quietRows.length && (
+                <button type="button" onClick={() => setShowAllQuiet(true)} className="mt-2 text-sm font-semibold text-primary-fg hover:text-fg">
+                  {quietRows.length - quietShown.length} weitere anzeigen
+                </button>
+              )}
+            </Section>
+          </div>
+
           {seriesShown.length > 0 && (
-            <Section title="Eventreihen" count={seriesShown.length} className="lg:sticky lg:top-[5.5rem]"
-              extra={<span className="ml-auto text-xs text-subtle">Klick filtert die Termine</span>}>
+            <Section title="Eventreihen" count={seriesShown.length} id="reihen" className="scroll-mt-36 lg:sticky lg:top-[5.5rem] lg:col-start-1 lg:row-start-1"
+              extra={<span className="ml-auto text-xs text-subtle">{seriesOpen > 0 ? <span className="font-semibold text-warning">{seriesOpen} {seriesOpen === 1 ? "braucht" : "brauchen"} dich</span> : "Klick filtert die Termine"}</span>}>
               {(() => {
                 const row = (s: ManageSeriesDTO) => {
                   const color = resolveSeriesColor(s.icon);
@@ -459,8 +479,9 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                     : s.seasonDone ? (isStaff ? "Endwertung offen" : "Saison gespielt")
                     : s.next ? formatBerlinDate(s.next, { weekday: "short", day: "numeric", month: "numeric" })
                     : s.total > 0 ? "kein Termin" : "noch leer";
+                  const approval = approvalFor("series", s.id);
                   return (
-                    <li key={s.id} className={`flex items-center gap-1 rounded-control border transition-colors ${
+                    <li key={s.id} className={`flex flex-wrap items-center gap-1 rounded-control border transition-colors ${
                       on ? "border-primary/40 bg-primary-soft" : "border-transparent hover:bg-surface-2"
                     }`}>
                       <button type="button" onClick={() => pickSeries(s.id)} aria-pressed={on}
@@ -477,9 +498,9 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                             </span>
                           )}
                           {/* Tags nur bei Handlungsbedarf */}
-                          {(s.awaitingApproval || s.rejected) && (
+                          {((s.awaitingApproval && !approval) || s.rejected) && (
                             <span className="mt-1 flex flex-wrap gap-1">
-                              {s.awaitingApproval && <Tag tone="amber">Freigabe offen</Tag>}
+                              {s.awaitingApproval && !approval && <Tag tone="amber">Freigabe offen</Tag>}
                               {s.rejected && <Tag tone="rose">Abgelehnt</Tag>}
                             </span>
                           )}
@@ -488,6 +509,17 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
                       <Link href={`/events/verwalten/reihen/${s.id}`} aria-label={`${s.name} bearbeiten`} className={`${ICON_BTN} mr-1`}>
                         <Edit2 className="size-4" />
                       </Link>
+                      {seriesNeeds(s) && (
+                        <div className="flex basis-full flex-col items-start gap-2 px-2 pb-2">
+                          {approval && (
+                            <>
+                              <span className="text-xs font-semibold text-warning">Wartet auf Freigabe · {since(approval.since, now)}</span>
+                              <ApprovalActions a={approval} busy={approving === s.id} onApprove={() => approve(approval)} />
+                            </>
+                          )}
+                          {isStaff && s.seasonDone && <Link href={`/events/verwalten/reihen/${s.id}/complete`} className={buttonClasses("secondary", "sm")}>Saison abschließen</Link>}
+                        </div>
+                      )}
                     </li>
                   );
                 };
@@ -515,26 +547,6 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
             </Section>
           )}
 
-          <div ref={upcomingRef} className="min-w-0 scroll-mt-36">
-            <Section title="Anstehend" count={upcomingCount}
-              extra={filterSeries && (
-                <button type="button" onClick={() => setSeriesFilter("")}
-                  className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-full border border-primary/40 bg-primary-soft px-3 text-xs font-semibold text-primary-fg hover:text-fg">
-                  Nur {filterSeries.name} <X className="size-3.5" />
-                </button>
-              )}>
-              {upcomingCount === 0 ? (
-                <p className="mt-2 text-sm text-muted">{filterSeries ? "Für diese Reihe ist kein Termin geplant." : "Kein Event geplant."}</p>
-              ) : BUCKETS.map(({ key, label }) => upcoming[key].length > 0 && (
-                <div key={key}>
-                  <SubHead>{label}</SubHead>
-                  <ul className="divide-y divide-line">
-                    {upcoming[key].map((ev) => <EventLine key={ev.id} ev={ev} now={now} />)}
-                  </ul>
-                </div>
-              ))}
-            </Section>
-          </div>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { actionFor, groupManageEvents, lifecycleStep, matchesQuery, seriesProgress, statusText, type ManageEvent } from "./event-manage";
+import { actionFor, groupManageEvents, lifecycleStep, matchesQuery, phaseCounts, registrationsWaiting, seriesProgress, statusText, type ManageEvent } from "./event-manage";
 
 // Mo 16. Nov 2026, 15:00 Berlin
 const NOW = new Date("2026-11-16T14:00:00Z");
@@ -51,11 +51,11 @@ describe("Verwalten: Aktionen", () => {
 });
 
 describe("Verwalten: Dauer-Events und Umfragen", () => {
-  test("Laufende Runde erst in den letzten 24 Std unter Braucht dich", () => {
-    // Runde läuft noch 3 Tage → nichts zu tun, steht unter Läuft gerade
+  test("Laufende Runde erst in den letzten 24 Std mit Aufgabe", () => {
+    // Runde läuft noch 3 Tage → nichts zu tun, Phase Läuft
     const long = ev({ id: "cyc", tournamentStatus: "active", startAt: at(-48), endAt: at(72) });
     assert.equal(actionFor(long, NOW), null);
-    assert.deepEqual(groupManageEvents([long], NOW).upcoming.running.map((e) => e.id), ["cyc"]);
+    assert.deepEqual(groupManageEvents([long], NOW).rows.map((r) => [r.phase, r.tasks.length]), [["running", 0]]);
     // endet in 5 Std → Spielplan mit Restzeit
     const soon = actionFor(ev({ tournamentStatus: "active", startAt: at(-48), endAt: at(5) }), NOW);
     assert.equal(soon?.button, "Spielplan");
@@ -75,27 +75,66 @@ describe("Verwalten: Dauer-Events und Umfragen", () => {
   });
 });
 
-describe("Verwalten: Gruppen", () => {
-  test("Braucht dich, Läuft gerade, Heute/Woche/Später, Beendet", () => {
+describe("Verwalten: offene Anmeldungen", () => {
+  const openRequests = { count: 2, since: at(-3) };
+  test("Aufgabe am Event, Phase bleibt", () => {
+    const e = ev({ id: "gate", startAt: at(48), openRequests });
+    const [row] = groupManageEvents([e], NOW).rows;
+    assert.equal(row.phase, "signup");
+    assert.deepEqual(row.tasks.map((t) => t.label), ["2 Anmeldungen prüfen"]);
+    // Zeitraum-Event läuft noch, volles Event kann noch bestätigen (Warteliste)
+    assert.equal(registrationsWaiting(ev({ startAt: at(-24), endAt: at(24), openRequests }), NOW), true);
+    assert.equal(registrationsWaiting(ev({ status: "closed", startAt: at(24), openRequests }), NOW), true);
+  });
+  test("Ohne Anfragen, vorbei oder abgesagt: nichts zu tun", () => {
+    assert.equal(registrationsWaiting(ev({ startAt: at(48) }), NOW), false);
+    assert.equal(registrationsWaiting(ev({ startAt: at(-2), openRequests }), NOW), false);
+    assert.equal(registrationsWaiting(ev({ status: "cancelled", startAt: at(48), openRequests }), NOW), false);
+  });
+  test("Mehrere Aufgaben stehen in einer Zeile", () => {
+    const rows = groupManageEvents([ev({ id: "x", tournamentStatus: "pending", startAt: at(5), openRequests })], NOW, new Set(["x"])).rows;
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0].tasks.map((t) => t.kind), ["tournament", "approval", "registrations"]);
+  });
+});
+
+describe("Verwalten: Phasen und Reihenfolge", () => {
+  test("Überfällig, Aufgaben, Rest nach nächstem Zeitpunkt; Beendetes getrennt", () => {
     const g = groupManageEvents([
       ev({ id: "later", startAt: at(24 * 10) }),
       ev({ id: "today", startAt: at(3) }),
-      ev({ id: "week", startAt: at(48) }),
       ev({ id: "overdue", startAt: at(-80) }),
       ev({ id: "fresh", startAt: at(-2) }),
       ev({ id: "done", status: "finished", startAt: at(-100), completed: true }),
-      ev({ id: "running", startAt: at(-24), endAt: at(24) }),
+      ev({ id: "off", status: "cancelled", startAt: at(10) }),
+      ev({ id: "running", startAt: at(-24), endAt: at(48) }),
+      ev({ id: "poll", status: "umfrage", startAt: at(-30), pollEndsAt: at(20) }),
+      ev({ id: "pollOver", status: "umfrage", startAt: at(-20), pollEndsAt: at(-1) }),
       // "closed" = voll: steht weiter an, ist nicht beendet
       ev({ id: "full", status: "closed", startAt: at(26) }),
-      // voll und vorbei: braucht trotzdem einen Abschluss
-      ev({ id: "fullPast", status: "closed", startAt: at(-1) }),
+      ev({ id: "cup", tournamentStatus: "active", startAt: at(-1) }),
     ], NOW);
-    assert.deepEqual(g.action.map((a) => a.ev.id), ["overdue", "fresh", "fullPast"]);
-    assert.deepEqual(g.upcoming.running.map((e) => e.id), ["running"]);
-    assert.deepEqual(g.upcoming.today.map((e) => e.id), ["today"]);
-    assert.deepEqual(g.upcoming.week.map((e) => e.id), ["full", "week"]);
-    assert.deepEqual(g.upcoming.later.map((e) => e.id), ["later"]);
-    assert.deepEqual(g.past.map((e) => e.id), ["done"]);
+    assert.deepEqual(g.rows.map((r) => [r.ev.id, r.phase]), [
+      ["overdue", "finish"], ["pollOver", "finish"], ["fresh", "finish"], ["cup", "running"],
+      ["today", "signup"], ["poll", "poll"], ["full", "signup"], ["running", "running"], ["later", "signup"],
+    ]);
+    assert.deepEqual(g.past.map((e) => e.id), ["off", "done"]);
+    const c = phaseCounts(g.rows);
+    assert.deepEqual(c.finish, { total: 3, needs: 3, late: 1 });
+    assert.deepEqual(c.running, { total: 2, needs: 1, late: 0 });
+    // Laufende Umfrage: nichts zu tun
+    assert.deepEqual(c.poll, { total: 1, needs: 0, late: 0 });
+    assert.deepEqual(c.signup, { total: 3, needs: 0, late: 0 });
+  });
+
+  test("Dauer-Event nach dem Ende gehört in den Abschluss", () => {
+    const [r] = groupManageEvents([ev({ tournamentStatus: "active", startAt: at(-24 * 90), endAt: at(-1), playedMatches: 1 })], NOW).rows;
+    assert.equal(r.phase, "finish");
+    assert.equal(r.tasks[0].button, "Abschließen");
+    // Turnierabend, der länger dauert als geplant, läuft weiter
+    const [evening] = groupManageEvents([ev({ tournamentStatus: "active", startAt: at(-4), endAt: at(-1), playedMatches: 1 })], NOW).rows;
+    assert.equal(evening.phase, "running");
+    assert.equal(evening.tasks[0].label, "Läuft, Ergebnisse eintragen");
   });
 });
 
