@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24", feature: "wallpaper-studio", kind: "update",
+    text: "Hast du im Wallpaper-Studio die Farben geändert, kommst du jetzt mit „Standardfarben“ zurück zu den ursprünglichen Farben des Motivs.",
+  },
+  {
     date: "2026-12-23", feature: "quests", kind: "neu",
     text: "Ab Januar gibt es jeden Monat ein gemeinsames Monatsziel für die ganze Community. Wer etwas beiträgt, bekommt bei 50, 75 und 100 % Münzen.",
     details: "- **Start im Januar:** Zusammen räumen wir Reihen in OMA Blocks ab\n- **Weitere Ziele:** zum Beispiel Event-Teilnahmen, Stimmen bei Umfragen, neue Ideen oder Münzen am Glücksrad\n- **Ihr entscheidet mit:** Ist ein Ziel geschafft, stimmt ihr über das nächste ab\n\nDen Stand siehst du auf der Startseite und bei den Quests.",

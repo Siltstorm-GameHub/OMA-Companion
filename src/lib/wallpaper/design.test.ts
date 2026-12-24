@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  NO_OVERRIDES, asSelf, asTeam, asWin, frameOf, teamArea, teamCellH, teamGrid, TEAM_CELL_W, withoutOverrides, WALLPAPER_FORMATS, gradientStops, quickMove, resolveDim, resolveFrame, resolveLayout, resolveShape, safeArea,
+  NO_OVERRIDES, hasDefaultColors, withDefaultColors, asSelf, asTeam, asWin, frameOf, teamArea, teamCellH, teamGrid, TEAM_CELL_W, withoutOverrides, WALLPAPER_FORMATS, gradientStops, quickMove, resolveDim, resolveFrame, resolveLayout, resolveShape, safeArea,
   snapMove, unionBox, withBackground, withLayout, withOverride, type LayoutKey, type WallpaperDesign,
 } from "./design";
 import { MAX_LIGHTS, blob, arcGlow, evalField, evalLight, segGlow } from "./lights";
@@ -96,6 +96,16 @@ describe("Team, Sieg und Saison", () => {
     assert.deepEqual(withBackground(xmas, { kind: "motif", key: "dots" }).colors, base.colors);
     const own = { a: "#111111", b: "#222222" };
     assert.deepEqual(withBackground({ ...xmas, colors: own }, { kind: "motif", key: "dots" }).colors, own);
+  });
+  test("Standardfarben: OMA-Farben oder die des Saison-Motivs, die Schrift in Farbe 1 zieht mit", () => {
+    const own = { ...base, colors: { a: "#111111", b: "#222222" }, textColor: "#111111" };
+    assert.equal(hasDefaultColors(base), true);
+    assert.equal(hasDefaultColors(own), false);
+    assert.deepEqual(withDefaultColors(own).colors, base.colors);
+    assert.equal(withDefaultColors(own).textColor, base.colors.a);
+    assert.equal(withDefaultColors({ ...own, textColor: "#ffffff" }).textColor, "#ffffff");
+    const xmas = { ...own, background: { kind: "motif", key: "christmas" } as const };
+    assert.deepEqual(withDefaultColors(xmas).colors, SPECIALS.christmas.colors);
   });
   test("ZIP: Prüfsumme, Einträge und Ende stimmen", async () => {
     assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);

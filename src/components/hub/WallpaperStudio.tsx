@@ -12,7 +12,7 @@ import { DEVICE_VIEWS, type DeviceView } from "./DeviceOverlay";
 import {
   DEFAULT_SUBTITLE, FONTS, FRAMES, LAYOUTS, NO_OVERRIDES, SHAPES, TEXT_STYLES, WALLPAPER_FORMATS,
   asSelf, asTeam, asWin, frameOf, overridesFor, photoFillsBackground, quickMove, resolveDim, resolveFrame, resolveLayout, resolveShape, unionBox,
-  withBackground, withLayout, withOverride, withoutOverrides,
+  withBackground, hasDefaultColors, withDefaultColors, withLayout, withOverride, withoutOverrides,
   type ElementKey, type WallpaperDesign, type WallpaperFormatKey,
 } from "@/lib/wallpaper/design";
 import { COLOR_PAIRS, MOTIFS, type ColorPair, type MotifKey } from "@/lib/wallpaper/motifs";
@@ -491,7 +491,12 @@ export default function WallpaperStudio({
             <p className="text-xs text-subtle">Dieses Bild liegt in Full HD vor — in größeren Formaten wirkt der Hintergrund etwas weicher.</p>
           )}
           <div className="space-y-1.5">
-            <span className="text-sm font-semibold text-fg">Farben</span>
+            <div className="flex min-h-9 items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-fg">Farben</span>
+              {!hasDefaultColors(design) && (
+                <Button size="sm" variant="ghost" icon={<RotateCcw className="size-4" />} onClick={() => setDesign(withDefaultColors)}>Standardfarben</Button>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {COLOR_PAIRS.map((c) => {
                 const on = design.colors.a === c.a && design.colors.b === c.b;

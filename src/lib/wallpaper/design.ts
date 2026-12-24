@@ -300,6 +300,20 @@ export function resolveDim(d: WallpaperDesign): number {
 }
 
 /** Neuer Hintergrund: Die Anordnung wandert mit, ohne eine bewusst gewählte zu überschreiben. */
+/** Standardfarben: Saison- und Sieger-Motive haben eigene, sonst gelten die OMA-Farben. */
+export function defaultColors(b: Background): ColorPair {
+  const { a, b: second } = b.kind === "motif" && isSpecial(b.key) ? SPECIALS[b.key].colors : COLOR_PAIRS[0];
+  return { a, b: second };
+}
+const sameColors = (x: ColorPair, y: ColorPair) => x.a === y.a && x.b === y.b;
+export const hasDefaultColors = (d: WallpaperDesign) => sameColors(d.colors, defaultColors(d.background));
+/** Zurück auf die Standardfarben; ein Name in Farbe 1 oder 2 zieht mit. */
+export function withDefaultColors(d: WallpaperDesign): WallpaperDesign {
+  const colors = defaultColors(d.background);
+  const textColor = d.textColor === d.colors.a ? colors.a : d.textColor === d.colors.b ? colors.b : d.textColor;
+  return { ...d, colors, textColor };
+}
+
 export function withBackground(d: WallpaperDesign, background: Background): WallpaperDesign {
   let layout = d.layout;
   if (background.kind === "motif") {
@@ -309,10 +323,8 @@ export function withBackground(d: WallpaperDesign, background: Background): Wall
     layout = background.kind === "scene" && background.hasLettering ? "signature" : "center";
   }
   // Saison-Motive bringen ihre Farben mit; beim Verlassen kommen die OMA-Farben zurück
-  const special = (b: Background) => (b.kind === "motif" && isSpecial(b.key) ? SPECIALS[b.key].colors : null);
-  const before = special(d.background), next = special(background);
-  const untouched = before && before.a === d.colors.a && before.b === d.colors.b;
-  const colors = next ?? (untouched ? { a: COLOR_PAIRS[0].a, b: COLOR_PAIRS[0].b } : d.colors);
+  const bringsColors = background.kind === "motif" && isSpecial(background.key);
+  const colors = bringsColors || hasDefaultColors(d) ? defaultColors(background) : d.colors;
   return { ...d, background, layout, colors, overrides: layout === "motif" || layout !== d.layout ? NO_OVERRIDES : d.overrides };
 }
 
