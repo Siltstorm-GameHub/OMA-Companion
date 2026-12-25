@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Camera, X, Loader2 } from "@/components/icons";
 import FileDropZone from "@/components/FileDropZone";
 import ImageLightbox from "@/components/ImageLightbox";
+import { PROOF_ACCEPT, prepareProofImage } from "@/lib/proof-image";
 
 /** Mehrere Screenshots als Nachweis hochladen: Ergebnis-Meldung ("match-proof") oder Anmeldung ("registration-proof"). */
 export default function ProofUploader({
@@ -27,8 +28,16 @@ export default function ProofUploader({
     const added: string[] = [];
     try {
       for (const file of Array.from(files).slice(0, max - value.length)) {
+        let upload: File;
+        try {
+          upload = await prepareProofImage(file);
+        } catch (err) {
+          console.error("[ProofUploader] Bild nicht lesbar:", err);
+          toast.error("Das Bild konnte nicht gelesen werden. Mach davon einen Screenshot und lade den hoch.");
+          break;
+        }
         const body = new FormData();
-        body.append("file", file);
+        body.append("file", upload);
         body.append("kind", kind);
         const res = await fetch("/api/upload", { method: "POST", body });
         const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
@@ -82,7 +91,7 @@ export default function ProofUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={PROOF_ACCEPT}
         multiple
         className="hidden"
         onChange={(e) => e.target.files && handleFiles(e.target.files)}

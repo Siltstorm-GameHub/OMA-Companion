@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-25", feature: "events", kind: "fix",
+    text: "iPhone-Fotos im HEIF-Format und große Handyfotos kannst du jetzt als Nachweis hochladen, bei der Anmeldung zu Events und beim Melden von Match-Ergebnissen.",
+  },
+  {
     date: "2026-12-24", feature: "events-verwalten", kind: "fix",
     text: "Beim Verwalten deiner Events steht „Ergebnisse fehlen“ nicht mehr bei Events, die ausgefallen sind oder keine Teilnehmenden hatten.",
   },

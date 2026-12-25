@@ -26,6 +26,7 @@
     "@vercel/blob": "^2.6.1",
     "canvas-confetti": "^1.9.4",
     "discord.js": "^14.26.4",
+    "heic-to": "^1.6.7",
     "lucide-react": "^1.17.0",
     "motion": "^12.42.2",
     "next": "16.2.6",

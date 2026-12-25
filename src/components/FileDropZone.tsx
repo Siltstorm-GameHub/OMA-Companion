@@ -22,7 +22,9 @@ export default function FileDropZone({
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
 
-  const matches = (f: File) => f.type.startsWith("image/") || (accept === "media" && f.type.startsWith("video/"));
+  // HEIC-Fotos haben unter Windows oft keinen MIME-Typ — dann zählt die Endung
+  const isImage = (f: File) => f.type.startsWith("image/") || (!f.type && /\.hei[cf]$/i.test(f.name));
+  const matches = (f: File) => isImage(f) || (accept === "media" && f.type.startsWith("video/"));
   const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
   function take(list: FileList | null | undefined): boolean {
