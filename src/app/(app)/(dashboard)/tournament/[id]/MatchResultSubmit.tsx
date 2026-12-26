@@ -259,11 +259,11 @@ export function MatchForm({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return toast.error(data.error ?? "Senden fehlgeschlagen");
       if (data.confirmedByBoth) toast.success("Passt zur Meldung deines Gegners — das Ergebnis gilt jetzt endgültig");
-      else if (data.noProof) toast.success("Gespeichert — es zählt, sobald dein Gegner bestätigt", { description: "Oder ein Verwalter prüft es. Mit Screenshot wäre es sofort sichtbar." });
+      else if (data.noProof) toast.success(m.isDuel ? "Gespeichert — es zählt, sobald dein Gegner bestätigt" : "Gespeichert — es zählt, sobald ein Verwalter es geprüft hat", { description: `${m.isDuel ? "Oder ein Verwalter prüft es. " : ""}Mit Screenshot wäre es sofort sichtbar.` });
       else if (data.conflict) toast.warning("Gespeichert, aber dein Gegner hat etwas anderes gemeldet", { description: "Sprecht euch ab. Sonst entscheidet ein Verwalter anhand der Screenshots." });
       else if (data.heldBack) toast.success("Meldung gespeichert — ein Verwalter trägt sie ein", { description: data.heldBack });
       else if (data.visible === false) toast.success("Korrektur gemeldet — ein Verwalter prüft sie, bis dahin gilt das bestätigte Ergebnis");
-      else toast.success("Ergebnis eingetragen und sofort sichtbar", { description: "Bestätigt dein Gegner, gilt es endgültig. Sonst prüft ein Verwalter anhand deiner Screenshots." });
+      else toast.success("Ergebnis eingetragen und sofort sichtbar", { description: m.isDuel ? "Bestätigt dein Gegner, gilt es endgültig. Sonst prüft ein Verwalter anhand deiner Screenshots." : "Endgültig gilt es, sobald ein Verwalter es anhand deiner Screenshots geprüft hat." });
       setOpen(false);
       router.refresh();
     } finally {
@@ -455,7 +455,9 @@ export function MatchForm({
               <p className="text-xs text-muted">
                 {urls.length > 0
                   ? "Mit Screenshot ist das Ergebnis sofort sichtbar."
-                  : "Ohne Screenshot zählt es erst, wenn dein Gegner bestätigt oder ein Verwalter es prüft."}
+                  : m.isDuel
+                    ? "Ohne Screenshot zählt es erst, wenn dein Gegner bestätigt oder ein Verwalter es prüft."
+                    : "Ohne Screenshot zählt es erst, wenn ein Verwalter es geprüft hat."}
               </p>
             </Step>
 
@@ -483,16 +485,22 @@ export function MatchForm({
   );
 }
 
-/** Kurzer Hinweis zum Melden, Details zum Aufklappen */
-export function ReportHint() {
+/** Kurzer Hinweis zum Melden, Details zum Aufklappen. Einen Gegner, der bestätigt, gibt es nur im 1v1. */
+export function ReportHint({ isDuel }: { isDuel: boolean }) {
   return (
     <details className="text-xs text-subtle group">
       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-        Mit Screenshot ist es sofort sichtbar, ohne erst nach Bestätigung. Bestätigt dein Gegner, gilt es sofort, sonst prüft ein Verwalter. <span className="text-primary-fg group-open:hidden">Mehr</span>
+        {isDuel
+          ? "Mit Screenshot ist es sofort sichtbar, ohne erst nach Bestätigung. Bestätigt dein Gegner, gilt es sofort, sonst prüft ein Verwalter."
+          : "Mit Screenshot ist es sofort sichtbar. Endgültig gilt es, sobald ein Verwalter es geprüft hat."}{" "}
+        <span className="text-primary-fg group-open:hidden">Mehr</span>
       </summary>
       <p className="mt-1">
         Du kannst dein Ergebnis oder das eines anderen Spielers eintragen. Bis es endgültig ist, steht es als „vorläufig“ da.
-        Endgültig wird es, wenn beide Spieler dasselbe melden (bzw. dein Gegner bestätigt) oder ein Verwalter es geprüft hat. Erst dann gibt es Punkte.
+        {isDuel
+          ? "Endgültig wird es, wenn beide Spieler dasselbe melden (bzw. dein Gegner bestätigt) oder ein Verwalter es geprüft hat."
+          : "Endgültig wird es, wenn ein Verwalter es geprüft hat."}{" "}
+        Erst dann gibt es Punkte.
         Danach sehen die anderen Teilnehmer dieses Events die Screenshots — achte darauf, dass keine privaten Daten darauf stehen.
         Screenshots werden nach einiger Zeit automatisch gelöscht.
       </p>
@@ -697,7 +705,7 @@ export default function MatchResultSubmit({
 
       {expanded && (
         <div className="px-4 pb-4 space-y-3">
-          <ReportHint />
+          <ReportHint isDuel={match.isDuel} />
 
           <div className={`grid gap-2 ${match.isDuel ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
             <label className="text-xs text-muted space-y-1">

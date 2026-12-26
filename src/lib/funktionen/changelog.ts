@@ -30,6 +30,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-26", feature: "events", kind: "fix",
+    text: "Geht ein Event über mehrere Tage, steht auf der Eventseite jetzt immer auch das Enddatum und nicht nur die Uhrzeit.",
+  },
+  {
+    date: "2026-12-26", feature: "events", kind: "update",
+    text: "Events ohne festen Termin erkennst du jetzt am Label „Spiel, wann du willst“. Bis wann du Zeit hast, steht auf der Eventseite.",
+  },
+  {
+    date: "2026-12-26", feature: "turniere", kind: "fix",
+    text: "Beim Melden deiner Ergebnisse ist nur noch dann von einem Gegner die Rede, wenn du auch einen hast. Sonst steht dort, dass ein Verwalter dein Ergebnis prüft.",
+  },
+  {
     date: "2026-12-25", feature: "events", kind: "fix",
     text: "iPhone-Fotos im HEIF-Format und große Handyfotos kannst du jetzt als Nachweis hochladen, bei der Anmeldung zu Events und beim Melden von Match-Ergebnissen.",
   },

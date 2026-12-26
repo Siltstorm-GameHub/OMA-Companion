@@ -114,6 +114,7 @@ export const FEATURES: FeatureDef[] = [
       "In der Eventliste stehen alle Turniere, Spieleabende, Trainings und Specials der Community. " +
       "Du siehst Spiel, Termin, freie Plätze und wer schon dabei ist, und meldest dich direkt an. " +
       "Vor dem Start erinnern dich die App und der Discord-Bot.\n\n" +
+      "Events mit dem Label **Spiel, wann du willst** haben keinen festen Termin: Du suchst dir innerhalb des Zeitraums selbst aus, wann du spielst, und meldest dein Ergebnis bei Wertungs-Events mit Screenshot. Einsteigen kannst du auch noch, wenn das Event schon läuft.\n\n" +
       "Bei manchen Turnieren und Specials bestätigt der Veranstalter jede Anmeldung, auf Wunsch mit Screenshot, zum Beispiel von deinem Rang im Spiel. " +
       "Dann schickst du eine Anfrage, siehst auf der Eventseite ihren Stand und bekommst Bescheid, sobald darüber entschieden ist. Einen festen Platz hast du erst mit der Bestätigung.",
     steps: ["Event in der Liste antippen", "„Anmelden“ drücken", "Vor dem Start einchecken", "Mitspielen und Ergebnisse ansehen"],

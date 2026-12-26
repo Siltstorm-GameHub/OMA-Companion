@@ -11,7 +11,7 @@ import { CheckCircle2, Clock, Timer } from "@/components/icons";
 import { formatBerlinDate, formatBerlinTime } from "@/lib/time";
 import type { loadSeriesContext } from "@/lib/series-context";
 import type { periodInfo } from "@/lib/event-period";
-import type { dateBlock, EventPhase } from "@/lib/event-display";
+import { berlinDayDiff, type dateBlock, type EventPhase } from "@/lib/event-display";
 
 export type EventHeroProps = {
   event: {
@@ -103,8 +103,8 @@ export default function EventHero({
             <p className="mt-1.5 text-sm font-semibold text-fg/90">
               {formatBerlinDate(date, { weekday: "long", day: "2-digit", month: "long" })}
               {" · "}<ClientTime iso={date.toISOString()} serverDisplay={serverTimeFallback} /> Uhr
-              {event.endAt && !period && <> – {formatBerlinTime(event.endAt, { hour: "2-digit", minute: "2-digit" })} Uhr</>}
-              {period && <> · bis {formatBerlinDate(event.endAt!, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</>}
+              {/* Endet es an einem anderen Tag, gehört das Enddatum dazu */}
+              {event.endAt && <> – {berlinDayDiff(date, event.endAt) !== 0 && <>{formatBerlinDate(event.endAt, { weekday: "long", day: "2-digit", month: "long" })} · </>}{formatBerlinTime(event.endAt, { hour: "2-digit", minute: "2-digit" })} Uhr</>}
             </p>
           </div>
           {period && (

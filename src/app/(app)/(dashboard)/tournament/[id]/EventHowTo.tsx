@@ -1,5 +1,5 @@
 import { Check } from "@/components/icons";
-import { formatBerlinTime } from "@/lib/time";
+import { formatBerlinDate, formatBerlinTime } from "@/lib/time";
 
 export type HowToStep = { key: string; label: string; hint?: string; state: "done" | "current" | "todo" };
 
@@ -93,7 +93,7 @@ export function eventTimeline(o: {
   if (o.hasDraw) raw.push({ key: "draw", label: "Auslosung", done: o.drawn || started });
   raw.push({
     key: "play", label: o.period ? "Läuft" : "Spielen",
-    time: o.period && o.endAt ? `bis ${formatBerlinTime(o.endAt, { day: "2-digit", month: "2-digit" })}` : t(o.startAt),
+    time: o.period && o.endAt ? `bis ${formatBerlinDate(o.endAt, { day: "2-digit", month: "2-digit" })}` : t(o.startAt),
     done: o.phase === "voting" || o.phase === "after",
   });
   if (o.hasVoting) raw.push({ key: "vote", label: "Abstimmung", done: o.phase === "after" });

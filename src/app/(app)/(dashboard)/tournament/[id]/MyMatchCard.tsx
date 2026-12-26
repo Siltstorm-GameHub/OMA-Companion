@@ -90,7 +90,7 @@ export default function MyMatchCard({
             beforeSubmit={guardEarly}
             bare
           />
-          {!locked && <ReportHint />}
+          {!locked && <ReportHint isDuel={report.isDuel} />}
         </div>
       )}
     </section>

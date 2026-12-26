@@ -6,7 +6,8 @@ import { AvatarStack } from "@/components/AvatarStack";
 import CoinIcon from "@/components/CoinIcon";
 import { GateLink } from "@/components/GuestGate";
 import { OmaTitlePrefix } from "@/components/OmaOriginalMark";
-import { Check, MessageCircle, Timer, Users } from "@/components/icons";
+import { Check, Clock, MessageCircle, Timer, Users } from "@/components/icons";
+import { OWN_TIME_HINT, OWN_TIME_LABEL } from "@/lib/own-time";
 import { TONE_CLASSES, type EventPhaseInfo, type RelevanceTag } from "@/lib/event-display";
 
 export type EventCardAvatar = { id: string; name: string | null; username: string | null; image: string | null; rankPoints: number };
@@ -38,6 +39,8 @@ export type EventCardData = {
   communityBy: string | null;
   /** Event-Typ: Turnier ("tournament", mit Platzierung) oder Freies Spiel ("community", nur Teilnahme), lib/event-placement.ts */
   kind?: EventKind;
+  /** Jeder spielt für sich, wann er will (lib/own-time.ts) */
+  ownTime?: boolean;
   /** Event-Absprachen: Nachrichten gesamt / ungelesen (nachträglich gesetzt, lib/event-comments.ts) */
   comments?: { total: number; unread: number } | null;
 };
@@ -172,6 +175,11 @@ export default function EventCard({
               {ev.phase.phase === "period" && <Timer className="w-3 h-3" />}
               {(ev.phase.phase === "poll" || ev.phase.phase === "gamevote") && <Glyph name="vote" className="size-3.5" />}
               {signal}
+            </span>
+          )}
+          {ev.ownTime && (
+            <span title={OWN_TIME_HINT} className="inline-flex items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-fg">
+              <Clock className="w-3 h-3" />{OWN_TIME_LABEL}
             </span>
           )}
           {ev.urgency && <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES.amber.pill}`}>{ev.urgency}</span>}

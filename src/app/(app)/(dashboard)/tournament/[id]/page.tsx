@@ -14,7 +14,7 @@ import { canManageEvent, getSessionUser } from "@/lib/roles";
 import { isAwaitingApproval } from "@/lib/community-events";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Users, ChevronDown, CalendarPlus, Lock, Gamepad2, MessageCircle } from "@/components/icons";
+import { Clock, Users, ChevronDown, CalendarPlus, Lock, Gamepad2, MessageCircle } from "@/components/icons";
 import { GateButton } from "@/components/GuestGate";
 import { ArrowLeft, Swords, Vote, EyeOff, Clapperboard, Settings, ExternalLink } from "@/components/icons";
 import { isLateReportPhase, isPeriodEvent, lateJoinOpen, periodInfo } from "@/lib/event-period";
@@ -29,6 +29,7 @@ import BotPreviewShell from "@/components/BotPreviewShell";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import CoinIcon from "@/components/CoinIcon";
 import { FORMAT_LABELS } from "@/lib/tournament-formats";
+import { OWN_TIME_LABEL, isOwnTimeEvent, ownTimeText } from "@/lib/own-time";
 import { formatBerlinDateTime, formatBerlinTime } from "@/lib/time";
 import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import { cachedInMemory } from "@/lib/memory-cache";
@@ -1830,6 +1831,17 @@ export default async function TournamentDetailPage({
   ) : null;
   const howToNode = null;
 
+  // ── "Spiel, wann du willst": jeder spielt für sich und meldet selbst (lib/own-time.ts) — solange der Zeitraum läuft ──
+  const ownTimeNode = event.endAt && event.endAt > regNow && !gamePhaseComplete
+    && ["open", "active", "closed"].includes(event.status) && isOwnTimeEvent(event) ? (
+    <div className="mb-3 flex items-start gap-2.5 rounded-card border border-line bg-surface px-4 py-3">
+      <Clock className="mt-0.5 size-4 shrink-0 text-primary-fg" />
+      <p className="text-sm text-muted">
+        <span className="font-semibold text-fg">{OWN_TIME_LABEL}.</span> {ownTimeText({ endAt: event.endAt, format: event.format })}
+      </p>
+    </div>
+  ) : null;
+
   // ── Reihenfolge je Phase ──
   const sectionNodes: Record<SectionKey, React.ReactNode> = {
     myMatch: myMatchNode, myResult: myResultNode, howTo: howToNode, description: descriptionNode, rules: rulesNode,
@@ -1926,6 +1938,7 @@ export default async function TournamentDetailPage({
 
       {heroNode}
       {seriesCtx && <SeriesStrip ctx={seriesCtx} currentId={event.id} />}
+      {ownTimeNode}
       {timelineNode}
       {forYou && <ForYouCard data={forYou} className="mb-3 xl:hidden" />}
       {factsRow}

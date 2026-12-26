@@ -11,6 +11,7 @@ import type { EventViewerContext } from "@/lib/event-viewer";
 import { formatLabel } from "@/lib/event-placeholders";
 import { eventPayout } from "@/lib/placement-rewards";
 import { isOmaOriginal } from "@/lib/oma-original";
+import { isOwnTimeEvent } from "@/lib/own-time";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { termLabel } from "@/lib/series-schedule";
 
@@ -116,5 +117,7 @@ export function toEventCardData(
     friendNames,
     communityBy: communityCreator ? (communityCreator.username ?? communityCreator.name ?? "Mitglied") : null,
     kind: eventKindOf(ev),
+    // Nur solange man noch mitmachen kann, nicht bei Abstimmung oder nach dem Ende
+    ownTime: phase.phase !== "finished" && phase.phase !== "poll" && isOwnTimeEvent(ev),
   };
 }
