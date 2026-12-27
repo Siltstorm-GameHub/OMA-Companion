@@ -5,8 +5,8 @@
 // interpoliert (`alpha`), damit es auch auf 120-Hz-Bildschirmen weich läuft. Eigene Effekte sind bewusst
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
-import { Application, BitmapText, Container, Sprite, Texture } from "pixi.js";
-import { ARENA_H, ARENA_W, ENEMIES, HELFI, VACUUM, WAVES, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
+import { Application, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { ARENA_H, ARENA_W, ELITE, ENEMIES, HELFI, VACUUM, WAVES, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
 import { slotOffset, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { FOOD_TINT } from "./house";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
@@ -17,7 +17,7 @@ const TEX_RES = 2.5;
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>> };
+type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>>; outline: Partial<Record<SpriteName, Texture>> };
 let texturesReady: Promise<Textures> | null = null;
 
 async function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
@@ -43,6 +43,21 @@ function whiten(c: HTMLCanvasElement): HTMLCanvasElement {
   return w;
 }
 
+/** Nur der Umriss einer Zeichnung, `d` Pixel breit */
+function outline(c: HTMLCanvasElement, d: number): HTMLCanvasElement {
+  const w = document.createElement("canvas");
+  w.width = c.width;
+  w.height = c.height;
+  const ctx = w.getContext("2d")!;
+  for (let i = 0; i < 12; i++) ctx.drawImage(c, Math.cos((i / 12) * TAU) * d, Math.sin((i / 12) * TAU) * d);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w.width, w.height);
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.drawImage(c, 0, 0);
+  return w;
+}
+
 /** Böden sind groß: nur der aktuelle und der nächste Raum bleiben im Speicher */
 const grounds = new Map<RoomId, Promise<Texture>>();
 function loadGround(room: RoomId): Promise<Texture> {
@@ -57,7 +72,7 @@ function loadGround(room: RoomId): Promise<Texture> {
 
 function loadTextures(): Promise<Textures> {
   return (texturesReady ??= (async () => {
-    const out = { frames: {}, flash: {} } as Textures;
+    const out = { frames: {}, flash: {}, outline: {} } as Textures;
     await Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).map(async (name) => {
       const { svg, frames, box, scale } = SPRITE_DEFS[name];
       // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
@@ -67,6 +82,7 @@ function loadTextures(): Promise<Textures> {
       out[name] = tex[0];
       out.frames[name] = tex;
       if (FLASH_SPRITES.includes(name)) out.flash[name] = pics.map((c) => Texture.from(whiten(c)));
+      if (/^(oma|hilde|rosi|gerda|heinz)(Normal|Low|Level)$/.test(name)) out.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
     }));
     return out;
   })());
@@ -115,6 +131,10 @@ export class GameRenderer {
   private numPool: BitmapText[] = [];
 
   private hero = new Container();
+  /** Umriss und Lebensbalken der Figur liegen über den Gegnern: im Gedränge bleibt sie zu finden */
+  private over = new Container();
+  private edge = new Sprite();
+  private bar = new Graphics();
   private body!: Sprite;
   private tail!: Sprite;
   private shoeL!: Sprite;
@@ -148,7 +168,7 @@ export class GameRenderer {
     host.appendChild(this.app.canvas);
     this.app.canvas.style.display = "block";
     this.actors.sortableChildren = true;
-    this.world.addChild(this.ground, this.decals, this.actors, this.air, this.light, this.numbers);
+    this.world.addChild(this.ground, this.decals, this.actors, this.over, this.air, this.light, this.numbers);
     this.shade = new Sprite(tex.shade);
     this.vignette = new Sprite(tex.danger);
     this.app.stage.addChild(this.world, this.shade, this.vignette);
@@ -227,6 +247,7 @@ export class GameRenderer {
     this.body = this.part("omaNormal");
     this.hero.addChild(this.tail, this.shoeL, this.shoeR, this.body);
     this.actors.addChild(this.hero);
+    this.over.addChild(this.edge, this.bar);
   }
 
   // ── Sprite-Verwaltung ──
@@ -362,6 +383,22 @@ export class GameRenderer {
           this.ring(e.x, e.y + 20, 60, 0xffc04a, 18);
           break;
         case "bolt": this.bolt(e); break;
+        case "zap": this.zap(e); break;
+        case "pop":
+          this.flashAt(e.x, e.y, e.radius * 2.6, 0xffd04a, 0.8, 12);
+          this.ring(e.x, e.y, e.radius, 0xffe08a, 16);
+          this.emit("streak", 8, { x: e.x, y: e.y, speed: 10, size: 11, life: 15, tint: 0xffe08a });
+          break;
+        case "block":
+          this.number(e.x, e.y - 70, "Abgefedert!", 0x8fd0ff, true);
+          this.ring(e.x, e.y, 95, 0x8fd0ff, 22);
+          this.emit("puff", 6, { x: e.x, y: e.y, speed: 4, size: 40, life: 30, tint: 0xf2f4ff, alpha: 0.6 });
+          break;
+        case "shove":
+          this.ring(e.x, e.y, 150, 0xffffff, 18);
+          this.emit("puff", 8, { x: e.x, y: e.y + 20, speed: 6, size: 40, life: 22, tint: 0xc8cde0, alpha: 0.4 });
+          break;
+        case "magnet": for (const [r, m] of [[260, 26], [160, 34]]) this.ring(e.x, e.y, r, 0xffd04a, m); break;
         case "level":
           this.levelGlow = 70;
           this.ring(g.x, g.y, 150, 0xffc02e, 30);
@@ -481,6 +518,24 @@ export class GameRenderer {
       s.tint = tint;
     }
     if (w.tier > 1) this.flashAt(x + e.dx * length * 0.8, y + e.dy * length * 0.8, 60 + w.tier * 20, tint, 0.6, 9);
+  }
+
+  /** Blitz der Dauerwelle: eine gezackte Kette kurzer Strahlen */
+  private zap(e: Extract<GameEvent, { type: "zap" }>): void {
+    const parts = 5;
+    let x = e.x, y = e.y;
+    for (let i = 1; i <= parts; i++) {
+      const t = i / parts, j = i === parts ? 0 : 34;
+      const nx = lerp(e.x, e.tx, t) + (Math.random() - 0.5) * j, ny = lerp(e.y, e.ty, t) + (Math.random() - 0.5) * j;
+      const len = Math.max(8, Math.hypot(nx - x, ny - y)) / this.tex.beam.width;
+      const s = this.effect("beam", 12, (sp, k) => { sp.alpha = 1 - k; sp.scale.set(len, (26 / this.tex.beam.height) * (1 - k * 0.5)); }, this.light);
+      s.position.set(x, y);
+      s.rotation = Math.atan2(ny - y, nx - x);
+      s.tint = 0xa8c8ff;
+      x = nx;
+      y = ny;
+    }
+    this.flare(e.tx, e.ty, 70, 0xc8dcff);
   }
 
   /** Schuss aus Heinz' Geschütz, dünner als die Waffen der Figur */
@@ -611,6 +666,13 @@ export class GameRenderer {
       const sh = this.keep(`ts${t.id}`, this.decals, "shadow", 0.6);
       sh.position.set(t.x, t.y + 32);
     }
+    for (const z of g.decoys) {
+      const s = this.keep(`z${z.id}`, this.actors, "gnome");
+      s.position.set(z.x, z.y);
+      s.zIndex = z.y + 38;
+      s.alpha = Math.min(1, z.life / 30);
+      this.glowAt(`zg${z.id}`, z.x, z.y, 190 + 20 * Math.sin(this.time * 0.15), 0x6ee787, 0.4);
+    }
     this.drawWeapons(g, px, py, dt);
     for (const l of g.lobs) {
       const t = Math.min(1, (l.t + alpha) / l.total);
@@ -737,6 +799,7 @@ export class GameRenderer {
       const name: SpriteName = e.kind === "boss" && e.hp < e.maxHp * HELFI.angryBelow ? "bossAngry" : e.kind === "helfi" && e.mode === 1 ? "helfiAngry" : e.kind;
       const sh = this.keep(`es${e.id}`, this.decals, "shadow", e.radius / 34);
       sh.position.set(x, y + e.radius * (boss ? 1.2 : 1.05));
+      const big = e.elite ? ELITE.radius : 1;
       const key = `e${e.id}${e.kind}`;
       const s = this.keep(key, this.actors, e.kind);
       const flash = g.phase === "wave" && e.flash < 4;
@@ -744,7 +807,7 @@ export class GameRenderer {
       const tex = frames[Math.floor(this.time * (rush || suck ? 0.6 : e.kind === "bug" || e.kind === "phone" ? 0.22 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
       if (s.texture !== tex) s.texture = tex;
       // Aufploppen beim Erscheinen, Hüpfen im Lauf, beim Ausholen zusammenziehen, beim Treffer kurz aufblähen
-      const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale) / s.texture.width;
+      const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale * big) / s.texture.width;
       const age = this.time - (this.born.get(key) ?? 0);
       const pop = age < 14 ? Math.min(1.12, 0.3 + age * 0.075) : 1;
       const wave = this.time * (boss ? 0.1 : 0.2) + e.id * 1.7;
@@ -759,6 +822,8 @@ export class GameRenderer {
       s.tint = e.windup > 0 && !flash ? 0xffc2d6 : 0xffffff;
       if (e.windup > 0) this.glowAt(`eg${e.id}`, x, y - hop, e.radius * 5.5, 0xff2d78, 0.3 + 0.4 * Math.abs(Math.sin(this.time * 0.5)));
       else if (boss) this.glowAt(`eg${e.id}`, x, y - hop, 420, name === "bossAngry" ? 0xff3040 : name === "helfiAngry" ? 0xff9a2e : BOSS_LIGHT[e.kind]!, 0.35);
+      // Anführer der hohen Stufen: größer und golden umleuchtet
+      if (e.elite) this.glowAt(`ee${e.id}`, x, y - hop, e.radius * 5, 0xffb020, 0.5);
       if (e.kind === "vacuum" && e.mode === 1) {
         // Bahn, auf der er gleich losrast
         const l = this.keep(`ev${e.id}`, this.decals, "beam");
@@ -886,6 +951,7 @@ export class GameRenderer {
       this.body.texture = this.tex[name];
       this.fit(this.body, name);
     }
+    this.drawOverlay(g, name, px, py, low, dt);
     // Rosi in voller Fahrt: Flammen hinten, Fahrtwind
     if (g.rushing && moving && dt > 0) {
       const back = Math.atan2(-vy, -vx), x = px + Math.cos(back) * 40, y = py + 22 + Math.sin(back) * 30;
@@ -894,6 +960,23 @@ export class GameRenderer {
       if (Math.random() < dt * 0.35) this.emit("streak", 1, { x: px, y: py + (Math.random() - 0.5) * 80, angle: back, spread: 0.1, speed: 12, size: 9, life: 14, tint: 0xffd0e6 });
     }
     this.hero.alpha = g.phase === "wave" && g.hurtCd > 0 && g.frame > 60 && !this.calm && Math.floor(this.time / 4) % 2 ? 0.45 : 1;
+  }
+
+  private drawOverlay(g: OmageddonEngine, name: SpriteName, px: number, py: number, low: boolean, dt: number): void {
+    this.over.visible = g.phase === "wave";
+    if (!this.over.visible) return;
+    const tex = this.tex.outline[name];
+    if (tex && this.edge.texture !== tex) { this.edge.texture = tex; this.fit(this.edge, name); }
+    this.edge.position.set(px + this.body.x, py + this.body.y);
+    this.edge.rotation = this.body.rotation;
+    // Türkis wie die Knöpfe, bei wenig Leben rot; mit Sofakissen hellblau
+    this.edge.tint = low ? 0xff7a88 : g.shield > 0 ? 0x8fd0ff : 0x7ff5e4;
+    this.edge.alpha = 0.95;
+    const w = 62, h = 8, x = px - w / 2, y = py + 64, share = Math.max(0, Math.min(1, g.hp / g.stats.maxHp));
+    this.bar.clear().roundRect(x - 2, y - 2, w + 4, h + 4, 5).fill({ color: 0x05070f, alpha: 0.85 });
+    if (share > 0) this.bar.roundRect(x, y, Math.max(6, w * share), h, 3).fill(low ? 0xff4d5e : 0x5be08a);
+    // Tempo aus Gegenständen sichtbar machen: Kaffee und Stützstrümpfe
+    if (dt > 0 && (g.wired || g.sprinting) && Math.random() < dt * 0.4) this.emit("ember", 1, { x: px, y: py + 20, speed: 2.5, size: 16, life: 18, tint: g.sprinting ? 0x7ff5e4 : 0xd9a066 });
   }
 
   private updateEffects(dt: number): void {

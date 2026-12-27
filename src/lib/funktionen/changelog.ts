@@ -31,6 +31,20 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "OMAgeddon hat jetzt fünf Schwierigkeitsstufen. Du fängst leicht an und schaltest mit jedem Sieg die nächste frei. Höhere Stufen geben mehr Punkte.",
+    details: "- Wer schon einmal gewonnen hat, darf gleich bis Stufe 3 spielen\n- Ab Stufe 3 tauchen goldene Anführer auf, sie sind größer und stärker\n- In den Ranglisten steht, auf welcher Stufe ein Lauf gespielt wurde",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "Neu in OMAgeddon ist der Wochenlauf: Eine Woche lang spielen alle mit derselben Figur und Waffe gegen dieselben Wellen, mit eigener Rangliste.",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon haben viele Gegenstände jetzt eine besondere Wirkung, zum Beispiel Blitze aus der Dauerwelle. Angebote kannst du für den nächsten Laden festhalten.",
+    details: "- **Werte:** Alle Verbesserungen lohnen sich jetzt ähnlicher, und jede ist kurz erklärt\n- **Übersicht:** Deine Figur hat einen hellen Umriss und einen Lebensbalken, damit du sie im Gedränge findest\n- **Controller:** Du kannst damit auch alle Menüs bedienen\n- **Handy:** Start und Laden brauchen weniger Platz\n- **Musik:** Es gibt jetzt Musik, die Lautstärke stellst du im Pausenmenü ein\n- **Nach dem Lauf:** Du siehst, welche Waffe wie viel Schaden gemacht hat und wer dich zuletzt getroffen hat",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
     text: "Ein Stück geht noch: Wenn du in OMAgeddon HELFI besiegst, kannst du jetzt im Endlos-Modus mit deiner Ausrüstung weiterspielen. Dafür gibt es eine eigene Rangliste.",
     details: "- Gegner und Räume sind bunt gemischt, jede Welle wird schwerer\n- Alle fünf Wellen kommt ein Endgegner\n- Dein Sieg zählt sofort, beim Weiterspielen kannst du nichts verlieren",
   },

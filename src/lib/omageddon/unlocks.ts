@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { ENEMIES, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
+import { DANGERS, ENEMIES, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -19,8 +19,10 @@ export interface Progress {
   wins: number;
   /** Startwaffen, mit denen schon gewonnen wurde */
   winWeapons: string[];
+  /** Höchste gewonnene Schwierigkeit */
+  wonDanger: number;
 }
-export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [] };
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0 };
 
 export interface Unlock {
   /** Kennung der Waffe, des Gegenstands oder der Figur */
@@ -48,6 +50,10 @@ export const UNLOCKS: Unlock[] = [
   { id: "heinz", kind: "hero", task: "Gewinne mit zwei verschiedenen Startwaffen", goal: 2, value: (p) => p.winWeapons.length },
 ];
 
+/** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
+export const openDanger = (p: Progress): number => Math.min(MAX_DANGER, p.wonDanger + 1);
+export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${danger - 1} („${DANGERS[danger - 2].name}“)`;
+
 export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
 export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
 
@@ -70,6 +76,8 @@ export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progr
     flawlessWaves: p.flawlessWaves + g.flawlessWaves - old.flawlessWaves,
     wins: p.wins + (won ? 1 : 0),
     winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
+    // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
+    wonDanger: won && g.danger === p.wonDanger + 1 ? g.danger : p.wonDanger,
   };
 }
 
@@ -86,6 +94,9 @@ export function parseProgress(raw: string | null): Progress {
         if (Array.isArray(v)) p.winWeapons = [...new Set(v.filter((w): w is string => typeof w === "string" && w in WEAPONS))];
       } else if (typeof v === "number" && Number.isFinite(v) && v >= 0) p[k] = Math.floor(v);
     }
+    // Vor den Stufen war das Spiel ungefähr so schwer wie Stufe 2
+    if (p.wins > 0 && !("wonDanger" in o)) p.wonDanger = 2;
+    p.wonDanger = Math.min(MAX_DANGER, p.wonDanger);
   } catch { /* unlesbar: von vorn */ }
   return p;
 }

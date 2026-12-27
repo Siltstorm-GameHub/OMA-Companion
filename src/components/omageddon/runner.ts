@@ -18,7 +18,7 @@ const SYNC_MS = 100;
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
   level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt",
-  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", fence: "fence", phase: "boss", won: "won", lost: "lost",
+  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", phase: "boss", won: "won", lost: "lost",
 };
 
 export class GameRunner {
@@ -41,7 +41,7 @@ export class GameRunner {
 
   private reported = false;
 
-  constructor(host: HTMLElement, seed: number, private weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void) {
+  constructor(host: HTMLElement, seed: number, weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void) {
     this.game = new OmageddonEngine(seed, weapon, setup);
     this.input = new MoveInput(host, onStick);
     void this.renderer.init(host).then(() => {
@@ -51,10 +51,10 @@ export class GameRunner {
     });
   }
 
-  restart(seed: number, setup: RunSetup): void {
+  restart(seed: number, weapon: WeaponId, setup: RunSetup): void {
     this.inputs = [];
     this.reported = false;
-    this.game = new OmageddonEngine(seed, this.weapon, setup);
+    this.game = new OmageddonEngine(seed, weapon, setup);
     this.paused = false;
     this.acc = 0;
     this.slowmo = 0;

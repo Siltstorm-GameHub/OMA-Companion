@@ -2,7 +2,7 @@
 // OMAgeddon — Lauf auf dem Server nachspielen
 // ============================================
 // Der Browser schickt nur seine Eingaben. Punkte und Fortschritt errechnet der Server selbst aus dem Startwert,
-// den er vergeben hat (Dauer: rund 0,2 s je Lauf). Ohne Datenbank, damit es sich testen lässt.
+// den er vergeben hat (Dauer: rund 0,3 s je Lauf). Ohne Datenbank, damit es sich testen lässt.
 
 import { ENDLESS, FPS, HERO_IDS, HEROES, WAVES, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "./data";
 import { replay, type OmageddonEngine } from "./engine";
@@ -25,6 +25,7 @@ export interface RunClaim {
   hero: HeroId;
   weapon: WeaponId;
   unlocked: string[];
+  danger: number;
   inputs: number[];
   frames: number;
   /** Zeit seit dem Start laut Server */
@@ -35,6 +36,6 @@ export interface RunClaim {
 export function verifyRun(c: RunClaim): OmageddonEngine | null {
   if (c.frames > MAX_FRAMES || c.inputs.length > MAX_INPUTS) return null;
   if ((c.frames / FPS) * 1000 > c.elapsedMs + REALTIME_SLACK_MS) return null;
-  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked });
+  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked, danger: c.danger });
   return g.frame === c.frames && (g.phase === "won" || g.phase === "lost") ? g : null;
 }

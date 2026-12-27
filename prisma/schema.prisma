@@ -3371,6 +3371,8 @@ model OmageddonPlayer {
   bestHero     String?
   bestWeapon   String?
   bestAt       DateTime?
+  /// Schwierigkeit des besten Laufs; 0 = aus der Zeit vor den Stufen
+  bestDanger   Int       @default(0)
   runId        String?
   runSeed      Int?
   runHero      String?
@@ -3380,12 +3382,23 @@ model OmageddonPlayer {
   runUnlocked  String[]  @default([])
   /// Sieg schon gewertet, der Lauf darf noch im Endlos-Modus weitergehen
   runWon       Boolean   @default(false)
+  /// Schwierigkeit 1–5 des Laufs
+  runDanger    Int       @default(1)
+  /// Gesetzt, wenn es ein Wochenlauf ist (Datum des Montags, lib/omageddon/weekly.ts)
+  runWeek      String?
 
   /// Bester Lauf im Endlos-Modus (eigene Rangliste)
   endlessScore Int       @default(0)
   endlessWave  Int       @default(0)
   endlessHero  String?
   endlessAt    DateTime?
+  endlessDanger Int      @default(0)
+
+  /// Bester Wochenlauf; gilt nur, solange weekKey die laufende Woche ist
+  weekKey      String?
+  weekScore    Int       @default(0)
+  weekWave     Int       @default(0)
+  weekAt       DateTime?
 
   updatedAt    DateTime  @updatedAt
 
@@ -3393,6 +3406,7 @@ model OmageddonPlayer {
 
   @@index([bestScore])
   @@index([endlessScore])
+  @@index([weekKey, weekScore])
 }
 
 /// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).
@@ -3410,6 +3424,8 @@ model OmageddonFeedback {
   weapon         String
   wave           Int
   won            Boolean
+  /// Schwierigkeit 1–5; 0 = aus der Zeit vor den Stufen
+  danger         Int      @default(0)
   version        Int
   createdAt      DateTime @default(now())
 

@@ -2,18 +2,26 @@
 // OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
 // ============================================
 
-export type Sfx = "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt";
+export type Sfx = "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt" | "zap";
+
+export interface Levels { sfx: number; music: number }
+const LEVELS_KEY = "omageddon-lautstaerke";
+/** Regler ganz oben entspricht dieser Verstärkung */
+const MAX_SFX = 0.8, MAX_MUSIC = 0.7;
 
 /** Mindestabstand gleicher Töne in ms, sonst wird es im Getümmel zu Rauschen */
 const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50, bolt: 110, ram: 60 };
 
 class GameAudio {
-  private ctx: AudioContext | null = null;
+  /** Von der Musik mitbenutzt (music.ts) */
+  ctx: AudioContext | null = null;
   private out: GainNode | null = null;
-  private noise: AudioBuffer | null = null;
+  musicOut: GainNode | null = null;
+  noise: AudioBuffer | null = null;
   private last = new Map<Sfx, number>();
   private coinRun = 0;
-  volume = 0.5;
+  private on = true;
+  levels: Levels = { sfx: 0.6, music: 0.4 };
 
   /** Muss in einer Nutzer-Aktion aufgerufen werden, sonst bleibt der Browser stumm. */
   unlock(): void {
@@ -24,8 +32,10 @@ class GameAudio {
         comp.threshold.value = -16;
         comp.connect(ctx.destination);
         this.out = ctx.createGain();
-        this.out.gain.value = this.volume;
         this.out.connect(comp);
+        this.musicOut = ctx.createGain();
+        this.musicOut.connect(comp);
+        this.applyLevels();
         this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -37,9 +47,33 @@ class GameAudio {
     if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
   }
 
-  setVolume(v: number): void {
-    this.volume = v;
-    if (this.out) this.out.gain.value = v;
+  /** Gespeicherte Lautstärken übernehmen */
+  load(on: boolean): void {
+    this.on = on;
+    try {
+      const o = JSON.parse(localStorage.getItem(LEVELS_KEY) ?? "null") as Partial<Levels> | null;
+      const ok = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
+      if (o && ok(o.sfx) && ok(o.music)) this.levels = { sfx: o.sfx, music: o.music };
+    } catch { /* privater Modus oder unlesbar: Voreinstellung */ }
+    this.applyLevels();
+  }
+
+  mute(off: boolean): void {
+    this.on = !off;
+    this.applyLevels();
+  }
+
+  setLevels(l: Levels): void {
+    this.levels = l;
+    this.applyLevels();
+    try { localStorage.setItem(LEVELS_KEY, JSON.stringify(l)); } catch { /* privater Modus */ }
+  }
+
+  get hasMusic(): boolean { return this.on && this.levels.music > 0; }
+
+  private applyLevels(): void {
+    if (this.out) this.out.gain.value = this.on ? this.levels.sfx * MAX_SFX : 0;
+    if (this.musicOut) this.musicOut.gain.value = this.on ? this.levels.music * MAX_MUSIC : 0;
   }
 
   private tone(type: OscillatorType, from: number, to: number, dur: number, vol: number, delay = 0): void {
@@ -76,7 +110,7 @@ class GameAudio {
   }
 
   play(s: Sfx): void {
-    if (!this.ctx || this.volume <= 0 || this.ctx.state !== "running") return;
+    if (!this.ctx || !this.on || this.levels.sfx <= 0 || this.ctx.state !== "running") return;
     const now = performance.now();
     const since = now - (this.last.get(s) ?? -1e9);
     if (since < (GAP[s] ?? 0)) return;
@@ -90,6 +124,7 @@ class GameAudio {
       case "soup": this.tone("sine", 440, 880, 0.22, 0.2); this.tone("sine", 660, 1100, 0.22, 0.12, 0.08); break;
       case "ram": this.hiss(900 * r, 0.16, 0.35); this.tone("triangle", 170 * r, 60, 0.18, 0.35); break;
       case "build": this.tone("square", 520, 700, 0.06, 0.08); this.tone("square", 700, 900, 0.06, 0.08, 0.09); break;
+      case "zap": this.tone("sawtooth", 1900 * r, 300, 0.12, 0.06); this.hiss(6000, 0.08, 0.1); break;
       case "bolt": this.tone("square", 900 * r, 420, 0.06, 0.03); break;
       case "unlock": [659, 784, 988, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.32, 0.2, 0.25 + i * 0.09)); break;
       case "beam": this.tone("sawtooth", 1500 * r, 260, 0.13, 0.08); break;

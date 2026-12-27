@@ -21,17 +21,18 @@ export const BASE_STATS: Stats = {
   maxHp: 15, regen: 0, armor: 0, damage: 0, attackSpeed: 0, crit: 3, range: 0, speed: 0, pickup: 0, pension: 0,
 };
 
-export const STAT_INFO: Record<StatKey, { label: string; unit: string }> = {
-  maxHp: { label: "Leben", unit: "" },
-  regen: { label: "Erholung", unit: "" },
-  armor: { label: "Rüstung", unit: "" },
-  damage: { label: "Schaden", unit: " %" },
-  attackSpeed: { label: "Angriffstempo", unit: " %" },
-  crit: { label: "Volltreffer", unit: " %" },
-  range: { label: "Reichweite", unit: "" },
-  speed: { label: "Lauftempo", unit: " %" },
-  pickup: { label: "Sammelradius", unit: " %" },
-  pension: { label: "Rente", unit: "" },
+/** `help` erklärt den Wert beim Levelaufstieg und im Laden */
+export const STAT_INFO: Record<StatKey, { label: string; unit: string; help: string }> = {
+  maxHp: { label: "Leben", unit: "", help: "So viel hältst du aus. Zu Beginn jeder Welle bist du wieder fit." },
+  regen: { label: "Erholung", unit: "", help: "Heilt von selbst, je Punkt gut 5 Leben pro Minute." },
+  armor: { label: "Rüstung", unit: "", help: "Der erste Punkt senkt Treffer um etwa 8 %, jeder weitere etwas weniger." },
+  damage: { label: "Schaden", unit: " %", help: "Alle Waffen treffen härter." },
+  attackSpeed: { label: "Angriffstempo", unit: " %", help: "Alle Waffen greifen öfter an." },
+  crit: { label: "Volltreffer", unit: " %", help: "Chance auf doppelten Schaden." },
+  range: { label: "Reichweite", unit: "", help: "Waffen treffen weiter weg. Nahkampfwaffen nutzen nur die Hälfte." },
+  speed: { label: "Lauftempo", unit: " %", help: "Du läufst schneller und weichst leichter aus." },
+  pickup: { label: "Sammelradius", unit: " %", help: "Münzen fliegen aus größerer Entfernung zu dir." },
+  pension: { label: "Rente", unit: "", help: "So viele Münzen bekommst du nach jeder Welle extra." },
 };
 
 // ── Figuren ──
@@ -81,15 +82,15 @@ export const TURRET = { max: 3, first: 30, every: 480, range: 300, cooldown: 60,
 
 /** Auswahl beim Levelaufstieg */
 export const UPGRADES: { stat: StatKey; value: number }[] = [
-  { stat: "maxHp", value: 3 },
-  { stat: "regen", value: 2 },
-  { stat: "armor", value: 1 },
-  { stat: "damage", value: 8 },
-  { stat: "attackSpeed", value: 7 },
-  { stat: "crit", value: 5 },
-  { stat: "range", value: 25 },
-  { stat: "speed", value: 4 },
-  { stat: "pension", value: 5 },
+  { stat: "maxHp", value: 5 },
+  { stat: "regen", value: 4 },
+  { stat: "armor", value: 2 },
+  { stat: "damage", value: 7 },
+  { stat: "attackSpeed", value: 6 },
+  { stat: "crit", value: 4 },
+  { stat: "range", value: 20 },
+  { stat: "speed", value: 6 },
+  { stat: "pension", value: 3 },
 ];
 
 // ── Waffen ──
@@ -194,6 +195,36 @@ export const MIXER = { walk: 130, suck: 120, pull: 1.7, throws: 4, throwEvery: 2
 /** HELFI: Abstand der Angriffe, Lichtschranken, Lebensanteile der Phasen */
 export const HELFI = { every: 165, aim: 40, fenceWarn: 65, fenceLife: 230, fenceWidth: 22, callBelow: 0.68, crashBelow: 0.36, angryBelow: 0.18 };
 
+// ── Schwierigkeit ──
+
+export interface DangerDef {
+  name: string;
+  text: string;
+  /** Faktoren auf Leben, Schaden, Gruppengröße und Tempo der Gegner. Aufschläge über 1 wachsen bis zur letzten Welle an. */
+  hp: number; damage: number; size: number; speed: number;
+  /** Faktor auf das Leben der Endgegner */
+  boss: number;
+  /** Chance, dass ein Gegner als verstärkter Gegner erscheint */
+  elite: number;
+  /** Faktor auf die Punkte */
+  score: number;
+  /** In der letzten Welle hilft das Küchenwunder mit */
+  helper?: boolean;
+}
+/** Stufe 1–5. Ein Sieg schaltet die nächste frei. */
+export const DANGERS: DangerDef[] = [
+  { name: "Kaffeeklatsch", text: "Zum Reinkommen: weniger und schwächere Gegner.", hp: 0.72, damage: 0.55, size: 0.8, speed: 0.9, boss: 0.42, elite: 0, score: 1 },
+  { name: "Hausputz", text: "Jetzt wird es ernst: mehr Gegner, die härter zuschlagen.", hp: 1, damage: 0.95, size: 0.95, speed: 1, boss: 0.75, elite: 0, score: 1.3 },
+  { name: "Großeinkauf", text: "Verstärkte Gegner mischen mit. Sie sind größer, zäher und lassen mehr Münzen fallen.", hp: 1.2, damage: 1.1, size: 1, speed: 1, boss: 1.1, elite: 0.05, score: 1.6 },
+  { name: "Schlussverkauf", text: "Alle haben es eilig: schnellere Gegner und mehr verstärkte.", hp: 1.4, damage: 1.25, size: 1.05, speed: 1.06, boss: 1.25, elite: 0.07, score: 2 },
+  { name: "OMAgeddon", text: "Alles auf einmal, und im Keller hilft das Küchenwunder HELFI.", hp: 1.6, damage: 1.4, size: 1.1, speed: 1.1, boss: 1.35, elite: 0.09, score: 2.5, helper: true },
+];
+export const MAX_DANGER = DANGERS.length;
+/** Verstärkte Gegner: Faktoren */
+export const ELITE = { hp: 2.6, damage: 1.35, radius: 1.3, coins: 3 };
+/** Leben des Küchenwunders als Helfer, Anteil von HELFIs Leben */
+export const HELPER_HP = 0.22;
+
 /** Schuss des Glitches */
 export const SHOT_SPEED = 3.6;
 export const SHOT_RADIUS = 10;
@@ -261,7 +292,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 4;
+export const GAME_VERSION = 5;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern. Weitere kommen als neuer Eintrag dazu.
@@ -341,29 +372,38 @@ export interface ItemDef {
   name: string;
   price: number;
   stats: Partial<Stats>;
+  /** Besondere Wirkung, umgesetzt in engine.ts mit den Zahlen aus ITEM_FX */
+  effect?: string;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
   locked?: boolean;
 }
 
+/** Zahlen zu den Wirkungen (Zeiten in Ticks). Mehrere gleiche Gegenstände verstärken die Wirkung. */
+export const ITEM_FX = {
+  soupBelow: 0.3, soupHeal: 0.35, thorns: 4, thornsPerWave: 3, coffee: 600, coffeeSpeed: 25, boomRadius: 75, boomShare: 0.4, sprint: 120, sprintSpeed: 0.4,
+  earEvery: 600, zapEvery: 180, zapRange: 300, zapDamage: 5, zapPerWave: 3, zapTargets: 3, interest: 0.1, interestMax: 15, gnomeEvery: 720, gnomeLife: 300, gnomeRange: 300,
+  stick: 0.12, shove: 170, shoveForce: 15,
+};
+
 export const ITEMS: ItemDef[] = [
-  { id: "suppe", name: "Hühnersuppe", price: 15, stats: { maxHp: 4, regen: 1 } },
-  { id: "strickjacke", name: "Dicke Strickjacke", price: 18, stats: { armor: 2, speed: -3 } },
-  { id: "kaffee", name: "Filterkaffee", price: 18, stats: { attackSpeed: 10 } },
-  { id: "eierlikoer", name: "Eierlikör", price: 20, stats: { damage: 14, armor: -1 } },
+  { id: "suppe", name: "Hühnersuppe", price: 15, stats: { maxHp: 4 }, effect: "Heilt einmal je Welle ein Drittel, wenn dein Leben knapp wird." },
+  { id: "strickjacke", name: "Dicke Strickjacke", price: 18, stats: { armor: 2, speed: -3 }, effect: "Kratzt: Wer dich berührt, nimmt Schaden." },
+  { id: "kaffee", name: "Filterkaffee", price: 18, stats: { attackSpeed: 7 }, effect: "In den ersten 10 Sekunden jeder Welle 25 % mehr Angriffstempo." },
+  { id: "eierlikoer", name: "Eierlikör", price: 20, stats: { damage: 8, armor: -1 }, effect: "Volltreffer explodieren." },
   { id: "lesebrille", name: "Lesebrille", price: 15, stats: { crit: 6, range: 15 } },
   { id: "salbe", name: "Rheumasalbe", price: 14, stats: { regen: 3 } },
-  { id: "struempfe", name: "Stützstrümpfe", price: 16, stats: { speed: 7 } },
-  { id: "hoergeraet", name: "Hörgerät", price: 12, stats: { pickup: 35, range: 10 } },
-  { id: "rente", name: "Rentenbescheid", price: 17, stats: { pension: 8 } },
-  { id: "rollator", name: "Rollator", price: 22, stats: { maxHp: 8, armor: 1, speed: -5 } },
-  { id: "haftcreme", name: "Haftcreme", price: 22, stats: { damage: 8, crit: 4 } },
+  { id: "struempfe", name: "Stützstrümpfe", price: 16, stats: { speed: 6 }, effect: "Nach einem Treffer rennst du 2 Sekunden lang viel schneller." },
+  { id: "hoergeraet", name: "Hörgerät", price: 12, stats: { pickup: 30, range: 10 }, effect: "Zieht alle 10 Sekunden alle Münzen an." },
+  { id: "rente", name: "Rentenbescheid", price: 17, stats: { pension: 6 } },
+  { id: "rollator", name: "Rollator", price: 22, stats: { maxHp: 7, armor: 1, speed: -5 }, effect: "Schubst Gegner weg, wenn du getroffen wirst." },
+  { id: "haftcreme", name: "Haftcreme", price: 22, stats: { damage: 6, crit: 3 }, effect: "Treffer kleben manchmal und bremsen Gegner." },
   { id: "kreuzwort", name: "Kreuzworträtsel", price: 20, stats: { crit: 10, attackSpeed: -3 } },
   { id: "kittel", name: "Kittelschürze", price: 19, stats: { armor: 1, pickup: 30, pension: 3 }, locked: true },
-  { id: "sparschwein", name: "Sparschwein", price: 24, stats: { pension: 14, speed: -2 }, locked: true },
+  { id: "sparschwein", name: "Sparschwein", price: 24, stats: { pension: 6, speed: -2 }, effect: "10 % Zinsen auf gesparte Münzen nach jeder Welle, höchstens 15.", locked: true },
   { id: "lupe", name: "Leselupe", price: 20, stats: { range: 45, crit: 4, speed: -3 }, locked: true },
-  { id: "dauerwelle", name: "Frische Dauerwelle", price: 24, stats: { attackSpeed: 16, maxHp: -2 }, locked: true },
-  { id: "kissen", name: "Sofakissen", price: 23, stats: { maxHp: 5, regen: 3, damage: -5 }, locked: true },
-  { id: "gartenzwerg", name: "Gartenzwerg", price: 26, stats: { damage: 20, maxHp: -3 }, locked: true },
+  { id: "dauerwelle", name: "Frische Dauerwelle", price: 24, stats: { attackSpeed: 8, maxHp: -2 }, effect: "Knistert: Blitze treffen alle 3 Sekunden die drei nächsten Gegner.", locked: true },
+  { id: "kissen", name: "Sofakissen", price: 23, stats: { maxHp: 3, regen: 2, damage: -5 }, effect: "Fängt den ersten Treffer jeder Welle ab.", locked: true },
+  { id: "gartenzwerg", name: "Gartenzwerg", price: 26, stats: { damage: 12, maxHp: -3 }, effect: "Alle 12 Sekunden bleibt ein Zwerg stehen und lenkt Gegner ab.", locked: true },
 ];
 export const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 

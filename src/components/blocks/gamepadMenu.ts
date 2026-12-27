@@ -140,7 +140,7 @@ function confirm(): void {
 function back(): void {
   const dialogs = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
   const dialog = dialogs[dialogs.length - 1];
-  dialog?.querySelector<HTMLElement>("button[aria-label='Schließen']")?.click();
+  dialog?.querySelector<HTMLElement>("button[aria-label='Schließen'], [data-pad-back]")?.click();
 }
 
 /** Controller-Menüsteuerung, solange `enabled` (also nicht während man selbst spielt). */

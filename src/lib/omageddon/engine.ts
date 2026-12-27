@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BASE_STATS, ENDLESS, endlessWave, ENEMIES, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BASE_STATS, DANGERS, ELITE, HELPER_HP, ITEM_FX, type DangerDef, ENDLESS, endlessWave, ENEMIES, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
   UPGRADES, VACUUM, WAVES, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -30,6 +30,8 @@ export const Cmd = {
   Merge: 130,
   Sell: 140,
   Forfeit: 150,
+  /** + Index 0–3: Angebot für den nächsten Laden festhalten (oder wieder freigeben) */
+  Lock: 160,
 } as const;
 
 export interface Enemy {
@@ -54,9 +56,11 @@ export interface Enemy {
   ax: number; ay: number;
   /** Geklaute Münzen (Falscher Enkel) */
   loot: number;
+  /** Verstärkter Gegner */
+  elite: boolean;
 }
 /** Essen im Bogenflug: trifft erst beim Aufprall, das Ziel ist vorher am Boden zu sehen */
-export interface Bomb { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; radius: number; food: number }
+export interface Bomb { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; radius: number; food: number; by: EnemyKind }
 /** HELFIs Lichtschranke: erst Warnung, dann tut sie weh */
 export interface Fence { id: number; x: number; y: number; w: number; h: number; warn: number; life: number; damage: number }
 export interface Weapon {
@@ -66,7 +70,7 @@ export interface Weapon {
   /** Ticks seit dem letzten Angriff */
   since: number;
 }
-export interface Shot { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; life: number; damage: number }
+export interface Shot { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; life: number; damage: number; by: EnemyKind }
 export interface Lob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; crit: boolean; radius: number; knockback: number; split: number }
 /** Gebiss im Flug */
 export interface Fang { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; t: number; out: number; tier: number; damage: number; crit: boolean; knockback: number; hit: number[] }
@@ -74,11 +78,13 @@ export interface Drop { id: number; x: number; y: number; px: number; py: number
 /** Heinz' Geschütz */
 export interface Turret { id: number; x: number; y: number; cd: number; dx: number; dy: number; since: number }
 export interface Mark { id: number; x: number; y: number; t: number; kind: EnemyKind }
+/** Aufgestellter Gartenzwerg: lenkt Gegner ab */
+export interface Decoy { id: number; x: number; y: number; life: number }
 export interface Puddle { id: number; x: number; y: number; life: number }
 
 export type Offer =
-  | { type: "weapon"; id: WeaponId; tier: number; price: number; sold: boolean }
-  | { type: "item"; id: string; price: number; sold: boolean };
+  | { type: "weapon"; id: WeaponId; tier: number; price: number; sold: boolean; locked: boolean }
+  | { type: "item"; id: string; price: number; sold: boolean; locked: boolean };
 
 export type GameEvent =
   | { type: "hit"; x: number; y: number; damage: number; crit: boolean }
@@ -97,6 +103,10 @@ export type GameEvent =
   | { type: "ram"; x: number; y: number }
   | { type: "build"; x: number; y: number }
   | { type: "bolt"; x: number; y: number; dx: number; dy: number; length: number }
+  /** Wirkungen von Gegenständen */
+  | { type: "zap"; x: number; y: number; tx: number; ty: number }
+  | { type: "pop"; x: number; y: number; radius: number }
+  | { type: "block" | "shove" | "magnet"; x: number; y: number }
   | { type: "enemyShot"; x: number; y: number }
   | { type: "bossSpawn" }
   | { type: "charge" | "bump"; x: number; y: number }
@@ -116,7 +126,11 @@ export interface RunSetup {
   hero: HeroId;
   /** Freigeschaltete Waffen und Gegenstände, die im Laden auftauchen dürfen */
   unlocked: readonly string[];
+  /** Schwierigkeit 1–5 */
+  danger?: number;
 }
+/** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
+export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle";
 export const DEFAULT_SETUP: RunSetup = { hero: "oma", unlocked: [] };
 
 export const PLAYER_RADIUS = 30;
@@ -152,6 +166,8 @@ export class OmageddonEngine {
   /** Für die Freischaltungen */
   readonly hero: HeroId;
   readonly startWeapon: WeaponId;
+  /** Schwierigkeit 1–5 */
+  readonly danger: number;
   topTier = 1;
   flawlessWaves = 0;
 
@@ -174,6 +190,15 @@ export class OmageddonEngine {
   turrets: Turret[] = [];
   bombs: Bomb[] = [];
   fences: Fence[] = [];
+  decoys: Decoy[] = [];
+  /** Sofakissen: so viele Treffer werden noch abgefangen */
+  shield = 0;
+
+  /** Schaden je Quelle, für die Auswertung am Ende */
+  dealt: Partial<Record<DamageSource, number>> = {};
+  /** Wer zuletzt getroffen hat */
+  hitBy: EnemyKind | null = null;
+
   /** Endgegner des Laufs besiegt (nicht nur die Zeit überstanden)? */
   bossBeaten = false;
   /** Stand beim Sieg über die letzte Welle; bleibt im Endlos-Modus erhalten */
@@ -184,7 +209,7 @@ export class OmageddonEngine {
   offers: Offer[] = [];
   rerolls = 0;
   /** Beute der letzten Welle (Anzeige im Laden) */
-  waveReport = { pension: 0, leftover: 0 };
+  waveReport = { pension: 0, leftover: 0, interest: 0 };
 
   events: GameEvent[] = [];
 
@@ -195,6 +220,16 @@ export class OmageddonEngine {
   private vx = 0;
   private vy = 0;
   private turretIn = 0;
+  private source: DamageSource = "needles";
+  private def: DangerDef;
+  private mixerEnemy: Enemy | null = null;
+  private own: Record<string, number> = {};
+  private sprint = 0;
+  private soups = 0;
+  private zapIn = 0;
+  private earIn = 0;
+  private gnomeIn = 0;
+  private thorned: Enemy[] = [];
   private rng: Rng;
   private endlessWaves = new Map<number, WaveDef>();
   private nextId = 1;
@@ -209,6 +244,8 @@ export class OmageddonEngine {
     this.rng = new Rng(seed);
     this.hero = setup.hero;
     this.startWeapon = startWeapon;
+    this.danger = setup.danger ?? 1;
+    this.def = DANGERS[this.danger - 1];
     // Reihenfolge kommt aus data.ts, nicht aus `unlocked`: sonst liefe derselbe Startwert verschieden
     this.weaponPool = WEAPON_IDS.filter((id) => !WEAPONS[id].locked || id === startWeapon || setup.unlocked.includes(id));
     this.itemPool = ITEMS.filter((i) => !i.locked || setup.unlocked.includes(i.id));
@@ -220,7 +257,7 @@ export class OmageddonEngine {
   // ── Abgeleitetes für die Anzeige ──
 
   get score(): number {
-    return this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0);
+    return Math.round((this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0)) * this.def.score);
   }
   /** Rosi in voller Fahrt? */
   get rushing(): boolean {
@@ -260,6 +297,14 @@ export class OmageddonEngine {
     return o.type === "item" || this.weapons.length < MAX_WEAPONS || (o.tier < MAX_TIER && this.weapons.some((w) => w.id === o.id && w.tier === o.tier));
   }
 
+  /** Kaffee wirkt gerade? */
+  get wired(): boolean {
+    return !!this.own.kaffee && this.waveLength - this.waveTicks < ITEM_FX.coffee;
+  }
+  get sprinting(): boolean {
+    return this.sprint > 0;
+  }
+
   // ── Eingaben ──
 
   /** Wendet eine Eingabe an. false = in dieser Lage nicht erlaubt (wird dann auch nicht aufgezeichnet). */
@@ -284,6 +329,12 @@ export class OmageddonEngine {
     }
     if (this.phase !== "shop") return false;
     if (cmd >= Cmd.Buy && cmd < Cmd.Buy + 4) return this.buy(cmd - Cmd.Buy);
+    if (cmd >= Cmd.Lock && cmd < Cmd.Lock + 4) {
+      const o = this.offers[cmd - Cmd.Lock];
+      if (!o || o.sold) return false;
+      o.locked = !o.locked;
+      return true;
+    }
     if (cmd >= Cmd.Merge && cmd < Cmd.Merge + MAX_WEAPONS) return this.merge(cmd - Cmd.Merge);
     if (cmd >= Cmd.Sell && cmd < Cmd.Sell + MAX_WEAPONS) return this.sell(cmd - Cmd.Sell);
     if (cmd === Cmd.Reroll) {
@@ -316,8 +367,10 @@ export class OmageddonEngine {
     const o = this.offers[i];
     this.coins -= o.price;
     o.sold = true;
+    o.locked = false;
     if (o.type === "item") {
       this.addStats(ITEM_BY_ID.get(o.id)!.stats);
+      this.own[o.id] = (this.own[o.id] ?? 0) + 1;
       const own = this.items.find((x) => x.id === o.id);
       if (own) own.count++;
       else this.items.push({ id: o.id, count: 1 });
@@ -371,7 +424,14 @@ export class OmageddonEngine {
     this.hp = this.stats.maxHp;
     this.hurtCd = 60;
     this.spawnIn = 30;
-    this.boss = null;
+    this.boss = this.mixerEnemy = null;
+    this.decoys.length = this.thorned.length = 0;
+    this.shield = this.own.kissen ?? 0;
+    this.soups = this.own.suppe ?? 0;
+    this.sprint = 0;
+    this.zapIn = ITEM_FX.zapEvery;
+    this.earIn = ITEM_FX.earEvery;
+    this.gnomeIn = 120;
     this.hurtThisWave = false;
     this.rush = this.lastDir = this.vx = this.vy = 0;
     this.bossBeaten = false;
@@ -387,10 +447,11 @@ export class OmageddonEngine {
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = 0;
-    this.boss = null;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.decoys.length = 0;
+    this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
-    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover };
+    const pigs = this.own.sparschwein ?? 0;
+    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)) };
     if (this.wave === WAVES.length) this.win = { score: 0, wave: this.wave, kills: this.kills, coinsTotal: this.coinsTotal, flawlessWaves: this.flawlessWaves };
     if (this.wave === WAVES.length || this.wave >= ENDLESS.maxWave) {
       this.phase = "won";
@@ -403,8 +464,10 @@ export class OmageddonEngine {
 
   /** Beute gutschreiben, dann Levelaufstieg oder Laden */
   private finishWave(): void {
-    const { pension, leftover } = this.waveReport;
-    if (leftover + pension > 0) this.gain(leftover + pension);
+    const { pension, leftover, interest } = this.waveReport;
+    if (leftover > 0) this.gain(leftover);
+    // Rente und Zinsen füllen nur den Geldbeutel: keine Erfahrung, keine Punkte
+    this.coins += pension + interest;
     this.events.push({ type: "waveEnd" });
     if (this.pendingLevels > 0) {
       this.phase = "levelup";
@@ -432,9 +495,12 @@ export class OmageddonEngine {
 
   private rollOffers(): void {
     const inflation = 1 + (this.wave - 1) * 0.12;
-    const usedItems = new Set<string>();
+    const old = this.offers;
+    const usedItems = new Set<string>(old.filter((o) => o.locked && o.type === "item").map((o) => o.id));
     this.offers = [];
     for (let i = 0; i < 4; i++) {
+      // Festgehaltenes bleibt samt Preis an seinem Platz
+      if (old[i]?.locked) { this.offers.push(old[i]); continue; }
       // Im ersten Laden sind zwei Waffen sicher, sonst rund ein Drittel
       const weapon = i === 0 || (i === 1 && this.wave === 1) || this.rng.next() < 0.18;
       if (weapon) {
@@ -442,12 +508,12 @@ export class OmageddonEngine {
         const own = this.weapons[this.rng.int(this.weapons.length)];
         const id = this.rng.next() < 0.4 && own ? own.id : this.weaponPool[this.rng.int(this.weaponPool.length)];
         const tier = this.wave >= 3 && this.rng.next() < 0.12 * (this.wave - 1) ? 2 : 1;
-        this.offers.push({ type: "weapon", id, tier, sold: false, price: Math.round(WEAPONS[id].price * TIER_PRICE[tier - 1] * inflation) });
+        this.offers.push({ type: "weapon", id, tier, sold: false, locked: false, price: Math.round(WEAPONS[id].price * TIER_PRICE[tier - 1] * inflation) });
       } else {
         let item = this.itemPool[this.rng.int(this.itemPool.length)];
         while (usedItems.has(item.id)) item = this.itemPool[this.rng.int(this.itemPool.length)];
         usedItems.add(item.id);
-        this.offers.push({ type: "item", id: item.id, sold: false, price: Math.round(item.price * inflation) });
+        this.offers.push({ type: "item", id: item.id, sold: false, locked: false, price: Math.round(item.price * inflation) });
       }
     }
   }
@@ -460,6 +526,7 @@ export class OmageddonEngine {
     this.waveTicks--;
     this.movePlayer();
     this.spawn();
+    this.updateItems();
     this.updateEnemies();
     if (this.phase !== "wave") return;
     this.updateWeapons();
@@ -488,7 +555,7 @@ export class OmageddonEngine {
     if (this.hero === "rosi") this.updateRush();
     let vx = 0, vy = 0;
     if (this.moveDir > 0) {
-      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1) * (this.rushing ? RUSH.speed : 1);
+      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1) * (this.rushing ? RUSH.speed : 1) * (this.sprint > 0 ? 1 + ITEM_FX.sprintSpeed : 1);
       vx = DIR_X[this.moveDir - 1] * v;
       vy = DIR_Y[this.moveDir - 1] * v;
     }
@@ -498,8 +565,9 @@ export class OmageddonEngine {
     }
     this.vx = vx;
     this.vy = vy;
-    if (this.boss?.kind === "mixer" && this.boss.mode === 1) {
-      const dx = this.boss.x - this.x, dy = this.boss.y - this.y, d = dist(dx, dy) || 1;
+    const mixer = this.mixerEnemy;
+    if (mixer && mixer.hp > 0 && mixer.mode === 1) {
+      const dx = mixer.x - this.x, dy = mixer.y - this.y, d = dist(dx, dy) || 1;
       vx += (dx / d) * MIXER.pull;
       vy += (dy / d) * MIXER.pull;
     }
@@ -509,8 +577,35 @@ export class OmageddonEngine {
     this.x = clamp(this.x, PLAYER_RADIUS, ARENA_W - PLAYER_RADIUS);
     this.y = clamp(this.y, PLAYER_RADIUS, ARENA_H - PLAYER_RADIUS);
     if (this.hurtCd > 0) this.hurtCd--;
+    if (this.sprint > 0) this.sprint--;
     if (this.stats.regen > 0 && this.hp < this.stats.maxHp) {
       this.hp = Math.min(this.stats.maxHp, this.hp + (0.12 + this.stats.regen * 0.09) / FPS);
+    }
+  }
+
+  /** Gegenstände, die von selbst wirken: Dauerwelle, Hörgerät, Gartenzwerg */
+  private updateItems(): void {
+    const { dauerwelle, hoergeraet, gartenzwerg } = this.own;
+    if (dauerwelle && --this.zapIn <= 0) {
+      this.zapIn = ITEM_FX.zapEvery;
+      const near = this.enemies.filter((e) => dist(e.x - this.x, e.y - this.y) < ITEM_FX.zapRange + e.radius)
+        .sort((a, b) => dist(a.x - this.x, a.y - this.y) - dist(b.x - this.x, b.y - this.y) || a.id - b.id).slice(0, ITEM_FX.zapTargets);
+      this.source = "dauerwelle";
+      for (const e of near) {
+        this.events.push({ type: "zap", x: this.x, y: this.y - 30, tx: e.x, ty: e.y });
+        this.damageEnemy(e, this.bonusDamage((ITEM_FX.zapDamage + ITEM_FX.zapPerWave * this.wave) * dauerwelle), false, 0, 0, 0);
+      }
+    }
+    if (hoergeraet && --this.earIn <= 0) {
+      this.earIn = Math.round(ITEM_FX.earEvery / hoergeraet);
+      if (this.drops.some((d) => !d.soup && !d.pulled)) this.events.push({ type: "magnet", x: this.x, y: this.y });
+      for (const d of this.drops) if (!d.soup) d.pulled = true;
+    }
+    for (let i = this.decoys.length - 1; i >= 0; i--) if (--this.decoys[i].life <= 0) swapRemove(this.decoys, i);
+    if (gartenzwerg && --this.gnomeIn <= 0) {
+      this.gnomeIn = Math.round(ITEM_FX.gnomeEvery / gartenzwerg);
+      this.decoys.push({ id: this.nextId++, x: this.x, y: this.y, life: ITEM_FX.gnomeLife });
+      this.events.push({ type: "build", x: this.x, y: this.y });
     }
   }
 
@@ -548,6 +643,7 @@ export class OmageddonEngine {
       this.turrets.push({ id: this.nextId++, x: this.x, y: this.y + 18, cd: 24, dx: 1, dy: 0, since: 99 });
       this.events.push({ type: "build", x: this.x, y: this.y + 18 });
     }
+    this.source = "turret";
     for (const t of this.turrets) {
       t.since++;
       if (--t.cd > 0) continue;
@@ -570,7 +666,7 @@ export class OmageddonEngine {
     const progress = 1 - this.waveTicks / this.waveLength;
     if (--this.spawnIn <= 0 && this.waveTicks > 2 * FPS) {
       this.spawnIn = Math.round(def.every[0] + (def.every[1] - def.every[0]) * progress);
-      const size = Math.round(def.size[0] + (def.size[1] - def.size[0]) * progress);
+      const size = Math.round(def.size[0] + (def.size[1] - def.size[0]) * progress) * this.def.size;
       const kind = this.pickKind(def.mix);
       // Gruppen erscheinen zusammen, aber nie direkt neben der Figur
       let cx = 0, cy = 0;
@@ -580,7 +676,7 @@ export class OmageddonEngine {
         const d = dist(cx - this.x, cy - this.y);
         if (d > 330 && d < 820) break;
       }
-      const count = Math.ceil(size / ENEMIES[kind].group);
+      const count = Math.max(1, Math.round(size / ENEMIES[kind].group));
       for (let i = 0; i < count && this.enemies.length + this.marks.length < MAX_ENEMIES; i++) {
         this.mark(kind, cx + this.rng.range(-95, 95), cy + this.rng.range(-95, 95));
       }
@@ -616,18 +712,30 @@ export class OmageddonEngine {
     const extra = Math.max(0, this.wave - WAVES.length);
     let grow = 1;
     for (let i = 0; i < extra; i++) grow *= ENDLESS.growth;
-    const hp = Math.round((d.boss && extra ? ENDLESS.bossHp : d.hp + d.hpPerWave * (this.wave - 1)) * (1 + late * LATE.hp) * grow);
+    const { def } = this;
+    // Zweiter Endgegner neben dem eigentlichen: hilft nur mit
+    const helper = !!d.boss && !!this.boss;
+    const elite = !d.boss && d.group < 9 && this.rng.next() < def.elite;
+    const base = helper ? this.boss!.maxHp * HELPER_HP : (d.boss && extra ? ENDLESS.bossHp : d.hp + d.hpPerWave * (this.wave - 1)) * (1 + late * LATE.hp) * grow * this.ramp(d.boss ? def.boss : def.hp);
+    const hp = Math.max(1, Math.round(base * (elite ? ELITE.hp : 1)));
     const e: Enemy = {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
-      damage: d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage), radius: d.radius,
-      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)), kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0,
+      damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
+      radius: elite ? Math.round(d.radius * ELITE.radius) : d.radius, elite,
+      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0,
     };
     this.enemies.push(e);
-    if (d.boss) {
+    if (kind === "mixer") this.mixerEnemy = e;
+    if (d.boss && !helper) {
       this.boss = e;
       e.t = 0;
       this.events.push({ type: "bossSpawn" });
     }
+  }
+
+  /** Aufschlag der Schwierigkeit: beginnt klein, damit auch hohe Stufen einen Aufbau zulassen */
+  private ramp(f: number): number {
+    return f <= 1 ? f : 1 + (f - 1) * Math.min(1, this.wave / WAVES.length);
   }
 
   private updateEnemies(): void {
@@ -648,13 +756,25 @@ export class OmageddonEngine {
       const d = dist(dx, dy) || 1;
       dx /= d;
       dy /= d;
+      // Der Gartenzwerg lenkt ab, wer ihm nahe kommt
+      let lured = false;
+      if (this.decoys.length && !ENEMIES[e.kind].boss) {
+        for (const z of this.decoys) {
+          const zx = z.x - e.x, zy = z.y - e.y, zd = dist(zx, zy);
+          if (zd > ITEM_FX.gnomeRange || zd > d + 60) continue;
+          dx = zx / (zd || 1);
+          dy = zy / (zd || 1);
+          lured = zd < 34 + e.radius;
+          break;
+        }
+      }
 
       let go = 1;
       if (e.kind === "glitch") {
         // Hält Abstand und schießt nach kurzem Ausholen
         go = e.windup > 0 ? 0 : d > 290 ? 1 : d < 200 ? -0.7 : 0;
         if (e.windup > 0) {
-          if (--e.windup === 0) this.shoot(e.x, e.y, dx, dy, e.damage);
+          if (--e.windup === 0) this.shoot(e, dx, dy, e.damage);
         } else if (e.t >= 170 && d < 480) {
           e.t = 0;
           e.windup = 34;
@@ -721,6 +841,7 @@ export class OmageddonEngine {
         if (e.mode === 0 && share < HELFI.callBelow) {
           e.mode = 1;
           this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
+          if (this.def.helper) this.marks.push({ id: this.nextId++, x: ARENA_W / 2, y: ARENA_H - 220, t: 100, kind: "mixer" });
         }
         if (share < HELFI.crashBelow) this.crash(e);
       } else if (e.kind === "boss") {
@@ -733,6 +854,7 @@ export class OmageddonEngine {
         }
       }
 
+      if (lured && e.mode !== 2) go = 0;
       if (e.tangle > 0) {
         e.tangle--;
         go *= TANGLE_SLOW;
@@ -784,7 +906,7 @@ export class OmageddonEngine {
           e.rammed = this.frame;
           rammed.push(e);
         } else if (e.kind === "phone" && (e.loot > 0 || this.coins > 0)) this.steal(e);
-        else if (this.frame - e.rammed > 30) this.hurt(e.damage);
+        else if (this.frame - e.rammed > 30) this.hurt(e.damage, e.kind, e);
       }
       if (this.phase !== "wave") return;
     }
@@ -796,7 +918,14 @@ export class OmageddonEngine {
         swapRemove(enemies, i);
       }
     }
+    if (this.thorned.length) {
+      this.source = "strickjacke";
+      const damage = this.bonusDamage((ITEM_FX.thorns + ITEM_FX.thornsPerWave * this.wave) * (this.own.strickjacke ?? 0));
+      for (const e of this.thorned) this.damageEnemy(e, damage, false, 0, 0, 0);
+      this.thorned.length = 0;
+    }
     if (!rammed.length) return;
+    this.source = "ram";
     const damage = this.bonusDamage(RUSH.damage + RUSH.damagePerWave * this.wave);
     for (const e of rammed) {
       this.events.push({ type: "ram", x: e.x, y: e.y });
@@ -820,8 +949,8 @@ export class OmageddonEngine {
   }
 
   /** Wirft Essen im Bogen auf eine Stelle */
-  private toss(x: number, y: number, tx: number, ty: number, total: number, radius: number, damage: number, food: number): void {
-    this.bombs.push({ id: this.nextId++, x0: x, y0: y, x1: clamp(tx, 20, ARENA_W - 20), y1: clamp(ty, 20, ARENA_H - 20), t: 0, total, radius, damage, food });
+  private toss(x: number, y: number, tx: number, ty: number, total: number, radius: number, damage: number, food: number, by: EnemyKind): void {
+    this.bombs.push({ id: this.nextId++, x0: x, y0: y, x1: clamp(tx, 20, ARENA_W - 20), y1: clamp(ty, 20, ARENA_H - 20), t: 0, total, radius, damage, food, by });
   }
 
   /** Ein Toast auf die Figur, einer dorthin, wo sie hinläuft */
@@ -829,9 +958,9 @@ export class OmageddonEngine {
     const lead = TOASTER.flight * 0.85;
     const still = this.x === this.px && this.y === this.py;
     this.events.push({ type: "toss", x: e.x, y: e.y });
-    this.toss(e.x - 10, e.y - 20, this.x, this.y, TOASTER.flight, TOASTER.radius, e.damage, 0);
+    this.toss(e.x - 10, e.y - 20, this.x, this.y, TOASTER.flight, TOASTER.radius, e.damage, 0, e.kind);
     this.toss(e.x + 10, e.y - 20, still ? this.x + this.rng.range(-110, 110) : this.x + (this.x - this.px) * lead,
-      still ? this.y + this.rng.range(-110, 110) : this.y + (this.y - this.py) * lead, TOASTER.flight + 10, TOASTER.radius, e.damage, 0);
+      still ? this.y + this.rng.range(-110, 110) : this.y + (this.y - this.py) * lead, TOASTER.flight + 10, TOASTER.radius, e.damage, 0, e.kind);
   }
 
   /** Küchenwunder 3000: läuft, saugt alles an, schleudert dann Zutaten. Gibt das Lauftempo zurück. */
@@ -850,7 +979,7 @@ export class OmageddonEngine {
         const off = this.rng.int(DIRS);
         for (let i = 0; i < 12; i++) {
           const k = (off + Math.floor((i * DIRS) / 12)) % DIRS;
-          this.shoot(e.x, e.y, DIR_X[k], DIR_Y[k], e.damage - 1);
+          this.shoot(e, DIR_X[k], DIR_Y[k], e.damage - 1);
         }
       }
     } else {
@@ -858,7 +987,7 @@ export class OmageddonEngine {
         this.events.push({ type: "toss", x: e.x, y: e.y });
         for (let i = 0; i < MIXER.perThrow + (angry ? 1 : 0); i++) {
           const reach = i === 0 ? 20 : 210;
-          this.toss(e.x, e.y - 60, this.x + this.rng.range(-reach, reach), this.y + this.rng.range(-reach, reach), MIXER.flight + i * 6, MIXER.radius, e.damage, 1 + this.rng.int(3));
+          this.toss(e.x, e.y - 60, this.x + this.rng.range(-reach, reach), this.y + this.rng.range(-reach, reach), MIXER.flight + i * 6, MIXER.radius, e.damage, 1 + this.rng.int(3), e.kind);
         }
       }
       if (--e.wait <= 0) { e.mode = 0; e.t = 0; }
@@ -884,7 +1013,7 @@ export class OmageddonEngine {
     }
     for (const i of e.mode === 1 ? [-5, 0, 5] : [-3, 3]) {
       const k = (i + DIRS) % DIRS;
-      this.shoot(e.x, e.y, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 1);
+      this.shoot(e, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 1);
     }
   }
 
@@ -906,7 +1035,7 @@ export class OmageddonEngine {
       if (++b.t < b.total) continue;
       swapRemove(this.bombs, i);
       this.events.push({ type: "splat", x: b.x1, y: b.y1, radius: b.radius, food: b.food });
-      if (dist(this.x - b.x1, this.y - b.y1) < b.radius + PLAYER_RADIUS * 0.4) this.hurt(b.damage);
+      if (dist(this.x - b.x1, this.y - b.y1) < b.radius + PLAYER_RADIUS * 0.4) this.hurt(b.damage, b.by);
       if (this.phase !== "wave") return;
     }
   }
@@ -917,13 +1046,13 @@ export class OmageddonEngine {
       if (f.warn > 0) { f.warn--; continue; }
       if (--f.life <= 0) { swapRemove(this.fences, i); continue; }
       const r = PLAYER_RADIUS * 0.5;
-      if (this.x > f.x - r && this.x < f.x + f.w + r && this.y > f.y - r && this.y < f.y + f.h + r) this.hurt(f.damage);
+      if (this.x > f.x - r && this.x < f.x + f.w + r && this.y > f.y - r && this.y < f.y + f.h + r) this.hurt(f.damage, "helfi");
       if (this.phase !== "wave") return;
     }
   }
 
-  private shoot(x: number, y: number, dx: number, dy: number, damage: number): void {
-    this.shots.push({ id: this.nextId++, x, y, px: x, py: y, vx: dx * SHOT_SPEED, vy: dy * SHOT_SPEED, life: 210, damage });
+  private shoot({ x, y, kind }: Enemy, dx: number, dy: number, damage: number): void {
+    this.shots.push({ by: kind, id: this.nextId++, x, y, px: x, py: y, vx: dx * SHOT_SPEED, vy: dy * SHOT_SPEED, life: 210, damage: Math.max(1, damage) });
     this.events.push({ type: "enemyShot", x, y });
   }
 
@@ -935,19 +1064,30 @@ export class OmageddonEngine {
       const off = this.rng.int(DIRS);
       for (let i = 0; i < n; i++) {
         const k = (off + Math.floor((i * DIRS) / n)) % DIRS;
-        this.shoot(e.x, e.y, DIR_X[k], DIR_Y[k], e.damage - 2);
+        this.shoot(e, DIR_X[k], DIR_Y[k], e.damage - 2);
       }
     } else {
       for (let i = angry ? -3 : -2; i <= (angry ? 3 : 2); i++) {
         // kleine Drehung über die Tabelle: 3 Schritte ≈ 17°
         const k = (i * 3 + DIRS) % DIRS;
-        this.shoot(e.x, e.y, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 2);
+        this.shoot(e, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 2);
       }
     }
   }
 
-  private hurt(raw: number): void {
+  /** `touched`: Gegner, der die Figur berührt hat */
+  private hurt(raw: number, by: EnemyKind, touched?: Enemy): void {
     if (this.hurtCd > 0) return;
+    if (touched && this.own.strickjacke) this.thorned.push(touched);
+    if (this.own.rollator) this.shove();
+    if (this.own.struempfe) this.sprint = ITEM_FX.sprint * this.own.struempfe;
+    if (this.shield > 0) {
+      this.shield--;
+      this.hurtCd = HURT_COOLDOWN;
+      this.events.push({ type: "block", x: this.x, y: this.y });
+      return;
+    }
+    this.hitBy = by;
     const armor = this.stats.armor;
     const damage = Math.max(1, Math.round(armor >= 0 ? raw / (1 + armor / 12) : raw * (1 - armor / 12)));
     this.hp -= damage;
@@ -956,6 +1096,24 @@ export class OmageddonEngine {
     this.rush = 0;
     this.events.push({ type: "hurt", damage });
     if (this.hp <= 0) this.lose();
+    else if (this.soups > 0 && this.hp < this.stats.maxHp * ITEM_FX.soupBelow) {
+      this.soups--;
+      const heal = Math.ceil(this.stats.maxHp * ITEM_FX.soupHeal);
+      this.hp = Math.min(this.stats.maxHp, this.hp + heal);
+      this.events.push({ type: "soup", x: this.x, y: this.y, heal });
+    }
+  }
+
+  /** Rollator: schiebt alle in der Nähe weg */
+  private shove(): void {
+    this.events.push({ type: "shove", x: this.x, y: this.y });
+    for (const e of this.enemies) {
+      const dx = e.x - this.x, dy = e.y - this.y, d = dist(dx, dy) || 1;
+      if (d > ITEM_FX.shove + e.radius) continue;
+      const push = ITEM_FX.shoveForce * ENEMIES[e.kind].push;
+      e.kx += (dx / d) * push;
+      e.ky += (dy / d) * push;
+    }
   }
 
   // ── Waffen ──
@@ -981,7 +1139,9 @@ export class OmageddonEngine {
       if (w.cd > 0) continue;
 
       const t = w.tier - 1;
-      w.cd = Math.max(6, Math.round(def.cooldown[t] / Math.max(0.3, 1 + this.stats.attackSpeed / 100)));
+      this.source = w.id;
+      const haste = this.stats.attackSpeed + (this.wired ? ITEM_FX.coffeeSpeed * this.own.kaffee : 0);
+      w.cd = Math.max(6, Math.round(def.cooldown[t] / Math.max(0.3, 1 + haste / 100)));
       w.since = 0;
       const crit = this.rng.next() * 100 < this.stats.crit;
       const luck = this.hero === "gerda" ? this.rng.range(GAMBLE.low, GAMBLE.high) : 1;
@@ -1083,6 +1243,7 @@ export class OmageddonEngine {
   }
 
   private updateFangs(): void {
+    this.source = "teeth";
     for (let i = this.fangs.length - 1; i >= 0; i--) {
       const f = this.fangs[i];
       f.px = f.x;
@@ -1110,30 +1271,46 @@ export class OmageddonEngine {
 
   private damageEnemy(e: Enemy, damage: number, crit: boolean, dx: number, dy: number, kb: number): void {
     if (e.hp <= 0) return;
+    this.dealt[this.source] = (this.dealt[this.source] ?? 0) + Math.min(e.hp, damage);
     e.hp -= damage;
     e.flash = 0;
+    if (this.own.haftcreme && !ENEMIES[e.kind].boss && this.rng.next() < ITEM_FX.stick * this.own.haftcreme) e.tangle = TANGLE_TICKS;
     const push = kb * ENEMIES[e.kind].push;
     e.kx += dx * push;
     e.ky += dy * push;
     this.events.push({ type: "hit", x: e.x, y: e.y - e.radius, damage, crit });
+    if (crit && this.own.eierlikoer) this.pop(e, damage);
     if (e.hp > 0) return;
     this.kills++;
     this.events.push({ type: "kill", x: e.x, y: e.y, kind: e.kind });
-    const i = this.enemies.indexOf(e);
-    swapRemove(this.enemies, i);
+    swapRemove(this.enemies, this.enemies.indexOf(e));
     // Beute geht direkt zurück, sonst zählte sie als neu verdient
     if (e.loot > 0) {
       this.coins += e.loot;
       this.events.push({ type: "refund", x: e.x, y: e.y, value: e.loot });
     }
     if (this.hero === "hilde" && !ENEMIES[e.kind].boss && this.rng.next() < SOUP.chance) this.drops.push({ id: this.nextId++, x: e.x + 14, y: e.y, px: e.x + 14, py: e.y, value: 0, pulled: false, v: 0, soup: true });
-    const value = ENEMIES[e.kind].coins;
+    const value = ENEMIES[e.kind].coins * (e.elite ? ELITE.coins : 1);
     if (value <= 0) return;
     if (this.drops.length >= MAX_DROPS) this.drops[this.rng.int(this.drops.length)].value += value;
     else this.drops.push({ id: this.nextId++, x: e.x, y: e.y, px: e.x, py: e.y, value, pulled: false, v: 0, soup: false });
   }
 
+  /** Eierlikör: Volltreffer reißen Umstehende mit */
+  private pop(at: Enemy, damage: number): void {
+    const before = this.source;
+    this.source = "eierlikoer";
+    this.events.push({ type: "pop", x: at.x, y: at.y, radius: ITEM_FX.boomRadius });
+    const share = Math.max(1, Math.round(damage * ITEM_FX.boomShare * this.own.eierlikoer));
+    for (const e of [...this.enemies]) {
+      const dx = e.x - at.x, dy = e.y - at.y, d = dist(dx, dy);
+      if (e !== at && d < ITEM_FX.boomRadius + e.radius * 0.6) this.damageEnemy(e, share, false, d > 1 ? dx / d : 0, d > 1 ? dy / d : 0, 3);
+    }
+    this.source = before;
+  }
+
   private updateLobs(): void {
+    this.source = "yarn";
     for (let i = this.lobs.length - 1; i >= 0; i--) {
       const l = this.lobs[i];
       if (++l.t < l.total) continue;
@@ -1168,7 +1345,7 @@ export class OmageddonEngine {
       if (--s.life <= 0 || s.x < 0 || s.y < 0 || s.x > ARENA_W || s.y > ARENA_H || this.room.blocks.some((b) => dist(b.x - s.x, b.y - s.y) < b.r)) { swapRemove(this.shots, i); continue; }
       if (dist(s.x - this.x, s.y - this.y) < SHOT_RADIUS + PLAYER_RADIUS * 0.75) {
         swapRemove(this.shots, i);
-        this.hurt(s.damage);
+        this.hurt(s.damage, s.by);
         if (this.phase !== "wave") return;
       }
     }

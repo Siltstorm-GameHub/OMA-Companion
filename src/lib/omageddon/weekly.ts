@@ -1,0 +1,36 @@
+// ============================================
+// OMAgeddon — Wochenlauf
+// ============================================
+// Eine Woche lang (Montag bis Sonntag, deutsche Zeit) spielen alle dasselbe: gleiche Figur, Waffe, Stufe und gleicher
+// Startwert. Alles ergibt sich aus der Kalenderwoche, es muss also nichts gespeichert oder angelegt werden.
+
+import { getBerlinDateParts } from "@/lib/time";
+import { HERO_IDS, ITEMS, WEAPON_IDS, type HeroId, type WeaponId } from "./data";
+import { Rng } from "./math";
+
+export interface WeeklyRun { key: string; seed: number; hero: HeroId; weapon: WeaponId; danger: number }
+
+const DAY = 86_400_000;
+/** Ein Montag, ab dem gezählt wird */
+const FIRST_MONDAY = Date.UTC(2026, 0, 5);
+/** Für alle machbar, aber kein Spaziergang */
+const WEEKLY_DANGER = 2;
+
+/** Im Wochenlauf ist für alle alles frei, sonst hätten nicht alle denselben Laden. */
+export const WEEKLY_UNLOCKED: string[] = [...WEAPON_IDS, ...ITEMS.map((i) => i.id)];
+
+/** Der Wochenlauf zu einem Zeitpunkt. `key` ist das Datum des Montags. */
+export function weeklyRun(at: Date = new Date()): WeeklyRun {
+  const { year, month, day } = getBerlinDateParts(at);
+  const week = Math.floor((Date.UTC(year, month - 1, day) - FIRST_MONDAY) / (7 * DAY));
+  const rng = new Rng(week * 104_729 + 11);
+  rng.next();
+  return {
+    key: new Date(FIRST_MONDAY + week * 7 * DAY).toISOString().slice(0, 10),
+    seed: 1 + rng.int(2 ** 31 - 2),
+    // Figuren reihum, damit sich keine zwei Wochen hintereinander wiederholt
+    hero: HERO_IDS[((week % HERO_IDS.length) + HERO_IDS.length) % HERO_IDS.length],
+    weapon: WEAPON_IDS[rng.int(WEAPON_IDS.length)],
+    danger: WEEKLY_DANGER,
+  };
+}

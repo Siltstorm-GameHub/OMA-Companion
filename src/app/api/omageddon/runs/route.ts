@@ -5,17 +5,19 @@
 
 import { z } from "zod";
 import { auth } from "@/auth";
+import { MAX_DANGER } from "@/lib/omageddon/data";
 import { startRun } from "@/lib/omageddon/service";
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ hero: z.string().max(20), weapon: z.string().max(20), version: z.number().int() });
+const bodySchema = z.object({ hero: z.string().max(20), weapon: z.string().max(20), danger: z.number().int().min(1).max(MAX_DANGER), weekly: z.boolean(), version: z.number().int() });
 
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id) return Response.json({ error: "Du bist nicht mehr angemeldet. Bitte melde dich neu an." }, { status: 401 });
   const body = bodySchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Ungültige Daten." }, { status: 400 });
-  const r = await startRun(session.user.id, body.data.hero, body.data.weapon, body.data.version);
+  const { version, ...want } = body.data;
+  const r = await startRun(session.user.id, want, version);
   return "error" in r ? Response.json({ error: r.error }, { status: r.status }) : Response.json(r);
 }

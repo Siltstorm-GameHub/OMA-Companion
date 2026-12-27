@@ -7,7 +7,7 @@ import { isAllowedStart, MAX_FRAMES, MAX_INPUTS, verifyRun } from "./verify";
 const ALL = ["pan", "teeth", "spray", "hilde", "rosi", "gerda", "heinz"];
 const claim = (seed = 4242) => {
   const { game, inputs } = playBot(seed, "needles", 14, { hero: "oma", unlocked: [] });
-  return { game, c: { seed, hero: "oma" as const, weapon: "needles" as const, unlocked: [], inputs, frames: game.frame, elapsedMs: (game.frame / 60) * 1000 } };
+  return { game, c: { seed, hero: "oma" as const, weapon: "needles" as const, unlocked: [], danger: 1, inputs, frames: game.frame, elapsedMs: (game.frame / 60) * 1000 } };
 };
 
 test("Ehrlicher Lauf ergibt auf dem Server dieselben Punkte", () => {
@@ -35,8 +35,8 @@ test("Nur Freigeschaltetes darf starten", () => {
 
 test("Spiel geändert? Dann GAME_VERSION erhöhen und den Fingerabdruck hier anpassen", () => {
   const print = (["needles", "cane", "yarn", "pan", "teeth", "spray"] as const).map((w, i) => {
-    const { game } = playBot(100 + i, w, 14, { hero: HERO_IDS[i % 5], unlocked: ALL });
+    const { game } = playBot(100 + i, w, 14, { hero: HERO_IDS[i % 5], unlocked: ALL, danger: 1 + (i % 5) });
     return `${game.score}/${game.frame}`;
   }).join(" ");
-  assert.deepEqual({ version: GAME_VERSION, print }, { version: 4, print: "24490/24914 26680/26150 25335/22733 27980/25821 23700/23870 10370/14999" });
+  assert.deepEqual({ version: GAME_VERSION, print }, { version: 5, print: "21435/22804 33183/22827 42992/22990 56500/24414 76925/23653 20855/21752" });
 });

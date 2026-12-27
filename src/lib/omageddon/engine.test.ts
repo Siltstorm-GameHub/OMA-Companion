@@ -50,9 +50,9 @@ test("Laden: kaufen, verschmelzen, verkaufen", () => {
   g.phase = "shop";
   g.coins = 500;
   g.offers = [
-    { type: "weapon", id: "needles", tier: 1, price: 16, sold: false },
-    { type: "item", id: "suppe", price: 15, sold: false },
-    { type: "item", id: "rente", price: 900, sold: false },
+    { type: "weapon", id: "needles", tier: 1, price: 16, sold: false, locked: false },
+    { type: "item", id: "suppe", price: 15, sold: false, locked: false },
+    { type: "item", id: "rente", price: 900, sold: false, locked: false },
   ];
   assert.equal(g.canMerge(0), false);
   assert.equal(g.apply(Cmd.Buy), true);
@@ -67,7 +67,7 @@ test("Laden: kaufen, verschmelzen, verkaufen", () => {
 
   // Volle Plätze: Kauf verschmilzt direkt, sofern eine passende Waffe da ist
   g.weapons = Array.from({ length: MAX_WEAPONS }, (_, i) => ({ uid: i, id: "yarn" as const, tier: 1, cd: 0, dx: 1, dy: 0, since: 0 }));
-  g.offers = [{ type: "weapon", id: "yarn", tier: 1, price: 1, sold: false }, { type: "weapon", id: "cane", tier: 1, price: 1, sold: false }];
+  g.offers = [{ type: "weapon", id: "yarn", tier: 1, price: 1, sold: false, locked: false }, { type: "weapon", id: "cane", tier: 1, price: 1, sold: false, locked: false }];
   assert.equal(g.canBuy(1), false);
   assert.equal(g.apply(Cmd.Buy), true);
   assert.equal(g.weapons.length, MAX_WEAPONS);
@@ -80,7 +80,8 @@ test("Spielwerte sind vollständig", () => {
 });
 
 test("Granate: wickelt ein und zerplatzt in kleine Knäuel", () => {
-  const g = new OmageddonEngine(4, "yarn");
+  // Stufe 2: Auf Stufe 1 sterben schwache Gegner am ersten Treffer, bevor sie eingewickelt werden
+  const g = new OmageddonEngine(4, "yarn", { hero: "oma", unlocked: [], danger: 2 });
   const splits: number[] = [];
   let tangled = false;
   for (let i = 0; i < 60 * 24 && g.phase === "wave"; i++) {
@@ -118,7 +119,7 @@ test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
   let parried = false;
   for (let i = 0; i < 60 * 20 && g.phase === "wave"; i++) {
     g.hp = 15;
-    if (g.enemies.length && !g.shots.length) g.shots.push({ id: 1, x: g.enemies[0].x, y: g.enemies[0].y, px: 0, py: 0, vx: 0, vy: 0, life: 9, damage: 1 });
+    if (g.enemies.length && !g.shots.length) g.shots.push({ id: 1, x: g.enemies[0].x, y: g.enemies[0].y, px: 0, py: 0, vx: 0, vy: 0, life: 9, damage: 1, by: "glitch" });
     g.tick();
     parried ||= g.drainEvents().some((e) => e.type === "parry");
   }
@@ -138,7 +139,7 @@ test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
 
 const inWave = (hero: "oma" | "hilde" | "rosi" | "gerda" | "heinz") => new OmageddonEngine(11, "needles", { hero, unlocked: [] });
 const dummy = (g: OmageddonEngine, x: number, y: number, hp = 500) => {
-  const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0 };
+  const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false };
   g.enemies.push(e);
   return e;
 };

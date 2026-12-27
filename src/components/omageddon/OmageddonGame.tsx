@@ -3,40 +3,46 @@
 // OMAgeddon — Oberfläche: Start, Anzeige, Levelaufstieg, Laden, Ende
 // ============================================
 
-import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
-import { Coins, Pause, Play, RefreshCw, Volume2, VolumeX } from "lucide-react";
-import { ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, MAX_WEAPONS, ROOMS, STAT_INFO, WAVES, WEAPONS, type HeroId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
-import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
-import { isDone, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
-import { EMPTY_DRAFT, type FeedbackDraft } from "@/lib/omageddon/feedback-shared";
-import type { FinishedRun, StartedRun } from "@/lib/omageddon/service";
+import { subscribePadButtons } from "@/components/blocks/gamepad";
+import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
+import { Coins, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { ENEMIES, ROOMS, STAT_INFO, WAVES, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
+import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
+import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
+import type { StartedRun } from "@/lib/omageddon/service";
+import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { startRun, submitRun } from "./api";
 import { gameAudio } from "./audio";
-import { FeedbackForm } from "./FeedbackForm";
+import { EndScreen, type Saving } from "./EndScreen";
 import type { StickView } from "./input";
+import { gameMusic } from "./music";
 import { GameRunner } from "./runner";
+import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
-import { Button, ItemIcon, Panel, signed, StatLines, UnlockPicture, UnlockRow, weaponFacts, WeaponPicture } from "./ui";
+import { Button, Panel, signed } from "./ui";
 
-const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
-/** Stand der Wertung nach einem Lauf */
-type Saving = { state: "saving" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
+export interface GameProps { initialProgress: Progress; initialBest: number; weekly: WeeklyRun; initialWeekBest: number }
 
-export default function OmageddonGame({ initialProgress, initialBest }: { initialProgress: Progress; initialBest: number }) {
+export default function OmageddonGame({ initialProgress, initialBest, weekly, initialWeekBest }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
   const [weapon, setWeapon] = useState<WeaponId>("needles");
   const [hero, setHero] = useState<HeroId>("oma");
   const [progress, setProgress] = useState(initialProgress);
   const [best, setBest] = useState(initialBest);
+  const [weekBest, setWeekBest] = useState(initialWeekBest);
+  const [danger, setDanger] = useState(() => openDanger(initialProgress));
   const [saving, setSaving] = useState<Saving>({ state: "saving" });
   /** Angefangene Rückmeldung: bleibt erhalten, wenn man vor dem Senden weiterspielt */
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [runId, setRunId] = useState("");
+  const [weekRun, setWeekRun] = useState(false);
   /** Lauf, zu dem es schon eine Rückmeldung gibt */
   const [feedbackFor, setFeedbackFor] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,13 +60,13 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
     try { on = localStorage.getItem(VOLUME_KEY) !== "aus"; } catch { /* privater Modus */ }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSound(on);
-    gameAudio.setVolume(on ? 0.5 : 0);
+    gameAudio.load(on);
   }, []);
 
   const toggleSound = () => {
     const on = !sound;
     setSound(on);
-    gameAudio.setVolume(on ? 0.5 : 0);
+    gameAudio.mute(!on);
     try { localStorage.setItem(VOLUME_KEY, on ? "an" : "aus"); } catch { /* privater Modus */ }
   };
 
@@ -73,24 +79,26 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
     if (!res.ok) { setSaving({ state: "failed", error: res.error, retry: res.retry }); return; }
     setProgress(res.data.progress);
     setBest(res.data.best);
+    if (res.data.week) setWeekBest(res.data.week.best);
     setSaving({ state: "done", result: res.data });
-    if (res.data.fresh.length) gameAudio.play("unlock");
+    if (res.data.fresh.length || res.data.newDanger) gameAudio.play("unlock");
   }, []);
 
   /** Holt einen neuen Lauf vom Server. Vollbild und Ton gehen nur direkt nach dem Klick, deshalb zuerst. */
-  const begin = async (): Promise<StartedRun | null> => {
+  const begin = async (isWeekly: boolean, level: number): Promise<StartedRun | null> => {
     gameAudio.unlock();
     requestBrowserFullscreen();
     setBusy(true);
     setError(null);
-    const res = await startRun(hero, weapon);
+    const res = await startRun({ hero, weapon, danger: level, weekly: isWeekly });
     setBusy(false);
     if (!res.ok) { setError(res.error); return null; }
     started.current = res.data;
     setRunId(res.data.runId);
+    setWeekRun(res.data.weekly);
     return res.data;
   };
-  const start = async () => { if (await begin()) setPlaying(true); };
+  const start = async (isWeekly: boolean) => { if (await begin(isWeekly, danger)) setPlaying(true); };
 
   // Über der ganzen App: Seite dahinter nicht scrollen, Vollbild beim Verlassen beenden
   useEffect(() => {
@@ -105,7 +113,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
   useEffect(() => {
     const s = started.current;
     if (!playing || !host.current || !s) return;
-    const r = new GameRunner(host.current, s.seed, weapon, { hero, unlocked: s.unlocked }, sync, (x) => void submit(x), setStick);
+    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger }, sync, (x) => void submit(x), setStick);
     setRun(r);
     if (process.env.NODE_ENV !== "production") (window as unknown as { omageddon?: GameRunner }).omageddon = r;
     return () => { r.destroy(); setRun(null); setStick(null); };
@@ -118,10 +126,25 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
   const over = phase === "won" || phase === "lost";
 
   const toMenu = () => { started.current = null; setError(null); setPlaying(false); };
-  const again = async () => {
-    const s = await begin();
-    if (s) run?.restart(s.seed, { hero, unlocked: s.unlocked });
+  const again = async (level = danger) => {
+    const s = await begin(started.current?.weekly ?? false, level);
+    if (!s) return;
+    if (!s.weekly) setDanger(level);
+    run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger });
   };
+
+  // Controller: in allen Menüs Fokus bewegen (A wählt, B zurück), im Spiel pausiert Start
+  const inMenu = !playing || phase !== "wave" || !!run?.paused;
+  useGamepadMenu(inMenu);
+  useEffect(() => {
+    if (!run) return;
+    return subscribePadButtons((pressed) => { if (pressed.includes(9) && run.game.phase === "wave") run.setPaused(!run.paused); });
+  }, [run]);
+
+  // Musik passend zur Lage; in Pause, am Ende und beim Verlassen Stille
+  const music = !run || run.paused || over ? null : phase === "wave" ? (g?.bossEnemy ? "boss" : "wave") : "calm";
+  useEffect(() => { gameMusic.play(music); }, [music]);
+  useEffect(() => () => gameMusic.play(null), []);
 
   // Tasten: Pause, Auswahl, Laden
   useEffect(() => {
@@ -147,7 +170,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} progress={progress} best={best} busy={busy} error={error} onStart={() => void start()} />}
+      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} busy={busy} error={error} onStart={(w) => void start(w)} />}
       {run && g && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
@@ -156,14 +179,15 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
           {phase === "wave" && run.paused && (
             <Panel title="Pause" mood="normal" hero={g.hero}>
               <div className="flex flex-col gap-3">
-                <Button onClick={() => run.setPaused(false)} primary><Play size={18} /> Weiterspielen</Button>
+                <VolumeSliders sound={sound} toggleSound={toggleSound} />
+                <Button onClick={() => run.setPaused(false)} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
                 <Button onClick={() => { run.setPaused(false); run.send(Cmd.Forfeit); }}>Lauf aufgeben</Button>
               </div>
             </Panel>
           )}
           {phase === "levelup" && <LevelUp g={g} send={(c) => run.send(c)} />}
           {phase === "shop" && <Shop g={g} send={(c) => run.send(c)} />}
-          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={() => void again()} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
+          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} weekly={weekRun} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
     </div>,
@@ -193,8 +217,8 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           </div>
           <p className="flex items-center gap-1.5 text-xl font-extrabold text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
         </div>
-        <div className="text-center [text-shadow:0_2px_6px_#000]">
-          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${WAVES.length}`}<span className="block text-xs font-semibold">{g.room.name}</span></p>
+        <div className="rounded-card bg-canvas/65 px-3 py-1 text-center">
+          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${WAVES.length}`}<span className="block text-xs font-semibold">{g.room.name}, Stufe {g.danger}</span></p>
           <p className={`text-4xl font-extrabold tabular-nums ${g.phase === "wave" && seconds <= 5 ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
         </div>
         <div className="pointer-events-auto flex justify-end gap-2">
@@ -236,6 +260,24 @@ function Stick({ s }: { s: StickView }) {
   );
 }
 
+/** Lautstärke für Geräusche und Musik im Pausenmenü */
+function VolumeSliders({ sound, toggleSound }: { sound: boolean; toggleSound: () => void }) {
+  const [levels, setLevels] = useState(gameAudio.levels);
+  const row = (key: "sfx" | "music", name: string) => (
+    <label className="flex min-h-11 items-center gap-3">
+      <span className="w-24 text-left font-semibold">{name}</span>
+      <input type="range" min={0} max={10} step={1} value={sound ? Math.round(levels[key] * 10) : 0} className="h-11 grow accent-primary"
+        onChange={(e) => {
+          const next = { ...levels, [key]: Number(e.target.value) / 10 };
+          setLevels(next);
+          gameAudio.setLevels(next);
+          if (!sound) toggleSound();
+        }} />
+    </label>
+  );
+  return <div>{row("sfx", "Geräusche")}{row("music", "Musik")}</div>;
+}
+
 function LevelUp({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) {
   return (
     <Panel title={`Welle ${g.wave} geschafft!`} mood="level" hero={g.hero}>
@@ -243,165 +285,11 @@ function LevelUp({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void 
       <p className="mb-3 text-sm text-muted">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {g.upgrades.map((u, i) => (
-          <button key={u.stat} type="button" onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-4 text-left transition hover:border-coin">
-            <span><span className="block text-lg font-extrabold text-success">{signed(u.value, STAT_INFO[u.stat].unit)}</span><span className="text-muted">{STAT_INFO[u.stat].label}, jetzt {g.stats[u.stat]}{STAT_INFO[u.stat].unit}</span></span>
+          <button key={u.stat} type="button" data-pad-default={i === 0 ? "" : undefined} onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-3 text-left transition hover:border-coin sm:p-4">
+            <span><span className="block text-lg font-extrabold text-success">{signed(u.value, STAT_INFO[u.stat].unit)}</span><span>{STAT_INFO[u.stat].label}, jetzt {g.stats[u.stat]}{STAT_INFO[u.stat].unit}</span><span className="mt-0.5 block text-sm text-muted">{STAT_INFO[u.stat].help}</span></span>
             <kbd className="rounded border border-line-strong px-2 py-0.5 text-sm text-subtle pointer-coarse:hidden">{i + 1}</kbd>
           </button>
         ))}
-      </div>
-    </Panel>
-  );
-}
-
-function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine; send: (cmd: number) => void }) {
-  const item = o.type === "item" ? ITEM_BY_ID.get(o.id)! : null;
-  const full = o.type === "weapon" && !g.canBuy(i) && o.price <= g.coins && !o.sold;
-  return (
-    <div className={`flex flex-col rounded-card border-2 bg-surface-2 p-3 ${o.type === "weapon" ? TIER_STYLE[o.tier - 1] : "border-line"} ${o.sold ? "invisible" : ""}`}>
-      <div className="mb-2 flex items-center gap-3">
-        {o.type === "weapon" ? <WeaponPicture id={o.id} tier={o.tier} className="h-12" /> : <span className="grid size-12 shrink-0 place-items-center rounded-control bg-coin-soft text-coin"><ItemIcon id={o.id} size={26} /></span>}
-        <div className="min-w-0">
-          <p className="font-bold leading-tight">{o.type === "weapon" ? WEAPONS[o.id].name : item!.name}</p>
-          <p className="text-xs text-muted">{o.type === "weapon" ? `Waffe, Stufe ${o.tier}` : "Gegenstand"}</p>
-        </div>
-      </div>
-      <div className="mb-3 grow">
-        {o.type === "weapon" ? <p className="text-sm text-muted">{weaponFacts(o.id, o.tier)}. {WEAPONS[o.id].text}</p> : <StatLines stats={item!.stats} />}
-      </div>
-      <Button onClick={() => send(Cmd.Buy + i)} disabled={!g.canBuy(i)} primary>
-        {full ? "Kein Platz frei" : <><Coins size={16} /> {o.price}</>}
-      </Button>
-    </div>
-  );
-}
-
-function Shop({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) {
-  const { leftover, pension } = g.waveReport;
-  const [picked, setPicked] = useState<number | null>(null);
-  const next = g.waveDef(g.wave + 1);
-  const pick = picked !== null && g.weapons[picked] ? picked : null;
-  return (
-    <Panel title={`Welle ${g.wave} geschafft!`} mood="normal" hero={g.hero} wide>
-      <div className="-mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Am Küchentisch hat das Kaffeekränzchen etwas für dich dabei. {leftover > 0 && <>Liegen geblieben: +{leftover} (die Hälfte). </>}{pension > 0 && <>Rente: +{pension}.</>}
-        </p>
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-2xl font-extrabold text-coin"><Coins size={24} /> {g.coins}</span>
-          <Button onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice}><RefreshCw size={16} /> Neu mischen ({g.rerollPrice || "gratis"})</Button>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {g.offers.map((o, i) => <OfferCard key={`${g.wave}-${g.rerolls}-${i}`} o={o} i={i} g={g} send={send} />)}
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <section>
-          <h3 className="mb-2 font-bold">Deine Waffen ({g.weapons.length} von {MAX_WEAPONS})</h3>
-          <div className="grid grid-cols-6 gap-2">
-            {Array.from({ length: MAX_WEAPONS }, (_, i) => {
-              const w = g.weapons[i];
-              return w ? (
-                <button key={i} type="button" onClick={() => setPicked(pick === i ? null : i)} aria-pressed={pick === i} aria-label={`${WEAPONS[w.id].name}, Stufe ${w.tier}`}
-                  className={`relative grid aspect-square place-items-center rounded-control border-2 ${TIER_STYLE[w.tier - 1]} ${pick === i ? "bg-primary-soft" : "bg-surface-2"}`}>
-                  <WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-10 max-w-full" />
-                  <span className="absolute bottom-0 right-1 text-xs font-bold text-muted">{w.tier}</span>
-                  {g.canMerge(i) && <span className="absolute -right-1 -top-1 size-3 rounded-full bg-primary" aria-hidden />}
-                </button>
-              ) : <div key={i} className="aspect-square rounded-control border-2 border-dashed border-line" />;
-            })}
-          </div>
-          <div className="mt-2 flex min-h-12 flex-wrap items-center gap-2 text-sm text-muted">
-            {pick === null ? <>Waffe antippen, um sie zu verschmelzen oder zu verkaufen. Zwei gleiche ergeben eine stärkere.</> : (
-              <>
-                <span className="grow">{WEAPONS[g.weapons[pick].id].name}, Stufe {g.weapons[pick].tier}: {weaponFacts(g.weapons[pick].id, g.weapons[pick].tier)}</span>
-                <Button onClick={() => { send(Cmd.Merge + pick); setPicked(null); }} disabled={!g.canMerge(pick)}>Verschmelzen</Button>
-                <Button onClick={() => { send(Cmd.Sell + pick); setPicked(null); }} disabled={g.weapons.length < 2}>Verkaufen (+{g.sellPrice(g.weapons[pick])})</Button>
-              </>
-            )}
-          </div>
-          {g.items.length > 0 && (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {g.items.map(({ id, count }) => {
-                return <li key={id} title={ITEM_BY_ID.get(id)!.name} className="flex items-center gap-1 rounded-control bg-coin-soft px-2 py-1 text-sm text-coin"><ItemIcon id={id} size={16} /> {ITEM_BY_ID.get(id)!.name}{count > 1 && ` ×${count}`}</li>;
-              })}
-            </ul>
-          )}
-        </section>
-        <section>
-          <h3 className="mb-2 font-bold">Deine Werte</h3>
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-sm">
-            {(Object.keys(STAT_INFO) as StatKey[]).map((k) => (
-              <div key={k} className="flex justify-between gap-2"><dt className="text-muted">{STAT_INFO[k].label}</dt><dd className={`font-bold ${g.stats[k] < 0 ? "text-danger" : ""}`}>{g.stats[k]}{STAT_INFO[k].unit}</dd></div>
-            ))}
-          </dl>
-        </section>
-      </div>
-      {next.room !== g.waveDef(g.wave).room && <p className="mt-5 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
-      <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${ENEMIES[next.boss].name})`}</Button>
-    </Panel>
-  );
-}
-
-interface EndProps { g: OmageddonEngine; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null; again: () => void; toMenu: () => void; goOn: () => void; feedbackSent: boolean; onFeedback: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
-
-function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, goOn, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
-  const result = saving.state === "done" ? saving.result : null;
-  const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
-  const wait = busy || saving.state === "saving";
-  const won = g.phase === "won";
-  // Bestwert und Platz der Rangliste, die zu diesem Ende gehört
-  const stand = result && (result.endless ?? result);
-  // Die beiden Ziele, die am nächsten sind
-  const next = UNLOCKS.filter((u) => !isDone(u, progress)).sort((x, y) => y.value(progress) / y.goal - x.value(progress) / x.goal).slice(0, 2);
-  const facts: [string, string][] = [
-    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${WAVES.length}`], ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)], ["Level", String(g.level)],
-  ];
-  return (
-    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? "Geschafft! HELFI ist abgestürzt." : "Geschafft! HELFI gibt auf.") : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
-      {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Dein Sieg über HELFI zählt natürlich weiter."}</p>}
-      {won && !g.endless && <p className="mb-3 text-muted">Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.</p>}
-      <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
-      <div className="mb-4 min-h-6 text-muted" aria-live="polite">
-        {saving.state === "saving" && <p>Punkte. Dein Lauf wird gewertet …</p>}
-        {stand && <p>Punkte. {stand.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${stand.best.toLocaleString("de-DE")}.`}{stand.place && ` Platz ${stand.place} in der ${g.endless ? "Endlos-Rangliste" : "Rangliste"}.`}</p>}
-        {saving.state === "failed" && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="font-semibold text-danger">Nicht gewertet: {saving.error}</p>
-            {saving.retry && <Button onClick={retry}><RefreshCw size={16} /> Nochmal senden</Button>}
-          </div>
-        )}
-      </div>
-      <dl className="mb-5 grid grid-cols-2 gap-3">
-        {facts.map(([k, v]) => <div key={k} className="rounded-control bg-surface-2 p-3"><dt className="text-sm text-muted">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
-      </dl>
-      {won && !g.endless && (
-        <section className="mb-5 rounded-card border-2 border-primary bg-primary-soft p-3">
-          <h3 className="font-extrabold">{ENDLESS.name}: Endlos-Modus</h3>
-          <p className="mb-3 text-sm text-muted">Spiel mit deiner Ausrüstung weiter, bis Schluss ist. Die Gegner kommen bunt gemischt und werden jede Welle stärker. Dein Sieg ist schon gewertet, fürs Weiterspielen gibt es eine eigene Rangliste.</p>
-          <Button primary onClick={goOn} disabled={wait} className="w-full"><Play size={18} /> Weiter mit Welle {g.wave + 1}</Button>
-        </section>
-      )}
-      {fresh.length > 0 && (
-        <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
-          <h3 className="mb-2 font-extrabold text-coin">Neu freigeschaltet!</h3>
-          <ul className="flex flex-wrap gap-4">
-            {fresh.map((u) => <li key={u.id} className="flex w-24 flex-col items-center gap-1 text-center text-sm font-bold"><UnlockPicture u={u} className="size-16" />{unlockName(u)}</li>)}
-          </ul>
-        </section>
-      )}
-      {result && next.length > 0 && (
-        <section className="mb-5">
-          <h3 className="mb-2 font-bold">Als Nächstes</h3>
-          <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
-        </section>
-      )}
-      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={!!g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
-      {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
-      {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
-      <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-        <Button primary={!won || g.endless} onClick={again} disabled={wait} className="grow">Nochmal</Button>
-        <Button onClick={toMenu} disabled={wait} className="grow">Figur und Waffe wählen</Button>
       </div>
     </Panel>
   );

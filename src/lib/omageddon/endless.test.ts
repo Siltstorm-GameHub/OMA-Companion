@@ -55,7 +55,7 @@ test("Weiter geht es nur nach einem Sieg und nur einmal", () => {
 
 test("Server spielt Endlos-Läufe bis zum gleichen Ergebnis nach", () => {
   const { seed, game, inputs } = run;
-  const g = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], inputs, frames: game.frame, elapsedMs: (game.frame / 60) * 1000 });
+  const g = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], danger: 1, inputs, frames: game.frame, elapsedMs: (game.frame / 60) * 1000 });
   assert.ok(g?.endless);
   assert.deepEqual([g.score, g.wave, g.kills, g.win], [game.score, game.wave, game.kills, game.win]);
 });
@@ -64,7 +64,7 @@ test("Fortschritt: Sieg und Endlos zusammen zählen genauso viel wie ein Stück"
   const { seed, game, inputs } = run;
   const shift = inputs.findIndex((i) => i % 256 === Cmd.Endless);
   const frames = Math.floor(inputs[shift] / 256);
-  const won = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], inputs: inputs.slice(0, shift), frames, elapsedMs: 1e9 });
+  const won = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], danger: 1, inputs: inputs.slice(0, shift), frames, elapsedMs: 1e9 });
   assert.equal(won?.phase, "won");
   assert.deepEqual(addRun(addRun(EMPTY_PROGRESS, won), game, true), addRun(EMPTY_PROGRESS, game));
   assert.equal(addRun(EMPTY_PROGRESS, game).wins, 1);

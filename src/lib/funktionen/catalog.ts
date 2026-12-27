@@ -257,12 +257,16 @@ export const FEATURES: FeatureDef[] = [
       "**Gegner:** Saugroboter rasen geradeaus, bis sie irgendwo anstoßen. Toaster werfen Toast, der dort landet, wo es am Boden leuchtet. Der falsche Enkel klaut Münzen und rennt weg: Erwischst du ihn, bekommst du sie zurück. Der Lautsprecher ruft Verstärkung, schalte ihn also zuerst aus.\n\n" +
       "**Räume:** In der Küche rutschst du auf Pfützen. Im Garten und im Keller halten Beete, Zwerge und Fernseher Gegner und Schüsse auf.\n\n" +
       "**Freischaltungen:** Mit deinen Läufen schaltest du drei Waffen, sechs Gegenstände und vier Figuren frei. Sie bringen Abwechslung, aber keine besseren Werte.\n\n" +
+      "**Schwierigkeit:** Es gibt fünf Stufen, von „Kaffeeklatsch“ bis „OMAgeddon“. Du beginnst auf Stufe 1, jeder Sieg auf deiner höchsten Stufe schaltet die nächste frei. Weiter oben halten die Gegner mehr aus, ab Stufe 3 kommen goldene Anführer dazu. Dafür gibt es bis zu zweieinhalbmal so viele Punkte.\n\n" +
+      "**Wochenlauf:** Von Montag bis Sonntag spielen alle mit derselben Figur und Waffe auf derselben Stufe gegen dieselben Wellen. Du darfst es so oft versuchen, wie du willst, dein bester Lauf der Woche zählt.\n\n" +
+      "**Gegenstände mit Wirkung:** Manche Gegenstände können mehr als Werte ändern. Die Dauerwelle verschießt Blitze, das Sofakissen fängt den ersten Treffer jeder Welle ab, der Gartenzwerg lenkt Gegner ab. Mit dem Schloss hältst du ein Angebot für den nächsten Laden fest. Tippst du dort einen deiner Werte an, steht da, was er bewirkt.\n\n" +
+      "**Ton:** Geräusche und Musik stellst du im Pausenmenü getrennt ein.\n\n" +
       "**Figuren:** Jede hat ihre Besonderheit. Köchin **Hilde** hält viel aus, und besiegte Gegner lassen manchmal heilende Suppe fallen. Rennfahrerin **Rosi** rammt Gegner, wenn sie länger geradeaus läuft. Kartenhai **Gerda** mischt am Küchentisch nach jeder Welle einmal gratis neu, dafür schwankt ihr Schaden stark. Bastler **Heinz** stellt kleine Geschütze auf und trifft selbst schwächer.\n\n" +
       "**Endlos-Modus:** Nach einem Sieg kannst du mit deiner Ausrüstung weiterspielen. Gegner und Räume sind dann bunt gemischt, die Gegner werden mit jeder Welle stärker, und alle fünf Wellen wartet ein Endgegner. Dein Sieg ist da schon gewertet.\n\n" +
-      "**Ranglisten:** Es zählt jeweils dein bester Lauf, der Endlos-Modus hat eine eigene Rangliste. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
+      "**Ranglisten:** Es zählt jeweils dein bester Lauf, der Endlos-Modus und der Wochenlauf haben eigene Ranglisten. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
     steps: [
-      "Figur und Startwaffe wählen und den Lauf starten",
-      "Laufen mit WASD, Pfeiltasten oder Controller, am Handy mit dem Finger ziehen",
+      "Figur, Startwaffe und Schwierigkeit wählen und den Lauf starten",
+      "Laufen mit WASD, Pfeiltasten oder Controller, am Handy mit dem Finger ziehen. Mit dem Controller bedienst du auch alle Menüs",
       "Münzen einsammeln und zwischen den Wellen am Küchentisch Waffen und Gegenstände kaufen",
       "Zwei gleiche Waffen zu einer stärkeren verschmelzen",
       "Nach dem Lauf antippen, was dir gefallen hat und was nicht",
