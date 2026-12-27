@@ -16,7 +16,7 @@ const DASHBOARD_DIR = join(process.cwd(), "src", "app", "(app)", "(dashboard)");
 const IGNORE: Record<string, string> = {
   "/feed": "leitet in den Admin-Bereich weiter",
   "/community-board/roadmap": "leitet auf /funktionen weiter",
-  "/games": "Übersicht von GameSwipe und Blocks (beide eigene Funktionen)",
+  "/games": "Übersicht von GameSwipe, Blocks und OMAgeddon (alle eigene Funktionen)",
 };
 
 /** Alle Seiten-Pfade unter (dashboard), ohne Admin und ohne Routengruppen "(…)" */

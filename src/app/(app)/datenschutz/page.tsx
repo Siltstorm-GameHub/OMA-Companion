@@ -47,7 +47,7 @@ export default function DatenschutzPage() {
       <h3>Nutzung der App</h3>
       <ul>
         <li>Event- und Turnieranmeldungen, Ergebnisse, Platzierungen, Tipps und Abstimmungen</li>
-        <li>Punkte- und Münz-Buchungen, Quest-Fortschritt, Spielstände (Battle Cards, OMA Quest)</li>
+        <li>Punkte- und Münz-Buchungen, Quest-Fortschritt, Spielstände (Battle Cards, OMA Quest, OMAgeddon)</li>
         <li>
           Screenshots als Ergebnis-Nachweis — werden 7 Tage nach Abschluss der Turnierphase, spätestens nach
           14 Tagen, automatisch gelöscht

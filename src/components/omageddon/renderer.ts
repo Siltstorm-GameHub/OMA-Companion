@@ -1,0 +1,723 @@
+// ============================================
+// OMAgeddon — Darstellung mit PixiJS
+// ============================================
+// Liest den Zustand der Spiellogik und zeichnet ihn, verändert ihn aber nie. Zwischen zwei Ticks wird
+// interpoliert (`alpha`), damit es auch auf 120-Hz-Bildschirmen weich läuft. Eigene Effekte sind bewusst
+// blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
+
+import { Application, BitmapText, Container, Sprite, Texture } from "pixi.js";
+import { ARENA_H, ARENA_W, type EnemyKind } from "@/lib/omageddon/data";
+import { slotOffset, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
+import { FLASH_SPRITES, GROUND_MARGIN, groundSvg, SPRITE_DEFS, type SpriteName } from "./sprites";
+
+/** Texturpixel je Welt-Einheit (Luft nach oben für hochauflösende Bildschirme) */
+const TEX_RES = 2.5;
+const TAU = Math.PI * 2;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>>; ground: Texture };
+let texturesReady: Promise<Textures> | null = null;
+
+async function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
+  const img = new Image();
+  img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(w);
+  c.height = Math.ceil(h);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+function whiten(c: HTMLCanvasElement): HTMLCanvasElement {
+  const w = document.createElement("canvas");
+  w.width = c.width;
+  w.height = c.height;
+  const ctx = w.getContext("2d")!;
+  ctx.drawImage(c, 0, 0);
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.fillRect(0, 0, w.width, w.height);
+  return w;
+}
+
+function loadTextures(): Promise<Textures> {
+  return (texturesReady ??= (async () => {
+    const out = { frames: {}, flash: {} } as Textures;
+    const ground = async () => {
+      const k = 1.35, w = ARENA_W + GROUND_MARGIN * 2, h = ARENA_H + GROUND_MARGIN * 2;
+      out.ground = Texture.from(await rasterize(groundSvg(ARENA_W, ARENA_H), w * k, h * k));
+    };
+    await Promise.all([ground(), ...(Object.keys(SPRITE_DEFS) as SpriteName[]).map(async (name) => {
+      const { svg, frames, box, scale } = SPRITE_DEFS[name];
+      // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
+      const k = scale < 0.05 ? 1.2 : scale * TEX_RES;
+      const pics = await Promise.all((frames ?? [svg]).map((f) => rasterize(f, box[2] * k, box[3] * k)));
+      const tex = pics.map((c) => Texture.from(c));
+      out[name] = tex[0];
+      out.frames[name] = tex;
+      if (FLASH_SPRITES.includes(name)) out.flash[name] = pics.map((c) => Texture.from(whiten(c)));
+    })]);
+    return out;
+  })());
+}
+
+const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0x7e9cf0, boss: 0x4a5378 };
+/** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
+const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
+
+type Mode = "streak" | "shard" | "puff" | "ember" | "strand";
+interface ParticleOptions { x: number; y: number; angle?: number; spread?: number; speed: number; size: number; life: number; tint: number; alpha?: number }
+interface Particle { s: Sprite; mode: Mode; x: number; y: number; vx: number; vy: number; z: number; vz: number; life: number; max: number; size: number; spin: number; alpha: number }
+interface Fx { s: Sprite; life: number; max: number; update: (s: Sprite, t: number) => void }
+interface Num { t: BitmapText; x: number; y: number; vx: number; life: number; big: boolean }
+
+export class GameRenderer {
+  private app = new Application();
+  private world = new Container();
+  private ground = new Container();
+  private decals = new Container();
+  private actors = new Container();
+  private air = new Container();
+  /** Leuchtendes: wird addiert statt überdeckt */
+  private light = new Container();
+  private numbers = new Container();
+  private vignette!: Sprite;
+  private shade!: Sprite;
+  private born = new Map<string, number>();
+  private font = "Arial";
+  private dust = 0;
+  private tex!: Textures;
+  private ready = false;
+  private dead = false;
+
+  private drawn: OmageddonEngine | null = null;
+  private sprites = new Map<string, Sprite>();
+  private used = new Set<string>();
+  private free: Sprite[] = [];
+  private particles: Particle[] = [];
+  private fx: Fx[] = [];
+  private nums: Num[] = [];
+  private numPool: BitmapText[] = [];
+
+  private hero = new Container();
+  private body!: Sprite;
+  private tail!: Sprite;
+  private shoeL!: Sprite;
+  private shoeR!: Sprite;
+  private facing = 1;
+  private walk = 0;
+  private levelGlow = 0;
+  private shake = 0;
+  private hurtFlash = 0;
+  private time = 0;
+  private viewW = 1;
+  private viewH = 1;
+  private zoom = 1;
+  private camX = ARENA_W / 2;
+  private camY = ARENA_H / 2;
+  /** Wackeln und Blitzen reduzieren (Systemeinstellung „Bewegung reduzieren“) */
+  calm = false;
+
+  async init(host: HTMLElement): Promise<void> {
+    const [tex] = await Promise.all([
+      loadTextures(),
+      this.app.init({
+        resizeTo: host, background: "#06070f", antialias: true, preference: "webgl", autoStart: false, sharedTicker: false,
+        resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true,
+      }),
+    ]);
+    if (this.dead) { this.app.destroy(true, { children: true }); return; }
+    this.tex = tex;
+    this.calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    host.appendChild(this.app.canvas);
+    this.app.canvas.style.display = "block";
+    this.actors.sortableChildren = true;
+    this.world.addChild(this.ground, this.decals, this.actors, this.air, this.light, this.numbers);
+    this.shade = new Sprite(tex.shade);
+    this.vignette = new Sprite(tex.danger);
+    this.app.stage.addChild(this.world, this.shade, this.vignette);
+    this.font = getComputedStyle(document.body).fontFamily || "Arial";
+    const floor = new Sprite(tex.ground);
+    floor.position.set(-GROUND_MARGIN);
+    floor.width = ARENA_W + GROUND_MARGIN * 2;
+    floor.height = ARENA_H + GROUND_MARGIN * 2;
+    this.ground.addChild(floor);
+    this.buildHero();
+    this.ready = true;
+  }
+
+  destroy(): void {
+    this.dead = true;
+    if (!this.ready) return;
+    this.ready = false;
+    // Texturen bleiben für die nächste Runde im Speicher
+    this.app.destroy(true, { children: true, texture: false });
+  }
+
+  /** Alles Flüchtige entfernen (neue Welle, neuer Lauf). */
+  clear(): void {
+    for (const p of this.particles) this.recycle(p.s);
+    for (const f of this.fx) this.recycle(f.s);
+    for (const n of this.nums) { n.t.visible = false; this.numPool.push(n.t); }
+    this.particles = [];
+    this.fx = [];
+    this.nums = [];
+    this.shake = this.hurtFlash = this.levelGlow = 0;
+  }
+
+  // ── Aufbau ──
+
+  private part(name: SpriteName): Sprite {
+    const s = new Sprite(this.tex[name]);
+    this.fit(s, name);
+    return s;
+  }
+
+  /** Ankerpunkt und Größe so setzen, dass 0/0 der Zeichnung auf der Position liegt */
+  private fit(s: Sprite, name: SpriteName, k = 1): void {
+    const { box, scale } = SPRITE_DEFS[name];
+    s.anchor.set(-box[0] / box[2], -box[1] / box[3]);
+    const f = (box[2] * scale * k) / s.texture.width;
+    s.scale.set(f, f);
+  }
+
+  private buildHero(): void {
+    this.tail = this.part("omaTail");
+    this.shoeL = this.part("shoeL");
+    this.shoeR = this.part("shoeR");
+    this.body = this.part("omaNormal");
+    this.hero.addChild(this.tail, this.shoeL, this.shoeR, this.body);
+    this.actors.addChild(this.hero);
+  }
+
+  // ── Sprite-Verwaltung ──
+
+  private take(layer: Container, tex: Texture): Sprite {
+    const s = this.free.pop() ?? new Sprite();
+    s.texture = tex;
+    s.visible = true;
+    s.alpha = 1;
+    s.tint = 0xffffff;
+    s.rotation = 0;
+    s.zIndex = 0;
+    s.blendMode = layer === this.light ? "add" : "normal";
+    layer.addChild(s);
+    return s;
+  }
+  private recycle(s: Sprite): void {
+    s.visible = false;
+    s.removeFromParent();
+    this.free.push(s);
+  }
+  /** Sprite zu einem Objekt der Spiellogik holen oder anlegen */
+  private keep(key: string, layer: Container, name: SpriteName, k = 1): Sprite {
+    this.used.add(key);
+    let s = this.sprites.get(key);
+    if (!s) {
+      s = this.take(layer, this.tex[name]);
+      this.sprites.set(key, s);
+      this.born.set(key, this.time);
+      this.fit(s, name, k);
+    }
+    return s;
+  }
+
+  private emit(mode: Mode, count: number, o: ParticleOptions): void {
+    if (this.particles.length > 420) return;
+    const tex = { streak: this.tex.streak, shard: this.tex.shard, puff: this.tex.smoke, ember: this.tex.glow, strand: this.tex.strand }[mode];
+    for (let i = 0; i < count; i++) {
+      const a = (o.angle ?? 0) + (Math.random() - 0.5) * (o.spread ?? TAU), v = o.speed * (0.35 + Math.random() * 0.8);
+      const s = this.take(mode === "streak" || mode === "ember" ? this.light : this.air, tex);
+      s.anchor.set(0.5);
+      s.tint = o.tint;
+      s.rotation = mode === "streak" ? a : Math.random() * TAU;
+      const max = o.life * (0.65 + Math.random() * 0.6);
+      this.particles.push({
+        s, mode, x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * (mode === "shard" ? 0.7 : 1), z: 0, vz: mode === "shard" ? 2.5 + Math.random() * 4 : 0,
+        life: max, max, size: o.size * (0.6 + Math.random() * 0.7), spin: (Math.random() - 0.5) * (mode === "puff" ? 0.05 : 0.45), alpha: o.alpha ?? 1,
+      });
+    }
+  }
+
+  /** Kurzes Aufleuchten */
+  private flashAt(x: number, y: number, size: number, tint: number, alpha: number, max: number): void {
+    const s = this.effect("glow", max, (sp, t) => { sp.alpha = alpha * (1 - t); sp.width = sp.height = size * (0.8 + t * 0.4); }, this.light);
+    s.position.set(x, y);
+    s.tint = tint;
+  }
+
+  private decal(name: SpriteName, x: number, y: number, w: number, h: number, tint: number, alpha: number, max: number): void {
+    const s = this.effect(name, max, (sp, t) => { sp.alpha = alpha * Math.min(1, (1 - t) * 2.5); }, this.decals);
+    s.position.set(x, y);
+    s.width = w;
+    s.height = h;
+    s.tint = tint;
+  }
+
+  private effect(name: SpriteName, max: number, update: Fx["update"], layer = this.air): Sprite {
+    const s = this.take(layer, this.tex[name]);
+    const { box } = SPRITE_DEFS[name];
+    s.anchor.set(-box[0] / box[2], -box[1] / box[3]);
+    this.fx.push({ s, life: 0, max, update });
+    update(s, 0);
+    return s;
+  }
+
+  private number(x: number, y: number, text: string, tint: number, big = false): void {
+    if (this.nums.length > 60 && !big) return;
+    let t = this.numPool.pop();
+    if (!t) {
+      t = new BitmapText({ text: "", style: { fontFamily: this.font, fontWeight: "800", fontSize: 44, fill: "#ffffff", stroke: { color: "#07070d", width: 9 } } });
+      t.anchor.set(0.5);
+      this.numbers.addChild(t);
+    }
+    t.visible = true;
+    t.text = text;
+    t.tint = tint;
+    this.nums.push({ t, x: x + (Math.random() - 0.5) * 18, y, vx: (Math.random() - 0.5) * 0.8, life: 0, big });
+  }
+
+  // ── Ereignisse ──
+
+  onEvents(events: GameEvent[], g: OmageddonEngine): void {
+    if (!this.ready) return;
+    for (const e of events) {
+      switch (e.type) {
+        case "hit": {
+          const a = Math.atan2(e.y - g.y, e.x - g.x), y = e.y + 18;
+          this.number(e.x, e.y, String(e.damage), e.crit ? 0xffd04a : 0xffffff, e.crit);
+          this.emit("streak", e.crit ? 7 : 3, { x: e.x, y, angle: a, spread: 1.8, speed: e.crit ? 11 : 8, size: e.crit ? 11 : 8, life: 13, tint: e.crit ? 0xffd04a : 0xe8f4ff });
+          this.flare(e.x, y, e.crit ? 74 : 40, e.crit ? 0xffd04a : 0xffffff);
+          break;
+        }
+        case "kill": this.death(e.kind, e.x, e.y, g); break;
+        case "stab": case "beam": this.attack(e, g); break;
+        case "sweep": this.sweep(e, g); break;
+        case "parry":
+          this.flare(e.x, e.y, 80, 0xffffff);
+          this.emit("streak", 6, { x: e.x, y: e.y, speed: 10, size: 10, life: 14, tint: 0xff8ab4 });
+          break;
+        case "boom": this.explosion(e.x, e.y, e.radius); break;
+        case "hurt":
+          this.hurtFlash = 1;
+          this.shake = Math.max(this.shake, 9);
+          this.number(g.x, g.y - 70, `-${e.damage}`, 0xff5c6c, true);
+          this.emit("streak", 10, { x: g.x, y: g.y, speed: 10, size: 12, life: 18, tint: 0xff4d5e });
+          this.flashAt(g.x, g.y, 230, 0xff2d45, 0.6, 12);
+          break;
+        case "coin":
+          this.flare(e.x, e.y, 34, 0xffd04a);
+          this.emit("ember", 2, { x: e.x, y: e.y, speed: 2.5, size: 14, life: 16, tint: 0xffc02e });
+          break;
+        case "level":
+          this.levelGlow = 70;
+          this.ring(g.x, g.y, 150, 0xffc02e, 30);
+          this.flashAt(g.x, g.y, 420, 0xffb020, 0.55, 30);
+          this.emit("ember", 18, { x: g.x, y: g.y, speed: 6, size: 22, life: 38, tint: 0xffd04a });
+          this.number(g.x, g.y - 96, "LEVEL!", 0xffd04a, true);
+          break;
+        case "enemyShot": this.flashAt(e.x, e.y, 90, 0xff3d86, 0.7, 9); break;
+        case "bossSpawn":
+          this.shake = 16;
+          this.ring(g.bossEnemy?.x ?? ARENA_W / 2, g.bossEnemy?.y ?? 190, 300, 0x6aa8ff, 34);
+          this.flashAt(g.bossEnemy?.x ?? ARENA_W / 2, g.bossEnemy?.y ?? 190, 700, 0x4a8cff, 0.7, 26);
+          break;
+        case "waveStart": this.clear(); this.camX = g.x; this.camY = g.y; break;
+        case "lost":
+          this.emit("puff", 8, { x: g.x, y: g.y, speed: 3, size: 90, life: 60, tint: 0xbcc1d2, alpha: 0.5 });
+          this.emit("strand", 16, { x: g.x, y: g.y, speed: 8, size: 40, life: 60, tint: 0xd0303f });
+          this.flashAt(g.x, g.y, 420, 0xff5c6c, 0.7, 24);
+          this.shake = 14;
+          break;
+      }
+    }
+  }
+
+  private ring(x: number, y: number, radius: number, tint: number, max: number): void {
+    const s = this.effect("ring", max, (sp, t) => { const o = 1 - (1 - t) ** 3; sp.alpha = 0.75 * (1 - t); sp.width = sp.height = radius * 2.35 * (0.3 + o * 0.7); }, this.light);
+    s.position.set(x, y);
+    s.tint = tint;
+  }
+
+  private flare(x: number, y: number, size: number, tint: number): void {
+    const s = this.effect("flare", 8, (sp, t) => { sp.alpha = 0.95 * (1 - t * t); sp.width = sp.height = size * (0.5 + t * 0.7); }, this.light);
+    s.position.set(x, y);
+    s.rotation = Math.random() * TAU;
+    s.tint = tint;
+  }
+
+  private attack(e: Extract<GameEvent, { type: "stab" | "beam" }>, g: OmageddonEngine): void {
+    const w = g.weapons[e.slot];
+    if (!w) return;
+    const off = slotOffset(e.slot, g.weapons.length);
+    const tint = TIER_TINT[w.tier - 1], a = Math.atan2(e.dy, e.dx);
+    const beam = e.type === "beam";
+    // Aus der Waffenspitze, nicht aus der Mitte
+    const x = g.x + off.x + e.dx * (beam ? 44 : 10), y = g.y + off.y + e.dy * (beam ? 44 : 10), length = Math.max(20, e.length - (beam ? 44 : 10));
+    const len = length / this.tex[e.type].width, h = this.tex[e.type].height;
+    if (beam) {
+      const color = w.tier === 1 ? 0x2dd4bf : tint;
+      const outer = this.effect("beam", 15, (s, t) => { s.alpha = 0.7 * (1 - t); s.scale.set(len, ((46 + w.tier * 20) / h) * (1 - t * 0.6)); }, this.light);
+      const core = this.effect("beam", 9, (s, t) => { s.alpha = 1 - t * t; s.scale.set(len, ((15 + w.tier * 7) / h) * (1 - t * 0.8)); }, this.light);
+      for (const s of [outer, core]) { s.position.set(x, y); s.rotation = a; }
+      outer.tint = color;
+      core.tint = 0xf4fffd;
+      const ex = x + e.dx * length, ey = y + e.dy * length;
+      this.flashAt(x, y, 70 + w.tier * 22, color, 0.9, 8);
+      this.flashAt(ex, ey, 80 + w.tier * 24, color, 0.8, 11);
+      this.emit("streak", 4 + w.tier, { x: ex, y: ey, angle: a, spread: 2.6, speed: 9, size: 9, life: 15, tint: color });
+      for (let k = 0; k < 2 + w.tier; k++) {
+        const d = Math.random() * length;
+        this.emit("ember", 1, { x: x + e.dx * d, y: y + e.dy * d, speed: 1.6, size: 13, life: 22, tint: color });
+      }
+      return;
+    }
+    // Drei schnelle Stiche: einer genau, zwei leicht versetzt
+    for (const k of [0, -1, 1]) {
+      const s = this.effect("stab", k ? 10 : 8, (sp, t) => {
+        const grow = Math.min(1, 0.45 + t * 1.6);
+        sp.alpha = (k ? 0.4 : 0.85) * (1 - t * t);
+        sp.scale.set(len * grow * (k ? 0.86 : 1), ((26 + w.tier * 12) / h) * (1 - t * 0.55) * (k ? 0.7 : 1));
+      }, this.light);
+      s.position.set(x, y);
+      s.rotation = a + k * 0.11;
+      s.tint = tint;
+    }
+    if (w.tier > 1) this.flashAt(x + e.dx * length * 0.8, y + e.dy * length * 0.8, 60 + w.tier * 20, tint, 0.6, 9);
+  }
+
+  private sweep(e: Extract<GameEvent, { type: "sweep" }>, g: OmageddonEngine): void {
+    const w = g.weapons[e.slot];
+    if (!w) return;
+    const off = slotOffset(e.slot, g.weapons.length), a = Math.atan2(e.dy, e.dx), x = g.x + off.x, y = g.y + off.y;
+    const size = (e.length * 2.2) / 200;
+    for (const k of [0, 1]) {
+      const s = this.effect("slash", 11 + k * 5, (sp, t) => {
+        sp.alpha = (k ? 0.25 : 0.6) * (1 - t * t);
+        sp.rotation = a - 1 + (1 - (1 - t) ** 3) * 1.7 - k * 0.3;
+      }, this.light);
+      s.position.set(x, y);
+      s.scale.set((size * 200) / this.tex.slash.width * 1.1);
+      s.tint = TIER_TINT[w.tier - 1];
+    }
+  }
+
+  private explosion(x: number, y: number, r: number): void {
+    const big = r > 70;
+    this.decal("scorch", x, y, r * 1.9, r * 1.5, 0xffffff, 0.42, 110);
+    this.flashAt(x, y, r * 3.4, 0x9a6bff, 0.85, 16);
+    this.flashAt(x, y, r * 1.7, 0xffffff, 0.95, 8);
+    this.ring(x, y, r, 0xcbb4ff, 20);
+    this.emit("puff", big ? 7 : 3, { x, y, speed: r / 24, size: r * 0.95, life: 34, tint: 0x8a72c8, alpha: 0.42 });
+    this.emit("streak", big ? 14 : 6, { x, y, speed: r / 6.5, size: 13, life: 18, tint: 0xe2d4ff });
+    this.emit("strand", big ? 11 : 4, { x, y, speed: r / 11, size: big ? 36 : 24, life: 40, tint: 0xb094ff });
+    this.shake = Math.max(this.shake, big ? 5 : 2);
+  }
+
+  private death(kind: EnemyKind, x: number, y: number, g: OmageddonEngine): void {
+    const tint = KIND_TINT[kind], a = Math.atan2(y - g.y, x - g.x);
+    if (kind === "boss") {
+      this.shake = 24;
+      this.decal("scorch", x, y, 460, 330, 0xffffff, 0.9, 400);
+      this.flashAt(x, y, 1100, 0x5aa2ff, 0.95, 36);
+      this.flashAt(x, y, 420, 0xffffff, 1, 18);
+      for (const [r, m] of [[190, 26], [320, 40], [460, 56]]) this.ring(x, y, r, 0x9ad0ff, m);
+      this.emit("shard", 34, { x, y, speed: 11, size: 38, life: 80, tint });
+      this.emit("shard", 18, { x, y, speed: 9, size: 30, life: 80, tint: 0x3f8cff });
+      this.emit("puff", 14, { x, y, speed: 6, size: 190, life: 80, tint: 0x4a5070, alpha: 0.55 });
+      this.emit("streak", 34, { x, y, speed: 24, size: 20, life: 34, tint: 0xffd98a });
+      return;
+    }
+    // Weißer Umriss platzt auf, Splitter fliegen in Schlagrichtung, am Boden bleibt ein Klecks
+    const { box, scale } = SPRITE_DEFS[kind];
+    const ghost = this.effect("dot", 7, (s, t) => { s.alpha = 0.9 * (1 - t); s.width = box[2] * scale * (1 + t * 0.5); s.height = box[3] * scale * (1 - t * 0.45); });
+    ghost.texture = this.tex.flash[kind]![0];
+    ghost.position.set(x, y);
+    this.decal("splat", x, y + 10, 78, 46, tint, 0.3, 320);
+    this.flashAt(x, y, 150, tint, 0.65, 12);
+    this.emit("shard", kind === "snail" ? 9 : 6, { x, y, angle: a, spread: 3, speed: 6, size: 19, life: 40, tint });
+    this.emit("puff", 3, { x, y, speed: 1.8, size: 52, life: 26, tint, alpha: 0.35 });
+    this.emit("streak", 5, { x, y, angle: a, spread: 2.2, speed: 10, size: 10, life: 16, tint: 0xffe8c8 });
+  }
+
+  // ── Bild ──
+
+  /** `dt` in Ticks (1 = 1/60 s), 0 bei Pause */
+  draw(g: OmageddonEngine, alpha: number, dt: number): void {
+    if (!this.ready) return;
+    if (this.drawn !== g) {
+      // Neuer Lauf: die Nummern beginnen von vorn, alte Figuren dürfen nicht weiterverwendet werden
+      this.drawn = g;
+      for (const s of this.sprites.values()) this.recycle(s);
+      this.sprites.clear();
+      this.born.clear();
+    }
+    this.time += dt;
+    const px = lerp(g.px, g.x, alpha), py = lerp(g.py, g.y, alpha);
+    this.camera(px, py, dt);
+    this.used.clear();
+
+    for (const p of g.puddles) {
+      const s = this.keep(`p${p.id}`, this.decals, "puddle");
+      s.position.set(p.x, p.y);
+      s.alpha = Math.min(1, p.life / 50);
+    }
+    for (const m of g.marks) {
+      const s = this.keep(`m${m.id}`, this.decals, "mark", m.kind === "boss" ? 3.2 : 1);
+      s.position.set(m.x, m.y);
+      s.alpha = 0.65 + 0.3 * Math.sin(this.time * 0.35);
+      const l = this.keep(`ml${m.id}`, this.light, "glow");
+      const size = (m.kind === "boss" ? 420 : 105) * (1.15 - Math.min(1, m.t / 60) * 0.7);
+      l.position.set(m.x, m.y);
+      l.width = size;
+      l.height = size * 0.6;
+      l.tint = 0xff2d55;
+      l.alpha = 0.55;
+    }
+    for (const c of g.drops) {
+      const s = this.keep(`c${c.id}`, this.decals, "coin", c.value > 1 ? 1.25 : 1);
+      s.position.set(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + (c.pulled ? 0 : Math.sin(this.time * 0.09 + c.id) * 2.5));
+      // Münzen drehen sich und glänzen
+      s.scale.x = s.scale.y * (0.35 + 0.65 * Math.abs(Math.cos(this.time * 0.05 + c.id)));
+    }
+    this.drawEnemies(g, px, alpha);
+    this.drawWeapons(g, px, py, dt);
+    for (const l of g.lobs) {
+      const t = Math.min(1, (l.t + alpha) / l.total);
+      const x = lerp(l.x0, l.x1, t), y = lerp(l.y0, l.y1, t);
+      const sh = this.keep(`ls${l.id}`, this.decals, "shadow", 0.3);
+      sh.position.set(x, y);
+      const small = l.split === 0;
+      const s = this.keep(`l${l.id}`, this.air, l.split === 4 ? "yarn3" : l.split === 3 ? "yarn2" : "yarn1", small ? 0.55 : 1.15);
+      const lift = 4 * t * (1 - t) * (small ? 42 : 105);
+      s.position.set(x, y - lift);
+      s.rotation = t * (small ? 9 : 7);
+      if (dt > 0 && Math.random() < dt * (small ? 0.35 : 0.8)) this.emit("ember", 1, { x, y: y - lift, speed: 0.8, size: small ? 14 : 24, life: 16, tint: 0xffa04a });
+    }
+    for (const f of g.fangs) {
+      const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
+      const s = this.keep(`f${f.id}`, this.air, `teeth${f.tier as 1 | 2 | 3}`, 1.25);
+      s.position.set(x, y);
+      s.rotation = f.t * 0.38;
+      // Klappert im Flug
+      s.scale.y = s.scale.x * (0.85 + 0.2 * Math.sin(this.time * 0.9));
+      this.glowAt(`fg${f.id}`, x, y, 90 + f.tier * 14, f.tier === 1 ? 0xff8aa0 : TIER_TINT[f.tier - 1], 0.4);
+      if (dt > 0 && Math.random() < dt * 0.5) this.emit("ember", 1, { x, y, speed: 0.6, size: 18, life: 14, tint: f.tier === 1 ? 0xffb3c0 : TIER_TINT[f.tier - 1] });
+    }
+    for (const b of g.shots) {
+      const s = this.keep(`b${b.id}`, this.air, "shot");
+      s.position.set(lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+      s.rotation = this.time * 0.14 + b.id;
+      const l = this.keep(`bl${b.id}`, this.light, "glow");
+      l.position.copyFrom(s.position);
+      l.width = l.height = 74 + Math.sin(this.time * 0.4 + b.id) * 10;
+      l.tint = 0xff2d78;
+      l.alpha = 0.75;
+      if (dt > 0 && Math.random() < dt * 0.25) this.emit("ember", 1, { x: b.x - b.vx * 2, y: b.y - b.vy * 2, speed: 0.4, size: 20, life: 14, tint: 0xff3d86 });
+    }
+    this.drawHero(g, px, py, dt);
+
+    for (const [key, s] of this.sprites) if (!this.used.has(key)) { this.sprites.delete(key); this.born.delete(key); this.recycle(s); }
+    this.updateEffects(dt);
+    this.drawVignette(g);
+    this.app.render();
+  }
+
+  private camera(px: number, py: number, dt: number): void {
+    const w = this.app.screen.width, h = this.app.screen.height;
+    this.viewW = w;
+    this.viewH = h;
+    this.zoom = Math.max(0.5, w > h ? Math.min(w / 1150, h / 740) : Math.min(w / 600, h / 900));
+    const f = 1 - Math.pow(0.86, dt);
+    this.camX += (px - this.camX) * f;
+    this.camY += (py - this.camY) * f;
+    const hw = w / 2 / this.zoom, hh = h / 2 / this.zoom, pad = 60;
+    const limit = (v: number, half: number, size: number) => (half * 2 >= size + pad * 2 ? size / 2 : Math.max(half - pad, Math.min(size + pad - half, v)));
+    this.shade.width = w;
+    this.shade.height = h;
+    this.shade.alpha = 0.8;
+    const cx = limit(this.camX, hw, ARENA_W), cy = limit(this.camY, hh, ARENA_H);
+    const k = this.calm ? 0 : this.shake;
+    this.shake = this.shake < 0.3 ? 0 : this.shake * Math.pow(0.87, dt);
+    this.world.scale.set(this.zoom);
+    this.world.position.set(w / 2 - cx * this.zoom + Math.sin(this.time * 2.1) * k, h / 2 - cy * this.zoom + Math.cos(this.time * 2.7) * k);
+  }
+
+  private drawEnemies(g: OmageddonEngine, heroX: number, alpha: number): void {
+    for (const e of g.enemies) {
+      const x = lerp(e.px, e.x, alpha), y = lerp(e.py, e.y, alpha);
+      const boss = e.kind === "boss";
+      const name: SpriteName = boss && e.hp < e.maxHp / 2 ? "bossAngry" : e.kind;
+      const sh = this.keep(`es${e.id}`, this.decals, "shadow", e.radius / 34);
+      sh.position.set(x, y + e.radius * (boss ? 1.2 : 1.05));
+      const key = `e${e.id}`;
+      const s = this.keep(key, this.actors, e.kind);
+      const flash = g.phase === "wave" && e.flash < 4;
+      const frames = (flash ? this.tex.flash : this.tex.frames)[name]!;
+      const tex = frames[Math.floor(this.time * (e.kind === "bug" ? 0.22 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
+      if (s.texture !== tex) s.texture = tex;
+      // Aufploppen beim Erscheinen, Hüpfen im Lauf, beim Ausholen zusammenziehen, beim Treffer kurz aufblähen
+      const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale) / s.texture.width;
+      const age = this.time - (this.born.get(key) ?? 0);
+      const pop = age < 14 ? Math.min(1.12, 0.3 + age * 0.075) : 1;
+      const wave = this.time * (boss ? 0.1 : 0.2) + e.id * 1.7;
+      const wob = Math.sin(wave), hop = e.kind === "snail" ? 0 : Math.abs(Math.sin(wave)) * (boss ? 7 : 5);
+      const prep = e.windup > 0 ? 0.1 * Math.abs(Math.sin(this.time * 0.5)) + 0.06 : 0;
+      const hit = flash ? 0.12 : 0;
+      const flip = e.kind === "snail" && heroX > x ? -1 : 1;
+      s.scale.set(base * pop * flip * (1 + wob * 0.03 + prep + hit), base * pop * (1 - wob * 0.03 - prep * 0.7 + hit));
+      s.position.set(x, y - hop);
+      s.rotation = e.kind === "snail" ? 0 : wob * (boss ? 0.04 : 0.08);
+      s.zIndex = y + e.radius;
+      s.tint = e.windup > 0 && !flash ? 0xffc2d6 : 0xffffff;
+      if (e.windup > 0) this.glowAt(`eg${e.id}`, x, y - hop, e.radius * 5.5, 0xff2d78, 0.3 + 0.4 * Math.abs(Math.sin(this.time * 0.5)));
+      else if (boss) this.glowAt(`eg${e.id}`, x, y - hop, 420, name === "boss" ? 0x3f7cff : 0xff3040, 0.35);
+      if (e.tangle > 0) {
+        const t = this.keep(`et${e.id}`, this.actors, "tangle", e.radius / 25);
+        t.position.set(x, y - hop + 4);
+        t.zIndex = s.zIndex + 0.1;
+        t.alpha = Math.min(1, e.tangle / 18);
+      }
+    }
+  }
+
+  private glowAt(key: string, x: number, y: number, size: number, tint: number, alpha: number): void {
+    const s = this.keep(key, this.light, "glow");
+    s.position.set(x, y);
+    s.width = s.height = size;
+    s.tint = tint;
+    s.alpha = alpha;
+  }
+
+  private drawWeapons(g: OmageddonEngine, px: number, py: number, dt: number): void {
+    if (g.phase === "lost") return;
+    const n = g.weapons.length;
+    g.weapons.forEach((w, slot) => {
+      const off = slotOffset(slot, n);
+      const s = this.keep(`w${w.uid}-${w.tier}`, this.actors, `${w.id}${w.tier as 1 | 2 | 3}`);
+      const thrust = w.id === "needles" ? Math.max(0, 1 - w.since / 13) * 78 : w.id === "pan" ? Math.max(0, 1 - w.since / 16) * 46 : w.id === "spray" ? 0 : w.since < 10 ? -(10 - w.since) * 1.3 : 0;
+      const bob = Math.sin(this.time * 0.08 + slot) * 2.5;
+      s.position.set(px + off.x + w.dx * thrust, py + off.y + w.dy * thrust + bob);
+      // Die Pfanne schwingt durch, statt zuzustoßen
+      const swing = w.id === "pan" && w.since < 13 ? (1 - (1 - w.since / 13) ** 3) * 2 - 1 : 0;
+      s.rotation = Math.atan2(w.dy, w.dx) + swing * 1.1;
+      const f = Math.abs(s.scale.x);
+      s.scale.set(f, w.dx < 0 ? -f : f);
+      if (w.tier > 1) this.glowAt(`wg${w.uid}`, s.x, s.y, 64 + w.tier * 18, TIER_TINT[w.tier - 1], 0.26);
+      s.zIndex = py + off.y + 34;
+      // Die Sprühwolke läuft durch, solange die Dose Ziele trifft
+      if (w.id === "spray" && w.since < 21 && dt > 0 && Math.random() < dt * 0.75) {
+        const tint = [0xff9ed4, 0x7ff0df, 0xffd27a][w.tier - 1], angle = Math.atan2(w.dy, w.dx);
+        const x = s.x + w.dx * 38, y = s.y + w.dy * 38;
+        this.emit("puff", 1, { x, y, angle, spread: 0.8, speed: 15, size: 58 + w.tier * 12, life: 24, tint, alpha: 0.6 });
+        this.emit("ember", 1, { x, y, angle, spread: 0.8, speed: 20, size: 13, life: 20, tint });
+      }
+      // Geworfenes Knäuel ist kurz weg
+      s.alpha = (w.id === "yarn" || w.id === "teeth") && w.since < 24 ? w.since / 24 : 1;
+    });
+  }
+
+  private drawHero(g: OmageddonEngine, px: number, py: number, dt: number): void {
+    const vx = g.x - g.px, vy = g.y - g.py;
+    const moving = g.phase === "wave" && (vx !== 0 || vy !== 0);
+    if (Math.abs(vx) > 0.3) this.facing = vx > 0 ? 1 : -1;
+    this.walk += moving ? dt * 0.3 : 0;
+    const step = moving ? Math.sin(this.walk) : 0;
+    const sh = this.keep("hero-shadow", this.decals, "shadow", 1);
+    sh.position.set(px, py + 50);
+    // Lichtkegel: die Figur hebt sich ab, der Rest der Arena bleibt dunkler
+    const pool = this.keep("hero-light", this.decals, "glow");
+    pool.blendMode = "add";
+    pool.position.set(px, py + 20);
+    pool.width = 760;
+    pool.height = 600;
+    pool.tint = 0x86b8ff;
+    pool.alpha = 0.17;
+    this.dust += moving ? dt : 0;
+    if (this.dust > 11) {
+      this.dust = 0;
+      this.emit("puff", 1, { x: px - vx * 4, y: py + 48, speed: 0.5, size: 26, life: 26, tint: 0xaab4d8, alpha: 0.35 });
+    }
+    sh.visible = g.phase !== "lost";
+
+    this.hero.visible = g.phase !== "lost";
+    this.hero.position.set(px, py);
+    this.hero.zIndex = py + 48;
+    // Schal weht entgegen der Laufrichtung
+    const f = -this.facing;
+    this.hero.scale.set(1, 1);
+    this.tail.position.set(f * 27, 27);
+    const base = Math.abs(this.tail.scale.y);
+    this.tail.scale.set(base * f, base);
+    this.tail.rotation = f * (Math.sin(this.time * 0.16) * 0.12 + (moving ? -0.12 : 0.35));
+    this.shoeL.position.set(-15, 44 - Math.max(0, step) * 9);
+    this.shoeR.position.set(15, 44 - Math.max(0, -step) * 9);
+    this.body.position.set(0, -Math.abs(step) * 4 + Math.sin(this.time * 0.07));
+    this.body.rotation = (moving ? vx * 0.022 : 0) + step * 0.03;
+
+    this.levelGlow = Math.max(0, this.levelGlow - dt);
+    const low = g.hp <= g.stats.maxHp * 0.35;
+    const tex = this.levelGlow > 0 ? this.tex[`${g.hero}Level`] : low ? this.tex[`${g.hero}Low`] : this.tex[`${g.hero}Normal`];
+    this.tail.texture = this.tex[`${g.hero}Tail`];
+    this.shoeL.tint = this.shoeR.tint = g.hero === "blocky" ? 0xc4b0ff : 0xffffff;
+    if (this.body.texture !== tex) this.body.texture = tex;
+    this.hero.alpha = g.phase === "wave" && g.hurtCd > 0 && g.frame > 60 && !this.calm && Math.floor(this.time / 4) % 2 ? 0.45 : 1;
+  }
+
+  private updateEffects(dt: number): void {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.recycle(p.s); this.particles[i] = this.particles[this.particles.length - 1]; this.particles.pop(); continue; }
+      const drag = Math.pow(p.mode === "shard" ? 0.95 : p.mode === "puff" ? 0.92 : 0.89, dt);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const t = p.life / p.max, s = p.s;
+      if (p.mode === "shard") {
+        p.vz -= 0.42 * dt;
+        p.z += p.vz * dt;
+        if (p.z < 0) { p.z = 0; p.vz *= -0.45; p.vx *= 0.6; p.vy *= 0.6; p.spin *= 0.5; }
+      }
+      s.position.set(p.x, p.y - p.z);
+      s.alpha = p.alpha * Math.min(1, t * (p.mode === "puff" ? 1.3 : 2.2));
+      if (p.mode === "streak") {
+        s.width = p.size * (0.8 + Math.sqrt(p.vx * p.vx + p.vy * p.vy) * 0.65);
+        s.height = p.size * 0.55 * t + 0.5;
+        continue;
+      }
+      s.rotation += p.spin * dt;
+      const k = p.mode === "puff" ? 1.5 - t * 0.9 : p.mode === "ember" ? t : 0.5 + t * 0.5;
+      s.width = Math.max(0.5, p.size * k);
+      s.height = s.width * (p.mode === "strand" ? 0.67 : p.mode === "puff" ? 0.89 : 1);
+    }
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i];
+      f.life += dt;
+      if (f.life >= f.max) { this.recycle(f.s); this.fx.splice(i, 1); continue; }
+      f.update(f.s, f.life / f.max);
+    }
+    for (let i = this.nums.length - 1; i >= 0; i--) {
+      const n = this.nums[i];
+      n.life += dt;
+      const max = n.big ? 52 : 34;
+      if (n.life >= max) { n.t.visible = false; this.numPool.push(n.t); this.nums.splice(i, 1); continue; }
+      const t = n.life / max;
+      const pop = n.life < 6 ? 0.6 + (n.life / 6) * 0.6 : Math.max(1, 1.2 - (n.life - 6) * 0.04);
+      n.t.position.set(n.x + n.vx * n.life, n.y - 34 * (1 - (1 - t) ** 2));
+      n.t.scale.set((n.big ? 0.72 : 0.46) * pop);
+      n.t.alpha = t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1;
+    }
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt * 0.05);
+  }
+
+  private drawVignette(g: OmageddonEngine): void {
+    const low = g.phase === "wave" && g.hp <= g.stats.maxHp * 0.35;
+    const a = Math.max(this.hurtFlash * 0.55, low ? 0.28 + (this.calm ? 0 : 0.12 * Math.sin(this.time * 0.11)) : 0);
+    this.vignette.alpha = Math.min(1, a * 1.3);
+    this.vignette.width = this.viewW;
+    this.vignette.height = this.viewH;
+  }
+}

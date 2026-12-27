@@ -4,6 +4,7 @@
 
 export const OMA_PRODUCTS = {
   blocks: { name: "Blocks", color: "#a78bfa", tagline: "Das Community-Spiel der Old Masters Allies" }, // Violett
+  omageddon: { name: "OMAgeddon", color: "#2dd4bf", tagline: "Mini-Oma gegen den Absturz" }, // Türkis (Mini-Omas Brille)
   gameSwipe: { name: "GameSwipe", color: "#fb7185", tagline: "Spiele entdecken, bewerten und Mitspieler finden" }, // Rosé
   rewind: { name: "Rewind", color: "#fb923c", tagline: "Der Monat der Community – jeden 1. um 18 Uhr" }, // Orange (lib/news/types.ts NEWS_BRAND)
   replay: { name: "Replay", color: "#fb923c", tagline: "Deine Woche bei OMA als Story" },
@@ -47,7 +48,7 @@ export default function OmaWordmark({
     <span className={`inline-flex items-center ${s.gap} font-display leading-none whitespace-nowrap ${className}`}>
       <OmaLogo className={s.logo} />
       <span className={`${s.name} tracking-tight`} style={plainName ? undefined : { color: p.color }}>
-        <span className="sr-only">OMA </span>{p.name}
+        {!p.name.startsWith("OMA") && <span className="sr-only">OMA </span>}{p.name}
       </span>
       {suffix && <span className={`${s.name} tracking-tight text-fg`}>· {suffix}</span>}
     </span>

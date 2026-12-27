@@ -6,6 +6,7 @@ export const PAGE_LINKS: { label: string; url: string }[] = [
   { label: "Games",            url: "/games" },
   { label: "OMA GameSwipe",    url: "/spiele" },
   { label: "OMA Blocks",       url: "/games/blocks" },
+  { label: "OMAgeddon (Testversion)", url: "/games/omageddon" },
   { label: "Shop",             url: "/shop" },
   { label: "Profil",           url: "/profile" },
   { label: "Punkte-System",    url: "/points" },

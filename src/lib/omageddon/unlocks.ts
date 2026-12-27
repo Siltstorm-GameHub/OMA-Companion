@@ -1,0 +1,88 @@
+// ============================================
+// OMAgeddon — Freischaltungen
+// ============================================
+// Läufe bringen neue Waffen, Gegenstände und Figuren, aber nie stärkere Werte: so bleiben Punkte vergleichbar.
+// Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
+// dadurch auch rückwirkend.
+
+import { ENEMIES, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
+import type { OmageddonEngine } from "./engine";
+
+export interface Progress {
+  runs: number;
+  kills: number;
+  coins: number;
+  bestWave: number;
+  bestLevel: number;
+  topTier: number;
+  flawlessWaves: number;
+  wins: number;
+  /** Startwaffen, mit denen schon gewonnen wurde */
+  winWeapons: string[];
+}
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [] };
+
+export interface Unlock {
+  /** Kennung der Waffe, des Gegenstands oder der Figur */
+  id: string;
+  kind: "weapon" | "item" | "hero";
+  task: string;
+  goal: number;
+  value: (p: Progress) => number;
+}
+
+/** In der Reihenfolge, in der man sie ungefähr schafft */
+export const UNLOCKS: Unlock[] = [
+  { id: "pan", kind: "weapon", task: "Erreiche Welle 3", goal: 3, value: (p) => p.bestWave },
+  { id: "kittel", kind: "item", task: "Besiege insgesamt 150 Gegner", goal: 150, value: (p) => p.kills },
+  { id: "dauerwelle", kind: "item", task: "Erreiche Level 5 in einem Lauf", goal: 5, value: (p) => p.bestLevel },
+  { id: "teeth", kind: "weapon", task: "Besiege insgesamt 500 Gegner", goal: 500, value: (p) => p.kills },
+  { id: "guard", kind: "hero", task: "Erreiche die letzte Welle", goal: WAVES.length, value: (p) => p.bestWave },
+  { id: "sparschwein", kind: "item", task: "Sammle insgesamt 800 Münzen", goal: 800, value: (p) => p.coins },
+  { id: "lupe", kind: "item", task: "Verschmelze eine Waffe auf Stufe 3", goal: 3, value: (p) => p.topTier },
+  { id: "kissen", kind: "item", task: "Überstehe eine Welle ohne Treffer", goal: 1, value: (p) => p.flawlessWaves },
+  { id: "spray", kind: "weapon", task: `Besiege den Endgegner „${ENEMIES.boss.name}“`, goal: 1, value: (p) => p.wins },
+  { id: "gartenzwerg", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
+  { id: "blocky", kind: "hero", task: "Gewinne mit zwei verschiedenen Startwaffen", goal: 2, value: (p) => p.winWeapons.length },
+];
+
+export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
+export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
+
+export function unlockName(u: Unlock): string {
+  return u.kind === "weapon" ? WEAPONS[u.id as WeaponId].name : u.kind === "hero" ? HEROES[u.id as HeroId].name : ITEM_BY_ID.get(u.id)!.name;
+}
+
+/** Fortschritt nach einem beendeten Lauf */
+export function addRun(p: Progress, g: OmageddonEngine): Progress {
+  const won = g.phase === "won";
+  return {
+    // Sofort abgebrochene Läufe zählen nicht
+    runs: p.runs + (g.wave > 1 ? 1 : 0),
+    kills: p.kills + g.kills,
+    coins: p.coins + g.coinsTotal,
+    bestWave: Math.max(p.bestWave, g.wave),
+    bestLevel: Math.max(p.bestLevel, g.level),
+    topTier: Math.max(p.topTier, g.topTier),
+    flawlessWaves: p.flawlessWaves + g.flawlessWaves,
+    wins: p.wins + (won ? 1 : 0),
+    winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
+  };
+}
+
+/** Liest gespeicherten Fortschritt; Fehlendes oder Unsinn wird durch den Anfangswert ersetzt. */
+export function parseProgress(raw: string | null): Progress {
+  const p: Progress = { ...EMPTY_PROGRESS };
+  if (!raw) return p;
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!o || typeof o !== "object") return p;
+    for (const k of Object.keys(EMPTY_PROGRESS) as (keyof Progress)[]) {
+      const v = o[k];
+      if (k === "winWeapons") {
+        if (Array.isArray(v)) p.winWeapons = [...new Set(v.filter((w): w is string => typeof w === "string" && w in WEAPONS))];
+      } else if (typeof v === "number" && Number.isFinite(v) && v >= 0) p[k] = Math.floor(v);
+    }
+  } catch { /* unlesbar: von vorn */ }
+  return p;
+}

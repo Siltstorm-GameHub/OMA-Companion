@@ -248,6 +248,22 @@ export const FEATURES: FeatureDef[] = [
     body: "Spiele OMA Blocks allein oder im Versus gegen andere. Es gibt Ranglisten, Blocks-Events und Belohnungen. Beim Spielen läuft eigene Musik, die mit dem Level schneller wird. Lautstärke von Musik und Effekten stellst du in den Einstellungen ein.",
   },
   {
+    slug: "omageddon", kind: "feature", area: "games", title: "OMAgeddon (Testversion)", icon: "Swords", since: "2026-12-27",
+    summary: "Arena-Spiel mit Mini-Oma. Noch in Arbeit, aber schon spielbar.",
+    href: "/games/omageddon", routes: ["/games/omageddon"], membersOnly: true,
+    body:
+      "**OMAgeddon ist noch eine Testversion.** Waffen, Gegner und Schwierigkeit können sich ändern, und Rangliste und Freischaltungen setzen wir vielleicht noch einmal zurück. Münzen und Rang-Punkte gibt es dafür noch nicht. Sag uns gern hier auf der Seite, was dir auffällt.\n\n" +
+      "Mit Mini-Oma überstehst du fünf Wellen von Gegnern, am Ende wartet der Absturz. Du läufst, die Waffen zielen und schießen von selbst.\n\n" +
+      "**Freischaltungen:** Mit deinen Läufen schaltest du drei Waffen, sechs Gegenstände und die Figuren Wächter und Blocky frei. Sie bringen Abwechslung, aber keine besseren Werte.\n\n" +
+      "**Rangliste:** Es zählt dein bester Lauf. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
+    steps: [
+      "Figur und Startwaffe wählen und den Lauf starten",
+      "Laufen mit WASD, Pfeiltasten oder Controller, am Handy mit dem Finger ziehen",
+      "Münzen einsammeln und zwischen den Wellen im Laden Waffen und Gegenstände kaufen",
+      "Zwei gleiche Waffen zu einer stärkeren verschmelzen",
+    ],
+  },
+  {
     slug: "quests", kind: "feature", area: "games", title: "Quests", icon: "CheckSquare",
     summary: "Jede Woche fünf Aufgaben für Münzen, dazu ein gemeinsames Ziel im Monat.",
     href: "/quests", routes: ["/quests"], membersOnly: true,

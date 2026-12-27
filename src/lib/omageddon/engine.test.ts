@@ -1,0 +1,137 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { playBot } from "./bot";
+import { HERO_IDS, ITEMS, MAX_WEAPONS, WAVES, WEAPON_IDS, WEAPONS } from "./data";
+import { Cmd, OmageddonEngine, replay } from "./engine";
+import { DIR_X, DIR_Y, DIRS } from "./math";
+
+const summary = (g: OmageddonEngine) => ({
+  phase: g.phase, frame: g.frame, wave: g.wave, x: g.x, y: g.y, hp: g.hp, coins: g.coins, kills: g.kills, score: g.score,
+  weapons: g.weapons.map((w) => `${w.id}${w.tier}`), items: g.items,
+});
+
+test("Richtungstabelle entspricht Sinus und Kosinus", () => {
+  for (let i = 0; i < DIRS; i++) {
+    assert.ok(Math.abs(DIR_X[i] - Math.cos((i * 2 * Math.PI) / DIRS)) < 1e-9);
+    assert.ok(Math.abs(DIR_Y[i] - Math.sin((i * 2 * Math.PI) / DIRS)) < 1e-9);
+  }
+});
+
+test("Ein Lauf lässt sich aus Startwert und Eingaben exakt nachspielen", () => {
+  for (const [i, w] of WEAPON_IDS.entries()) {
+    const setup = { hero: HERO_IDS[i % HERO_IDS.length], unlocked: ["pan", "teeth", "spray", "gartenzwerg"] };
+    const run = playBot(1000 + i, w, 10, setup);
+    assert.deepEqual(summary(replay(1000 + i, w, run.inputs, run.game.frame, setup)), summary(run.game));
+  }
+});
+
+test("Ohne Bewegung verliert man", () => {
+  const g = new OmageddonEngine(5, "needles");
+  for (let i = 0; i < 60 * 400 && g.phase !== "lost"; i++) {
+    if (g.phase === "levelup") g.apply(Cmd.Upgrade);
+    else if (g.phase === "shop") g.apply(Cmd.NextWave);
+    else g.tick();
+  }
+  assert.equal(g.phase, "lost");
+});
+
+test("Eingaben gelten nur in der passenden Phase", () => {
+  const g = new OmageddonEngine(1, "cane");
+  assert.equal(g.phase, "wave");
+  for (const cmd of [Cmd.Buy, Cmd.Reroll, Cmd.NextWave, Cmd.Upgrade, Cmd.Merge, Cmd.Sell, 65, 999, -1, 1.5, NaN]) assert.equal(g.apply(cmd), false, String(cmd));
+  assert.equal(g.apply(1), true);
+  assert.equal(g.apply(Cmd.Forfeit), true);
+  assert.equal(g.phase, "lost");
+  assert.equal(g.apply(Cmd.Forfeit), false);
+});
+
+test("Laden: kaufen, verschmelzen, verkaufen", () => {
+  const g = new OmageddonEngine(3, "needles");
+  g.phase = "shop";
+  g.coins = 500;
+  g.offers = [
+    { type: "weapon", id: "needles", tier: 1, price: 16, sold: false },
+    { type: "item", id: "suppe", price: 15, sold: false },
+    { type: "item", id: "rente", price: 900, sold: false },
+  ];
+  assert.equal(g.canMerge(0), false);
+  assert.equal(g.apply(Cmd.Buy), true);
+  assert.equal(g.apply(Cmd.Buy), false, "schon verkauft");
+  assert.equal(g.apply(Cmd.Buy + 2), false, "zu teuer");
+  assert.equal(g.apply(Cmd.Buy + 1), true);
+  assert.equal(g.stats.maxHp, 19);
+  assert.equal(g.coins, 500 - 31);
+  assert.equal(g.apply(Cmd.Merge), true);
+  assert.deepEqual(g.weapons.map((w) => w.tier), [2]);
+  assert.equal(g.apply(Cmd.Sell), false, "letzte Waffe bleibt");
+
+  // Volle Plätze: Kauf verschmilzt direkt, sofern eine passende Waffe da ist
+  g.weapons = Array.from({ length: MAX_WEAPONS }, (_, i) => ({ uid: i, id: "yarn" as const, tier: 1, cd: 0, dx: 1, dy: 0, since: 0 }));
+  g.offers = [{ type: "weapon", id: "yarn", tier: 1, price: 1, sold: false }, { type: "weapon", id: "cane", tier: 1, price: 1, sold: false }];
+  assert.equal(g.canBuy(1), false);
+  assert.equal(g.apply(Cmd.Buy), true);
+  assert.equal(g.weapons.length, MAX_WEAPONS);
+  assert.equal(g.weapons[0].tier, 2);
+});
+
+test("Spielwerte sind vollständig", () => {
+  assert.equal(WAVES.length, 5);
+  assert.equal(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
+});
+
+test("Granate: wickelt ein und zerplatzt in kleine Knäuel", () => {
+  const g = new OmageddonEngine(4, "yarn");
+  const splits: number[] = [];
+  let tangled = false;
+  for (let i = 0; i < 60 * 24 && g.phase === "wave"; i++) {
+    g.hp = 15;
+    g.tick();
+    splits.push(...g.lobs.map((l) => l.split));
+    tangled ||= g.enemies.some((e) => e.tangle > 0);
+  }
+  assert.ok(splits.includes(2) && splits.includes(0));
+  assert.ok(tangled);
+});
+
+test("Gesperrtes taucht nicht im Laden auf, Freigeschaltetes schon", () => {
+  const seen = (unlocked: string[]) => {
+    const g = new OmageddonEngine(9, "needles", { hero: "oma", unlocked });
+    g.phase = "shop";
+    const ids = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      g.coins = 1e6;
+      g.apply(Cmd.Reroll);
+      g.offers.forEach((o) => ids.add(o.id));
+    }
+    return ids;
+  };
+  const locked = [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id)];
+  const base = seen([]), full = seen(locked);
+  for (const id of locked) {
+    assert.equal(base.has(id), false, id);
+    assert.equal(full.has(id), true, id);
+  }
+});
+
+test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
+  const g = new OmageddonEngine(6, "pan");
+  let parried = false;
+  for (let i = 0; i < 60 * 20 && g.phase === "wave"; i++) {
+    g.hp = 15;
+    if (g.enemies.length && !g.shots.length) g.shots.push({ id: 1, x: g.enemies[0].x, y: g.enemies[0].y, px: 0, py: 0, vx: 0, vy: 0, life: 9, damage: 1 });
+    g.tick();
+    parried ||= g.drainEvents().some((e) => e.type === "parry");
+  }
+  assert.ok(parried);
+
+  const t = new OmageddonEngine(6, "teeth");
+  let most = 0, back = false;
+  for (let i = 0; i < 60 * 20 && t.phase === "wave"; i++) {
+    t.hp = 15;
+    const before = t.fangs.length;
+    t.tick();
+    most = Math.max(most, t.fangs.length);
+    back ||= t.fangs.length < before;
+  }
+  assert.ok(most >= 1 && most <= 3 && back);
+});

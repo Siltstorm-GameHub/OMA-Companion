@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "Neu als Testversion: In OMAgeddon kämpfst du dich mit Mini-Oma durch fünf Wellen von Gegnern. Das Spiel ist noch nicht fertig, deine Rückmeldung hilft uns beim Weiterbauen.",
+    details: "- **Freischaltungen:** Mit deinen Läufen bekommst du neue Waffen, Gegenstände und Figuren\n- **Rangliste:** Dein bester Lauf zählt. Sie kann während der Testphase zurückgesetzt werden\n- **Belohnungen:** Münzen und Rang-Punkte gibt es in der Testversion noch nicht",
+  },
+  {
     date: "2026-12-26", feature: "events", kind: "fix",
     text: "Geht ein Event über mehrere Tage, steht auf der Eventseite jetzt immer auch das Enddatum und nicht nur die Uhrzeit.",
   },

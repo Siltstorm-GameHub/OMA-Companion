@@ -1,5 +1,5 @@
 // ============================================
-// /games — Übersicht des Games-Bereichs: die beiden OMA-Produkte nebeneinander (OMA GameSwipe, OMA Blocks)
+// /games — Übersicht des Games-Bereichs: die OMA-Produkte (OMA GameSwipe, OMA Blocks, OMAgeddon als Testversion)
 // mit Live-Stand und Hauptaktion, darunter kompakt Shop (Münzstand) und Glücksrad.
 // ============================================
 // "Games" in der Navigation öffnet diese Seite. GameSwipe liegt unter /spiele, Blocks unter /games/blocks,
@@ -15,6 +15,7 @@ import { getActiveTournaments } from "@/lib/blocks/tournament";
 import { seasonDaysLeft, seasonKey, seasonLabel } from "@/lib/month-season";
 import { spinDateKey } from "@/lib/daily-spin";
 import { PageHeader } from "@/components/ui/PageHeader";
+import OmageddonCard from "@/components/omageddon/OmageddonCard";
 import { buttonClasses } from "@/components/ui/button-styles";
 import GamesSectionTabs from "@/components/games/GamesSectionTabs";
 import OmaWordmark, { OMA_PRODUCTS } from "@/components/OmaWordmark";
@@ -25,7 +26,7 @@ import { ChevronRight, Play, ShoppingBag } from "@/components/icons";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Games | OMA",
-  description: "OMA GameSwipe und OMA Blocks — Spiele entdecken und gegeneinander antreten.",
+  description: "OMA GameSwipe, OMA Blocks und OMAgeddon — Spiele entdecken und gegeneinander antreten.",
 };
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
@@ -120,6 +121,8 @@ export default async function GamesOverviewPage() {
             </div>
           </div>
         </section>
+
+        <OmageddonCard />
       </div>
 
       {/* ── Shop + Glücksrad ── */}

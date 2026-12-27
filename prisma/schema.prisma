@@ -189,6 +189,7 @@ model User {
   blocksRuns                  BlocksRun[]
   blocksBests                 BlocksBest[]
   blocksMatchPlayers          BlocksMatchPlayer[]
+  omageddonPlayer             OmageddonPlayer?
   cosmetics                   UserCosmetic[]
   createdEvents               Event[]                      @relation("EventCreator")
   createdEventSeries          EventSeries[]                @relation("EventSeriesCreator")
@@ -3354,4 +3355,29 @@ model NewsIssueView {
 
   @@unique([issueId, userId])
   @@index([userId])
+}
+
+// ── OMAgeddon (Arena-Spiel, siehe lib/omageddon) ─────────────────────────────────────────────────
+
+// Bewusst nur EINE Zeile je Mitglied, egal wie viel gespielt wird: Fortschritt (Zähler für die
+// Freischaltungen), Bestwert und der zuletzt gestartete Lauf. Beim Einreichen spielt der Server den Lauf aus
+// Startwert + Eingaben nach. runStartedAt = null heißt: kein offener Lauf (runId ist dann schon gewertet).
+model OmageddonPlayer {
+  userId       String    @id
+  progressJson String    @default("{}")
+  bestScore    Int       @default(0)
+  bestWave     Int       @default(0)
+  bestHero     String?
+  bestWeapon   String?
+  bestAt       DateTime?
+  runId        String?
+  runSeed      Int?
+  runHero      String?
+  runWeapon    String?
+  runStartedAt DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bestScore])
 }

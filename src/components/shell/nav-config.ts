@@ -50,11 +50,12 @@ export const EVENTS_SUBNAV: NavChild[] = [
 ];
 
 /** Unterseiten des Games-Bereichs (Seitenleiste; am Handy: components/games/GamesSectionTabs) */
-// /games = Übersicht mit beiden OMA-Produkten, /spiele = OMA GameSwipe, /games/blocks = OMA Blocks.
+// /games = Übersicht mit den OMA-Produkten, /spiele = OMA GameSwipe, /games/blocks = OMA Blocks.
 export const GAMES_SUBNAV: NavChild[] = [
   { href: "/games", label: "Übersicht", exact: true },
   { href: "/spiele", label: "GameSwipe", brand: "gameSwipe" },
   { href: "/games/blocks", label: "Blocks", brand: "blocks" },
+  { href: "/games/omageddon", label: "OMAgeddon", brand: "omageddon" },
   { href: "/servers", label: "Gameserver" },
   { href: "/shop", label: "Shop" },
 ];

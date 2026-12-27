@@ -1,0 +1,82 @@
+// ============================================
+// OMAgeddon — automatischer Testspieler (Balancing und Tests)
+// ============================================
+// Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
+// Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
+
+import { ARENA_H, ARENA_W, WAVES, type WeaponId } from "./data";
+import { Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
+import { DIR_X, DIR_Y, DIRS, dist } from "./math";
+
+export interface BotRun { game: OmageddonEngine; inputs: number[]; hpAtWaveEnd: number[]; coinsAtShop: number[]; maxEnemies: number }
+
+function steer(g: OmageddonEngine): number {
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let k = 0; k < 17; k++) {
+    const dir = k === 16 ? 0 : k * (DIRS / 16) + 1;
+    const reach = 62;
+    const x = g.x + (dir ? DIR_X[dir - 1] * reach : 0);
+    const y = g.y + (dir ? DIR_Y[dir - 1] * reach : 0);
+    let s = 0;
+    for (const e of g.enemies) {
+      const d = dist(e.x - x, e.y - y) - e.radius;
+      if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (e.kind === "boss" ? 3 : 1);
+    }
+    for (const b of g.shots) {
+      const d = dist(b.x + b.vx * 12 - x, b.y + b.vy * 12 - y);
+      if (d < 90) s -= (90 - d) * 0.9;
+    }
+    for (const m of g.marks) if (dist(m.x - x, m.y - y) < 80) s -= 15;
+    const wall = Math.min(x, y, ARENA_W - x, ARENA_H - y);
+    if (wall < 170) s -= (170 - wall) * 0.35;
+    let coin = Infinity;
+    for (const c of g.drops) coin = Math.min(coin, dist(c.x - x, c.y - y));
+    if (coin < Infinity) s += 26 - coin * 0.045;
+    if (s > bestScore) { bestScore = s; best = dir; }
+  }
+  return best;
+}
+
+export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setup: RunSetup = DEFAULT_SETUP): BotRun {
+  const g = new OmageddonEngine(seed, startWeapon, setup);
+  const inputs: number[] = [];
+  const hpAtWaveEnd: number[] = [];
+  const coinsAtShop: number[] = [];
+  let maxEnemies = 0;
+  const send = (cmd: number): boolean => {
+    const frame = g.frame;
+    if (!g.apply(cmd)) return false;
+    inputs.push(encodeInput(frame, cmd));
+    return true;
+  };
+  for (;;) {
+    if (g.phase === "won" || g.phase === "lost") break;
+    if (g.phase === "wave") {
+      if (g.frame % reaction === 0) {
+        const dir = steer(g);
+        if (dir !== g.moveDir) send(dir);
+      }
+      const hp = g.hp;
+      g.tick();
+      g.events.length = 0;
+      maxEnemies = Math.max(maxEnemies, g.enemies.length);
+      if (g.phase !== "wave") hpAtWaveEnd.push(Math.max(0, Math.ceil(hp)));
+    } else if (g.phase === "levelup") {
+      const want = ["damage", "attackSpeed", "maxHp", "armor", "regen", "crit", "speed", "range", "pension"];
+      const i = g.upgrades.map((u, k) => [want.indexOf(u.stat), k]).sort((a, b) => a[0] - b[0])[0][1];
+      send(Cmd.Upgrade + i);
+    } else {
+      coinsAtShop.push(g.coins);
+      for (let round = 0; round < 4; round++) {
+        for (let i = 0; i < 6; i++) if (g.weapons.length >= 5 && g.canMerge(i)) send(Cmd.Merge + i);
+        const order = g.offers.map((o, i) => ({ o, i })).sort((a, b) => Number(b.o.type === "weapon") - Number(a.o.type === "weapon"));
+        for (const { i } of order) if (g.canBuy(i)) send(Cmd.Buy + i);
+        if (g.coins < g.rerollPrice + 18 || !send(Cmd.Reroll)) break;
+      }
+      send(Cmd.NextWave);
+    }
+    if (g.frame > 60 * 60 * 10 || g.wave > WAVES.length) break;
+  }
+  return { game: g, inputs, hpAtWaveEnd, coinsAtShop, maxEnemies };
+}

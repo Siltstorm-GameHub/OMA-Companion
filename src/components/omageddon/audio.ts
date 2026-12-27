@@ -1,0 +1,114 @@
+// ============================================
+// OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
+// ============================================
+
+export type Sfx = "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock";
+
+/** Mindestabstand gleicher Töne in ms, sonst wird es im Getümmel zu Rauschen */
+const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50 };
+
+class GameAudio {
+  private ctx: AudioContext | null = null;
+  private out: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
+  private last = new Map<Sfx, number>();
+  private coinRun = 0;
+  volume = 0.5;
+
+  /** Muss in einer Nutzer-Aktion aufgerufen werden, sonst bleibt der Browser stumm. */
+  unlock(): void {
+    if (!this.ctx) {
+      try {
+        const ctx = new AudioContext();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.connect(ctx.destination);
+        this.out = ctx.createGain();
+        this.out.gain.value = this.volume;
+        this.out.connect(comp);
+        this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const data = this.noise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        this.ctx = ctx;
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
+  }
+
+  setVolume(v: number): void {
+    this.volume = v;
+    if (this.out) this.out.gain.value = v;
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, dur: number, vol: number, delay = 0): void {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  private hiss(freq: number, dur: number, vol: number): void {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource();
+    s.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(freq, t);
+    f.frequency.exponentialRampToValueAtTime(80, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f).connect(g).connect(out);
+    s.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+
+  play(s: Sfx): void {
+    if (!this.ctx || this.volume <= 0 || this.ctx.state !== "running") return;
+    const now = performance.now();
+    const since = now - (this.last.get(s) ?? -1e9);
+    if (since < (GAP[s] ?? 0)) return;
+    this.last.set(s, now);
+    const r = 0.94 + Math.random() * 0.12;
+    switch (s) {
+      case "stab": this.hiss(5200 * r, 0.06, 0.16); break;
+      case "spray": this.hiss(3400 * r, 0.16, 0.07); break;
+      case "sweep": this.hiss(1500 * r, 0.14, 0.22); this.tone("triangle", 320 * r, 180, 0.12, 0.08); break;
+      case "parry": this.tone("square", 1180 * r, 940, 0.1, 0.07); this.tone("triangle", 1760 * r, 1500, 0.22, 0.12); break;
+      case "unlock": [659, 784, 988, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.32, 0.2, 0.25 + i * 0.09)); break;
+      case "beam": this.tone("sawtooth", 1500 * r, 260, 0.13, 0.08); break;
+      case "throw": this.tone("sine", 260 * r, 520, 0.14, 0.12); break;
+      case "boom": this.hiss(1300, 0.42, 0.6); this.tone("sine", 130, 34, 0.36, 0.5); break;
+      case "hit": this.tone("square", 210 * r, 120, 0.05, 0.05); break;
+      case "kill": this.tone("triangle", 380 * r, 70, 0.13, 0.22); this.hiss(2600, 0.08, 0.12); break;
+      case "coin":
+        // Schnell hintereinander gesammelte Münzen klettern die Tonleiter hoch
+        this.coinRun = since < 400 ? Math.min(12, this.coinRun + 1) : 0;
+        this.tone("triangle", 880 * Math.pow(2, this.coinRun / 12), 900 * Math.pow(2, this.coinRun / 12), 0.09, 0.14);
+        break;
+      case "hurt": this.tone("sawtooth", 190, 60, 0.24, 0.3); this.hiss(900, 0.16, 0.3); break;
+      case "level": [523, 659, 784, 1047].forEach((f, i) => this.tone("triangle", f, f, 0.2, 0.18, i * 0.07)); break;
+      case "shot": this.tone("square", 620 * r, 240, 0.12, 0.07); break;
+      case "buy": this.tone("triangle", 660, 990, 0.12, 0.2); break;
+      case "no": this.tone("square", 150, 110, 0.12, 0.1); break;
+      case "wave": [392, 523].forEach((f, i) => this.tone("triangle", f, f, 0.24, 0.18, i * 0.12)); break;
+      case "boss": [110, 104, 98].forEach((f, i) => this.tone("sawtooth", f, f * 0.94, 0.4, 0.26, i * 0.32)); break;
+      case "won": [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.4, 0.2, i * 0.12)); break;
+      case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone("triangle", f, f * 0.97, 0.4, 0.2, i * 0.18)); break;
+    }
+  }
+}
+
+export const gameAudio = new GameAudio();
