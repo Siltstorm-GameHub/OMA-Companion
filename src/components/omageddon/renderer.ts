@@ -286,6 +286,10 @@ export class GameRenderer {
 
   private take(layer: Container, tex: Texture): Sprite {
     const s = this.free.pop() ?? new Sprite();
+    // Pixi merkt sich eine gesetzte Breite und wendet sie bei jedem Bildwechsel wieder an: Ohne das Zurücksetzen
+    // schrumpft Bewegtes wie der Brunnen auf die Größe des Effekts, dem das Sprite vorher gehörte
+    s.width = s.height = 0;
+    s.scale.set(1);
     s.texture = tex;
     s.visible = true;
     s.alpha = 1;
