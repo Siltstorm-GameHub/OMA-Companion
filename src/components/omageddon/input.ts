@@ -24,7 +24,7 @@ export class MoveInput {
   private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private off: (() => void)[] = [];
 
-  constructor(private area: HTMLElement, private onStick: (s: StickView | null) => void) {
+  constructor(private area: HTMLElement, private onStick: (s: StickView | null) => void, /** Läuft gerade eine Welle? */ private active: () => boolean) {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, fn: (e: WindowEventMap[K]) => void) => {
       t.addEventListener(type, fn as EventListener, { passive: false });
       this.off.push(() => t.removeEventListener(type, fn as EventListener));
@@ -33,7 +33,8 @@ export class MoveInput {
       // Beim Schreiben (Feedback) gehören die Tasten dem Textfeld
       if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement) return;
       this.held.add(e.code);
-      e.preventDefault();
+      // In Menüs gehören die Pfeiltasten Reglern und Scrollen
+      if (this.active()) e.preventDefault();
     });
     on(window, "keyup", (e) => { this.held.delete(e.code); });
     on(window, "blur", () => this.reset());

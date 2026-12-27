@@ -14,5 +14,5 @@ export default async function OmageddonPlayPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?notice=login_required&callbackUrl=/games/omageddon/spielen");
   const { progress, best, week } = await getPlayer(session.user.id);
-  return <OmageddonLoader initialProgress={progress} initialBest={best} weekly={weeklyRun()} initialWeekBest={week.best} />;
+  return <OmageddonLoader userId={session.user.id} initialProgress={progress} initialBest={best} weekly={weeklyRun()} initialWeekBest={week.best} />;
 }

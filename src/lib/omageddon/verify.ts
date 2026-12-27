@@ -2,7 +2,7 @@
 // OMAgeddon — Lauf auf dem Server nachspielen
 // ============================================
 // Der Browser schickt nur seine Eingaben. Punkte und Fortschritt errechnet der Server selbst aus dem Startwert,
-// den er vergeben hat (Dauer: rund 0,3 s je Lauf). Ohne Datenbank, damit es sich testen lässt.
+// den er vergeben hat (Dauer: rund 0,2 s je Lauf, bis zur letzten Endlos-Welle mehrere Sekunden). Ohne Datenbank, damit es sich testen lässt.
 
 import { ENDLESS, FPS, HERO_IDS, HEROES, WAVES, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "./data";
 import { replay, type OmageddonEngine } from "./engine";

@@ -15,7 +15,8 @@ import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
 import type { StartedRun } from "@/lib/omageddon/service";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
-import { startRun, submitRun } from "./api";
+import { clearSavedRun, loadSavedRun, saveRun, type SavedRun } from "@/lib/omageddon/saved-run";
+import { checkRun, startRun, submitRun } from "./api";
 import { gameAudio } from "./audio";
 import { EndScreen, type Saving } from "./EndScreen";
 import type { StickView } from "./input";
@@ -28,9 +29,9 @@ import { Button, Panel, signed } from "./ui";
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
-export interface GameProps { initialProgress: Progress; initialBest: number; weekly: WeeklyRun; initialWeekBest: number }
+export interface GameProps { userId: string; initialProgress: Progress; initialBest: number; weekly: WeeklyRun; initialWeekBest: number }
 
-export default function OmageddonGame({ initialProgress, initialBest, weekly, initialWeekBest }: GameProps) {
+export default function OmageddonGame({ userId, initialProgress, initialBest, weekly, initialWeekBest }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
   const [weapon, setWeapon] = useState<WeaponId>("needles");
   const [hero, setHero] = useState<HeroId>("oma");
@@ -49,6 +50,12 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
   const [error, setError] = useState<string | null>(null);
   /** Der Lauf, den der Server gerade erwartet */
   const started = useRef<StartedRun | null>(null);
+  /** Unterbrochener Lauf aus diesem Browser */
+  const [saved, setSaved] = useState<SavedRun | null>(() => loadSavedRun(localStorage, userId));
+  /** Damit beginnt der nächste Start, statt von vorn */
+  const resume = useRef<SavedRun | null>(null);
+  /** Lauf, der fertig gewertet ist: nicht mehr sichern */
+  const closed = useRef("");
   const [run, setRun] = useState<GameRunner | null>(null);
   const [playing, setPlaying] = useState(false);
   const [stick, setStick] = useState<StickView | null>(null);
@@ -70,11 +77,24 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
     try { localStorage.setItem(VOLUME_KEY, on ? "an" : "aus"); } catch { /* privater Modus */ }
   };
 
+  const store = useCallback((r: GameRunner) => {
+    const s = started.current;
+    if (!s || s.runId === closed.current) return;
+    saveRun(localStorage, userId, { run: s, inputs: r.inputs, frames: r.game.frame, wave: r.game.wave, phase: r.game.phase });
+  }, [userId]);
+
   const submit = useCallback(async (r: GameRunner) => {
     const id = started.current?.runId;
     if (!id) return;
     setSaving({ state: "saving" });
+    const { phase, endless } = r.game;
     const res = await submitRun(id, r.inputs, r.game.frame);
+    // Nach einem Sieg kann es im Endlos-Modus weitergehen, dann bleibt der Stand liegen
+    const done = res.ok ? phase === "lost" || endless || !!res.data.week : !res.retry;
+    if (done) {
+      closed.current = id;
+      clearSavedRun(localStorage, userId, id);
+    }
     if (started.current?.runId !== id) return;
     if (!res.ok) { setSaving({ state: "failed", error: res.error, retry: res.retry }); return; }
     setProgress(res.data.progress);
@@ -82,7 +102,7 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
     if (res.data.week) setWeekBest(res.data.week.best);
     setSaving({ state: "done", result: res.data });
     if (res.data.fresh.length || res.data.newDanger) gameAudio.play("unlock");
-  }, []);
+  }, [userId]);
 
   /** Holt einen neuen Lauf vom Server. Vollbild und Ton gehen nur direkt nach dem Klick, deshalb zuerst. */
   const begin = async (isWeekly: boolean, level: number): Promise<StartedRun | null> => {
@@ -98,7 +118,31 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
     setWeekRun(res.data.weekly);
     return res.data;
   };
-  const start = async (isWeekly: boolean) => { if (await begin(isWeekly, danger)) setPlaying(true); };
+  const start = async (isWeekly: boolean) => { resume.current = null; if (await begin(isWeekly, danger)) setPlaying(true); };
+
+  /** Unterbrochenen Lauf fortsetzen, wenn der Server noch auf ihn wartet */
+  const goOnSaved = async () => {
+    if (!saved) return;
+    gameAudio.unlock();
+    requestBrowserFullscreen();
+    setBusy(true);
+    setError(null);
+    const { runId: id } = saved.run;
+    const res = await checkRun(id);
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    if (!res.data.open) {
+      clearSavedRun(localStorage, userId, id);
+      setSaved(null);
+      setError("Dieser Lauf zählt nicht mehr, weil er schon gewertet ist oder du einen neuen begonnen hast.");
+      return;
+    }
+    started.current = saved.run;
+    resume.current = saved;
+    setRunId(id);
+    setWeekRun(saved.run.weekly);
+    setPlaying(true);
+  };
 
   // Über der ganzen App: Seite dahinter nicht scrollen, Vollbild beim Verlassen beenden
   useEffect(() => {
@@ -113,10 +157,13 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
   useEffect(() => {
     const s = started.current;
     if (!playing || !host.current || !s) return;
-    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger }, sync, (x) => void submit(x), setStick);
+    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger }, sync, (x) => void submit(x), setStick, store, resume.current ?? undefined);
     setRun(r);
     if (process.env.NODE_ENV !== "production") (window as unknown as { omageddon?: GameRunner }).omageddon = r;
-    return () => { r.destroy(); setRun(null); setStick(null); };
+    // Neu laden, Tab schließen oder App wechseln: den genauen Stand sichern
+    const keep = () => store(r);
+    window.addEventListener("pagehide", keep);
+    return () => { window.removeEventListener("pagehide", keep); keep(); r.destroy(); setRun(null); setStick(null); };
     // Figur, Waffe und Freischaltungen gelten ab dem Start; mitten im Lauf ändert sich nichts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
@@ -125,7 +172,7 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
   const phase = g?.phase;
   const over = phase === "won" || phase === "lost";
 
-  const toMenu = () => { started.current = null; setError(null); setPlaying(false); };
+  const toMenu = () => { started.current = null; setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
   const again = async (level = danger) => {
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
@@ -159,18 +206,21 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
       if (p === "shop" && e.code === "KeyR") run.send(Cmd.Reroll);
     };
     const onHide = () => { if (document.hidden && run.game.phase === "wave") run.setPaused(true); };
+    // Klick in ein anderes Fenster: Die Seite bleibt sichtbar, die Tasten kommen aber nicht mehr an
+    const onBlur = () => { if (run.game.phase === "wave") run.setPaused(true); };
+    window.addEventListener("blur", onBlur);
     // Esc beendet das Browser-Vollbild, ohne dass die Taste hier ankommt: dann auch pausieren
     const onFullscreen = () => { if (!document.fullscreenElement && run.game.phase === "wave") run.setPaused(true); };
     document.addEventListener("fullscreenchange", onFullscreen);
     window.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onHide);
-    return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("fullscreenchange", onFullscreen); document.removeEventListener("visibilitychange", onHide); };
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("blur", onBlur); document.removeEventListener("fullscreenchange", onFullscreen); document.removeEventListener("visibilitychange", onHide); };
   }, [run]);
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} busy={busy} error={error} onStart={(w) => void start(w)} />}
+      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
       {run && g && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
@@ -178,11 +228,7 @@ export default function OmageddonGame({ initialProgress, initialBest, weekly, in
           {stick && phase === "wave" && <Stick s={stick} />}
           {phase === "wave" && run.paused && (
             <Panel title="Pause" mood="normal" hero={g.hero}>
-              <div className="flex flex-col gap-3">
-                <VolumeSliders sound={sound} toggleSound={toggleSound} />
-                <Button onClick={() => run.setPaused(false)} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
-                <Button onClick={() => { run.setPaused(false); run.send(Cmd.Forfeit); }}>Lauf aufgeben</Button>
-              </div>
+              <PauseMenu sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
           {phase === "levelup" && <LevelUp g={g} send={(c) => run.send(c)} />}
@@ -256,6 +302,27 @@ function Stick({ s }: { s: StickView }) {
   return (
     <div className="pointer-events-none absolute size-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/30 bg-white/5" style={{ left: s.x, top: s.y }}>
       <div className="absolute left-1/2 top-1/2 size-12 rounded-full bg-white/45" style={{ transform: `translate(calc(-50% + ${s.dx}px), calc(-50% + ${s.dy}px))` }} />
+    </div>
+  );
+}
+
+/** Aufgeben beendet den Lauf endgültig, deshalb erst nach einer Rückfrage */
+function PauseMenu({ sound, toggleSound, onResume, onForfeit }: { sound: boolean; toggleSound: () => void; onResume: () => void; onForfeit: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <div key="frage" className="flex flex-col gap-3">
+        <p>Willst du den Lauf wirklich aufgeben? Er wird mit deinen bisherigen Punkten gewertet, weiterspielen kannst du ihn dann nicht mehr.</p>
+        <Button onClick={() => setAsking(false)} primary padDefault padBack>Nicht aufgeben</Button>
+        <Button onClick={onForfeit}>Ja, Lauf aufgeben</Button>
+      </div>
+    );
+  }
+  return (
+    <div key="pause" className="flex flex-col gap-3">
+      <VolumeSliders sound={sound} toggleSound={toggleSound} />
+      <Button onClick={onResume} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
+      <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
     </div>
   );
 }

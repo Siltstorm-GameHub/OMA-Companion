@@ -1,21 +1,30 @@
 // ============================================
+// GET  /api/omageddon/runs/[id] — zählt der Lauf noch?
 // POST /api/omageddon/runs/[id] — Lauf einreichen
 // ============================================
 // Body: { inputs, frames, version }. Der Server spielt den Lauf nach und übernimmt nur sein eigenes Ergebnis.
 
 import { z } from "zod";
 import { auth } from "@/auth";
-import { finishRun } from "@/lib/omageddon/service";
+import { finishRun, isRunOpen } from "@/lib/omageddon/service";
 import { MAX_FRAMES, MAX_INPUTS } from "@/lib/omageddon/verify";
 
 export const runtime = "nodejs";
-export const maxDuration = 15;
+// Ein Endlos-Lauf bis zur letzten Welle braucht zum Nachspielen mehrere Sekunden
+export const maxDuration = 60;
 
 const bodySchema = z.object({
   inputs: z.array(z.number().int().nonnegative()).max(MAX_INPUTS),
   frames: z.number().int().nonnegative().max(MAX_FRAMES),
   version: z.number().int(),
 });
+
+export async function GET(_req: Request, ctx: RouteContext<"/api/omageddon/runs/[id]">) {
+  const session = await auth();
+  if (!session?.user?.id) return Response.json({ error: "Du bist nicht mehr angemeldet. Bitte melde dich neu an." }, { status: 401 });
+  const { id } = await ctx.params;
+  return Response.json({ open: await isRunOpen(session.user.id, id) });
+}
 
 export async function POST(req: Request, ctx: RouteContext<"/api/omageddon/runs/[id]">) {
   const session = await auth();

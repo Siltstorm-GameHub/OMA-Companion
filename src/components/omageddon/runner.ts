@@ -4,7 +4,7 @@
 // Rechnet die Spiellogik in festen 60-Hz-Ticks, zeichnet jede Eingabe auf (der Server spielt den Lauf damit nach)
 // und übergibt Zustand und Ereignisse an Grafik und Ton.
 
-import { Cmd, encodeInput, OmageddonEngine, type GameEvent, type RunSetup } from "@/lib/omageddon/engine";
+import { Cmd, encodeInput, OmageddonEngine, replay, type GameEvent, type RunSetup } from "@/lib/omageddon/engine";
 import { ENEMIES, type WeaponId } from "@/lib/omageddon/data";
 import { gameAudio, type Sfx } from "./audio";
 import { MoveInput, type StickView } from "./input";
@@ -14,6 +14,8 @@ const STEP_MS = 1000 / 60;
 /** Mehr Ticks je Bild werden nicht nachgeholt (z. B. nach einem Hänger) */
 const MAX_CATCHUP = 6;
 const SYNC_MS = 100;
+/** So oft wird während einer Welle der Zwischenstand gesichert */
+const SAVE_MS = 2000;
 
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
@@ -36,17 +38,27 @@ export class GameRunner {
   private last = 0;
   private acc = 0;
   private lastSync = 0;
+  private lastSave = 0;
   private slowmo = 0;
   private dead = false;
 
   private reported = false;
 
-  constructor(host: HTMLElement, seed: number, weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void) {
-    this.game = new OmageddonEngine(seed, weapon, setup);
-    this.input = new MoveInput(host, onStick);
+  constructor(host: HTMLElement, seed: number, weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void,
+    /** Zwischenstand sichern */
+    private onSave: (r: GameRunner) => void, resume?: { inputs: number[]; frames: number }) {
+    this.game = resume ? replay(seed, weapon, resume.inputs, resume.frames, setup) : new OmageddonEngine(seed, weapon, setup);
+    if (resume) {
+      this.inputs = [...resume.inputs];
+      this.game.drainEvents();
+      this.paused = this.game.phase === "wave";
+    }
+    this.input = new MoveInput(host, onStick, () => !this.paused && this.game.phase === "wave");
     void this.renderer.init(host).then(() => {
       if (this.dead) return;
       this.last = performance.now();
+      // Wiederhergestellter Lauf, der schon zu Ende war: Wertung nachholen
+      this.report();
       this.raf = requestAnimationFrame(this.frame);
     });
   }
@@ -80,7 +92,7 @@ export class GameRunner {
       this.reported = false;
       this.overFor = 0;
     }
-    if (ok) this.flush();
+    if (ok) { this.flush(); this.onSave(this); }
     this.report();
     this.onSync();
     return ok;
@@ -104,6 +116,7 @@ export class GameRunner {
   private report(): void {
     if (this.reported || (this.game.phase !== "won" && this.game.phase !== "lost")) return;
     this.reported = true;
+    this.onSave(this);
     this.onOver(this);
   }
 
@@ -144,7 +157,12 @@ export class GameRunner {
       }
     }
     this.renderer.draw(this.game, this.game.phase === "wave" ? this.acc : 1, dt);
-    if (now - this.lastSync > SYNC_MS || this.game.phase !== phase) {
+    const changed = this.game.phase !== phase;
+    if (changed || (phase === "wave" && !this.paused && now - this.lastSave > SAVE_MS)) {
+      this.lastSave = now;
+      this.onSave(this);
+    }
+    if (now - this.lastSync > SYNC_MS || changed) {
       this.lastSync = now;
       this.onSync();
     }

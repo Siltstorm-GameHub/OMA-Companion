@@ -33,7 +33,7 @@ const want = (hero: string, weapon: string, danger = 1, weekly = false) => ({ he
 const age = (userId: string) => { rows.get(userId)!.runStartedAt = new Date(Date.now() - 600_000); };
 
 test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
-  const { startRun, finishRun, getPlayer } = await import("./service");
+  const { startRun, finishRun, getPlayer, isRunOpen } = await import("./service");
   const s = await startRun("a", want("oma", "needles"), GAME_VERSION);
   assert.ok(!("error" in s));
   const { game, inputs } = playBot(s.seed, "needles", 14, { hero: "oma", unlocked: s.unlocked });
@@ -43,18 +43,22 @@ test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
   assert.equal(twice.filter((r) => !("error" in r)).length, 1, "gleichzeitig doppelt gesendet");
   const again = await finishRun("a", s.runId, inputs, game.frame, GAME_VERSION);
   assert.ok(!("error" in again) && !again.newBest && again.fresh.length === 0, "erneut gesendet: Stand ohne neue Wertung");
+  assert.equal(await isRunOpen("a", s.runId), game.phase === "won", "nach einem Sieg offen für den Endlos-Modus, sonst geschlossen");
   const p = await getPlayer("a");
   assert.deepEqual([p.best, p.place, p.progress.kills], [game.score, 1, game.kills]);
 });
 
 test("Fremde, alte und gesperrte Läufe zählen nicht", async () => {
-  const { startRun, finishRun } = await import("./service");
+  const { startRun, finishRun, isRunOpen } = await import("./service");
   const status = async (r: Promise<object>) => (await r as { status?: number }).status;
   assert.equal(await status(startRun("b", want("hilde", "needles"), GAME_VERSION)), 403);
   assert.equal(await status(startRun("b", want("oma", "needles"), GAME_VERSION - 1)), 409);
   const first = await startRun("b", want("oma", "needles"), GAME_VERSION);
-  await startRun("b", want("oma", "cane"), GAME_VERSION);
   assert.ok(!("error" in first));
+  assert.equal(await isRunOpen("b", first.runId), true);
+  assert.equal(await isRunOpen("c", first.runId), false);
+  await startRun("b", want("oma", "cane"), GAME_VERSION);
+  assert.equal(await isRunOpen("b", first.runId), false, "durch einen neuen ersetzt");
   assert.equal(await status(finishRun("b", first.runId, [], 0, GAME_VERSION)), 409);
   assert.equal(await status(finishRun("c", first.runId, [], 0, GAME_VERSION)), 409);
 });

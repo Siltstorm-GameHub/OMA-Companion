@@ -52,6 +52,12 @@ export async function startRun(userId: string, want: StartRequest, version: numb
   return { runId: run.runId, seed: run.runSeed, unlocked, hero: hero as HeroId, weapon: weapon as WeaponId, danger, weekly: !!week };
 }
 
+/** Wartet der Server noch auf diesen Lauf? (nicht gewertet und nicht durch einen neuen ersetzt) */
+export async function isRunOpen(userId: string, runId: string): Promise<boolean> {
+  const row = await prisma.omageddonPlayer.findUnique({ where: { userId }, select: { runId: true, runStartedAt: true } });
+  return row?.runId === runId && row.runStartedAt !== null;
+}
+
 export async function finishRun(userId: string, runId: string, inputs: number[], frames: number, version: number): Promise<FinishedRun | Failure> {
   const row = await prisma.omageddonPlayer.findUnique({ where: { userId } });
   if (!row || row.runId !== runId) return { error: "Du hast inzwischen einen anderen Lauf gestartet. Dieser hier zählt deshalb nicht.", status: 409 };

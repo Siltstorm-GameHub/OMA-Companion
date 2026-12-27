@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ArrowLeft, CalendarDays, Lock, Play, Trophy, X } from "lucide-react";
 import { DANGERS, HERO_IDS, HEROES, MAX_DANGER, SCENARIO, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import { dangerTask, isDone, openDanger, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
 import { heroIcon } from "./sprites";
@@ -20,9 +21,11 @@ interface Props {
   danger: number; setDanger: (d: number) => void;
   weekly: WeeklyRun; weekBest: number;
   progress: Progress; best: number; busy: boolean; error: string | null; onStart: (weekly: boolean) => void;
+  /** Unterbrochener Lauf, der sich fortsetzen lässt */
+  saved: SavedRun | null; onResume: () => void;
 }
 
-export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, weekly, weekBest, progress, best, busy, error, onStart }: Props) {
+export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, weekly, weekBest, progress, best, busy, error, onStart, saved, onResume }: Props) {
   const [collection, setCollection] = useState(false);
   /** Angetippte gesperrte Kachel: zeigt die Aufgabe statt der Beschreibung */
   const [hint, setHint] = useState<string | null>(null);
@@ -64,6 +67,15 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <BetaBadge />
           </div>
         </div>
+        {saved && (
+          <section className="flex w-full max-w-2xl flex-wrap items-center gap-3 rounded-card border-2 border-primary bg-primary-soft p-3 text-left sm:p-4">
+            <div className="min-w-0 grow basis-52">
+              <h2 className="font-extrabold">{saved.phase === "lost" ? "Lauf noch nicht gewertet" : saved.phase === "won" ? "Gewonnener Lauf" : "Angefangener Lauf"}</h2>
+              <p className="text-sm text-muted">{saved.run.weekly && "Wochenlauf, "}{HEROES[saved.run.hero].name}, Stufe {saved.run.danger}, Welle {saved.wave}. Beginnst du einen neuen Lauf, geht es mit diesem nicht mehr weiter.</p>
+            </div>
+            <Button primary padDefault onClick={onResume} disabled={busy} className="grow sm:grow-0"><Play size={16} /> {saved.phase === "lost" || saved.phase === "won" ? "Zum Ergebnis" : "Weiterspielen"}</Button>
+          </section>
+        )}
         <fieldset className="w-full max-w-2xl">
           <legend className={legend}>Figur</legend>
           <div className="grid grid-cols-5 gap-1.5 sm:gap-3">{HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)))}</div>
@@ -114,7 +126,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
         <div className="sticky bottom-0 z-10 -mx-4 w-[calc(100%+2rem)] border-t border-line bg-canvas/95 px-4 py-3" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           {error && <p role="alert" className="mb-2 text-sm font-semibold text-danger">{error}</p>}
           <div className="mx-auto flex max-w-xl gap-3">
-            <Button primary padDefault onClick={() => onStart(false)} disabled={busy} className="grow text-lg"><Play size={20} /> {busy ? "Startet …" : "Los geht’s"}</Button>
+            <Button primary={!saved} padDefault={!saved} onClick={() => onStart(false)} disabled={busy} className="grow text-lg"><Play size={20} /> {busy ? "Startet …" : "Los geht’s"}</Button>
             <Button onClick={() => setCollection(true)} label={`Sammlung, ${done} von ${UNLOCKS.length} freigeschaltet`}><Trophy size={18} /> <span className="hidden sm:inline">Sammlung</span> {done}/{UNLOCKS.length}</Button>
           </div>
         </div>

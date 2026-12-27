@@ -6,12 +6,21 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BASE_STATS, DANGERS, ELITE, HELPER_HP, ITEM_FX, type DangerDef, ENDLESS, endlessWave, ENEMIES, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BASE_STATS, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
   UPGRADES, VACUUM, WAVES, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
-import { clamp, DIR_X, DIR_Y, DIRS, dist, Rng } from "./math";
+import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
+
+// Eigene Verweise für die heißen Schleifen: Je nach Bundler läuft jeder Zugriff auf einen Import über eine Funktion,
+// und der Server muss lange Läufe in wenigen Sekunden nachspielen.
+const ENEMIES = ENEMY_DATA;
+const ITEM_FX = ITEM_FX_DATA;
+const W = ARENA_W;
+const H = ARENA_H;
+/** Wie `dist` in math.ts */
+const dist = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
 export type Phase = "wave" | "levelup" | "shop" | "won" | "lost";
 
@@ -238,7 +247,13 @@ export class OmageddonEngine {
   private hurtThisWave = false;
   private weaponPool: WeaponId[];
   private itemPool: ItemDef[];
-  private grid: number[][] = Array.from({ length: COLS * ROWS }, () => []);
+  /** Raster zum Auseinanderschieben: erster Gegner je Zelle (-1 = leer), dazu der jeweils nächste */
+  private cellHead = new Int32Array(COLS * ROWS);
+  private cellNext = new Int32Array(256);
+  /** Orte und Größen der Gegner dicht beieinander im Speicher, sonst dauert der Vergleich aller Nachbarn zu lange */
+  private xs = new Float64Array(256);
+  private ys = new Float64Array(256);
+  private rs = new Float64Array(256);
 
   constructor(private readonly seed: number, startWeapon: WeaponId, setup: RunSetup = DEFAULT_SETUP) {
     this.rng = new Rng(seed);
@@ -739,9 +754,25 @@ export class OmageddonEngine {
   }
 
   private updateEnemies(): void {
-    const { enemies, grid } = this;
-    for (const c of grid) c.length = 0;
-    for (let i = 0; i < enemies.length; i++) grid[cellOf(enemies[i].x, enemies[i].y)].push(i);
+    const { enemies, cellHead } = this;
+    if (enemies.length > this.xs.length) {
+      const size = enemies.length * 2;
+      this.cellNext = new Int32Array(size);
+      this.xs = new Float64Array(size);
+      this.ys = new Float64Array(size);
+      this.rs = new Float64Array(size);
+    }
+    const { cellNext, xs, ys, rs } = this;
+    cellHead.fill(-1);
+    // Rückwärts, damit jede Zelle aufsteigend durchlaufen wird: Die Reihenfolge der Additionen gehört zum Ergebnis
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i], c = cellOf(e.x, e.y);
+      xs[i] = e.x;
+      ys[i] = e.y;
+      rs[i] = e.radius;
+      cellNext[i] = cellHead[c];
+      cellHead[c] = i;
+    }
     // Erst nach der Schleife auswerten: Besiegte fallen dabei aus der Liste
     const rammed: Enemy[] = [];
     let escaped = false;
@@ -841,7 +872,7 @@ export class OmageddonEngine {
         if (e.mode === 0 && share < HELFI.callBelow) {
           e.mode = 1;
           this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
-          if (this.def.helper) this.marks.push({ id: this.nextId++, x: ARENA_W / 2, y: ARENA_H - 220, t: 100, kind: "mixer" });
+          if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: "mixer" });
         }
         if (share < HELFI.crashBelow) this.crash(e);
       } else if (e.kind === "boss") {
@@ -862,14 +893,15 @@ export class OmageddonEngine {
 
       // Auseinanderschieben, damit sich Gruppen nicht stapeln
       let sx = 0, sy = 0;
-      const gx = Math.floor(e.x / CELL), gy = Math.floor(e.y / CELL);
-      for (let cy = Math.max(0, gy - 1); cy <= Math.min(ROWS - 1, gy + 1); cy++) {
-        for (let cx = Math.max(0, gx - 1); cx <= Math.min(COLS - 1, gx + 1); cx++) {
-          for (const j of grid[cy * COLS + cx]) {
+      const ex = e.x, ey = e.y, er = e.radius;
+      const gx = Math.floor(ex / CELL), gy = Math.floor(ey / CELL);
+      const y1 = Math.min(ROWS - 1, gy + 1), x1 = Math.min(COLS - 1, gx + 1);
+      for (let cy = Math.max(0, gy - 1); cy <= y1; cy++) {
+        for (let cx = Math.max(0, gx - 1); cx <= x1; cx++) {
+          for (let j = cellHead[cy * COLS + cx]; j >= 0; j = cellNext[j]) {
             if (j === i) continue;
-            const o = enemies[j];
-            const ox = e.x - o.x, oy = e.y - o.y;
-            const min = (e.radius + o.radius) * 0.85;
+            const ox = ex - xs[j], oy = ey - ys[j];
+            const min = (er + rs[j]) * 0.85;
             const dd = ox * ox + oy * oy;
             if (dd >= min * min) continue;
             const l = Math.sqrt(dd);
@@ -883,18 +915,22 @@ export class OmageddonEngine {
       const isBoss = !!ENEMIES[e.kind].boss;
       const spread = isBoss || e.mode === 2 ? 0 : 1.6;
       const nx = e.x + dx * e.speed * go + sx * spread + e.kx, ny = e.y + dy * e.speed * go + sy * spread + e.ky;
-      e.x = clamp(nx, e.radius, ARENA_W - e.radius);
-      e.y = clamp(ny, e.radius, ARENA_H - e.radius);
+      e.x = clamp(nx, e.radius, W - e.radius);
+      e.y = clamp(ny, e.radius, H - e.radius);
       let hit = e.x !== nx || e.y !== ny;
       if (!isBoss && this.unblock(e, e.radius * 0.8)) {
         hit = true;
         // Seitlich vorbei, sonst bleiben Gegner genau hinter dem Hindernis hängen
         if (e.mode !== 2) {
           const side = (e.x - e.px) * dy - (e.y - e.py) * dx > 0 ? 1 : -1;
-          e.x = clamp(e.x + dy * e.speed * 0.8 * side, e.radius, ARENA_W - e.radius);
-          e.y = clamp(e.y - dx * e.speed * 0.8 * side, e.radius, ARENA_H - e.radius);
+          e.x = clamp(e.x + dy * e.speed * 0.8 * side, e.radius, W - e.radius);
+          e.y = clamp(e.y - dx * e.speed * 0.8 * side, e.radius, H - e.radius);
         }
       }
+      // Wer später dran ist, weicht schon der neuen Stelle aus
+      xs[i] = e.x;
+      ys[i] = e.y;
+      rs[i] = e.radius;
       if (hit && e.kind === "vacuum" && e.mode === 2) this.stun(e);
       e.kx *= 0.82;
       e.ky *= 0.82;

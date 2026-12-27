@@ -31,6 +31,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "Angefangene Läufe in OMAgeddon gehen nicht mehr verloren: Nach dem Neuladen oder Schließen der Seite kannst du im selben Browser weiterspielen.",
+    details: "- Der Lauf wartet auf dem Startbildschirm, bis du einen neuen beginnst\n- Konnte ein Ergebnis nicht gesendet werden, kannst du das später nachholen",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "fix",
+    text: "OMAgeddon wertet jetzt auch sehr lange Endlos-Läufe zuverlässig und pausiert, wenn du in ein anderes Fenster wechselst.",
+    details: "- „Lauf aufgeben“ fragt vorher noch einmal nach\n- Die Lautstärke lässt sich im Pausenmenü auch mit den Pfeiltasten einstellen",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
     text: "OMAgeddon hat jetzt fünf Schwierigkeitsstufen. Du fängst leicht an und schaltest mit jedem Sieg die nächste frei. Höhere Stufen geben mehr Punkte.",
     details: "- Wer schon einmal gewonnen hat, darf gleich bis Stufe 3 spielen\n- Ab Stufe 3 tauchen goldene Anführer auf, sie sind größer und stärker\n- In den Ranglisten steht, auf welcher Stufe ein Lauf gespielt wurde",
   },
