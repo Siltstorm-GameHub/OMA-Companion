@@ -151,13 +151,16 @@ const seat = [-52, 53].map((y) => `<g transform="translate(0 ${y})">${oneSeat}</
 const bench = ellipse(0, 26, 92, 14, "#05060e", 'opacity=".5" filter="url(#g)"') + [-62, 62].map((x) => line(`M${x} 6V30`, INK, 16) + line(`M${x} 6V30`, "#4a5270", 8)).join("")
   + rect(-86, -34, 172, 15, 6, "url(#wood)", ink(7)) + rect(-86, -17, 172, 13, 6, "url(#wood)", ink(7)) + rect(-90, 0, 180, 20, 7, "url(#wood)", ink(7)) + line("M-78 5H70", "#ffd9a0", 3, 'opacity=".7"') + line("M-76 -29H40", "#ffd9a0", 3, 'opacity=".6"')
   + both(line("M-88 -20Q-98 -6 -88 8", INK, 13) + line("M-88 -20Q-98 -6 -88 8", "#6b7598", 6)) + [-62, 62].map((x) => circle(x, -26, 2.5, "#ffe9c0") + circle(x, -11, 2.5, "#ffe9c0")).join("");
+/** Entchen auf dem Wasser, k = Blickrichtung */
+const duck = (x: number, y: number, k: number) => `<g transform="translate(${x} ${y.toFixed(1)}) scale(${k} 1)">${ellipse(0, 9, 21, 5, "#d8f6ff", 'opacity=".55"')}${fill("M-18 -4Q-10 0 -4 -4Q12 -6 15 2Q13 10 -2 10Q-15 9 -18 -4Z", "#ffd23f", ink(4))}${circle(10, -9, 8, "#ffd23f", ink(4))}${fill("M17 -10L25 -7L17 -4Z", "#ff8a2e", ink(2.5))}${circle(12, -11, 1.8, INK)}${line("M-9 3Q-3 6 3 2", "#e09a1a", 3)}</g>`;
 /** Brunnen mit zwei Schalen */
 const fountain = (f: number) => {
   const r = f * 7;
   return ellipse(0, 26, 134, 104, "#05060e", 'opacity=".5" filter="url(#g)"') + ellipse(0, 14, 122, 106, "url(#stone2)", E) + ellipse(0, 0, 122, 106, "url(#stone)", E) + range(12).map((i) => { const a = (i / 12) * Math.PI * 2; return line(`M${(Math.cos(a) * 101).toFixed()} ${(Math.sin(a) * 87).toFixed()}L${(Math.cos(a) * 118).toFixed()} ${(Math.sin(a) * 102).toFixed()}`, "#4a5270", 3, 'opacity=".7"'); }).join("")
     + ellipse(0, 0, 98, 83, "url(#water)", ink(7)) + [0, 1, 2].map((i) => { const k = ((i * 21 + r) % 63) / 63; return ellipse(0, 0, 34 + k * 60, 28 + k * 51, "none", `stroke="#d8f6ff" stroke-width="4" opacity="${(0.6 * (1 - k)).toFixed(2)}"`); }).join("")
     + line("M0 10V-54", INK, 30) + line("M0 10V-54", "#aab4d0", 18) + ellipse(0, -44, 46, 17, "url(#stone)", ink(7)) + ellipse(0, -48, 36, 11, "#8fe4ff")
-    + both(line(`M-6 -88Q-34 -${96 - f} -38 -52`, "#c8f4ff", 6) + line(`M-40 -44Q-62 -${40 - f} -64 ${2 + f}`, "#c8f4ff", 6, 'opacity=".85"')) + line("M0 -52V-90", "#e8fbff", 8) + circle(0, -94 - f, 7, "#fff") + circle(-18, -80 + f * 3, 4, "#fff") + circle(20, -76 + f * 2, 4, "#fff");
+    + both(line(`M-6 -88Q-34 -${96 - f} -38 -52`, "#c8f4ff", 6) + line(`M-40 -44Q-62 -${40 - f} -64 ${2 + f}`, "#c8f4ff", 6, 'opacity=".85"')) + line("M0 -52V-90", "#e8fbff", 8) + circle(0, -94 - f, 7, "#fff") + circle(-18, -80 + f * 3, 4, "#fff") + circle(20, -76 + f * 2, 4, "#fff")
+    + duck(-68, 24 + wave(f) * 1.5, 1) + duck(56, 44 + wave(f + 1) * 1.5, -1) + duck(-14, 58 + wave(f + 2) * 1.5, 1);
 };
 /** Verkaufstisch mit Heizdecken, Töpfen und Preisschild */
 const stall = ellipse(0, 40, 118, 18, "#05060e", 'opacity=".55" filter="url(#g)"') + rect(-108, -34, 216, 56, 10, "#fff4e4", E) + fill("M-110 8H110V40Q92 32 74 40T37 40T0 40T-37 40T-74 40T-110 40Z", "url(#cloth)", E)

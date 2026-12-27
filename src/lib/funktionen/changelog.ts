@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "Der Kurpark in OMAgeddon ist schöner geworden, mit blühenden Beeten, Hecken, Laternen, Tauben und Enten im Brunnen. Deine Waffen verdecken die Figur außerdem nicht mehr so stark, ihre Reichweite bleibt gleich.",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "fix",
     text: "Der Brunnen im Kurpark von OMAgeddon ist wieder so groß, wie er sein soll. Vorher war er manchmal winzig, und du bist gegen eine unsichtbare Wand gelaufen.",
   },

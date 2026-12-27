@@ -16,6 +16,11 @@ import { FLASH_SPRITES, SPRITE_DEFS, TRIP_ONLY, type SpriteName } from "./sprite
 /** Texturpixel je Welt-Einheit (Luft nach oben für hochauflösende Bildschirme) */
 const TEX_RES = 2.5;
 const TAU = Math.PI * 2;
+/**
+ * Hier ist eine Waffe zu sehen: ab der zweiten weiter außen als ihr Platz in der Spiellogik, damit sie die Figur nicht verdeckt.
+ * Reichweite und Treffer rechnen weiter mit slotOffset.
+ */
+const weaponSpot = (slot: number, count: number) => { const o = slotOffset(slot, count); return count > 1 ? { x: o.x * 1.7, y: o.y * 1.45 } : o; };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>>; outline: Partial<Record<SpriteName, Texture>> };
@@ -541,11 +546,13 @@ export class GameRenderer {
   private attack(e: Extract<GameEvent, { type: "stab" | "beam" }>, g: OmageddonEngine): void {
     const w = g.weapons[e.slot];
     if (!w) return;
-    const off = slotOffset(e.slot, g.weapons.length);
-    const tint = TIER_TINT[w.tier - 1], a = Math.atan2(e.dy, e.dx);
+    const off = slotOffset(e.slot, g.weapons.length), spot = weaponSpot(e.slot, g.weapons.length);
+    const tint = TIER_TINT[w.tier - 1];
     const beam = e.type === "beam";
-    // Aus der Waffenspitze, nicht aus der Mitte
-    const x = g.x + off.x + e.dx * (beam ? 44 : 10), y = g.y + off.y + e.dy * (beam ? 44 : 10), length = Math.max(20, e.length - (beam ? 44 : 10));
+    // Beginnt an der gezeigten Waffenspitze und endet genau dort, wo die Reichweite der Spiellogik endet
+    const x = g.x + spot.x + e.dx * (beam ? 44 : 10), y = g.y + spot.y + e.dy * (beam ? 44 : 10);
+    const tx = g.x + off.x + e.dx * e.length - x, ty = g.y + off.y + e.dy * e.length - y, reach = Math.hypot(tx, ty);
+    const length = Math.max(20, reach), a = Math.atan2(ty, tx), dirX = Math.cos(a), dirY = Math.sin(a);
     const len = length / this.tex[e.type].width, h = this.tex[e.type].height;
     if (beam) {
       const color = w.tier === 1 ? 0x2dd4bf : tint;
@@ -554,13 +561,13 @@ export class GameRenderer {
       for (const s of [outer, core]) { s.position.set(x, y); s.rotation = a; }
       outer.tint = color;
       core.tint = 0xf4fffd;
-      const ex = x + e.dx * length, ey = y + e.dy * length;
+      const ex = x + dirX * length, ey = y + dirY * length;
       this.flashAt(x, y, 70 + w.tier * 22, color, 0.9, 8);
       this.flashAt(ex, ey, 80 + w.tier * 24, color, 0.8, 11);
       this.emit("streak", 4 + w.tier, { x: ex, y: ey, angle: a, spread: 2.6, speed: 9, size: 9, life: 15, tint: color });
       for (let k = 0; k < 2 + w.tier; k++) {
         const d = Math.random() * length;
-        this.emit("ember", 1, { x: x + e.dx * d, y: y + e.dy * d, speed: 1.6, size: 13, life: 22, tint: color });
+        this.emit("ember", 1, { x: x + dirX * d, y: y + dirY * d, speed: 1.6, size: 13, life: 22, tint: color });
       }
       return;
     }
@@ -575,7 +582,7 @@ export class GameRenderer {
       s.rotation = a + k * 0.11;
       s.tint = tint;
     }
-    if (w.tier > 1) this.flashAt(x + e.dx * length * 0.8, y + e.dy * length * 0.8, 60 + w.tier * 20, tint, 0.6, 9);
+    if (w.tier > 1) this.flashAt(x + dirX * length * 0.8, y + dirY * length * 0.8, 60 + w.tier * 20, tint, 0.6, 9);
   }
 
   /** Blitz der Dauerwelle: eine gezackte Kette kurzer Strahlen */
@@ -1062,7 +1069,7 @@ export class GameRenderer {
     if (g.phase === "lost") return;
     const n = g.weapons.length;
     g.weapons.forEach((w, slot) => {
-      const off = slotOffset(slot, n);
+      const off = weaponSpot(slot, n);
       const s = this.keep(`w${w.uid}-${w.tier}`, this.actors, `${w.id}${w.tier as 1 | 2 | 3}`);
       const thrust = w.id === "needles" ? Math.max(0, 1 - w.since / 13) * 78 : w.id === "pan" ? Math.max(0, 1 - w.since / 16) * 46 : w.id === "spray" ? 0 : w.since < 10 ? -(10 - w.since) * 1.3 : 0;
       const bob = Math.sin(this.time * 0.08 + slot) * 2.5;

@@ -137,6 +137,20 @@ function restStop(w: number, h: number, rnd: Rnd): string {
   return s;
 }
 
+/** Blume von schräg oben: 0 Tulpe, 1 Sonnenhut, 2 Lavendel, 3 Margerite */
+function flower(x: number, y: number, kind: number): string {
+  const petals = (n: number, at: number, r: number, c: string) => range(n).map((i) => { const a = (i / n) * Math.PI * 2; return circle(+(Math.cos(a) * at).toFixed(1), +(-12 + Math.sin(a) * at * 0.85).toFixed(1), r, c); }).join("");
+  const head = [
+    `<path d="M-8 -20L-4 -14L0 -22L4 -14L8 -20Q10 -5 0 -4Q-10 -5 -8 -20Z" fill="#c25a74"/><path d="M-4 -13Q0 -20 4 -13Q4 -6 0 -5Q-4 -6 -4 -13Z" fill="#e08a9c"/>`,
+    petals(8, 7, 3.8, "#c9963a") + circle(0, -12, 4.5, "#6a3c1e"),
+    range(5).map((i) => circle(i % 2 ? 3 : -3, -4 - i * 5, 4.2 - i * 0.4, i % 2 ? "#9a7ad0" : "#7f62b8")).join(""),
+    petals(7, 7, 3.8, "#cfd6e4") + circle(0, -12, 4.2, "#d8a83a"),
+  ][kind];
+  return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 8Q-14 6 -16 -4Q-4 -4 0 8Q4 -4 16 -4Q14 6 0 8Z" fill="#3a7048" stroke="#12241c" stroke-width="2.5" stroke-linejoin="round"/><path d="M0 7V-8" stroke="#3a7048" stroke-width="3"/><g stroke="#141c1c" stroke-width="1.6" stroke-linejoin="round">${head}</g></g>`;
+}
+/** Parklaterne */
+const lantern = (x: number, y: number) => `<g transform="translate(${x} ${y})">${ellipse(0, 24, 20, 7, "#0a1412", 'opacity=".7"')}<path d="M0 24V-16" stroke="#0b0e16" stroke-width="13" stroke-linecap="round"/><path d="M0 24V-16" stroke="#4a5270" stroke-width="5"/>${ellipse(0, 24, 11, 5, "#4a5270", 'stroke="#0b0e16" stroke-width="4"')}${circle(0, -30, 34, "#ffd98a", 'opacity=".35" filter="url(#f9)"')}<path d="M-13 -42H13L9 -16H-9Z" fill="#ffe2a0" stroke="#0b0e16" stroke-width="5" stroke-linejoin="round"/><path d="M-17 -42L0 -56L17 -42Z" fill="#4a5270" stroke="#0b0e16" stroke-width="5" stroke-linejoin="round"/></g>`;
+
 /** Kurpark: gepflegter Rasen in Streifen, Kieswege um den Brunnen, Blumenrabatten, Laternenlicht */
 function spaPark(w: number, h: number, rnd: Rnd): string {
   const cx = w / 2, cy = h / 2;
@@ -156,13 +170,24 @@ function spaPark(w: number, h: number, rnd: Rnd): string {
     if (i % 2) gravel += dot; else light += dot;
   }
   s += `<path d="${gravel}" stroke="#2e2d2a" stroke-width="6" stroke-linecap="round"/><path d="${light}" stroke="#85806c" stroke-width="5" stroke-linecap="round" opacity=".7"/>`;
-  // Rabatten in den Ecken der Wege
-  const cols = ["#e0708a", "#e8b84a", "#b08ae8", "#e9eefc"];
+  // Rabatten: Steinkante, Erde, Blätter und Blüten, hinten zuerst
   for (const [x, y] of [[190, 420], [w - 190, 420], [190, h - 420], [w - 190, h - 420], [480, 120], [w - 480, 120], [480, h - 120], [w - 480, h - 120]]) {
-    s += ellipse(x, y, 104, 34, "#122620", 'stroke="#6d6a5c" stroke-width="5"');
-    for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()); s += circle(+(x + Math.cos(a) * r * 90).toFixed(), +(y + Math.sin(a) * r * 25).toFixed(), +(5 + rnd() * 4).toFixed(1), cols[i % 4], 'opacity=".6"'); }
+    s += ellipse(x, y + 5, 112, 42, "#0f1c19") + range(30).map((i) => { const a = (i / 30) * Math.PI * 2; return ellipse(+(x + Math.cos(a) * 105).toFixed(), +(y + Math.sin(a) * 36).toFixed(), 11, 7, i % 2 ? "#6d6f72" : "#585b62", 'stroke="#15201e" stroke-width="3"'); }).join("") + ellipse(x, y, 97, 30, "#2a211f");
+    const spots = range(13).map((i) => ({ x: x - 78 + (i % 5) * 39 + (i >= 5 && i < 10 ? 19 : 0) - (i >= 5 && i < 10 ? 19.5 : 0) + rnd() * 8 - 4, y: y - 15 + Math.floor(i / 5) * 15 + rnd() * 5, c: Math.floor(rnd() * 4) }));
+    // In der letzten Reihe stehen nur drei, mittig
+    spots.slice(10).forEach((p, i) => { p.x = x - 38 + i * 38 + rnd() * 8 - 4; });
+    s += spots.map((p) => flower(p.x, p.y, p.c)).join("");
   }
-  for (const [x, y] of [[80, 80], [w - 80, 80], [80, h - 80], [w - 80, h - 80]]) s += [160, 115, 70].map((r) => circle(x, y, r, "#ffe0a0", 'opacity=".05" filter="url(#f9)"')).join("") + circle(x, y, 13, "#2a2f45", 'stroke="#05060d" stroke-width="5"') + circle(x, y, 6, "#ffe9b8");
+  for (const [x, y] of [[80, 80], [w - 80, 80], [80, h - 80], [w - 80, h - 80]]) s += [160, 115, 70].map((r) => circle(x, y, r, "#ffe0a0", 'opacity=".05" filter="url(#f9)"')).join("") + lantern(x, y);
+  // Tauben picken Krümel vor den Bänken
+  for (const [x, y, k] of [[262, 352, 1], [318, 372, -1], [1236, 356, -1], [398, 742, -1], [1120, 738, 1], [1182, 752, -1]]) {
+    s += `<g transform="translate(${x} ${y}) scale(${k} 1)" opacity=".72">${ellipse(0, 11, 20, 5, "#0a1412", 'opacity=".6"')}<path d="M-28 -3L-12 -8Q4 -14 13 -3Q12 9 -3 9Q-15 8 -28 -3Z" fill="#5f6b82" stroke="#10161f" stroke-width="4" stroke-linejoin="round"/><path d="M-20 -3Q-6 -8 4 -2Q-4 5 -20 -3Z" fill="#434d63"/><circle cx="16" cy="-7" r="7" fill="#55806f" stroke="#10161f" stroke-width="3.5"/><path d="M22 -6L30 -2L21 -1Z" fill="#c98a4a"/><circle cx="18" cy="-8" r="1.8" fill="#10161f"/><path d="M-4 9V15M3 9V15" stroke="#a85a5a" stroke-width="2.5"/></g>`
+      + range(4).map((i) => circle(x + k * (34 + i * 7), y + 4 + (i % 2) * 7, 2, "#d8c090", 'opacity=".6"')).join("");
+  }
+  // Hecke am Rand, offen an den Wegen
+  const hedge = (x: number, y: number) => circle(x, y, 27, "#0d1f19") + circle(x, y, 23, "#1f4a30") + circle(x - 6, y - 7, 12, "#2f6640", 'opacity=".8"') + circle(x + 8, y + 5, 3, "#4f8f5a", 'opacity=".8"');
+  for (let x = 14; x < w; x += 32) if (Math.abs(x - cx) > 96) s += hedge(x, 4) + hedge(x, h - 4);
+  for (let y = 36; y < h - 20; y += 32) if (Math.abs(y - cy) > 96) s += hedge(4, y) + hedge(w - 4, y);
   return s;
 }
 
