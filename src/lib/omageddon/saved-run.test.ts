@@ -10,7 +10,7 @@ function memory() {
   const m = new Map<string, string>();
   return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 }
-const run: StartedRun = { runId: "a", seed: 7, unlocked: [], hero: "oma", weapon: "yarn", danger: 1, weekly: false };
+const run: StartedRun = { runId: "a", seed: 7, unlocked: [], hero: "oma", weapon: "yarn", danger: 1, weekly: false, scenario: "haus" as const };
 
 test("Zwischenstand gehört zu einem Mitglied und übersteht kein Spiel-Update", () => {
   const store = memory();

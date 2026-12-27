@@ -37,6 +37,7 @@ export function loadSavedRun(store: Store, userId: string): SavedRun | null {
   try {
     const s = JSON.parse(store.getItem(keyOf(userId)) ?? "null") as SavedRun | null;
     if (!s || s.version !== GAME_VERSION || typeof s.run?.runId !== "string" || !Array.isArray(s.inputs) || !Number.isInteger(s.frames)) return null;
-    return s;
+    // Läufe aus der Zeit vor den Szenarien
+    return { ...s, run: { ...s.run, scenario: s.run.scenario ?? "haus" } };
   } catch { return null; }
 }

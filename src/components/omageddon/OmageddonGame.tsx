@@ -9,12 +9,12 @@ import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
 import { Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
-import { ENEMIES, ROOMS, STAT_INFO, WAVES, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, ROOMS, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
-import type { Progress } from "@/lib/omageddon/unlocks";
+import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
-import type { StartedRun } from "@/lib/omageddon/service";
+import type { Stand, StartedRun } from "@/lib/omageddon/service";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { clearSavedRun, loadSavedRun, saveRun, type SavedRun } from "@/lib/omageddon/saved-run";
 import { checkRun, startRun, submitRun } from "./api";
@@ -30,16 +30,16 @@ import { Button, Panel, SAFE_SIDES, signed } from "./ui";
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
-export interface GameProps { userId: string; initialProgress: Progress; initialBest: number; initialPlace: number | null; weekly: WeeklyRun; initialWeekBest: number }
+export interface GameProps { userId: string; initialProgress: Progress; initialStands: Partial<Record<ScenarioId, Stand>>; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeekBest: number }
 
-export default function OmageddonGame({ userId, initialProgress, initialBest, initialPlace, weekly, initialWeekBest }: GameProps) {
+export default function OmageddonGame({ userId, initialProgress, initialStands, tester, weekly, initialWeekBest }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [last] = useState(() => loadChoice(localStorage, userId, initialProgress));
+  const [last] = useState(() => loadChoice(localStorage, userId, initialProgress, tester));
   const [weapon, setWeapon] = useState<WeaponId>(last.weapon);
   const [hero, setHero] = useState<HeroId>(last.hero);
   const [progress, setProgress] = useState(initialProgress);
-  const [best, setBest] = useState(initialBest);
-  const [place, setPlace] = useState(initialPlace);
+  const [stands, setStands] = useState(initialStands);
+  const [scenario, setScenario] = useState<ScenarioId>(last.scenario);
   const [weekBest, setWeekBest] = useState(initialWeekBest);
   const [danger, setDanger] = useState(last.danger);
   const [saving, setSaving] = useState<Saving>({ state: "saving" });
@@ -102,8 +102,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
     if (started.current?.runId !== id) return;
     if (!res.ok) { setSaving({ state: "failed", error: res.error, retry: res.retry }); return; }
     setProgress(res.data.progress);
-    setBest(res.data.best);
-    setPlace(res.data.place);
+    const { scenario: played, best, place, endless: more } = res.data;
+    setStands((old) => ({ ...old, [played]: { best, place, endless: more ?? old[played]?.endless ?? { best: 0, wave: 0, place: null } } }));
     if (res.data.week) setWeekBest(res.data.week.best);
     setSaving({ state: "done", result: res.data });
     if (res.data.fresh.length || res.data.newDanger) gameAudio.play("unlock");
@@ -115,16 +115,19 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
     requestBrowserFullscreen();
     setBusy(true);
     setError(null);
-    const res = await startRun({ hero, weapon, danger: level, weekly: isWeekly });
+    const res = await startRun({ hero, weapon, danger: level, scenario, weekly: isWeekly });
     setBusy(false);
     if (!res.ok) { setError(res.error); return null; }
     started.current = res.data;
-    if (!isWeekly) saveChoice(localStorage, userId, { hero, weapon, danger: level });
+    if (!isWeekly) saveChoice(localStorage, userId, { hero, weapon, danger: level, scenario });
     setRunId(res.data.runId);
     setWeekRun(res.data.weekly);
     return res.data;
   };
   const start = async (isWeekly: boolean) => { resume.current = null; if (await begin(isWeekly, danger)) setPlaying(true); };
+
+  /** Jedes Szenario hat eigene Stufen: beim Wechsel auf die höchste offene */
+  const pickScenario = (id: ScenarioId) => { if (id !== scenario) { setScenario(id); setDanger(openDanger(progress, id)); } };
 
   /** Unterbrochenen Lauf fortsetzen, wenn der Server noch auf ihn wartet */
   const goOnSaved = async () => {
@@ -147,6 +150,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
     resume.current = saved;
     setRunId(id);
     setWeekRun(saved.run.weekly);
+    // „Nochmal“ soll im selben Szenario starten
+    if (!saved.run.weekly) pickScenario(saved.run.scenario);
     setPlaying(true);
   };
 
@@ -163,7 +168,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
   useEffect(() => {
     const s = started.current;
     if (!playing || !host.current || !s) return;
-    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger }, sync, (x) => void submit(x), setStick, store, resume.current ?? undefined);
+    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario }, sync, (x) => void submit(x), setStick, store, resume.current ?? undefined);
     setRun(r);
     if (process.env.NODE_ENV !== "production") (window as unknown as { omageddon?: GameRunner }).omageddon = r;
     // Neu laden, Tab schließen oder App wechseln: den genauen Stand sichern
@@ -184,7 +189,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
     if (!s.weekly) setDanger(level);
-    run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger });
+    run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario });
   };
 
   // Controller: in allen Menüs Fokus bewegen (A wählt, B zurück), im Spiel pausiert Start
@@ -231,7 +236,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} place={place} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
+      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} weekBest={weekBest} progress={progress} stands={stands} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
       {run && run.restoring !== null && (
         <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
           <div className="w-full max-w-xs">
@@ -288,7 +293,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           <p className="flex items-center gap-1.5 text-xl font-extrabold text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
         </div>
         <div className="rounded-card bg-canvas/65 px-3 py-1 text-center">
-          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${WAVES.length}`}<span className="block text-xs font-semibold">{g.room.name}, Stufe {g.danger}</span></p>
+          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${g.scenario.waves.length}`}<span className="block text-xs font-semibold">{g.room.name}, Stufe {g.danger}</span></p>
           <p className={`text-4xl font-extrabold tabular-nums ${g.phase === "wave" && seconds <= 5 ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
         </div>
         <div className="pointer-events-auto flex justify-end gap-2">
@@ -309,7 +314,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
 /** So lange (in Ticks) steht die Ansage zu Beginn einer Welle */
 const INTRO_TICKS = 300;
 
-/** Neuer Raum und was HELFI dazu sagt */
+/** Neuer Raum und was der Gegenspieler dazu sagt */
 function Intro({ g }: { g: OmageddonEngine }) {
   const { room, line } = g.waveDef(g.wave);
   const isNew = g.wave === 1 || g.waveDef(g.wave - 1).room !== room;
@@ -317,7 +322,7 @@ function Intro({ g }: { g: OmageddonEngine }) {
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-8 mx-auto w-fit max-w-md rounded-card border border-line-strong bg-surface/85 px-4 py-2 text-center shadow-card" role="status">
       {isNew && <p className="font-extrabold">{ROOMS[room].name}<span className="block text-sm font-semibold text-muted">{ROOMS[room].hint}</span></p>}
-      {line && <p className="text-sm"><b className="text-primary">HELFI:</b> „{line}“</p>}
+      {line && <p className="text-sm"><b className="text-primary">{g.scenario.villain}:</b> „{line}“</p>}
     </div>
   );
 }

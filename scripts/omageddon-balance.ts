@@ -1,5 +1,5 @@
-// Balancing-Lauf für OMAgeddon, rein lokal: npx tsx scripts/omageddon-balance.ts [Läufe je Startwaffe] [Reaktion in Ticks] [Figur] [alles freigeschaltet: ja/nein] [endlos: ja/nein] [Stufe 1–5]
-import { ENDLESS, ITEMS, WAVES, WEAPON_IDS, WEAPONS, type HeroId } from "../src/lib/omageddon/data";
+// Balancing-Lauf für OMAgeddon, rein lokal: npx tsx scripts/omageddon-balance.ts [Läufe je Startwaffe] [Reaktion in Ticks] [Figur] [alles freigeschaltet: ja/nein] [endlos: ja/nein] [Stufe 1–5] [Szenario]
+import { ENDLESS, ITEMS, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId } from "../src/lib/omageddon/data";
 import { playBot } from "../src/lib/omageddon/bot";
 import { replay, type RunSetup } from "../src/lib/omageddon/engine";
 
@@ -9,7 +9,9 @@ const hero = (process.argv[4] ?? "oma") as HeroId;
 const all = process.argv[5] !== "nein";
 const endless = ["ja", "endlos"].includes(process.argv[6]);
 const danger = Number(process.argv[7] ?? 1);
-const setup: RunSetup = { hero, danger, unlocked: all ? [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id)] : [] };
+const scenario = (process.argv[8] ?? "haus") as ScenarioId;
+const WAVES = SCENARIOS[scenario].waves;
+const setup: RunSetup = { hero, danger, scenario, unlocked: all ? [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id)] : [] };
 console.log(`Figur ${hero}, Reaktion ${reaction}, Stufe ${danger}, ${all ? "alles freigeschaltet" : "nur Grundausstattung"}`);
 const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 let frames = 0, ms = 0, inputs = 0, peak = 0;

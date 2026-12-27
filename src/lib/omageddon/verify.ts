@@ -4,11 +4,11 @@
 // Der Browser schickt nur seine Eingaben. Punkte und Fortschritt errechnet der Server selbst aus dem Startwert,
 // den er vergeben hat (Dauer: rund 0,2 s je Lauf, bis zur letzten Endlos-Welle mehrere Sekunden). Ohne Datenbank, damit es sich testen lässt.
 
-import { ENDLESS, FPS, HERO_IDS, HEROES, WAVES, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "./data";
+import { ENDLESS, FPS, HERO_IDS, HEROES, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import { replay, type OmageddonEngine } from "./engine";
 
-/** Alle Wellen samt Endlos-Modus bis zur letzten möglichen */
-export const MAX_FRAMES = (WAVES.reduce((n, w) => n + w.seconds, 0) + (ENDLESS.maxWave - WAVES.length) * ENDLESS.bossSeconds) * FPS;
+/** Längstes Szenario: alle Wellen samt Endlos-Modus bis zur letzten möglichen */
+export const MAX_FRAMES = Math.max(...Object.values(SCENARIOS).map(({ waves }) => waves.reduce((n, w) => n + w.seconds, 0) + (ENDLESS.maxWave - waves.length) * ENDLESS.bossSeconds)) * FPS;
 /** Höchstens ein Richtungswechsel je Tick, dazu Laden und Levelauswahl */
 export const MAX_INPUTS = MAX_FRAMES + 2000;
 /** Spielraum für Uhren- und Netzwerkabweichungen */
@@ -26,6 +26,8 @@ export interface RunClaim {
   weapon: WeaponId;
   unlocked: string[];
   danger: number;
+  /** Ohne Angabe das Haus */
+  scenario?: ScenarioId;
   inputs: number[];
   frames: number;
   /** Zeit seit dem Start laut Server */
@@ -36,6 +38,6 @@ export interface RunClaim {
 export function verifyRun(c: RunClaim): OmageddonEngine | null {
   if (c.frames > MAX_FRAMES || c.inputs.length > MAX_INPUTS) return null;
   if ((c.frames / FPS) * 1000 > c.elapsedMs + REALTIME_SLACK_MS) return null;
-  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked, danger: c.danger });
+  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked, danger: c.danger, scenario: c.scenario });
   return g.frame === c.frames && (g.phase === "won" || g.phase === "lost") ? g : null;
 }

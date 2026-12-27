@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { DANGERS, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WEAPONS, type HeroId, type WeaponId } from "./data";
+import { DANGERS, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -19,10 +19,12 @@ export interface Progress {
   wins: number;
   /** Startwaffen, mit denen schon gewonnen wurde */
   winWeapons: string[];
-  /** Höchste gewonnene Schwierigkeit */
+  /** Höchste gewonnene Schwierigkeit im Haus */
   wonDanger: number;
+  /** Dasselbe für die anderen Szenarien */
+  wonIn: Partial<Record<ScenarioId, number>>;
 }
-export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0 };
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {} };
 
 export interface Unlock {
   /** Kennung der Waffe, des Gegenstands oder der Figur */
@@ -54,8 +56,18 @@ export const UNLOCKS: Unlock[] = [
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
-export const openDanger = (p: Progress): number => Math.min(MAX_DANGER, p.wonDanger + 1);
+export const openDanger = (p: Progress, scenario: ScenarioId = "haus"): number => Math.min(MAX_DANGER, wonDangerIn(p, scenario) + 1);
+export const wonDangerIn = (p: Progress, scenario: ScenarioId): number => (scenario === "haus" ? p.wonDanger : p.wonIn[scenario] ?? 0);
 export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${danger - 1} („${DANGERS[danger - 2].name}“)`;
+
+// ── Szenarien ──
+
+/** Diese Szenarien bekommt ein Mitglied zu sehen, auch wenn sie noch gesperrt sind. tester: Admins sehen auch die Vorschau. */
+export const visibleScenarios = (tester: boolean): ScenarioId[] =>
+  SCENARIO_IDS.filter((id) => SCENARIOS[id].status === "offen" || (tester && SCENARIOS[id].status === "vorschau"));
+export const isScenarioOpen = (id: ScenarioId, p: Progress, tester: boolean): boolean =>
+  visibleScenarios(tester).includes(id) && (SCENARIOS[id].status === "vorschau" || p.wonDanger >= SCENARIOS[id].needs);
+export const scenarioTask = (id: ScenarioId): string => `Gewinne „${SCENARIOS.haus.name}“ auf Stufe ${SCENARIOS[id].needs}`;
 
 export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
 export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
@@ -74,6 +86,9 @@ export function unlockName(u: Unlock): string {
 /** Fortschritt nach einem beendeten Lauf. winSaved: Der Sieg vor dem Endlos-Modus ist schon gezählt, nur der Rest kommt dazu. */
 export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progress {
   const won = !!g.win && !winSaved;
+  const id = g.scenarioId, before = wonDangerIn(p, id);
+  // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
+  const after = won && g.danger === before + 1 ? g.danger : before;
   const old = winSaved && g.win ? g.win : { kills: 0, coinsTotal: 0, flawlessWaves: 0 };
   return {
     // Sofort abgebrochene Läufe zählen nicht
@@ -86,8 +101,8 @@ export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progr
     flawlessWaves: p.flawlessWaves + g.flawlessWaves - old.flawlessWaves,
     wins: p.wins + (won ? 1 : 0),
     winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
-    // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
-    wonDanger: won && g.danger === p.wonDanger + 1 ? g.danger : p.wonDanger,
+    wonDanger: id === "haus" ? after : p.wonDanger,
+    wonIn: id === "haus" || after === before ? p.wonIn : { ...p.wonIn, [id]: after },
   };
 }
 
@@ -102,6 +117,9 @@ export function parseProgress(raw: string | null): Progress {
       const v = o[k];
       if (k === "winWeapons") {
         if (Array.isArray(v)) p.winWeapons = [...new Set(v.filter((w): w is string => typeof w === "string" && w in WEAPONS))];
+      } else if (k === "wonIn") {
+        const won = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+        p.wonIn = Object.fromEntries(SCENARIO_IDS.filter((id) => id !== "haus" && Number.isInteger(won[id]) && (won[id] as number) > 0).map((id) => [id, Math.min(MAX_DANGER, won[id] as number)]));
       } else if (typeof v === "number" && Number.isFinite(v) && v >= 0) p[k] = Math.floor(v);
     }
     // Vor den Stufen war das Spiel ungefähr so schwer wie Stufe 2

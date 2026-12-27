@@ -8,11 +8,13 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Lock, Play, Trophy, X } from "lucide-react";
-import { DANGERS, HERO_IDS, HEROES, MAX_DANGER, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { DANGERS, dangerText, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
-import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import type { Stand } from "@/lib/omageddon/service";
+import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
 import { weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
+import { ScenarioPicker } from "./ScenarioPicker";
 import { heroIcon } from "./sprites";
 import { Stage } from "./Stage";
 import { Button, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, weaponFacts } from "./ui";
@@ -21,8 +23,9 @@ interface Props {
   hero: HeroId; setHero: (h: HeroId) => void;
   weapon: WeaponId; setWeapon: (w: WeaponId) => void;
   danger: number; setDanger: (d: number) => void;
+  scenario: ScenarioId; setScenario: (s: ScenarioId) => void; tester: boolean;
   weekly: WeeklyRun; weekBest: number;
-  progress: Progress; best: number; place: number | null; busy: boolean; error: string | null; onStart: (weekly: boolean) => void;
+  progress: Progress; stands: Partial<Record<ScenarioId, Stand>>; busy: boolean; error: string | null; onStart: (weekly: boolean) => void;
   /** Unterbrochener Lauf, der sich fortsetzen lässt */
   saved: SavedRun | null; onResume: () => void;
 }
@@ -31,8 +34,12 @@ type Tab = "hero" | "weapon" | "danger";
 const CARD = "flex w-full items-center gap-3 rounded-card border border-line-strong bg-surface p-3 text-left short:p-2";
 const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb-1! short:text-sm";
 
-export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, weekly, weekBest, progress, best, place, busy, error, onStart, saved, onResume }: Props) {
+export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, weekBest, progress, stands, busy, error, onStart, saved, onResume }: Props) {
   const [collection, setCollection] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // Die Auswahl erscheint erst, wenn es etwas auszuwählen gibt
+  const scenarios = visibleScenarios(tester), several = scenarios.length > 1;
+  const { best = 0, place = null } = stands[scenario] ?? {};
   /** Hochformat: Was gerade zur Auswahl steht */
   const [tab, setTab] = useState<Tab>("hero");
   /** Angetippte gesperrte Kachel: zeigt die Aufgabe statt der Beschreibung */
@@ -42,7 +49,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
   const lockOf = (id: string) => UNLOCKS.find((u) => u.id === id && !isDone(u, progress));
   const done = UNLOCKS.filter((u) => isDone(u, progress)).length;
   const [next] = nextUnlocks(progress, 1);
-  const open = openDanger(progress);
+  const open = openDanger(progress, scenario);
 
   const tile = (kind: "hero" | "weapon", id: string, name: string, active: boolean, pick: () => void) => {
     const lock = lockOf(id);
@@ -75,11 +82,16 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
 
   return (
     <div role="dialog" aria-modal="true" aria-label="OMAgeddon starten" className="absolute inset-0 overflow-y-auto split:grid split:grid-cols-[1.25fr_1fr] split:overflow-hidden short:grid-cols-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      <Stage hero={hero} weapon={weapon} title={
+      <Stage scenario={scenario} hero={hero} weapon={weapon} title={
         <>
           <Link href="/games/omageddon" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gray-300 hover:text-fg short:min-h-9"><ArrowLeft size={18} /> <span>Zurück<span className="hidden split:inline short:hidden"> zur App</span></span></Link>
           <h1 className="mb-1.5 text-3xl font-extrabold leading-none tracking-wide [text-shadow:0_3px_12px_#000] split:text-5xl short:text-2xl">OMAgeddon</h1>
           <BetaBadge />
+          {several && (
+            <button type="button" onClick={() => setPicking(true)} aria-label={`Szenario wechseln, jetzt ${SCENARIOS[scenario].name}`} className="mt-1.5 flex min-h-11 max-w-28 flex-col justify-center gap-0.5 rounded-control border border-line-strong bg-surface/85 px-2.5 py-1 text-left text-xs font-bold leading-tight hover:border-primary split:max-w-xs split:flex-row split:items-center split:gap-2 split:px-3 split:text-sm short:max-w-28 short:flex-col short:items-start short:gap-0.5 short:px-2.5 short:text-xs">
+              <span className="min-w-0">{SCENARIOS[scenario].name}</span><span className="shrink-0 text-primary">Wechseln</span>
+            </button>
+          )}
         </>
       }>
         <div className="mx-auto min-h-10 max-w-lg text-sm leading-snug text-gray-200 [text-shadow:0_1px_4px_#000] short:min-h-8 short:text-xs" aria-live="polite">
@@ -97,7 +109,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <section className="flex items-center gap-3 rounded-card border-2 border-primary bg-primary-soft p-3 short:p-2">
               <div className="min-w-0 grow">
                 <h2 className="font-extrabold">{saved.phase === "lost" ? "Lauf noch nicht gewertet" : saved.phase === "won" ? "Gewonnener Lauf" : "Angefangener Lauf"}</h2>
-                <p className="text-xs text-muted">{saved.run.weekly && "Wochenlauf, "}{HEROES[saved.run.hero].name}, Stufe {saved.run.danger}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
+                <p className="text-xs text-muted">{saved.run.weekly && "Wochenlauf, "}{several && `${SCENARIOS[saved.run.scenario].name}, `}{HEROES[saved.run.hero].name}, Stufe {saved.run.danger}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
               </div>
               <Button primary padDefault onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Zum Ergebnis" : "Weiterspielen"}</Button>
             </section>
@@ -142,7 +154,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
                 })}
               </div>
               <p className={note} aria-live="polite">
-                {dangerHint ? <><Lock size={13} className="mr-1 inline" />{dangerTask(dangerHint)}</> : <><b className="text-fg">{DANGERS[danger - 1].name}:</b> {DANGERS[danger - 1].text}{danger === open && open < MAX_DANGER && " Ein Sieg schaltet die nächste Stufe frei."}</>}
+                {dangerHint ? <><Lock size={13} className="mr-1 inline" />{dangerTask(dangerHint)}</> : <><b className="text-fg">{DANGERS[danger - 1].name}:</b> {dangerText(danger, scenario)}{danger === open && open < MAX_DANGER && " Ein Sieg schaltet die nächste Stufe frei."}</>}
               </p>
             </fieldset>
           </div>
@@ -159,7 +171,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <img src={heroIcon("normal", weekly.hero)} alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold leading-tight">Wochenlauf</h2>
-              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}.{weekBest > 0 && ` Dein Bestwert: ${weekBest.toLocaleString("de-DE")}`}</p>
+              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}.{weekBest > 0 && ` Dein Bestwert: ${weekBest.toLocaleString("de-DE")}`}</p>
             </div>
             <Button onClick={() => onStart(true)} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
           </section>
@@ -180,6 +192,12 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
           </p>
         </div>
       </div>
+      {picking && (
+        <div className="fixed inset-0 z-20">
+          <ScenarioPicker ids={scenarios} active={scenario} hero={hero} progress={progress} tester={tester} stands={stands}
+            onPick={(id) => { setDangerHint(null); setScenario(id); setPicking(false); }} onClose={() => setPicking(false)} />
+        </div>
+      )}
       {collection && (
         <div className="fixed inset-0 z-20">
           <Panel title={`Sammlung: ${done} von ${UNLOCKS.length}`} mood="level" hero={hero} wide>

@@ -1,14 +1,14 @@
 // ============================================
 // OMAgeddon — Wochenlauf
 // ============================================
-// Eine Woche lang (Montag bis Sonntag, deutsche Zeit) spielen alle dasselbe: gleiche Figur, Waffe, Stufe und gleicher
+// Eine Woche lang (Montag bis Sonntag, deutsche Zeit) spielen alle dasselbe: gleiches Szenario, gleiche Figur, Waffe, Stufe und gleicher
 // Startwert. Alles ergibt sich aus der Kalenderwoche, es muss also nichts gespeichert oder angelegt werden.
 
 import { getBerlinDateParts } from "@/lib/time";
-import { HERO_IDS, ITEMS, WEAPON_IDS, type HeroId, type WeaponId } from "./data";
+import { HERO_IDS, ITEMS, SCENARIO_IDS, SCENARIOS, WEAPON_IDS, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import { Rng } from "./math";
 
-export interface WeeklyRun { key: string; seed: number; hero: HeroId; weapon: WeaponId; danger: number }
+export interface WeeklyRun { key: string; seed: number; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId }
 
 const DAY = 86_400_000;
 /** Ein Montag, ab dem gezählt wird */
@@ -18,6 +18,12 @@ const WEEKLY_DANGER = 2;
 
 /** Im Wochenlauf ist für alle alles frei, sonst hätten nicht alle denselben Laden. */
 export const WEEKLY_UNLOCKED: string[] = [...WEAPON_IDS, ...ITEMS.map((i) => i.id)];
+
+/** Reihum, wer in dieser Woche schon dabei ist. Der Vergleich mit dem Montag hält die laufende Woche fest. */
+function weeklyScenario(week: number, key: string): ScenarioId {
+  const ids = SCENARIO_IDS.filter((id) => { const from = SCENARIOS[id].weeklyFrom; return from !== undefined && from <= key; });
+  return ids[((week % ids.length) + ids.length) % ids.length] ?? "haus";
+}
 
 /** So viele Tage läuft der Wochenlauf noch, heute mitgezählt. 0 = vorbei */
 export function weekDaysLeft(key: string, at: Date = new Date()): number {
@@ -31,8 +37,9 @@ export function weeklyRun(at: Date = new Date()): WeeklyRun {
   const week = Math.floor((Date.UTC(year, month - 1, day) - FIRST_MONDAY) / (7 * DAY));
   const rng = new Rng(week * 104_729 + 11);
   rng.next();
+  const key = new Date(FIRST_MONDAY + week * 7 * DAY).toISOString().slice(0, 10);
   return {
-    key: new Date(FIRST_MONDAY + week * 7 * DAY).toISOString().slice(0, 10),
+    key, scenario: weeklyScenario(week, key),
     seed: 1 + rng.int(2 ** 31 - 2),
     // Figuren reihum, damit sich keine zwei Wochen hintereinander wiederholt
     hero: HERO_IDS[((week % HERO_IDS.length) + HERO_IDS.length) % HERO_IDS.length],

@@ -2,9 +2,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARENA_H, ARENA_W, ENEMIES, FIRST_BOSS_WAVE, HELFI, ROOMS, WAVES, type EnemyKind, type HeroId } from "./data";
+import { ARENA_H, ARENA_W, ENEMIES, FIRST_BOSS_WAVE, HELFI, ROOMS, type EnemyKind, type HeroId, SCENARIOS } from "./data";
 import { Cmd, OmageddonEngine, PLAYER_RADIUS, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
+
+const WAVES = SCENARIOS.haus.waves;
 
 /** Lauf in einer bestimmten Welle, ohne eigene Waffen und ohne Nachschub */
 function at(wave: number, hero: HeroId = "oma"): OmageddonEngine {

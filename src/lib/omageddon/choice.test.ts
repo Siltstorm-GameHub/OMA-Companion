@@ -11,14 +11,16 @@ function memory() {
 
 test("Letzte Auswahl: gemerkt je Mitglied, Gesperrtes und Unsinn fallen weg", () => {
   const store = memory(), far = { ...EMPTY_PROGRESS, bestWave: 6, wonDanger: 2 };
-  const first = { hero: "oma", weapon: "needles", danger: 1 };
+  const first = { hero: "oma", weapon: "needles", danger: 1, scenario: "haus" as const };
   assert.deepEqual(loadChoice(store, "a", EMPTY_PROGRESS), first);
-  saveChoice(store, "a", { hero: "hilde", weapon: "pan", danger: 2 });
-  assert.deepEqual(loadChoice(store, "a", far), { hero: "hilde", weapon: "pan", danger: 2 });
+  saveChoice(store, "a", { hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
+  assert.deepEqual(loadChoice(store, "a", far), { hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
   assert.deepEqual(loadChoice(store, "b", EMPTY_PROGRESS), first);
   assert.deepEqual(loadChoice(store, "a", EMPTY_PROGRESS), first, "nicht mehr freigeschaltet");
-  saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 5 });
+  saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 5, scenario: "haus" });
   assert.equal(loadChoice(store, "a", far).danger, 3);
+  saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 3, scenario: "kaffeefahrt" });
+  assert.equal(loadChoice(store, "a", far, true).scenario, "haus", "noch nicht spielbar");
 });
 
 test("Wochenlauf: Tage bis Sonntagabend in deutscher Zeit", () => {

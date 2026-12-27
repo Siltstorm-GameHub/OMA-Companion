@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { GAME_VERSION } from "./data";
+import { GAME_VERSION, type ScenarioId } from "./data";
 import { Cmd } from "./engine";
 
 // Kleine Datenbank im Speicher: nur, was service.ts benutzt
 type Row = Record<string, unknown> & { userId: string };
 const rows = new Map<string, Row>();
-const EMPTY = { progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, bestWeapon: null, bestAt: null, endlessScore: 0, endlessWave: 0, endlessHero: null, endlessAt: null, runWon: false, runDanger: 1, runWeek: null, bestDanger: 0, endlessDanger: 0, weekKey: null, weekScore: 0, weekWave: 0, weekAt: null };
-const want = (hero: string, weapon: string, danger = 1, weekly = false) => ({ hero, weapon, danger, weekly });
+const EMPTY = { runScenario: "haus", progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, bestWeapon: null, bestAt: null, endlessScore: 0, endlessWave: 0, endlessHero: null, endlessAt: null, runWon: false, runDanger: 1, runWeek: null, bestDanger: 0, endlessDanger: 0, weekKey: null, weekScore: 0, weekWave: 0, weekAt: null };
+const want = (hero: string, weapon: string, danger = 1, weekly = false, scenario: ScenarioId = "haus") => ({ hero, weapon, danger, weekly, scenario });
 (globalThis as unknown as { prisma: unknown }).prisma = {
   omageddonPlayer: {
     findUnique: async ({ where }: { where: { userId: string } }) => { const r = rows.get(where.userId); return r ? { ...r } : null; },
@@ -45,7 +45,7 @@ test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
   assert.ok(!("error" in again) && !again.newBest && again.fresh.length === 0, "erneut gesendet: Stand ohne neue Wertung");
   assert.equal(await isRunOpen("a", s.runId), game.phase === "won", "nach einem Sieg offen für den Endlos-Modus, sonst geschlossen");
   const p = await getPlayer("a");
-  assert.deepEqual([p.best, p.place, p.progress.kills], [game.score, 1, game.kills]);
+  assert.deepEqual([p.stands.haus!.best, p.stands.haus!.place, p.progress.kills], [game.score, 1, game.kills]);
 });
 
 test("Fremde, alte und gesperrte Läufe zählen nicht", async () => {
@@ -86,7 +86,7 @@ test("Sieg zählt sofort, Endlos danach nur in der eigenen Rangliste", async () 
   assert.deepEqual([end.progress.wins, end.progress.runs, end.progress.kills], [1, 1, r.game.kills]);
   const repeat = await finishRun("d", s.runId, r.inputs, r.game.frame, GAME_VERSION);
   assert.ok(!("error" in repeat) && repeat.endless && !repeat.endless.newBest && repeat.progress.kills === r.game.kills);
-  assert.deepEqual((await getPlayer("d")).endless, { best: r.game.score, wave: r.game.wave, place: 1 });
+  assert.deepEqual((await getPlayer("d")).stands.haus!.endless, { best: r.game.score, wave: r.game.wave, place: 1 });
 });
 
 test("Stufen: gesperrte weist der Server ab, ein Sieg schaltet genau die nächste frei", async () => {

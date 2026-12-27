@@ -66,7 +66,7 @@ export class GameRunner {
       this.onSave(this);
       if (this.game.phase === "wave") this.setPaused(true);
     };
-    void Promise.all([this.renderer.init(host), past && this.restore(past)]).then(() => {
+    void Promise.all([this.renderer.init(host, this.game.waveDef(1).room), past && this.restore(past)]).then(() => {
       if (this.dead) return;
       this.last = performance.now();
       // Wiederhergestellter Lauf, der schon zu Ende war: Wertung nachholen

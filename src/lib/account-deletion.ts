@@ -110,6 +110,7 @@ export async function buildUserExport(userId: string) {
       eventCommentReactions: true,
       eventCommentPollVotes: { include: { option: { select: { label: true } }, poll: { select: { question: true } } } },
       omageddonPlayer: true,
+      omageddonScenarios: true,
       omageddonFeedback: true,
       gameReactions: { include: { game: { select: { name: true } } } },
       serverInterests: { include: { game: { select: { name: true } } } },

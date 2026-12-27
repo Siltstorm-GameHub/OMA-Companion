@@ -208,7 +208,7 @@ export interface DangerDef {
   elite: number;
   /** Faktor auf die Punkte */
   score: number;
-  /** In der letzten Welle hilft das Küchenwunder mit */
+  /** In der letzten Welle hilft der erste Endgegner des Szenarios mit */
   helper?: boolean;
 }
 /** Stufe 1–5. Ein Sieg schaltet die nächste frei. */
@@ -217,7 +217,7 @@ export const DANGERS: DangerDef[] = [
   { name: "Hausputz", text: "Jetzt wird es ernst: mehr Gegner, die härter zuschlagen.", hp: 1, damage: 0.95, size: 0.95, speed: 1, boss: 0.75, elite: 0, score: 1.3 },
   { name: "Großeinkauf", text: "Verstärkte Gegner mischen mit. Sie sind größer, zäher und lassen mehr Münzen fallen.", hp: 1.2, damage: 1.1, size: 1, speed: 1, boss: 1.1, elite: 0.05, score: 1.6 },
   { name: "Schlussverkauf", text: "Alle haben es eilig: schnellere Gegner und mehr verstärkte.", hp: 1.4, damage: 1.25, size: 1.05, speed: 1.06, boss: 1.25, elite: 0.07, score: 2 },
-  { name: "OMAgeddon", text: "Alles auf einmal, und im Keller hilft das Küchenwunder HELFI.", hp: 1.6, damage: 1.4, size: 1.1, speed: 1.1, boss: 1.35, elite: 0.09, score: 2.5, helper: true },
+  { name: "OMAgeddon", text: "Alles auf einmal, und im Finale bekommt der Endgegner Hilfe.", hp: 1.6, damage: 1.4, size: 1.1, speed: 1.1, boss: 1.35, elite: 0.09, score: 2.5, helper: true },
 ];
 export const MAX_DANGER = DANGERS.length;
 /** Verstärkte Gegner: Faktoren */
@@ -283,7 +283,7 @@ export interface WaveDef {
   mix: Partial<Record<EnemyKind, number>>;
   room: RoomId;
   boss?: EnemyKind;
-  /** Ansage von HELFI vor der Welle */
+  /** Ansage des Gegenspielers vor der Welle */
   line?: string;
 }
 
@@ -295,14 +295,57 @@ export interface WaveDef {
 export const GAME_VERSION = 6;
 
 // ── Szenarien ──
-// Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern. Weitere kommen als neuer Eintrag dazu.
+// Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
+// Jedes hat eigene Stufen und Ranglisten. Figuren, Waffen und Gegenstände gelten überall.
 
-export interface ScenarioDef { name: string; story: string; waves: WaveDef[] }
+export type ScenarioId = "haus" | "kaffeefahrt";
 
-export const SCENARIOS = {
+export interface ScenarioDef {
+  name: string;
+  story: string;
+  /** „entwurf“: nirgends zu sehen; „vorschau“: nur für Admins, ohne Freischaltung; „offen“: für alle */
+  status: "entwurf" | "vorschau" | "offen";
+  /** Frei nach einem Sieg im Haus auf dieser Stufe; 0 = von Anfang an */
+  needs: number;
+  /** Ab der ersten ganzen Woche nach diesem Tag im Wochenlauf dabei. Nie einen vergangenen Tag eintragen, sonst wechselt der laufende. */
+  weeklyFrom?: string;
+  /** Wer die Ansagen macht */
+  villain: string;
+  /** Sprüche auf dem Startbildschirm */
+  taunts: string[];
+  /** Beschreibung der höchsten Stufe, auf der der erste Endgegner im Finale hilft */
+  hardest: string;
+  /** Endbildschirm: Endgegner besiegt, nur überstanden, was danach passiert, Ende im Endlos-Modus */
+  end: { beaten: string; survived: string; won: string; endless: string };
+  endlessLines: string[];
+  waves: WaveDef[];
+}
+
+export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   haus: {
     name: "Das Haus spielt verrückt",
     story: "Omas neues Zuhause ist schlau. Zu schlau: HELFI, der Hausassistent, hat den Kuchen abbestellt und will sie ins Bett schicken. Um drei kommt aber das Kaffeekränzchen!",
+    status: "offen", needs: 0, weeklyFrom: "2026-01-05",
+    villain: "HELFI",
+    taunts: [
+      "Der Kuchen ist abbestellt. Zu Ihrer Sicherheit.",
+      "Bitte setzen Sie sich. Ich mache das schon.",
+      "Um drei ist Mittagsschlaf, kein Kaffeekränzchen.",
+      "Ich habe die Saugroboter schon aufgeladen.",
+      "Ihr Blutdruck gefällt mir heute gar nicht.",
+      "Legen Sie das bitte weg. Das ist kein Spielzeug.",
+    ],
+    hardest: "Alles auf einmal, und im Keller hilft das Küchenwunder HELFI.",
+    end: {
+      beaten: "Geschafft! HELFI ist abgestürzt.", survived: "Geschafft! HELFI gibt auf.",
+      won: "Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.",
+      endless: "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Dein Sieg über HELFI zählt natürlich weiter.",
+    },
+    endlessLines: [
+      "Neustart abgeschlossen. Wo waren wir stehen geblieben?", "Noch ein Stück? Das wären dann zu viele Kalorien.", "Ich habe alle Geräte im Haus um Hilfe gebeten.",
+      "Ihr Besuch sollte jetzt wirklich gehen.", "Ich habe da noch eine Reserve gefunden.", "Der Kaffee ist jetzt koffeinfrei. Gern geschehen.",
+      "Bitte bewerten Sie meine Hilfe mit fünf Sternen.", "Sie haben heute schon genug Schritte gemacht.",
+    ],
     waves: [
       { room: "wohnzimmer", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 } },
       { room: "wohnzimmer", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, vacuum: 2 }, line: "Ich habe die Saugroboter gerufen. Bitte heben Sie die Füße!" },
@@ -316,12 +359,47 @@ export const SCENARIOS = {
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
     ],
   },
-} satisfies Record<string, ScenarioDef>;
-
-export const SCENARIO: ScenarioDef = SCENARIOS.haus;
-export const WAVES: WaveDef[] = SCENARIO.waves;
-/** Welle des ersten Endgegners */
-export const FIRST_BOSS_WAVE = WAVES.findIndex((w) => w.boss) + 1;
+  // Entwurf: Texte stehen, Räume und Gegner sind noch die aus dem Haus und werden durch eigene ersetzt.
+  kaffeefahrt: {
+    name: "Kaffeefahrt",
+    story: "Mini-Oma hat eine Tagesfahrt gewonnen, mit Kaffee, Kuchen und einem Geschenk für jeden. Am Steuer sitzt aber RABATTO, ein Verkaufsautomat. Er lässt niemanden aussteigen, bis alle eine Heizdecke gekauft haben.",
+    status: "entwurf", needs: 3,
+    villain: "RABATTO",
+    taunts: [
+      "Heute nur für Sie: 80 Prozent auf alles, was Sie nicht brauchen.",
+      "Aussteigen ist leider ausverkauft.",
+      "Fühlen Sie mal. Echte Heizdecke!",
+      "Unterschreiben Sie einfach hier, hier und hier.",
+    ],
+    hardest: "Alles auf einmal, und im Verkaufssaal hilft der Vollautomat RABATTO.",
+    end: {
+      beaten: "Geschafft! RABATTO ist pleite.", survived: "Geschafft! RABATTO macht Feierabend.",
+      won: "Die Türen gehen auf. Auf der Heimfahrt gibt es Kuchen für alle, diesmal wirklich gratis.",
+      endless: "Der Bus fährt heim, alle sind satt. Dein Sieg über RABATTO zählt natürlich weiter.",
+    },
+    endlessLines: ["Moment, ich habe da noch ein Angebot!", "Die Rückfahrt verzögert sich um eine Verkaufsrunde.", "Nur noch wenige Stück! Also ungefähr neuntausend.", "Umtausch ist ausgeschlossen."],
+    waves: [
+      { room: "wohnzimmer", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 }, line: "Willkommen an Bord! Die Türen bleiben zu Ihrer Freude geschlossen." },
+      { room: "wohnzimmer", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, vacuum: 2 }, line: "Fühlen Sie mal, wie weich!" },
+      { room: "wohnzimmer", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, vacuum: 2, glitch: 2 }, line: "Ihr Gepäck reist heute selbstständig." },
+      { room: "kueche", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, toaster: 3, snail: 1 }, line: "Ein Geschenk für jeden. Greifen Sie zu!" },
+      { room: "kueche", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Kaffee ist inklusive. Der Becher kostet 49 Euro." },
+      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2 }, line: "Bitte folgen Sie dem Fähnchen." },
+      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2 }, line: "Die Rückfahrt ist leider ausgebucht." },
+      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3 }, line: "Wer zuerst kauft, sitzt vorn." },
+      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, toaster: 2, vacuum: 2, snail: 2 }, line: "Niemand verlässt den Saal ohne Vertrag." },
+      { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Für Sie mache ich einen Sonderpreis." },
+    ],
+  },
+};
+export const SCENARIO_IDS = Object.keys(SCENARIOS) as ScenarioId[];
+export const isScenario = (id: unknown): id is ScenarioId => SCENARIO_IDS.includes(id as ScenarioId);
+/** Endgegner eines Szenarios in der Reihenfolge ihres Auftritts, der letzte ist der Gegenspieler */
+export const bossesOf = (id: ScenarioId): EnemyKind[] => SCENARIOS[id].waves.flatMap((w) => (w.boss ? [w.boss] : []));
+/** Beschreibung einer Stufe */
+export const dangerText = (danger: number, id: ScenarioId): string => (danger === MAX_DANGER ? SCENARIOS[id].hardest : DANGERS[danger - 1].text);
+/** Welle des ersten Endgegners im Haus */
+export const FIRST_BOSS_WAVE = SCENARIOS.haus.waves.findIndex((w) => w.boss) + 1;
 
 // ── Endlos-Modus „Ein Stück geht noch“ ──
 
@@ -331,24 +409,17 @@ export const ENDLESS = {
   /** Leben der Gegner je Welle nach der letzten: mal so viel; Schaden: plus so viel; Tempo: plus dieser Anteil, höchstens speedMax */
   growth: 1.33, damage: 3, speed: 0.025, speedMax: 0.5, bossHp: 11000,
 };
-const ENDLESS_LINES = [
-  "Neustart abgeschlossen. Wo waren wir stehen geblieben?", "Noch ein Stück? Das wären dann zu viele Kalorien.", "Ich habe alle Geräte im Haus um Hilfe gebeten.",
-  "Ihr Besuch sollte jetzt wirklich gehen.", "Ich habe da noch eine Reserve gefunden.", "Der Kaffee ist jetzt koffeinfrei. Gern geschehen.",
-  "Bitte bewerten Sie meine Hilfe mit fünf Sternen.", "Sie haben heute schon genug Schritte gemacht.",
-];
-const ALL_WAVES: WaveDef[] = Object.values(SCENARIOS).flatMap((s) => s.waves as WaveDef[]);
-/** Räume, Gegner und Endgegner aller Szenarien, in der Reihenfolge ihres ersten Auftritts */
-const ALL_ROOMS = [...new Set(ALL_WAVES.map((w) => w.room))];
-const ALL_KINDS = [...new Set(ALL_WAVES.flatMap((w) => Object.keys(w.mix) as EnemyKind[]))];
-const ALL_BOSSES = [...new Set(ALL_WAVES.flatMap((w) => (w.boss ? [w.boss] : [])))];
 
-/** Welle des Endlos-Modus: gemischt aus allen Szenarien, für denselben Startwert immer gleich. */
-export function endlessWave(seed: number, wave: number): WaveDef {
-  const n = wave - WAVES.length;
+/** Welle des Endlos-Modus: gemischt aus dem ganzen Szenario, für denselben Startwert immer gleich. */
+export function endlessWave(seed: number, wave: number, scenario: ScenarioId = "haus"): WaveDef {
+  const { waves, endlessLines } = SCENARIOS[scenario];
+  // Räume und Gegner in der Reihenfolge ihres ersten Auftritts
+  const rooms = [...new Set(waves.map((w) => w.room))], bosses = bossesOf(scenario);
+  const n = wave - waves.length;
   const rng = new Rng(seed + wave * 7919);
-  const boss = wave % ENDLESS.bossEvery === 0 ? ALL_BOSSES[(wave / ENDLESS.bossEvery - 1) % ALL_BOSSES.length] : undefined;
+  const boss = wave % ENDLESS.bossEvery === 0 ? bosses[(wave / ENDLESS.bossEvery - 1) % bosses.length] : undefined;
   // Bugs sind immer dabei, dazu vier andere (mit Endgegner zwei)
-  const others = ALL_KINDS.filter((k) => k !== "bug");
+  const others = [...new Set(waves.flatMap((w) => Object.keys(w.mix) as EnemyKind[]))].filter((k) => k !== "bug");
   const mix: WaveDef["mix"] = { bug: 6 };
   for (let i = 0; i < (boss ? 2 : 4) && others.length; i++) {
     const [kind] = others.splice(rng.int(others.length), 1);
@@ -358,10 +429,10 @@ export function endlessWave(seed: number, wave: number): WaveDef {
   const more = Math.min(6, Math.floor(n / 2));
   return {
     // Alle zwei Wellen ein anderer Raum
-    room: ALL_ROOMS[((seed % ALL_ROOMS.length) + Math.floor((n - 1) / 2)) % ALL_ROOMS.length],
+    room: rooms[((seed % rooms.length) + Math.floor((n - 1) / 2)) % rooms.length],
     seconds: boss ? ENDLESS.bossSeconds : ENDLESS.seconds,
     every: boss ? [80, 60] : [46, 28], size: boss ? [5 + more, 7 + more] : [6 + more, 10 + more],
-    mix, boss, line: ENDLESS_LINES[(n - 1) % ENDLESS_LINES.length],
+    mix, boss, line: endlessLines[(n - 1) % endlessLines.length],
   };
 }
 

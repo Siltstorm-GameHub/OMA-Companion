@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { HERO_IDS, ITEMS, MAX_WEAPONS, WAVES, WEAPON_IDS, WEAPONS } from "./data";
+import { HERO_IDS, ITEMS, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS } from "./data";
 import { Cmd, OmageddonEngine, replay } from "./engine";
 import { DIR_X, DIR_Y, DIRS } from "./math";
+
+const WAVES = SCENARIOS.haus.waves;
 
 const summary = (g: OmageddonEngine) => ({
   phase: g.phase, frame: g.frame, wave: g.wave, x: g.x, y: g.y, hp: g.hp, coins: g.coins, kills: g.kills, score: g.score,

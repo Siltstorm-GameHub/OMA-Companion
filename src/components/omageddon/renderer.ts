@@ -6,7 +6,7 @@
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
-import { ARENA_H, ARENA_W, ELITE, ENEMIES, HELFI, VACUUM, WAVES, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, ELITE, ENEMIES, HELFI, VACUUM, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
 import { slotOffset, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { FOOD_TINT } from "./house";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
@@ -175,10 +175,10 @@ export class GameRenderer {
   /** Wackeln und Blitzen reduzieren (Systemeinstellung „Bewegung reduzieren“) */
   calm = false;
 
-  async init(host: HTMLElement): Promise<void> {
+  async init(host: HTMLElement, room: RoomId): Promise<void> {
     const [tex, first] = await Promise.all([
       loadTextures(),
-      loadGround(WAVES[0].room),
+      loadGround(room),
       this.app.init({
         resizeTo: host, background: "#06070f", antialias: true, preference: "webgl", autoStart: false, sharedTicker: false,
         resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true,
@@ -199,7 +199,7 @@ export class GameRenderer {
     this.floor = new Sprite();
     this.floor.position.set(-GROUND_MARGIN);
     this.ground.addChild(this.floor);
-    this.room = WAVES[0].room;
+    this.room = room;
     this.setFloor(first);
     this.buildHero();
     // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen

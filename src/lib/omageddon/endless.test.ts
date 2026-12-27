@@ -3,10 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { ENDLESS, ENEMIES, endlessWave, WAVES } from "./data";
+import { ENDLESS, ENEMIES, endlessWave, SCENARIOS } from "./data";
 import { Cmd, OmageddonEngine } from "./engine";
 import { addRun, EMPTY_PROGRESS } from "./unlocks";
 import { verifyRun } from "./verify";
+
+const WAVES = SCENARIOS.haus.waves;
 
 /** Erster Lauf des Testspielers, der gewinnt und danach weitergeht */
 function endlessRun() {

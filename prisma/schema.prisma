@@ -190,6 +190,7 @@ model User {
   blocksBests                 BlocksBest[]
   blocksMatchPlayers          BlocksMatchPlayer[]
   omageddonPlayer             OmageddonPlayer?
+  omageddonScenarios          OmageddonScenario[]
   omageddonFeedback           OmageddonFeedback[]
   cosmetics                   UserCosmetic[]
   createdEvents               Event[]                      @relation("EventCreator")
@@ -3386,6 +3387,8 @@ model OmageddonPlayer {
   runDanger    Int       @default(1)
   /// Gesetzt, wenn es ein Wochenlauf ist (Datum des Montags, lib/omageddon/weekly.ts)
   runWeek      String?
+  /// Szenario des Laufs (ScenarioId in lib/omageddon/data.ts)
+  runScenario  String    @default("haus")
 
   /// Bester Lauf im Endlos-Modus (eigene Rangliste)
   endlessScore Int       @default(0)
@@ -3409,6 +3412,30 @@ model OmageddonPlayer {
   @@index([weekKey, weekScore])
 }
 
+/// Bestwerte in allen weiteren Szenarien; die aus dem Haus stehen in OmageddonPlayer. Gleiche Spaltennamen, damit
+/// service.ts beide Tabellen gleich behandeln kann. Höchstens eine Zeile je Mitglied und Szenario.
+model OmageddonScenario {
+  userId        String
+  scenario      String
+  bestScore     Int       @default(0)
+  bestWave      Int       @default(0)
+  bestHero      String?
+  bestWeapon    String?
+  bestAt        DateTime?
+  bestDanger    Int       @default(0)
+  endlessScore  Int       @default(0)
+  endlessWave   Int       @default(0)
+  endlessHero   String?
+  endlessAt     DateTime?
+  endlessDanger Int       @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, scenario])
+  @@index([scenario, bestScore])
+  @@index([scenario, endlessScore])
+}
+
 /// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).
 /// Themen-Kennungen stehen in feedback-shared.ts. wave/won meldet der Browser, sie dienen nur der Einordnung.
 model OmageddonFeedback {
@@ -3426,6 +3453,7 @@ model OmageddonFeedback {
   won            Boolean
   /// Schwierigkeit 1–5; 0 = aus der Zeit vor den Stufen
   danger         Int      @default(0)
+  scenario       String   @default("haus")
   version        Int
   createdAt      DateTime @default(now())
 

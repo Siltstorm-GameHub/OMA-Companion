@@ -5,7 +5,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { Play, RefreshCw } from "lucide-react";
-import { DANGERS, ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type WeaponId } from "@/lib/omageddon/data";
+import { DANGERS, dangerText, ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, SCENARIOS, WEAPONS, type WeaponId } from "@/lib/omageddon/data";
 import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
@@ -51,6 +51,7 @@ export function EndScreen({ g, weekly, progress, saving, retry, busy, error, aga
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
   const wait = busy || saving.state === "saving";
   const won = g.phase === "won";
+  const { end } = g.scenario;
   // Bestwert und Platz der Rangliste, die zu diesem Ende gehört
   const stand = result && (result.week ?? result.endless ?? result);
   const list = weekly ? "Wochen-Rangliste" : g.endless ? "Endlos-Rangliste" : "Rangliste";
@@ -59,13 +60,13 @@ export function EndScreen({ g, weekly, progress, saving, retry, busy, error, aga
   // Die beiden Ziele, die am nächsten sind
   const next = nextUnlocks(progress, 2);
   const facts: [string, string][] = [
-    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${WAVES.length}`], ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
+    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],
   ];
   return (
-    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? "Geschafft! HELFI ist abgestürzt." : "Geschafft! HELFI gibt auf.") : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
-      {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Dein Sieg über HELFI zählt natürlich weiter."}</p>}
-      {won && !g.endless && <p className="mb-3 text-muted">Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.</p>}
+    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
+      {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : end.endless}</p>}
+      {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
       {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{ENEMIES[g.hitBy].name}</b>.</p>}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
@@ -81,8 +82,14 @@ export function EndScreen({ g, weekly, progress, saving, retry, busy, error, aga
       {harder && (
         <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
           <h3 className="font-extrabold text-coin">Stufe {harder} freigeschaltet: {DANGERS[harder - 1].name}</h3>
-          <p className="mb-3 text-sm text-muted">{DANGERS[harder - 1].text} Punkte {scoreFactor(harder)}.</p>
+          <p className="mb-3 text-sm text-muted">{dangerText(harder, g.scenarioId)} Punkte {scoreFactor(harder)}.</p>
           {!weekly && <Button onClick={() => again(harder)} disabled={wait} className="w-full"><Play size={18} /> Stufe {harder} spielen</Button>}
+        </section>
+      )}
+      {result?.newScenario && (
+        <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
+          <h3 className="font-extrabold text-coin">Neues Szenario freigeschaltet: {SCENARIOS[result.newScenario].name}</h3>
+          <p className="text-sm text-muted">{SCENARIOS[result.newScenario].story} Du findest es unter „Zur Auswahl“ bei „Wechseln“.</p>
         </section>
       )}
       {canGoOn && (

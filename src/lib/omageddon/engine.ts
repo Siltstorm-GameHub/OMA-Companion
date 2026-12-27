@@ -6,9 +6,9 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BASE_STATS, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BASE_STATS, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
-  UPGRADES, VACUUM, WAVES, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type StatKey, type Stats, type WaveDef,
+  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
 import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
@@ -137,6 +137,8 @@ export interface RunSetup {
   unlocked: readonly string[];
   /** Schwierigkeit 1–5 */
   danger?: number;
+  /** Ohne Angabe das Haus */
+  scenario?: ScenarioId;
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
 export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle";
@@ -231,6 +233,8 @@ export class OmageddonEngine {
   private turretIn = 0;
   private source: DamageSource = "needles";
   private def: DangerDef;
+  readonly scenarioId: ScenarioId;
+  readonly scenario: ScenarioDef;
   private mixerEnemy: Enemy | null = null;
   private own: Record<string, number> = {};
   private sprint = 0;
@@ -261,6 +265,8 @@ export class OmageddonEngine {
     this.startWeapon = startWeapon;
     this.danger = setup.danger ?? 1;
     this.def = DANGERS[this.danger - 1];
+    this.scenarioId = setup.scenario ?? "haus";
+    this.scenario = SCENARIOS[this.scenarioId];
     // Reihenfolge kommt aus data.ts, nicht aus `unlocked`: sonst liefe derselbe Startwert verschieden
     this.weaponPool = WEAPON_IDS.filter((id) => !WEAPONS[id].locked || id === startWeapon || setup.unlocked.includes(id));
     this.itemPool = ITEMS.filter((i) => !i.locked || setup.unlocked.includes(i.id));
@@ -283,9 +289,10 @@ export class OmageddonEngine {
   }
   /** Welle des Szenarios oder, danach, des Endlos-Modus */
   waveDef(wave: number): WaveDef {
-    if (wave <= WAVES.length) return WAVES[wave - 1];
+    const { waves } = this.scenario;
+    if (wave <= waves.length) return waves[wave - 1];
     let def = this.endlessWaves.get(wave);
-    if (!def) this.endlessWaves.set(wave, (def = endlessWave(this.seed, wave)));
+    if (!def) this.endlessWaves.set(wave, (def = endlessWave(this.seed, wave, this.scenarioId)));
     return def;
   }
   get bossEnemy(): Enemy | null {
@@ -467,8 +474,8 @@ export class OmageddonEngine {
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
     this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)) };
-    if (this.wave === WAVES.length) this.win = { score: 0, wave: this.wave, kills: this.kills, coinsTotal: this.coinsTotal, flawlessWaves: this.flawlessWaves };
-    if (this.wave === WAVES.length || this.wave >= ENDLESS.maxWave) {
+    if (this.wave === this.scenario.waves.length) this.win = { score: 0, wave: this.wave, kills: this.kills, coinsTotal: this.coinsTotal, flawlessWaves: this.flawlessWaves };
+    if (this.wave === this.scenario.waves.length || this.wave >= ENDLESS.maxWave) {
       this.phase = "won";
       if (!this.endless) this.win!.score = this.score;
       this.events.push({ type: "won" });
@@ -724,7 +731,7 @@ export class OmageddonEngine {
     const d = ENEMIES[kind];
     const late = d.boss ? 0 : Math.max(0, this.wave - LATE.from);
     // Endlos: jede Welle mehr als die davor (Schleife statt Math.pow, damit überall dasselbe herauskommt)
-    const extra = Math.max(0, this.wave - WAVES.length);
+    const extra = Math.max(0, this.wave - this.scenario.waves.length);
     let grow = 1;
     for (let i = 0; i < extra; i++) grow *= ENDLESS.growth;
     const { def } = this;
@@ -750,7 +757,7 @@ export class OmageddonEngine {
 
   /** Aufschlag der Schwierigkeit: beginnt klein, damit auch hohe Stufen einen Aufbau zulassen */
   private ramp(f: number): number {
-    return f <= 1 ? f : 1 + (f - 1) * Math.min(1, this.wave / WAVES.length);
+    return f <= 1 ? f : 1 + (f - 1) * Math.min(1, this.wave / this.scenario.waves.length);
   }
 
   private updateEnemies(): void {
@@ -872,7 +879,7 @@ export class OmageddonEngine {
         if (e.mode === 0 && share < HELFI.callBelow) {
           e.mode = 1;
           this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
-          if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: "mixer" });
+          if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: bossesOf(this.scenarioId)[0] });
         }
         if (share < HELFI.crashBelow) this.crash(e);
       } else if (e.kind === "boss") {
