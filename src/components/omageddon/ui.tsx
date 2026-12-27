@@ -8,7 +8,7 @@ import {
   Sprout, Sticker, UtensilsCrossed, Wallet, Wind, Wine, type LucideIcon,
 } from "lucide-react";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
-import { isDone, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
+import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
 
 const ITEM_ICONS: Record<string, LucideIcon> = {
@@ -45,7 +45,7 @@ export function UnlockRow({ u, p }: { u: Unlock; p: Progress }) {
         {!done && (
           <div className="mt-1.5 flex items-center gap-2">
             <div className="h-2 grow overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${(value / u.goal) * 100}%` }} /></div>
-            <span className="text-xs tabular-nums text-muted">{value} von {u.goal}</span>
+            <span className="text-xs tabular-nums text-muted">{unlockCount(u, p)}</span>
           </div>
         )}
       </div>

@@ -1450,15 +1450,36 @@ function swapRemove<T>(arr: T[], i: number): void {
 const SHIFT = 256;
 export const encodeInput = (frame: number, cmd: number): number => frame * SHIFT + cmd;
 
-/** Spielt einen Lauf aus Startwert und Eingaben nach (Grundlage für die spätere Prüfung auf dem Server). */
-export function replay(seed: number, startWeapon: WeaponId, inputs: number[], frames: number, setup: RunSetup = DEFAULT_SETUP): OmageddonEngine {
-  const g = new OmageddonEngine(seed, startWeapon, setup);
-  let i = 0;
-  for (;;) {
-    while (i < inputs.length && Math.floor(inputs[i] / SHIFT) === g.frame) g.apply(inputs[i++] % SHIFT);
-    if (g.phase !== "wave" || g.frame >= frames) break;
-    g.tick();
-    g.events.length = 0;
+/** Spielt einen Lauf aus Startwert und Eingaben nach. In Stücken, damit der Browser dabei nicht einfriert. */
+export class Replay {
+  game: OmageddonEngine;
+  private i = 0;
+  private done = false;
+
+  constructor(seed: number, startWeapon: WeaponId, private inputs: number[], private frames: number, setup: RunSetup = DEFAULT_SETUP) {
+    this.game = new OmageddonEngine(seed, startWeapon, setup);
   }
-  return g;
+
+  /** 0 bis 1 */
+  get progress(): number { return this.done ? 1 : Math.min(1, this.game.frame / Math.max(1, this.frames)); }
+
+  /** Rechnet höchstens so viele Ticks weiter. true = fertig */
+  step(ticks: number): boolean {
+    const { game: g, inputs, frames } = this;
+    while (!this.done) {
+      while (this.i < inputs.length && Math.floor(inputs[this.i] / SHIFT) === g.frame) g.apply(inputs[this.i++] % SHIFT);
+      if (g.phase !== "wave" || g.frame >= frames) { this.done = true; break; }
+      if (ticks-- <= 0) break;
+      g.tick();
+      g.events.length = 0;
+    }
+    return this.done;
+  }
+}
+
+/** Ganzen Lauf auf einmal nachspielen (Prüfung auf dem Server) */
+export function replay(seed: number, startWeapon: WeaponId, inputs: number[], frames: number, setup: RunSetup = DEFAULT_SETUP): OmageddonEngine {
+  const r = new Replay(seed, startWeapon, inputs, frames, setup);
+  r.step(Infinity);
+  return r.game;
 }

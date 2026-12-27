@@ -5,11 +5,12 @@
 // interpoliert (`alpha`), damit es auch auf 120-Hz-Bildschirmen weich läuft. Eigene Effekte sind bewusst
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
-import { Application, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
 import { ARENA_H, ARENA_W, ELITE, ENEMIES, HELFI, VACUUM, WAVES, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
 import { slotOffset, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { FOOD_TINT } from "./house";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
+import { Quality, QUALITY } from "./quality";
 import { FLASH_SPRITES, SPRITE_DEFS, type SpriteName } from "./sprites";
 
 /** Texturpixel je Welt-Einheit (Luft nach oben für hochauflösende Bildschirme) */
@@ -93,6 +94,15 @@ const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi:
 /** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
 const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
 
+/**
+ * So viele Effekte dürfen höchstens gleichzeitig laufen, damit dieses Ereignis noch einen eigenen bekommt. Spät im
+ * Endlos-Modus gibt es Tausende Treffer je Sekunde: Zu sehen ist davon nur Flimmern, ein Handy bringt es aber zum Absturz.
+ */
+const EFFECT_LIMIT: Partial<Record<GameEvent["type"], number>> = {
+  coin: 80, hit: 90, pop: 100, parry: 110, bolt: 120, zap: 130, stab: 150, beam: 150, sweep: 150, toss: 150, enemyShot: 160, ram: 160, bump: 160, charge: 160, splat: 170, kill: 180, boom: 180,
+};
+const MAX_PARTICLES = 420, MAX_NUMBERS = 45, MAX_DECALS = 70;
+
 type Mode = "streak" | "shard" | "puff" | "ember" | "strand";
 interface ParticleOptions { x: number; y: number; angle?: number; spread?: number; speed: number; size: number; life: number; tint: number; alpha?: number }
 interface Particle { s: Sprite; mode: Mode; x: number; y: number; vx: number; vy: number; z: number; vz: number; life: number; max: number; size: number; spin: number; alpha: number }
@@ -127,6 +137,11 @@ export class GameRenderer {
   private free: Sprite[] = [];
   private particles: Particle[] = [];
   private fx: Fx[] = [];
+  /** Flecken am Boden: bleiben lange liegen und zählen deshalb getrennt */
+  private stains: Fx[] = [];
+  private quality = new Quality();
+  /** Grafikspeicher verloren */
+  onLost: (() => void) | null = null;
   private nums: Num[] = [];
   private numPool: BitmapText[] = [];
 
@@ -174,6 +189,7 @@ export class GameRenderer {
     this.calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     host.appendChild(this.app.canvas);
     this.app.canvas.style.display = "block";
+    this.app.canvas.addEventListener("webglcontextlost", () => { if (!this.dead) this.onLost?.(); });
     this.actors.sortableChildren = true;
     this.world.addChild(this.ground, this.decals, this.actors, this.over, this.air, this.light, this.numbers);
     this.shade = new Sprite(tex.shade);
@@ -186,6 +202,8 @@ export class GameRenderer {
     this.room = WAVES[0].room;
     this.setFloor(first);
     this.buildHero();
+    // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen
+    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedert", new TextStyle(this.numberStyle()));
     this.ready = true;
   }
 
@@ -223,10 +241,11 @@ export class GameRenderer {
   /** Alles Flüchtige entfernen (neue Welle, neuer Lauf). */
   clear(): void {
     for (const p of this.particles) this.recycle(p.s);
-    for (const f of this.fx) this.recycle(f.s);
+    for (const f of [...this.fx, ...this.stains]) this.recycle(f.s);
     for (const n of this.nums) { n.t.visible = false; this.numPool.push(n.t); }
     this.particles = [];
     this.fx = [];
+    this.stains = [];
     this.nums = [];
     this.shake = this.hurtFlash = this.levelGlow = 0;
   }
@@ -295,7 +314,7 @@ export class GameRenderer {
   }
 
   private emit(mode: Mode, count: number, o: ParticleOptions): void {
-    if (this.particles.length > 420) return;
+    if (this.particles.length > MAX_PARTICLES * this.effects) return;
     const tex = { streak: this.tex.streak, shard: this.tex.shard, puff: this.tex.smoke, ember: this.tex.glow, strand: this.tex.strand }[mode];
     for (let i = 0; i < count; i++) {
       const a = (o.angle ?? 0) + (Math.random() - 0.5) * (o.spread ?? TAU), v = o.speed * (0.35 + Math.random() * 0.8);
@@ -319,27 +338,32 @@ export class GameRenderer {
   }
 
   private decal(name: SpriteName, x: number, y: number, w: number, h: number, tint: number, alpha: number, max: number): void {
-    const s = this.effect(name, max, (sp, t) => { sp.alpha = alpha * Math.min(1, (1 - t) * 2.5); }, this.decals);
+    if (this.stains.length >= MAX_DECALS * this.effects) this.recycle(this.stains.shift()!.s);
+    const s = this.effect(name, max, (sp, t) => { sp.alpha = alpha * Math.min(1, (1 - t) * 2.5); }, this.decals, this.stains);
     s.position.set(x, y);
     s.width = w;
     s.height = h;
     s.tint = tint;
   }
 
-  private effect(name: SpriteName, max: number, update: Fx["update"], layer = this.air): Sprite {
+  private effect(name: SpriteName, max: number, update: Fx["update"], layer = this.air, list = this.fx): Sprite {
     const s = this.take(layer, this.tex[name]);
     const { box } = SPRITE_DEFS[name];
     s.anchor.set(-box[0] / box[2], -box[1] / box[3]);
-    this.fx.push({ s, life: 0, max, update });
+    list.push({ s, life: 0, max, update });
     update(s, 0);
     return s;
   }
 
-  private number(x: number, y: number, text: string, tint: number, big = false): void {
-    if (this.nums.length > 60 && !big) return;
+  private numberStyle(): TextStyleOptions {
+    return { fontFamily: this.font, fontWeight: "800", fontSize: 44, fill: "#ffffff", stroke: { color: "#07070d", width: 9 } };
+  }
+
+  private number(x: number, y: number, text: string, tint: number, big = false, minor = !big): void {
+    if (minor && this.nums.length >= MAX_NUMBERS * this.effects) return;
     let t = this.numPool.pop();
     if (!t) {
-      t = new BitmapText({ text: "", style: { fontFamily: this.font, fontWeight: "800", fontSize: 44, fill: "#ffffff", stroke: { color: "#07070d", width: 9 } } });
+      t = new BitmapText({ text: "", style: this.numberStyle() });
       t.anchor.set(0.5);
       this.numbers.addChild(t);
     }
@@ -354,10 +378,12 @@ export class GameRenderer {
   onEvents(events: GameEvent[], g: OmageddonEngine): void {
     if (!this.ready) return;
     for (const e of events) {
+      const limit = EFFECT_LIMIT[e.type];
+      if (limit && this.fx.length >= limit * this.effects && !(e.type === "kill" && ENEMIES[e.kind].boss)) continue;
       switch (e.type) {
         case "hit": {
           const a = Math.atan2(e.y - g.y, e.x - g.x), y = e.y + 18;
-          this.number(e.x, e.y, String(e.damage), e.crit ? 0xffd04a : 0xffffff, e.crit);
+          this.number(e.x, e.y, String(e.damage), e.crit ? 0xffd04a : 0xffffff, e.crit, true);
           this.emit("streak", e.crit ? 7 : 3, { x: e.x, y, angle: a, spread: 1.8, speed: e.crit ? 11 : 8, size: e.crit ? 11 : 8, life: 13, tint: e.crit ? 0xffd04a : 0xe8f4ff });
           this.flare(e.x, y, e.crit ? 74 : 40, e.crit ? 0xffd04a : 0xffffff);
           break;
@@ -618,9 +644,18 @@ export class GameRenderer {
 
   // ── Bild ──
 
+  private get effects(): number { return QUALITY[this.quality.level].effects; }
+
+  /** Läuft das Spiel zu langsam, mit weniger Bildpunkten und Effekten weitermachen */
+  adapt(fps: number, ms: number): void {
+    if (!this.ready || !this.quality.sample(fps, ms)) return;
+    const { width, height } = this.app.screen;
+    this.app.renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, QUALITY[this.quality.level].resolution));
+  }
+
   /** `dt` in Ticks (1 = 1/60 s), 0 bei Pause */
   draw(g: OmageddonEngine, alpha: number, dt: number): void {
-    if (!this.ready) return;
+    if (!this.ready || (this.app.renderer as WebGLRenderer).context.isLost) return;
     if (this.drawn !== g) {
       // Neuer Lauf: die Nummern beginnen von vorn, alte Figuren dürfen nicht weiterverwendet werden
       this.drawn = g;
@@ -1065,11 +1100,13 @@ export class GameRenderer {
       s.width = Math.max(0.5, p.size * k);
       s.height = s.width * (p.mode === "strand" ? 0.67 : p.mode === "puff" ? 0.89 : 1);
     }
-    for (let i = this.fx.length - 1; i >= 0; i--) {
-      const f = this.fx[i];
-      f.life += dt;
-      if (f.life >= f.max) { this.recycle(f.s); this.fx.splice(i, 1); continue; }
-      f.update(f.s, f.life / f.max);
+    for (const list of [this.fx, this.stains]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const f = list[i];
+        f.life += dt;
+        if (f.life >= f.max) { this.recycle(f.s); list.splice(i, 1); continue; }
+        f.update(f.s, f.life / f.max);
+      }
     }
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i];

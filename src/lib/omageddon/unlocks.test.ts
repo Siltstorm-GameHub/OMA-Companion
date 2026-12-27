@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { HERO_IDS, HEROES, ITEMS, WEAPON_IDS, WEAPONS } from "./data";
-import { addRun, EMPTY_PROGRESS, parseProgress, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
+import { addRun, EMPTY_PROGRESS, openDanger, parseProgress, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
 
 test("Alles Gesperrte hat genau eine Freischaltung", () => {
   const locked = [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id), ...HERO_IDS.filter((h) => HEROES[h].locked)];
@@ -17,15 +17,19 @@ test("Neue Figuren haben eine Besonderheit und eine Schwäche", () => {
   }
 });
 
-test("Zu Beginn ist nichts frei, durch Läufe wird alles erreichbar", () => {
+test("Zu Beginn ist nichts frei, durch Läufe wird nach und nach alles erreichbar", () => {
   assert.deepEqual(unlockedIds(EMPTY_PROGRESS), []);
   let p = EMPTY_PROGRESS;
-  let runs = 0;
-  while (unlockedIds(p).length < UNLOCKS.length && runs < 60) {
-    p = addRun(p, playBot(500 + runs, WEAPON_IDS[runs % 3], 10, { hero: "oma", unlocked: unlockedIds(p) }).game);
-    runs++;
+  const after: number[] = [];
+  while (after.at(-1) !== UNLOCKS.length && after.length < 90) {
+    // Reihum mit allen freien Waffen; fehlt nur noch ein Sieg mit bestimmten Waffen, dann auf der leichtesten Stufe
+    const free = unlockedIds(p), weapons = WEAPON_IDS.filter((w) => !WEAPONS[w].locked || free.includes(w)), open = weapons.filter((w) => !p.winWeapons.includes(w));
+    const n = after.length, weapon = (open.length ? open : weapons)[n % (open.length || weapons.length)];
+    p = addRun(p, playBot(500 + n, weapon, 10, { hero: "oma", unlocked: free, danger: p.wonDanger >= 3 ? 1 : openDanger(p) }).game);
+    after.push(unlockedIds(p).length);
   }
-  assert.equal(unlockedIds(p).length, UNLOCKS.length, `nach ${runs} Läufen offen: ${unlockedIds(p)}`);
+  assert.equal(after.at(-1), UNLOCKS.length, `nach ${after.length} Läufen offen: ${unlockedIds(p)}`);
+  assert.ok(after[0] >= 1 && after[0] <= 3 && after[4] <= 7 && after.length >= 20, `zu schnell oder zu langsam: ${after}`);
   assert.deepEqual(parseProgress(JSON.stringify(p)), p);
 });
 

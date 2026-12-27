@@ -82,7 +82,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
 
   const store = useCallback((r: GameRunner) => {
     const s = started.current;
-    if (!s || s.runId === closed.current) return;
+    // Halb nachgerechnet wäre der Stand unvollständig
+    if (!s || s.runId === closed.current || r.restoring !== null) return;
     saveRun(localStorage, userId, { run: s, inputs: r.inputs, frames: r.game.frame, wave: r.game.wave, phase: r.game.phase });
   }, [userId]);
 
@@ -231,7 +232,15 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, in
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
       {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} place={place} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
-      {run && g && (
+      {run && run.restoring !== null && (
+        <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
+          <div className="w-full max-w-xs">
+            <p className="mb-3 text-lg font-extrabold">Dein Lauf wird wiederhergestellt …</p>
+            <div className="h-3 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-primary" style={{ width: `${run.restoring * 100}%` }} /></div>
+          </div>
+        </div>
+      )}
+      {run && g && run.restoring === null && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
           {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}

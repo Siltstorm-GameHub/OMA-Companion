@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { DANGERS, ENEMIES, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
+import { DANGERS, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WEAPONS, type HeroId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -33,21 +33,24 @@ export interface Unlock {
   value: (p: Progress) => number;
 }
 
-/** In der Reihenfolge, in der man sie ungefähr schafft */
+/**
+ * In der Reihenfolge, in der man sie ungefähr schafft: anfangs fast nach jedem Lauf eine, die letzten nach 25 bis 30.
+ * Ein Lauf bringt rund 1000 besiegte Gegner und 1100 Münzen.
+ */
 export const UNLOCKS: Unlock[] = [
-  { id: "pan", kind: "weapon", task: "Erreiche Welle 3", goal: 3, value: (p) => p.bestWave },
-  { id: "kittel", kind: "item", task: "Besiege insgesamt 150 Gegner", goal: 150, value: (p) => p.kills },
-  { id: "dauerwelle", kind: "item", task: "Erreiche Level 5 in einem Lauf", goal: 5, value: (p) => p.bestLevel },
-  { id: "teeth", kind: "weapon", task: "Besiege insgesamt 500 Gegner", goal: 500, value: (p) => p.kills },
-  { id: "hilde", kind: "hero", task: `Erreiche Welle ${FIRST_BOSS_WAVE}`, goal: FIRST_BOSS_WAVE, value: (p) => p.bestWave },
-  { id: "sparschwein", kind: "item", task: "Sammle insgesamt 800 Münzen", goal: 800, value: (p) => p.coins },
-  { id: "lupe", kind: "item", task: "Verschmelze eine Waffe auf Stufe 3", goal: 3, value: (p) => p.topTier },
-  { id: "kissen", kind: "item", task: "Überstehe eine Welle ohne Treffer", goal: 1, value: (p) => p.flawlessWaves },
-  { id: "spray", kind: "weapon", task: `Überstehe das „${ENEMIES[WAVES[FIRST_BOSS_WAVE - 1].boss!].name}“ in Welle ${FIRST_BOSS_WAVE}`, goal: 1, value: (p) => (p.bestWave > FIRST_BOSS_WAVE || p.wins > 0 ? 1 : 0) },
-  { id: "rosi", kind: "hero", task: "Überstehe insgesamt 3 Wellen ohne Treffer", goal: 3, value: (p) => p.flawlessWaves },
-  { id: "gerda", kind: "hero", task: "Sammle insgesamt 1500 Münzen", goal: 1500, value: (p) => p.coins },
-  { id: "gartenzwerg", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
-  { id: "heinz", kind: "hero", task: "Gewinne mit zwei verschiedenen Startwaffen", goal: 2, value: (p) => p.winWeapons.length },
+  { id: "pan", kind: "weapon", task: `Erreiche Welle ${FIRST_BOSS_WAVE}`, goal: FIRST_BOSS_WAVE, value: (p) => p.bestWave },
+  { id: "hilde", kind: "hero", task: "Gewinne auf Stufe 2", goal: 2, value: (p) => p.wonDanger },
+  { id: "kittel", kind: "item", task: "Besiege insgesamt 3.000 Gegner", goal: 3000, value: (p) => p.kills },
+  { id: "kissen", kind: "item", task: "Überstehe insgesamt 15 Wellen ohne Treffer", goal: 15, value: (p) => p.flawlessWaves },
+  { id: "spray", kind: "weapon", task: "Gewinne auf Stufe 3", goal: 3, value: (p) => p.wonDanger },
+  { id: "sparschwein", kind: "item", task: "Sammle insgesamt 7.500 Münzen", goal: 7500, value: (p) => p.coins },
+  { id: "dauerwelle", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
+  { id: "lupe", kind: "item", task: "Gewinne mit vier verschiedenen Startwaffen", goal: 4, value: (p) => p.winWeapons.length },
+  { id: "teeth", kind: "weapon", task: "Besiege insgesamt 12.000 Gegner", goal: 12_000, value: (p) => p.kills },
+  { id: "rosi", kind: "hero", task: "Überstehe insgesamt 40 Wellen ohne Treffer", goal: 40, value: (p) => p.flawlessWaves },
+  { id: "gerda", kind: "hero", task: "Sammle insgesamt 20.000 Münzen", goal: 20_000, value: (p) => p.coins },
+  { id: "gartenzwerg", kind: "item", task: "Spiele 25 Läufe", goal: 25, value: (p) => p.runs },
+  { id: "heinz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
@@ -60,6 +63,9 @@ export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDo
 /** Die offenen Ziele, die am nächsten sind */
 export const nextUnlocks = (p: Progress, count: number): Unlock[] =>
   UNLOCKS.filter((u) => !isDone(u, p)).sort((x, y) => y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
+
+/** „1.234 von 3.000“ */
+export const unlockCount = (u: Unlock, p: Progress): string => `${Math.min(u.goal, u.value(p)).toLocaleString("de-DE")} von ${u.goal.toLocaleString("de-DE")}`;
 
 export function unlockName(u: Unlock): string {
   return u.kind === "weapon" ? WEAPONS[u.id as WeaponId].name : u.kind === "hero" ? HEROES[u.id as HeroId].name : ITEM_BY_ID.get(u.id)!.name;

@@ -4,7 +4,7 @@
 // Rechnet die Spiellogik in festen 60-Hz-Ticks, zeichnet jede Eingabe auf (der Server spielt den Lauf damit nach)
 // und übergibt Zustand und Ereignisse an Grafik und Ton.
 
-import { Cmd, encodeInput, OmageddonEngine, replay, type GameEvent, type RunSetup } from "@/lib/omageddon/engine";
+import { Cmd, encodeInput, OmageddonEngine, Replay, type GameEvent, type RunSetup } from "@/lib/omageddon/engine";
 import { ENEMIES, type WeaponId } from "@/lib/omageddon/data";
 import { gameAudio, type Sfx } from "./audio";
 import { MoveInput, type StickView } from "./input";
@@ -14,8 +14,10 @@ const STEP_MS = 1000 / 60;
 /** Mehr Ticks je Bild werden nicht nachgeholt (z. B. nach einem Hänger) */
 const MAX_CATCHUP = 6;
 const SYNC_MS = 100;
-/** So oft wird während einer Welle der Zwischenstand gesichert */
-const SAVE_MS = 2000;
+/** So oft wird während einer Welle der Zwischenstand gesichert; lange Läufe seltener, weil das Schreiben länger dauert */
+const SAVE_MS = 2000, SAVE_MS_PER_INPUT = 0.1;
+/** Lauf wiederherstellen: so lange am Stück rechnen, dann darf der Browser zeichnen */
+const RESTORE_MS = 24;
 
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
@@ -32,6 +34,9 @@ export class GameRunner {
   /** Gemessene Bilder pro Sekunde (Testanzeige) */
   fps = 60;
 
+  /** Unterbrochener Lauf wird gerade nachgerechnet: Anteil 0 bis 1, sonst null */
+  restoring: number | null = null;
+
   private renderer = new GameRenderer();
   private input: MoveInput;
   private raf = 0;
@@ -47,20 +52,43 @@ export class GameRunner {
   constructor(host: HTMLElement, seed: number, weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void,
     /** Zwischenstand sichern */
     private onSave: (r: GameRunner) => void, resume?: { inputs: number[]; frames: number }) {
-    this.game = resume ? replay(seed, weapon, resume.inputs, resume.frames, setup) : new OmageddonEngine(seed, weapon, setup);
+    const past = resume && new Replay(seed, weapon, resume.inputs, resume.frames, setup);
+    this.game = past ? past.game : new OmageddonEngine(seed, weapon, setup);
     if (resume) {
       this.inputs = [...resume.inputs];
-      this.game.drainEvents();
-      this.paused = this.game.phase === "wave";
+      this.paused = true;
+      this.restoring = 0;
     }
     this.input = new MoveInput(host, onStick, () => !this.paused && this.game.phase === "wave");
-    void this.renderer.init(host).then(() => {
+    // Grafik abgestürzt (zu wenig Speicher, App gewechselt): Stand sichern und anhalten, bis das Bild wieder da ist
+    this.renderer.onLost = () => {
+      if (this.restoring !== null) return;
+      this.onSave(this);
+      if (this.game.phase === "wave") this.setPaused(true);
+    };
+    void Promise.all([this.renderer.init(host), past && this.restore(past)]).then(() => {
       if (this.dead) return;
       this.last = performance.now();
       // Wiederhergestellter Lauf, der schon zu Ende war: Wertung nachholen
       this.report();
       this.raf = requestAnimationFrame(this.frame);
     });
+  }
+
+  /** Rechnet einen unterbrochenen Lauf in kleinen Stücken nach */
+  private async restore(past: Replay): Promise<void> {
+    for (let done = false; !done && !this.dead;) {
+      const until = performance.now() + RESTORE_MS;
+      while (!done && performance.now() < until) done = past.step(60);
+      this.restoring = past.progress;
+      this.onSync();
+      await new Promise((r) => setTimeout(r));
+    }
+    if (this.dead) return;
+    this.game.drainEvents();
+    this.restoring = null;
+    this.paused = this.game.phase === "wave";
+    this.onSync();
   }
 
   restart(seed: number, weapon: WeaponId, setup: RunSetup): void {
@@ -76,7 +104,7 @@ export class GameRunner {
   }
 
   setPaused(p: boolean): void {
-    if (this.paused === p) return;
+    if (this.paused === p || this.restoring !== null) return;
     this.paused = p;
     this.acc = 0;
     this.input.reset();
@@ -156,9 +184,10 @@ export class GameRunner {
         this.report();
       }
     }
+    if (phase === "wave" && !this.paused) this.renderer.adapt(this.fps, ms);
     this.renderer.draw(this.game, this.game.phase === "wave" ? this.acc : 1, dt);
     const changed = this.game.phase !== phase;
-    if (changed || (phase === "wave" && !this.paused && now - this.lastSave > SAVE_MS)) {
+    if (changed || (phase === "wave" && !this.paused && now - this.lastSave > SAVE_MS + this.inputs.length * SAVE_MS_PER_INPUT)) {
       this.lastSave = now;
       this.onSave(this);
     }

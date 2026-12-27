@@ -10,7 +10,7 @@ import Link from "next/link";
 import { ArrowLeft, Lock, Play, Trophy, X } from "lucide-react";
 import { DANGERS, HERO_IDS, HEROES, MAX_DANGER, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
-import { dangerTask, isDone, nextUnlocks, openDanger, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
 import { heroIcon } from "./sprites";
@@ -61,7 +61,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
   /** Aufgabe der angetippten gesperrten Kachel, falls sie zu dieser Auswahl gehört */
   const task = (ids: readonly string[]) => {
     const lock = hint && ids.includes(hint) ? lockOf(hint) : undefined;
-    return lock && <><Lock size={13} className="mr-1 inline" /><b className="text-fg">{unlockName(lock)}:</b> {lock.task} ({Math.min(lock.goal, lock.value(progress))} von {lock.goal})</>;
+    return lock && <><Lock size={13} className="mr-1 inline" /><b className="text-fg">{unlockName(lock)}:</b> {lock.task} ({unlockCount(lock, progress)})</>;
   };
   const heroTiles = HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)));
   const note = "mt-1.5 min-h-10 text-sm text-muted short:mt-1 short:min-h-8 short:text-xs";
@@ -167,7 +167,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             {next ? <UnlockPicture u={next} locked className="h-10 w-10 shrink-0" /> : <Trophy size={26} className="mx-2 shrink-0 text-coin" />}
             <span className="min-w-0 grow">
               <span className="block font-extrabold leading-tight">{next ? `Bald frei: ${unlockName(next)}` : "Alles freigeschaltet"}</span>
-              <span className="block text-xs text-muted">{next ? `${next.task} (${Math.min(next.goal, next.value(progress))} von ${next.goal})` : "Sieh dir deine Sammlung an."}</span>
+              <span className="block text-xs text-muted">{next ? `${next.task} (${unlockCount(next, progress)})` : "Sieh dir deine Sammlung an."}</span>
               {next && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-coin" style={{ width: `${Math.min(100, (next.value(progress) / next.goal) * 100)}%` }} /></span>}
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{UNLOCKS.length}</span>

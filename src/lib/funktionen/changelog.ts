@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "fix",
+    text: "OMAgeddon läuft in späten Endlos-Wellen auf dem Handy flüssiger und bricht nicht mehr so leicht ab.",
+    details: "- **Weniger Geflimmer:** Bei sehr vielen Treffern auf einmal siehst du nur noch einen Teil der Zahlen und Funken. Der Schaden bleibt gleich\n- **Schwächere Geräte:** Ruckelt es länger, schaltet das Spiel von selbst auf einfachere Grafik\n- **Abbrüche:** Fällt die Grafik aus, pausiert das Spiel und du kannst danach weiterspielen\n- **Fortsetzen:** Lange Läufe zeigen beim Wiederherstellen einen Balken, statt die Seite einzufrieren",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon schaltest du Waffen, Gegenstände und Figuren jetzt nach und nach frei, statt fast alles nach dem ersten Lauf. Einiges kann deshalb wieder gesperrt sein.",
+    details: "- **Dein Fortschritt zählt weiter:** Besiegte Gegner, Münzen, Läufe und Siege gelten auch für die neuen Ziele\n- **Unverändert:** Schwierigkeitsstufen, Bestwerte und Ranglisten\n- **Die Ziele:** Du findest sie auf dem Startbildschirm in der Sammlung",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "OMAgeddon hat einen neuen Startbildschirm: Deine Figur steht mit ihrer Waffe groß im Wohnzimmer, und deine letzte Auswahl ist beim nächsten Mal schon eingestellt.",
     details: "- **Am Handy:** Figur, Startwaffe und Schwierigkeit wählst du über drei Felder, der Startknopf bleibt immer sichtbar\n- **Wochenlauf:** Du siehst, wie viele Tage er noch läuft\n- **Bald frei:** Zeigt die nächste Freischaltung mit deinem Fortschritt, ein Tipp öffnet die Sammlung",
