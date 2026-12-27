@@ -84,7 +84,7 @@ export default function OmageddonHub({ userId, player, scenarios, weekRanking, w
     <div className="space-y-5">
       <PageHeader
         title={<OmaWordmark product="omageddon" size="lg" />}
-        description={`${SCENARIOS.haus.name}: ${waves.length} Wellen in vier Räumen überstehen, Waffen sammeln und den Hausassistenten HELFI abschalten.`}
+        description={several ? `${waves.length} Wellen überstehen, Waffen sammeln und den Endgegner besiegen: HELFI im verrückten Haus oder RABATTO auf der Kaffeefahrt.` : `${SCENARIOS.haus.name}: ${waves.length} Wellen in vier Räumen überstehen, Waffen sammeln und den Hausassistenten HELFI abschalten.`}
         actions={<BetaBadge />}
       />
       <BetaNotice />

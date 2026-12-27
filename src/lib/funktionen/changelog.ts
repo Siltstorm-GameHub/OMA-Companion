@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "Neues Szenario in OMAgeddon: Auf der Kaffeefahrt will der Verkaufsautomat RABATTO Mini-Oma eine Heizdecke andrehen. Du kannst mitfahren, sobald du das Haus auf Stufe 3 gewonnen hast.",
+    details: "- **So kommst du hin:** Tippe auf dem Startbildschirm auf „Wechseln“\n- **Vier neue Räume:** Im Reisebus rutscht in den Kurven alles zur Seite, danach geht es in die Raststätte, den Kurpark und den Verkaufssaal\n- **Neue Gegner:** Springende Heizdecken, Rollkoffer, schnappende Geschenke und ein Reiseleiter, der die anderen antreibt\n- **Zwei neue Endgegner:** Der Vollautomat in Welle 5 und RABATTO mit seinem Glücksrad in Welle 10\n- **Belohnung:** Dein erster Sieg schaltet den Gegenstand Heizdecke frei\n- **Eigene Stufen und Ranglisten:** Du fängst dort auf Stufe 1 an, deine Figuren, Waffen und Gegenstände nimmst du mit",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "fix",
     text: "OMAgeddon läuft in späten Endlos-Wellen auf dem Handy flüssiger und bricht nicht mehr so leicht ab.",
     details: "- **Weniger Geflimmer:** Bei sehr vielen Treffern auf einmal siehst du nur noch einen Teil der Zahlen und Funken. Der Schaden bleibt gleich\n- **Schwächere Geräte:** Ruckelt es länger, schaltet das Spiel von selbst auf einfachere Grafik\n- **Abbrüche:** Fällt die Grafik aus, pausiert das Spiel und du kannst danach weiterspielen\n- **Fortsetzen:** Lange Läufe zeigen beim Wiederherstellen einen Balken, statt die Seite einzufrieren",

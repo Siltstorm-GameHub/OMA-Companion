@@ -419,11 +419,10 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
     ],
   },
-  // Vorschau. Freigeben: status "offen", weeklyFrom auf einen künftigen Tag, Eintrag in changelog.ts und catalog.ts.
   kaffeefahrt: {
     name: "Kaffeefahrt",
     story: "Mini-Oma hat eine Tagesfahrt gewonnen, mit Kaffee, Kuchen und einem Geschenk für jeden. Am Steuer sitzt aber RABATTO, ein Verkaufsautomat. Er lässt niemanden aussteigen, bis alle eine Heizdecke gekauft haben.",
-    status: "vorschau", needs: 3,
+    status: "offen", needs: 3, weeklyFrom: "2027-01-04",
     villain: "RABATTO",
     taunts: [
       "Heute nur für Sie: 80 Prozent auf alles, was Sie nicht brauchen.",
