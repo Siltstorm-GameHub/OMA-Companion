@@ -17,7 +17,7 @@ const SYNC_MS = 100;
 
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
-  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", won: "won", lost: "lost",
+  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt", won: "won", lost: "lost",
 };
 
 export class GameRunner {

@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "Mini-Oma bekommt Verstärkung: In OMAgeddon kannst du jetzt Hilde, Rosi, Gerda und Heinz freischalten. Nach jedem Lauf kannst du uns außerdem mit ein paar Klicks sagen, was dir gefallen hat und was nicht.",
+    details: "- **Hilde** hält viel aus, besiegte Gegner lassen manchmal heilende Suppe fallen\n- **Rosi** rammt Gegner in voller Fahrt\n- **Gerda** mischt in jedem Laden einmal gratis neu, ihr Schaden schwankt stark\n- **Heinz** stellt kleine Geschütze auf\n- Die Figuren Wächter und Blocky sind nicht mehr dabei",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "neu",
     text: "Neu als Testversion: In OMAgeddon kämpfst du dich mit Mini-Oma durch fünf Wellen von Gegnern. Das Spiel ist noch nicht fertig, deine Rückmeldung hilft uns beim Weiterbauen.",
     details: "- **Freischaltungen:** Mit deinen Läufen bekommst du neue Waffen, Gegenstände und Figuren\n- **Rangliste:** Dein bester Lauf zählt. Sie kann während der Testphase zurückgesetzt werden\n- **Belohnungen:** Münzen und Rang-Punkte gibt es in der Testversion noch nicht",

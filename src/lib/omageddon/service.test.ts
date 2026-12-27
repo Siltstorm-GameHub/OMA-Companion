@@ -45,7 +45,7 @@ test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
 test("Fremde, alte und gesperrte Läufe zählen nicht", async () => {
   const { startRun, finishRun } = await import("./service");
   const status = async (r: Promise<object>) => (await r as { status?: number }).status;
-  assert.equal(await status(startRun("b", "guard", "needles", GAME_VERSION)), 403);
+  assert.equal(await status(startRun("b", "hilde", "needles", GAME_VERSION)), 403);
   assert.equal(await status(startRun("b", "oma", "needles", GAME_VERSION - 1)), 409);
   const first = await startRun("b", "oma", "needles", GAME_VERSION);
   await startRun("b", "oma", "cane", GAME_VERSION);

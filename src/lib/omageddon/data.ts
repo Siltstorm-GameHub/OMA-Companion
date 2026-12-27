@@ -34,11 +34,13 @@ export const STAT_INFO: Record<StatKey, { label: string; unit: string }> = {
 
 // ── Figuren ──
 
-export type HeroId = "oma" | "guard" | "blocky";
+export type HeroId = "oma" | "hilde" | "rosi" | "gerda" | "heinz";
 
 export interface HeroDef {
   name: string;
   text: string;
+  /** Besonderheit, die nur diese Figur hat (umgesetzt in engine.ts, Zahlen unten) */
+  trait?: string;
   /** Abweichung von BASE_STATS. Immer Stärken und Schwächen, damit keine Figur einfach besser ist. */
   stats: Partial<Stats>;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
@@ -47,10 +49,33 @@ export interface HeroDef {
 
 export const HEROES: Record<HeroId, HeroDef> = {
   oma: { name: "Mini-Oma", text: "Ausgewogen, ohne Schwächen.", stats: {} },
-  guard: { name: "Wächter", text: "Hält viel aus, ist aber langsam.", stats: { maxHp: 5, armor: 2, speed: -8, attackSpeed: -6 }, locked: true },
-  blocky: { name: "Blocky", text: "Flink und treffsicher, aber zerbrechlich.", stats: { maxHp: -5, damage: -10, speed: 8, crit: 5, pickup: 25 }, locked: true },
+  hilde: {
+    name: "Hilde", text: "Die Köchin hält viel aus, ist aber langsam.", trait: "Besiegte Gegner lassen manchmal Suppe fallen, die heilt.",
+    stats: { maxHp: 5, armor: 1, speed: -8, attackSpeed: -8 }, locked: true,
+  },
+  rosi: {
+    name: "Rosi", text: "Die Rennfahrerin ist flink, hält aber wenig aus.", trait: "Wer mit ihr länger geradeaus läuft, rammt Gegner aus dem Weg.",
+    stats: { maxHp: -3, damage: -8, speed: 8 }, locked: true,
+  },
+  gerda: {
+    name: "Gerda", text: "Der Kartenhai spielt auf Risiko: Ihr Schaden schwankt stark.", trait: "Mischt in jedem Laden einmal gratis neu.",
+    stats: { maxHp: -2, crit: 6 }, locked: true,
+  },
+  heinz: {
+    name: "Heinz", text: "Der Bastler trifft selbst schwächer.", trait: "Stellt beim Laufen kleine Geschütze auf, höchstens drei auf einmal.",
+    stats: { damage: -30 }, locked: true,
+  },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
+
+/** Hilde: Chance auf Suppe je besiegtem Gegner und geheiltes Leben */
+export const SOUP = { chance: 0.09, heal: 3 };
+/** Rosi: Ticks geradeaus bis zur vollen Fahrt, Tempo dabei und was ein Rammstoß an Schwung kostet */
+export const RUSH = { full: 40, max: 70, speed: 1.2, cost: 8, sharpTurn: 12, damage: 10, damagePerWave: 6, knockback: 13 };
+/** Gerda: Schaden je Angriff zwischen low und high, im Schnitt wie bei allen */
+export const GAMBLE = { low: 0.4, high: 1.6 };
+/** Heinz: Geschütze (Zeiten in Ticks) */
+export const TURRET = { max: 3, first: 30, every: 480, range: 300, cooldown: 60, damage: 2, damagePerWave: 1, knockback: 3 };
 
 /** Auswahl beim Levelaufstieg */
 export const UPGRADES: { stat: StatKey; value: number }[] = [
@@ -165,7 +190,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 1;
+export const GAME_VERSION = 2;
 
 export const WAVES: WaveDef[] = [
   { seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 } },

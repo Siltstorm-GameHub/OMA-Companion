@@ -56,10 +56,10 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, progress, best, 
           <BetaBadge className="my-1" />
           <p className="max-w-lg text-sm text-muted">Noch nicht fertig: Vieles kann sich ändern, auch Rangliste und Freischaltungen. {WAVES.length} Wellen, die Waffen zielen und schießen von selbst.</p>
         </div>
-        <fieldset className="w-full max-w-lg">
+        <fieldset className="w-full max-w-2xl">
           <legend className="mb-2 w-full font-bold">Figur</legend>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">{HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)))}</div>
-          {line(HERO_IDS, [HEROES[hero].text, statText(HEROES[hero].stats)].filter(Boolean).join(" "))}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">{HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)))}</div>
+          {line(HERO_IDS, [HEROES[hero].text, HEROES[hero].trait, statText(HEROES[hero].stats)].filter(Boolean).join(" "))}
         </fieldset>
         <fieldset className="w-full">
           <legend className="mb-2 w-full font-bold">Startwaffe</legend>

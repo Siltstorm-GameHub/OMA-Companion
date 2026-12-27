@@ -12,7 +12,7 @@ export default function OmageddonCard() {
     <section aria-labelledby="og-title" className="flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card sm:flex-row md:col-span-2">
       <div className="flex h-36 shrink-0 items-end justify-center gap-1 pb-3 sm:h-auto sm:w-72 sm:items-center sm:pb-0"
         style={{ background: `radial-gradient(120% 90% at 50% 0%, ${OMA_PRODUCTS.omageddon.color}33, transparent 70%)` }}>
-        {(["guard", "oma", "blocky"] as const).map((h) => (
+        {(["hilde", "oma", "rosi"] as const).map((h) => (
           // eslint-disable-next-line @next/next/no-img-element -- SVG aus dem Code, kein Bild-Asset
           <img key={h} src={heroIcon("normal", h)} alt="" className={h === "oma" ? "h-28 w-auto" : "h-20 w-auto"} />
         ))}

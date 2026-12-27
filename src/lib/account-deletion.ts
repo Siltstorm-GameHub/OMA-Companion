@@ -39,6 +39,8 @@ export async function anonymizeUser(userId: string): Promise<void> {
     prisma.eventRegistrationRequest.deleteMany({ where: { userId } }),
     // Event-Absprachen: Lesestand ist rein persönlich (Nachrichten bleiben wie Beiträge erhalten)
     prisma.eventCommentRead.deleteMany({ where: { userId } }),
+    // OMAgeddon: Rückmeldungen zur Testversion
+    prisma.omageddonFeedback.deleteMany({ where: { userId } }),
     // Spieleliste: Bewertungen/"Würde ich zocken" (Schnitte werden unten neu berechnet)
     prisma.gameReaction.deleteMany({ where: { userId } }),
     prisma.steamSwipe.deleteMany({ where: { userId } }),
@@ -107,6 +109,8 @@ export async function buildUserExport(userId: string) {
       eventComments: { include: { event: { select: { title: true, startAt: true } } } },
       eventCommentReactions: true,
       eventCommentPollVotes: { include: { option: { select: { label: true } }, poll: { select: { question: true } } } },
+      omageddonPlayer: true,
+      omageddonFeedback: true,
       gameReactions: { include: { game: { select: { name: true } } } },
       serverInterests: { include: { game: { select: { name: true } } } },
       gameEdits: { include: { game: { select: { name: true } } } },

@@ -60,7 +60,7 @@ export default function OmageddonHub({ userId, player, ranking }: Props) {
           <LeaderboardList
             rows={ranking.map((r) => ({
               userId: r.userId, name: r.name, image: r.image, value: fmt(r.score),
-              detail: `Welle ${r.wave} von ${WAVES.length}${r.hero ? `, ${HEROES[r.hero]?.name ?? ""}` : ""}`,
+              detail: `Welle ${r.wave} von ${WAVES.length}${r.hero && HEROES[r.hero] ? `, ${HEROES[r.hero].name}` : ""}`,
             }))}
             viewerId={userId} limit={10}
             note="Bester Lauf je Mitglied, ohne Belohnungen"

@@ -31,7 +31,7 @@ function steer(g: OmageddonEngine): number {
     const wall = Math.min(x, y, ARENA_W - x, ARENA_H - y);
     if (wall < 170) s -= (170 - wall) * 0.35;
     let coin = Infinity;
-    for (const c of g.drops) coin = Math.min(coin, dist(c.x - x, c.y - y));
+    for (const c of g.drops) if (!c.soup || g.hp < g.stats.maxHp) coin = Math.min(coin, dist(c.x - x, c.y - y));
     if (coin < Infinity) s += 26 - coin * 0.045;
     if (s > bestScore) { bestScore = s; best = dir; }
   }

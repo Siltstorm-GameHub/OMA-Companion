@@ -2,10 +2,10 @@
 // OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
 // ============================================
 
-export type Sfx = "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock";
+export type Sfx = "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt";
 
 /** Mindestabstand gleicher Töne in ms, sonst wird es im Getümmel zu Rauschen */
-const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50 };
+const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50, bolt: 110, ram: 60 };
 
 class GameAudio {
   private ctx: AudioContext | null = null;
@@ -87,6 +87,10 @@ class GameAudio {
       case "spray": this.hiss(3400 * r, 0.16, 0.07); break;
       case "sweep": this.hiss(1500 * r, 0.14, 0.22); this.tone("triangle", 320 * r, 180, 0.12, 0.08); break;
       case "parry": this.tone("square", 1180 * r, 940, 0.1, 0.07); this.tone("triangle", 1760 * r, 1500, 0.22, 0.12); break;
+      case "soup": this.tone("sine", 440, 880, 0.22, 0.2); this.tone("sine", 660, 1100, 0.22, 0.12, 0.08); break;
+      case "ram": this.hiss(900 * r, 0.16, 0.35); this.tone("triangle", 170 * r, 60, 0.18, 0.35); break;
+      case "build": this.tone("square", 520, 700, 0.06, 0.08); this.tone("square", 700, 900, 0.06, 0.08, 0.09); break;
+      case "bolt": this.tone("square", 900 * r, 420, 0.06, 0.03); break;
       case "unlock": [659, 784, 988, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.32, 0.2, 0.25 + i * 0.09)); break;
       case "beam": this.tone("sawtooth", 1500 * r, 260, 0.13, 0.08); break;
       case "throw": this.tone("sine", 260 * r, 520, 0.14, 0.12); break;

@@ -30,7 +30,8 @@ export class MoveInput {
       this.off.push(() => t.removeEventListener(type, fn as EventListener));
     };
     on(window, "keydown", (e) => {
-      if (!KEYS[e.code] || e.ctrlKey || e.metaKey) return;
+      // Beim Schreiben (Feedback) gehören die Tasten dem Textfeld
+      if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement) return;
       this.held.add(e.code);
       e.preventDefault();
     });

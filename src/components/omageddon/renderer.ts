@@ -184,8 +184,8 @@ export class GameRenderer {
 
   private buildHero(): void {
     this.tail = this.part("omaTail");
-    this.shoeL = this.part("shoeL");
-    this.shoeR = this.part("shoeR");
+    this.shoeL = this.part("omaShoeL");
+    this.shoeR = this.part("omaShoeR");
     this.body = this.part("omaNormal");
     this.hero.addChild(this.tail, this.shoeL, this.shoeR, this.body);
     this.actors.addChild(this.hero);
@@ -310,6 +310,20 @@ export class GameRenderer {
           this.flare(e.x, e.y, 34, 0xffd04a);
           this.emit("ember", 2, { x: e.x, y: e.y, speed: 2.5, size: 14, life: 16, tint: 0xffc02e });
           break;
+        case "soup":
+          this.number(g.x, g.y - 70, `+${e.heal}`, 0x6ee787, true);
+          this.emit("ember", 8, { x: g.x, y: g.y, speed: 4, size: 18, life: 26, tint: 0x6ee787 });
+          break;
+        case "ram":
+          this.flare(e.x, e.y, 110, 0xffc04a);
+          this.emit("streak", 8, { x: e.x, y: e.y, angle: Math.atan2(e.y - g.y, e.x - g.x), spread: 2, speed: 13, size: 12, life: 16, tint: 0xffa04a });
+          this.shake = Math.max(this.shake, 4);
+          break;
+        case "build":
+          this.emit("puff", 5, { x: e.x, y: e.y + 20, speed: 2.5, size: 44, life: 26, tint: 0xd9c9a0, alpha: 0.4 });
+          this.ring(e.x, e.y + 20, 60, 0xffc04a, 18);
+          break;
+        case "bolt": this.bolt(e); break;
         case "level":
           this.levelGlow = 70;
           this.ring(g.x, g.y, 150, 0xffc02e, 30);
@@ -385,6 +399,17 @@ export class GameRenderer {
       s.tint = tint;
     }
     if (w.tier > 1) this.flashAt(x + e.dx * length * 0.8, y + e.dy * length * 0.8, 60 + w.tier * 20, tint, 0.6, 9);
+  }
+
+  /** Schuss aus Heinz' Geschütz, dünner als die Waffen der Figur */
+  private bolt(e: Extract<GameEvent, { type: "bolt" }>): void {
+    const x = e.x + e.dx * 34, y = e.y - 8 + e.dy * 20, tx = e.x + e.dx * e.length, ty = e.y + e.dy * e.length;
+    const len = Math.max(10, Math.sqrt((tx - x) ** 2 + (ty - y) ** 2)) / this.tex.beam.width;
+    const s = this.effect("beam", 8, (sp, t) => { sp.alpha = 0.9 * (1 - t); sp.scale.set(len, (22 / this.tex.beam.height) * (1 - t * 0.6)); }, this.light);
+    s.position.set(x, y);
+    s.rotation = Math.atan2(ty - y, tx - x);
+    s.tint = 0xffd27a;
+    this.flashAt(x, y, 50, 0xffc04a, 0.8, 6);
   }
 
   private sweep(e: Extract<GameEvent, { type: "sweep" }>, g: OmageddonEngine): void {
@@ -476,12 +501,31 @@ export class GameRenderer {
       l.alpha = 0.55;
     }
     for (const c of g.drops) {
+      if (c.soup) {
+        const s = this.keep(`c${c.id}`, this.actors, "soup");
+        const x = lerp(c.px, c.x, alpha), y = lerp(c.py, c.y, alpha) + Math.sin(this.time * 0.08 + c.id) * 3;
+        s.position.set(x, y);
+        s.zIndex = y + 14;
+        this.glowAt(`cg${c.id}`, x, y, 110, 0xffb84a, 0.4);
+        continue;
+      }
       const s = this.keep(`c${c.id}`, this.decals, "coin", c.value > 1 ? 1.25 : 1);
       s.position.set(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + (c.pulled ? 0 : Math.sin(this.time * 0.09 + c.id) * 2.5));
       // Münzen drehen sich und glänzen
       s.scale.x = s.scale.y * (0.35 + 0.65 * Math.abs(Math.cos(this.time * 0.05 + c.id)));
     }
     this.drawEnemies(g, px, alpha);
+    for (const t of g.turrets) {
+      const s = this.keep(`t${t.id}`, this.actors, "turret");
+      const age = Math.min(1, (this.time - (this.born.get(`t${t.id}`) ?? 0)) / 12), f = Math.abs(s.scale.y) || 1;
+      const kick = Math.max(0, 1 - t.since / 8) * 5;
+      s.scale.x = t.dx < 0 ? -f : f;
+      s.position.set(t.x - t.dx * kick, t.y + (1 - age) * -26);
+      s.alpha = age;
+      s.zIndex = t.y + 28;
+      const sh = this.keep(`ts${t.id}`, this.decals, "shadow", 0.6);
+      sh.position.set(t.x, t.y + 32);
+    }
     this.drawWeapons(g, px, py, dt);
     for (const l of g.lobs) {
       const t = Math.min(1, (l.t + alpha) / l.total);
@@ -658,10 +702,21 @@ export class GameRenderer {
 
     this.levelGlow = Math.max(0, this.levelGlow - dt);
     const low = g.hp <= g.stats.maxHp * 0.35;
-    const tex = this.levelGlow > 0 ? this.tex[`${g.hero}Level`] : low ? this.tex[`${g.hero}Low`] : this.tex[`${g.hero}Normal`];
+    const name = `${g.hero}${this.levelGlow > 0 ? "Level" : low ? "Low" : "Normal"}` as const;
     this.tail.texture = this.tex[`${g.hero}Tail`];
-    this.shoeL.tint = this.shoeR.tint = g.hero === "blocky" ? 0xc4b0ff : 0xffffff;
-    if (this.body.texture !== tex) this.body.texture = tex;
+    this.shoeL.texture = this.tex[g.hero === "oma" ? "omaShoeL" : (`${g.hero}Shoe` as const)];
+    this.shoeR.texture = this.tex[g.hero === "oma" ? "omaShoeR" : (`${g.hero}Shoe` as const)];
+    if (this.body.texture !== this.tex[name]) {
+      this.body.texture = this.tex[name];
+      this.fit(this.body, name);
+    }
+    // Rosi in voller Fahrt: Flammen hinten, Fahrtwind
+    if (g.rushing && moving && dt > 0) {
+      const back = Math.atan2(-vy, -vx), x = px + Math.cos(back) * 40, y = py + 22 + Math.sin(back) * 30;
+      this.glowAt("hero-rush", x, y, 150, 0xff8a1f, 0.6);
+      if (Math.random() < dt * 0.9) this.emit("ember", 1, { x, y, angle: back, spread: 0.7, speed: 5, size: 30, life: 18, tint: Math.random() < 0.5 ? 0xffc04a : 0xff6a1f });
+      if (Math.random() < dt * 0.35) this.emit("streak", 1, { x: px, y: py + (Math.random() - 0.5) * 80, angle: back, spread: 0.1, speed: 12, size: 9, life: 14, tint: 0xffd0e6 });
+    }
     this.hero.alpha = g.phase === "wave" && g.hurtCd > 0 && g.frame > 60 && !this.calm && Math.floor(this.time / 4) % 2 ? 0.45 : 1;
   }
 

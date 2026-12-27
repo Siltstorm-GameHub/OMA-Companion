@@ -6,6 +6,7 @@
 // Symbole im Laden (weaponIcon).
 
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
+import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 
 const INK = "#07070d", TEAL = "#2dd4bf", RED = "#ff5c6c", GOLD = "#fbbf24";
 const fill = (d: string, f: string, x = "") => `<path d="${d}" fill="${f}" ${x}/>`;
@@ -76,50 +77,11 @@ function heroBody(mood: Mood): string {
     + fill("M-172 112C-110 160 110 160 172 112C184 136 180 158 160 172C90 214 -90 214 -160 172C-180 158 -184 136 -172 112Z", "url(#sc)", O)
     + line("M-158 150C-90 188 90 188 158 150", "#5c101c", 9) + line("M-164 126C-100 168 100 168 164 126", RED, 6);
 }
-/** Leuchtfarbe der Augen, für alle Figuren gleich: Türkis, bei wenig Leben Rot, beim Levelaufstieg Gold */
-const EYES: Record<Mood, string> = { normal: "#5eead4", low: "#ff5c6c", level: GOLD };
-
-/** Wächter: Helm mit Geweih und Sehschlitzen */
-function guardBody(mood: Mood): string {
-  const c = EYES[mood], thin = ink(8);
-  const antler = (glow: string) => {
-    const d = "M70 -165C84 -230 120 -250 128 -330M96 -226C140 -236 168 -270 176 -318M84 -196C140 -200 196 -214 226 -262";
-    return line(d, INK, 46) + line(d, "#e2c79c", 24) + line(d, glow, 6, 'opacity=".85"');
-  };
-  const slit = "M-150 -28L-34 8L-40 44L-128 26Z";
-  return antler(RED) + mirror(antler(TEAL))
-    + `<ellipse cx="0" cy="0" rx="204" ry="186" fill="url(#steel)" ${O}/>`
-    + fill("M0 -186C110 -186 206 -110 203 14C200 90 160 150 100 170L60 60L74 -40Z", "#0b0c1a", 'opacity=".35"')
-    + line("M-186 -40C-164 -112 -112 -156 -46 -168", TEAL, 9) + line("M186 -40C164 -112 112 -156 46 -168", RED, 9)
-    + fill("M-168 -40Q0 -4 168 -40L150 62Q0 96 -150 62Z", "#0a0b16", thin)
-    + `<g filter="url(#gl)" opacity=".9">${fill(slit, c)}${mirror(fill(slit, c))}</g>` + fill(slit, c) + mirror(fill(slit, c)) + fill("M-120 -6L-52 14L-56 30L-114 16Z", "#fff") + mirror(fill("M-120 -6L-52 14L-56 30L-114 16Z", "#fff"))
-    + fill("M-26 -206H26L34 -60L0 34L-34 -60Z", "url(#ridge)", O) + line("M0 60V166", INK, 9)
-    + line("M-112 92L-58 104M-100 122L-54 132M112 92L58 104M100 122L54 132", INK, 13) + (mood === "level" ? line("M-34 148Q0 164 34 148", c, 9) : "")
-    + fill("M-172 116C-110 166 110 166 172 116C186 140 180 162 160 176C90 216 -90 216 -160 176C-180 162 -186 140 -172 116Z", "url(#cape)", O) + line("M-160 132C-96 172 96 172 160 132", "#8ff5e6", 6);
-}
-
-/** Blocky: Würfel aus Spielsteinen mit Bildschirmgesicht */
-function blockyBody(mood: Mood): string {
-  const c = EYES[mood], s = 88;
-  const block = (x: number, y: number, col: string) => `<g transform="translate(${x} ${y})"><rect width="${s}" height="${s}" fill="${col}" ${ink(9)}/>`
-    + fill(`M5 5H${s - 5}L${s - 18} 18H18Z`, "#fff", 'opacity=".42"') + fill(`M${s - 5} 5V${s - 5}L${s - 18} ${s - 18}V18Z`, "#1c0a4a", 'opacity=".4"') + fill(`M5 ${s - 5}H${s - 5}L${s - 18} ${s - 18}H18Z`, "#1c0a4a", 'opacity=".55"') + line("M26 38V26H38", "#fff", 6, 'opacity=".9"') + "</g>";
-  const colors = ["#a78bfa", "#8b6cf0", "#7450d8", "#9a7cf6"];
-  let body = "";
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) body += block(-2 * s + x * s, -2 * s + y * s, colors[(x * 3 + y * 5) % 4]);
-  const pix = (list: number[][], ox: number) => list.map(([x, y]) => `<rect x="${ox + x * 16}" y="${-62 + y * 16}" width="15.5" height="15.5" fill="${c}"/>`).join("");
-  const eyeL = mood === "low" ? [[0, 2], [1, 2], [2, 3], [3, 3], [1, 3], [2, 4], [1, 4], [0, 3]] : [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2], [3, 2], [0, 3], [1, 3], [2, 3], [3, 3], [1, 4], [2, 4]];
-  const eyes = pix(eyeL, -112) + pix(eyeL.map(([x, y]) => [-x, y]), 96);
-  const mouth = mood === "low" ? [[0, 8], [1, 7], [2, 8], [3, 7], [4, 8], [5, 7], [6, 8]] : mood === "level" ? [[0, 6], [6, 6], [0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8]] : [[0, 6], [6, 6], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7]];
-  const face = eyes + pix(mouth, -56);
-  return block(-2 * s, -3 * s, "#a78bfa") + block(s, -3 * s, "#8b6cf0") + body
-    + `<rect x="-150" y="-92" width="300" height="190" rx="34" fill="#07141c" ${O}/><rect x="-140" y="-82" width="280" height="170" rx="26" fill="none" stroke="#33435e" stroke-width="7"/>` + fill("M-128 -72H-40L-84 76H-128Z", "#fff", 'opacity=".06"')
-    + `<g filter="url(#gl)" opacity=".85">${face}</g>${face}<rect x="-98" y="-12" width="15" height="15" fill="#fff"/><rect x="82" y="-12" width="15" height="15" fill="#fff"/>`;
-}
-
-const HERO_ART: Record<HeroId, (mood: Mood) => string> = { oma: heroBody, guard: guardBody, blocky: blockyBody };
-const HERO_DEFS = `<filter id="gl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="12"/></filter>`
-  + radial("steel", 'cx=".34" cy=".25" r=".9"', [[0, "#7c86b4"], [0.4, "#3d4368"], [1, "#15172b"]]) + linear("ridge", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#8a92bd"], [1, "#2c3052"]]) + linear("cape", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#1fae9c"], [1, "#0b4f4a"]]);
-const hero = (mood: Mood, id: HeroId = "oma") => sprite(HERO_ART[id](mood), [-245, -410, 490, 640], HERO_SCALE, DEFS + HERO_DEFS + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES[mood]));
+/** Die anderen Figuren haben Zubehör, das weiter absteht als bei Mini-Oma */
+const hero = (mood: Mood, id: HeroId = "oma", still = false) => sprite(
+  id === "oma" ? heroBody(mood) : CREW[id](mood, still), id === "oma" ? [-245, -410, 490, 640] : [-365, -430, 730, 670],
+  HERO_SCALE, (id === "oma" ? DEFS : KIT_DEFS) + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES[mood]),
+);
 const shoe = (c: string) => sprite(
   fill("M-46 -46H46L54 22H-54Z", "#55557a", O) + line("M-22 -8H22M-24 8H20", "#ededf5", 7) + fill("M-62 20H62V54H-58Q-68 38 -62 20Z", c, O),
   [-80, -65, 160, 135], HERO_SCALE,
@@ -129,12 +91,6 @@ const tail = (from: string, to: string, edge: string) => sprite(
   `<g transform="translate(-120 -140)">${fill("M120 120C200 90 240 160 320 118C350 102 372 96 398 66C392 130 360 162 318 174C344 178 364 172 384 164C350 214 280 222 220 196C180 180 150 186 110 172Z", "url(#sc)", O)}${line("M150 128C215 112 250 178 325 140", edge, 7)}</g>`,
   [-25, -90, 320, 180], HERO_SCALE, linear("sc", 'x1="0" y1="0" x2="1" y2="1"', [[0, from], [1, to]]),
 );
-/** Blocky zieht lose Steine hinter sich her */
-const stones = sprite(
-  [[60, -30, 62, "#2dd4bf"], [142, 6, 52, "#fbbf24"], [214, -34, 42, "#ff5c6c"]].map(([x, y, w, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${w}" fill="${c}" ${ink(9)}/><rect x="${Number(x) + 9}" y="${Number(y) + 9}" width="${Number(w) - 18}" height="8" fill="#fff" opacity=".6"/>`).join(""),
-  [-25, -90, 320, 180], HERO_SCALE,
-);
-
 // ── Waffen (rund 200 breit, zeigen nach rechts) ──
 // Jede Stufe sieht deutlich stärker aus: Stahl → türkis geladen → golden glühend.
 
@@ -199,7 +155,7 @@ function weaponArt(id: WeaponId, tier: number): string {
 const WEAPON_BOX: SpriteDef["box"] = [-125, -110, 250, 220];
 const weapon = (id: WeaponId, tier: number, scale: number) => sprite(weaponArt(id, tier), WEAPON_BOX, scale, WEAPON_DEFS(tier - 1));
 export const weaponIcon = (id: WeaponId, tier = 1): string => `data:image/svg+xml,${encodeURIComponent(weapon(id, tier, 1).svg)}`;
-export const heroIcon = (mood: Mood, id: HeroId = "oma"): string => `data:image/svg+xml,${encodeURIComponent(hero(mood, id).svg)}`;
+export const heroIcon = (mood: Mood, id: HeroId = "oma"): string => `data:image/svg+xml,${encodeURIComponent(hero(mood, id, true).svg)}`;
 
 // ── Gegner (rund 100 breit), jeweils mehrere Bilder für die Bewegung ──
 
@@ -292,9 +248,14 @@ const shape = (body: string, box: SpriteDef["box"], defs = SOFT) => sprite(body,
 
 const SPRITES = {
   omaNormal: hero("normal"), omaLow: hero("low"), omaLevel: hero("level"),
-  guardNormal: hero("normal", "guard"), guardLow: hero("low", "guard"), guardLevel: hero("level", "guard"),
-  blockyNormal: hero("normal", "blocky"), blockyLow: hero("low", "blocky"), blockyLevel: hero("level", "blocky"),
-  shoeL: shoe(TEAL), shoeR: shoe(RED), omaTail: tail("#d0303f", "#7d1a27", RED), guardTail: tail("#1fae9c", "#0b4f4a", TEAL), blockyTail: stones,
+  hildeNormal: hero("normal", "hilde"), hildeLow: hero("low", "hilde"), hildeLevel: hero("level", "hilde"),
+  rosiNormal: hero("normal", "rosi"), rosiLow: hero("low", "rosi"), rosiLevel: hero("level", "rosi"),
+  gerdaNormal: hero("normal", "gerda"), gerdaLow: hero("low", "gerda"), gerdaLevel: hero("level", "gerda"),
+  heinzNormal: hero("normal", "heinz"), heinzLow: hero("low", "heinz"), heinzLevel: hero("level", "heinz"),
+  omaShoeL: shoe(TEAL), omaShoeR: shoe(RED), hildeShoe: shoe("#2f74e0"), rosiShoe: shoe("#e42f86"), gerdaShoe: shoe("#6b35c0"), heinzShoe: shoe("#f08a3c"),
+  omaTail: tail("#d0303f", "#7d1a27", RED), hildeTail: tail("#f4a0a0", "#c53a3a", "#ffffff"), rosiTail: tail("#ffe27a", "#c07a10", "#fff6cf"),
+  gerdaTail: tail("#a676f2", "#371670", "#d9c2ff"), heinzTail: tail("#f08a3c", "#9a3f10", "#ffd0a0"),
+  soup: sprite(SOUP_ART, [-120, -170, 240, 270], 0.26, KIT_DEFS), turret: sprite(TURRET_ART, [-110, -170, 280, 310], 0.3, KIT_DEFS + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES.normal)),
   needles1: weapon("needles", 1, 0.4), needles2: weapon("needles", 2, 0.44), needles3: weapon("needles", 3, 0.49),
   cane1: weapon("cane", 1, 0.42), cane2: weapon("cane", 2, 0.46), cane3: weapon("cane", 3, 0.51),
   yarn1: weapon("yarn", 1, 0.32), yarn2: weapon("yarn", 2, 0.36), yarn3: weapon("yarn", 3, 0.41),

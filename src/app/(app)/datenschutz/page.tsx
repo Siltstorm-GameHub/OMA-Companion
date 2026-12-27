@@ -53,6 +53,10 @@ export default function DatenschutzPage() {
           14 Tagen, automatisch gelöscht
         </li>
         <li>Beiträge, Kommentare, Ideen, Berichte, Fotos und Clips, die du selbst einstellst</li>
+        <li>
+          Freiwillige Rückmeldungen zur Testversion von OMAgeddon, zusammen mit Figur, Waffe und Ergebnis des Laufs
+          (nur für Admins sichtbar)
+        </li>
         <li>Zeitpunkt deiner letzten Aktivität (für den Online-Status)</li>
         <li>Spenden in den Community-Pool (Betrag und Monat; nur für Admins sichtbar)</li>
       </ul>

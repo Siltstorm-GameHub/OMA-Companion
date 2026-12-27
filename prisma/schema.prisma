@@ -190,6 +190,7 @@ model User {
   blocksBests                 BlocksBest[]
   blocksMatchPlayers          BlocksMatchPlayer[]
   omageddonPlayer             OmageddonPlayer?
+  omageddonFeedback           OmageddonFeedback[]
   cosmetics                   UserCosmetic[]
   createdEvents               Event[]                      @relation("EventCreator")
   createdEventSeries          EventSeries[]                @relation("EventSeriesCreator")
@@ -3380,4 +3381,28 @@ model OmageddonPlayer {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([bestScore])
+}
+
+/// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).
+/// Themen-Kennungen stehen in feedback-shared.ts. wave/won meldet der Browser, sie dienen nur der Einordnung.
+model OmageddonFeedback {
+  id             String   @id @default(cuid())
+  userId         String
+  runId          String   @unique
+  likedTopics    String[] @default([])
+  liked          String   @default("")
+  dislikedTopics String[] @default([])
+  disliked       String   @default("")
+  ideas          String   @default("")
+  hero           String
+  weapon         String
+  wave           Int
+  won            Boolean
+  version        Int
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId])
 }

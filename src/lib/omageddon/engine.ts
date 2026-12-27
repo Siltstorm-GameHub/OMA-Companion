@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BASE_STATS, ENEMIES, FPS, ITEM_BY_ID, ITEMS, MAX_ENEMIES, MAX_TIER, HEROES, MAX_WEAPONS, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BASE_STATS, ENEMIES, FPS, GAMBLE, RUSH, SOUP, TURRET, ITEM_BY_ID, ITEMS, MAX_ENEMIES, MAX_TIER, HEROES, MAX_WEAPONS, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, SHOT_RADIUS, SHOT_SPEED, TANGLE_SLOW, TANGLE_TICKS, UPGRADES, WAVES, WEAPON_IDS, WEAPONS, xpNeeded,
   type EnemyKind, type ItemDef, type HeroId, type StatKey, type Stats, type WeaponId,
 } from "./data";
@@ -41,6 +41,8 @@ export interface Enemy {
   windup: number;
   /** > 0: in Wolle eingewickelt und langsamer */
   tangle: number;
+  /** Tick des letzten Rammstoßes (Rosi) */
+  rammed: number;
 }
 export interface Weapon {
   uid: number; id: WeaponId; tier: number; cd: number;
@@ -53,7 +55,9 @@ export interface Shot { id: number; x: number; y: number; px: number; py: number
 export interface Lob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; crit: boolean; radius: number; knockback: number; split: number }
 /** Gebiss im Flug */
 export interface Fang { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; t: number; out: number; tier: number; damage: number; crit: boolean; knockback: number; hit: number[] }
-export interface Drop { id: number; x: number; y: number; px: number; py: number; value: number; pulled: boolean; v: number }
+export interface Drop { id: number; x: number; y: number; px: number; py: number; value: number; pulled: boolean; v: number; /** Hildes Suppe: heilt */ soup: boolean }
+/** Heinz' Geschütz */
+export interface Turret { id: number; x: number; y: number; cd: number; dx: number; dy: number; since: number }
 export interface Mark { id: number; x: number; y: number; t: number; kind: EnemyKind }
 export interface Puddle { id: number; x: number; y: number; life: number }
 
@@ -74,6 +78,10 @@ export type GameEvent =
   | { type: "hurt"; damage: number }
   | { type: "coin"; x: number; y: number }
   | { type: "level" }
+  | { type: "soup"; x: number; y: number; heal: number }
+  | { type: "ram"; x: number; y: number }
+  | { type: "build"; x: number; y: number }
+  | { type: "bolt"; x: number; y: number; dx: number; dy: number; length: number }
   | { type: "enemyShot"; x: number; y: number }
   | { type: "bossSpawn" }
   | { type: "waveStart" | "waveEnd" | "won" | "lost" };
@@ -138,6 +146,7 @@ export class OmageddonEngine {
   drops: Drop[] = [];
   marks: Mark[] = [];
   puddles: Puddle[] = [];
+  turrets: Turret[] = [];
 
   upgrades: { stat: StatKey; value: number }[] = [];
   offers: Offer[] = [];
@@ -147,6 +156,10 @@ export class OmageddonEngine {
 
   events: GameEvent[] = [];
 
+  /** Rosis Schwung in Ticks */
+  private rush = 0;
+  private lastDir = 0;
+  private turretIn = 0;
   private rng: Rng;
   private nextId = 1;
   private spawnIn = 40;
@@ -173,6 +186,10 @@ export class OmageddonEngine {
   get score(): number {
     return this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.phase === "won" ? 1500 : 0);
   }
+  /** Rosi in voller Fahrt? */
+  get rushing(): boolean {
+    return this.rush >= RUSH.full;
+  }
   get bossEnemy(): Enemy | null {
     return this.boss;
   }
@@ -180,7 +197,8 @@ export class OmageddonEngine {
     return xpNeeded(this.level);
   }
   get rerollPrice(): number {
-    return 2 + this.wave + this.rerolls * (1 + Math.floor(this.wave / 2));
+    const paid = this.hero === "gerda" ? this.rerolls - 1 : this.rerolls;
+    return paid < 0 ? 0 : 2 + this.wave + paid * (1 + Math.floor(this.wave / 2));
   }
   sellPrice(w: Weapon): number {
     return Math.floor(WEAPONS[w.id].price * TIER_PRICE[w.tier - 1] * 0.4);
@@ -303,6 +321,9 @@ export class OmageddonEngine {
     this.spawnIn = 30;
     this.boss = null;
     this.hurtThisWave = false;
+    this.rush = this.lastDir = 0;
+    this.turrets.length = 0;
+    this.turretIn = TURRET.first;
     this.weapons.forEach((w, i) => { w.cd = 20 + i * 7; w.since = 999; });
     this.events.push({ type: "waveStart" });
     if (def.boss) this.marks.push({ id: this.nextId++, x: ARENA_W / 2, y: 190, t: 110, kind: "boss" });
@@ -310,7 +331,7 @@ export class OmageddonEngine {
 
   private endWave(): void {
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = 0;
     this.boss = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     if (this.wave >= WAVES.length) {
@@ -379,6 +400,7 @@ export class OmageddonEngine {
     this.updateEnemies();
     if (this.phase !== "wave") return;
     this.updateWeapons();
+    if (this.hero === "heinz") this.updateTurrets();
     this.updateLobs();
     this.updateFangs();
     this.updateShots();
@@ -396,14 +418,53 @@ export class OmageddonEngine {
       if (--p.life <= 0) { swapRemove(this.puddles, i); continue; }
       if (dist(p.x - this.x, p.y - (this.y + 20)) < PUDDLE_RADIUS) this.slowed = true;
     }
+    if (this.hero === "rosi") this.updateRush();
     if (this.moveDir > 0) {
-      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1);
+      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1) * (this.rushing ? RUSH.speed : 1);
       this.x = clamp(this.x + DIR_X[this.moveDir - 1] * v, PLAYER_RADIUS, ARENA_W - PLAYER_RADIUS);
       this.y = clamp(this.y + DIR_Y[this.moveDir - 1] * v, PLAYER_RADIUS, ARENA_H - PLAYER_RADIUS);
     }
     if (this.hurtCd > 0) this.hurtCd--;
     if (this.stats.regen > 0 && this.hp < this.stats.maxHp) {
       this.hp = Math.min(this.stats.maxHp, this.hp + (0.12 + this.stats.regen * 0.09) / FPS);
+    }
+  }
+
+  /** Schwung wächst beim Geradeauslaufen; Stehenbleiben und scharfe Kurven kosten ihn */
+  private updateRush(): void {
+    if (this.moveDir === 0) { this.rush = Math.max(0, this.rush - 4); return; }
+    const turn = Math.abs(this.moveDir - this.lastDir);
+    if (this.lastDir > 0 && Math.min(turn, DIRS - turn) > RUSH.sharpTurn) this.rush = Math.floor(this.rush / 3);
+    this.lastDir = this.moveDir;
+    this.rush = Math.min(RUSH.max, this.rush + 1);
+  }
+
+  /** Wert der Figur mit Schadensbonus, für Rammen und Geschütze */
+  private bonusDamage(base: number): number {
+    return Math.max(1, Math.round(base * Math.max(0.1, 1 + this.stats.damage / 100)));
+  }
+
+  private updateTurrets(): void {
+    if (--this.turretIn <= 0) {
+      this.turretIn = TURRET.every;
+      if (this.turrets.length >= TURRET.max) this.turrets.shift();
+      this.turrets.push({ id: this.nextId++, x: this.x, y: this.y + 18, cd: 24, dx: 1, dy: 0, since: 99 });
+      this.events.push({ type: "build", x: this.x, y: this.y + 18 });
+    }
+    for (const t of this.turrets) {
+      t.since++;
+      if (--t.cd > 0) continue;
+      const target = this.nearest(t.x, t.y, TURRET.range);
+      // Nichts in Reichweite: kurz warten, nicht jeden Tick suchen
+      if (!target) { t.cd = 6; continue; }
+      const dx = target.x - t.x, dy = target.y - t.y;
+      const d = dist(dx, dy) || 1;
+      t.dx = dx / d;
+      t.dy = dy / d;
+      t.since = 0;
+      t.cd = Math.max(10, Math.round(TURRET.cooldown / Math.max(0.3, 1 + this.stats.attackSpeed / 100)));
+      const length = this.hitLine(t.x, t.y, t.dx, t.dy, TURRET.range, 8, 1, this.bonusDamage(TURRET.damage + TURRET.damagePerWave * this.wave), false, TURRET.knockback);
+      this.events.push({ type: "bolt", x: t.x, y: t.y, dx: t.dx, dy: t.dy, length });
     }
   }
 
@@ -450,7 +511,7 @@ export class OmageddonEngine {
     const e: Enemy = {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
       damage: d.damage + Math.floor((this.wave - 1) / 2), radius: d.radius,
-      speed: d.speed * this.rng.range(0.88, 1.12), kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0,
+      speed: d.speed * this.rng.range(0.88, 1.12), kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99,
     };
     this.enemies.push(e);
     if (kind === "boss") {
@@ -464,6 +525,8 @@ export class OmageddonEngine {
     const { enemies, grid } = this;
     for (const c of grid) c.length = 0;
     for (let i = 0; i < enemies.length; i++) grid[cellOf(enemies[i].x, enemies[i].y)].push(i);
+    // Erst nach der Schleife auswerten: Besiegte fallen dabei aus der Liste
+    const rammed: Enemy[] = [];
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -529,8 +592,22 @@ export class OmageddonEngine {
       e.kx *= 0.82;
       e.ky *= 0.82;
 
-      if (d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) this.hurt(e.damage);
+      if (d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) {
+        if (this.rushing && e.kind !== "boss") {
+          this.rush -= RUSH.cost;
+          this.hurtCd = Math.max(this.hurtCd, 14);
+          e.rammed = this.frame;
+          rammed.push(e);
+        } else if (this.frame - e.rammed > 30) this.hurt(e.damage);
+      }
       if (this.phase !== "wave") return;
+    }
+    if (!rammed.length) return;
+    const damage = this.bonusDamage(RUSH.damage + RUSH.damagePerWave * this.wave);
+    for (const e of rammed) {
+      this.events.push({ type: "ram", x: e.x, y: e.y });
+      const dx = e.x - this.x, dy = e.y - this.y, d = dist(dx, dy) || 1;
+      this.damageEnemy(e, damage, false, dx / d, dy / d, RUSH.knockback);
     }
   }
 
@@ -565,6 +642,7 @@ export class OmageddonEngine {
     this.hp -= damage;
     this.hurtThisWave = true;
     this.hurtCd = HURT_COOLDOWN;
+    this.rush = 0;
     this.events.push({ type: "hurt", damage });
     if (this.hp <= 0) this.lose();
   }
@@ -595,7 +673,8 @@ export class OmageddonEngine {
       w.cd = Math.max(6, Math.round(def.cooldown[t] / Math.max(0.3, 1 + this.stats.attackSpeed / 100)));
       w.since = 0;
       const crit = this.rng.next() * 100 < this.stats.crit;
-      const damage = Math.max(1, Math.round(def.damage[t] * Math.max(0.1, 1 + this.stats.damage / 100) * (crit ? 2 : 1)));
+      const luck = this.hero === "gerda" ? this.rng.range(GAMBLE.low, GAMBLE.high) : 1;
+      const damage = Math.max(1, Math.round(def.damage[t] * luck * Math.max(0.1, 1 + this.stats.damage / 100) * (crit ? 2 : 1)));
 
       if (w.id === "needles") {
         this.events.push({ type: "stab", slot, dx: w.dx, dy: w.dy, length: range });
@@ -731,10 +810,11 @@ export class OmageddonEngine {
     this.events.push({ type: "kill", x: e.x, y: e.y, kind: e.kind });
     const i = this.enemies.indexOf(e);
     swapRemove(this.enemies, i);
+    if (this.hero === "hilde" && e.kind !== "boss" && this.rng.next() < SOUP.chance) this.drops.push({ id: this.nextId++, x: e.x + 14, y: e.y, px: e.x + 14, py: e.y, value: 0, pulled: false, v: 0, soup: true });
     const value = ENEMIES[e.kind].coins;
     if (value <= 0) return;
     if (this.drops.length >= MAX_DROPS) this.drops[this.rng.int(this.drops.length)].value += value;
-    else this.drops.push({ id: this.nextId++, x: e.x, y: e.y, px: e.x, py: e.y, value, pulled: false, v: 0 });
+    else this.drops.push({ id: this.nextId++, x: e.x, y: e.y, px: e.x, py: e.y, value, pulled: false, v: 0, soup: false });
   }
 
   private updateLobs(): void {
@@ -786,12 +866,16 @@ export class OmageddonEngine {
       c.py = c.y;
       const dx = this.x - c.x, dy = this.y - c.y;
       const d = dist(dx, dy);
-      if (d < radius) c.pulled = true;
+      // Suppe bleibt stehen, bis Hilde sie braucht
+      if (d < radius && (!c.soup || this.hp < this.stats.maxHp)) c.pulled = true;
       if (!c.pulled) continue;
       c.v = Math.min(15, c.v + 0.6);
       if (d <= c.v + 14) {
         swapRemove(this.drops, i);
-        this.events.push({ type: "coin", x: c.x, y: c.y });
+        if (c.soup) {
+          this.hp = Math.min(this.stats.maxHp, this.hp + SOUP.heal);
+          this.events.push({ type: "soup", x: c.x, y: c.y, heal: SOUP.heal });
+        } else this.events.push({ type: "coin", x: c.x, y: c.y });
         this.gain(c.value);
       } else {
         c.x += (dx / d) * c.v;

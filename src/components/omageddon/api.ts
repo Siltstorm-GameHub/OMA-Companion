@@ -1,6 +1,7 @@
-// OMAgeddon — die zwei Anfragen je Lauf: starten und einreichen
+// OMAgeddon — die zwei Anfragen je Lauf (starten und einreichen) und die freiwillige Rückmeldung
 
 import { GAME_VERSION } from "@/lib/omageddon/data";
+import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun, StartedRun } from "@/lib/omageddon/service";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; retry: boolean };
@@ -19,3 +20,4 @@ async function post<T>(url: string, body: object): Promise<Result<T>> {
 
 export const startRun = (hero: string, weapon: string) => post<StartedRun>("/api/omageddon/runs", { hero, weapon });
 export const submitRun = (runId: string, inputs: number[], frames: number) => post<FinishedRun>(`/api/omageddon/runs/${runId}`, { inputs, frames });
+export const sendFeedback = (f: FeedbackDraft & { runId: string; wave: number; won: boolean }) => post<{ ok: true }>("/api/omageddon/feedback", f);

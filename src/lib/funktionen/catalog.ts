@@ -252,15 +252,17 @@ export const FEATURES: FeatureDef[] = [
     summary: "Arena-Spiel mit Mini-Oma. Noch in Arbeit, aber schon spielbar.",
     href: "/games/omageddon", routes: ["/games/omageddon"], membersOnly: true,
     body:
-      "**OMAgeddon ist noch eine Testversion.** Waffen, Gegner und Schwierigkeit können sich ändern, und Rangliste und Freischaltungen setzen wir vielleicht noch einmal zurück. Münzen und Rang-Punkte gibt es dafür noch nicht. Sag uns gern hier auf der Seite, was dir auffällt.\n\n" +
+      "**OMAgeddon ist noch eine Testversion.** Waffen, Gegner und Schwierigkeit können sich ändern, und Rangliste und Freischaltungen setzen wir vielleicht noch einmal zurück. Münzen und Rang-Punkte gibt es dafür noch nicht. Nach jedem Lauf kannst du uns mit ein paar Klicks sagen, was dir gefallen hat, was nicht und welche Ideen du hast. Das ist freiwillig, und nur die Admins können es lesen.\n\n" +
       "Mit Mini-Oma überstehst du fünf Wellen von Gegnern, am Ende wartet der Absturz. Du läufst, die Waffen zielen und schießen von selbst.\n\n" +
-      "**Freischaltungen:** Mit deinen Läufen schaltest du drei Waffen, sechs Gegenstände und die Figuren Wächter und Blocky frei. Sie bringen Abwechslung, aber keine besseren Werte.\n\n" +
+      "**Freischaltungen:** Mit deinen Läufen schaltest du drei Waffen, sechs Gegenstände und vier Figuren frei. Sie bringen Abwechslung, aber keine besseren Werte.\n\n" +
+      "**Figuren:** Jede hat ihre Besonderheit. Köchin **Hilde** hält viel aus, und besiegte Gegner lassen manchmal heilende Suppe fallen. Rennfahrerin **Rosi** rammt Gegner, wenn sie länger geradeaus läuft. Kartenhai **Gerda** mischt in jedem Laden einmal gratis neu, dafür schwankt ihr Schaden stark. Bastler **Heinz** stellt kleine Geschütze auf und trifft selbst schwächer.\n\n" +
       "**Rangliste:** Es zählt dein bester Lauf. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
     steps: [
       "Figur und Startwaffe wählen und den Lauf starten",
       "Laufen mit WASD, Pfeiltasten oder Controller, am Handy mit dem Finger ziehen",
       "Münzen einsammeln und zwischen den Wellen im Laden Waffen und Gegenstände kaufen",
       "Zwei gleiche Waffen zu einer stärkeren verschmelzen",
+      "Nach dem Lauf antippen, was dir gefallen hat und was nicht",
     ],
   },
   {

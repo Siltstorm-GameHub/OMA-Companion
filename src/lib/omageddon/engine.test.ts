@@ -135,3 +135,63 @@ test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
   }
   assert.ok(most >= 1 && most <= 3 && back);
 });
+
+const inWave = (hero: "oma" | "hilde" | "rosi" | "gerda" | "heinz") => new OmageddonEngine(11, "needles", { hero, unlocked: [] });
+const dummy = (g: OmageddonEngine, x: number, y: number, hp = 500) => {
+  const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99 };
+  g.enemies.push(e);
+  return e;
+};
+
+test("Rosi rammt nur in voller Fahrt", () => {
+  for (const hero of ["rosi", "oma"] as const) {
+    const g = inWave(hero);
+    g.weapons.length = 0;
+    g.x = 200;
+    g.apply(1);
+    for (let i = 0; i < 60; i++) g.tick();
+    assert.equal(g.rushing, hero === "rosi");
+    const e = dummy(g, g.x + 40, g.y);
+    g.tick();
+    assert.equal(g.hp < g.stats.maxHp, hero === "oma", hero);
+    assert.equal(e.hp < 500, hero === "rosi", hero);
+  }
+  const g = inWave("rosi");
+  g.apply(1);
+  for (let i = 0; i < 50; i++) g.tick();
+  g.apply(33);
+  g.tick();
+  assert.equal(g.rushing, false, "Kehrtwende kostet den Schwung");
+});
+
+test("Heinz stellt höchstens drei Geschütze auf, und sie treffen", () => {
+  const g = inWave("heinz");
+  g.weapons.length = 0;
+  g.waveTicks = 60 * 60;
+  for (let i = 0; i < 60 * 40; i++) { g.hp = 15; g.enemies.length = g.marks.length = 0; g.tick(); }
+  assert.equal(g.turrets.length, 3);
+  const e = dummy(g, g.turrets[0].x + 200, g.turrets[0].y);
+  for (let i = 0; i < 45; i++) g.tick();
+  assert.ok(e.hp < 500);
+});
+
+test("Hildes Suppe heilt, bleibt bei vollem Leben aber liegen", () => {
+  const g = inWave("hilde");
+  const soup = () => g.drops.push({ id: 1, x: g.x + 20, y: g.y, px: g.x, py: g.y, value: 0, pulled: false, v: 0, soup: true });
+  soup();
+  for (let i = 0; i < 20; i++) g.tick();
+  assert.equal(g.drops.length, 1);
+  g.hp = 5;
+  for (let i = 0; i < 20; i++) g.tick();
+  assert.equal(g.drops.length, 0);
+  assert.equal(g.hp, 8);
+});
+
+test("Gerda mischt je Laden einmal gratis", () => {
+  const g = inWave("gerda");
+  g.phase = "shop";
+  g.coins = 0;
+  assert.equal(g.apply(Cmd.Reroll), true);
+  assert.equal(g.rerollPrice, 3);
+  assert.equal(g.apply(Cmd.Reroll), false);
+});

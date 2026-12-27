@@ -10,10 +10,10 @@ test("Alles Gesperrte hat genau eine Freischaltung", () => {
   for (const u of UNLOCKS) assert.ok(unlockName(u));
 });
 
-test("Figuren haben Stärken und Schwächen", () => {
+test("Neue Figuren haben eine Besonderheit und eine Schwäche", () => {
   for (const h of HERO_IDS.filter((id) => HEROES[id].locked)) {
     const v = Object.values(HEROES[h].stats);
-    assert.ok(v.some((x) => x > 0) && v.some((x) => x < 0), h);
+    assert.ok(HEROES[h].trait && v.some((x) => x < 0), h);
   }
 });
 

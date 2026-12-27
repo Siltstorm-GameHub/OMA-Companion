@@ -37,13 +37,15 @@ export const UNLOCKS: Unlock[] = [
   { id: "kittel", kind: "item", task: "Besiege insgesamt 150 Gegner", goal: 150, value: (p) => p.kills },
   { id: "dauerwelle", kind: "item", task: "Erreiche Level 5 in einem Lauf", goal: 5, value: (p) => p.bestLevel },
   { id: "teeth", kind: "weapon", task: "Besiege insgesamt 500 Gegner", goal: 500, value: (p) => p.kills },
-  { id: "guard", kind: "hero", task: "Erreiche die letzte Welle", goal: WAVES.length, value: (p) => p.bestWave },
+  { id: "hilde", kind: "hero", task: "Erreiche die letzte Welle", goal: WAVES.length, value: (p) => p.bestWave },
   { id: "sparschwein", kind: "item", task: "Sammle insgesamt 800 Münzen", goal: 800, value: (p) => p.coins },
   { id: "lupe", kind: "item", task: "Verschmelze eine Waffe auf Stufe 3", goal: 3, value: (p) => p.topTier },
   { id: "kissen", kind: "item", task: "Überstehe eine Welle ohne Treffer", goal: 1, value: (p) => p.flawlessWaves },
   { id: "spray", kind: "weapon", task: `Besiege den Endgegner „${ENEMIES.boss.name}“`, goal: 1, value: (p) => p.wins },
+  { id: "rosi", kind: "hero", task: "Überstehe insgesamt 3 Wellen ohne Treffer", goal: 3, value: (p) => p.flawlessWaves },
+  { id: "gerda", kind: "hero", task: "Sammle insgesamt 1500 Münzen", goal: 1500, value: (p) => p.coins },
   { id: "gartenzwerg", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
-  { id: "blocky", kind: "hero", task: "Gewinne mit zwei verschiedenen Startwaffen", goal: 2, value: (p) => p.winWeapons.length },
+  { id: "heinz", kind: "hero", task: "Gewinne mit zwei verschiedenen Startwaffen", goal: 2, value: (p) => p.winWeapons.length },
 ];
 
 export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;

@@ -3,16 +3,18 @@
 // OMAgeddon — Oberfläche: Start, Anzeige, Levelaufstieg, Laden, Ende
 // ============================================
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { Coins, Pause, Play, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { HEROES, ITEM_BY_ID, MAX_WEAPONS, STAT_INFO, WAVES, WEAPONS, type HeroId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { isDone, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import { EMPTY_DRAFT, type FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun, StartedRun } from "@/lib/omageddon/service";
 import { startRun, submitRun } from "./api";
 import { gameAudio } from "./audio";
+import { FeedbackForm } from "./FeedbackForm";
 import type { StickView } from "./input";
 import { GameRunner } from "./runner";
 import { StartScreen } from "./StartScreen";
@@ -32,6 +34,9 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
   const [progress, setProgress] = useState(initialProgress);
   const [best, setBest] = useState(initialBest);
   const [saving, setSaving] = useState<Saving>({ state: "saving" });
+  /** Angefangene Rückmeldung: bleibt erhalten, wenn man vor dem Senden weiterspielt */
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [runId, setRunId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Der Lauf, den der Server gerade erwartet */
@@ -80,6 +85,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
     setBusy(false);
     if (!res.ok) { setError(res.error); return null; }
     started.current = res.data;
+    setRunId(res.data.runId);
     return res.data;
   };
   const start = async () => { if (await begin()) setPlaying(true); };
@@ -154,7 +160,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
           )}
           {phase === "levelup" && <LevelUp g={g} send={(c) => run.send(c)} />}
           {phase === "shop" && <Shop g={g} send={(c) => run.send(c)} />}
-          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={() => void again()} toMenu={toMenu} />}
+          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={() => void again()} toMenu={toMenu} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
     </div>,
@@ -262,7 +268,7 @@ function Shop({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) 
         </p>
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-2xl font-extrabold text-coin"><Coins size={24} /> {g.coins}</span>
-          <Button onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice}><RefreshCw size={16} /> Neu mischen ({g.rerollPrice})</Button>
+          <Button onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice}><RefreshCw size={16} /> Neu mischen ({g.rerollPrice || "gratis"})</Button>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -316,9 +322,9 @@ function Shop({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) 
   );
 }
 
-interface EndProps { g: OmageddonEngine; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null; again: () => void; toMenu: () => void }
+interface EndProps { g: OmageddonEngine; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null; again: () => void; toMenu: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
 
-function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu }: EndProps) {
+function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
   const wait = busy || saving.state === "saving";
@@ -358,8 +364,10 @@ function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu }: E
           <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
         </section>
       )}
+      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={won} draft={draft} setDraft={setDraft} />
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
-      <div className="flex flex-col gap-3 sm:flex-row">
+      {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
         <Button primary onClick={again} disabled={wait} className="grow">Nochmal</Button>
         <Button onClick={toMenu} disabled={wait} className="grow">Figur und Waffe wählen</Button>
       </div>
