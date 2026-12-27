@@ -1031,6 +1031,8 @@ export class GameRenderer {
       const size = s.rank === 2 ? 17 : s.rank === 1 ? 13 : 10, c = Math.cos(s.a), q = Math.sin(s.a);
       const at = (f: number, b: number): [number, number] => [s.x + c * f * size - q * b * size, s.y + q * f * size + c * b * size];
       const strength = s.rank ? 1 : 0.9 - Math.min(0.55, s.near / 500);
+      // Endgegner: dunkle Scheibe dahinter, damit der Pfeil auch vor einem Pulk auffällt
+      if (s.rank === 2) this.arrows.circle(s.x, s.y, 25).fill({ color: 0x05070f, alpha: 0.85 }).stroke({ color: s.tint, width: 3 });
       this.arrows.poly([...at(0.9, 0), ...at(-0.7, 0.8), ...at(-0.3, 0), ...at(-0.7, -0.8)]).fill({ color: s.tint, alpha: strength }).stroke({ color: 0x05070f, width: 2, alpha: strength });
     }
   }

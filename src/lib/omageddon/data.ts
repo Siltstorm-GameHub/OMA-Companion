@@ -58,15 +58,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   rosi: {
     name: "Rosi", text: "Die Rennfahrerin ist flink, hält aber wenig aus.", trait: "Wer mit ihr länger geradeaus läuft, rammt Gegner aus dem Weg.",
-    stats: { maxHp: -3, damage: -8, speed: 8 }, locked: true,
+    stats: { maxHp: -2, damage: -4, speed: 8 }, locked: true,
   },
   gerda: {
     name: "Gerda", text: "Der Kartenhai spielt auf Risiko: Ihr Schaden schwankt stark.", trait: "Mischt am Küchentisch nach jeder Welle einmal gratis neu.",
-    stats: { maxHp: -2, crit: 6 }, locked: true,
+    stats: { maxHp: -2, crit: 3 }, locked: true,
   },
   heinz: {
     name: "Heinz", text: "Der Bastler trifft selbst schwächer.", trait: "Stellt beim Laufen kleine Geschütze auf, höchstens drei auf einmal.",
-    stats: { damage: -30 }, locked: true,
+    stats: { damage: -22 }, locked: true,
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -78,7 +78,7 @@ export const RUSH = { full: 40, max: 70, speed: 1.2, cost: 8, sharpTurn: 12, dam
 /** Gerda: Schaden je Angriff zwischen low und high, im Schnitt wie bei allen */
 export const GAMBLE = { low: 0.4, high: 1.6 };
 /** Heinz: Geschütze (Zeiten in Ticks) */
-export const TURRET = { max: 3, first: 30, every: 480, range: 300, cooldown: 60, damage: 2, damagePerWave: 1, knockback: 3 };
+export const TURRET = { max: 3, first: 30, every: 480, range: 300, cooldown: 60, damage: 3, damagePerWave: 1, knockback: 3 };
 
 /** Auswahl beim Levelaufstieg */
 export const UPGRADES: { stat: StatKey; value: number }[] = [
@@ -123,7 +123,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   cane: {
     name: "Gehstock-Laser", text: "Schießt weit und durchschlägt mehrere Gegner.",
-    price: 20, damage: [7, 14, 24], cooldown: [57, 52, 46], range: 430, knockback: 2.5, pierce: [2, 3, 5],
+    price: 20, damage: [8, 16, 27], cooldown: [57, 52, 46], range: 430, knockback: 2.5, pierce: [2, 3, 5],
   },
   yarn: {
     name: "Wollknäuel-Granate", text: "Zielt auf die dichteste Gruppe, wickelt Gegner ein und zerplatzt in kleine Knäuel.",
@@ -131,7 +131,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   pan: {
     name: "Bratpfanne", text: "Fegt alles vor sich weg und schlägt gegnerische Schüsse aus der Luft.",
-    price: 18, damage: [14, 26, 43], cooldown: [48, 43, 37], range: 165, knockback: 13, locked: true,
+    price: 18, damage: [12, 23, 38], cooldown: [48, 43, 37], range: 165, knockback: 13, locked: true,
   },
   teeth: {
     name: "Gebiss-Bumerang", text: "Beißt sich durch die Menge und kommt zurück. Trifft auf beiden Wegen.",
@@ -173,7 +173,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   toaster: { name: "Toaster", radius: 26, hp: 12, hpPerWave: 6, speed: 1.2, damage: 3, coins: 2, push: 0.7, group: 3 },
   phone: { name: "Falscher Enkel", radius: 22, hp: 14, hpPerWave: 7, speed: 2.7, damage: 1, coins: 4, push: 0.7, group: 99 },
   speaker: { name: "Lautsprecher", radius: 26, hp: 24, hpPerWave: 11, speed: 0.9, damage: 2, coins: 5, push: 0.3, group: 99 },
-  mixer: { name: "Küchenwunder 3000", radius: 82, hp: 1900, hpPerWave: 0, speed: 1.1, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  mixer: { name: "Küchenwunder 3000", radius: 82, hp: 1600, hpPerWave: 0, speed: 1.1, damage: 4, coins: 0, push: 0, group: 1, boss: true },
   helfi: { name: "HELFI", radius: 70, hp: 14000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
@@ -185,7 +185,7 @@ export const LATE = { from: 5, hp: 0.34, damage: 1 };
 /** Saugroboter: Pause, Zielen, Raserei bis zum Aufprall, Benommenheit (Ticks) */
 export const VACUUM = { rest: 110, range: 430, aim: 42, rush: 7.4, maxRush: 110, stunned: 60 };
 /** Toaster: zwei Toasts im Bogen */
-export const TOASTER = { every: 190, range: 520, aim: 30, flight: 58, radius: 46 };
+export const TOASTER = { every: 190, range: 520, aim: 30, flight: 64, radius: 46 };
 /** Falscher Enkel: Beute und Zeit bis zum Entkommen */
 export const PHONE = { steal: 4, escape: 420 };
 /** Lautsprecher: ruft Bugs */
@@ -292,7 +292,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 5;
+export const GAME_VERSION = 6;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern. Weitere kommen als neuer Eintrag dazu.
@@ -380,7 +380,7 @@ export interface ItemDef {
 
 /** Zahlen zu den Wirkungen (Zeiten in Ticks). Mehrere gleiche Gegenstände verstärken die Wirkung. */
 export const ITEM_FX = {
-  soupBelow: 0.3, soupHeal: 0.35, thorns: 4, thornsPerWave: 3, coffee: 600, coffeeSpeed: 25, boomRadius: 75, boomShare: 0.4, sprint: 120, sprintSpeed: 0.4,
+  soupBelow: 0.3, soupHeal: 0.35, thorns: 4, thornsPerWave: 3, coffee: 600, coffeeSpeed: 25, boomRadius: 75, boomShare: 0.3, sprint: 120, sprintSpeed: 0.4,
   earEvery: 600, zapEvery: 180, zapRange: 300, zapDamage: 5, zapPerWave: 3, zapTargets: 3, interest: 0.1, interestMax: 15, gnomeEvery: 720, gnomeLife: 300, gnomeRange: 300,
   stick: 0.12, shove: 170, shoveForce: 15,
 };

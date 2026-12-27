@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "OMAgeddon ist fairer abgestimmt: Das Küchenwunder in Welle 5 ist nicht mehr so übermächtig, und Figuren und Waffen liegen näher beieinander.",
+    details: "- **Leichter:** Das Küchenwunder hält weniger aus und schlägt schwächer zu, Toast fliegt etwas länger\n- **Stärker:** Gehstock-Laser, Heinz und Rosi\n- **Schwächer:** Bratpfanne, Eierlikör und Gerdas Volltreffer\n- **Ranglisten:** Alle Ergebnisse bleiben stehen. Läufe, die du vor dem Update angefangen hast, lassen sich nicht mehr fortsetzen",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "OMAgeddon ist übersichtlicher: Pfeile am Bildrand zeigen, von wo Gegner kommen, und deine Figur bleibt auch im dichtesten Gedränge zu sehen.",
     details: "- **Handy quer:** Auswahl, Levelaufstieg und alle vier Angebote im Laden passen auf einen Blick\n- **Handy hoch:** Du siehst etwas mehr von der Umgebung\n- **Menü:** Das Pausenmenü gibt es jetzt auch beim Levelaufstieg und im Laden. Mit „Später weiterspielen“ legst du den Lauf zur Seite",
   },
