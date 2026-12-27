@@ -8,7 +8,7 @@ import OmaWordmark from "@/components/OmaWordmark";
 import { Gamepad2, Monitor, Play, Smartphone } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
-import { HEROES, WAVES } from "@/lib/omageddon/data";
+import { HEROES, SCENARIO, WAVES } from "@/lib/omageddon/data";
 import type { getPlayer, getRanking } from "@/lib/omageddon/service";
 import { unlockedIds, UNLOCKS } from "@/lib/omageddon/unlocks";
 import { BetaBadge, BetaNotice } from "./BetaNotice";
@@ -20,9 +20,11 @@ interface Props {
   userId: string;
   player: Awaited<ReturnType<typeof getPlayer>>;
   ranking: Awaited<ReturnType<typeof getRanking>>;
+  endlessRanking: Awaited<ReturnType<typeof getRanking>>;
 }
 
-export default function OmageddonHub({ userId, player, ranking }: Props) {
+export default function OmageddonHub({ userId, player, ranking, endlessRanking }: Props) {
+  const heroName = (h: Props["ranking"][number]["hero"]) => (h && HEROES[h] ? `, ${HEROES[h].name}` : "");
   const controls = [
     { icon: Monitor, name: "Tastatur", text: "Laufen mit WASD oder Pfeiltasten, Pause mit P" },
     { icon: Smartphone, name: "Handy", text: "Finger auflegen und ziehen" },
@@ -32,7 +34,7 @@ export default function OmageddonHub({ userId, player, ranking }: Props) {
     <div className="space-y-5">
       <PageHeader
         title={<OmaWordmark product="omageddon" size="lg" />}
-        description={`Mini-Oma gegen den Absturz: ${WAVES.length} Wellen überstehen, Waffen sammeln und im Laden stärker werden.`}
+        description={`${SCENARIO.name}: ${WAVES.length} Wellen in vier Räumen überstehen, Waffen sammeln und den Hausassistenten HELFI abschalten.`}
         actions={<BetaBadge />}
       />
       <BetaNotice />
@@ -43,7 +45,8 @@ export default function OmageddonHub({ userId, player, ranking }: Props) {
             <img src={heroIcon("normal")} alt="Mini-Oma" className="h-28 w-auto shrink-0" />
             <div className="min-w-0">
               <p className="text-2xl font-extrabold tabular-nums text-fg">{player.best > 0 ? `${fmt(player.best)} Punkte` : "Dein erster Lauf"}</p>
-              <p className="mt-1 text-sm text-muted">{player.place ? `Dein Bestwert, Platz ${player.place}` : "Ein Lauf dauert ungefähr fünf Minuten."}</p>
+              <p className="mt-1 text-sm text-muted">{player.place ? `Dein Bestwert, Platz ${player.place}` : "Ein Lauf dauert ungefähr zehn Minuten."}</p>
+              {player.endless.best > 0 && <p className="mt-1 text-sm text-muted">Endlos: {fmt(player.endless.best)} Punkte, Welle {player.endless.wave}{player.endless.place && `, Platz ${player.endless.place}`}</p>}
               <p className="mt-1 text-sm text-muted">{unlockedIds(player.progress).length} von {UNLOCKS.length} freigeschaltet</p>
             </div>
           </div>
@@ -55,19 +58,31 @@ export default function OmageddonHub({ userId, player, ranking }: Props) {
             <li>Die Waffen zielen und schießen von selbst.</li>
           </ul>
         </section>
-        <section aria-labelledby="omageddon-ranking" className="min-w-0 space-y-3">
-          <h2 id="omageddon-ranking" className="font-display text-lg font-bold text-fg">Rangliste der Testversion</h2>
-          <LeaderboardList
-            rows={ranking.map((r) => ({
-              userId: r.userId, name: r.name, image: r.image, value: fmt(r.score),
-              detail: `Welle ${r.wave} von ${WAVES.length}${r.hero && HEROES[r.hero] ? `, ${HEROES[r.hero].name}` : ""}`,
-            }))}
-            viewerId={userId} limit={10}
-            note="Bester Lauf je Mitglied, ohne Belohnungen"
-            emptyText="Noch hat niemand gespielt. Hol dir Platz 1!"
-            absentText="Beende einen Lauf, um hier zu erscheinen."
-          />
-        </section>
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="omageddon-ranking" className="space-y-3">
+            <h2 id="omageddon-ranking" className="font-display text-lg font-bold text-fg">Rangliste der Testversion</h2>
+            <LeaderboardList
+              rows={ranking.map((r) => ({
+                userId: r.userId, name: r.name, image: r.image, value: fmt(r.score),
+                detail: `Welle ${r.wave} von ${WAVES.length}${heroName(r.hero)}`,
+              }))}
+              viewerId={userId} limit={10}
+              note="Bester Lauf je Mitglied, ohne Belohnungen"
+              emptyText="Noch hat niemand gespielt. Hol dir Platz 1!"
+              absentText="Beende einen Lauf, um hier zu erscheinen."
+            />
+          </section>
+          <section aria-labelledby="omageddon-endless" className="space-y-3">
+            <h2 id="omageddon-endless" className="font-display text-lg font-bold text-fg">Endlos-Rangliste</h2>
+            <LeaderboardList
+              rows={endlessRanking.map((r) => ({ userId: r.userId, name: r.name, image: r.image, value: fmt(r.score), detail: `Bis Welle ${r.wave}${heroName(r.hero)}` }))}
+              viewerId={userId} limit={10}
+              note={`Wer HELFI besiegt, spielt ab Welle ${WAVES.length + 1} weiter, bis Schluss ist`}
+              emptyText="Noch ist niemand weiter als bis zum Sieg gekommen."
+              absentText="Gewinne einen Lauf und spiel danach weiter, um hier zu erscheinen."
+            />
+          </section>
+        </div>
       </div>
     </div>
   );

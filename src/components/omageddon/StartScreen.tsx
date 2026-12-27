@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Lock, Play, Trophy, X } from "lucide-react";
-import { HERO_IDS, HEROES, WAVES, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { HERO_IDS, HEROES, SCENARIO, WAVES, WEAPON_IDS, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import { isDone, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { BetaBadge } from "./BetaNotice";
 import { heroIcon } from "./sprites";
@@ -56,6 +56,10 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, progress, best, 
           <BetaBadge className="my-1" />
           <p className="max-w-lg text-sm text-muted">Noch nicht fertig: Vieles kann sich ändern, auch Rangliste und Freischaltungen. {WAVES.length} Wellen, die Waffen zielen und schießen von selbst.</p>
         </div>
+        <section className="w-full max-w-2xl rounded-card border border-line bg-surface p-4">
+          <h2 className="font-extrabold">{SCENARIO.name}</h2>
+          <p className="mt-1 text-sm text-muted">{SCENARIO.story}</p>
+        </section>
         <fieldset className="w-full max-w-2xl">
           <legend className="mb-2 w-full font-bold">Figur</legend>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">{HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)))}</div>
@@ -66,7 +70,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, progress, best, 
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-3">{WEAPON_IDS.map((id) => tile("weapon", id, WEAPONS[id].name, weapon === id, () => setWeapon(id)))}</div>
           {line(WEAPON_IDS, `${WEAPONS[weapon].text} ${weaponFacts(weapon, 1)}.`)}
         </fieldset>
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="sticky bottom-0 z-10 flex w-full flex-wrap justify-center gap-3 bg-canvas/90 py-3">
           <Button primary onClick={onStart} disabled={busy} className="px-10 text-lg"><Play size={20} /> {busy ? "Startet …" : "Los geht’s"}</Button>
           <Button onClick={() => setCollection(true)}><Trophy size={18} /> Sammlung ({done} von {UNLOCKS.length})</Button>
         </div>

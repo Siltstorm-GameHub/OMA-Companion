@@ -3376,11 +3376,23 @@ model OmageddonPlayer {
   runHero      String?
   runWeapon    String?
   runStartedAt DateTime?
+  /// Was beim Start frei war: Der Sieg wird vor dem Endlos-Modus gewertet und kann selbst etwas freischalten.
+  runUnlocked  String[]  @default([])
+  /// Sieg schon gewertet, der Lauf darf noch im Endlos-Modus weitergehen
+  runWon       Boolean   @default(false)
+
+  /// Bester Lauf im Endlos-Modus (eigene Rangliste)
+  endlessScore Int       @default(0)
+  endlessWave  Int       @default(0)
+  endlessHero  String?
+  endlessAt    DateTime?
+
   updatedAt    DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([bestScore])
+  @@index([endlessScore])
 }
 
 /// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).

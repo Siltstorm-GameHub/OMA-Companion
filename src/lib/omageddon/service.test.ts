@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { GAME_VERSION } from "./data";
+import { Cmd } from "./engine";
 
 // Kleine Datenbank im Speicher: nur, was service.ts benutzt
 type Row = Record<string, unknown> & { userId: string };
 const rows = new Map<string, Row>();
-const EMPTY = { progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, bestWeapon: null, bestAt: null };
+const EMPTY = { progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, bestWeapon: null, bestAt: null, endlessScore: 0, endlessWave: 0, endlessHero: null, endlessAt: null, runWon: false };
 (globalThis as unknown as { prisma: unknown }).prisma = {
   omageddonPlayer: {
     findUnique: async ({ where }: { where: { userId: string } }) => { const r = rows.get(where.userId); return r ? { ...r } : null; },
@@ -14,13 +15,16 @@ const EMPTY = { progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, b
       const old = rows.get(where.userId);
       rows.set(where.userId, old ? { ...old, ...update } : { ...EMPTY, ...create });
     },
-    updateMany: async ({ where, data }: { where: { userId: string; runId: string }; data: object }) => {
+    updateMany: async ({ where, data }: { where: { userId: string; runId: string; runWon: boolean }; data: object }) => {
       const r = rows.get(where.userId);
-      if (!r || r.runId !== where.runId || r.runStartedAt === null) return { count: 0 };
+      if (!r || r.runId !== where.runId || r.runStartedAt === null || r.runWon !== where.runWon) return { count: 0 };
       rows.set(where.userId, { ...r, ...data });
       return { count: 1 };
     },
-    count: async ({ where }: { where: { OR: [{ bestScore: { gt: number } }, unknown] } }) => [...rows.values()].filter((r) => (r.bestScore as number) > where.OR[0].bestScore.gt).length,
+    count: async ({ where }: { where: { OR: [Record<string, { gt: number }>, unknown] } }) => {
+      const [[key, { gt }]] = Object.entries(where.OR[0]);
+      return [...rows.values()].filter((r) => (r[key] as number) > gt).length;
+    },
   },
 };
 
@@ -52,4 +56,30 @@ test("Fremde, alte und gesperrte Läufe zählen nicht", async () => {
   assert.ok(!("error" in first));
   assert.equal(await status(finishRun("b", first.runId, [], 0, GAME_VERSION)), 409);
   assert.equal(await status(finishRun("c", first.runId, [], 0, GAME_VERSION)), 409);
+});
+
+test("Sieg zählt sofort, Endlos danach nur in der eigenen Rangliste", async () => {
+  const { startRun, finishRun, getPlayer } = await import("./service");
+  const s = await startRun("d", "oma", "yarn", GAME_VERSION);
+  assert.ok(!("error" in s));
+  let seed = 1, r = playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked }, true);
+  while (!r.game.endless) r = playBot(++seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked }, true);
+  Object.assign(rows.get("d")!, { runSeed: seed, runStartedAt: new Date(Date.now() - 7_200_000) });
+  const cut = r.inputs.findIndex((i) => i % 256 === Cmd.Endless), winFrame = Math.floor(r.inputs[cut] / 256);
+  const sendWin = () => finishRun("d", s.runId, r.inputs.slice(0, cut), winFrame, GAME_VERSION);
+
+  const twice = await Promise.all([sendWin(), sendWin()]);
+  assert.equal(twice.filter((x) => !("error" in x)).length, 1);
+  const again = await sendWin();
+  assert.ok(!("error" in again) && !again.newBest && !again.endless && again.progress.wins === 1, "Sieg nochmal gesendet");
+  // Der Sieg hat Neues freigeschaltet; im laufenden Lauf darf das nichts ändern
+  assert.ok(again.progress.bestWave === 10);
+
+  const end = await finishRun("d", s.runId, r.inputs, r.game.frame, GAME_VERSION);
+  assert.ok(!("error" in end) && end.endless?.newBest);
+  assert.deepEqual([end.endless.best, end.endless.wave, end.endless.place, end.best, end.newBest], [r.game.score, r.game.wave, 1, r.game.win!.score, false]);
+  assert.deepEqual([end.progress.wins, end.progress.runs, end.progress.kills], [1, 1, r.game.kills]);
+  const repeat = await finishRun("d", s.runId, r.inputs, r.game.frame, GAME_VERSION);
+  assert.ok(!("error" in repeat) && repeat.endless && !repeat.endless.newBest && repeat.progress.kills === r.game.kills);
+  assert.deepEqual((await getPlayer("d")).endless, { best: r.game.score, wave: r.game.wave, place: 1 });
 });

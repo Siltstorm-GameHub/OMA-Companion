@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "neu",
+    text: "Ein Stück geht noch: Wenn du in OMAgeddon HELFI besiegst, kannst du jetzt im Endlos-Modus mit deiner Ausrüstung weiterspielen. Dafür gibt es eine eigene Rangliste.",
+    details: "- Gegner und Räume sind bunt gemischt, jede Welle wird schwerer\n- Alle fünf Wellen kommt ein Endgegner\n- Dein Sieg zählt sofort, beim Weiterspielen kannst du nichts verlieren",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon spielt jetzt das Haus verrückt: Ein Lauf hat zehn Wellen in vier Räumen, dazu kommen vier neue Gegner und zwei neue Endgegner.",
+    details: "- **Räume:** Wohnzimmer, rutschige Küche, Garten und Keller\n- **Neue Gegner:** Saugroboter, Toaster, falscher Enkel und Lautsprecher\n- **Endgegner:** das Küchenwunder 3000 in Welle 5 und der Hausassistent HELFI in Welle 10\n- **Freischaltungen:** Was du schon hast, behältst du. Hilde bekommst du jetzt in Welle 5, das Haarspray nach dem Küchenwunder\n- **Rangliste:** Bisherige Läufe bleiben stehen, mit zehn Wellen sind aber mehr Punkte drin",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "Mini-Oma bekommt Verstärkung: In OMAgeddon kannst du jetzt Hilde, Rosi, Gerda und Heinz freischalten. Nach jedem Lauf kannst du uns außerdem mit ein paar Klicks sagen, was dir gefallen hat und was nicht.",
     details: "- **Hilde** hält viel aus, besiegte Gegner lassen manchmal heilende Suppe fallen\n- **Rosi** rammt Gegner in voller Fahrt\n- **Gerda** mischt in jedem Laden einmal gratis neu, ihr Schaden schwankt stark\n- **Heinz** stellt kleine Geschütze auf\n- Die Figuren Wächter und Blocky sind nicht mehr dabei",

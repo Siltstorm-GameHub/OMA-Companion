@@ -7,18 +7,8 @@
 
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
-
-const INK = "#07070d", TEAL = "#2dd4bf", RED = "#ff5c6c", GOLD = "#fbbf24";
-const fill = (d: string, f: string, x = "") => `<path d="${d}" fill="${f}" ${x}/>`;
-const line = (d: string, c: string, w: number, x = "") =>
-  `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
-const ink = (w: number) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"`;
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-const mirror = (s: string) => `<g transform="scale(-1 1)">${s}</g>`;
-
-const linear = (id: string, attrs: string, stops: [number, string][]) =>
-  `<linearGradient id="${id}" ${attrs}>${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
-const radial = (id: string, attrs: string, stops: [number, string][]) => linear(id, attrs, stops).replaceAll("linearGradient", "radialGradient");
+import { HOUSE_SPRITES } from "./house";
+import { anim, blur, fill, GOLD, INK, ink, line, linear, mirror, radial, range, RED, sprite, TEAL, type SpriteDef } from "./svg";
 
 const LENSES = {
   normal: [[0, "#d8fffa"], [0.5, "#5eead4"], [1, "#12998a"]],
@@ -32,20 +22,6 @@ const DEFS =
   + linear("hair", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#f4f6fc"], [0.5, "#bcc1d2"], [1, "#777c94"]])
   + linear("skin", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#f0bd9f"], [0.6, "#d79c80"], [1, "#a96a5d"]])
   + radial("kn", 'cx=".35" cy=".3" r=".8"', [[0, "#ff8a96"], [0.45, "#e32c40"], [1, "#6d0f1c"]]);
-
-export interface SpriteDef {
-  svg: string;
-  /** Sichtfenster der Zeichnung: x, y, Breite, Höhe — 0/0 ist der Ankerpunkt */
-  box: [number, number, number, number];
-  /** Zeichnungs-Einheiten → Welt-Einheiten */
-  scale: number;
-  /** Einzelbilder der Bewegung (das erste entspricht `svg`) */
-  frames?: string[];
-}
-const sprite = (body: string, box: SpriteDef["box"], scale: number, defs = DEFS): SpriteDef => ({
-  svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(" ")}" width="${box[2]}" height="${box[3]}"><defs>${defs}</defs>${body}</svg>`,
-  box, scale,
-});
 
 // ── Figuren (Kugelradius 200) ──
 
@@ -95,7 +71,6 @@ const tail = (from: string, to: string, edge: string) => sprite(
 // Jede Stufe sieht deutlich stärker aus: Stahl → türkis geladen → golden glühend.
 
 const X = ink(10);
-const blur = (id: string, d: number) => `<filter id="${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${d}"/></filter>`;
 const TIER = [
   { glow: "", edge: "#aab2c8", light: "#ffffff", a: "#ff8a96", b: "#c21d33", c: "#5c0b17" },
   { glow: "#2dd4bf", edge: "#39c7b6", light: "#d8fffa", a: "#a6fff2", b: "#14a796", c: "#064e48" },
@@ -236,11 +211,6 @@ function bossFrame(f: number, angry: boolean): string {
 const BOSS_DEFS = (angry: boolean) => blur("g", 6) + linear("metal", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#8b96bf"], [0.35, "#4a5378"], [1, "#191d33"]])
   + radial("screen", 'cx=".45" cy=".35" r=".85"', angry ? [[0, "#ff9d7a"], [0.45, "#e02a3c"], [1, "#5c0620"]] : [[0, "#8ad0ff"], [0.45, "#2b6df0"], [1, "#0c1f86"]]);
 
-const anim = (frames: string[], box: SpriteDef["box"], scale: number, defs: string): SpriteDef => {
-  const all = frames.map((b) => sprite(b, box, scale, defs));
-  return { ...all[0], frames: all.map((s) => s.svg) };
-};
-
 // ── Effekt-Formen: weiß, werden in der Farbe des Effekts getönt ──
 
 const SOFT = blur("f2", 2) + blur("f5", 5) + blur("f9", 9);
@@ -267,6 +237,7 @@ const SPRITES = {
   snail: anim(range(8).map(snailFrame), [-76, -60, 152, 112], 0.72, SNAIL_DEFS),
   boss: anim(range(4).map((f) => bossFrame(f, false)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(false)),
   bossAngry: anim(range(4).map((f) => bossFrame(f, true)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(true)),
+  ...HOUSE_SPRITES,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
   shot: sprite(`<rect x="-22" y="-22" width="44" height="44" rx="9" fill="url(#o)" ${ink(7)}/><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#fff"/>`, [-34, -34, 68, 68], 0.46, radial("o", 'cx=".5" cy=".5" r=".7"', [[0, "#ffd0e4"], [0.5, "#ff3d86"], [1, "#a00a4c"]])),
@@ -300,44 +271,4 @@ const SPRITES = {
 export type SpriteName = keyof typeof SPRITES;
 export const SPRITE_DEFS = SPRITES as Record<SpriteName, SpriteDef>;
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry"];
-
-// ── Boden: Omas Wohnzimmer auf einer Platine ──
-
-export const GROUND_MARGIN = 130;
-
-export function groundSvg(w: number, h: number): string {
-  let s = 7;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const cell = 100;
-  let tiles = "", traces = "", lights = "";
-  for (let y = 0; y < h / cell; y++) for (let x = 0; x < w / cell; x++) {
-    tiles += `<rect x="${x * cell + 2}" y="${y * cell + 2}" width="${cell - 4}" height="${cell - 4}" rx="9" fill="url(#tile)" opacity="${(0.62 + rnd() * 0.38).toFixed(2)}"/>`
-      + `<path d="M${x * cell + 10} ${y * cell + 4.5}H${x * cell + 90}" stroke="#5a6a98" stroke-width="1.6" opacity=".35"/>`;
-    if (rnd() < 0.12) for (const [a, b] of [[14, 14], [86, 14], [14, 86], [86, 86]]) tiles += `<circle cx="${x * cell + a}" cy="${y * cell + b}" r="3.4" fill="#0d1120"/><circle cx="${x * cell + a - 0.8}" cy="${y * cell + b - 0.8}" r="1.6" fill="#5a6a98"/>`;
-  }
-  for (let i = 0; i < 34; i++) {
-    const x = 40 + rnd() * (w - 240), y = 60 + rnd() * (h - 120), len = 40 + rnd() * 90, b = rnd() < 0.5 ? -26 : 26, end = 20 + rnd() * 60;
-    traces += `M${x.toFixed()} ${y.toFixed()}h${len.toFixed()}l26 ${b}h${end.toFixed()}`;
-    const c = rnd() < 0.5 ? "#2dd4bf" : "#7c6cf0";
-    lights += `<circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="5" fill="${c}" opacity=".55"/><circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="13" fill="${c}" opacity=".22" filter="url(#f5)"/>`;
-  }
-  // Gehäkelter Teppich in der Mitte
-  const cx = w / 2, cy = h / 2;
-  const petals = (r: number, n: number, size: number, c: string) => range(n).map((i) => {
-    const a = (i / n) * Math.PI * 2;
-    return `<circle cx="${(cx + Math.cos(a) * r).toFixed(1)}" cy="${(cy + Math.sin(a) * r).toFixed(1)}" r="${size}" fill="${c}" stroke="#141729" stroke-width="3"/>`;
-  }).join("");
-  const rug = `<circle cx="${cx}" cy="${cy + 6}" r="252" fill="#05060e" opacity=".5" filter="url(#f9)"/>` + petals(228, 36, 21, "#4b2c46")
-    + `<circle cx="${cx}" cy="${cy}" r="226" fill="#33233f"/>` + petals(192, 32, 13, "#5d3450") + `<circle cx="${cx}" cy="${cy}" r="172" fill="#1f3a48"/>` + petals(144, 26, 12, "#2a5560")
-    + `<circle cx="${cx}" cy="${cy}" r="122" fill="#3d2740"/>` + petals(92, 18, 12, "#6b3b50") + `<circle cx="${cx}" cy="${cy}" r="70" fill="#22404c"/>` + petals(40, 10, 11, "#2f6068") + `<circle cx="${cx}" cy="${cy}" r="22" fill="#6b3b50"/>`
-    + [226, 172, 122, 70].map((r) => `<circle cx="${cx}" cy="${cy}" r="${r - 5}" fill="none" stroke="#d6c3e0" stroke-width="2.5" stroke-dasharray="7 7" opacity=".22"/>`).join("");
-  const m = GROUND_MARGIN;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${w + 2 * m} ${h + 2 * m}" width="${w + 2 * m}" height="${h + 2 * m}"><defs>${SOFT}`
-    + linear("tile", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#2f3859"], [1, "#1d2340"]]) + radial("light", 'cx=".5" cy=".5" r=".72"', [[0, "#8fa4ff1c"], [0.5, "#0a0c1a00"], [1, "#04050dc0"]])
-    + linear("wall", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#39426a"], [1, "#171b30"]]) + `</defs>`
-    + `<rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 2 * m}" fill="#06070f"/><rect x="-34" y="-34" width="${w + 68}" height="${h + 68}" rx="44" fill="url(#wall)" stroke="#05060d" stroke-width="8"/>`
-    + `<rect x="-8" y="-8" width="${w + 16}" height="${h + 16}" rx="26" fill="none" stroke="#2dd4bf" stroke-width="12" opacity=".5" filter="url(#f9)"/><rect width="${w}" height="${h}" rx="22" fill="#12162a"/>`
-    + `<clipPath id="in"><rect width="${w}" height="${h}" rx="22"/></clipPath><g clip-path="url(#in)">${tiles}<path d="${traces}" fill="none" stroke="#0f1328" stroke-width="7" stroke-linejoin="round"/><path d="${traces}" fill="none" stroke="#3f4f80" stroke-width="2.6" stroke-linejoin="round" opacity=".8"/>${lights}<g opacity=".5" transform="translate(${cx * 0.18} ${cy * 0.18}) scale(.82)">${rug}</g><rect width="${w}" height="${h}" fill="url(#light)"/></g>`
-    + `<rect x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="25" fill="none" stroke="#7ff5e6" stroke-width="3.5" opacity=".85"/></svg>`;
-}
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry"];

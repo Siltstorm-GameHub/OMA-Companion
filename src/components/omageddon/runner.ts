@@ -5,7 +5,7 @@
 // und übergibt Zustand und Ereignisse an Grafik und Ton.
 
 import { Cmd, encodeInput, OmageddonEngine, type GameEvent, type RunSetup } from "@/lib/omageddon/engine";
-import type { WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, type WeaponId } from "@/lib/omageddon/data";
 import { gameAudio, type Sfx } from "./audio";
 import { MoveInput, type StickView } from "./input";
 import { GameRenderer } from "./renderer";
@@ -17,7 +17,8 @@ const SYNC_MS = 100;
 
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
-  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt", won: "won", lost: "lost",
+  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt",
+  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", fence: "fence", phase: "boss", won: "won", lost: "lost",
 };
 
 export class GameRunner {
@@ -74,6 +75,11 @@ export class GameRunner {
   send(cmd: number): boolean {
     const ok = this.apply(cmd);
     if (cmd >= Cmd.Buy && cmd !== Cmd.NextWave && cmd !== Cmd.Forfeit) gameAudio.play(ok ? "buy" : "no");
+    if (ok && cmd === Cmd.Endless) {
+      // Der Sieg ist gemeldet, das Ende des Endlos-Laufs kommt noch
+      this.reported = false;
+      this.overFor = 0;
+    }
     if (ok) this.flush();
     this.report();
     this.onSync();
@@ -108,7 +114,7 @@ export class GameRunner {
     for (const e of events) {
       const s = SOUNDS[e.type];
       if (s) gameAudio.play(s);
-      if (e.type === "lost" || (e.type === "kill" && e.kind === "boss")) this.slowmo = 45;
+      if (e.type === "lost" || (e.type === "kill" && ENEMIES[e.kind].boss) || (e.type === "phase" && e.phase === 3)) this.slowmo = 45;
     }
   }
 

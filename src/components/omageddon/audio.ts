@@ -2,7 +2,7 @@
 // OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
 // ============================================
 
-export type Sfx = "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt";
+export type Sfx = "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt";
 
 /** Mindestabstand gleicher Töne in ms, sonst wird es im Getümmel zu Rauschen */
 const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50, bolt: 110, ram: 60 };
@@ -109,6 +109,12 @@ class GameAudio {
       case "no": this.tone("square", 150, 110, 0.12, 0.1); break;
       case "wave": [392, 523].forEach((f, i) => this.tone("triangle", f, f, 0.24, 0.18, i * 0.12)); break;
       case "boss": [110, 104, 98].forEach((f, i) => this.tone("sawtooth", f, f * 0.94, 0.4, 0.26, i * 0.32)); break;
+      case "charge": this.tone("sawtooth", 90 * r, 340, 0.4, 0.14); this.hiss(1800, 0.35, 0.14); break;
+      case "splat": this.hiss(700 * r, 0.14, 0.26); this.tone("sine", 240 * r, 80, 0.12, 0.16); break;
+      case "steal": [880, 740, 560].forEach((f, i) => this.tone("square", f, f * 0.95, 0.08, 0.09, i * 0.07)); break;
+      case "call": [660, 880, 660].forEach((f, i) => this.tone("sine", f, f, 0.14, 0.2, i * 0.13)); break;
+      case "suck": this.tone("sawtooth", 70, 260, 1.7, 0.1); this.hiss(2600, 1.8, 0.2); break;
+      case "fence": this.tone("square", 1200, 300, 0.3, 0.07); this.tone("sawtooth", 120, 118, 0.6, 0.1, 0.1); break;
       case "won": [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.4, 0.2, i * 0.12)); break;
       case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone("triangle", f, f * 0.97, 0.4, 0.2, i * 0.18)); break;
     }

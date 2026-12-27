@@ -4,7 +4,7 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, WAVES, type WeaponId } from "./data";
+import { ARENA_H, ARENA_W, ENEMIES, type WeaponId } from "./data";
 import { Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
 import { DIR_X, DIR_Y, DIRS, dist } from "./math";
 
@@ -21,12 +21,29 @@ function steer(g: OmageddonEngine): number {
     let s = 0;
     for (const e of g.enemies) {
       const d = dist(e.x - x, e.y - y) - e.radius;
-      if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (e.kind === "boss" ? 3 : 1);
+      if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
+      // Aus der Bahn zielender und rasender Saugroboter
+      if (e.kind === "vacuum" && (e.mode === 1 || e.mode === 2)) {
+        const ox = x - e.x, oy = y - e.y, along = ox * e.ax + oy * e.ay, side = Math.abs(ox * e.ay - oy * e.ax);
+        if (along > 0 && along < 480 && side < 75) s -= (75 - side) * 0.9;
+      }
     }
     for (const b of g.shots) {
       const d = dist(b.x + b.vx * 12 - x, b.y + b.vy * 12 - y);
       if (d < 90) s -= (90 - d) * 0.9;
     }
+    for (const b of g.bombs) {
+      const d = dist(b.x1 - x, b.y1 - y);
+      if (d < b.radius + 34) s -= (b.radius + 34 - d) * 0.9;
+    }
+    for (const f of g.fences) {
+      // Weder hineinlaufen noch hindurch
+      const near = f.w < f.h ? Math.abs(f.x + f.w / 2 - x) : Math.abs(f.y + f.h / 2 - y);
+      const now = f.w < f.h ? f.x + f.w / 2 - g.x : f.y + f.h / 2 - g.y, then = f.w < f.h ? f.x + f.w / 2 - x : f.y + f.h / 2 - y;
+      if (near < 48) s -= (48 - near) * 1.2;
+      if (now * then < 0 && f.warn < 20) s -= 45;
+    }
+    for (const b of g.room.blocks) if (dist(b.x - x, b.y - y) < b.r + 24) s -= 30;
     for (const m of g.marks) if (dist(m.x - x, m.y - y) < 80) s -= 15;
     const wall = Math.min(x, y, ARENA_W - x, ARENA_H - y);
     if (wall < 170) s -= (170 - wall) * 0.35;
@@ -38,7 +55,7 @@ function steer(g: OmageddonEngine): number {
   return best;
 }
 
-export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setup: RunSetup = DEFAULT_SETUP): BotRun {
+export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setup: RunSetup = DEFAULT_SETUP, endless = false): BotRun {
   const g = new OmageddonEngine(seed, startWeapon, setup);
   const inputs: number[] = [];
   const hpAtWaveEnd: number[] = [];
@@ -51,7 +68,7 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
     return true;
   };
   for (;;) {
-    if (g.phase === "won" || g.phase === "lost") break;
+    if (g.phase === "lost" || (g.phase === "won" && (!endless || !send(Cmd.Endless)))) break;
     if (g.phase === "wave") {
       if (g.frame % reaction === 0) {
         const dir = steer(g);
@@ -76,7 +93,7 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
       }
       send(Cmd.NextWave);
     }
-    if (g.frame > 60 * 60 * 10 || g.wave > WAVES.length) break;
+    if (g.frame > 60 * 60 * 40) break;
   }
   return { game: g, inputs, hpAtWaveEnd, coinsAtShop, maxEnemies };
 }

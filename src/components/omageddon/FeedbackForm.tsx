@@ -10,13 +10,13 @@ import { EMPTY_DRAFT, FEEDBACK_TEXT_MAX, FEEDBACK_TOPICS, isEmptyDraft, type Fee
 import { sendFeedback } from "./api";
 import { Button } from "./ui";
 
-interface Props { runId: string; wave: number; won: boolean; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
+interface Props { runId: string; wave: number; won: boolean; /** Für diesen Lauf schon gesendet (z. B. vor dem Endlos-Modus) */ sent: boolean; onSent: () => void; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
 
-export function FeedbackForm({ runId, wave, won, draft, setDraft }: Props) {
+export function FeedbackForm({ runId, wave, won, sent, onSent, draft, setDraft }: Props) {
   const [state, setState] = useState<"open" | "sending" | "sent">("open");
   const [error, setError] = useState<string | null>(null);
 
-  if (state === "sent") {
+  if (state === "sent" || sent) {
     return (
       <p role="status" className="mb-5 flex items-center gap-2 rounded-card border border-primary/50 bg-primary-soft p-3 font-semibold">
         <BadgeCheck size={20} className="shrink-0 text-primary" /> Danke! Das hilft beim Weiterbauen.
@@ -31,6 +31,7 @@ export function FeedbackForm({ runId, wave, won, draft, setDraft }: Props) {
     if (!res.ok) { setState("open"); setError(res.error); return; }
     setDraft(EMPTY_DRAFT);
     setState("sent");
+    onSent();
   };
   const toggle = (key: "likedTopics" | "dislikedTopics", id: string) =>
     setDraft((d) => ({ ...d, [key]: d[key].includes(id) ? d[key].filter((t) => t !== id) : [...d[key], id] }));

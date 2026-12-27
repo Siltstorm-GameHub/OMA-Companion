@@ -253,14 +253,17 @@ export const FEATURES: FeatureDef[] = [
     href: "/games/omageddon", routes: ["/games/omageddon"], membersOnly: true,
     body:
       "**OMAgeddon ist noch eine Testversion.** Waffen, Gegner und Schwierigkeit können sich ändern, und Rangliste und Freischaltungen setzen wir vielleicht noch einmal zurück. Münzen und Rang-Punkte gibt es dafür noch nicht. Nach jedem Lauf kannst du uns mit ein paar Klicks sagen, was dir gefallen hat, was nicht und welche Ideen du hast. Das ist freiwillig, und nur die Admins können es lesen.\n\n" +
-      "Mit Mini-Oma überstehst du fünf Wellen von Gegnern, am Ende wartet der Absturz. Du läufst, die Waffen zielen und schießen von selbst.\n\n" +
+      "**Das Haus spielt verrückt:** Der Hausassistent HELFI will Mini-Oma alles abnehmen, dabei kommt um drei das Kaffeekränzchen. In zehn Wellen räumst du Wohnzimmer, Küche, Garten und Keller auf. Du läufst, die Waffen zielen und schießen von selbst. In Welle 5 wartet das Küchenwunder 3000, in Welle 10 HELFI selbst.\n\n" +
+      "**Gegner:** Saugroboter rasen geradeaus, bis sie irgendwo anstoßen. Toaster werfen Toast, der dort landet, wo es am Boden leuchtet. Der falsche Enkel klaut Münzen und rennt weg: Erwischst du ihn, bekommst du sie zurück. Der Lautsprecher ruft Verstärkung, schalte ihn also zuerst aus.\n\n" +
+      "**Räume:** In der Küche rutschst du auf Pfützen. Im Garten und im Keller halten Beete, Zwerge und Fernseher Gegner und Schüsse auf.\n\n" +
       "**Freischaltungen:** Mit deinen Läufen schaltest du drei Waffen, sechs Gegenstände und vier Figuren frei. Sie bringen Abwechslung, aber keine besseren Werte.\n\n" +
-      "**Figuren:** Jede hat ihre Besonderheit. Köchin **Hilde** hält viel aus, und besiegte Gegner lassen manchmal heilende Suppe fallen. Rennfahrerin **Rosi** rammt Gegner, wenn sie länger geradeaus läuft. Kartenhai **Gerda** mischt in jedem Laden einmal gratis neu, dafür schwankt ihr Schaden stark. Bastler **Heinz** stellt kleine Geschütze auf und trifft selbst schwächer.\n\n" +
-      "**Rangliste:** Es zählt dein bester Lauf. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
+      "**Figuren:** Jede hat ihre Besonderheit. Köchin **Hilde** hält viel aus, und besiegte Gegner lassen manchmal heilende Suppe fallen. Rennfahrerin **Rosi** rammt Gegner, wenn sie länger geradeaus läuft. Kartenhai **Gerda** mischt am Küchentisch nach jeder Welle einmal gratis neu, dafür schwankt ihr Schaden stark. Bastler **Heinz** stellt kleine Geschütze auf und trifft selbst schwächer.\n\n" +
+      "**Endlos-Modus:** Nach einem Sieg kannst du mit deiner Ausrüstung weiterspielen. Gegner und Räume sind dann bunt gemischt, die Gegner werden mit jeder Welle stärker, und alle fünf Wellen wartet ein Endgegner. Dein Sieg ist da schon gewertet.\n\n" +
+      "**Ranglisten:** Es zählt jeweils dein bester Lauf, der Endlos-Modus hat eine eigene Rangliste. Dein Stand gehört zu deinem Konto und ist auf allen Geräten gleich.",
     steps: [
       "Figur und Startwaffe wählen und den Lauf starten",
       "Laufen mit WASD, Pfeiltasten oder Controller, am Handy mit dem Finger ziehen",
-      "Münzen einsammeln und zwischen den Wellen im Laden Waffen und Gegenstände kaufen",
+      "Münzen einsammeln und zwischen den Wellen am Küchentisch Waffen und Gegenstände kaufen",
       "Zwei gleiche Waffen zu einer stärkeren verschmelzen",
       "Nach dem Lauf antippen, was dir gefallen hat und was nicht",
     ],

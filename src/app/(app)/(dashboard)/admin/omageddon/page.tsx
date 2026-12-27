@@ -1,6 +1,6 @@
 import { Lightbulb, ThumbsDown, ThumbsUp } from "lucide-react";
 import { requireRole } from "@/lib/roles";
-import { HEROES, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { HEROES, WAVES, WEAPONS, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import { listFeedback } from "@/lib/omageddon/feedback";
 import OmageddonFeedbackReport, { type FeedbackEntry } from "@/components/omageddon/OmageddonFeedbackReport";
 
@@ -16,7 +16,7 @@ export default async function AdminOmageddonPage() {
   const entries: FeedbackEntry[] = rows.map((r) => ({
     id: r.id, userId: r.userId, name: r.user.username ?? r.user.name ?? "Unbekannt", date: when.format(r.createdAt),
     likedTopics: r.likedTopics, liked: r.liked, dislikedTopics: r.dislikedTopics, disliked: r.disliked, ideas: r.ideas,
-    run: `${HEROES[r.hero as HeroId]?.name ?? "Unbekannte Figur"}, ${WEAPONS[r.weapon as WeaponId]?.name ?? "unbekannte Waffe"}, ${r.won ? "gewonnen" : `verloren in Welle ${r.wave}`}`,
+    run: `${HEROES[r.hero as HeroId]?.name ?? "Unbekannte Figur"}, ${WEAPONS[r.weapon as WeaponId]?.name ?? "unbekannte Waffe"}, ${r.won ? (r.wave > WAVES.length ? `gewonnen, endlos bis Welle ${r.wave}` : "gewonnen") : `verloren in Welle ${r.wave}`}`,
     version: r.version,
   }));
   return (

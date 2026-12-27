@@ -7,7 +7,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch, ty
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { Coins, Pause, Play, RefreshCw, Volume2, VolumeX } from "lucide-react";
-import { HEROES, ITEM_BY_ID, MAX_WEAPONS, STAT_INFO, WAVES, WEAPONS, type HeroId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
+import { ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, MAX_WEAPONS, ROOMS, STAT_INFO, WAVES, WEAPONS, type HeroId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { isDone, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT, type FeedbackDraft } from "@/lib/omageddon/feedback-shared";
@@ -37,6 +37,8 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
   /** Angefangene Rückmeldung: bleibt erhalten, wenn man vor dem Senden weiterspielt */
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [runId, setRunId] = useState("");
+  /** Lauf, zu dem es schon eine Rückmeldung gibt */
+  const [feedbackFor, setFeedbackFor] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Der Lauf, den der Server gerade erwartet */
@@ -149,6 +151,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
       {run && g && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
+          {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
           {phase === "wave" && run.paused && (
             <Panel title="Pause" mood="normal" hero={g.hero}>
@@ -160,7 +163,7 @@ export default function OmageddonGame({ initialProgress, initialBest }: { initia
           )}
           {phase === "levelup" && <LevelUp g={g} send={(c) => run.send(c)} />}
           {phase === "shop" && <Shop g={g} send={(c) => run.send(c)} />}
-          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={() => void again()} toMenu={toMenu} runId={runId} draft={draft} setDraft={setDraft} />}
+          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={() => void again()} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
     </div>,
@@ -191,7 +194,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           <p className="flex items-center gap-1.5 text-xl font-extrabold text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
         </div>
         <div className="text-center [text-shadow:0_2px_6px_#000]">
-          <p className="text-sm font-bold text-muted">Welle {g.wave} von {WAVES.length}</p>
+          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${WAVES.length}`}<span className="block text-xs font-semibold">{g.room.name}</span></p>
           <p className={`text-4xl font-extrabold tabular-nums ${g.phase === "wave" && seconds <= 5 ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
         </div>
         <div className="pointer-events-auto flex justify-end gap-2">
@@ -201,10 +204,26 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
       </div>
       {boss && g.phase === "wave" && (
         <div className="mx-auto mt-2 max-w-lg">
-          <p className="mb-1 text-center text-sm font-extrabold [text-shadow:0_1px_4px_#000]">Der Absturz</p>
+          <p className="mb-1 text-center text-sm font-extrabold [text-shadow:0_1px_4px_#000]">{ENEMIES[boss.kind].name}</p>
           <div className="h-4 overflow-hidden rounded-control border-2 border-canvas bg-surface"><div className="h-full bg-[#5b8cf5] transition-[width] duration-150" style={{ width: `${Math.max(0, boss.hp / boss.maxHp) * 100}%` }} /></div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** So lange (in Ticks) steht die Ansage zu Beginn einer Welle */
+const INTRO_TICKS = 300;
+
+/** Neuer Raum und was HELFI dazu sagt */
+function Intro({ g }: { g: OmageddonEngine }) {
+  const { room, line } = g.waveDef(g.wave);
+  const isNew = g.wave === 1 || g.waveDef(g.wave - 1).room !== room;
+  if (!isNew && !line) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-3 bottom-8 mx-auto w-fit max-w-md rounded-card border border-line-strong bg-surface/85 px-4 py-2 text-center shadow-card" role="status">
+      {isNew && <p className="font-extrabold">{ROOMS[room].name}<span className="block text-sm font-semibold text-muted">{ROOMS[room].hint}</span></p>}
+      {line && <p className="text-sm"><b className="text-primary">HELFI:</b> „{line}“</p>}
     </div>
   );
 }
@@ -221,7 +240,7 @@ function LevelUp({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void 
   return (
     <Panel title={`Welle ${g.wave} geschafft!`} mood="level" hero={g.hero}>
       <h3 className="text-lg font-bold text-coin">Levelaufstieg{g.pendingLevels > 1 && ` (noch ${g.pendingLevels})`}</h3>
-      <p className="mb-3 text-sm text-muted">Such dir eine Verbesserung aus. Danach geht es in den Laden.</p>
+      <p className="mb-3 text-sm text-muted">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {g.upgrades.map((u, i) => (
           <button key={u.stat} type="button" onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-4 text-left transition hover:border-coin">
@@ -259,12 +278,13 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
 function Shop({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) {
   const { leftover, pension } = g.waveReport;
   const [picked, setPicked] = useState<number | null>(null);
+  const next = g.waveDef(g.wave + 1);
   const pick = picked !== null && g.weapons[picked] ? picked : null;
   return (
     <Panel title={`Welle ${g.wave} geschafft!`} mood="normal" hero={g.hero} wide>
       <div className="-mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
-          Willkommen im Laden. {leftover > 0 && <>Liegen geblieben: +{leftover} (die Hälfte). </>}{pension > 0 && <>Rente: +{pension}.</>}
+          Am Küchentisch hat das Kaffeekränzchen etwas für dich dabei. {leftover > 0 && <>Liegen geblieben: +{leftover} (die Hälfte). </>}{pension > 0 && <>Rente: +{pension}.</>}
         </p>
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-2xl font-extrabold text-coin"><Coins size={24} /> {g.coins}</span>
@@ -317,29 +337,34 @@ function Shop({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) 
           </dl>
         </section>
       </div>
-      <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-5 w-full text-lg shadow-card"><Play size={20} /> Welle {g.wave + 1} starten{WAVES[g.wave]?.boss && " (Endgegner)"}</Button>
+      {next.room !== g.waveDef(g.wave).room && <p className="mt-5 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
+      <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${ENEMIES[next.boss].name})`}</Button>
     </Panel>
   );
 }
 
-interface EndProps { g: OmageddonEngine; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null; again: () => void; toMenu: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
+interface EndProps { g: OmageddonEngine; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null; again: () => void; toMenu: () => void; goOn: () => void; feedbackSent: boolean; onFeedback: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>> }
 
-function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, runId, draft, setDraft }: EndProps) {
+function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, goOn, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
   const wait = busy || saving.state === "saving";
   const won = g.phase === "won";
+  // Bestwert und Platz der Rangliste, die zu diesem Ende gehört
+  const stand = result && (result.endless ?? result);
   // Die beiden Ziele, die am nächsten sind
   const next = UNLOCKS.filter((u) => !isDone(u, progress)).sort((x, y) => y.value(progress) / y.goal - x.value(progress) / x.goal).slice(0, 2);
   const facts: [string, string][] = [
-    ["Erreichte Welle", `${g.wave} von ${WAVES.length}`], ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)], ["Level", String(g.level)],
+    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${WAVES.length}`], ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)], ["Level", String(g.level)],
   ];
   return (
-    <Panel title={won ? "Geschafft! Der Absturz ist besiegt." : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won ? "level" : "low"} hero={g.hero}>
+    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? "Geschafft! HELFI ist abgestürzt." : "Geschafft! HELFI gibt auf.") : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
+      {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Dein Sieg über HELFI zählt natürlich weiter."}</p>}
+      {won && !g.endless && <p className="mb-3 text-muted">Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.</p>}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
         {saving.state === "saving" && <p>Punkte. Dein Lauf wird gewertet …</p>}
-        {result && <p>Punkte. {result.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${result.best.toLocaleString("de-DE")}.`}{result.place && ` Platz ${result.place} in der Testversion.`}</p>}
+        {stand && <p>Punkte. {stand.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${stand.best.toLocaleString("de-DE")}.`}{stand.place && ` Platz ${stand.place} in der ${g.endless ? "Endlos-Rangliste" : "Rangliste"}.`}</p>}
         {saving.state === "failed" && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="font-semibold text-danger">Nicht gewertet: {saving.error}</p>
@@ -350,6 +375,13 @@ function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, run
       <dl className="mb-5 grid grid-cols-2 gap-3">
         {facts.map(([k, v]) => <div key={k} className="rounded-control bg-surface-2 p-3"><dt className="text-sm text-muted">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
       </dl>
+      {won && !g.endless && (
+        <section className="mb-5 rounded-card border-2 border-primary bg-primary-soft p-3">
+          <h3 className="font-extrabold">{ENDLESS.name}: Endlos-Modus</h3>
+          <p className="mb-3 text-sm text-muted">Spiel mit deiner Ausrüstung weiter, bis Schluss ist. Die Gegner kommen bunt gemischt und werden jede Welle stärker. Dein Sieg ist schon gewertet, fürs Weiterspielen gibt es eine eigene Rangliste.</p>
+          <Button primary onClick={goOn} disabled={wait} className="w-full"><Play size={18} /> Weiter mit Welle {g.wave + 1}</Button>
+        </section>
+      )}
       {fresh.length > 0 && (
         <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
           <h3 className="mb-2 font-extrabold text-coin">Neu freigeschaltet!</h3>
@@ -364,11 +396,11 @@ function EndScreen({ g, progress, saving, retry, busy, error, again, toMenu, run
           <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
         </section>
       )}
-      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={won} draft={draft} setDraft={setDraft} />
+      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={!!g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
       {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-        <Button primary onClick={again} disabled={wait} className="grow">Nochmal</Button>
+        <Button primary={!won || g.endless} onClick={again} disabled={wait} className="grow">Nochmal</Button>
         <Button onClick={toMenu} disabled={wait} className="grow">Figur und Waffe wählen</Button>
       </div>
     </Panel>

@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { ENEMIES, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
+import { ENEMIES, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type HeroId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -37,11 +37,11 @@ export const UNLOCKS: Unlock[] = [
   { id: "kittel", kind: "item", task: "Besiege insgesamt 150 Gegner", goal: 150, value: (p) => p.kills },
   { id: "dauerwelle", kind: "item", task: "Erreiche Level 5 in einem Lauf", goal: 5, value: (p) => p.bestLevel },
   { id: "teeth", kind: "weapon", task: "Besiege insgesamt 500 Gegner", goal: 500, value: (p) => p.kills },
-  { id: "hilde", kind: "hero", task: "Erreiche die letzte Welle", goal: WAVES.length, value: (p) => p.bestWave },
+  { id: "hilde", kind: "hero", task: `Erreiche Welle ${FIRST_BOSS_WAVE}`, goal: FIRST_BOSS_WAVE, value: (p) => p.bestWave },
   { id: "sparschwein", kind: "item", task: "Sammle insgesamt 800 Münzen", goal: 800, value: (p) => p.coins },
   { id: "lupe", kind: "item", task: "Verschmelze eine Waffe auf Stufe 3", goal: 3, value: (p) => p.topTier },
   { id: "kissen", kind: "item", task: "Überstehe eine Welle ohne Treffer", goal: 1, value: (p) => p.flawlessWaves },
-  { id: "spray", kind: "weapon", task: `Besiege den Endgegner „${ENEMIES.boss.name}“`, goal: 1, value: (p) => p.wins },
+  { id: "spray", kind: "weapon", task: `Überstehe das „${ENEMIES[WAVES[FIRST_BOSS_WAVE - 1].boss!].name}“ in Welle ${FIRST_BOSS_WAVE}`, goal: 1, value: (p) => (p.bestWave > FIRST_BOSS_WAVE || p.wins > 0 ? 1 : 0) },
   { id: "rosi", kind: "hero", task: "Überstehe insgesamt 3 Wellen ohne Treffer", goal: 3, value: (p) => p.flawlessWaves },
   { id: "gerda", kind: "hero", task: "Sammle insgesamt 1500 Münzen", goal: 1500, value: (p) => p.coins },
   { id: "gartenzwerg", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
@@ -55,18 +55,19 @@ export function unlockName(u: Unlock): string {
   return u.kind === "weapon" ? WEAPONS[u.id as WeaponId].name : u.kind === "hero" ? HEROES[u.id as HeroId].name : ITEM_BY_ID.get(u.id)!.name;
 }
 
-/** Fortschritt nach einem beendeten Lauf */
-export function addRun(p: Progress, g: OmageddonEngine): Progress {
-  const won = g.phase === "won";
+/** Fortschritt nach einem beendeten Lauf. winSaved: Der Sieg vor dem Endlos-Modus ist schon gezählt, nur der Rest kommt dazu. */
+export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progress {
+  const won = !!g.win && !winSaved;
+  const old = winSaved && g.win ? g.win : { kills: 0, coinsTotal: 0, flawlessWaves: 0 };
   return {
     // Sofort abgebrochene Läufe zählen nicht
-    runs: p.runs + (g.wave > 1 ? 1 : 0),
-    kills: p.kills + g.kills,
-    coins: p.coins + g.coinsTotal,
+    runs: p.runs + (g.wave > 1 && !winSaved ? 1 : 0),
+    kills: p.kills + g.kills - old.kills,
+    coins: p.coins + g.coinsTotal - old.coinsTotal,
     bestWave: Math.max(p.bestWave, g.wave),
     bestLevel: Math.max(p.bestLevel, g.level),
     topTier: Math.max(p.topTier, g.topTier),
-    flawlessWaves: p.flawlessWaves + g.flawlessWaves,
+    flawlessWaves: p.flawlessWaves + g.flawlessWaves - old.flawlessWaves,
     wins: p.wins + (won ? 1 : 0),
     winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
   };

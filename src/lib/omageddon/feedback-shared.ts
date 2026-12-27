@@ -10,10 +10,12 @@ export const FEEDBACK_TOPICS = [
   { id: "gegner", label: "Gegner" },
   { id: "schwierigkeit", label: "Schwierigkeit" },
   { id: "steuerung", label: "Steuerung" },
-  { id: "laden", label: "Laden" },
+  { id: "laden", label: "Küchentisch" },
   { id: "grafik", label: "Grafik" },
   { id: "ton", label: "Ton" },
   { id: "laenge", label: "Länge" },
+  { id: "raeume", label: "Räume" },
+  { id: "endgegner", label: "Endgegner" },
 ] as const;
 export const TOPIC_IDS = FEEDBACK_TOPICS.map((t) => t.id) as string[];
 export const topicLabel = (id: string): string => FEEDBACK_TOPICS.find((t) => t.id === id)?.label ?? id;

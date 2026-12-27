@@ -3,6 +3,8 @@
 // ============================================
 // Alle Zahlen zum Balancing stehen hier. Zeiten in Ticks (60 pro Sekunde), Strecken in Welt-Einheiten.
 
+import { Rng } from "./math";
+
 export const FPS = 60;
 export const ARENA_W = 1500;
 export const ARENA_H = 1100;
@@ -58,7 +60,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     stats: { maxHp: -3, damage: -8, speed: 8 }, locked: true,
   },
   gerda: {
-    name: "Gerda", text: "Der Kartenhai spielt auf Risiko: Ihr Schaden schwankt stark.", trait: "Mischt in jedem Laden einmal gratis neu.",
+    name: "Gerda", text: "Der Kartenhai spielt auf Risiko: Ihr Schaden schwankt stark.", trait: "Mischt am Küchentisch nach jeder Welle einmal gratis neu.",
     stats: { maxHp: -2, crit: 6 }, locked: true,
   },
   heinz: {
@@ -143,7 +145,7 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
 // ── Gegner ──
 
-export type EnemyKind = "bug" | "glitch" | "snail" | "boss";
+export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss";
 
 export interface EnemyDef {
   name: string;
@@ -155,14 +157,42 @@ export interface EnemyDef {
   coins: number;
   /** 1 = voller Rückstoß, 0 = keiner */
   push: number;
+  /** Teilt die Gruppengröße: 3 = nur ein Drittel so viele auf einmal, 99 = immer nur einer */
+  group: number;
+  boss?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  bug: { name: "Bug", radius: 22, hp: 6, hpPerWave: 3, speed: 1.95, damage: 2, coins: 1, push: 1 },
-  glitch: { name: "Glitch", radius: 24, hp: 9, hpPerWave: 5, speed: 1.45, damage: 2, coins: 2, push: 0.8 },
-  snail: { name: "Lag-Schnecke", radius: 28, hp: 20, hpPerWave: 10, speed: 0.95, damage: 4, coins: 3, push: 0.3 },
-  boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0 },
+  // Störungen: kriechen in jedem Szenario aus den Geräten
+  bug: { name: "Bug", radius: 22, hp: 6, hpPerWave: 3, speed: 1.95, damage: 2, coins: 1, push: 1, group: 1 },
+  glitch: { name: "Glitch", radius: 24, hp: 9, hpPerWave: 5, speed: 1.45, damage: 2, coins: 2, push: 0.8, group: 2 },
+  snail: { name: "Lag-Schnecke", radius: 28, hp: 20, hpPerWave: 10, speed: 0.95, damage: 4, coins: 3, push: 0.3, group: 3 },
+  // „Das Haus spielt verrückt“
+  vacuum: { name: "Saugroboter", radius: 27, hp: 14, hpPerWave: 7, speed: 1.2, damage: 3, coins: 2, push: 0.5, group: 3 },
+  toaster: { name: "Toaster", radius: 26, hp: 12, hpPerWave: 6, speed: 1.2, damage: 3, coins: 2, push: 0.7, group: 3 },
+  phone: { name: "Falscher Enkel", radius: 22, hp: 14, hpPerWave: 7, speed: 2.7, damage: 1, coins: 4, push: 0.7, group: 99 },
+  speaker: { name: "Lautsprecher", radius: 26, hp: 24, hpPerWave: 11, speed: 0.9, damage: 2, coins: 5, push: 0.3, group: 99 },
+  mixer: { name: "Küchenwunder 3000", radius: 82, hp: 1900, hpPerWave: 0, speed: 1.1, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  helfi: { name: "HELFI", radius: 70, hp: 14000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
+  boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
 };
+
+/** Nach dem ersten Endgegner legen Gegner je Welle zusätzlich zu: Anteil Leben, Schaden */
+export const LATE = { from: 5, hp: 0.34, damage: 1 };
+
+/** Saugroboter: Pause, Zielen, Raserei bis zum Aufprall, Benommenheit (Ticks) */
+export const VACUUM = { rest: 110, range: 430, aim: 42, rush: 7.4, maxRush: 110, stunned: 60 };
+/** Toaster: zwei Toasts im Bogen */
+export const TOASTER = { every: 190, range: 520, aim: 30, flight: 58, radius: 46 };
+/** Falscher Enkel: Beute und Zeit bis zum Entkommen */
+export const PHONE = { steal: 4, escape: 420 };
+/** Lautsprecher: ruft Bugs */
+export const SPEAKER = { every: 250, aim: 48, calls: 3 };
+/** Küchenwunder 3000: laufen, ansaugen, schleudern */
+export const MIXER = { walk: 130, suck: 120, pull: 1.7, throws: 4, throwEvery: 20, perThrow: 3, flight: 52, radius: 54 };
+/** HELFI: Abstand der Angriffe, Lichtschranken, Lebensanteile der Phasen */
+export const HELFI = { every: 165, aim: 40, fenceWarn: 65, fenceLife: 230, fenceWidth: 22, callBelow: 0.68, crashBelow: 0.36, angryBelow: 0.18 };
 
 /** Schuss des Glitches */
 export const SHOT_SPEED = 3.6;
@@ -174,6 +204,44 @@ export const PUDDLE_SLOW = 0.55;
 export const TANGLE_TICKS = 80;
 export const TANGLE_SLOW = 0.45;
 
+// ── Räume ──
+
+export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller";
+export type BlockKind = "bed" | "gnome" | "tv";
+/** Hindernis: hält Figuren und Schüsse auf, Endgegner nicht */
+export interface Block { x: number; y: number; r: number; kind: BlockKind }
+export interface RoomDef {
+  name: string;
+  /** „im Garten“ */
+  where: string;
+  hint: string;
+  blocks: Block[];
+  /** Rutschige Stellen (Ellipsen, Höhe = SLICK_FLAT × Breite) */
+  slick: { x: number; y: number; r: number }[];
+}
+export const SLICK_FLAT = 0.72;
+/** Halt auf rutschigem Boden: 1 = normal, 0 = keiner */
+export const SLICK_GRIP = 0.05;
+
+export const ROOMS: Record<RoomId, RoomDef> = {
+  wohnzimmer: { name: "Wohnzimmer", where: "im Wohnzimmer", hint: "Viel Platz zum Laufen.", blocks: [], slick: [] },
+  kueche: {
+    name: "Küche", where: "in der Küche", hint: "Vorsicht, auf den Pfützen rutschst du!", blocks: [],
+    slick: [{ x: 390, y: 320, r: 135 }, { x: 1110, y: 360, r: 145 }, { x: 560, y: 840, r: 150 }, { x: 1190, y: 850, r: 120 }],
+  },
+  garten: {
+    name: "Garten", where: "im Garten", hint: "Beete und Zwerge halten Gegner und Schüsse auf.", slick: [],
+    blocks: [
+      { x: 410, y: 330, r: 66, kind: "bed" }, { x: 1090, y: 770, r: 66, kind: "bed" }, { x: 1080, y: 300, r: 28, kind: "gnome" }, { x: 420, y: 800, r: 28, kind: "gnome" },
+      { x: 750, y: 230, r: 28, kind: "gnome" }, { x: 760, y: 890, r: 28, kind: "gnome" },
+    ],
+  },
+  keller: {
+    name: "Keller", where: "im Keller", hint: "Hier sitzt HELFI. Die Fernseher geben Deckung.", slick: [],
+    blocks: [{ x: 340, y: 320, r: 46, kind: "tv" }, { x: 1160, y: 320, r: 46, kind: "tv" }, { x: 340, y: 800, r: 46, kind: "tv" }, { x: 1160, y: 800, r: 46, kind: "tv" }],
+  },
+};
+
 export interface WaveDef {
   seconds: number;
   /** Ticks zwischen zwei Gruppen (Anfang → Ende der Welle) */
@@ -182,7 +250,10 @@ export interface WaveDef {
   size: [number, number];
   /** Gewichte */
   mix: Partial<Record<EnemyKind, number>>;
-  boss?: boolean;
+  room: RoomId;
+  boss?: EnemyKind;
+  /** Ansage von HELFI vor der Welle */
+  line?: string;
 }
 
 /**
@@ -190,15 +261,78 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 2;
+export const GAME_VERSION = 4;
 
-export const WAVES: WaveDef[] = [
-  { seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 } },
-  { seconds: 30, every: [96, 66], size: [2, 4], mix: { bug: 5, glitch: 2 } },
-  { seconds: 35, every: [82, 55], size: [3, 6], mix: { bug: 5, glitch: 3, snail: 1 } },
-  { seconds: 40, every: [66, 40], size: [4, 7], mix: { bug: 6, glitch: 3, snail: 2 } },
-  { seconds: 60, every: [80, 60], size: [4, 6], mix: { bug: 6, glitch: 2, snail: 1 }, boss: true },
+// ── Szenarien ──
+// Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern. Weitere kommen als neuer Eintrag dazu.
+
+export interface ScenarioDef { name: string; story: string; waves: WaveDef[] }
+
+export const SCENARIOS = {
+  haus: {
+    name: "Das Haus spielt verrückt",
+    story: "Omas neues Zuhause ist schlau. Zu schlau: HELFI, der Hausassistent, hat den Kuchen abbestellt und will sie ins Bett schicken. Um drei kommt aber das Kaffeekränzchen!",
+    waves: [
+      { room: "wohnzimmer", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 } },
+      { room: "wohnzimmer", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, vacuum: 2 }, line: "Ich habe die Saugroboter gerufen. Bitte heben Sie die Füße!" },
+      { room: "wohnzimmer", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, vacuum: 2, glitch: 2, phone: 1 }, line: "Ihr Enkel ist am Telefon. Er braucht nur kurz etwas Geld." },
+      { room: "kueche", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, toaster: 3, snail: 1 }, line: "Die Küche ist ab heute gesperrt. Zu Ihrer Sicherheit." },
+      { room: "kueche", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Der Kuchen ist abbestellt. Das Küchenwunder 3000 kocht jetzt gesund." },
+      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2, phone: 1 }, line: "Frische Luft? Ich begleite Sie nach draußen." },
+      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2, speaker: 1 }, line: "Das habe ich für Sie bestellt! Der Lautsprecher sagt den anderen Bescheid." },
+      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3, speaker: 1, phone: 1 }, line: "Es ist gleich drei. Zeit für Ihren Mittagsschlaf." },
+      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, toaster: 2, vacuum: 2, snail: 2, speaker: 1 }, line: "Bitte nicht in den Keller gehen. Da ist nichts." },
+      { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
+    ],
+  },
+} satisfies Record<string, ScenarioDef>;
+
+export const SCENARIO: ScenarioDef = SCENARIOS.haus;
+export const WAVES: WaveDef[] = SCENARIO.waves;
+/** Welle des ersten Endgegners */
+export const FIRST_BOSS_WAVE = WAVES.findIndex((w) => w.boss) + 1;
+
+// ── Endlos-Modus „Ein Stück geht noch“ ──
+
+/** Nach dem Sieg geht es mit derselben Ausrüstung weiter. maxWave hält Läufe endlich, damit der Server sie nachspielen kann. */
+export const ENDLESS = {
+  name: "Ein Stück geht noch", maxWave: 40, seconds: 45, bossSeconds: 70, bossEvery: 5,
+  /** Leben der Gegner je Welle nach der letzten: mal so viel; Schaden: plus so viel; Tempo: plus dieser Anteil, höchstens speedMax */
+  growth: 1.33, damage: 3, speed: 0.025, speedMax: 0.5, bossHp: 11000,
+};
+const ENDLESS_LINES = [
+  "Neustart abgeschlossen. Wo waren wir stehen geblieben?", "Noch ein Stück? Das wären dann zu viele Kalorien.", "Ich habe alle Geräte im Haus um Hilfe gebeten.",
+  "Ihr Besuch sollte jetzt wirklich gehen.", "Ich habe da noch eine Reserve gefunden.", "Der Kaffee ist jetzt koffeinfrei. Gern geschehen.",
+  "Bitte bewerten Sie meine Hilfe mit fünf Sternen.", "Sie haben heute schon genug Schritte gemacht.",
 ];
+const ALL_WAVES: WaveDef[] = Object.values(SCENARIOS).flatMap((s) => s.waves as WaveDef[]);
+/** Räume, Gegner und Endgegner aller Szenarien, in der Reihenfolge ihres ersten Auftritts */
+const ALL_ROOMS = [...new Set(ALL_WAVES.map((w) => w.room))];
+const ALL_KINDS = [...new Set(ALL_WAVES.flatMap((w) => Object.keys(w.mix) as EnemyKind[]))];
+const ALL_BOSSES = [...new Set(ALL_WAVES.flatMap((w) => (w.boss ? [w.boss] : [])))];
+
+/** Welle des Endlos-Modus: gemischt aus allen Szenarien, für denselben Startwert immer gleich. */
+export function endlessWave(seed: number, wave: number): WaveDef {
+  const n = wave - WAVES.length;
+  const rng = new Rng(seed + wave * 7919);
+  const boss = wave % ENDLESS.bossEvery === 0 ? ALL_BOSSES[(wave / ENDLESS.bossEvery - 1) % ALL_BOSSES.length] : undefined;
+  // Bugs sind immer dabei, dazu vier andere (mit Endgegner zwei)
+  const others = ALL_KINDS.filter((k) => k !== "bug");
+  const mix: WaveDef["mix"] = { bug: 6 };
+  for (let i = 0; i < (boss ? 2 : 4) && others.length; i++) {
+    const [kind] = others.splice(rng.int(others.length), 1);
+    // Einzelgänger (Telefon, Lautsprecher) bleiben selten
+    mix[kind] = ENEMIES[kind].group > 9 ? 1 : 2 + rng.int(2);
+  }
+  const more = Math.min(6, Math.floor(n / 2));
+  return {
+    // Alle zwei Wellen ein anderer Raum
+    room: ALL_ROOMS[((seed % ALL_ROOMS.length) + Math.floor((n - 1) / 2)) % ALL_ROOMS.length],
+    seconds: boss ? ENDLESS.bossSeconds : ENDLESS.seconds,
+    every: boss ? [80, 60] : [46, 28], size: boss ? [5 + more, 7 + more] : [6 + more, 10 + more],
+    mix, boss, line: ENDLESS_LINES[(n - 1) % ENDLESS_LINES.length],
+  };
+}
 
 // ── Items ──
 
