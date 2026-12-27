@@ -278,4 +278,4 @@ export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${en
 /** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
 export const TRIP_ONLY = new Set(Object.keys(TRIP_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry", "blanket", "suitcase", "gift", "giftOpen", "guide", "guideCall", "barista", "baristaAngry"];
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry", "blanket", "suitcase", "gift", "giftOpen", "guide", "guideCall", "barista", "baristaAngry", "rabatto", "sellout"];

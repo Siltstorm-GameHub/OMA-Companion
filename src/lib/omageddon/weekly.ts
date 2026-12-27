@@ -16,12 +16,13 @@ const FIRST_MONDAY = Date.UTC(2026, 0, 5);
 /** Für alle machbar, aber kein Spaziergang */
 const WEEKLY_DANGER = 2;
 
-/** Im Wochenlauf ist für alle alles frei, sonst hätten nicht alle denselben Laden. */
-export const WEEKLY_UNLOCKED: string[] = [...WEAPON_IDS, ...ITEMS.map((i) => i.id)];
+/** Im Wochenlauf ist für alle alles frei, sonst hätten nicht alle denselben Laden. Belohnungen eines neuen Szenarios erst, wenn es selbst dabei ist: So ändert sich nie die laufende Woche. */
+export const weeklyUnlocked = (key: string): string[] => [...WEAPON_IDS, ...ITEMS.filter((i) => !i.from || inWeekly(i.from, key)).map((i) => i.id)];
+const inWeekly = (id: ScenarioId, key: string): boolean => { const from = SCENARIOS[id].weeklyFrom; return from !== undefined && from <= key; };
 
 /** Reihum, wer in dieser Woche schon dabei ist. Der Vergleich mit dem Montag hält die laufende Woche fest. */
 function weeklyScenario(week: number, key: string): ScenarioId {
-  const ids = SCENARIO_IDS.filter((id) => { const from = SCENARIOS[id].weeklyFrom; return from !== undefined && from <= key; });
+  const ids = SCENARIO_IDS.filter((id) => inWeekly(id, key));
   return ids[((week % ids.length) + ids.length) % ids.length] ?? "haus";
 }
 

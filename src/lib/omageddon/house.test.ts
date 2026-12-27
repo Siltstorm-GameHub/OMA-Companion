@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ARENA_H, ARENA_W, ENEMIES, FIRST_BOSS_WAVE, HELFI, ROOMS, type EnemyKind, type HeroId, SCENARIOS } from "./data";
-import { Cmd, OmageddonEngine, PLAYER_RADIUS, type Enemy, type GameEvent } from "./engine";
+import { blockGap, Cmd, OmageddonEngine, PLAYER_RADIUS, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
 
 const WAVES = SCENARIOS.haus.waves;
@@ -46,8 +46,8 @@ test("Szenario: jede Welle hat einen Raum, Endgegner in Welle 5 und 10", () => {
   assert.deepEqual([...new Set(WAVES.map((w) => w.room))], ["wohnzimmer", "kueche", "garten", "keller"]);
   for (const [id, room] of Object.entries(ROOMS)) {
     for (const b of room.blocks) {
-      assert.ok(dist(b.x - ARENA_W / 2, b.y - ARENA_H / 2) > b.r + 80, `${id}: Start ist frei`);
-      assert.ok(Math.min(b.x, b.y, ARENA_W - b.x, ARENA_H - b.y) > b.r + 2 * PLAYER_RADIUS, `${id}: Weg am Rand ist frei`);
+      assert.ok(blockGap(b, room.start?.x ?? ARENA_W / 2, room.start?.y ?? ARENA_H / 2) > 80, `${id}: Start ist frei`);
+      assert.ok(Math.min(b.x - (b.hx ?? 0), b.y - (b.hy ?? 0), ARENA_W - b.x - (b.hx ?? 0), ARENA_H - b.y - (b.hy ?? 0)) > b.r + 2 * PLAYER_RADIUS, `${id}: Weg am Rand ist frei`);
     }
   }
 });

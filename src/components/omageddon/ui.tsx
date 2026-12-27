@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import {
   Accessibility, BadgeCheck, BriefcaseMedical, Coffee, Ear, Footprints, Glasses, Grid3x3, HeartPulse, Lock, PiggyBank, Search, Shirt, Sofa, Soup,
-  Sprout, Sticker, UtensilsCrossed, Wallet, Wind, Wine, type LucideIcon,
+  Sprout, Sticker, ThermometerSun, UtensilsCrossed, Wallet, Wind, Wine, type LucideIcon,
 } from "lucide-react";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
@@ -14,7 +14,7 @@ import { heroIcon, weaponIcon, type Mood } from "./sprites";
 const ITEM_ICONS: Record<string, LucideIcon> = {
   suppe: Soup, strickjacke: Shirt, kaffee: Coffee, eierlikoer: Wine, lesebrille: Glasses, salbe: BriefcaseMedical, struempfe: Footprints,
   hoergeraet: Ear, rente: Wallet, rollator: Accessibility, haftcreme: Sticker, kreuzwort: Grid3x3,
-  kittel: UtensilsCrossed, sparschwein: PiggyBank, lupe: Search, dauerwelle: Wind, kissen: Sofa, gartenzwerg: Sprout,
+  kittel: UtensilsCrossed, sparschwein: PiggyBank, lupe: Search, dauerwelle: Wind, kissen: Sofa, gartenzwerg: Sprout, heizdecke: ThermometerSun,
 };
 
 export function ItemIcon({ id, size }: { id: string; size: number }) {

@@ -9,7 +9,7 @@ import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
 import { ArrowDown, ArrowUp, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
-import { ENEMIES, ROOMS, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, PRIZES, RABATTO, ROOMS, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
 import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
@@ -249,6 +249,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
           <CurveSign g={g} />
+          <WheelSign g={g} />
           {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
           {(phase === "levelup" || phase === "shop") && (
@@ -261,7 +262,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
               <PauseMenu sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
-          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} weekly={weekRun} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
+          {over && run.overFor > END_DELAY_MS && <EndScreen g={g} tester={tester} weekly={weekRun} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
     </div>,
@@ -319,6 +320,17 @@ function CurveSign({ g }: { g: OmageddonEngine }) {
   return (
     <div className={`pointer-events-none absolute inset-x-0 mx-auto flex w-fit items-center gap-2 rounded-card border-2 border-canvas px-4 py-1.5 font-extrabold text-canvas shadow-card ${g.curve.warn > 0 ? "bg-coin" : "bg-live"} ${g.bossEnemy ? "top-40 short:top-32" : "top-28 short:top-24"}`} role="status">
       <Arrow size={22} strokeWidth={3} /> {g.curve.warn > 0 ? "Achtung, Kurve!" : "Festhalten!"} <Arrow size={22} strokeWidth={3} />
+    </div>
+  );
+}
+
+/** Glücksrad: Es kann außerhalb des Bildes stehen, deshalb steht das Ergebnis auch hier, sobald das Rad hält */
+function WheelSign({ g }: { g: OmageddonEngine }) {
+  if (!g.wheel || g.phase !== "wave") return null;
+  const done = g.wheel.t >= RABATTO.spin * 0.8;
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 top-40 mx-auto w-fit rounded-card border-2 border-canvas px-4 py-1.5 font-extrabold text-canvas shadow-card short:top-32 ${done ? "bg-coin" : "bg-fg"}`} role="status">
+      {done ? `Glücksrad: ${PRIZES[g.wheel.prize]}` : "Das Glücksrad dreht sich"}
     </div>
   );
 }

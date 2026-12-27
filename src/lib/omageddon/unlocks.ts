@@ -33,6 +33,8 @@ export interface Unlock {
   task: string;
   goal: number;
   value: (p: Progress) => number;
+  /** Belohnung aus diesem Szenario: erst zu sehen, wenn es das Szenario ist */
+  from?: ScenarioId;
 }
 
 /**
@@ -53,6 +55,7 @@ export const UNLOCKS: Unlock[] = [
   { id: "gerda", kind: "hero", task: "Sammle insgesamt 20.000 Münzen", goal: 20_000, value: (p) => p.coins },
   { id: "gartenzwerg", kind: "item", task: "Spiele 25 Läufe", goal: 25, value: (p) => p.runs },
   { id: "heinz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
+  { id: "heizdecke", kind: "item", task: `Gewinne „${SCENARIOS.kaffeefahrt.name}“`, goal: 1, value: (p) => p.wonIn.kaffeefahrt ?? 0, from: "kaffeefahrt" },
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
@@ -72,9 +75,12 @@ export const scenarioTask = (id: ScenarioId): string => `Gewinne „${SCENARIOS.
 export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
 export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
 
+/** Alles, was ein Mitglied in der Sammlung sieht */
+export const shownUnlocks = (tester: boolean): Unlock[] => UNLOCKS.filter((u) => !u.from || visibleScenarios(tester).includes(u.from));
+
 /** Die offenen Ziele, die am nächsten sind */
-export const nextUnlocks = (p: Progress, count: number): Unlock[] =>
-  UNLOCKS.filter((u) => !isDone(u, p)).sort((x, y) => y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
+export const nextUnlocks = (p: Progress, count: number, tester: boolean): Unlock[] =>
+  shownUnlocks(tester).filter((u) => !isDone(u, p)).sort((x, y) => y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
 
 /** „1.234 von 3.000“ */
 export const unlockCount = (u: Unlock, p: Progress): string => `${Math.min(u.goal, u.value(p)).toLocaleString("de-DE")} von ${u.goal.toLocaleString("de-DE")}`;

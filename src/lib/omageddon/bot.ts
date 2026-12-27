@@ -4,8 +4,8 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, type WeaponId } from "./data";
-import { Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
+import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, RABATTO, type WeaponId } from "./data";
+import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
 import { DIR_X, DIR_Y, DIRS, dist } from "./math";
 
 export interface BotRun { game: OmageddonEngine; inputs: number[]; hpAtWaveEnd: number[]; coinsAtShop: number[]; maxEnemies: number }
@@ -55,6 +55,11 @@ function steer(g: OmageddonEngine): number {
       const d = dist(p.x - x, (p.y - y) / 0.72);
       if (d < BARISTA.radius + 25) s -= (BARISTA.radius + 25 - d) * 0.9;
     }
+    for (const p of g.prints) {
+      // Rechtzeitig vor die Lücke, bevor die Zeile da ist
+      const ahead = (g.y - p.y) * p.dir, word = ARENA_W / RABATTO.slots, mid = (p.gap + RABATTO.gap / 2) * word;
+      if (ahead > -50 && ahead < 560) s -= Math.max(0, Math.abs(x - mid) - 70) * (ahead < 330 ? 0.9 : 0.25);
+    }
     for (const f of g.fences) {
       // Weder hineinlaufen noch hindurch
       const near = f.w < f.h ? Math.abs(f.x + f.w / 2 - x) : Math.abs(f.y + f.h / 2 - y);
@@ -62,7 +67,7 @@ function steer(g: OmageddonEngine): number {
       if (near < 48) s -= (48 - near) * 1.2;
       if (now * then < 0 && f.warn < 20) s -= 45;
     }
-    for (const b of g.room.blocks) if (dist(b.x - x, b.y - y) < b.r + 24) s -= 30;
+    for (const b of g.room.blocks) if (blockGap(b, x, y) < 24) s -= 30;
     for (const m of g.marks) if (dist(m.x - x, m.y - y) < 80) s -= 15;
     const wall = Math.min(x, y, ARENA_W - x, ARENA_H - y);
     if (wall < 170) s -= (170 - wall) * 0.35;

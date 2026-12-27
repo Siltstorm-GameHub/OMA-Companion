@@ -147,7 +147,7 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 // ── Gegner ──
 
 export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss"
-  | "blanket" | "suitcase" | "gift" | "guide" | "barista";
+  | "blanket" | "suitcase" | "gift" | "guide" | "barista" | "rabatto" | "sellout";
 
 export interface EnemyDef {
   name: string;
@@ -180,7 +180,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   suitcase: { name: "Rollkoffer", radius: 27, hp: 10, hpPerWave: 6, speed: 1.4, damage: 3, coins: 1, push: 0.12, group: 99 },
   gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 7, push: 0.3, group: 99 },
   guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
-  barista: { name: "Der Vollautomat", radius: 80, hp: 1300, hpPerWave: 0, speed: 1.05, damage: 4, coins: 0, push: 0, group: 1, boss: true },
+  barista: { name: "Der Vollautomat", radius: 80, hp: 1100, hpPerWave: 0, speed: 1.05, damage: 3, coins: 0, push: 0, group: 1, boss: true },
+  rabatto: { name: "RABATTO", radius: 74, hp: 13000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  /** Letzte Phase von RABATTO, übernimmt dessen restliches Leben */
+  sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 6, coins: 0, push: 0, group: 1, boss: true },
   helfi: { name: "HELFI", radius: 70, hp: 14000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
@@ -196,6 +199,14 @@ export const GIFT = { range: 165, aim: 28, leap: 7.5, leapTime: 18, rest: 70 };
 export const GUIDE = { every: 270, aim: 45, range: 340, haste: 230, speed: 1.55 };
 /** Der Vollautomat: laufen, Richtung ansagen, Dampf ablassen, heißen Kaffee verschütten. `open`: Kosinus des halben Winkels */
 export const BARISTA = { walk: 130, aim: 68, steam: 42, range: 370, open: 0.92, cups: 3, cupEvery: 24, flight: 60, radius: 54, hot: 130, cool: 60, maxSpills: 12 };
+
+/**
+ * RABATTO: Preisschilder im Fächer, ab `wheelBelow` das Glücksrad, ab `selloutBelow` wandert das Kleingedruckte durch den Saal.
+ * `slots`: So viele Wörter ist eine Zeile breit, `gap` davon fehlen.
+ */
+export const RABATTO = { every: 150, aim: 40, wheelBelow: 0.68, spin: 110, selloutBelow: 0.36, printEvery: 230, printSpeed: 1.9, printHeight: 14, slots: 10, gap: 2 };
+/** Felder des Glücksrads */
+export const PRIZES = ["Rollkoffer!", "Heizdecken!", "Geschenke!", "Trostpreis!"] as const;
 
 /** Nach dem ersten Endgegner legen Gegner je Welle zusätzlich zu: Anteil Leben, Schaden */
 export const LATE = { from: 5, hp: 0.34, damage: 1 };
@@ -255,10 +266,14 @@ export const TANGLE_SLOW = 0.45;
 
 // ── Räume ──
 
-export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller" | "reisebus" | "raststaette";
-export type BlockKind = "bed" | "gnome" | "tv" | "seat" | "table";
+export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller" | "reisebus" | "raststaette" | "kurpark" | "verkaufssaal";
+export type BlockKind = "bed" | "gnome" | "tv" | "seat" | "table" | "bench" | "fountain" | "stall";
 /** Hindernis: hält Figuren und Schüsse auf, Endgegner nicht */
-export interface Block { x: number; y: number; r: number; kind: BlockKind }
+export interface Block {
+  x: number; y: number; r: number; kind: BlockKind;
+  /** Längliche Hindernisse: So weit reicht der Kern nach links/rechts bzw. oben/unten, `r` ist der Rand darum */
+  hx?: number; hy?: number;
+}
 export interface RoomDef {
   name: string;
   /** „im Garten“ */
@@ -267,6 +282,8 @@ export interface RoomDef {
   blocks: Block[];
   /** Rutschige Stellen (Ellipsen, Höhe = SLICK_FLAT × Breite) */
   slick: { x: number; y: number; r: number }[];
+  /** Hier beginnt die Figur, ohne Angabe in der Mitte */
+  start?: { x: number; y: number };
   /** Fährt: In Kurven rutscht nach einer Warnung alles zur Seite */
   curves?: boolean;
 }
@@ -296,12 +313,23 @@ export const ROOMS: Record<RoomId, RoomDef> = {
   reisebus: {
     name: "Reisebus", where: "im Reisebus", hint: "Festhalten! In Kurven rutscht alles zur Seite, auch die Gegner.", slick: [], curves: true,
     // Doppelsitze links und rechts vom Gang, der Bus fährt nach rechts
-    blocks: [270, 590, 910, 1230].flatMap((x) => [235, 340, 760, 865].map((y) => ({ x, y, r: 44, kind: "seat" as const }))),
+    blocks: [270, 590, 910, 1230].flatMap((x) => [287.5, 812.5].map((y) => ({ x, y, r: 44, hy: 52.5, kind: "seat" as const }))),
   },
   raststaette: {
     name: "Raststätte", where: "in der Raststätte", hint: "Auf verschüttetem Kaffee rutschst du. Hinter den Stehtischen bist du vor Schüssen sicher.",
     blocks: [[440, 300], [1060, 300], [440, 800], [1060, 800], [750, 200], [750, 910]].map(([x, y]) => ({ x, y, r: 40, kind: "table" as const })),
     slick: [{ x: 240, y: 550, r: 130 }, { x: 1260, y: 550, r: 130 }, { x: 750, y: 355, r: 105 }, { x: 750, y: 760, r: 105 }],
+  },
+  kurpark: {
+    name: "Kurpark", where: "im Kurpark", hint: "Der Brunnen steht im Weg, auch den Gegnern. Lauf im Kreis!", slick: [], start: { x: 750, y: 800 },
+    blocks: [
+      { x: 750, y: 550, r: 118, kind: "fountain" },
+      ...[[330, 270], [1170, 270], [330, 830], [1170, 830]].map(([x, y]) => ({ x, y, r: 26, hx: 58, kind: "bench" as const })),
+    ],
+  },
+  verkaufssaal: {
+    name: "Verkaufssaal", where: "im Verkaufssaal", hint: "Vorn ist RABATTOs Bühne. Die Verkaufstische geben Deckung.", slick: [], start: { x: 750, y: 640 },
+    blocks: [[330, 420], [1170, 420], [330, 800], [1170, 800], [750, 880]].map(([x, y]) => ({ x, y, r: 38, hx: 72, kind: "stall" as const })),
   },
 };
 
@@ -324,7 +352,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 7;
+export const GAME_VERSION = 8;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -391,7 +419,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
     ],
   },
-  // Vorschau: Reisebus, Raststätte, Gegner und Vollautomat stehen. Garten, Keller und HELFI vertreten noch Kurpark, Verkaufssaal und RABATTO.
+  // Vorschau. Freigeben: status "offen", weeklyFrom auf einen künftigen Tag, Eintrag in changelog.ts und catalog.ts.
   kaffeefahrt: {
     name: "Kaffeefahrt",
     story: "Mini-Oma hat eine Tagesfahrt gewonnen, mit Kaffee, Kuchen und einem Geschenk für jeden. Am Steuer sitzt aber RABATTO, ein Verkaufsautomat. Er lässt niemanden aussteigen, bis alle eine Heizdecke gekauft haben.",
@@ -416,11 +444,11 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "reisebus", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, blanket: 2, glitch: 1, suitcase: 1 }, line: "Ihr Gepäck reist heute selbstständig." },
       { room: "raststaette", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, blanket: 2, gift: 2, snail: 1 }, line: "Ein Geschenk für jeden. Greifen Sie zu!" },
       { room: "raststaette", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, blanket: 1 }, boss: "barista", line: "Kaffee ist inklusive. Der Becher kostet 49 Euro." },
-      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, blanket: 2, suitcase: 1, guide: 1 }, line: "Bitte folgen Sie dem Fähnchen." },
-      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, gift: 2, suitcase: 1, guide: 1 }, line: "Die Rückfahrt ist leider ausgebucht." },
-      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, blanket: 2, glitch: 3, gift: 2, guide: 1 }, line: "Wer zuerst kauft, sitzt vorn." },
-      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, blanket: 2, snail: 2, suitcase: 1, gift: 1, guide: 1 }, line: "Niemand verlässt den Saal ohne Vertrag." },
-      { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Für Sie mache ich einen Sonderpreis." },
+      { room: "kurpark", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 2, blanket: 2, suitcase: 1, guide: 1 }, line: "Bitte folgen Sie dem Fähnchen." },
+      { room: "kurpark", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, gift: 2, suitcase: 1, guide: 1 }, line: "Die Rückfahrt ist leider ausgebucht." },
+      { room: "kurpark", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, blanket: 2, glitch: 3, gift: 2, guide: 1 }, line: "Wer zuerst kauft, sitzt vorn." },
+      { room: "verkaufssaal", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, blanket: 2, snail: 2, suitcase: 1, gift: 1, guide: 1 }, line: "Niemand verlässt den Saal ohne Vertrag." },
+      { room: "verkaufssaal", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "rabatto", line: "Für Sie mache ich einen Sonderpreis." },
     ],
   },
 };
@@ -479,13 +507,15 @@ export interface ItemDef {
   effect?: string;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
   locked?: boolean;
+  /** Belohnung aus diesem Szenario: bleibt verborgen, solange es das Szenario ist */
+  from?: ScenarioId;
 }
 
 /** Zahlen zu den Wirkungen (Zeiten in Ticks). Mehrere gleiche Gegenstände verstärken die Wirkung. */
 export const ITEM_FX = {
   soupBelow: 0.3, soupHeal: 0.35, thorns: 4, thornsPerWave: 3, coffee: 600, coffeeSpeed: 25, boomRadius: 75, boomShare: 0.3, sprint: 120, sprintSpeed: 0.4,
   earEvery: 600, zapEvery: 180, zapRange: 300, zapDamage: 5, zapPerWave: 3, zapTargets: 3, interest: 0.1, interestMax: 15, gnomeEvery: 720, gnomeLife: 300, gnomeRange: 300,
-  stick: 0.12, shove: 170, shoveForce: 15,
+  stick: 0.12, shove: 170, shoveForce: 15, cosyAfter: 40, cosyHeal: 1.3, cosyRange: 210, cosySlow: 0.6,
 };
 
 export const ITEMS: ItemDef[] = [
@@ -507,6 +537,7 @@ export const ITEMS: ItemDef[] = [
   { id: "dauerwelle", name: "Frische Dauerwelle", price: 24, stats: { attackSpeed: 8, maxHp: -2 }, effect: "Knistert: Blitze treffen alle 3 Sekunden die drei nächsten Gegner.", locked: true },
   { id: "kissen", name: "Sofakissen", price: 23, stats: { maxHp: 3, regen: 2, damage: -5 }, effect: "Fängt den ersten Treffer jeder Welle ab.", locked: true },
   { id: "gartenzwerg", name: "Gartenzwerg", price: 26, stats: { damage: 12, maxHp: -3 }, effect: "Alle 12 Sekunden bleibt ein Zwerg stehen und lenkt Gegner ab.", locked: true },
+  { id: "heizdecke", name: "Heizdecke", price: 24, stats: { maxHp: 3, speed: -2 }, effect: "Bleibst du kurz stehen, heilst du langsam und bremst Gegner um dich herum.", locked: true, from: "kaffeefahrt" },
 ];
 export const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 

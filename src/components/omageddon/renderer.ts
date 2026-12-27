@@ -6,8 +6,8 @@
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
-import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, HELFI, VACUUM, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
-import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
+import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, HELFI, ITEM_FX, PRIZES, RABATTO, VACUUM, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
 import { FOOD_TINT } from "./house";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
 import { Quality, QUALITY } from "./quality";
@@ -89,8 +89,8 @@ export async function loadTextures(scenario: ScenarioId): Promise<Textures> {
   return textures;
 }
 
-const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0x7e9cf0, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0x4a5378, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428 };
-const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a };
+const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0x7e9cf0, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0x4a5378, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428, rabatto: 0x8a5ad6, sellout: 0xe0a92e };
+const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a, rabatto: 0xffc04a, sellout: 0xff5a3c };
 /** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
 const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
 
@@ -204,7 +204,7 @@ export class GameRenderer {
     this.setFloor(first);
     this.buildHero();
     // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen
-    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedert", new TextStyle(this.numberStyle()));
+    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedert" + PRIZES.join(""), new TextStyle(this.numberStyle()));
     this.ready = true;
   }
 
@@ -485,14 +485,18 @@ export class GameRenderer {
           break;
         case "rally": for (const [r, m] of [[130, 20], [240, 30], [340, 40]]) this.ring(e.x, e.y, r, 0xff5c4d, m); break;
         case "steam": this.shake = Math.max(this.shake, 6); this.flashAt(e.x, e.y, 420, 0xfff0dc, 0.6, 14); break;
+        case "prize":
+          this.number(e.x, e.y - 120, PRIZES[e.prize], e.prize === 3 ? 0x6ee787 : 0xffd04a, true);
+          this.ring(e.x, e.y, 150, 0xffd04a, 24);
+          break;
         case "suck": this.pull = 0; this.shake = Math.max(this.shake, 6); break;
         case "phase":
           this.shake = e.phase === 3 ? 22 : 12;
           for (const [r, m] of [[180, 26], [320, 42]]) this.ring(e.x, e.y, r, e.phase === 3 ? 0x6aa8ff : 0xff9a2e, m);
           this.flashAt(e.x, e.y, e.phase === 3 ? 1000 : 600, e.phase === 3 ? 0xffffff : 0xff9a2e, 0.85, 26);
           if (e.phase === 3) {
-            // Die Hülle platzt ab, darunter steckt Der Absturz
-            this.emit("shard", 30, { x: e.x, y: e.y, speed: 12, size: 38, life: 80, tint: 0xdfe5f5 });
+            // HELFIs Hülle oder RABATTOs Goldanzug platzt ab
+            this.emit("shard", 30, { x: e.x, y: e.y, speed: 12, size: 38, life: 80, tint: g.bossEnemy?.kind === "sellout" ? 0xe0a92e : 0xdfe5f5 });
             this.emit("puff", 10, { x: e.x, y: e.y, speed: 6, size: 150, life: 60, tint: 0x4a5070, alpha: 0.5 });
           }
           break;
@@ -756,9 +760,10 @@ export class GameRenderer {
       if (dt > 0 && Math.random() < dt * 0.5) this.emit("ember", 1, { x, y, speed: 0.6, size: 18, life: 14, tint: f.tier === 1 ? 0xffb3c0 : TIER_TINT[f.tier - 1] });
     }
     for (const b of g.shots) {
-      const s = this.keep(`b${b.id}`, this.air, "shot");
+      const tag = b.by === "rabatto" || b.by === "sellout";
+      const s = this.keep(`b${b.id}`, this.air, tag ? "priceTag" : "shot");
       s.position.set(lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
-      s.rotation = this.time * 0.14 + b.id;
+      s.rotation = tag ? Math.sin(this.time * 0.25 + b.id) * 0.5 : this.time * 0.14 + b.id;
       const l = this.keep(`bl${b.id}`, this.light, "glow");
       l.position.copyFrom(s.position);
       l.width = l.height = 74 + Math.sin(this.time * 0.4 + b.id) * 10;
@@ -811,6 +816,8 @@ export class GameRenderer {
       const s = this.keep(`bk${this.room}${i}`, this.actors, b.kind);
       s.position.set(b.x, b.y);
       s.zIndex = b.y + (b.kind === "bed" ? 20 : b.kind === "seat" ? 26 : 38);
+      const pics = this.tex.frames[b.kind]!;
+      if (pics.length > 1) s.texture = pics[Math.floor(this.time * 0.1) % pics.length];
     });
     if (g.curve) this.drawCurve(g.curve);
   }
@@ -863,6 +870,34 @@ export class GameRenderer {
       l.tint = 0xff5a1f;
       l.alpha = 0.75 * hot;
       if (dt > 0 && Math.random() < dt * 0.05) this.emit("puff", 1, { x: p.x, y: p.y - 14, angle: -Math.PI / 2, spread: 0.5, speed: 1.6, size: 30, life: 34, tint: 0xfff0dc, alpha: 0.4 });
+    }
+    // Kleingedrucktes: Papierstreifen quer durch den Saal, die Lücke ist grün markiert
+    const word = ARENA_W / RABATTO.slots;
+    for (const p of g.prints) {
+      const y = p.y - (1 - alpha) * p.dir * RABATTO.printSpeed, show = Math.max(0, Math.min(1, (y + 25) / 40, (ARENA_H + 25 - y) / 40));
+      for (let i = 0; i < RABATTO.slots; i++) {
+        const free = i >= p.gap && i < p.gap + RABATTO.gap;
+        if (free) continue;
+        const s = this.keep(`pr${p.id}-${i}`, this.air, `print${((i + p.id) % 5) as 0 | 1 | 2 | 3 | 4}`);
+        s.position.set((i + 0.5) * word, y);
+        s.alpha = show;
+      }
+      for (const [k, x, len] of [["a", 0, p.gap * word], ["b", (p.gap + RABATTO.gap) * word, (RABATTO.slots - RABATTO.gap - p.gap) * word]] as const) {
+        if (len <= 0) continue;
+        const l = this.keep(`pl${p.id}${k}`, this.light, "beam");
+        l.position.set(x, y);
+        l.width = len;
+        l.height = 95;
+        l.tint = 0xff2d55;
+        l.alpha = 0.3 * show;
+      }
+      const c = this.keep(`pc${p.id}`, this.decals, "chevron");
+      c.position.set((p.gap + RABATTO.gap / 2) * word, y);
+      c.width = 90;
+      c.height = 60;
+      c.rotation = p.dir > 0 ? 0 : Math.PI;
+      c.tint = 0x6ee787;
+      c.alpha = 0.7 * show;
     }
     for (const f of g.fences) {
       const flat = f.w > f.h, length = Math.max(f.w, f.h), warn = f.warn > 0;
@@ -942,6 +977,7 @@ export class GameRenderer {
         l.tint = 0xff4d5e;
         l.alpha = 0.32;
       }
+      if (e.kind === "rabatto" && g.wheel) this.drawWheel(g.wheel, x, y, alpha);
       if (e.kind === "barista" && (e.mode === 1 || e.mode === 2)) this.drawSteam(e, x, y, dt);
       // Vom Reiseleiter angetrieben
       if (e.haste > 0) this.glowAt(`eh${e.id}`, x, y + 8, e.radius * 4.2, 0xff3b30, 0.45 * Math.min(1, e.haste / 25));
@@ -960,6 +996,17 @@ export class GameRenderer {
         t.alpha = Math.min(1, e.tangle / 18);
       }
     }
+  }
+
+  /** Glücksrad neben RABATTO: dreht aus und bleibt mit dem Gewinn unter dem Zeiger stehen */
+  private drawWheel(w: Wheel, x: number, y: number, alpha: number): void {
+    // Die letzten Ticks steht es still, damit das Feld zu lesen ist
+    const t = Math.min(1, (w.t + alpha) / (RABATTO.spin * 0.8)), wx = x + (x > ARENA_W - 260 ? -178 : 178), wy = Math.max(95, y - 30);
+    const s = this.keep("wheel", this.air, "wheel"), p = this.keep("pointer", this.air, "pointer");
+    s.position.set(wx, wy);
+    p.position.set(wx, wy);
+    s.rotation = -(w.prize * Math.PI) / 4 + (1 - t) ** 2.4 * TAU * (this.calm ? 1 : 3);
+    this.glowAt("wheel-glow", wx, wy, 330, 0xffd04a, 0.4);
   }
 
   /** Dampf des Vollautomaten: erst die Richtung am Boden, dann die Wolke */
@@ -1058,6 +1105,16 @@ export class GameRenderer {
       t.tint = 0xff9a62;
       t.alpha = Math.min(1, g.wrapped / 15);
       this.glowAt("hero-warm", px, py + 14, 170, 0xff6a2e, 0.4);
+    }
+    // Heizdecke wärmt: glühender Kreis, in dem Gegner langsamer sind
+    if (g.cosy && g.phase === "wave") {
+      const c = this.keep("hero-cosy", this.decals, "ring");
+      c.position.set(px, py + 20);
+      c.width = ITEM_FX.cosyRange * 2.35;
+      c.height = c.width * 0.8;
+      c.tint = 0xff8a3c;
+      c.alpha = this.calm ? 0.35 : 0.3 + 0.1 * Math.sin(this.time * 0.1);
+      this.glowAt("hero-cosy2", px, py + 14, 240, 0xff7a2e, 0.35);
     }
     this.dust += moving ? dt : 0;
     if (this.dust > 11) {

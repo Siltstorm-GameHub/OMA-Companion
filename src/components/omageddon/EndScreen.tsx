@@ -17,7 +17,7 @@ import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow } from "./ui";
 export type Saving = { state: "saving" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
 
 interface EndProps {
-  g: OmageddonEngine; weekly: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
+  g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
   /** Neuer Lauf, auf Wunsch auf einer anderen Stufe */
   again: (danger?: number) => void; toMenu: () => void; goOn: () => void;
   feedbackSent: boolean; onFeedback: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>>;
@@ -46,7 +46,7 @@ function DamageList({ g }: { g: OmageddonEngine }) {
   );
 }
 
-export function EndScreen({ g, weekly, progress, saving, retry, busy, error, again, toMenu, goOn, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
+export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, goOn, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
   const wait = busy || saving.state === "saving";
@@ -58,7 +58,7 @@ export function EndScreen({ g, weekly, progress, saving, retry, busy, error, aga
   const harder = result?.newDanger ?? null;
   const canGoOn = won && !g.endless && !weekly;
   // Die beiden Ziele, die am nächsten sind
-  const next = nextUnlocks(progress, 2);
+  const next = nextUnlocks(progress, 2, tester);
   const facts: [string, string][] = [
     ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],

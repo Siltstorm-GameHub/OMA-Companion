@@ -108,12 +108,12 @@ test("Stufen: gesperrte weist der Server ab, ein Sieg schaltet genau die nächst
 
 test("Wochenlauf: gleicher Lauf für alle, zählt nur in der Wochen-Rangliste", async () => {
   const { startRun, finishRun, getPlayer } = await import("./service");
-  const { weeklyRun, WEEKLY_UNLOCKED } = await import("./weekly");
+  const { weeklyRun, weeklyUnlocked } = await import("./weekly");
   const w = weeklyRun();
   const s = await startRun("f", want("quatsch", "quatsch", 5, true), GAME_VERSION);
   assert.ok(!("error" in s));
   assert.deepEqual([s.seed, s.hero, s.weapon, s.danger, s.weekly], [w.seed, w.hero, w.weapon, w.danger, true]);
-  const { game, inputs } = playBot(w.seed, w.weapon, 14, { hero: w.hero, unlocked: WEEKLY_UNLOCKED, danger: w.danger });
+  const { game, inputs } = playBot(w.seed, w.weapon, 14, { hero: w.hero, unlocked: weeklyUnlocked(w.key), danger: w.danger });
   age("f");
   const end = await finishRun("f", s.runId, inputs, game.frame, GAME_VERSION);
   assert.ok(!("error" in end));

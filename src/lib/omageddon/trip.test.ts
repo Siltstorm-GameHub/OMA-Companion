@@ -3,9 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ENEMIES, GIFT, ITEMS, SCENARIOS, SUITCASE, type EnemyKind } from "./data";
-import { Cmd, OmageddonEngine, replay, type Enemy, type GameEvent } from "./engine";
+import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ENEMIES, GIFT, ITEMS, RABATTO, SCENARIOS, SUITCASE, type EnemyKind } from "./data";
+import { blockGap, Cmd, OmageddonEngine, replay, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
+import { EMPTY_PROGRESS, shownUnlocks, unlockedIds } from "./unlocks";
+import { weeklyUnlocked } from "./weekly";
 
 /** Lauf in einer bestimmten Welle, ohne eigene Waffen und ohne Nachschub */
 function at(wave: number, seed = 5): OmageddonEngine {
@@ -83,7 +85,7 @@ test("Heizdecke springt dorthin, wo die Figur beim Absprung stand, und wickelt s
 
 test("Rollkoffer kommen als Reihe mit einer Lücke, durch die die Figur passt, und rollen hinaus", () => {
   const gaps = new Set<number>();
-  for (const wave of [3, 4]) for (let seed = 1; seed <= 12; seed++) {
+  for (const wave of [3, 4, 6, 9]) for (let seed = 1; seed <= 12; seed++) {
     const g = at(wave, seed);
     (g as unknown as { suitcaseRow(): void }).suitcaseRow();
     const ys = g.marks.map((m) => m.y);
@@ -91,7 +93,7 @@ test("Rollkoffer kommen als Reihe mit einer Lücke, durch die die Figur passt, u
     assert.ok(Math.abs(g.marks[0].x - g.x) > 330, "nie direkt neben der Figur");
     let free = 0;
     for (let y = 60; y < ARENA_H - 60; y += 2) {
-      if (ys.every((m) => Math.abs(m - y) > ENEMIES.suitcase.radius * 0.85 + 26) && g.room.blocks.every((b) => Math.abs(b.y - y) > b.r + 21)) { free++; gaps.add(Math.round(y / 100)); }
+      if (ys.every((m) => Math.abs(m - y) > ENEMIES.suitcase.radius * 0.85 + 26) && g.room.blocks.every((b) => Math.abs(b.y - y) > b.r + (b.hy ?? 0) + 21)) { free++; gaps.add(Math.round(y / 100)); }
     }
     assert.ok(free * 2 >= 100, `Lücke ${free * 2}`);
   }
@@ -101,6 +103,91 @@ test("Rollkoffer kommen als Reihe mit einer Lücke, durch die die Figur passt, u
   const ev = run(g, SUITCASE.aim + Math.ceil(ARENA_W / SUITCASE.roll) + 10, row);
   assert.equal(ev.filter((x) => x.type === "escape").length, 2);
   assert.equal(g.enemies.length + g.kills, 0);
+});
+
+test("Kein Gegner bleibt an Sitzen, Tischen, Brunnen oder Bänken hängen", () => {
+  for (const wave of [1, 4, 6, 9]) {
+    const g = at(wave), { blocks } = g.room, slow: string[] = [];
+    g.hurtCd = 1e9;
+    for (const b of blocks) for (const [tx, ty] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7]]) for (const off of [-60, -20, 0, 15, 45]) {
+      // Figur und Gegner genau auf zwei Seiten des Hindernisses
+      const far = 230, x = b.x + tx * far - ty * off, y = b.y + ty * far + tx * off, ex = b.x - tx * far - ty * off, ey = b.y - ty * far + tx * off;
+      if ([x, ex].some((v) => v < 40 || v > ARENA_W - 40) || [y, ey].some((v) => v < 40 || v > ARENA_H - 40) || blocks.some((o) => blockGap(o, x, y) < 25 || blockGap(o, ex, ey) < 30)) continue;
+      g.enemies.length = 0;
+      const e = put(g, "bug", ex, ey);
+      g.curve = null;
+      let n = 0;
+      for (; n < 420 && dist(e.x - x, e.y - y) > 60; n++) {
+        (g as unknown as { curveIn: number }).curveIn = 999;
+        g.waveTicks = 999;
+        [g.x, g.y] = [x, y];
+        run(g, 1, [e]);
+      }
+      assert.equal(g.phase, "wave");
+      if (n >= 420) slow.push(`${b.kind} ${tx}/${ty}/${off} bei ${e.x.toFixed()}/${e.y.toFixed()}`);
+    }
+    assert.deepEqual(slow, [], `Welle ${wave}`);
+  }
+});
+
+test("RABATTO: Preisschilder, Glücksrad mit angekündigtem Ergebnis, dann Alles muss raus", () => {
+  const g = at(10), boss = put(g, "rabatto", 750, 200);
+  run(g, 400, [boss], () => g.shots.length > 0);
+  assert.ok(g.shots.length === 5 && g.shots.every((s) => s.by === "rabatto") && !g.wheel);
+  boss.hp = boss.maxHp * (RABATTO.wheelBelow - 0.01);
+  const seen = new Set<number>();
+  let last = -1;
+  for (let i = 0; i < 16; i++) {
+    run(g, 700, [boss], () => !!g.wheel);
+    const { prize } = g.wheel!, drops = g.drops.length;
+    assert.notEqual(prize, last, "nie zweimal dasselbe");
+    last = prize;
+    const ev = run(g, RABATTO.spin, [boss], () => !g.wheel);
+    assert.ok(ev.some((x) => x.type === "prize" && x.prize === prize));
+    if (prize === 3) { assert.equal(g.drops.length, drops + 2); g.drops.length = 0; } else assert.ok(g.marks.length > 0 && g.marks.every((m) => m.kind === (["suitcase", "blanket", "gift"] as const)[prize]));
+    seen.add(prize);
+  }
+  assert.equal(seen.size, 4);
+  boss.hp = boss.maxHp * (RABATTO.selloutBelow - 0.01);
+  assert.ok(run(g, 2, [boss]).some((x) => x.type === "phase" && x.phase === 3));
+  assert.equal(g.bossEnemy?.kind, "sellout");
+  boss.hp = 0;
+  g.tick();
+  assert.ok(g.phase === "won" && g.bossBeaten);
+});
+
+test("Kleingedrucktes trifft nur, wo Wörter stehen", () => {
+  const g = at(10), word = ARENA_W / RABATTO.slots;
+  for (const inGap of [true, false]) {
+    g.prints.push({ id: 1, y: g.y - 60, dir: 1, gap: 5, damage: 3 });
+    const pass = () => { for (let i = 0; i < 70; i++) { g.x = word * (inGap ? 6 : 3); g.y = 640; if (run(g, 1, []).some((x) => x.type === "hurt")) return true; } return false; };
+    g.hurtCd = 0;
+    assert.equal(pass(), !inGap);
+    g.prints.length = 0;
+  }
+});
+
+test("Gegenstand Heizdecke heilt und bremst nur im Stehen", () => {
+  const g = at(6), e = put(g, "bug", g.x + 150, g.y);
+  (g as unknown as { own: Record<string, number> }).own.heizdecke = 1;
+  g.stats.maxHp = 60;
+  g.hp = 20;
+  g.hurtCd = 1e9;
+  const step = () => { const x = e.x; g.tick(); return Math.abs(e.x - x); };
+  const before = step();
+  for (let i = 0; i < 45; i++) { e.x = g.x + 150; e.y = g.y; g.tick(); }
+  assert.ok(g.cosy && g.hp > 20 && step() < before * 0.75);
+  const { hp } = g;
+  g.apply(17);
+  g.tick();
+  assert.ok(!g.cosy && g.hp === hp);
+});
+
+test("Belohnung Heizdecke: ein Sieg genügt, für Mitglieder bis zur Freigabe verborgen und nicht im Wochenlauf", () => {
+  assert.ok(unlockedIds({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }).includes("heizdecke"));
+  assert.equal(shownUnlocks(true).some((u) => u.id === "heizdecke"), true);
+  assert.equal(shownUnlocks(false).some((u) => u.id === "heizdecke"), SCENARIOS.kaffeefahrt.status === "offen");
+  assert.ok(!weeklyUnlocked("2026-12-28").includes("heizdecke"));
 });
 
 test("Gratis-Geschenk bleibt liegen, bis jemand nahe kommt", () => {
@@ -153,10 +240,10 @@ test("Kaffeefahrt: Nachspielen stimmt, auch im Endlos-Modus, und Stufe 1 ist zu 
   assert.ok(won >= 2);
 });
 
-test("Eigene Räume und Gegner der ersten fünf Wellen", () => {
+test("Eigene Räume und Endgegner, nichts mehr aus dem Haus", () => {
   const { waves } = SCENARIOS.kaffeefahrt;
-  assert.deepEqual(waves.slice(0, 5).map((w) => w.room), ["reisebus", "reisebus", "reisebus", "raststaette", "raststaette"]);
-  assert.equal(waves[4].boss, "barista");
+  assert.deepEqual(waves.map((w) => w.room), ["reisebus", "reisebus", "reisebus", "raststaette", "raststaette", "kurpark", "kurpark", "kurpark", "verkaufssaal", "verkaufssaal"]);
+  assert.deepEqual([waves[4].boss, waves[9].boss], ["barista", "rabatto"]);
   const g = at(1);
   assert.ok(g.room.blocks.every((b) => dist(b.x - g.x, b.y - g.y) > 150));
 });

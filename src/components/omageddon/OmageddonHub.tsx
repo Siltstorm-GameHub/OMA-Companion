@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { HEROES, MAX_DANGER, SCENARIOS, WEAPONS, type ScenarioId } from "@/lib/omageddon/data";
 import type { getPlayer, getRanking, Stand } from "@/lib/omageddon/service";
-import { openDanger, unlockedIds, UNLOCKS } from "@/lib/omageddon/unlocks";
+import { isDone, openDanger, shownUnlocks } from "@/lib/omageddon/unlocks";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge, BetaNotice } from "./BetaNotice";
 import { RankingTabs } from "./RankingTabs";
@@ -40,6 +40,8 @@ export default function OmageddonHub({ userId, player, scenarios, weekRanking, w
     { icon: Gamepad2, name: "Controller", text: "Laufen mit dem linken Stick, in Menüs A für Auswählen, Pause mit Start" },
   ];
   const several = scenarios.length > 1;
+  // Belohnungen eines Szenarios nur, wenn es selbst zu sehen ist
+  const unlocks = shownUnlocks(true).filter((u) => !u.from || scenarios.some((s) => s.id === u.from));
   const { waves } = SCENARIOS.haus, weekWaves = SCENARIOS[weekly.scenario].waves.length;
   // Ohne Ergebnis in einem Szenario braucht es dafür auch keine Zeile
   const played = scenarios.map(({ id }) => ({ id, s: player.stands[id] })).filter((x): x is { id: ScenarioId; s: Stand } => (x.s?.best ?? 0) > 0);
@@ -95,7 +97,7 @@ export default function OmageddonHub({ userId, player, scenarios, weekRanking, w
               {played.length === 0 && <><p className="text-2xl font-extrabold text-fg">Dein erster Lauf</p><p className="mt-1 text-sm text-muted">Ein Lauf dauert ungefähr zehn Minuten.</p></>}
               {played.map(({ id, s }) => <div key={id} className="mb-2 last-of-type:mb-0">{several && <p className="text-sm font-bold text-fg">{SCENARIOS[id].name}</p>}{stand(s)}</div>)}
               {player.week.best > 0 && <p className="mt-1 text-sm text-muted">Wochenlauf: {fmt(player.week.best)} Punkte{player.week.place && `, Platz ${player.week.place}`}</p>}
-              <p className="mt-1 text-sm text-muted">{!several && `Stufe ${openDanger(player.progress)} von ${MAX_DANGER} erreicht, `} {unlockedIds(player.progress).length} von {UNLOCKS.length} freigeschaltet</p>
+              <p className="mt-1 text-sm text-muted">{!several && `Stufe ${openDanger(player.progress)} von ${MAX_DANGER} erreicht, `} {unlocks.filter((u) => isDone(u, player.progress)).length} von {unlocks.length} freigeschaltet</p>
             </div>
           </div>
           <Link href="/games/omageddon/spielen" className={`${buttonClasses("primary", "md")} w-full`}><Play className="size-4" /> Testversion spielen</Link>

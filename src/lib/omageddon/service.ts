@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { GAME_VERSION, isScenario, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import { addRun, isDone, isScenarioOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
 import { isAllowedStart, verifyRun } from "./verify";
-import { WEEKLY_UNLOCKED, weeklyRun } from "./weekly";
+import { weeklyUnlocked, weeklyRun } from "./weekly";
 
 const USER = { select: { username: true, name: true, image: true } } as const;
 
@@ -56,7 +56,7 @@ export async function startRun(userId: string, want: StartRequest, version: numb
   const row = await prisma.omageddonPlayer.findUnique({ where: { userId }, select: { progressJson: true } });
   const progress = parseProgress(row?.progressJson ?? null);
   const week = want.weekly ? weeklyRun() : null;
-  const unlocked = week ? WEEKLY_UNLOCKED : unlockedIds(progress);
+  const unlocked = week ? weeklyUnlocked(week.key) : unlockedIds(progress);
   const { hero, weapon, danger, scenario } = week ?? want;
   if (!week && !isScenarioOpen(scenario, progress, tester)) return { error: "Dieses Szenario hast du noch nicht freigeschaltet.", status: 403 };
   if (!week && !(danger >= 1 && danger <= openDanger(progress, scenario))) return { error: "Diese Stufe hast du noch nicht freigeschaltet.", status: 403 };

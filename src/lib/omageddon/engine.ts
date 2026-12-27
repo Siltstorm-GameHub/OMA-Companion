@@ -6,9 +6,9 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
-  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
+  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
 import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
@@ -74,6 +74,10 @@ export interface Enemy {
 }
 /** Verschütteter heißer Kaffee: tut weh, bis er abgekühlt ist */
 export interface Spill { id: number; x: number; y: number; life: number; damage: number }
+/** Eine Zeile Kleingedrucktes wandert durch den Saal; ab `gap` fehlen Wörter. dir 1 = nach unten */
+export interface Print { id: number; y: number; dir: 1 | -1; gap: number; damage: number }
+/** Glücksrad: dreht sich `t` Ticks lang, `prize` steht schon fest */
+export interface Wheel { t: number; prize: number }
 /** Kurve im Reisebus: erst Warnung, dann rutscht alles. dir 1 = nach unten */
 export interface Curve { dir: 1 | -1; warn: number; hold: number }
 /** Essen im Bogenflug: trifft erst beim Aufprall, das Ziel ist vorher am Boden zu sehen */
@@ -136,6 +140,8 @@ export type GameEvent =
   | { type: "fence" }
   /** Kurve angekündigt, alles rutscht los */
   | { type: "curve" | "slide" }
+  | { type: "print" | "spin" }
+  | { type: "prize"; x: number; y: number; prize: number }
   | { type: "snap" | "steam" | "rally" | "roll"; x: number; y: number }
   /** HELFI wechselt die Phase (2 = ruft Geräte, 3 = Der Absturz) */
   | { type: "phase"; x: number; y: number; phase: number }
@@ -166,6 +172,11 @@ const CUP = 4;
 const CELL = 80;
 const COLS = Math.ceil(ARENA_W / CELL) + 1;
 const ROWS = Math.ceil(ARENA_H / CELL) + 1;
+
+/** Abstand eines Punkts vom Rand eines Hindernisses, innen negativ */
+export function blockGap(b: Block, x: number, y: number): number {
+  return dist((b.hx ? clamp(x, b.x - b.hx, b.x + b.hx) : b.x) - x, (b.hy ? clamp(y, b.y - b.hy, b.y + b.hy) : b.y) - y) - b.r;
+}
 
 /** Position des Waffenplatzes relativ zur Figur (Grafik und Logik nutzen dieselbe). */
 export function slotOffset(slot: number, count: number): { x: number; y: number } {
@@ -215,6 +226,13 @@ export class OmageddonEngine {
   bombs: Bomb[] = [];
   fences: Fence[] = [];
   spills: Spill[] = [];
+  prints: Print[] = [];
+  wheel: Wheel | null = null;
+  private lastPrize = -1;
+  /** Zähler, seit wann die Figur steht (Heizdecke) */
+  private still = 0;
+  /** Hindernis, an dem unblock zuletzt etwas herausgeschoben hat */
+  private touched: Block | null = null;
   curve: Curve | null = null;
   /** So weit rutscht gerade alles je Tick (Reisebus) */
   slide = 0;
@@ -344,6 +362,10 @@ export class OmageddonEngine {
   get wired(): boolean {
     return !!this.own.kaffee && this.waveLength - this.waveTicks < ITEM_FX.coffee;
   }
+  /** Heizdecke wärmt gerade? */
+  get cosy(): boolean {
+    return this.still >= ITEM_FX.cosyAfter;
+  }
   get sprinting(): boolean {
     return this.sprint > 0;
   }
@@ -461,15 +483,17 @@ export class OmageddonEngine {
     const def = this.waveDef(this.wave);
     this.phase = "wave";
     this.waveLength = this.waveTicks = def.seconds * FPS;
-    this.x = this.px = ARENA_W / 2;
-    this.y = this.py = ARENA_H / 2;
+    const start = this.room.start;
+    this.x = this.px = start?.x ?? ARENA_W / 2;
+    this.y = this.py = start?.y ?? ARENA_H / 2;
     this.moveDir = 0;
     this.hp = this.stats.maxHp;
     this.hurtCd = 60;
     this.spawnIn = 30;
     this.boss = this.mixerEnemy = null;
     this.decoys.length = this.thorned.length = 0;
-    this.curve = null;
+    this.curve = this.wheel = null;
+    this.still = 0;
     this.slide = this.wrapped = 0;
     this.curveIn = CURVE.first;
     this.shield = this.own.kissen ?? 0;
@@ -493,7 +517,7 @@ export class OmageddonEngine {
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.spills.length = this.decoys.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
     this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
@@ -588,6 +612,8 @@ export class OmageddonEngine {
     if (this.phase !== "wave") return;
     this.updateSpills();
     if (this.phase !== "wave") return;
+    this.updatePrints();
+    if (this.phase !== "wave") return;
     this.updateDrops();
     if (this.waveTicks <= 0 || (this.boss && this.boss.hp <= 0)) this.endWave();
   }
@@ -654,7 +680,11 @@ export class OmageddonEngine {
 
   /** Gegenstände, die von selbst wirken: Dauerwelle, Hörgerät, Gartenzwerg */
   private updateItems(): void {
-    const { dauerwelle, hoergeraet, gartenzwerg } = this.own;
+    const { dauerwelle, hoergeraet, gartenzwerg, heizdecke } = this.own;
+    if (heizdecke) {
+      this.still = this.moveDir === 0 ? this.still + 1 : 0;
+      if (this.cosy && this.hp < this.stats.maxHp) this.hp = Math.min(this.stats.maxHp, this.hp + (ITEM_FX.cosyHeal * heizdecke) / FPS);
+    }
     if (dauerwelle && --this.zapIn <= 0) {
       this.zapIn = ITEM_FX.zapEvery;
       const near = this.enemies.filter((e) => dist(e.x - this.x, e.y - this.y) < ITEM_FX.zapRange + e.radius)
@@ -682,11 +712,14 @@ export class OmageddonEngine {
   private unblock(o: { x: number; y: number }, radius: number): boolean {
     let hit = false;
     for (const b of this.room.blocks) {
-      const dx = o.x - b.x, dy = o.y - b.y, d = dist(dx, dy), min = b.r + radius;
+      // Nächster Punkt im Kern: bei runden Hindernissen die Mitte
+      const bx = b.hx ? clamp(o.x, b.x - b.hx, b.x + b.hx) : b.x, by = b.hy ? clamp(o.y, b.y - b.hy, b.y + b.hy) : b.y;
+      const dx = o.x - bx, dy = o.y - by, d = dist(dx, dy), min = b.r + radius;
       if (d >= min) continue;
       hit = true;
-      o.x = b.x + (d > 0.01 ? dx / d : 1) * min;
-      o.y = b.y + (d > 0.01 ? dy / d : 0) * min;
+      this.touched = b;
+      o.x = bx + (d > 0.01 ? dx / d : 1) * min;
+      o.y = by + (d > 0.01 ? dy / d : 0) * min;
     }
     return hit;
   }
@@ -763,7 +796,7 @@ export class OmageddonEngine {
     this.lastRow = this.frame;
     const x = this.x > 450 && (this.x > W - 450 || this.rng.next() < 0.5) ? 40 : W - 40, r = ENEMIES.suitcase.radius;
     const lanes: number[] = [];
-    for (let y = 56; y < H - 40; y += SUITCASE.lane) if (!this.room.blocks.some((b) => Math.abs(b.y - y) < b.r + r)) lanes.push(y);
+    for (let y = 56; y < H - 40; y += SUITCASE.lane) if (!this.room.blocks.some((b) => Math.abs(b.y - y) < b.r + (b.hy ?? 0) + r)) lanes.push(y);
     // Die Lücke liegt an einer Stelle, an der mehrere Bahnen nebeneinander frei sind
     const starts = lanes.filter((y, i) => i + SUITCASE.gap <= lanes.length && lanes[i + SUITCASE.gap - 1] - y < SUITCASE.lane * SUITCASE.gap);
     const from = starts[this.rng.int(starts.length)];
@@ -1010,6 +1043,8 @@ export class OmageddonEngine {
       } else if (e.kind === "barista") {
         go = this.barista(e, dx, dy, d);
         if (this.phase !== "wave") return;
+      } else if (e.kind === "rabatto" || e.kind === "sellout") {
+        go = this.rabatto(e, dx, dy, d);
       } else if (e.kind === "boss") {
         go = e.windup > 0 ? 0 : 1;
         if (e.windup > 0) {
@@ -1021,6 +1056,7 @@ export class OmageddonEngine {
       }
 
       if (lured && e.mode !== 2) go = 0;
+      if (this.still > 0 && this.cosy && d < ITEM_FX.cosyRange && e.mode !== 2 && !ENEMIES[e.kind].boss) go *= ITEM_FX.cosySlow;
       if (e.tangle > 0) {
         e.tangle--;
         go *= TANGLE_SLOW;
@@ -1062,7 +1098,9 @@ export class OmageddonEngine {
       if (!isBoss && !rolls && !leaps && this.unblock(e, e.radius * 0.8)) {
         hit = true;
         // Seitlich vorbei, sonst bleiben Gegner genau hinter dem Hindernis hängen
-        if (e.mode !== 2) {
+        if (this.scenarioId !== "haus") {
+          if (go > 0 && e.mode !== 2) this.around(e, dx, dy, e.speed * go);
+        } else if (e.mode !== 2) {
           const side = (e.x - e.px) * dy - (e.y - e.py) * dx > 0 ? 1 : -1;
           e.x = clamp(e.x + dy * e.speed * 0.8 * side, e.radius, W - e.radius);
           e.y = clamp(e.y - dx * e.speed * 0.8 * side, e.radius, H - e.radius);
@@ -1109,6 +1147,29 @@ export class OmageddonEngine {
       const dx = e.x - this.x, dy = e.y - this.y, d = dist(dx, dy) || 1;
       this.damageEnemy(e, damage, false, dx / d, dy / d, RUSH.knockback);
     }
+  }
+
+  /**
+   * Läuft an der Kante eines Hindernisses entlang, auf der kürzeren Seite herum und mit vollem Tempo. Das Haus behält seine
+   * einfachere Regel (kleine runde Hindernisse), sonst änderten sich dort alle Läufe.
+   */
+  private around(e: Enemy, dx: number, dy: number, speed: number): void {
+    const b = this.touched!;
+    // Von der Kante weg
+    let nx = e.x - (b.hx ? clamp(e.x, b.x - b.hx, b.x + b.hx) : b.x), ny = e.y - (b.hy ? clamp(e.y, b.y - b.hy, b.y + b.hy) : b.y);
+    const n = dist(nx, ny) || 1;
+    nx /= n;
+    ny /= n;
+    // Ziel liegt nicht hinter dem Hindernis: nichts zu tun
+    if (dx * nx + dy * ny >= 0) return;
+    // Liegt die Mitte rechts vom Weg, dann links herum
+    let gx = -dy, gy = dx;
+    if ((b.x - e.x) * gx + (b.y - e.y) * gy > 0) { gx = -gx; gy = -gy; }
+    let tx = -ny, ty = nx;
+    if (tx * gx + ty * gy < 0) { tx = -tx; ty = -ty; }
+    const add = speed * (1 - (dx * tx + dy * ty));
+    e.x = clamp(e.x + tx * add, e.radius, W - e.radius);
+    e.y = clamp(e.y + ty * add, e.radius, H - e.radius);
   }
 
   private stun(e: Enemy): void {
@@ -1216,6 +1277,98 @@ export class OmageddonEngine {
       const s = this.spills[i];
       if (--s.life <= 0) { this.spills.splice(i, 1); continue; }
       if (s.life > BARISTA.cool && dist(s.x - this.x, (s.y - this.y - 20) / SLICK_FLAT) < BARISTA.radius) this.hurt(s.damage, "barista");
+      if (this.phase !== "wave") return;
+    }
+  }
+
+  /** RABATTO: Preisschilder, dann das Glücksrad, zuletzt das Kleingedruckte. Gibt das Lauftempo zurück. */
+  private rabatto(e: Enemy, dx: number, dy: number, d: number): number {
+    const share = e.hp / e.maxHp;
+    if (e.kind === "rabatto" && e.mode === 0 && share < RABATTO.wheelBelow) {
+      e.mode = 1;
+      this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
+      if (this.def.helper) this.marks.push({ id: this.nextId++, x: this.x < W / 2 ? W - 330 : 330, y: 610, t: 100, kind: bossesOf(this.scenarioId)[0] });
+    }
+    if (e.kind === "rabatto" && share < RABATTO.selloutBelow) {
+      const def = ENEMIES.sellout;
+      e.kind = "sellout";
+      e.radius = def.radius;
+      e.speed *= def.speed / ENEMIES.rabatto.speed;
+      e.damage += def.damage - ENEMIES.rabatto.damage;
+      e.t = e.windup = e.mode = 0;
+      // Die erste Zeile kommt bald
+      e.wait = 60;
+      this.wheel = null;
+      this.events.push({ type: "phase", x: e.x, y: e.y, phase: 3 });
+    }
+    const w = this.wheel;
+    if (w && ++w.t >= RABATTO.spin) {
+      this.wheel = null;
+      this.prize(e, w.prize);
+    }
+    if (e.kind === "sellout" && --e.wait <= 0) {
+      e.wait = RABATTO.printEvery;
+      // Die Lücke bleibt so nah, dass sie auch auf dem Handy im Bild ist
+      const dir = this.rng.next() < 0.5 ? 1 : -1, near = Math.floor(this.x / (W / RABATTO.slots)) - 1 + this.rng.int(5) - 2;
+      this.prints.push({ id: this.nextId++, y: dir > 0 ? -20 : H + 20, dir, gap: clamp(near, 0, RABATTO.slots - RABATTO.gap), damage: e.damage });
+      this.events.push({ type: "print" });
+    }
+    if (e.windup > 0) {
+      if (--e.windup === 0) this.priceTags(e, dx, dy);
+      return 0;
+    }
+    if (e.t >= RABATTO.every) {
+      e.t = 0;
+      // `loot` bleibt Beute; der Wechsel zählt über ax
+      e.ax = e.ax > 0 ? -1 : 1;
+      if (e.mode === 1 && e.ax < 0) {
+        const roll = this.rng.int(this.lastPrize < 0 ? 4 : 3), prize = this.lastPrize >= 0 && roll >= this.lastPrize ? roll + 1 : roll;
+        this.lastPrize = prize;
+        this.wheel = { t: 0, prize };
+        this.events.push({ type: "spin" });
+      } else e.windup = RABATTO.aim;
+    }
+    return d > 260 ? 1 : 0;
+  }
+
+  /** „Nur heute!“: abwechselnd ein Fächer auf die Figur und eine Runde in alle Richtungen */
+  private priceTags(e: Enemy, dx: number, dy: number): void {
+    if (e.kind === "sellout" && e.ax < 0) {
+      const off = this.rng.int(DIRS);
+      for (let i = 0; i < 12; i++) {
+        const k = (off + Math.floor((i * DIRS) / 12)) % DIRS;
+        this.shoot(e, DIR_X[k], DIR_Y[k], e.damage - 2);
+      }
+      return;
+    }
+    for (let i = -2; i <= 2; i++) {
+      const k = (i * 4 + DIRS) % DIRS;
+      this.shoot(e, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 1);
+    }
+  }
+
+  private prize(e: Enemy, prize: number): void {
+    this.events.push({ type: "prize", x: e.x, y: e.y, prize });
+    if (prize === 0) return this.suitcaseRow();
+    const turn = this.rng.int(DIRS), n = prize === 3 ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const k = (turn + Math.floor((i * DIRS) / n)) % DIRS, far = prize === 1 ? 270 : prize === 2 ? 230 : 130;
+      const x = clamp(this.x + DIR_X[k] * far, 60, W - 60), y = clamp(this.y + DIR_Y[k] * far, 60, H - 60);
+      // Trostpreis: Suppe für alle
+      if (prize === 3) this.drops.push({ id: this.nextId++, x, y, px: x, py: y, value: 0, pulled: false, v: 0, soup: true });
+      else if (this.enemies.length + this.marks.length < MAX_ENEMIES) this.mark(prize === 1 ? "blanket" : "gift", x, y);
+    }
+  }
+
+  private updatePrints(): void {
+    for (let i = this.prints.length - 1; i >= 0; i--) {
+      const p = this.prints[i], word = W / RABATTO.slots;
+      p.y += p.dir * RABATTO.printSpeed;
+      if (p.y < -30 || p.y > H + 30) { this.prints.splice(i, 1); continue; }
+      if (Math.abs(p.y - this.y - 10) > RABATTO.printHeight + PLAYER_RADIUS * 0.5) continue;
+      const r = PLAYER_RADIUS * 0.4;
+      if (this.x - r > p.gap * word && this.x + r < (p.gap + RABATTO.gap) * word) continue;
+      this.hurt(p.damage, "sellout");
       if (this.phase !== "wave") return;
     }
   }
@@ -1569,7 +1722,7 @@ export class OmageddonEngine {
       s.py = s.y;
       s.x += s.vx;
       s.y += s.vy;
-      if (--s.life <= 0 || s.x < 0 || s.y < 0 || s.x > ARENA_W || s.y > ARENA_H || this.room.blocks.some((b) => dist(b.x - s.x, b.y - s.y) < b.r)) { swapRemove(this.shots, i); continue; }
+      if (--s.life <= 0 || s.x < 0 || s.y < 0 || s.x > ARENA_W || s.y > ARENA_H || this.room.blocks.some((b) => blockGap(b, s.x, s.y) < 0)) { swapRemove(this.shots, i); continue; }
       if (dist(s.x - this.x, s.y - this.y) < SHOT_RADIUS + PLAYER_RADIUS * 0.75) {
         swapRemove(this.shots, i);
         this.hurt(s.damage, s.by);

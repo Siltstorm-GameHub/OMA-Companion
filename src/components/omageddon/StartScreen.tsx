@@ -11,7 +11,7 @@ import { ArrowLeft, Lock, Play, Trophy, X } from "lucide-react";
 import { DANGERS, dangerText, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { Stand } from "@/lib/omageddon/service";
-import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
+import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
 import { weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
 import { ScenarioPicker } from "./ScenarioPicker";
@@ -47,8 +47,8 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
   const [dangerHint, setDangerHint] = useState<number | null>(null);
   const [days] = useState(() => weekDaysLeft(weekly.key));
   const lockOf = (id: string) => UNLOCKS.find((u) => u.id === id && !isDone(u, progress));
-  const done = UNLOCKS.filter((u) => isDone(u, progress)).length;
-  const [next] = nextUnlocks(progress, 1);
+  const unlocks = shownUnlocks(tester), done = unlocks.filter((u) => isDone(u, progress)).length;
+  const [next] = nextUnlocks(progress, 1, tester);
   const open = openDanger(progress, scenario);
 
   const tile = (kind: "hero" | "weapon", id: string, name: string, active: boolean, pick: () => void) => {
@@ -175,14 +175,14 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             </div>
             <Button onClick={() => onStart(true)} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
           </section>
-          <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${UNLOCKS.length} freigeschaltet`} className={`${CARD} transition hover:border-primary`}>
+          <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={`${CARD} transition hover:border-primary`}>
             {next ? <UnlockPicture u={next} locked className="h-10 w-10 shrink-0" /> : <Trophy size={26} className="mx-2 shrink-0 text-coin" />}
             <span className="min-w-0 grow">
               <span className="block font-extrabold leading-tight">{next ? `Bald frei: ${unlockName(next)}` : "Alles freigeschaltet"}</span>
               <span className="block text-xs text-muted">{next ? `${next.task} (${unlockCount(next, progress)})` : "Sieh dir deine Sammlung an."}</span>
               {next && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-coin" style={{ width: `${Math.min(100, (next.value(progress) / next.goal) * 100)}%` }} /></span>}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{UNLOCKS.length}</span>
+            <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{unlocks.length}</span>
           </button>
           <p className="text-center text-xs text-muted">
             {best > 0 && <>Bestwert <b className="text-fg">{best.toLocaleString("de-DE")}</b>{place && `, Platz ${place}`}. </>}
@@ -200,9 +200,9 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
       )}
       {collection && (
         <div className="fixed inset-0 z-20">
-          <Panel title={`Sammlung: ${done} von ${UNLOCKS.length}`} mood="level" hero={hero} wide>
+          <Panel title={`Sammlung: ${done} von ${unlocks.length}`} mood="level" hero={hero} wide>
             <p className="mb-4 text-sm text-muted">Freischaltungen bringen Abwechslung, aber keine besseren Werte: Am Ende zählt, wie du spielst.</p>
-            <ul className="grid gap-3 md:grid-cols-2">{UNLOCKS.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
+            <ul className="grid gap-3 md:grid-cols-2">{unlocks.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
             <Button padDefault padBack onClick={() => setCollection(false)} className="sticky bottom-3 mt-5 w-full shadow-card"><X size={18} /> Schließen</Button>
           </Panel>
         </div>

@@ -9,7 +9,7 @@ import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
 
 export const GROUND_MARGIN = 130;
 /** Farbe des Lichts um die Figur je Raum */
-export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0 };
+export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0, kurpark: 0xc8f0b8, verkaufssaal: 0xffc8a0 };
 
 type Rnd = () => number;
 const doily = (cx: number, cy: number, r: number, c: string[]) => {
@@ -137,6 +137,56 @@ function restStop(w: number, h: number, rnd: Rnd): string {
   return s;
 }
 
+/** Kurpark: gepflegter Rasen in Streifen, Kieswege um den Brunnen, Blumenrabatten, Laternenlicht */
+function spaPark(w: number, h: number, rnd: Rnd): string {
+  const cx = w / 2, cy = h / 2;
+  let s = rect(0, 0, w, h, 0, "#1c3a33");
+  for (let x = 0; x < w; x += 150) s += rect(x, 0, 75, h, 0, "#22443a");
+  let blades = "";
+  for (let i = 0; i < 420; i++) blades += `M${(rnd() * w).toFixed()} ${(rnd() * h).toFixed()}l${(rnd() * 6 - 3).toFixed(1)} ${(-6 - rnd() * 7).toFixed(1)}`;
+  s += `<path d="${blades}" stroke="#4f8f66" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`;
+  const path = (c: string, k: number) => `<g fill="none" stroke="${c}"><path d="M0 ${cy}H${w}M${cx} 0V${h}" stroke-width="${120 + k}"/><ellipse cx="${cx}" cy="${cy}" rx="252" ry="236" stroke-width="${176 + k}"/><ellipse cx="${cx}" cy="${cy}" rx="90" ry="80" stroke-width="180"/></g>`;
+  s += path("#121d1c", 22) + path("#6d6a5c", 8) + path("#47463f", 0);
+  // Kies nur auf den Wegen
+  let gravel = "", light = "";
+  for (let i = 0; i < 1500; i++) {
+    const x = rnd() * w, y = rnd() * h, d = Math.hypot((x - cx) / 252, (y - cy) / 236);
+    if (Math.abs(y - cy) > 56 && Math.abs(x - cx) > 56 && Math.abs(d - 1) > 0.32) continue;
+    const dot = `M${x.toFixed()} ${y.toFixed()}h.1`;
+    if (i % 2) gravel += dot; else light += dot;
+  }
+  s += `<path d="${gravel}" stroke="#2e2d2a" stroke-width="6" stroke-linecap="round"/><path d="${light}" stroke="#85806c" stroke-width="5" stroke-linecap="round" opacity=".7"/>`;
+  // Rabatten in den Ecken der Wege
+  const cols = ["#e0708a", "#e8b84a", "#b08ae8", "#e9eefc"];
+  for (const [x, y] of [[190, 420], [w - 190, 420], [190, h - 420], [w - 190, h - 420], [480, 120], [w - 480, 120], [480, h - 120], [w - 480, h - 120]]) {
+    s += ellipse(x, y, 104, 34, "#122620", 'stroke="#6d6a5c" stroke-width="5"');
+    for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()); s += circle(+(x + Math.cos(a) * r * 90).toFixed(), +(y + Math.sin(a) * r * 25).toFixed(), +(5 + rnd() * 4).toFixed(1), cols[i % 4], 'opacity=".6"'); }
+  }
+  for (const [x, y] of [[80, 80], [w - 80, 80], [80, h - 80], [w - 80, h - 80]]) s += [160, 115, 70].map((r) => circle(x, y, r, "#ffe0a0", 'opacity=".05" filter="url(#f9)"')).join("") + circle(x, y, 13, "#2a2f45", 'stroke="#05060d" stroke-width="5"') + circle(x, y, 6, "#ffe9b8");
+  return s;
+}
+
+/** Verkaufssaal: Hotelteppich mit Rauten, vorn (oben) RABATTOs Bühne mit Vorhang und Scheinwerfern */
+function salesHall(w: number, h: number, rnd: Rnd): string {
+  let s = rect(0, 0, w, h, 0, "#3a1a2c");
+  const k = 100;
+  for (let y = 0; y <= h / k; y++) for (let x = 0; x <= w / k; x++) {
+    s += `<path d="M${x * k} ${y * k - 46}l46 46l-46 46l-46 -46Z" fill="${(x + y) % 2 ? "#4c2236" : "#2e1526"}"/>` + `<path d="M${x * k} ${y * k - 24}l24 24l-24 24l-24 -24Z" fill="none" stroke="#a8763a" stroke-width="4" opacity="${(0.28 + rnd() * 0.12).toFixed(2)}"/>`;
+  }
+  // Bühne
+  const d = 250;
+  s += rect(140, -20, w - 280, d + 20, 26, "#0c0714", 'opacity=".6"') + rect(150, -20, w - 300, d, 22, "#5a3a24", 'stroke="#d8a23a" stroke-width="7"');
+  for (let y = 60; y < d - 24; y += 30) s += `<path d="M160 ${y}H${w - 160}" stroke="#3a2214" stroke-width="3.5"/>`;
+  for (let x = 150; x < w - 150; x += 40) s += `<path d="M${x} -10h40v${50 + ((x / 40) % 2) * 6}q-20 16 -40 0Z" fill="${(x - 150) % 80 ? "#8a1f38" : "#6a142a"}" stroke="#2c0814" stroke-width="3"/>`;
+  for (let x = 200; x < w - 160; x += 70) s += circle(x, d - 34, 22, "#ffd98a", 'opacity=".3" filter="url(#f9)"') + circle(x, d - 34, 6, "#fff0c0");
+  for (const x of [w / 2 - 330, w / 2, w / 2 + 330]) s += `<path d="M${x - 24} 40L${x - 120} ${d + 170}H${x + 120}L${x + 24} 40Z" fill="#ffe6b0" opacity=".07" filter="url(#f9)"/>`;
+  s += ellipse(w / 2, 150, 170, 62, "#ffe6b0", 'opacity=".16" filter="url(#f9)"');
+  // Konfetti und Verträge
+  for (let i = 0; i < 90; i++) s += rect(+(rnd() * w).toFixed(), +(d + 30 + rnd() * (h - d - 60)).toFixed(), 9, 5, 1, ["#e0a92e", "#e0463c", "#5ff0dc", "#b08ae8"][i % 4], 'opacity=".4"');
+  for (let i = 0; i < 9; i++) s += `<g transform="translate(${(60 + rnd() * (w - 120)).toFixed()} ${(d + 60 + rnd() * (h - d - 130)).toFixed()}) rotate(${(rnd() * 360).toFixed()})" opacity=".45"><path d="M-15 -21H15V21H-15Z" fill="#d8cdc0"/><path d="M-10 -14H4M-10 -7H10M-10 -1H10M-10 5H10M-10 13H-2" stroke="#4a3a48" stroke-width="2"/></g>`;
+  return s;
+}
+
 const ROOM: Record<RoomId, { draw: (w: number, h: number, rnd: Rnd) => string; wall: [string, string]; edge: string; shine: string }> = {
   wohnzimmer: { draw: livingRoom, wall: ["#6a4353", "#26161f"], edge: "#ffb48a", shine: "#ffb07a" },
   kueche: { draw: kitchen, wall: ["#5f8796", "#1d2e38"], edge: "#a8ecff", shine: "#8fd8ff" },
@@ -144,6 +194,8 @@ const ROOM: Record<RoomId, { draw: (w: number, h: number, rnd: Rnd) => string; w
   keller: { draw: cellar, wall: ["#39426a", "#171b30"], edge: "#7ff5e6", shine: "#7f94ff" },
   reisebus: { draw: coach, wall: ["#d9dbe6", "#4a5070"], edge: "#ff9ac8", shine: "#ffc0dc" },
   raststaette: { draw: restStop, wall: ["#b8763e", "#3a2014"], edge: "#ffcf8a", shine: "#ffd090" },
+  kurpark: { draw: spaPark, wall: ["#5f8a4e", "#1c2e1c"], edge: "#d8f0a0", shine: "#e8ffb0" },
+  verkaufssaal: { draw: salesHall, wall: ["#b88a3a", "#3a1a2c"], edge: "#ffd98a", shine: "#ffd0a0" },
 };
 
 export function groundSvg(room: RoomId, w: number, h: number): string {
