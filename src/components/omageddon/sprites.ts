@@ -270,5 +270,6 @@ const SPRITES = {
 
 export type SpriteName = keyof typeof SPRITES;
 export const SPRITE_DEFS = SPRITES as Record<SpriteName, SpriteDef>;
+export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${encodeURIComponent(SPRITE_DEFS[name].svg)}`;
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
 export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry"];

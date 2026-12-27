@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "OMAgeddon hat einen neuen Startbildschirm: Deine Figur steht mit ihrer Waffe groß im Wohnzimmer, und deine letzte Auswahl ist beim nächsten Mal schon eingestellt.",
+    details: "- **Am Handy:** Figur, Startwaffe und Schwierigkeit wählst du über drei Felder, der Startknopf bleibt immer sichtbar\n- **Wochenlauf:** Du siehst, wie viele Tage er noch läuft\n- **Bald frei:** Zeigt die nächste Freischaltung mit deinem Fortschritt, ein Tipp öffnet die Sammlung",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "Der Hinweis zur Testversion auf der OMAgeddon-Seite ist jetzt kürzer. Was sich noch ändern kann, steht weiter hier unter Funktionen.",
   },
   {

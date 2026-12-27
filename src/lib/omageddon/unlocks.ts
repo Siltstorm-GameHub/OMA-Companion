@@ -57,6 +57,10 @@ export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${dange
 export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
 export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
 
+/** Die offenen Ziele, die am nächsten sind */
+export const nextUnlocks = (p: Progress, count: number): Unlock[] =>
+  UNLOCKS.filter((u) => !isDone(u, p)).sort((x, y) => y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
+
 export function unlockName(u: Unlock): string {
   return u.kind === "weapon" ? WEAPONS[u.id as WeaponId].name : u.kind === "hero" ? HEROES[u.id as HeroId].name : ITEM_BY_ID.get(u.id)!.name;
 }

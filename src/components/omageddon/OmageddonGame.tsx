@@ -11,7 +11,8 @@ import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
 import { Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, ROOMS, STAT_INFO, WAVES, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
-import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
+import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
+import type { Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
 import type { StartedRun } from "@/lib/omageddon/service";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
@@ -29,16 +30,18 @@ import { Button, Panel, SAFE_SIDES, signed } from "./ui";
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
-export interface GameProps { userId: string; initialProgress: Progress; initialBest: number; weekly: WeeklyRun; initialWeekBest: number }
+export interface GameProps { userId: string; initialProgress: Progress; initialBest: number; initialPlace: number | null; weekly: WeeklyRun; initialWeekBest: number }
 
-export default function OmageddonGame({ userId, initialProgress, initialBest, weekly, initialWeekBest }: GameProps) {
+export default function OmageddonGame({ userId, initialProgress, initialBest, initialPlace, weekly, initialWeekBest }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [weapon, setWeapon] = useState<WeaponId>("needles");
-  const [hero, setHero] = useState<HeroId>("oma");
+  const [last] = useState(() => loadChoice(localStorage, userId, initialProgress));
+  const [weapon, setWeapon] = useState<WeaponId>(last.weapon);
+  const [hero, setHero] = useState<HeroId>(last.hero);
   const [progress, setProgress] = useState(initialProgress);
   const [best, setBest] = useState(initialBest);
+  const [place, setPlace] = useState(initialPlace);
   const [weekBest, setWeekBest] = useState(initialWeekBest);
-  const [danger, setDanger] = useState(() => openDanger(initialProgress));
+  const [danger, setDanger] = useState(last.danger);
   const [saving, setSaving] = useState<Saving>({ state: "saving" });
   /** Angefangene Rückmeldung: bleibt erhalten, wenn man vor dem Senden weiterspielt */
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -99,6 +102,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
     if (!res.ok) { setSaving({ state: "failed", error: res.error, retry: res.retry }); return; }
     setProgress(res.data.progress);
     setBest(res.data.best);
+    setPlace(res.data.place);
     if (res.data.week) setWeekBest(res.data.week.best);
     setSaving({ state: "done", result: res.data });
     if (res.data.fresh.length || res.data.newDanger) gameAudio.play("unlock");
@@ -114,6 +118,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
     setBusy(false);
     if (!res.ok) { setError(res.error); return null; }
     started.current = res.data;
+    if (!isWeekly) saveChoice(localStorage, userId, { hero, weapon, danger: level });
     setRunId(res.data.runId);
     setWeekRun(res.data.weekly);
     return res.data;
@@ -225,7 +230,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
+      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} weekly={weekly} weekBest={weekBest} progress={progress} best={best} place={place} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
       {run && g && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />

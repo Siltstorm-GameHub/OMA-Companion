@@ -32,6 +32,10 @@ html {
  * Als Tailwind-Klassen nutzbar: bg-canvas, bg-surface, border-line,
  * text-muted, bg-primary, rounded-card, rounded-control, shadow-card …
  */
+/* Platz für zwei Spalten nebeneinander: großer Bildschirm oder Handy im Querformat */
+@custom-variant split {
+  @media (min-width: 1024px), (max-height: 500px) and (orientation: landscape) { @slot; }
+}
 /* Handy im Querformat: breit genug für Spalten, aber sehr flach. Gewinnt gegen sm: und lg: */
 @custom-variant short (@media (max-height: 500px) and (orientation: landscape));
 
@@ -578,4 +582,9 @@ a.card-hover:active { transform: scale(0.985); }
   background: repeating-conic-gradient(from 0deg, rgba(251,191,36,0.16) 0deg 10deg, transparent 10deg 30deg);
   mask-image: radial-gradient(circle, #000 25%, transparent 70%);
   animation: wp-moment-spin 18s linear infinite;
+}
+
+/* OMAgeddon-Startbildschirm: Figur und Hausassistent wippen leicht (nur mit motion-safe benutzt) */
+@keyframes oma-wippen {
+  50% { transform: translateY(-4%); }
 }

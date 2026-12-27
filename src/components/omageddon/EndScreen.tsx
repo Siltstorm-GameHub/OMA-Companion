@@ -9,7 +9,7 @@ import { DANGERS, ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, WAVES, WEAPONS, type Wea
 import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
-import { isDone, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { FeedbackForm } from "./FeedbackForm";
 import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow } from "./ui";
 
@@ -57,7 +57,7 @@ export function EndScreen({ g, weekly, progress, saving, retry, busy, error, aga
   const harder = result?.newDanger ?? null;
   const canGoOn = won && !g.endless && !weekly;
   // Die beiden Ziele, die am nächsten sind
-  const next = UNLOCKS.filter((u) => !isDone(u, progress)).sort((x, y) => y.value(progress) / y.goal - x.value(progress) / x.goal).slice(0, 2);
+  const next = nextUnlocks(progress, 2);
   const facts: [string, string][] = [
     ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${WAVES.length}`], ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],

@@ -19,6 +19,12 @@ const WEEKLY_DANGER = 2;
 /** Im Wochenlauf ist für alle alles frei, sonst hätten nicht alle denselben Laden. */
 export const WEEKLY_UNLOCKED: string[] = [...WEAPON_IDS, ...ITEMS.map((i) => i.id)];
 
+/** So viele Tage läuft der Wochenlauf noch, heute mitgezählt. 0 = vorbei */
+export function weekDaysLeft(key: string, at: Date = new Date()): number {
+  const { year, month, day } = getBerlinDateParts(at);
+  return Math.max(0, 7 - (Date.UTC(year, month - 1, day) - Date.parse(key)) / DAY);
+}
+
 /** Der Wochenlauf zu einem Zeitpunkt. `key` ist das Datum des Montags. */
 export function weeklyRun(at: Date = new Date()): WeeklyRun {
   const { year, month, day } = getBerlinDateParts(at);
