@@ -133,6 +133,13 @@ export class GameRenderer {
   private hero = new Container();
   /** Umriss und Lebensbalken der Figur liegen über den Gegnern: im Gedränge bleibt sie zu finden */
   private over = new Container();
+  /** Zweites Bild der Figur: scheint durch, wenn Gegner davorstehen */
+  private ghost = new Container();
+  private halo = new Sprite();
+  private ghostBody = new Sprite();
+  private crowd = 0;
+  /** Pfeile am Bildrand zu Gegnern außerhalb des Bildes */
+  private arrows = new Graphics();
   private edge = new Sprite();
   private bar = new Graphics();
   private body!: Sprite;
@@ -171,7 +178,7 @@ export class GameRenderer {
     this.world.addChild(this.ground, this.decals, this.actors, this.over, this.air, this.light, this.numbers);
     this.shade = new Sprite(tex.shade);
     this.vignette = new Sprite(tex.danger);
-    this.app.stage.addChild(this.world, this.shade, this.vignette);
+    this.app.stage.addChild(this.world, this.shade, this.vignette, this.arrows);
     this.font = getComputedStyle(document.body).fontFamily || "Arial";
     this.floor = new Sprite();
     this.floor.position.set(-GROUND_MARGIN);
@@ -247,7 +254,12 @@ export class GameRenderer {
     this.body = this.part("omaNormal");
     this.hero.addChild(this.tail, this.shoeL, this.shoeR, this.body);
     this.actors.addChild(this.hero);
-    this.over.addChild(this.edge, this.bar);
+    this.halo.texture = this.tex.glow;
+    this.halo.anchor.set(0.5);
+    this.halo.tint = 0x05070f;
+    this.halo.width = this.halo.height = 210;
+    this.ghost.addChild(this.halo, this.ghostBody);
+    this.over.addChild(this.ghost, this.edge, this.bar);
   }
 
   // ── Sprite-Verwaltung ──
@@ -713,6 +725,7 @@ export class GameRenderer {
     for (const [key, s] of this.sprites) if (!this.used.has(key)) { this.sprites.delete(key); this.born.delete(key); this.recycle(s); }
     this.updateEffects(dt);
     this.drawVignette(g);
+    this.drawArrows(g, alpha);
     this.app.render();
   }
 
@@ -720,7 +733,7 @@ export class GameRenderer {
     const w = this.app.screen.width, h = this.app.screen.height;
     this.viewW = w;
     this.viewH = h;
-    this.zoom = Math.max(0.5, w > h ? Math.min(w / 1150, h / 740) : Math.min(w / 600, h / 900));
+    this.zoom = Math.max(0.5, w > h ? Math.min(w / 1150, h / 740) : Math.min(w / 660, h / 900));
     const f = 1 - Math.pow(0.86, dt);
     this.camX += (px - this.camX) * f;
     this.camY += (py - this.camY) * f;
@@ -951,7 +964,6 @@ export class GameRenderer {
       this.body.texture = this.tex[name];
       this.fit(this.body, name);
     }
-    this.drawOverlay(g, name, px, py, low, dt);
     // Rosi in voller Fahrt: Flammen hinten, Fahrtwind
     if (g.rushing && moving && dt > 0) {
       const back = Math.atan2(-vy, -vx), x = px + Math.cos(back) * 40, y = py + 22 + Math.sin(back) * 30;
@@ -960,6 +972,7 @@ export class GameRenderer {
       if (Math.random() < dt * 0.35) this.emit("streak", 1, { x: px, y: py + (Math.random() - 0.5) * 80, angle: back, spread: 0.1, speed: 12, size: 9, life: 14, tint: 0xffd0e6 });
     }
     this.hero.alpha = g.phase === "wave" && g.hurtCd > 0 && g.frame > 60 && !this.calm && Math.floor(this.time / 4) % 2 ? 0.45 : 1;
+    this.drawOverlay(g, name, px, py, low, dt);
   }
 
   private drawOverlay(g: OmageddonEngine, name: SpriteName, px: number, py: number, low: boolean, dt: number): void {
@@ -972,11 +985,54 @@ export class GameRenderer {
     // Türkis wie die Knöpfe, bei wenig Leben rot; mit Sofakissen hellblau
     this.edge.tint = low ? 0xff7a88 : g.shield > 0 ? 0x8fd0ff : 0x7ff5e4;
     this.edge.alpha = 0.95;
+    this.drawGhost(g, name, dt);
     const w = 62, h = 8, x = px - w / 2, y = py + 64, share = Math.max(0, Math.min(1, g.hp / g.stats.maxHp));
     this.bar.clear().roundRect(x - 2, y - 2, w + 4, h + 4, 5).fill({ color: 0x05070f, alpha: 0.85 });
     if (share > 0) this.bar.roundRect(x, y, Math.max(6, w * share), h, 3).fill(low ? 0xff4d5e : 0x5be08a);
     // Tempo aus Gegenständen sichtbar machen: Kaffee und Stützstrümpfe
     if (dt > 0 && (g.wired || g.sprinting) && Math.random() < dt * 0.4) this.emit("ember", 1, { x: px, y: py + 20, speed: 2.5, size: 16, life: 18, tint: g.sprinting ? 0x7ff5e4 : 0xd9a066 });
+  }
+
+  /** Je mehr Gegner die Figur verdecken, desto deutlicher scheint sie durch */
+  private drawGhost(g: OmageddonEngine, name: SpriteName, dt: number): void {
+    let n = 0;
+    for (const e of g.enemies) if (e.y + e.radius > g.y && Math.hypot(e.x - g.x, e.y - g.y) < e.radius + 62) n++;
+    this.crowd += (Math.min(1, n / 3) - this.crowd) * Math.min(1, dt * 0.15);
+    this.ghost.visible = this.crowd > 0.03;
+    if (!this.ghost.visible) return;
+    if (this.ghostBody.texture !== this.tex[name]) { this.ghostBody.texture = this.tex[name]; this.fit(this.ghostBody, name); }
+    this.halo.position.copyFrom(this.edge.position);
+    this.ghostBody.position.copyFrom(this.edge.position);
+    this.ghostBody.rotation = this.body.rotation;
+    this.halo.alpha = 0.75 * this.crowd;
+    this.ghostBody.alpha = 0.92 * this.crowd * this.hero.alpha;
+  }
+
+  /** Pfeile zu Gegnern, die gleich ins Bild kommen; Endgegner, goldene Anführer und Diebe auch von weiter weg */
+  private drawArrows(g: OmageddonEngine, alpha: number): void {
+    this.arrows.clear();
+    if (g.phase !== "wave") return;
+    const { x: ox, y: oy } = this.world.position, z = this.zoom, w = this.viewW, h = this.viewH;
+    // Oben Platz für die Anzeige lassen, mit Endgegner auch für dessen Lebensleiste
+    const side = 20, top = g.bossEnemy ? 150 : Math.min(104, h * 0.24), slots = new Map<string, { x: number; y: number; a: number; near: number; rank: number; tint: number }>();
+    for (const e of g.enemies) {
+      const x = lerp(e.px, e.x, alpha) * z + ox, y = lerp(e.py, e.y, alpha) * z + oy, r = e.radius * z * 0.5;
+      if (x > -r && y > -r && x < w + r && y < h + r) continue;
+      const boss = !!ENEMIES[e.kind].boss, special = boss || e.elite || e.loot > 0;
+      const far = Math.hypot(Math.max(0, -x, x - w), Math.max(0, -y, y - h)) / z;
+      if (!special && far > 320) continue;
+      const cx = Math.max(side, Math.min(w - side, x)), cy = Math.max(top, Math.min(h - side, y));
+      // Dicht beieinander reicht ein Pfeil, der wichtigste gewinnt
+      const key = `${Math.round(cx / 44)}:${Math.round(cy / 44)}`, old = slots.get(key), rank = boss ? 2 : special ? 1 : 0;
+      if (old && (old.rank > rank || (old.rank === rank && old.near <= far))) continue;
+      slots.set(key, { x: cx, y: cy, a: Math.atan2(y - cy, x - cx), near: far, rank, tint: boss ? 0xff4d5e : special ? 0xffc02e : 0xff8a4a });
+    }
+    for (const s of slots.values()) {
+      const size = s.rank === 2 ? 17 : s.rank === 1 ? 13 : 10, c = Math.cos(s.a), q = Math.sin(s.a);
+      const at = (f: number, b: number): [number, number] => [s.x + c * f * size - q * b * size, s.y + q * f * size + c * b * size];
+      const strength = s.rank ? 1 : 0.9 - Math.min(0.55, s.near / 500);
+      this.arrows.poly([...at(0.9, 0), ...at(-0.7, 0.8), ...at(-0.3, 0), ...at(-0.7, -0.8)]).fill({ color: s.tint, alpha: strength }).stroke({ color: 0x05070f, width: 2, alpha: strength });
+    }
   }
 
   private updateEffects(dt: number): void {

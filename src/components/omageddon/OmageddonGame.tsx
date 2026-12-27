@@ -3,12 +3,12 @@
 // OMAgeddon — Oberfläche: Start, Anzeige, Levelaufstieg, Laden, Ende
 // ============================================
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
-import { Coins, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, ROOMS, STAT_INFO, WAVES, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
@@ -24,7 +24,7 @@ import { gameMusic } from "./music";
 import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
-import { Button, Panel, signed } from "./ui";
+import { Button, Panel, SAFE_SIDES, signed } from "./ui";
 
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
@@ -172,7 +172,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
   const phase = g?.phase;
   const over = phase === "won" || phase === "lost";
 
-  const toMenu = () => { started.current = null; setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
+  // Ein laufender Lauf bleibt gesichert und wartet auf dem Startbildschirm
+  const toMenu = () => { if (run) store(run); started.current = null; setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
   const again = async (level = danger) => {
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
@@ -185,7 +186,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
   useGamepadMenu(inMenu);
   useEffect(() => {
     if (!run) return;
-    return subscribePadButtons((pressed) => { if (pressed.includes(9) && run.game.phase === "wave") run.setPaused(!run.paused); });
+    return subscribePadButtons((pressed) => { if (pressed.includes(9) && !isOver(run)) run.setPaused(!run.paused); });
   }, [run]);
 
   // Musik passend zur Lage; in Pause, am Ende und beim Verlassen Stille
@@ -199,7 +200,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey) return;
       const p = run.game.phase;
-      if (p === "wave" && (e.code === "Escape" || e.code === "KeyP")) run.setPaused(!run.paused);
+      if (!isOver(run) && (e.code === "Escape" || e.code === "KeyP")) run.setPaused(!run.paused);
+      if (run.paused) return;
       const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
       if (n && p === "levelup") run.send(Cmd.Upgrade + Number(n[1]) - 1);
       if (n && p === "shop") run.send(Cmd.Buy + Number(n[1]) - 1);
@@ -217,6 +219,9 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("blur", onBlur); document.removeEventListener("fullscreenchange", onFullscreen); document.removeEventListener("visibilitychange", onHide); };
   }, [run]);
 
+  const menu = (
+    <button type="button" onClick={() => run?.setPaused(true)} aria-label="Menü" title="Menü" className="grid size-11 shrink-0 place-items-center rounded-control border border-line-strong bg-surface-3 text-fg hover:border-primary"><Menu size={20} /></button>
+  );
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
@@ -226,13 +231,16 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
           {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
-          {phase === "wave" && run.paused && (
+          {(phase === "levelup" || phase === "shop") && (
+            <div inert={run.paused}>
+              {phase === "levelup" ? <LevelUp g={g} send={(c) => run.send(c)} menu={menu} /> : <Shop g={g} send={(c) => run.send(c)} menu={menu} />}
+            </div>
+          )}
+          {!over && run.paused && (
             <Panel title="Pause" mood="normal" hero={g.hero}>
-              <PauseMenu sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
+              <PauseMenu sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
-          {phase === "levelup" && <LevelUp g={g} send={(c) => run.send(c)} />}
-          {phase === "shop" && <Shop g={g} send={(c) => run.send(c)} />}
           {over && run.overFor > END_DELAY_MS && <EndScreen g={g} weekly={weekRun} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} goOn={() => run.send(Cmd.Endless)} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
@@ -240,6 +248,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBest, we
     document.body,
   );
 }
+
+const isOver = (r: GameRunner) => r.game.phase === "won" || r.game.phase === "lost";
 
 // ── Ansichten ──
 
@@ -250,7 +260,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
   const seconds = Math.ceil(g.waveTicks / 60);
   const icon = "grid size-11 place-items-center rounded-control border border-line-strong bg-surface/85 text-fg";
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 p-3" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+    <div className="pointer-events-none absolute inset-x-0 top-0 p-3" style={{ ...SAFE_SIDES, paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
         <div className="max-w-64 space-y-1.5">
           <div className="relative h-7 overflow-hidden rounded-control border-2 border-canvas bg-surface" role="img" aria-label={`Leben ${hp} von ${g.stats.maxHp}`}>
@@ -307,7 +317,7 @@ function Stick({ s }: { s: StickView }) {
 }
 
 /** Aufgeben beendet den Lauf endgültig, deshalb erst nach einer Rückfrage */
-function PauseMenu({ sound, toggleSound, onResume, onForfeit }: { sound: boolean; toggleSound: () => void; onResume: () => void; onForfeit: () => void }) {
+function PauseMenu({ sound, toggleSound, onResume, onLeave, onForfeit }: { sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
@@ -322,7 +332,10 @@ function PauseMenu({ sound, toggleSound, onResume, onForfeit }: { sound: boolean
     <div key="pause" className="flex flex-col gap-3">
       <VolumeSliders sound={sound} toggleSound={toggleSound} />
       <Button onClick={onResume} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
-      <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
+      <div className="grid gap-3 short:grid-cols-2">
+        <Button onClick={onLeave}><Save size={16} /> Später weiterspielen</Button>
+        <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
+      </div>
     </div>
   );
 }
@@ -345,15 +358,15 @@ function VolumeSliders({ sound, toggleSound }: { sound: boolean; toggleSound: ()
   return <div>{row("sfx", "Geräusche")}{row("music", "Musik")}</div>;
 }
 
-function LevelUp({ g, send }: { g: OmageddonEngine; send: (cmd: number) => void }) {
+function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: number) => void; menu: ReactNode }) {
   return (
-    <Panel title={`Welle ${g.wave} geschafft!`} mood="level" hero={g.hero}>
+    <Panel title={`Welle ${g.wave} geschafft!`} mood="level" hero={g.hero} action={menu}>
       <h3 className="text-lg font-bold text-coin">Levelaufstieg{g.pendingLevels > 1 && ` (noch ${g.pendingLevels})`}</h3>
-      <p className="mb-3 text-sm text-muted">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <p className="mb-3 text-sm text-muted short:hidden">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
+      <div className="grid gap-3 sm:grid-cols-2 short:mt-1 short:gap-2">
         {g.upgrades.map((u, i) => (
-          <button key={u.stat} type="button" data-pad-default={i === 0 ? "" : undefined} onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-3 text-left transition hover:border-coin sm:p-4">
-            <span><span className="block text-lg font-extrabold text-success">{signed(u.value, STAT_INFO[u.stat].unit)}</span><span>{STAT_INFO[u.stat].label}, jetzt {g.stats[u.stat]}{STAT_INFO[u.stat].unit}</span><span className="mt-0.5 block text-sm text-muted">{STAT_INFO[u.stat].help}</span></span>
+          <button key={u.stat} type="button" data-pad-default={i === 0 ? "" : undefined} onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-3 text-left transition hover:border-coin sm:p-4 short:p-2">
+            <span><span className="block text-lg font-extrabold text-success">{signed(u.value, STAT_INFO[u.stat].unit)}</span><span>{STAT_INFO[u.stat].label}, <span className="whitespace-nowrap">jetzt {g.stats[u.stat]}{STAT_INFO[u.stat].unit}</span></span><span className="mt-0.5 block text-sm text-muted">{STAT_INFO[u.stat].help}</span></span>
             <kbd className="rounded border border-line-strong px-2 py-0.5 text-sm text-subtle pointer-coarse:hidden">{i + 1}</kbd>
           </button>
         ))}

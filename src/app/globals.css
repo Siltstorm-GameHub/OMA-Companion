@@ -32,6 +32,9 @@ html {
  * Als Tailwind-Klassen nutzbar: bg-canvas, bg-surface, border-line,
  * text-muted, bg-primary, rounded-card, rounded-control, shadow-card …
  */
+/* Handy im Querformat: breit genug für Spalten, aber sehr flach. Gewinnt gegen sm: und lg: */
+@custom-variant short (@media (max-height: 500px) and (orientation: landscape));
+
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 

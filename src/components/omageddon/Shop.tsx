@@ -4,7 +4,7 @@
 // ============================================
 // Auf dem Handy sind die Angebote schmale Zeilen, damit eigene Waffen und Werte ohne langes Scrollen zu sehen sind.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Coins, Lock, LockOpen, Play, RefreshCw } from "lucide-react";
 import { ENEMIES, ITEM_BY_ID, MAX_WEAPONS, ROOMS, STAT_INFO, WEAPONS, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
@@ -18,18 +18,18 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
   const name = o.type === "weapon" ? WEAPONS[o.id].name : item!.name;
   const full = o.type === "weapon" && !g.canBuy(i) && o.price <= g.coins && !o.sold;
   return (
-    <div className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-card border-2 bg-surface-2 p-2 sm:flex sm:flex-col sm:items-stretch sm:p-3 ${o.type === "weapon" ? TIER_STYLE[o.tier - 1] : "border-line"} ${o.sold ? "invisible" : ""}`}>
-      <div className="contents sm:mb-2 sm:flex sm:items-center sm:gap-3">
+    <div className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-card border-2 bg-surface-2 p-2 sm:flex sm:flex-col sm:items-stretch sm:p-3 short:p-2 ${o.type === "weapon" ? TIER_STYLE[o.tier - 1] : "border-line"} ${o.sold ? "invisible" : ""}`}>
+      <div className="contents sm:mb-2 sm:flex sm:items-center sm:gap-3 short:mb-1 short:gap-2">
         <span className="row-span-2 grid w-12 place-items-center sm:w-auto">
-          {o.type === "weapon" ? <WeaponPicture id={o.id} tier={o.tier} className="h-auto max-h-12 max-w-12 sm:h-12 sm:max-w-none" /> : <span className="grid size-11 shrink-0 place-items-center rounded-control bg-coin-soft text-coin sm:size-12"><ItemIcon id={o.id} size={26} /></span>}
+          {o.type === "weapon" ? <WeaponPicture id={o.id} tier={o.tier} className="h-auto max-h-12 max-w-12 sm:h-12 sm:max-w-none short:h-auto short:max-h-9 short:max-w-10" /> : <span className="grid size-11 shrink-0 place-items-center rounded-control bg-coin-soft text-coin sm:size-12 short:size-9"><ItemIcon id={o.id} size={26} /></span>}
         </span>
         <div className="min-w-0 self-end sm:self-auto">
-          <p className="font-bold leading-tight">{name}</p>
-          <p className="hidden text-xs text-muted sm:block">{o.type === "weapon" ? `Waffe, Stufe ${o.tier}` : "Gegenstand"}</p>
+          <p className="font-bold leading-tight short:text-sm">{name}</p>
+          <p className="hidden text-xs text-muted sm:block short:hidden">{o.type === "weapon" ? `Waffe, Stufe ${o.tier}` : "Gegenstand"}</p>
         </div>
       </div>
-      <div className="col-start-2 row-start-2 min-w-0 self-start text-xs sm:mb-3 sm:grow sm:self-auto sm:text-sm">
-        {o.type === "weapon" ? <p className="text-muted"><span className="sm:hidden">Stufe {o.tier}: </span>{weaponFacts(o.id, o.tier)}. <span className="hidden sm:inline">{WEAPONS[o.id].text}</span></p> : (
+      <div className="col-start-2 row-start-2 min-w-0 self-start text-xs sm:mb-3 sm:grow sm:self-auto sm:text-sm short:mb-2 short:text-xs">
+        {o.type === "weapon" ? <p className="text-muted"><span className="sm:hidden short:inline">Stufe {o.tier}: </span>{weaponFacts(o.id, o.tier)}. <span className="hidden sm:inline short:hidden">{WEAPONS[o.id].text}</span></p> : (
           <>
             <StatLines stats={item!.stats} />
             {item!.effect && <p className="mt-0.5 font-semibold text-coin sm:mt-1">{item!.effect}</p>}
@@ -37,7 +37,7 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
         )}
       </div>
       <div className="col-start-3 row-span-2 row-start-1 flex flex-col gap-1.5 sm:flex-row sm:gap-2">
-        <Button onClick={() => send(Cmd.Buy + i)} disabled={!g.canBuy(i)} primary padDefault={i === 0} label={`${name} kaufen für ${o.price} Münzen`} className="min-w-20 grow">
+        <Button onClick={() => send(Cmd.Buy + i)} disabled={!g.canBuy(i)} primary padDefault={i === 0} label={`${name} kaufen für ${o.price} Münzen`} className="min-w-20 grow short:min-w-0">
           {full ? "Voll" : <><Coins size={16} /> {o.price}</>}
         </Button>
         <Button onClick={() => send(Cmd.Lock + i)} pressed={o.locked} label={`${name} für den nächsten Laden festhalten`} className={o.locked ? "border-coin! bg-coin-soft! text-coin!" : "text-muted!"}>
@@ -65,7 +65,7 @@ function StatList({ g }: { g: OmageddonEngine }) {
   );
 }
 
-export function Shop({ g, send }: { g: OmageddonEngine; send: Send }) {
+export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: ReactNode }) {
   const { leftover, pension, interest } = g.waveReport;
   const [picked, setPicked] = useState<number | null>(null);
   const [item, setItem] = useState<string | null>(null);
@@ -74,15 +74,15 @@ export function Shop({ g, send }: { g: OmageddonEngine; send: Send }) {
   const shown = item ? ITEM_BY_ID.get(item)! : null;
   const extras = [leftover > 0 && `Liegen geblieben: +${leftover} (die Hälfte)`, pension > 0 && `Rente: +${pension}`, interest > 0 && `Zinsen: +${interest}`].filter(Boolean);
   return (
-    <Panel title={`Welle ${g.wave} geschafft!`} mood="normal" hero={g.hero} wide>
-      <div className="-mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-4">
-        <p className="text-sm text-muted"><span className="hidden sm:inline">Am Küchentisch hat das Kaffeekränzchen etwas für dich dabei. </span>{extras.length > 0 && `${extras.join(". ")}.`}</p>
+    <Panel title={`Welle ${g.wave} geschafft!`} mood="normal" hero={g.hero} wide action={menu}>
+      <div className="-mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-4 short:mb-2">
+        <p className="text-sm text-muted"><span className="hidden sm:inline short:hidden">Am Küchentisch hat das Kaffeekränzchen etwas für dich dabei. </span>{extras.length > 0 && `${extras.join(". ")}.`}</p>
         <div className="flex grow items-center justify-between gap-3 sm:grow-0">
           <span className="flex items-center gap-1.5 text-2xl font-extrabold text-coin"><Coins size={24} /> {g.coins}</span>
           <Button onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice}><RefreshCw size={16} /> Neu mischen ({g.rerollPrice || "gratis"})</Button>
         </div>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 short:grid-cols-4 short:gap-2">
         {g.offers.map((o, i) => <OfferCard key={`${g.wave}-${i}`} o={o} i={i} g={g} send={send} />)}
       </div>
 
@@ -128,7 +128,7 @@ export function Shop({ g, send }: { g: OmageddonEngine; send: Send }) {
         </section>
       </div>
       {next.room !== g.waveDef(g.wave).room && <p className="mt-3 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
-      <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${ENEMIES[next.boss].name})`}</Button>
+      <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${ENEMIES[next.boss].name})`}</Button>
     </Panel>
   );
 }

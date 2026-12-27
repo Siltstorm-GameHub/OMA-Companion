@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "OMAgeddon ist übersichtlicher: Pfeile am Bildrand zeigen, von wo Gegner kommen, und deine Figur bleibt auch im dichtesten Gedränge zu sehen.",
+    details: "- **Handy quer:** Auswahl, Levelaufstieg und alle vier Angebote im Laden passen auf einen Blick\n- **Handy hoch:** Du siehst etwas mehr von der Umgebung\n- **Menü:** Das Pausenmenü gibt es jetzt auch beim Levelaufstieg und im Laden. Mit „Später weiterspielen“ legst du den Lauf zur Seite",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "neu",
     text: "Angefangene Läufe in OMAgeddon gehen nicht mehr verloren: Nach dem Neuladen oder Schließen der Seite kannst du im selben Browser weiterspielen.",
     details: "- Der Lauf wartet auf dem Startbildschirm, bis du einen neuen beginnst\n- Konnte ein Ergebnis nicht gesendet werden, kannst du das später nachholen",
