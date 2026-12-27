@@ -31,6 +31,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27", feature: "omageddon", kind: "update",
+    text: "Der Hinweis zur Testversion auf der OMAgeddon-Seite ist jetzt kürzer. Was sich noch ändern kann, steht weiter hier unter Funktionen.",
+  },
+  {
+    date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "OMAgeddon ist fairer abgestimmt: Das Küchenwunder in Welle 5 ist nicht mehr so übermächtig, und Figuren und Waffen liegen näher beieinander.",
     details: "- **Leichter:** Das Küchenwunder hält weniger aus und schlägt schwächer zu, Toast fliegt etwas länger\n- **Stärker:** Gehstock-Laser, Heinz und Rosi\n- **Schwächer:** Bratpfanne, Eierlikör und Gerdas Volltreffer\n- **Ranglisten:** Alle Ergebnisse bleiben stehen. Läufe, die du vor dem Update angefangen hast, lassen sich nicht mehr fortsetzen",
   },

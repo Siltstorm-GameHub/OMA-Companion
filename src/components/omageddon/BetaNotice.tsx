@@ -9,15 +9,11 @@ export function BetaBadge({ className = "" }: { className?: string }) {
 
 export function BetaNotice() {
   return (
-    <section aria-label="Hinweis zur Testversion" className="flex gap-3 rounded-card border border-coin/40 bg-coin-soft p-4 text-left">
-      <FlaskConical className="mt-0.5 size-5 shrink-0 text-coin" aria-hidden />
-      <div className="text-sm">
+    <section aria-label="Hinweis zur Testversion" className="flex items-center gap-3 rounded-card border border-coin/40 bg-coin-soft px-4 py-3 text-left">
+      <FlaskConical className="size-5 shrink-0 text-coin" aria-hidden />
+      <div className="flex grow flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
         <h2 className="font-bold text-fg">OMAgeddon ist noch eine Testversion</h2>
-        <p className="mt-1 text-muted">
-          Du kannst schon spielen, aber es ist noch nicht fertig: Waffen, Gegner und Schwierigkeit können sich ändern. Rangliste und Freischaltungen setzen wir
-          vielleicht noch einmal zurück. Münzen und Rang-Punkte gibt es dafür noch nicht.
-        </p>
-        <Link href="/funktionen/omageddon" className="mt-2 inline-block font-semibold text-primary-fg hover:underline">Sag uns, was dir auffällt</Link>
+        <Link href="/funktionen/omageddon" className="font-semibold text-primary-fg hover:underline">Sag uns, was dir auffällt</Link>
       </div>
     </section>
   );
