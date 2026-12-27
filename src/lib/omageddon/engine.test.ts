@@ -141,7 +141,7 @@ test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
 
 const inWave = (hero: "oma" | "hilde" | "rosi" | "gerda" | "heinz") => new OmageddonEngine(11, "needles", { hero, unlocked: [] });
 const dummy = (g: OmageddonEngine, x: number, y: number, hp = 500) => {
-  const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false };
+  const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false, haste: 0, twin: false };
   g.enemies.push(e);
   return e;
 };

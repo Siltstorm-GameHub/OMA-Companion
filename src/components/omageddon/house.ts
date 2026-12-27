@@ -125,8 +125,8 @@ const FOOD = [
 ];
 const FOOD_DEFS = radial("tom", 'cx=".35" cy=".3" r=".8"', [[0, "#ff8a7a"], [0.5, "#e8303c"], [1, "#8a0f1f"]]) + radial("egg", 'cx=".35" cy=".3" r=".8"', [[0, "#fff"], [0.6, "#f6e3c8"], [1, "#c49a6c"]]);
 const food = (i: number) => sprite(FOOD[i], [-48, -50, 96, 96], 0.5, FOOD_DEFS);
-/** Farbe des Kleckses je Essen */
-export const FOOD_TINT = [0xe0a04a, 0xe8303c, 0xffd36a, 0xff8a1f];
+/** Farbe des Kleckses je Essen, zuletzt der Kaffeebecher der Kaffeefahrt */
+export const FOOD_TINT = [0xe0a04a, 0xe8303c, 0xffd36a, 0xff8a1f, 0x7a4320];
 
 export const HOUSE_SPRITES = {
   vacuum: anim(range(4).map(vacuum), [-72, -54, 144, 114], 0.68, VACUUM_DEFS),

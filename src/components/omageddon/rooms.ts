@@ -9,7 +9,7 @@ import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
 
 export const GROUND_MARGIN = 130;
 /** Farbe des Lichts um die Figur je Raum */
-export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff };
+export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0 };
 
 type Rnd = () => number;
 const doily = (cx: number, cy: number, r: number, c: string[]) => {
@@ -97,11 +97,53 @@ function cellar(w: number, h: number, rnd: Rnd): string {
   return s + traces(w, h, rnd, 26);
 }
 
+/** Reisebus, fährt nach rechts: gemusterter Teppich im Gang, Riffelboden unter den Sitzen, Einstiegsleuchten */
+function coach(w: number, h: number, rnd: Rnd): string {
+  let s = rect(0, 0, w, h, 0, "#231f38"), ribs = "";
+  for (let y = 12; y < h; y += 14) ribs += `M0 ${y}H${w}`;
+  s += `<path d="${ribs}" stroke="#171426" stroke-width="5"/>`;
+  // Schatten unter den Doppelsitzen, damit die Reihen auch auf dem Startbild zu erkennen sind
+  for (const x of [270, 590, 910, 1230]) for (const y of [288, 812]) s += rect(x - 62, y - 108, 128, 216, 24, "#0e0c1a", 'opacity=".55"');
+  const top = 416, bottom = 684;
+  s += rect(0, top, w, bottom - top, 0, "#3a2458") + `<clipPath id="aisle"><rect x="0" y="${top}" width="${w}" height="${bottom - top}"/></clipPath><g clip-path="url(#aisle)">`;
+  const cols = ["#8a3a72", "#2f7f86", "#a8662e", "#5a3f9a"];
+  for (let i = 0; i < 110; i++) {
+    const x = rnd() * w, y = top + rnd() * (bottom - top), c = cols[i % 4], k = 12 + rnd() * 16;
+    const d = i % 3 === 0 ? `M${x.toFixed()} ${y.toFixed()}l${k.toFixed()} ${(-k * 0.8).toFixed()}l${k.toFixed()} ${(k * 0.8).toFixed()}l${k.toFixed()} ${(-k * 0.8).toFixed()}` : i % 3 === 1 ? `M${x.toFixed()} ${y.toFixed()}q${k.toFixed()} ${(-k).toFixed()} ${(k * 2).toFixed()} 0` : `M${x.toFixed()} ${y.toFixed()}l${k.toFixed()} ${(k * 0.4).toFixed()}l${(-k * 0.5).toFixed()} ${(k * 0.8).toFixed()}Z`;
+    s += `<path d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>`;
+  }
+  s += "</g>";
+  for (const y of [top, bottom]) {
+    s += rect(0, y - 7, w, 14, 0, "#d8a23a", 'opacity=".55"') + `<path d="M0 ${y}H${w}" stroke="#231f38" stroke-width="14" stroke-dasharray="26 26" opacity=".75"/>`;
+    for (let x = 110; x < w; x += 160) s += circle(x, y, 26, "#ffd98a", 'opacity=".22" filter="url(#f9)"') + circle(x, y, 5, "#ffe9b8", 'opacity=".9"');
+  }
+  // Licht der Fenster fällt schräg herein
+  for (let x = 60; x < w; x += 320) s += `<path d="M${x} 0H${x + 190}L${x + 130} 190H${x - 60}Z" fill="#a8d0ff" opacity=".08"/><path d="M${x - 60} ${h - 190}H${x + 130}L${x + 190} ${h}H${x}Z" fill="#a8d0ff" opacity=".08"/>`;
+  // Vorn (rechts): Trittstufe zum Fahrer
+  return s + rect(w - 56, 0, 56, h, 0, "#14111f", 'opacity=".6"') + `<path d="M${w - 58} 0V${h}" stroke="#d8a23a" stroke-width="6" opacity=".6"/>`;
+}
+
+/** Raststätte: Fliesen im Schachbrett, Krümel und Kassenzettel */
+function restStop(w: number, h: number, rnd: Rnd): string {
+  let s = "";
+  const k = 110;
+  for (let y = 0; y < h / k; y++) for (let x = 0; x < w / k; x++) {
+    s += rect(x * k + 2, y * k + 2, k - 4, k - 4, 5, (x + y) % 2 ? "#4a3a36" : "#2e2a33", `opacity="${(0.8 + rnd() * 0.2).toFixed(2)}"`) + `<path d="M${x * k + 10} ${y * k + 7}H${x * k + k - 12}" stroke="#d8b090" stroke-width="1.8" opacity=".25"/>`
+      + ((x + y) % 2 ? `<path d="M${x * k + k / 2} ${y * k + 38}l17 17l-17 17l-17 -17Z" fill="#8a4a34" opacity=".5"/>` : "");
+  }
+  for (let i = 0; i < 8; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(24 + rnd() * 12).toFixed(), "none", 'stroke="#1c100c" stroke-width="5" opacity=".45"');
+  for (let i = 0; i < 80; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(2 + rnd() * 3).toFixed(1), rnd() < 0.5 ? "#e0b070" : "#f0e0c4", 'opacity=".4"');
+  for (let i = 0; i < 9; i++) s += `<g transform="translate(${(60 + rnd() * (w - 120)).toFixed()} ${(60 + rnd() * (h - 120)).toFixed()}) rotate(${(rnd() * 360).toFixed()})" opacity=".5"><path d="M-10 -20H10V20L5 15L0 20L-5 15L-10 20Z" fill="#cfc6bc"/><path d="M-6 -12H6M-6 -5H6M-6 2H2" stroke="#4a4248" stroke-width="2"/></g>`;
+  return s;
+}
+
 const ROOM: Record<RoomId, { draw: (w: number, h: number, rnd: Rnd) => string; wall: [string, string]; edge: string; shine: string }> = {
   wohnzimmer: { draw: livingRoom, wall: ["#6a4353", "#26161f"], edge: "#ffb48a", shine: "#ffb07a" },
   kueche: { draw: kitchen, wall: ["#5f8796", "#1d2e38"], edge: "#a8ecff", shine: "#8fd8ff" },
   garten: { draw: garden, wall: ["#7a5636", "#2c1c10"], edge: "#a5e58a", shine: "#c8ff9a" },
   keller: { draw: cellar, wall: ["#39426a", "#171b30"], edge: "#7ff5e6", shine: "#7f94ff" },
+  reisebus: { draw: coach, wall: ["#d9dbe6", "#4a5070"], edge: "#ff9ac8", shine: "#ffc0dc" },
+  raststaette: { draw: restStop, wall: ["#b8763e", "#3a2014"], edge: "#ffcf8a", shine: "#ffd090" },
 };
 
 export function groundSvg(room: RoomId, w: number, h: number): string {

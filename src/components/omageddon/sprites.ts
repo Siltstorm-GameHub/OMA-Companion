@@ -8,6 +8,7 @@
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 import { HOUSE_SPRITES } from "./house";
+import { TRIP_SPRITES } from "./trip";
 import { anim, blur, fill, GOLD, INK, ink, line, linear, mirror, radial, range, RED, sprite, TEAL, type SpriteDef } from "./svg";
 
 const LENSES = {
@@ -238,6 +239,7 @@ const SPRITES = {
   boss: anim(range(4).map((f) => bossFrame(f, false)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(false)),
   bossAngry: anim(range(4).map((f) => bossFrame(f, true)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(true)),
   ...HOUSE_SPRITES,
+  ...TRIP_SPRITES,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
   shot: sprite(`<rect x="-22" y="-22" width="44" height="44" rx="9" fill="url(#o)" ${ink(7)}/><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#fff"/>`, [-34, -34, 68, 68], 0.46, radial("o", 'cx=".5" cy=".5" r=".7"', [[0, "#ffd0e4"], [0.5, "#ff3d86"], [1, "#a00a4c"]])),
@@ -252,6 +254,8 @@ const SPRITES = {
   flare: shape(`<path d="M0 -96L9 -9L96 0L9 9L0 96L-9 9L-96 0L-9 -9Z" fill="#fff"/><path d="M0 -50L22 -22L50 0L22 22L0 50L-22 22L-50 0L-22 -22Z" fill="#fff" opacity=".5" filter="url(#f5)"/>`, [-100, -100, 200, 200]),
   streak: shape(`<path d="M-90 0Q20 -13 88 0Q20 13 -90 0Z" fill="#fff"/>`, [-100, -20, 200, 40]),
   shard: shape(`<path d="M-34 -20L6 -38L38 -4L14 34L-24 26Z" fill="#fff"/><path d="M6 -38L38 -4L2 2Z" fill="#000" opacity=".18"/><path d="M-24 26L14 34L2 2Z" fill="#000" opacity=".35"/>`, [-50, -50, 100, 100]),
+  /** Pfeilspitze nach unten */
+  chevron: shape(line("M-70 -26L0 26L70 -26", "#fff", 26), [-90, -60, 180, 120]),
   spark: shape(`<rect x="-40" y="-40" width="80" height="80" rx="6" fill="#fff"/>`, [-50, -50, 100, 100]),
   dot: shape(`<circle r="44" fill="#fff"/>`, [-50, -50, 100, 100]),
   strand: shape(line("M-70 12C-50 -46 -18 -30 -22 0C-26 28 4 34 12 4C20 -30 46 -30 68 -8", "#fff", 12), [-90, -60, 180, 120]),
@@ -271,5 +275,7 @@ const SPRITES = {
 export type SpriteName = keyof typeof SPRITES;
 export const SPRITE_DEFS = SPRITES as Record<SpriteName, SpriteDef>;
 export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${encodeURIComponent(SPRITE_DEFS[name].svg)}`;
+/** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
+export const TRIP_ONLY = new Set(Object.keys(TRIP_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry"];
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry", "blanket", "suitcase", "gift", "giftOpen", "guide", "guideCall", "barista", "baristaAngry"];

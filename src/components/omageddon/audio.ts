@@ -2,7 +2,7 @@
 // OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
 // ============================================
 
-export type Sfx = "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt" | "zap";
+export type Sfx = "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt" | "zap" | "horn" | "slide" | "steam";
 
 export interface Levels { sfx: number; music: number }
 const LEVELS_KEY = "omageddon-lautstaerke";
@@ -10,7 +10,7 @@ const LEVELS_KEY = "omageddon-lautstaerke";
 const MAX_SFX = 0.8, MAX_MUSIC = 0.7;
 
 /** Mindestabstand gleicher Töne in ms, sonst wird es im Getümmel zu Rauschen */
-const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50, bolt: 110, ram: 60 };
+const GAP: Partial<Record<Sfx, number>> = { hit: 45, kill: 50, coin: 35, stab: 60, beam: 60, shot: 80, spray: 130, sweep: 60, parry: 50, bolt: 110, ram: 60, charge: 120 };
 
 class GameAudio {
   /** Von der Musik mitbenutzt (music.ts) */
@@ -150,6 +150,9 @@ class GameAudio {
       case "call": [660, 880, 660].forEach((f, i) => this.tone("sine", f, f, 0.14, 0.2, i * 0.13)); break;
       case "suck": this.tone("sawtooth", 70, 260, 1.7, 0.1); this.hiss(2600, 1.8, 0.2); break;
       case "fence": this.tone("square", 1200, 300, 0.3, 0.07); this.tone("sawtooth", 120, 118, 0.6, 0.1, 0.1); break;
+      case "horn": for (const at of [0, 0.22]) { this.tone("square", 392, 390, 0.15, 0.06, at); this.tone("square", 494, 492, 0.15, 0.06, at); } break;
+      case "slide": this.hiss(2200, 1.1, 0.2); this.tone("sawtooth", 520, 260, 0.9, 0.05); break;
+      case "steam": this.hiss(7000, 0.8, 0.4); break;
       case "won": [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.4, 0.2, i * 0.12)); break;
       case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone("triangle", f, f * 0.97, 0.4, 0.2, i * 0.18)); break;
     }

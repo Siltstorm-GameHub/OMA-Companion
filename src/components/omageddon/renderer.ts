@@ -6,12 +6,12 @@
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
-import { ARENA_H, ARENA_W, ELITE, ENEMIES, HELFI, VACUUM, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
-import { slotOffset, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
+import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, HELFI, VACUUM, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { FOOD_TINT } from "./house";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
 import { Quality, QUALITY } from "./quality";
-import { FLASH_SPRITES, SPRITE_DEFS, type SpriteName } from "./sprites";
+import { FLASH_SPRITES, SPRITE_DEFS, TRIP_ONLY, type SpriteName } from "./sprites";
 
 /** Texturpixel je Welt-Einheit (Luft nach oben für hochauflösende Bildschirme) */
 const TEX_RES = 2.5;
@@ -19,7 +19,9 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>>; outline: Partial<Record<SpriteName, Texture>> };
-let texturesReady: Promise<Textures> | null = null;
+/** Gemeinsame Bilder und die nur für die Kaffeefahrt, erst bei Bedarf geladen */
+const texturesReady: { all?: Promise<unknown>; trip?: Promise<unknown> } = {};
+const textures = { frames: {}, flash: {}, outline: {} } as Textures;
 
 async function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
   const img = new Image();
@@ -71,26 +73,24 @@ function loadGround(room: RoomId): Promise<Texture> {
   return t;
 }
 
-function loadTextures(): Promise<Textures> {
-  return (texturesReady ??= (async () => {
-    const out = { frames: {}, flash: {}, outline: {} } as Textures;
-    await Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).map(async (name) => {
-      const { svg, frames, box, scale } = SPRITE_DEFS[name];
-      // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
-      const k = scale < 0.05 ? 1.2 : scale * TEX_RES;
-      const pics = await Promise.all((frames ?? [svg]).map((f) => rasterize(f, box[2] * k, box[3] * k)));
-      const tex = pics.map((c) => Texture.from(c));
-      out[name] = tex[0];
-      out.frames[name] = tex;
-      if (FLASH_SPRITES.includes(name)) out.flash[name] = pics.map((c) => Texture.from(whiten(c)));
-      if (/^(oma|hilde|rosi|gerda|heinz)(Normal|Low|Level)$/.test(name)) out.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
-    }));
-    return out;
-  })());
+export async function loadTextures(scenario: ScenarioId): Promise<Textures> {
+  const load = (trip: boolean) => Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).filter((n) => TRIP_ONLY.has(n) === trip).map(async (name) => {
+    const { svg, frames, box, scale } = SPRITE_DEFS[name];
+    // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
+    const k = scale < 0.05 ? 1.2 : scale * TEX_RES;
+    const pics = await Promise.all((frames ?? [svg]).map((f) => rasterize(f, box[2] * k, box[3] * k)));
+    const tex = pics.map((c) => Texture.from(c));
+    textures[name] = tex[0];
+    textures.frames[name] = tex;
+    if (FLASH_SPRITES.includes(name)) textures.flash[name] = pics.map((c) => Texture.from(whiten(c)));
+    if (/^(oma|hilde|rosi|gerda|heinz)(Normal|Low|Level)$/.test(name)) textures.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
+  }));
+  await Promise.all([(texturesReady.all ??= load(false)), scenario === "kaffeefahrt" && (texturesReady.trip ??= load(true))]);
+  return textures;
 }
 
-const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0x7e9cf0, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0x4a5378 };
-const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff };
+const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0x7e9cf0, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0x4a5378, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428 };
+const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a };
 /** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
 const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
 
@@ -129,6 +129,7 @@ export class GameRenderer {
   private floor!: Sprite;
   private room: RoomId | null = null;
   private pull = 0;
+  private lean = 0;
   private dead = false;
 
   private drawn: OmageddonEngine | null = null;
@@ -175,9 +176,9 @@ export class GameRenderer {
   /** Wackeln und Blitzen reduzieren (Systemeinstellung „Bewegung reduzieren“) */
   calm = false;
 
-  async init(host: HTMLElement, room: RoomId): Promise<void> {
+  async init(host: HTMLElement, room: RoomId, scenario: ScenarioId): Promise<void> {
     const [tex, first] = await Promise.all([
-      loadTextures(),
+      loadTextures(scenario),
       loadGround(room),
       this.app.init({
         resizeTo: host, background: "#06070f", antialias: true, preference: "webgl", autoStart: false, sharedTicker: false,
@@ -473,6 +474,17 @@ export class GameRenderer {
           break;
         case "escape": this.emit("puff", 6, { x: e.x, y: e.y, speed: 3, size: 50, life: 30, tint: 0xd8dcec, alpha: 0.5 }); break;
         case "call": for (const [r, m] of [[110, 22], [180, 32], [250, 42]]) this.ring(e.x, e.y, r, 0x5ff5e2, m); break;
+        case "curve": this.flashAt(g.x, g.y, 300, 0xffd04a, 0.35, 16); break;
+        case "slide":
+          this.shake = Math.max(this.shake, 6);
+          this.emit("puff", 6, { x: g.x, y: g.y + 40, speed: 4, size: 36, life: 26, tint: 0xd8cfe8, alpha: 0.4 });
+          break;
+        case "roll": case "snap":
+          this.emit("puff", 3, { x: e.x, y: e.y + 18, speed: 2.5, size: 38, life: 20, tint: 0xc8cde0, alpha: 0.4 });
+          if (e.type === "snap") this.flashAt(e.x, e.y, 130, 0xffb13d, 0.6, 10);
+          break;
+        case "rally": for (const [r, m] of [[130, 20], [240, 30], [340, 40]]) this.ring(e.x, e.y, r, 0xff5c4d, m); break;
+        case "steam": this.shake = Math.max(this.shake, 6); this.flashAt(e.x, e.y, 420, 0xfff0dc, 0.6, 14); break;
         case "suck": this.pull = 0; this.shake = Math.max(this.shake, 6); break;
         case "phase":
           this.shake = e.phase === 3 ? 22 : 12;
@@ -665,7 +677,7 @@ export class GameRenderer {
     }
     this.time += dt;
     const px = lerp(g.px, g.x, alpha), py = lerp(g.py, g.y, alpha);
-    this.camera(px, py, dt);
+    this.camera(px, py, dt, g.slide);
     this.used.clear();
     this.updateRoom(g);
     this.drawRoom(g);
@@ -754,7 +766,7 @@ export class GameRenderer {
       l.alpha = 0.75;
       if (dt > 0 && Math.random() < dt * 0.25) this.emit("ember", 1, { x: b.x - b.vx * 2, y: b.y - b.vy * 2, speed: 0.4, size: 20, life: 14, tint: 0xff3d86 });
     }
-    this.drawDanger(g, alpha);
+    this.drawDanger(g, alpha, dt);
     this.drawHero(g, px, py, dt);
 
     for (const [key, s] of this.sprites) if (!this.used.has(key)) { this.sprites.delete(key); this.born.delete(key); this.recycle(s); }
@@ -764,7 +776,7 @@ export class GameRenderer {
     this.app.render();
   }
 
-  private camera(px: number, py: number, dt: number): void {
+  private camera(px: number, py: number, dt: number, slide: number): void {
     const w = this.app.screen.width, h = this.app.screen.height;
     this.viewW = w;
     this.viewH = h;
@@ -781,26 +793,46 @@ export class GameRenderer {
     const k = this.calm ? 0 : this.shake;
     this.shake = this.shake < 0.3 ? 0 : this.shake * Math.pow(0.87, dt);
     this.world.scale.set(this.zoom);
-    this.world.position.set(w / 2 - cx * this.zoom + Math.sin(this.time * 2.1) * k, h / 2 - cy * this.zoom + Math.cos(this.time * 2.7) * k);
+    // In Kurven neigt sich das Bild ein wenig mit
+    this.lean += ((this.calm ? 0 : slide * 9) - this.lean) * Math.min(1, dt * 0.12);
+    this.world.position.set(w / 2 - cx * this.zoom + Math.sin(this.time * 2.1) * k, h / 2 - (cy + this.lean) * this.zoom + Math.cos(this.time * 2.7) * k);
   }
 
   /** Pfützen und Hindernisse des Raums */
   private drawRoom(g: OmageddonEngine): void {
     const { slick, blocks } = g.room;
     slick.forEach((p, i) => {
-      const s = this.keep(`sl${this.room}${i}`, this.ground, "slick", p.r / 97);
+      const s = this.keep(`sl${this.room}${i}`, this.ground, this.room === "raststaette" ? "coffee" : "slick", p.r / 97);
+      if (this.room === "raststaette") s.alpha = 0.75;
       s.position.set(p.x, p.y);
       s.scale.y = s.scale.x * 1.15;
     });
     blocks.forEach((b, i) => {
       const s = this.keep(`bk${this.room}${i}`, this.actors, b.kind);
       s.position.set(b.x, b.y);
-      s.zIndex = b.y + (b.kind === "bed" ? 20 : 38);
+      s.zIndex = b.y + (b.kind === "bed" ? 20 : b.kind === "seat" ? 26 : 38);
     });
+    if (g.curve) this.drawCurve(g.curve);
+  }
+
+  /** Pfeile am Boden zeigen, wohin gleich alles rutscht */
+  private drawCurve(c: Curve): void {
+    const warn = c.warn > 0, flow = this.calm ? 0 : (this.time * (warn ? 2.2 : 7)) % 150;
+    for (let col = 0; col < 7; col++) for (let row = 0; row < 8; row++) {
+      const y = row * 150 - 40 + (c.dir > 0 ? flow : 150 - flow);
+      const s = this.keep(`cv${col}-${row}`, this.decals, "chevron");
+      s.position.set(110 + col * 213, y);
+      s.width = 78;
+      s.height = 52;
+      s.rotation = c.dir > 0 ? 0 : Math.PI;
+      s.tint = warn ? 0xffd04a : 0xff8a4a;
+      const fade = Math.max(0, Math.min(1, y / 90, (ARENA_H - y) / 90));
+      s.alpha = fade * (warn ? (0.35 + (this.calm ? 0.2 : 0.3 * Math.abs(Math.sin(this.time * 0.13)))) * Math.min(1, (CURVE.warn - c.warn) / 15) : 0.5 * Math.min(1, c.hold / 20));
+    }
   }
 
   /** Fliegendes Essen mit Landepunkt, HELFIs Lichtschranken */
-  private drawDanger(g: OmageddonEngine, alpha: number): void {
+  private drawDanger(g: OmageddonEngine, alpha: number, dt: number): void {
     for (const b of g.bombs) {
       const t = Math.min(1, (b.t + alpha) / b.total), x = lerp(b.x0, b.x1, t), y = lerp(b.y0, b.y1, t);
       const m = this.keep(`bm${b.id}`, this.decals, "mark", b.radius / 36);
@@ -812,9 +844,25 @@ export class GameRenderer {
       l.height = l.width * 0.65;
       l.tint = 0xff2d55;
       l.alpha = 0.6;
-      const s = this.keep(`bo${b.id}`, this.air, `food${b.food as 0 | 1 | 2 | 3}`);
+      const s = this.keep(`bo${b.id}`, this.air, `food${b.food as 0 | 1 | 2 | 3 | 4}`);
       s.position.set(x, y - 4 * t * (1 - t) * 150);
       s.rotation = t * 8 + b.id;
+    }
+    for (const p of g.spills) {
+      const hot = Math.max(0, Math.min(1, (p.life - BARISTA.cool) / 40)), size = BARISTA.radius / 97;
+      const s = this.keep(`pf${p.id}`, this.decals, "coffee", size);
+      s.position.set(p.x, p.y);
+      s.scale.y = s.scale.x;
+      s.alpha = hot > 0 ? 1 : Math.min(0.55, p.life / 60);
+      // Heiß glüht und dampft, abgekühlt ist er harmlos
+      if (!hot) continue;
+      const l = this.keep(`pg${p.id}`, this.light, "glow");
+      l.position.set(p.x, p.y);
+      l.width = BARISTA.radius * 3;
+      l.height = l.width * 0.7;
+      l.tint = 0xff5a1f;
+      l.alpha = 0.75 * hot;
+      if (dt > 0 && Math.random() < dt * 0.05) this.emit("puff", 1, { x: p.x, y: p.y - 14, angle: -Math.PI / 2, spread: 0.5, speed: 1.6, size: 30, life: 34, tint: 0xfff0dc, alpha: 0.4 });
     }
     for (const f of g.fences) {
       const flat = f.w > f.h, length = Math.max(f.w, f.h), warn = f.warn > 0;
@@ -844,7 +892,9 @@ export class GameRenderer {
       const x = lerp(e.px, e.x, alpha), y = lerp(e.py, e.y, alpha);
       const boss = !!ENEMIES[e.kind].boss;
       const rush = e.kind === "vacuum" && e.mode === 2, dizzy = e.kind === "vacuum" && e.mode === 3, suck = e.kind === "mixer" && e.mode === 1;
-      const name: SpriteName = e.kind === "boss" && e.hp < e.maxHp * HELFI.angryBelow ? "bossAngry" : e.kind === "helfi" && e.mode === 1 ? "helfiAngry" : e.kind;
+      const name: SpriteName = e.kind === "boss" && e.hp < e.maxHp * HELFI.angryBelow ? "bossAngry" : e.kind === "helfi" && e.mode === 1 ? "helfiAngry" : e.kind === "barista" && e.hp < e.maxHp / 2 ? "baristaAngry"
+        : e.kind === "gift" && e.mode > 0 ? "giftOpen" : e.kind === "guide" && e.windup > 0 ? "guideCall" : e.kind;
+      const leap = e.mode === 2 && e.kind === "blanket", flat = e.mode === 3 && e.kind === "blanket", still = e.kind === "gift" && e.mode === 0;
       const sh = this.keep(`es${e.id}`, this.decals, "shadow", e.radius / 34);
       sh.position.set(x, y + e.radius * (boss ? 1.2 : 1.05));
       const big = e.elite ? ELITE.radius : 1;
@@ -852,24 +902,24 @@ export class GameRenderer {
       const s = this.keep(key, this.actors, e.kind);
       const flash = g.phase === "wave" && e.flash < 4;
       const frames = (flash ? this.tex.flash : this.tex.frames)[name]!;
-      const tex = frames[Math.floor(this.time * (rush || suck ? 0.6 : e.kind === "bug" || e.kind === "phone" ? 0.22 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
+      const tex = frames[Math.floor(this.time * (rush || suck ? 0.6 : e.kind === "bug" || e.kind === "phone" || e.kind === "suitcase" || leap ? 0.22 : still ? 0.05 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
       if (s.texture !== tex) s.texture = tex;
       // Aufploppen beim Erscheinen, Hüpfen im Lauf, beim Ausholen zusammenziehen, beim Treffer kurz aufblähen
       const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale * big) / s.texture.width;
       const age = this.time - (this.born.get(key) ?? 0);
       const pop = age < 14 ? Math.min(1.12, 0.3 + age * 0.075) : 1;
       const wave = this.time * (boss ? 0.1 : 0.2) + e.id * 1.7;
-      const wob = Math.sin(wave), hop = e.kind === "snail" || e.kind === "vacuum" ? 0 : e.kind === "helfi" ? 10 + wob * 8 : Math.abs(Math.sin(wave)) * (e.kind === "phone" ? 9 : boss ? 7 : 5);
+      const wob = Math.sin(wave), hop = e.kind === "snail" || e.kind === "vacuum" || e.kind === "suitcase" || still || flat ? 0 : leap ? 46 * Math.sin((e.wait / BLANKET.leapTime) * Math.PI) : e.kind === "helfi" ? 10 + wob * 8 : Math.abs(Math.sin(wave)) * (e.kind === "phone" ? 9 : boss ? 7 : 5);
       const prep = e.windup > 0 ? 0.1 * Math.abs(Math.sin(this.time * 0.5)) + 0.06 : 0;
       const hit = flash ? 0.12 : 0;
       const flip = (e.kind === "snail" && heroX > x) || (e.kind === "phone" && e.x < e.px) ? -1 : 1;
-      s.scale.set(base * pop * flip * (1 + wob * 0.03 + prep + hit), base * pop * (1 - wob * 0.03 - prep * 0.7 + hit));
+      s.scale.set(base * pop * flip * (1 + wob * 0.03 + prep + hit), base * pop * (1 - wob * 0.03 - prep * 0.7 + hit) * (flat ? 0.55 : 1));
       s.position.set(x, y - hop);
-      s.rotation = dizzy ? Math.sin(this.time * 0.35) * 0.28 : suck ? Math.sin(this.time * 1.3) * 0.03 : e.kind === "snail" || e.kind === "vacuum" ? 0 : wob * (boss ? 0.04 : 0.08);
+      s.rotation = dizzy ? Math.sin(this.time * 0.35) * 0.28 : suck ? Math.sin(this.time * 1.3) * 0.03 : e.kind === "snail" || e.kind === "vacuum" || e.kind === "suitcase" || still || flat ? 0 : wob * (boss ? 0.04 : 0.08);
       s.zIndex = y + e.radius;
       s.tint = e.windup > 0 && !flash ? 0xffc2d6 : 0xffffff;
       if (e.windup > 0) this.glowAt(`eg${e.id}`, x, y - hop, e.radius * 5.5, 0xff2d78, 0.3 + 0.4 * Math.abs(Math.sin(this.time * 0.5)));
-      else if (boss) this.glowAt(`eg${e.id}`, x, y - hop, 420, name === "bossAngry" ? 0xff3040 : name === "helfiAngry" ? 0xff9a2e : BOSS_LIGHT[e.kind]!, 0.35);
+      else if (boss) this.glowAt(`eg${e.id}`, x, y - hop, 420, name === "bossAngry" || name === "baristaAngry" ? 0xff3040 : name === "helfiAngry" ? 0xff9a2e : BOSS_LIGHT[e.kind]!, 0.35);
       // Anführer der hohen Stufen: größer und golden umleuchtet
       if (e.elite) this.glowAt(`ee${e.id}`, x, y - hop, e.radius * 5, 0xffb020, 0.5);
       if (e.kind === "vacuum" && e.mode === 1) {
@@ -882,6 +932,19 @@ export class GameRenderer {
         l.tint = 0xff4d5e;
         l.alpha = 0.55;
       }
+      if (e.kind === "suitcase" && e.mode === 1) {
+        // Bahn quer durch den Raum: dazwischen ist zu sehen, wo frei bleibt
+        const l = this.keep(`ev${e.id}`, this.decals, "beam");
+        l.position.set(x, y + 10);
+        l.rotation = e.ax > 0 ? 0 : Math.PI;
+        l.width = ARENA_W - 60;
+        l.height = 64;
+        l.tint = 0xff4d5e;
+        l.alpha = 0.32;
+      }
+      if (e.kind === "barista" && (e.mode === 1 || e.mode === 2)) this.drawSteam(e, x, y, dt);
+      // Vom Reiseleiter angetrieben
+      if (e.haste > 0) this.glowAt(`eh${e.id}`, x, y + 8, e.radius * 4.2, 0xff3b30, 0.45 * Math.min(1, e.haste / 25));
       if (rush && dt > 0 && Math.random() < dt * 0.6) this.emit("puff", 1, { x: x - e.ax * 24, y: y + 18, speed: 0.8, size: 34, life: 22, tint: 0xc8cde0, alpha: 0.4 });
       if (suck) this.drawPull(x, y, heroX, heroY, dt);
       if (e.loot > 0) {
@@ -895,6 +958,27 @@ export class GameRenderer {
         t.position.set(x, y - hop + 4);
         t.zIndex = s.zIndex + 0.1;
         t.alpha = Math.min(1, e.tangle / 18);
+      }
+    }
+  }
+
+  /** Dampf des Vollautomaten: erst die Richtung am Boden, dann die Wolke */
+  private drawSteam(e: Enemy, x: number, y: number, dt: number): void {
+    const aim = e.mode === 1, a = Math.atan2(e.ay, e.ax), half = Math.acos(BARISTA.open);
+    for (const side of e.twin ? [0, Math.PI] : [0]) {
+      for (const k of [-0.66, 0, 0.66]) {
+        const l = this.keep(`st${e.id}${side}${k}`, this.decals, "beam");
+        l.position.set(x, y);
+        l.rotation = a + side + k * half;
+        l.width = BARISTA.range;
+        l.height = 190;
+        l.tint = aim ? 0xff4d5e : 0xffe3c8;
+        l.alpha = aim ? 0.2 + 0.3 * (1 - e.windup / BARISTA.aim) : 0.55;
+      }
+      if (!aim && dt > 0) {
+        const angle = a + side, sx = x + Math.cos(angle) * 60, sy = y + Math.sin(angle) * 60;
+        for (let i = 0; i < 2; i++) if (Math.random() < dt) this.emit("puff", 1, { x: sx, y: sy, angle, spread: half * 1.8, speed: 27, size: 92, life: 26, tint: 0xfff6ea, alpha: 0.7 });
+        if (Math.random() < dt) this.emit("streak", 1, { x: sx, y: sy, angle, spread: half * 1.7, speed: 30, size: 13, life: 16, tint: 0xffffff });
       }
     }
   }
@@ -967,6 +1051,14 @@ export class GameRenderer {
     pool.height = 600;
     pool.tint = ROOM_LIGHT[this.room ?? "wohnzimmer"];
     pool.alpha = 0.17;
+    if (g.wrapped > 0 && g.phase === "wave") {
+      const t = this.keep("hero-wrap", this.actors, "tangle", 1.35);
+      t.position.set(px, py + 14);
+      t.zIndex = py + 49;
+      t.tint = 0xff9a62;
+      t.alpha = Math.min(1, g.wrapped / 15);
+      this.glowAt("hero-warm", px, py + 14, 170, 0xff6a2e, 0.4);
+    }
     this.dust += moving ? dt : 0;
     if (this.dust > 11) {
       this.dust = 0;

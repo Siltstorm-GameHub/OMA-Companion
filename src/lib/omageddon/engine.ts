@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BASE_STATS, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -67,7 +67,15 @@ export interface Enemy {
   loot: number;
   /** Verstärkter Gegner */
   elite: boolean;
+  /** > 0: vom Reiseleiter angetrieben */
+  haste: number;
+  /** Vollautomat: dampft diesmal auch nach hinten */
+  twin: boolean;
 }
+/** Verschütteter heißer Kaffee: tut weh, bis er abgekühlt ist */
+export interface Spill { id: number; x: number; y: number; life: number; damage: number }
+/** Kurve im Reisebus: erst Warnung, dann rutscht alles. dir 1 = nach unten */
+export interface Curve { dir: 1 | -1; warn: number; hold: number }
 /** Essen im Bogenflug: trifft erst beim Aufprall, das Ziel ist vorher am Boden zu sehen */
 export interface Bomb { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; radius: number; food: number; by: EnemyKind }
 /** HELFIs Lichtschranke: erst Warnung, dann tut sie weh */
@@ -126,6 +134,9 @@ export type GameEvent =
   | { type: "call"; x: number; y: number }
   | { type: "suck"; x: number; y: number }
   | { type: "fence" }
+  /** Kurve angekündigt, alles rutscht los */
+  | { type: "curve" | "slide" }
+  | { type: "snap" | "steam" | "rally" | "roll"; x: number; y: number }
   /** HELFI wechselt die Phase (2 = ruft Geräte, 3 = Der Absturz) */
   | { type: "phase"; x: number; y: number; phase: number }
   | { type: "waveStart" | "waveEnd" | "won" | "lost" };
@@ -150,6 +161,8 @@ const FANG_SPEED = 8.5;
 const HURT_COOLDOWN = 32;
 const MARK_TICKS = 48;
 const MAX_DROPS = 140;
+/** Bild des Kaffeebechers unter den Wurfgeschossen */
+const CUP = 4;
 const CELL = 80;
 const COLS = Math.ceil(ARENA_W / CELL) + 1;
 const ROWS = Math.ceil(ARENA_H / CELL) + 1;
@@ -201,6 +214,14 @@ export class OmageddonEngine {
   turrets: Turret[] = [];
   bombs: Bomb[] = [];
   fences: Fence[] = [];
+  spills: Spill[] = [];
+  curve: Curve | null = null;
+  /** So weit rutscht gerade alles je Tick (Reisebus) */
+  slide = 0;
+  /** > 0: in eine Heizdecke gewickelt und langsamer */
+  wrapped = 0;
+  private curveIn = 0;
+  private lastRow = -9999;
   decoys: Decoy[] = [];
   /** Sofakissen: so viele Treffer werden noch abgefangen */
   shield = 0;
@@ -448,6 +469,9 @@ export class OmageddonEngine {
     this.spawnIn = 30;
     this.boss = this.mixerEnemy = null;
     this.decoys.length = this.thorned.length = 0;
+    this.curve = null;
+    this.slide = this.wrapped = 0;
+    this.curveIn = CURVE.first;
     this.shield = this.own.kissen ?? 0;
     this.soups = this.own.suppe ?? 0;
     this.sprint = 0;
@@ -469,7 +493,7 @@ export class OmageddonEngine {
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.decoys.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.spills.length = this.decoys.length = 0;
     this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
@@ -546,6 +570,7 @@ export class OmageddonEngine {
     if (this.phase !== "wave") return;
     this.frame++;
     this.waveTicks--;
+    if (this.room.curves) this.updateCurve();
     this.movePlayer();
     this.spawn();
     this.updateItems();
@@ -561,8 +586,29 @@ export class OmageddonEngine {
     if (this.phase !== "wave") return;
     this.updateFences();
     if (this.phase !== "wave") return;
+    this.updateSpills();
+    if (this.phase !== "wave") return;
     this.updateDrops();
     if (this.waveTicks <= 0 || (this.boss && this.boss.hp <= 0)) this.endWave();
+  }
+
+  /** Reisebus: kündigt Kurven an und lässt dann alles zur Seite rutschen */
+  private updateCurve(): void {
+    this.slide = 0;
+    const c = this.curve;
+    if (!c) {
+      if (--this.curveIn > 0) return;
+      this.curve = { dir: this.rng.next() < 0.5 ? -1 : 1, warn: CURVE.warn, hold: CURVE.hold };
+      this.events.push({ type: "curve" });
+    } else if (c.warn > 0) {
+      if (--c.warn === 0) this.events.push({ type: "slide" });
+    } else if (--c.hold > 0) {
+      // Weich hinein und wieder heraus
+      this.slide = c.dir * CURVE.push * (this.wave === 1 ? CURVE.gentle : 1) * Math.min(1, (CURVE.hold - c.hold) / 18, c.hold / 18);
+    } else {
+      this.curve = null;
+      this.curveIn = CURVE.every;
+    }
   }
 
   private movePlayer(): void {
@@ -577,7 +623,7 @@ export class OmageddonEngine {
     if (this.hero === "rosi") this.updateRush();
     let vx = 0, vy = 0;
     if (this.moveDir > 0) {
-      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1) * (this.rushing ? RUSH.speed : 1) * (this.sprint > 0 ? 1 + ITEM_FX.sprintSpeed : 1);
+      const v = PLAYER_SPEED * Math.max(0.4, 1 + this.stats.speed / 100) * (this.slowed ? PUDDLE_SLOW : 1) * (this.wrapped > 0 ? BLANKET.wrapSlow : 1) * (this.rushing ? RUSH.speed : 1) * (this.sprint > 0 ? 1 + ITEM_FX.sprintSpeed : 1);
       vx = DIR_X[this.moveDir - 1] * v;
       vy = DIR_Y[this.moveDir - 1] * v;
     }
@@ -594,12 +640,13 @@ export class OmageddonEngine {
       vy += (dy / d) * MIXER.pull;
     }
     this.x += vx;
-    this.y += vy;
+    this.y += vy + this.slide;
     this.unblock(this, PLAYER_RADIUS * 0.7);
     this.x = clamp(this.x, PLAYER_RADIUS, ARENA_W - PLAYER_RADIUS);
     this.y = clamp(this.y, PLAYER_RADIUS, ARENA_H - PLAYER_RADIUS);
     if (this.hurtCd > 0) this.hurtCd--;
     if (this.sprint > 0) this.sprint--;
+    if (this.wrapped > 0) this.wrapped--;
     if (this.stats.regen > 0 && this.hp < this.stats.maxHp) {
       this.hp = Math.min(this.stats.maxHp, this.hp + (0.12 + this.stats.regen * 0.09) / FPS);
     }
@@ -689,7 +736,12 @@ export class OmageddonEngine {
     if (--this.spawnIn <= 0 && this.waveTicks > 2 * FPS) {
       this.spawnIn = Math.round(def.every[0] + (def.every[1] - def.every[0]) * progress);
       const size = Math.round(def.size[0] + (def.size[1] - def.size[0]) * progress) * this.def.size;
-      const kind = this.pickKind(def.mix);
+      let kind = this.pickKind(def.mix);
+      if (kind === "suitcase") {
+        if (this.frame - this.lastRow >= SUITCASE.pause) { this.suitcaseRow(); return this.updateMarks(); }
+        // Nie zwei Reihen auf einmal
+        kind = "bug";
+      }
       // Gruppen erscheinen zusammen, aber nie direkt neben der Figur
       let cx = 0, cy = 0;
       for (let tries = 0; tries < 12; tries++) {
@@ -703,6 +755,26 @@ export class OmageddonEngine {
         this.mark(kind, cx + this.rng.range(-95, 95), cy + this.rng.range(-95, 95));
       }
     }
+    this.updateMarks();
+  }
+
+  /** Koffer in einer Reihe am Rand gegenüber der Figur; ein Stück bleibt frei, ebenso die Bahnen mit Hindernissen */
+  private suitcaseRow(): void {
+    this.lastRow = this.frame;
+    const x = this.x > 450 && (this.x > W - 450 || this.rng.next() < 0.5) ? 40 : W - 40, r = ENEMIES.suitcase.radius;
+    const lanes: number[] = [];
+    for (let y = 56; y < H - 40; y += SUITCASE.lane) if (!this.room.blocks.some((b) => Math.abs(b.y - y) < b.r + r)) lanes.push(y);
+    // Die Lücke liegt an einer Stelle, an der mehrere Bahnen nebeneinander frei sind
+    const starts = lanes.filter((y, i) => i + SUITCASE.gap <= lanes.length && lanes[i + SUITCASE.gap - 1] - y < SUITCASE.lane * SUITCASE.gap);
+    const from = starts[this.rng.int(starts.length)];
+    for (const y of lanes) {
+      if (y >= from && y < from + SUITCASE.lane * SUITCASE.gap) continue;
+      if (this.enemies.length + this.marks.length >= MAX_ENEMIES) return;
+      this.marks.push({ id: this.nextId++, x, y, t: MARK_TICKS, kind: "suitcase" });
+    }
+  }
+
+  private updateMarks(): void {
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const m = this.marks[i];
       if (--m.t > 0) continue;
@@ -744,10 +816,16 @@ export class OmageddonEngine {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
       damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
       radius: elite ? Math.round(d.radius * ELITE.radius) : d.radius, elite,
-      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0,
+      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, haste: 0, twin: false,
     };
     this.enemies.push(e);
     if (kind === "mixer") this.mixerEnemy = e;
+    if (kind === "suitcase") {
+      e.mode = 1;
+      e.windup = SUITCASE.aim;
+      e.ax = x < W / 2 ? 1 : -1;
+      e.speed = d.speed;
+    }
     if (d.boss && !helper) {
       this.boss = e;
       e.t = 0;
@@ -882,6 +960,56 @@ export class OmageddonEngine {
           if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: bossesOf(this.scenarioId)[0] });
         }
         if (share < HELFI.crashBelow) this.crash(e);
+      } else if (e.kind === "blanket" || e.kind === "gift") {
+        const k = e.kind === "blanket" ? BLANKET : GIFT;
+        if (e.mode === 2) {
+          dx = e.ax;
+          dy = e.ay;
+          go = k.leap / e.speed;
+          if (--e.wait <= 0) { e.mode = 3; e.wait = e.kind === "blanket" ? BLANKET.flat : GIFT.rest; }
+        } else if (e.mode === 3) {
+          go = 0;
+          if (--e.wait <= 0) { e.mode = 0; e.t = 0; }
+        } else if (e.mode === 1) {
+          go = 0;
+          if (--e.windup <= 0) {
+            e.mode = 2;
+            e.wait = k.leapTime;
+            e.ax = dx;
+            e.ay = dy;
+            this.events.push({ type: "snap", x: e.x, y: e.y });
+          }
+        } else {
+          // Die Decke flattert nur bis auf Sprungweite heran
+          if (e.kind === "gift" || d < BLANKET.near) go = 0;
+          if (d < k.range && (e.kind === "gift" || e.t >= BLANKET.rest)) { e.mode = 1; e.windup = k.aim; }
+        }
+      } else if (e.kind === "suitcase") {
+        dx = e.ax;
+        dy = 0;
+        go = 0;
+        if (e.mode === 2) {
+          go = SUITCASE.roll / e.speed;
+          // Am anderen Ende rollt er hinaus
+          if (e.ax > 0 ? e.x >= W - e.radius - 1 : e.x <= e.radius + 1) { e.hp = 0; escaped = true; }
+        } else if (--e.windup <= 0) {
+          e.mode = 2;
+          this.events.push({ type: "roll", x: e.x, y: e.y });
+        }
+      } else if (e.kind === "guide") {
+        go = e.windup > 0 ? 0 : d > 430 ? 1 : d < 300 ? -0.8 : 0;
+        if (e.windup > 0) {
+          if (--e.windup === 0) {
+            this.events.push({ type: "rally", x: e.x, y: e.y });
+            for (const o of enemies) if (o !== e && !ENEMIES[o.kind].boss && dist(o.x - e.x, o.y - e.y) < GUIDE.range) o.haste = GUIDE.haste;
+          }
+        } else if (e.t >= GUIDE.every) {
+          e.t = 0;
+          e.windup = GUIDE.aim;
+        }
+      } else if (e.kind === "barista") {
+        go = this.barista(e, dx, dy, d);
+        if (this.phase !== "wave") return;
       } else if (e.kind === "boss") {
         go = e.windup > 0 ? 0 : 1;
         if (e.windup > 0) {
@@ -896,6 +1024,10 @@ export class OmageddonEngine {
       if (e.tangle > 0) {
         e.tangle--;
         go *= TANGLE_SLOW;
+      }
+      if (e.haste > 0) {
+        e.haste--;
+        if (e.mode !== 2) go *= GUIDE.speed;
       }
 
       // Auseinanderschieben, damit sich Gruppen nicht stapeln
@@ -920,12 +1052,14 @@ export class OmageddonEngine {
         }
       }
       const isBoss = !!ENEMIES[e.kind].boss;
-      const spread = isBoss || e.mode === 2 ? 0 : 1.6;
-      const nx = e.x + dx * e.speed * go + sx * spread + e.kx, ny = e.y + dy * e.speed * go + sy * spread + e.ky;
+      // Rollkoffer halten ihre Bahn, springende Decken und Geschenke fliegen über alles hinweg
+      const rolls = e.kind === "suitcase", leaps = e.mode === 2 && (e.kind === "blanket" || e.kind === "gift");
+      const spread = isBoss || rolls || e.mode === 2 ? 0 : 1.6;
+      const nx = e.x + dx * e.speed * go + sx * spread + e.kx, ny = e.y + dy * e.speed * go + sy * spread + e.ky + (rolls ? 0 : this.slide * (isBoss ? CURVE.boss : 1));
       e.x = clamp(nx, e.radius, W - e.radius);
       e.y = clamp(ny, e.radius, H - e.radius);
       let hit = e.x !== nx || e.y !== ny;
-      if (!isBoss && this.unblock(e, e.radius * 0.8)) {
+      if (!isBoss && !rolls && !leaps && this.unblock(e, e.radius * 0.8)) {
         hit = true;
         // Seitlich vorbei, sonst bleiben Gegner genau hinter dem Hindernis hängen
         if (e.mode !== 2) {
@@ -949,7 +1083,7 @@ export class OmageddonEngine {
           e.rammed = this.frame;
           rammed.push(e);
         } else if (e.kind === "phone" && (e.loot > 0 || this.coins > 0)) this.steal(e);
-        else if (this.frame - e.rammed > 30) this.hurt(e.damage, e.kind, e);
+        else if (this.frame - e.rammed > 30 && this.hurt(e.damage, e.kind, e) && leaps && e.kind === "blanket") this.wrapped = BLANKET.wrap;
       }
       if (this.phase !== "wave") return;
     }
@@ -1038,6 +1172,54 @@ export class OmageddonEngine {
     return 0;
   }
 
+  /** Der Vollautomat: läuft, sagt eine Richtung an, bläst Dampf dorthin und verschüttet heißen Kaffee. Gibt das Lauftempo zurück. */
+  private barista(e: Enemy, dx: number, dy: number, d: number): number {
+    if (e.mode === 0) {
+      if (e.t < BARISTA.walk) return d > 140 ? 1 : 0;
+      e.mode = 1;
+      e.windup = BARISTA.aim;
+      e.ax = dx;
+      e.ay = dy;
+      e.twin = e.hp < e.maxHp / 2;
+    } else if (e.mode === 1) {
+      if (--e.windup > 0) return 0;
+      e.mode = 2;
+      e.wait = BARISTA.steam;
+      this.events.push({ type: "steam", x: e.x, y: e.y });
+    } else if (e.mode === 2) {
+      const along = (dx * e.ax + dy * e.ay) * (e.twin ? Math.sign(dx * e.ax + dy * e.ay) : 1);
+      if (d < BARISTA.range && along > BARISTA.open) this.hurt(e.damage, e.kind);
+      if (--e.wait > 0) return 0;
+      for (const side of e.twin ? [1, -1] : [1]) {
+        for (const at of [160, 260, 360]) this.spill(e.x + e.ax * at * side + this.rng.range(-35, 35), e.y + e.ay * at * side + this.rng.range(-35, 35), e.damage);
+      }
+      e.mode = 3;
+      e.wait = BARISTA.cups * BARISTA.cupEvery;
+    } else {
+      if (e.wait % BARISTA.cupEvery === 0) {
+        this.events.push({ type: "toss", x: e.x, y: e.y });
+        const reach = e.wait === BARISTA.cupEvery * BARISTA.cups ? 20 : 200;
+        this.toss(e.x, e.y - 60, this.x + this.rng.range(-reach, reach), this.y + this.rng.range(-reach, reach), BARISTA.flight, BARISTA.radius, e.damage, CUP, e.kind);
+      }
+      if (--e.wait <= 0) { e.mode = 0; e.t = 0; }
+    }
+    return 0;
+  }
+
+  private spill(x: number, y: number, damage: number): void {
+    if (this.spills.length >= BARISTA.maxSpills) this.spills.shift();
+    this.spills.push({ id: this.nextId++, x: clamp(x, 40, W - 40), y: clamp(y, 40, H - 40), life: BARISTA.hot + BARISTA.cool, damage: Math.max(1, damage - 2) });
+  }
+
+  private updateSpills(): void {
+    for (let i = this.spills.length - 1; i >= 0; i--) {
+      const s = this.spills[i];
+      if (--s.life <= 0) { this.spills.splice(i, 1); continue; }
+      if (s.life > BARISTA.cool && dist(s.x - this.x, (s.y - this.y - 20) / SLICK_FLAT) < BARISTA.radius) this.hurt(s.damage, "barista");
+      if (this.phase !== "wave") return;
+    }
+  }
+
   /** HELFI: sperrt den Raum mit Lichtschranken ab, ruft ab Phase 2 abwechselnd Geräte */
   private helfiAttack(e: Enemy, dx: number, dy: number): void {
     const turn = Math.floor(this.frame / (HELFI.every + 1)) % 2;
@@ -1078,6 +1260,7 @@ export class OmageddonEngine {
       if (++b.t < b.total) continue;
       swapRemove(this.bombs, i);
       this.events.push({ type: "splat", x: b.x1, y: b.y1, radius: b.radius, food: b.food });
+      if (b.food === CUP) this.spill(b.x1, b.y1, b.damage);
       if (dist(this.x - b.x1, this.y - b.y1) < b.radius + PLAYER_RADIUS * 0.4) this.hurt(b.damage, b.by);
       if (this.phase !== "wave") return;
     }
@@ -1118,9 +1301,9 @@ export class OmageddonEngine {
     }
   }
 
-  /** `touched`: Gegner, der die Figur berührt hat */
-  private hurt(raw: number, by: EnemyKind, touched?: Enemy): void {
-    if (this.hurtCd > 0) return;
+  /** `touched`: Gegner, der die Figur berührt hat. true = Treffer hat Leben gekostet */
+  private hurt(raw: number, by: EnemyKind, touched?: Enemy): boolean {
+    if (this.hurtCd > 0) return false;
     if (touched && this.own.strickjacke) this.thorned.push(touched);
     if (this.own.rollator) this.shove();
     if (this.own.struempfe) this.sprint = ITEM_FX.sprint * this.own.struempfe;
@@ -1128,7 +1311,7 @@ export class OmageddonEngine {
       this.shield--;
       this.hurtCd = HURT_COOLDOWN;
       this.events.push({ type: "block", x: this.x, y: this.y });
-      return;
+      return false;
     }
     this.hitBy = by;
     const armor = this.stats.armor;
@@ -1145,6 +1328,7 @@ export class OmageddonEngine {
       this.hp = Math.min(this.stats.maxHp, this.hp + heal);
       this.events.push({ type: "soup", x: this.x, y: this.y, heal });
     }
+    return true;
   }
 
   /** Rollator: schiebt alle in der Nähe weg */
@@ -1400,6 +1584,7 @@ export class OmageddonEngine {
       const c = this.drops[i];
       c.px = c.x;
       c.py = c.y;
+      if (this.slide !== 0) c.y = clamp(c.y + this.slide, 30, H - 30);
       const dx = this.x - c.x, dy = this.y - c.y;
       const d = dist(dx, dy);
       // Suppe bleibt stehen, bis Hilde sie braucht

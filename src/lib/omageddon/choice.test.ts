@@ -20,7 +20,7 @@ test("Letzte Auswahl: gemerkt je Mitglied, Gesperrtes und Unsinn fallen weg", ()
   saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 5, scenario: "haus" });
   assert.equal(loadChoice(store, "a", far).danger, 3);
   saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 3, scenario: "kaffeefahrt" });
-  assert.equal(loadChoice(store, "a", far, true).scenario, "haus", "noch nicht spielbar");
+  assert.deepEqual([loadChoice(store, "a", far).scenario, loadChoice(store, "a", far, true).scenario], ["haus", "kaffeefahrt"], "Vorschau nur für Admins");
 });
 
 test("Wochenlauf: Tage bis Sonntagabend in deutscher Zeit", () => {

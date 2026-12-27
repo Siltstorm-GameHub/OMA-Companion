@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
-import { Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, ROOMS, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
@@ -189,7 +189,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
     if (!s.weekly) setDanger(level);
-    run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario });
+    void run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario });
   };
 
   // Controller: in allen Menüs Fokus bewegen (A wählt, B zurück), im Spiel pausiert Start
@@ -248,6 +248,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
       {run && g && run.restoring === null && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
+          <CurveSign g={g} />
           {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
           {(phase === "levelup" || phase === "shop") && (
@@ -307,6 +308,17 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           <div className="h-4 overflow-hidden rounded-control border-2 border-canvas bg-surface"><div className="h-full bg-[#5b8cf5] transition-[width] duration-150" style={{ width: `${Math.max(0, boss.hp / boss.maxHp) * 100}%` }} /></div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Schild im Reisebus: gleich rutscht alles */
+function CurveSign({ g }: { g: OmageddonEngine }) {
+  if (!g.curve || g.phase !== "wave") return null;
+  const down = g.curve.dir > 0, Arrow = down ? ArrowDown : ArrowUp;
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 mx-auto flex w-fit items-center gap-2 rounded-card border-2 border-canvas px-4 py-1.5 font-extrabold text-canvas shadow-card ${g.curve.warn > 0 ? "bg-coin" : "bg-live"} ${g.bossEnemy ? "top-40 short:top-32" : "top-28 short:top-24"}`} role="status">
+      <Arrow size={22} strokeWidth={3} /> {g.curve.warn > 0 ? "Achtung, Kurve!" : "Festhalten!"} <Arrow size={22} strokeWidth={3} />
     </div>
   );
 }

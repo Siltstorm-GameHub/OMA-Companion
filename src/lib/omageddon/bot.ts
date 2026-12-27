@@ -4,7 +4,7 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, ENEMIES, type WeaponId } from "./data";
+import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, type WeaponId } from "./data";
 import { Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
 import { DIR_X, DIR_Y, DIRS, dist } from "./math";
 
@@ -13,15 +13,30 @@ export interface BotRun { game: OmageddonEngine; inputs: number[]; hpAtWaveEnd: 
 function steer(g: OmageddonEngine): number {
   let best = 0;
   let bestScore = -Infinity;
+  // Rollkoffer kommen auf die Figur zu: die nächste freie Bahn suchen
+  const rows = g.enemies.filter((e) => e.kind === "suitcase" && (g.x - e.x) * e.ax > -40 && Math.abs(g.x - e.x) < 800);
+  let lane: number | null = null;
+  if (rows.length) for (let y = 60; y < ARENA_H - 50; y += 20) if (rows.every((e) => Math.abs(e.y - y) > 62) && (lane === null || Math.abs(y - g.y) < Math.abs(lane - g.y))) lane = y;
   for (let k = 0; k < 17; k++) {
     const dir = k === 16 ? 0 : k * (DIRS / 16) + 1;
     const reach = 62;
     const x = g.x + (dir ? DIR_X[dir - 1] * reach : 0);
     const y = g.y + (dir ? DIR_Y[dir - 1] * reach : 0);
-    let s = 0;
+    let s = lane === null ? 0 : -Math.abs(y - lane) * 0.6;
     for (const e of g.enemies) {
       const d = dist(e.x - x, e.y - y) - e.radius;
       if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
+      if (e.kind === "gift" && d < GIFT.range + 20) s -= (GIFT.range + 20 - d) * 0.5;
+      // Aus dem Weg der springenden Heizdecke
+      if (e.kind === "blanket" && (e.mode === 1 || e.mode === 2)) {
+        const jump = e.mode === 2, l = dist(g.x - e.x, g.y - e.y) || 1, ax = jump ? e.ax : (g.x - e.x) / l, ay = jump ? e.ay : (g.y - e.y) / l;
+        const ox = x - e.x, oy = y - e.y, along = ox * ax + oy * ay, side = Math.abs(ox * ay - oy * ax);
+        if (along > 0 && along < 330 && side < 70) s -= (70 - side) * 0.8;
+      }
+      if (e.kind === "barista" && (e.mode === 1 || e.mode === 2)) {
+        const ox = x - e.x, oy = y - e.y, l = dist(ox, oy) || 1, cos = (ox * e.ax + oy * e.ay) / l, c = e.twin ? Math.abs(cos) : cos;
+        if (l < BARISTA.range + 30 && c > BARISTA.open - 0.12) s -= 40 + (c - BARISTA.open) * 200;
+      }
       // Aus der Bahn zielender und rasender Saugroboter
       if (e.kind === "vacuum" && (e.mode === 1 || e.mode === 2)) {
         const ox = x - e.x, oy = y - e.y, along = ox * e.ax + oy * e.ay, side = Math.abs(ox * e.ay - oy * e.ax);
@@ -35,6 +50,10 @@ function steer(g: OmageddonEngine): number {
     for (const b of g.bombs) {
       const d = dist(b.x1 - x, b.y1 - y);
       if (d < b.radius + 34) s -= (b.radius + 34 - d) * 0.9;
+    }
+    for (const p of g.spills) {
+      const d = dist(p.x - x, (p.y - y) / 0.72);
+      if (d < BARISTA.radius + 25) s -= (BARISTA.radius + 25 - d) * 0.9;
     }
     for (const f of g.fences) {
       // Weder hineinlaufen noch hindurch

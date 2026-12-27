@@ -146,7 +146,8 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
 // ── Gegner ──
 
-export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss";
+export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss"
+  | "blanket" | "suitcase" | "gift" | "guide" | "barista";
 
 export interface EnemyDef {
   name: string;
@@ -174,10 +175,27 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   phone: { name: "Falscher Enkel", radius: 22, hp: 14, hpPerWave: 7, speed: 2.7, damage: 1, coins: 4, push: 0.7, group: 99 },
   speaker: { name: "Lautsprecher", radius: 26, hp: 24, hpPerWave: 11, speed: 0.9, damage: 2, coins: 5, push: 0.3, group: 99 },
   mixer: { name: "Küchenwunder 3000", radius: 82, hp: 1600, hpPerWave: 0, speed: 1.1, damage: 4, coins: 0, push: 0, group: 1, boss: true },
+  // „Kaffeefahrt“
+  blanket: { name: "Heizdecke", radius: 28, hp: 14, hpPerWave: 7, speed: 1.35, damage: 3, coins: 2, push: 0.8, group: 3 },
+  suitcase: { name: "Rollkoffer", radius: 27, hp: 10, hpPerWave: 6, speed: 1.4, damage: 3, coins: 1, push: 0.12, group: 99 },
+  gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 7, push: 0.3, group: 99 },
+  guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
+  barista: { name: "Der Vollautomat", radius: 80, hp: 1300, hpPerWave: 0, speed: 1.05, damage: 4, coins: 0, push: 0, group: 1, boss: true },
   helfi: { name: "HELFI", radius: 70, hp: 14000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
 };
+
+/** Heizdecke: Pause, Anlauf, Sprung geradeaus, liegt dann kurz am Boden. Getroffene Figuren sind eingewickelt und langsamer. */
+export const BLANKET = { rest: 95, near: 150, range: 300, aim: 36, leap: 8.2, leapTime: 34, flat: 65, wrap: 85, wrapSlow: 0.6 };
+/** Rollkoffer: eine Reihe quer durch den Raum, `gap` Bahnen bleiben frei */
+export const SUITCASE = { lane: 76, gap: 2, aim: 50, roll: 4.4, pause: 300 };
+/** Gratis-Geschenk: liegt da und schnappt nach dem, der nahe kommt */
+export const GIFT = { range: 165, aim: 28, leap: 7.5, leapTime: 18, rest: 70 };
+/** Reiseleiter: hebt das Fähnchen, Gegner in der Nähe werden schneller */
+export const GUIDE = { every: 270, aim: 45, range: 340, haste: 230, speed: 1.55 };
+/** Der Vollautomat: laufen, Richtung ansagen, Dampf ablassen, heißen Kaffee verschütten. `open`: Kosinus des halben Winkels */
+export const BARISTA = { walk: 130, aim: 68, steam: 42, range: 370, open: 0.92, cups: 3, cupEvery: 24, flight: 60, radius: 54, hot: 130, cool: 60, maxSpills: 12 };
 
 /** Nach dem ersten Endgegner legen Gegner je Welle zusätzlich zu: Anteil Leben, Schaden */
 export const LATE = { from: 5, hp: 0.34, damage: 1 };
@@ -237,8 +255,8 @@ export const TANGLE_SLOW = 0.45;
 
 // ── Räume ──
 
-export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller";
-export type BlockKind = "bed" | "gnome" | "tv";
+export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller" | "reisebus" | "raststaette";
+export type BlockKind = "bed" | "gnome" | "tv" | "seat" | "table";
 /** Hindernis: hält Figuren und Schüsse auf, Endgegner nicht */
 export interface Block { x: number; y: number; r: number; kind: BlockKind }
 export interface RoomDef {
@@ -249,7 +267,11 @@ export interface RoomDef {
   blocks: Block[];
   /** Rutschige Stellen (Ellipsen, Höhe = SLICK_FLAT × Breite) */
   slick: { x: number; y: number; r: number }[];
+  /** Fährt: In Kurven rutscht nach einer Warnung alles zur Seite */
+  curves?: boolean;
 }
+/** Kurven im Reisebus (Ticks): erste, Abstand, Warnung, Dauer; Schub in Pixeln je Tick, in Welle 1 sanfter, Endgegner rutschen weniger */
+export const CURVE = { first: 420, every: 560, warn: 90, hold: 80, push: 2.6, gentle: 0.6, boss: 0.4 };
 export const SLICK_FLAT = 0.72;
 /** Halt auf rutschigem Boden: 1 = normal, 0 = keiner */
 export const SLICK_GRIP = 0.05;
@@ -270,6 +292,16 @@ export const ROOMS: Record<RoomId, RoomDef> = {
   keller: {
     name: "Keller", where: "im Keller", hint: "Hier sitzt HELFI. Die Fernseher geben Deckung.", slick: [],
     blocks: [{ x: 340, y: 320, r: 46, kind: "tv" }, { x: 1160, y: 320, r: 46, kind: "tv" }, { x: 340, y: 800, r: 46, kind: "tv" }, { x: 1160, y: 800, r: 46, kind: "tv" }],
+  },
+  reisebus: {
+    name: "Reisebus", where: "im Reisebus", hint: "Festhalten! In Kurven rutscht alles zur Seite, auch die Gegner.", slick: [], curves: true,
+    // Doppelsitze links und rechts vom Gang, der Bus fährt nach rechts
+    blocks: [270, 590, 910, 1230].flatMap((x) => [235, 340, 760, 865].map((y) => ({ x, y, r: 44, kind: "seat" as const }))),
+  },
+  raststaette: {
+    name: "Raststätte", where: "in der Raststätte", hint: "Auf verschüttetem Kaffee rutschst du. Hinter den Stehtischen bist du vor Schüssen sicher.",
+    blocks: [[440, 300], [1060, 300], [440, 800], [1060, 800], [750, 200], [750, 910]].map(([x, y]) => ({ x, y, r: 40, kind: "table" as const })),
+    slick: [{ x: 240, y: 550, r: 130 }, { x: 1260, y: 550, r: 130 }, { x: 750, y: 355, r: 105 }, { x: 750, y: 760, r: 105 }],
   },
 };
 
@@ -292,7 +324,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 6;
+export const GAME_VERSION = 7;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -359,11 +391,11 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
     ],
   },
-  // Entwurf: Texte stehen, Räume und Gegner sind noch die aus dem Haus und werden durch eigene ersetzt.
+  // Vorschau: Reisebus, Raststätte, Gegner und Vollautomat stehen. Garten, Keller und HELFI vertreten noch Kurpark, Verkaufssaal und RABATTO.
   kaffeefahrt: {
     name: "Kaffeefahrt",
     story: "Mini-Oma hat eine Tagesfahrt gewonnen, mit Kaffee, Kuchen und einem Geschenk für jeden. Am Steuer sitzt aber RABATTO, ein Verkaufsautomat. Er lässt niemanden aussteigen, bis alle eine Heizdecke gekauft haben.",
-    status: "entwurf", needs: 3,
+    status: "vorschau", needs: 3,
     villain: "RABATTO",
     taunts: [
       "Heute nur für Sie: 80 Prozent auf alles, was Sie nicht brauchen.",
@@ -379,15 +411,15 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
     },
     endlessLines: ["Moment, ich habe da noch ein Angebot!", "Die Rückfahrt verzögert sich um eine Verkaufsrunde.", "Nur noch wenige Stück! Also ungefähr neuntausend.", "Umtausch ist ausgeschlossen."],
     waves: [
-      { room: "wohnzimmer", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 }, line: "Willkommen an Bord! Die Türen bleiben zu Ihrer Freude geschlossen." },
-      { room: "wohnzimmer", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, vacuum: 2 }, line: "Fühlen Sie mal, wie weich!" },
-      { room: "wohnzimmer", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, vacuum: 2, glitch: 2 }, line: "Ihr Gepäck reist heute selbstständig." },
-      { room: "kueche", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, toaster: 3, snail: 1 }, line: "Ein Geschenk für jeden. Greifen Sie zu!" },
-      { room: "kueche", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Kaffee ist inklusive. Der Becher kostet 49 Euro." },
-      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2 }, line: "Bitte folgen Sie dem Fähnchen." },
-      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2 }, line: "Die Rückfahrt ist leider ausgebucht." },
-      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3 }, line: "Wer zuerst kauft, sitzt vorn." },
-      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, toaster: 2, vacuum: 2, snail: 2 }, line: "Niemand verlässt den Saal ohne Vertrag." },
+      { room: "reisebus", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 }, line: "Willkommen an Bord! Die Türen bleiben zu Ihrer Freude geschlossen." },
+      { room: "reisebus", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, blanket: 2 }, line: "Fühlen Sie mal, wie weich!" },
+      { room: "reisebus", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, blanket: 2, glitch: 1, suitcase: 1 }, line: "Ihr Gepäck reist heute selbstständig." },
+      { room: "raststaette", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, blanket: 2, gift: 2, snail: 1 }, line: "Ein Geschenk für jeden. Greifen Sie zu!" },
+      { room: "raststaette", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, blanket: 1 }, boss: "barista", line: "Kaffee ist inklusive. Der Becher kostet 49 Euro." },
+      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, blanket: 2, suitcase: 1, guide: 1 }, line: "Bitte folgen Sie dem Fähnchen." },
+      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, gift: 2, suitcase: 1, guide: 1 }, line: "Die Rückfahrt ist leider ausgebucht." },
+      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, blanket: 2, glitch: 3, gift: 2, guide: 1 }, line: "Wer zuerst kauft, sitzt vorn." },
+      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, blanket: 2, snail: 2, suitcase: 1, gift: 1, guide: 1 }, line: "Niemand verlässt den Saal ohne Vertrag." },
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Für Sie mache ich einen Sonderpreis." },
     ],
   },

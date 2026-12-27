@@ -22,7 +22,7 @@ function at(wave: number, hero: HeroId = "oma"): OmageddonEngine {
 }
 function put(g: OmageddonEngine, kind: EnemyKind, x: number, y: number, hp = 500): Enemy {
   const d = ENEMIES[kind];
-  const e: Enemy = { id: 9000 + g.enemies.length, kind, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: d.radius, speed: d.speed, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false };
+  const e: Enemy = { id: 9000 + g.enemies.length, kind, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: d.radius, speed: d.speed, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false, haste: 0, twin: false };
   g.enemies.push(e);
   return e;
 }

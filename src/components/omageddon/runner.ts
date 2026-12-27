@@ -8,7 +8,7 @@ import { Cmd, encodeInput, OmageddonEngine, Replay, type GameEvent, type RunSetu
 import { ENEMIES, type WeaponId } from "@/lib/omageddon/data";
 import { gameAudio, type Sfx } from "./audio";
 import { MoveInput, type StickView } from "./input";
-import { GameRenderer } from "./renderer";
+import { GameRenderer, loadTextures } from "./renderer";
 
 const STEP_MS = 1000 / 60;
 /** Mehr Ticks je Bild werden nicht nachgeholt (z. B. nach einem Hänger) */
@@ -22,7 +22,7 @@ const RESTORE_MS = 24;
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
   level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt",
-  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", phase: "boss", won: "won", lost: "lost",
+  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", curve: "horn", slide: "slide", roll: "charge", snap: "throw", steam: "steam", rally: "call", phase: "boss", won: "won", lost: "lost",
 };
 
 export class GameRunner {
@@ -66,7 +66,7 @@ export class GameRunner {
       this.onSave(this);
       if (this.game.phase === "wave") this.setPaused(true);
     };
-    void Promise.all([this.renderer.init(host, this.game.waveDef(1).room), past && this.restore(past)]).then(() => {
+    void Promise.all([this.renderer.init(host, this.game.waveDef(1).room, this.game.scenarioId), past && this.restore(past)]).then(() => {
       if (this.dead) return;
       this.last = performance.now();
       // Wiederhergestellter Lauf, der schon zu Ende war: Wertung nachholen
@@ -91,7 +91,10 @@ export class GameRunner {
     this.onSync();
   }
 
-  restart(seed: number, weapon: WeaponId, setup: RunSetup): void {
+  async restart(seed: number, weapon: WeaponId, setup: RunSetup): Promise<void> {
+    // Anderes Szenario als eben (neuer Wochenlauf): erst dessen Bilder
+    await loadTextures(setup.scenario ?? "haus");
+    if (this.dead) return;
     this.inputs = [];
     this.reported = false;
     this.game = new OmageddonEngine(seed, weapon, setup);
