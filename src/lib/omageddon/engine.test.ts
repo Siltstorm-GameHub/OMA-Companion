@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { HERO_IDS, ITEMS, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS, PROGRAM, type HeroId } from "./data";
-import { Cmd, OmageddonEngine, replay } from "./engine";
+import { HERO_IDS, ITEMS, UPGRADES, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS, PROGRAM, type HeroId } from "./data";
+import { Cmd, DEFAULT_SETUP, OmageddonEngine, replay } from "./engine";
 import { DIR_X, DIR_Y, DIRS } from "./math";
+import { upgradeHelp } from "./upgrade-help";
 
 const WAVES = SCENARIOS.haus.waves;
 
@@ -234,4 +235,41 @@ test("Gerda mischt je Laden einmal gratis", () => {
   assert.equal(g.apply(Cmd.Reroll), true);
   assert.equal(g.rerollPrice, 3);
   assert.equal(g.apply(Cmd.Reroll), false);
+});
+
+test("Levelaufstieg: andere Auswahl kostet Münzen, wird teurer und bringt lauter Neues", () => {
+  const { game: g } = playBot(5, "needles", 10, DEFAULT_SETUP, 3);
+  Object.assign(g, { phase: "levelup", pendingLevels: 2, coins: 20, levelRerolls: 0, hero: "gerda" });
+  const coins = g.coinsTotal, score = g.score;
+  assert.equal(g.rerollPrice, 4);
+  g.upgrades = UPGRADES.slice(0, 4);
+  assert.ok(g.apply(Cmd.Reroll));
+  assert.deepEqual([g.coins, g.rerollPrice, g.coinsTotal, g.score, g.pendingLevels], [16, 6, coins, score, 2]);
+  assert.equal(new Set(g.upgrades.map((u) => u.stat)).size, 4);
+  assert.ok(!g.upgrades.some((u) => UPGRADES.slice(0, 4).includes(u)));
+  g.coins = 5;
+  assert.equal(g.apply(Cmd.Reroll), false);
+  assert.equal(g.coins, 5);
+});
+
+test("Levelaufstieg: Der Hinweis rechnet mit den Werten aus diesem Lauf", () => {
+  const { game: g } = playBot(5, "needles", 10, DEFAULT_SETUP, 3), last = g.scenario.waves.length;
+  Object.assign(g.stats, { regen: 0, armor: 0, crit: 6, pension: 2, damage: 0 });
+  assert.equal(upgradeHelp(g, "regen", 4), "Heilt dann 29 statt 0 Leben pro Minute.");
+  assert.equal(upgradeHelp(g, "armor", 2), "Treffer tun dann 14 % weniger weh.");
+  assert.equal(upgradeHelp(g, "crit", 4), "Dann macht etwa jeder 10. Treffer doppelten Schaden.");
+  g.wave = last - 2;
+  assert.equal(upgradeHelp(g, "pension", 3), "Bringt dir bis zum Ende noch 3 Münzen.");
+  g.wave = last - 1;
+  assert.match(upgradeHelp(g, "pension", 3), /nichts mehr/);
+  for (const u of UPGRADES) assert.ok(!/NaN|undefined|Infinity/.test(upgradeHelp(g, u.stat, u.value)), u.stat);
+});
+
+test("Rente: nach der letzten Welle wird keine mehr ausgezahlt", () => {
+  const { game: g } = playBot(5, "needles", 10, DEFAULT_SETUP, 3);
+  g.apply(Cmd.NextWave);
+  Object.assign(g, { wave: g.scenario.waves.length, waveTicks: 1, coins: 0 });
+  g.stats.pension = 50; g.enemies.length = 0; g.drops.length = 0;
+  for (let i = 0; i < 5 && g.phase === "wave"; i++) g.tick();
+  assert.deepEqual([g.phase, g.coins], ["won", 0]);
 });

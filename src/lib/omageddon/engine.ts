@@ -19,6 +19,10 @@ const ENEMIES = ENEMY_DATA;
 const ITEM_FX = ITEM_FX_DATA;
 const W = ARENA_W;
 const H = ARENA_H;
+/** Heilung durch Erholung */
+export const regenPerSecond = (regen: number): number => (regen > 0 ? 0.12 + regen * 0.09 : 0);
+/** Schaden, der durch die Rüstung kommt */
+export const softened = (raw: number, armor: number): number => (armor >= 0 ? raw / (1 + armor / 12) : raw * (1 - armor / 12));
 /** Wie `dist` in math.ts */
 const dist = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -29,6 +33,7 @@ export const Cmd = {
   Stop: 0,
   /** + Index 0–3 */
   Buy: 100,
+  /** Im Laden neu auftischen, beim Levelaufstieg vier andere Verbesserungen */
   Reroll: 110,
   NextWave: 111,
   /** + Index 0–3 */
@@ -303,6 +308,8 @@ export class OmageddonEngine {
   readonly endless: boolean;
 
   upgrades: { stat: StatKey; value: number }[] = [];
+  /** So oft wurde in dieser Pause schon eine andere Auswahl gekauft */
+  levelRerolls = 0;
   offers: Offer[] = [];
   rerolls = 0;
   /** Wie oft davon gratis */
@@ -429,6 +436,8 @@ export class OmageddonEngine {
     return xpNeeded(this.level);
   }
   get rerollPrice(): number {
+    // Beim Levelaufstieg nie gratis: Gerda und der Sparstrumpf helfen nur im Laden
+    if (this.phase === "levelup") return 2 + this.wave + this.levelRerolls * (1 + Math.floor(this.wave / 2));
     if (this.freeRerolls < (this.hero === "gerda" ? 1 : 0) + (this.fullSet("sparen") ? 1 : 0)) return 0;
     return 2 + this.wave + (this.rerolls - this.freeRerolls) * (1 + Math.floor(this.wave / 2));
   }
@@ -491,7 +500,7 @@ export class OmageddonEngine {
     for (const id of s.items) if (this.own[id]) n++;
     return n;
   }
-  private fullSet(id: SetId): boolean {
+  fullSet(id: SetId): boolean {
     const s = SETS.find((x) => x.id === id);
     return !!s && this.setCount(s) === 3;
   }
@@ -526,6 +535,13 @@ export class OmageddonEngine {
       return true;
     }
     if (cmd >= Cmd.Upgrade && cmd < Cmd.Upgrade + 4) return this.chooseUpgrade(cmd - Cmd.Upgrade);
+    if (cmd === Cmd.Reroll && this.phase === "levelup") {
+      if (this.coins < this.rerollPrice) return false;
+      this.coins -= this.rerollPrice;
+      this.levelRerolls++;
+      this.rollUpgrades(this.upgrades.map((u) => u.stat));
+      return true;
+    }
     if (this.phase !== "shop") return false;
     if (cmd >= Cmd.Buy && cmd < Cmd.Buy + 4) return this.buy(cmd - Cmd.Buy);
     if (cmd >= Cmd.Return && cmd < Cmd.Return + 4) return this.giveBack(cmd - Cmd.Return);
@@ -832,6 +848,7 @@ export class OmageddonEngine {
     this.events.push({ type: "waveEnd" });
     if (this.pendingLevels > 0) {
       this.phase = "levelup";
+      this.levelRerolls = 0;
       this.rollUpgrades();
     } else this.openShop();
   }
@@ -855,8 +872,9 @@ export class OmageddonEngine {
     }
   }
 
-  private rollUpgrades(): void {
-    const pool = [...UPGRADES];
+  /** `without`: diese lagen gerade schon da */
+  private rollUpgrades(without: StatKey[] = []): void {
+    const pool = UPGRADES.filter((u) => !without.includes(u.stat));
     this.upgrades = [];
     for (let i = 0; i < 4; i++) this.upgrades.push(pool.splice(this.rng.int(pool.length), 1)[0]);
   }
@@ -1013,7 +1031,7 @@ export class OmageddonEngine {
     if (this.sprint > 0) this.sprint--;
     if (this.wrapped > 0) this.wrapped--;
     if (this.stats.regen > 0 && this.hp < this.stats.maxHp) {
-      this.hp = Math.min(this.stats.maxHp, this.hp + (0.12 + this.stats.regen * 0.09) / FPS);
+      this.hp = Math.min(this.stats.maxHp, this.hp + regenPerSecond(this.stats.regen) / FPS);
     }
   }
 
@@ -1920,8 +1938,7 @@ export class OmageddonEngine {
       return false;
     }
     this.hitBy = by;
-    const armor = this.stats.armor;
-    const damage = Math.max(1, Math.round((armor >= 0 ? raw / (1 + armor / 12) : raw * (1 - armor / 12)) * (this.moveDir > 0 && this.fullSet("spazieren") ? SET_FX.moving : 1)));
+    const damage = Math.max(1, Math.round(softened(raw, this.stats.armor) * (this.moveDir > 0 && this.fullSet("spazieren") ? SET_FX.moving : 1)));
     this.hp -= damage;
     this.hurtThisWave = true;
     this.hurtCd = HURT_COOLDOWN;

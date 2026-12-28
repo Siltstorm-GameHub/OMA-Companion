@@ -18,7 +18,7 @@ import { AllyRestart } from "./AllyRestart";
 import { Codex, CodexPicture } from "./Codex";
 import { FeedbackForm } from "./FeedbackForm";
 import { Loadout } from "./Shop";
-import { Button, PAD, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage, useHeroTexts } from "./ui";
+import { Button, calm, PAD, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage, useHeroTexts } from "./ui";
 
 /** Stand der Wertung nach einem Lauf */
 export type Saving = { state: "saving" } | /** Probelauf aus dem Workshop: bleibt im Browser */ { state: "trial" } | { state: "done"; result: FinishedRun; /** Bestwert vor diesem Lauf */ before: number } | { state: "failed"; error: string; retry: boolean };
@@ -68,7 +68,6 @@ function DamageList({ g }: { g: OmageddonEngine }) {
 }
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
-const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const COUNT_MS = 1100;
 
 /** Zählt beim Erscheinen hoch, außer bei „weniger Bewegung“ */

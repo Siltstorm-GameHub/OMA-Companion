@@ -9,7 +9,7 @@ import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
 import { ArrowDown, ArrowLeft, ArrowUp, Backpack, BookUser, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
-import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine, type RunSetup } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
 import { applyReset } from "@/lib/omageddon/fresh-start";
@@ -31,10 +31,11 @@ import { gameMusic } from "./music";
 import { COUNTDOWN, FINALE, sceneOf } from "./songs";
 import { GameRunner } from "./runner";
 import { NUMBER_MODES, numberMode, setNumberMode } from "./damage-numbers";
+import { LevelUp } from "./LevelUp";
 import { Loadout, Shop } from "./Shop";
 import { StartScreen, type MenuMode } from "./StartScreen";
 import { chapterPlace, SceneView, type ScenePlace } from "./Story";
-import { AllyStageContext, HeroTextsContext, Button, Panel, SAFE_SIDES, signed, useAllyStage, waveTitle } from "./ui";
+import { AllyStageContext, HeroTextsContext, Button, Panel, SAFE_SIDES, useAllyStage } from "./ui";
 import { Codex } from "./Codex";
 import { VolumeSliders } from "./VolumeSliders";
 
@@ -288,7 +289,6 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
       if (!isOver(run) && (e.code === "Escape" || e.code === "KeyP")) run.setPaused(!run.paused);
       if (run.paused) return;
       const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-      if (n && p === "levelup") run.send(Cmd.Upgrade + Number(n[1]) - 1);
       if (n && p === "shop") run.send(Cmd.Buy + Number(n[1]) - 1);
       if (p === "shop" && e.code === "KeyR") run.send(Cmd.Reroll);
     };
@@ -512,22 +512,5 @@ function DamageNumbers() {
         ))}
       </div>
     </div>
-  );
-}
-
-function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: number) => void; menu: ReactNode }) {
-  return (
-    <Panel title={waveTitle(g)} mood="level" hero={g.hero} action={menu}>
-      <h3 className="text-lg font-bold text-coin">Levelaufstieg{g.pendingLevels > 1 && ` (noch ${g.pendingLevels})`}</h3>
-      <p className="mb-3 text-sm text-muted short:hidden">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
-      <div className="grid gap-3 sm:grid-cols-2 short:mt-1 short:gap-2">
-        {g.upgrades.map((u, i) => (
-          <button key={u.stat} type="button" data-pad-default={i === 0 ? "" : undefined} onClick={() => send(Cmd.Upgrade + i)} className="flex items-center justify-between gap-3 rounded-card border-2 border-line bg-surface-2 p-3 text-left transition hover:border-coin sm:p-4 short:p-2">
-            <span><span className="block text-lg font-extrabold text-success">{signed(u.value, STAT_INFO[u.stat].unit)}</span><span>{STAT_INFO[u.stat].label}, <span className="whitespace-nowrap">jetzt {g.stats[u.stat]}{STAT_INFO[u.stat].unit}</span></span><span className="mt-0.5 block text-sm text-muted">{STAT_INFO[u.stat].help}</span></span>
-            <kbd className="rounded border border-line-strong px-2 py-0.5 text-sm text-subtle pointer-coarse:hidden">{i + 1}</kbd>
-          </button>
-        ))}
-      </div>
-    </Panel>
   );
 }

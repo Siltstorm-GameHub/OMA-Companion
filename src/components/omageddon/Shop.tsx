@@ -19,7 +19,7 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
-import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatLines, waveTitle, WeaponPicture } from "./ui";
+import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatIcon, StatLines, waveTitle, WeaponPicture } from "./ui";
 
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
 const DOUBLE_TAP_MS = 600;
@@ -276,7 +276,7 @@ function StatList({ g, titled }: { g: OmageddonEngine; /** Überschrift auch auf
       <div className="grid grid-cols-2 gap-x-4 text-sm side:gap-x-2 side:text-[0.8rem] short:grid-cols-1">
         {(Object.keys(STAT_INFO) as StatKey[]).map((k) => (
           <button key={k} type="button" aria-pressed={open === k} onClick={() => setOpen(open === k ? null : k)} className={`flex min-h-8 items-center justify-between gap-2 rounded px-1 text-left low:min-h-6.5 low:pointer-coarse:min-h-8 ${open === k ? "bg-primary-soft" : "hover:bg-surface-3"}`}>
-            <span className="text-muted">{STAT_INFO[k].label}</span><span className={`whitespace-nowrap font-bold ${g.stats[k] < 0 ? "text-danger" : ""}`}>{g.stats[k]}{STAT_INFO[k].unit}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-muted"><StatIcon stat={k} />{STAT_INFO[k].label}</span><span className={`whitespace-nowrap font-bold ${g.stats[k] < 0 ? "text-danger" : ""}`}>{g.stats[k]}{STAT_INFO[k].unit}</span>
           </button>
         ))}
       </div>

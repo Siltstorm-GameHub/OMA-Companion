@@ -3,7 +3,7 @@
 // ============================================
 
 import { createContext, useContext, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { Crosshair, Footprints, Heart, HeartPulse, Lock, Magnet, PiggyBank, Shield, Swords, Target, Zap, type LucideIcon } from "lucide-react";
 import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
 import type { HeroTexts } from "@/lib/omageddon/hero-texts";
@@ -58,6 +58,25 @@ export function UnlockRow({ u, p, goal, action }: { u: Unlock; p: Progress; goal
       {action}
     </li>
   );
+}
+
+/** „Weniger Bewegung“ eingestellt? */
+export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Drei Farben, damit man einen Wert schon vor dem Lesen einordnet */
+export const STAT_GROUPS = {
+  attack: { name: "Angriff", text: "text-[#ff9d5c]", tint: "bg-[#ff9d5c]/15" },
+  protect: { name: "Schutz", text: "text-[#8fc7ff]", tint: "bg-[#8fc7ff]/15" },
+  use: { name: "Nutzen", text: "text-[#d3a6ff]", tint: "bg-[#d3a6ff]/15" },
+} as const;
+export const STAT_LOOK: Record<StatKey, { Icon: LucideIcon; group: keyof typeof STAT_GROUPS }> = {
+  maxHp: { Icon: Heart, group: "protect" }, regen: { Icon: HeartPulse, group: "protect" }, armor: { Icon: Shield, group: "protect" },
+  damage: { Icon: Swords, group: "attack" }, attackSpeed: { Icon: Zap, group: "attack" }, crit: { Icon: Target, group: "attack" }, range: { Icon: Crosshair, group: "attack" },
+  speed: { Icon: Footprints, group: "use" }, pickup: { Icon: Magnet, group: "use" }, pension: { Icon: PiggyBank, group: "use" },
+};
+export function StatIcon({ stat, size = 14 }: { stat: StatKey; size?: number }) {
+  const { Icon, group } = STAT_LOOK[stat];
+  return <Icon size={size} className={`shrink-0 ${STAT_GROUPS[group].text}`} aria-hidden />;
 }
 
 export const signed = (v: number, unit: string) => `${v > 0 ? "+" : ""}${v}${unit}`;
