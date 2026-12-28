@@ -175,7 +175,7 @@ export default function OmageddonHub({ userId, player, scenarios, stories, event
           </ul>
         </section>
         <section aria-labelledby="omageddon-ranking" className="min-w-0 space-y-3">
-          <h2 id="omageddon-ranking" className="font-display text-lg font-bold text-fg">Rangliste im Endlos-Modus</h2>
+          <h2 id="omageddon-ranking" className="scroll-mt-24 font-display text-lg font-bold text-fg">Rangliste im Endlos-Modus</h2>
           <RankingTabs tabs={[
             { id: "monat", label: seasonLabel(season), content: <div className="space-y-3">{ranking(month, "Dein bester Lauf im Monat zählt. Am Monatsersten beginnt die Wertung neu.")}<MonthRewards season={season} /></div> },
             { id: "alle", label: "All-Time", content: ranking(allTime, "Der beste Endlos-Lauf je Mitglied, für immer") },

@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Startbildschirm von OMAgeddon ist übersichtlicher: Den Wochenlauf wählst du jetzt oben neben Kampagne und Endlos, und am PC passt alles ohne Scrollen ins Bild.",
+    details: "- **Wochenlauf:** Du siehst vor dem Start, mit welcher Figur und Waffe diese Woche alle spielen\n- **Ton:** Geräusche und Musik stellst du über das Lautsprecher-Symbol schon vor dem Lauf ein\n- **Rangliste:** Bei „Endlos“ kommst du direkt zur Rangliste\n- **Geschichte, Kodex und Sammlung:** Stehen jetzt nebeneinander unter dem Startknopf",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Bei den Freischaltungen in OMAgeddon steht jetzt klarer, was als Sieg mit einer Startwaffe zählt: gewonnene Kampagnen, nicht der Endlos-Modus. An den Bedingungen selbst ändert sich nichts.",
   },
   {

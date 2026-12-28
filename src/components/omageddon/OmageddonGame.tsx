@@ -31,10 +31,11 @@ import { gameMusic } from "./music";
 import { COUNTDOWN, FINALE, sceneOf } from "./songs";
 import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
-import { StartScreen } from "./StartScreen";
+import { StartScreen, type MenuMode } from "./StartScreen";
 import { chapterPlace, SceneView, type ScenePlace } from "./Story";
 import { AllyStageContext, HeroTextsContext, Button, Panel, SAFE_SIDES, signed, useAllyStage, waveTitle } from "./ui";
 import { Codex } from "./Codex";
+import { VolumeSliders } from "./VolumeSliders";
 
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
@@ -63,7 +64,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
   const [progress, setProgress] = useState(initialProgress);
   const [bests, setBests] = useState(initialBests);
   const [endless, setEndless] = useState(initialEndless);
-  const [mode, setMode] = useState(last.mode);
+  const [mode, setMode] = useState<MenuMode>(last.mode);
   const [scenario, setScenario] = useState<ScenarioId>(last.scenario);
   const [week, setWeek] = useState(initialWeek);
   const [danger, setDanger] = useState(story ? (trial ? trial.danger : openStoryDanger(initialProgress, story.id)) : last.danger);
@@ -307,7 +308,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
     <AllyStageContext value={stage}><HeroTextsContext value={heroTexts ?? NO_TEXTS}>
     <div className="omageddon fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen userId={userId} story={story && custom && { id: story.id, custom, trial: !!trial }} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} />}
+      {!playing && <StartScreen userId={userId} story={story && custom && { id: story.id, custom, trial: !!trial }} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} sound={sound} toggleSound={toggleSound} />}
       {run && run.restoring !== null && (
         <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
           <div className="w-full max-w-xs">
@@ -482,24 +483,6 @@ function PauseMenu({ codex, sound, toggleSound, onResume, onLeave, onForfeit }: 
       {reading && <div className="fixed inset-0 z-20">{codex(() => setReading(false))}</div>}
     </div>
   );
-}
-
-/** Lautstärke für Geräusche und Musik im Pausenmenü */
-function VolumeSliders({ sound, toggleSound }: { sound: boolean; toggleSound: () => void }) {
-  const [levels, setLevels] = useState(gameAudio.levels);
-  const row = (key: "sfx" | "music", name: string) => (
-    <label className="flex min-h-11 items-center gap-3">
-      <span className="w-24 text-left font-semibold">{name}</span>
-      <input type="range" min={0} max={10} step={1} value={sound ? Math.round(levels[key] * 10) : 0} className="h-11 grow accent-primary"
-        onChange={(e) => {
-          const next = { ...levels, [key]: Number(e.target.value) / 10 };
-          setLevels(next);
-          gameAudio.setLevels(next);
-          if (!sound) toggleSound();
-        }} />
-    </label>
-  );
-  return <div>{row("sfx", "Geräusche")}{row("music", "Musik")}</div>;
 }
 
 function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: number) => void; menu: ReactNode }) {

@@ -27,9 +27,9 @@ export function Stage({ scenario, custom, hero, weapon, title, children }: { /**
     return () => clearInterval(t);
   }, []);
   // Der Teppich liegt genau in der Mitte des Bodens, deshalb Boden und Figur auf denselben Punkt
-  const spot = "absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 split:top-[46%]";
+  const spot = "absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2 split:top-[46%]";
   return (
-    <div className="relative h-[42dvh] min-h-72 overflow-hidden split:h-full split:min-h-0">
+    <div className="relative h-[34dvh] min-h-60 overflow-hidden [@media(max-height:760px)_and_(orientation:portrait)]:min-h-52 split:h-full split:min-h-0">
       <div aria-hidden className="contents">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={floor} alt="" draggable={false} className={`${spot} w-[max(1000px,110vw,95dvh)] max-w-none brightness-75 split:w-[max(1300px,170dvh,75vw)] short:w-[max(760px,75vw)]`} />
@@ -39,7 +39,7 @@ export function Stage({ scenario, custom, hero, weapon, title, children }: { /**
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={spriteIcon(custom ? custom.waves.at(-1)!.boss! : bossesOf(id).at(-1)!)} alt="" draggable={false} className={`h-16 w-auto motion-safe:animate-[oma-wippen_4s_ease-in-out_infinite] split:h-28 short:h-12 ${secret ? HIDDEN : ""}`} />
         </div>
-        <div className={`${spot} h-[17dvh] min-h-28 split:h-[31dvh] short:h-[30dvh] short:min-h-0`}>
+        <div className={`${spot} h-[15dvh] min-h-28 [@media(max-height:760px)_and_(orientation:portrait)]:min-h-22 split:h-[31dvh] short:h-[30dvh] short:min-h-0`}>
           <div className="relative h-full motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroIcon("normal", hero)} alt="" draggable={false} className="h-full w-auto max-w-none drop-shadow-[0_10px_8px_#000a]" />
