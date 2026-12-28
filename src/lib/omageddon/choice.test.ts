@@ -10,17 +10,19 @@ function memory() {
 }
 
 test("Letzte Auswahl: gemerkt je Mitglied, Gesperrtes und Unsinn fallen weg", () => {
-  const store = memory(), far = { ...EMPTY_PROGRESS, bestWave: 6, wonDanger: 2 };
-  const first = { hero: "oma", weapon: "needles", danger: 1, scenario: "haus" as const };
+  const store = memory(), far = { ...EMPTY_PROGRESS, bestWave: 6, wonDanger: 2, community: ["scenario:haus"] };
+  const first = { mode: "campaign" as const, hero: "oma" as const, weapon: "needles" as const, danger: 1, scenario: "kaffeefahrt" as const };
   assert.deepEqual(loadChoice(store, "a", EMPTY_PROGRESS), first);
-  saveChoice(store, "a", { hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
-  assert.deepEqual(loadChoice(store, "a", far), { hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
+  saveChoice(store, "a", { mode: "campaign", hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
+  assert.deepEqual(loadChoice(store, "a", far), { mode: "campaign", hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
   assert.deepEqual(loadChoice(store, "b", EMPTY_PROGRESS), first);
   assert.deepEqual(loadChoice(store, "a", EMPTY_PROGRESS), first, "nicht mehr freigeschaltet");
-  saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 5, scenario: "haus" });
+  saveChoice(store, "a", { mode: "campaign", hero: "oma", weapon: "yarn", danger: 5, scenario: "haus" });
   assert.equal(loadChoice(store, "a", far).danger, 3);
-  saveChoice(store, "a", { hero: "oma", weapon: "yarn", danger: 3, scenario: "kaffeefahrt" });
-  assert.deepEqual([loadChoice(store, "a", far).scenario, loadChoice(store, "a", { ...far, wonDanger: 3 }).scenario], ["haus", "kaffeefahrt"], "erst nach dem Sieg im Haus");
+  saveChoice(store, "a", { mode: "campaign", hero: "oma", weapon: "yarn", danger: 3, scenario: "haus" });
+  assert.deepEqual([loadChoice(store, "a", EMPTY_PROGRESS).scenario, loadChoice(store, "a", far).scenario], ["kaffeefahrt", "haus"], "erst nach dem Sieg in der Kaffeefahrt");
+  saveChoice(store, "a", { ...first, mode: "endless" });
+  assert.equal(loadChoice(store, "a", far).mode, "endless");
 });
 
 test("Wochenlauf: Tage bis Sonntagabend in deutscher Zeit", () => {

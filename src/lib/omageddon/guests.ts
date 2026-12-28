@@ -20,8 +20,7 @@ export interface GuestDef {
   thanks: string;
 }
 
-/** Montag bis Sonntag */
-export const GUEST_IDS: GuestId[] = ["guenther", "weber", "rudi", "mia", "krause", "kater", "helfi"];
+export const GUEST_IDS: GuestId[] = GUEST.all;
 
 export const GUESTS: Record<GuestId, GuestDef> = {
   guenther: {

@@ -64,10 +64,10 @@ export const isMonthGoalType = (v: unknown): v is MonthGoalType => MONTH_GOAL_TY
 /** Stufen: ab wie viel Prozent es wie viele Münzen für alle gibt, die mitgemacht haben */
 export const MONTH_GOAL_STEPS = [{ pct: 50, coins: 50 }, { pct: 75, coins: 50 }, { pct: 100, coins: 100 }] as const;
 
-/** Reihenfolge über das Jahr (Januar zuerst), falls niemand abgestimmt hat */
+/** Reihenfolge über das Jahr (Januar zuerst), falls niemand abgestimmt hat. Blocks fehlt: Das Spiel hat ein eigenes Monatsziel (lib/game-goals) */
 const YEAR_PLAN: MonthGoalType[] = [
-  "BLOCKS_LINES", "VOICE_OF_OMA", "IDEAS", "GAME_CHECK", "FULL_HOUSE", "LUCKY_STREAK",
-  "GAME_CHECK", "LUCKY_STREAK", "BLOCKS_LINES", "CAMPFIRE", "VOICE_OF_OMA", "FULL_HOUSE",
+  "LUCKY_STREAK", "VOICE_OF_OMA", "IDEAS", "GAME_CHECK", "FULL_HOUSE", "LUCKY_STREAK",
+  "GAME_CHECK", "LUCKY_STREAK", "IDEAS", "CAMPFIRE", "VOICE_OF_OMA", "FULL_HOUSE",
 ];
 
 export function monthKey(date: Date): string {
@@ -107,17 +107,19 @@ export function winningGoal(options: MonthGoalType[], votes: string[]): MonthGoa
 }
 
 /** Zielhöhe: 10 % über dem Schnitt der letzten Monate (nur Monate, in denen etwas los war), schön gerundet. */
-export function goalTarget(type: MonthGoalType, lastMonths: number[]): number {
+export const goalTarget = (type: MonthGoalType, lastMonths: number[]): number => targetFrom(MONTH_GOAL_META[type].min, lastMonths);
+
+export function targetFrom(min: number, lastMonths: number[]): number {
   const active = lastMonths.filter(n => n > 0);
   const avg = active.length ? active.reduce((a, b) => a + b, 0) / active.length : 0;
-  const raw = Math.max(MONTH_GOAL_META[type].min, avg * 1.1);
+  const raw = Math.max(min, avg * 1.1);
   const step = raw >= 10_000 ? 500 : raw >= 1000 ? 100 : raw >= 100 ? 10 : 5;
   return Math.ceil(raw / step - 1e-9) * step;
 }
 
 export const goalPercent = (total: number, target: number) => (target > 0 ? Math.floor(Math.min(1, total / target) * 100) : 0);
 
-export const reachedSteps = (pct: number) => MONTH_GOAL_STEPS.filter(s => pct >= s.pct);
+export const reachedSteps = (pct: number, steps: readonly { pct: number; coins: number }[] = MONTH_GOAL_STEPS) => steps.filter(s => pct >= s.pct);
 
 export const goalPitch = (type: MonthGoalType, target: number) =>
   MONTH_GOAL_META[type].pitch.replace("{target}", `${target.toLocaleString("de-DE")} ${MONTH_GOAL_META[type].unit}`);

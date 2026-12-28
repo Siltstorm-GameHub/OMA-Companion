@@ -1,35 +1,43 @@
 // ============================================
-// OMAgeddon — Spielstand und Rangliste in der Datenbank
+// OMAgeddon — Läufe starten, prüfen und werten
 // ============================================
-// Je Mitglied gibt es genau eine Zeile (OmageddonPlayer), dazu je weiterem Szenario eine mit den Bestwerten
-// (OmageddonScenario). Die Bestwerte aus dem Haus stehen in OmageddonPlayer. Ein Lauf kostet zwei kurze Anfragen: Start und Ende.
-// Nach einem Sieg wird sofort gewertet; geht es danach im Endlos-Modus weiter, kommt dafür eine dritte dazu.
-// In der Testversion gibt es keine Belohnungen.
+// Je Mitglied gibt es genau eine Zeile (OmageddonPlayer) mit Fortschritt und offenem Lauf, dazu je weiterem Szenario eine
+// mit dem persönlichen Bestwert (OmageddonScenario; der aus dem Haus steht in OmageddonPlayer). Ein Lauf kostet zwei
+// kurze Anfragen: Start und Ende. Drei Arten von Läufen:
+// - Kampagne: ein Szenario mit festem Ende, schaltet Stufen und Szenarien frei. Keine Rangliste.
+// - Wochenlauf: für alle gleich. Wer ihn gewinnt, bekommt einmal je Woche Münzen. Keine Rangliste.
+// - Endlos: Monats- und All-Time-Rangliste mit Belohnungen zum Monatsende (ranking.ts).
 
 import { randomInt, randomUUID } from "node:crypto";
+import { getCommunityUnlocks, goalsAfterRun, recordRun, type GoalProgress } from "@/lib/game-goals/service";
+import { payReward } from "@/lib/game-rewards";
+import { seasonKey } from "@/lib/month-season";
 import { prisma } from "@/lib/prisma";
-import { GAME_VERSION, isScenario, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
+import { ENDLESS, GAME_VERSION, isScenario, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { ALL_TIME, getEndlessStand, recordEndless, type EndlessStand } from "./ranking";
 import { addRun, isDone, isScenarioOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
 import { isAllowedStart, verifyRun } from "./verify";
 import { guestOn, weeklyUnlocked, weeklyRun } from "./weekly";
 
-const USER = { select: { username: true, name: true, image: true } } as const;
+export type RunMode = "campaign" | "endless" | "weekly";
+/** Steht statt des Szenarios in runScenario */
+export const ENDLESS_RUN = "endlos";
 
-export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; weekly: boolean; /** Gast des Tages, hängt nur am Startzeitpunkt */ guest: GuestId }
-export interface StartRequest { hero: string; weapon: string; danger: number; scenario: ScenarioId; /** Wochenlauf: alles andere gibt der Server vor */ weekly: boolean }
-/** Bestwert und Platz im Wochenlauf der laufenden Woche */
-export interface WeekStand { best: number; place: number | null }
-/** Bestwert und Platz im Endlos-Modus */
-export interface EndlessStand { best: number; wave: number; place: number | null }
-/** Bestwerte in einem Szenario */
-export interface Stand { best: number; place: number | null; endless: EndlessStand }
+export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; mode: RunMode; /** Gast des Tages, hängt nur am Startzeitpunkt */ guest: GuestId }
+/** Beim Wochenlauf gibt der Server alles vor, im Endlos-Modus zählen nur Figur und Waffe */
+export interface StartRequest { hero: string; weapon: string; danger: number; scenario: ScenarioId; mode: RunMode }
+/** Wochenlauf der laufenden Woche: eigener Bestwert und ob er schon gewonnen (und belohnt) ist */
+export interface WeekStand { best: number; won: boolean }
+/** Eigene Bestwerte im Endlos-Modus */
+export interface EndlessStands { month: EndlessStand; all: EndlessStand }
 export interface FinishedRun {
   progress: Progress;
-  /** Dafür gelten Bestwert und Platz */
+  mode: RunMode;
   scenario: ScenarioId;
+  /** Eigener Bestwert, passend zur Art des Laufs (Szenario, Woche oder All-Time) */
   best: number;
   newBest: boolean;
-  place: number | null;
   /** Kennungen der Freischaltungen aus dieser Wertung */
   fresh: string[];
   /** Durch diesen Sieg freigeschaltete Schwierigkeit */
@@ -37,33 +45,33 @@ export interface FinishedRun {
   /** Durch diesen Sieg freigeschaltetes Szenario */
   newScenario: ScenarioId | null;
   /** Nur nach einem Lauf im Endlos-Modus */
-  endless: (EndlessStand & { newBest: boolean }) | null;
-  /** Nur nach einem Wochenlauf */
-  week: (WeekStand & { newBest: boolean }) | null;
+  endless: (EndlessStands & { newMonthBest: boolean }) | null;
+  /** Nur nach einem Wochenlauf. coins: gerade gutgeschriebene Belohnung */
+  week: (WeekStand & { coins: number }) | null;
+  /** Special-Ziele der Community, zu denen der Lauf etwas beigetragen hat */
+  goals: GoalProgress[];
 }
 export interface Failure { error: string; status: number }
 
 const OUTDATED: Failure = { error: "OMAgeddon wurde gerade aktualisiert. Bitte lade die Seite neu.", status: 409 };
 
-/** Spalten mit Bestwerten, in beiden Tabellen gleich */
-const RESULT = { bestScore: true, bestAt: true, endlessScore: true, endlessWave: true, endlessAt: true } as const;
-interface Result { bestScore: number; bestAt: Date | null; endlessScore: number; endlessWave: number; endlessAt: Date | null }
-const NO_RESULT: Result = { bestScore: 0, bestAt: null, endlessScore: 0, endlessWave: 0, endlessAt: null };
-
 /** tester: Admins dürfen auch Szenarien in der Vorschau spielen */
 export async function startRun(userId: string, want: StartRequest, version: number, tester = false): Promise<StartedRun | Failure> {
   if (version !== GAME_VERSION) return OUTDATED;
-  const row = await prisma.omageddonPlayer.findUnique({ where: { userId }, select: { progressJson: true } });
-  const progress = parseProgress(row?.progressJson ?? null);
-  const week = want.weekly ? weeklyRun() : null;
+  const { mode } = want;
+  const [row, community] = await Promise.all([prisma.omageddonPlayer.findUnique({ where: { userId }, select: { progressJson: true } }), getCommunityUnlocks()]);
+  const progress = parseProgress(row?.progressJson ?? null, community);
+  const week = mode === "weekly" ? weeklyRun() : null;
   const unlocked = week ? weeklyUnlocked(week.key) : unlockedIds(progress);
-  const { hero, weapon, danger, scenario } = week ?? want;
-  if (!week && !isScenarioOpen(scenario, progress, tester)) return { error: "Dieses Szenario hast du noch nicht freigeschaltet.", status: 403 };
-  if (!week && !(danger >= 1 && danger <= openDanger(progress, scenario))) return { error: "Diese Stufe hast du noch nicht freigeschaltet.", status: 403 };
+  const { hero, weapon, scenario } = week ?? want, danger = mode === "endless" ? ENDLESS.danger : (week ?? want).danger;
+  if (mode === "campaign") {
+    if (!isScenarioOpen(scenario, progress, tester)) return { error: "Diese Kampagne hast du noch nicht freigeschaltet.", status: 403 };
+    if (!(danger >= 1 && danger <= openDanger(progress, scenario))) return { error: "Diese Stufe hast du noch nicht freigeschaltet.", status: 403 };
+  }
   if (!week && !isAllowedStart(hero, weapon, unlocked)) return { error: "Diese Figur oder Waffe hast du noch nicht freigeschaltet.", status: 403 };
-  const run = { runId: randomUUID(), runSeed: week?.seed ?? randomInt(1, 2 ** 31 - 1), runHero: hero, runWeapon: weapon, runDanger: danger, runScenario: scenario, runWeek: week?.key ?? null, runStartedAt: new Date(), runUnlocked: unlocked, runWon: false };
+  const run = { runId: randomUUID(), runSeed: week?.seed ?? randomInt(1, 2 ** 31 - 1), runHero: hero, runWeapon: weapon, runDanger: danger, runScenario: mode === "endless" ? ENDLESS_RUN : scenario, runWeek: week?.key ?? null, runStartedAt: new Date(), runUnlocked: unlocked };
   await prisma.omageddonPlayer.upsert({ where: { userId }, create: { userId, ...run }, update: run });
-  return { runId: run.runId, seed: run.runSeed, unlocked, hero: hero as HeroId, weapon: weapon as WeaponId, danger, scenario, weekly: !!week, guest: guestOn(run.runStartedAt, run.runWeek) };
+  return { runId: run.runId, seed: run.runSeed, unlocked, hero: hero as HeroId, weapon: weapon as WeaponId, danger, scenario, mode, guest: guestOn(run.runStartedAt, run.runWeek) };
 }
 
 /** Wartet der Server noch auf diesen Lauf? (nicht gewertet und nicht durch einen neuen ersetzt) */
@@ -75,139 +83,83 @@ export async function isRunOpen(userId: string, runId: string): Promise<boolean>
 export async function finishRun(userId: string, runId: string, inputs: number[], frames: number, version: number): Promise<FinishedRun | Failure> {
   const row = await prisma.omageddonPlayer.findUnique({ where: { userId } });
   if (!row || row.runId !== runId) return { error: "Du hast inzwischen einen anderen Lauf gestartet. Dieser hier zählt deshalb nicht.", status: 409 };
-  const before = parseProgress(row.progressJson);
+  const before = parseProgress(row.progressJson, await getCommunityUnlocks());
+  const mode: RunMode = row.runWeek ? "weekly" : row.runScenario === ENDLESS_RUN ? "endless" : "campaign";
   const scenario = isScenario(row.runScenario) ? row.runScenario : "haus";
-  const old = scenario === "haus" ? row : await prisma.omageddonScenario.findUnique({ where: { userId_scenario: { userId, scenario } }, select: RESULT }) ?? NO_RESULT;
+  const key = { userId_scenario: { userId, scenario } };
+  const oldBest = mode !== "campaign" ? 0 : scenario === "haus" ? row.bestScore : (await prisma.omageddonScenario.findUnique({ where: key, select: { bestScore: true } }))?.bestScore ?? 0;
+  const base = { mode, scenario };
   // Schon gewertet, nur die Antwort kam nicht an: aktuellen Stand noch einmal liefern
-  const current = async (): Promise<FinishedRun> => ({
-    progress: before, scenario, best: old.bestScore, newBest: false, place: await getPlace(scenario, old), fresh: [], newDanger: null, newScenario: null,
-    endless: row.runWon && !row.runStartedAt ? { ...await endlessStand(scenario, old), newBest: false } : null,
-    week: row.runWeek ? { ...await weekStand(row), newBest: false } : null,
-  });
-  if (!row.runStartedAt) return current();
+  if (!row.runStartedAt) {
+    const endless = mode === "endless" ? { ...await endlessStands(userId), newMonthBest: false } : null, week = mode === "weekly" ? { ...weekStand(row), coins: 0 } : null;
+    return { ...base, progress: before, best: endless?.all.best ?? week?.best ?? oldBest, newBest: false, fresh: [], newDanger: null, newScenario: null, endless, week, goals: [] };
+  }
   if (version !== GAME_VERSION) return OUTDATED;
 
   const now = new Date();
   const g = verifyRun({
-    seed: row.runSeed!, hero: row.runHero as HeroId, weapon: row.runWeapon as WeaponId, unlocked: row.runUnlocked, danger: row.runDanger, scenario, guest: guestOn(row.runStartedAt, row.runWeek),
+    seed: row.runSeed!, hero: row.runHero as HeroId, weapon: row.runWeapon as WeaponId, unlocked: row.runUnlocked, danger: row.runDanger, scenario, endless: mode === "endless", guest: guestOn(row.runStartedAt, row.runWeek),
     inputs, frames, elapsedMs: now.getTime() - row.runStartedAt.getTime(),
   });
-  if (!g || (row.runWeek && g.endless)) return { error: "Dieser Lauf konnte nicht gewertet werden.", status: 422 };
+  if (!g) return { error: "Dieser Lauf konnte nicht gewertet werden.", status: 422 };
 
-  // Der Sieg ist schon gewertet und wurde nur noch einmal gesendet
-  if (row.runWon && !g.endless) return current();
-
-  const progress = addRun(before, g, row.runWon);
-  // In der normalen Rangliste zählt nur der Stand beim Sieg, alles danach steht in der Endlos-Rangliste
-  const score = g.win?.score ?? g.score;
-  // Ein Wochenlauf zählt nur für seine Woche, nicht für die anderen Ranglisten
-  const newWeek = !!row.runWeek && (row.weekKey !== row.runWeek || g.score > row.weekScore);
-  const week = newWeek ? { weekKey: row.runWeek, weekScore: g.score, weekWave: g.wave, weekAt: now } : {};
-  const newBest = !row.runWeek && !row.runWon && score > old.bestScore;
-  const best = newBest ? { bestScore: score, bestWave: g.win?.wave ?? g.wave, bestHero: g.hero, bestWeapon: g.startWeapon, bestDanger: g.danger, bestAt: now } : {};
-  const newEndless = g.endless && g.score > old.endlessScore;
-  const endless = newEndless ? { endlessScore: g.score, endlessWave: g.wave, endlessHero: g.hero, endlessDanger: g.danger, endlessAt: now } : {};
-  // Nach dem Sieg bleibt der Lauf offen, falls es im Endlos-Modus weitergeht
-  const state = g.win && !g.endless && !row.runWeek ? { runWon: true } : { runWon: g.endless, runStartedAt: null };
-  // Bedingung auf den offenen Lauf: doppelt abgeschickt zählt trotzdem nur einmal
-  const where = { userId, runId, runStartedAt: { not: null }, runWon: row.runWon };
-  const data = { progressJson: JSON.stringify(progress), ...state, ...week };
-  const { count } = scenario === "haus"
-    ? await prisma.omageddonPlayer.updateMany({ where, data: { ...data, ...best, ...endless } })
-    : await prisma.$transaction(async (tx) => {
-      const r = await tx.omageddonPlayer.updateMany({ where, data });
-      const result = { ...best, ...endless };
-      if (r.count > 0 && (newBest || newEndless)) await tx.omageddonScenario.upsert({ where: { userId_scenario: { userId, scenario } }, create: { userId, scenario, ...result }, update: result });
-      return r;
+  const progress = addRun(before, g), { score, wave } = g;
+  const newWeek = mode === "weekly" && (row.weekKey !== row.runWeek || score > row.weekScore);
+  const weekData = newWeek ? { weekKey: row.runWeek, weekScore: score, weekWave: wave, weekAt: now } : {};
+  // Der erste Sieg je Woche wird belohnt
+  const coins = mode === "weekly" && g.win && row.weekPaid !== row.runWeek ? OMAGEDDON_WEEKLY_COINS : 0;
+  const newBest = mode === "campaign" && score > oldBest;
+  const best = newBest ? { bestScore: score, bestWave: wave, bestHero: g.hero, bestWeapon: g.startWeapon, bestDanger: g.danger, bestAt: now } : {};
+  const counts = mode !== "campaign" || visibleScenarios(false, before).includes(scenario);
+  const saved = await prisma.$transaction(async (tx) => {
+    // Bedingung auf den offenen Lauf: doppelt abgeschickt zählt trotzdem nur einmal, auch bei der Belohnung
+    const { count } = await tx.omageddonPlayer.updateMany({
+      where: { userId, runId, runStartedAt: { not: null } },
+      data: { progressJson: JSON.stringify({ ...progress, community: undefined }), runStartedAt: null, ...weekData, ...(coins > 0 && { weekPaid: row.runWeek }), ...(scenario === "haus" && best) },
     });
-  if (count === 0) return { error: "Dieser Lauf wurde schon gewertet.", status: 409 };
-  return {
-    progress, scenario, newBest, best: newBest ? score : old.bestScore,
-    place: await getPlace(scenario, { bestScore: newBest ? score : old.bestScore, bestAt: newBest ? now : old.bestAt }),
-    fresh: UNLOCKS.filter((u) => isDone(u, progress) && !isDone(u, before)).map((u) => u.id),
-    newDanger: openDanger(progress, scenario) > openDanger(before, scenario) ? openDanger(progress, scenario) : null,
-    newScenario: visibleScenarios(false).find((id) => isScenarioOpen(id, progress, false) && !isScenarioOpen(id, before, false)) ?? null,
-    endless: g.endless ? { ...await endlessStand(scenario, { ...old, ...endless }), newBest: newEndless } : null,
-    week: row.runWeek ? { ...await weekStand({ ...row, ...week }), newBest: newWeek } : null,
-  };
-}
-
-/** Platz in der Rangliste; bei Gleichstand liegt vorn, wer früher dort war */
-async function getPlace(scenario: ScenarioId, { bestScore, bestAt }: Pick<Result, "bestScore" | "bestAt">): Promise<number | null> {
-  if (bestScore <= 0 || !bestAt) return null;
-  const OR = [{ bestScore: { gt: bestScore } }, { bestScore, bestAt: { lt: bestAt } }];
-  return 1 + (scenario === "haus" ? await prisma.omageddonPlayer.count({ where: { OR } }) : await prisma.omageddonScenario.count({ where: { scenario, OR } }));
-}
-
-async function endlessStand(scenario: ScenarioId, { endlessScore, endlessWave: wave, endlessAt }: Omit<Result, "bestScore" | "bestAt">): Promise<EndlessStand> {
-  if (endlessScore <= 0 || !endlessAt) return { best: 0, wave: 0, place: null };
-  const OR = [{ endlessScore: { gt: endlessScore } }, { endlessScore, endlessAt: { lt: endlessAt } }];
-  const ahead = scenario === "haus" ? await prisma.omageddonPlayer.count({ where: { OR } }) : await prisma.omageddonScenario.count({ where: { scenario, OR } });
-  return { best: endlessScore, wave, place: ahead + 1 };
-}
-
-async function weekStand(own: { userId: string; weekKey: string | null; weekScore: number; weekAt: Date | null }): Promise<WeekStand> {
-  const { weekKey, weekScore: best, weekAt } = own;
-  if (weekKey !== weeklyRun().key || best <= 0 || !weekAt) return { best: 0, place: null };
-  const ahead = await prisma.omageddonPlayer.count({ where: { weekKey, OR: [{ weekScore: { gt: best } }, { weekScore: best, weekAt: { lt: weekAt } }] } });
-  return { best, place: ahead + 1 };
-}
-
-/** Fortschritt und Bestwerte in den sichtbaren Szenarien */
-export async function getPlayer(userId: string, scenarios: ScenarioId[] = ["haus"]): Promise<{ progress: Progress; stands: Partial<Record<ScenarioId, Stand>>; week: WeekStand }> {
-  const others = scenarios.filter((id) => id !== "haus");
-  const [row, more] = await Promise.all([
-    prisma.omageddonPlayer.findUnique({ where: { userId }, select: { userId: true, weekKey: true, weekScore: true, weekAt: true, progressJson: true, ...RESULT } }),
-    others.length ? prisma.omageddonScenario.findMany({ where: { userId, scenario: { in: others } }, select: { scenario: true, ...RESULT } }) : [],
-  ]);
-  const stand = async (id: ScenarioId): Promise<[ScenarioId, Stand]> => {
-    const r = (id === "haus" ? row : more.find((m) => m.scenario === id)) ?? NO_RESULT;
-    const [place, endless] = await Promise.all([getPlace(id, r), endlessStand(id, r)]);
-    return [id, { best: r.bestScore, place, endless }];
-  };
-  const [stands, week] = await Promise.all([Promise.all(scenarios.map(stand)), row ? weekStand(row) : { best: 0, place: null }]);
-  return { progress: parseProgress(row?.progressJson ?? null), stands: Object.fromEntries(stands), week };
-}
-
-const nameOf = (u: { username: string | null; name: string | null }) => u.username ?? u.name ?? "Unbekannt";
-
-export async function getRanking(limit: number, scenario: ScenarioId = "haus") {
-  const query = {
-    orderBy: [{ bestScore: "desc" as const }, { bestAt: "asc" as const }], take: limit,
-    select: { userId: true, bestScore: true, bestWave: true, bestHero: true, bestDanger: true, user: USER },
-  };
-  const where = { bestScore: { gt: 0 } };
-  const rows = scenario === "haus" ? await prisma.omageddonPlayer.findMany({ where, ...query }) : await prisma.omageddonScenario.findMany({ where: { scenario, ...where }, ...query });
-  return rows.map((r) => ({
-    userId: r.userId, name: nameOf(r.user), image: r.user.image,
-    score: r.bestScore, wave: r.bestWave, hero: r.bestHero as HeroId | null, danger: r.bestDanger,
-  }));
-}
-
-export async function getEndlessRanking(limit: number, scenario: ScenarioId = "haus") {
-  const query = {
-    orderBy: [{ endlessScore: "desc" as const }, { endlessAt: "asc" as const }], take: limit,
-    select: { userId: true, endlessScore: true, endlessWave: true, endlessHero: true, endlessDanger: true, user: USER },
-  };
-  const where = { endlessScore: { gt: 0 } };
-  const rows = scenario === "haus" ? await prisma.omageddonPlayer.findMany({ where, ...query }) : await prisma.omageddonScenario.findMany({ where: { scenario, ...where }, ...query });
-  return rows.map((r) => ({
-    userId: r.userId, name: nameOf(r.user), image: r.user.image,
-    score: r.endlessScore, wave: r.endlessWave, hero: r.endlessHero as HeroId | null, danger: r.endlessDanger,
-  }));
-}
-
-/** Rangliste des laufenden Wochenlaufs */
-export async function getWeekRanking(limit: number) {
-  const { key, hero, danger } = weeklyRun();
-  const rows = await prisma.omageddonPlayer.findMany({
-    where: { weekKey: key, weekScore: { gt: 0 } },
-    orderBy: [{ weekScore: "desc" }, { weekAt: "asc" }],
-    take: limit,
-    select: { userId: true, weekScore: true, weekWave: true, user: USER },
+    if (count === 0) return null;
+    if (newBest && scenario !== "haus") await tx.omageddonScenario.upsert({ where: key, create: { userId, scenario, ...best }, update: best });
+    if (coins > 0) await payReward(userId, "OMAgeddon: Wochenlauf gewonnen", { coins, rankPoints: 0 }, tx);
+    // Probeläufe der Admins in der Vorschau zählen nicht für die Community
+    if (counts) await recordRun(tx, userId, g, now);
+    return mode === "endless" ? recordEndless(tx, userId, { score, wave, hero: g.hero }, now) : { month: false, all: false };
   });
-  return rows.map((r) => ({
-    userId: r.userId, name: nameOf(r.user), image: r.user.image,
-    score: r.weekScore, wave: r.weekWave, hero: hero as HeroId | null, danger,
-  }));
+  if (!saved) return { error: "Dieser Lauf wurde schon gewertet.", status: 409 };
+  // Der Lauf ist gewertet; ein Fehler bei der Anzeige der Ziele darf das nicht verdecken
+  const goals = counts ? await goalsAfterRun(g, now).catch((err) => { console.error("[omageddon] Community-Ziele", err); return []; }) : [];
+  const endless = mode === "endless" ? { ...await endlessStands(userId), newMonthBest: saved.month } : null;
+  const week = mode === "weekly" ? { ...weekStand({ ...row, ...weekData, ...(coins > 0 && { weekPaid: row.runWeek }) }), coins } : null;
+  return {
+    ...base, progress,
+    best: endless?.all.best ?? week?.best ?? Math.max(score, oldBest),
+    newBest: newBest || newWeek || saved.all,
+    fresh: UNLOCKS.filter((u) => isDone(u, progress) && !isDone(u, before)).map((u) => u.id),
+    newDanger: mode !== "endless" && openDanger(progress, scenario) > openDanger(before, scenario) ? openDanger(progress, scenario) : null,
+    newScenario: visibleScenarios(false, progress).find((id) => isScenarioOpen(id, progress, false) && !isScenarioOpen(id, before, false)) ?? null,
+    endless, week, goals,
+  };
+}
+
+async function endlessStands(userId: string): Promise<EndlessStands> {
+  const [month, all] = await Promise.all([getEndlessStand(userId, seasonKey()), getEndlessStand(userId, ALL_TIME)]);
+  return { month, all };
+}
+
+function weekStand(own: { weekKey: string | null; weekScore: number; weekPaid: string | null } | null): WeekStand {
+  const { key } = weeklyRun();
+  return { best: own?.weekKey === key ? own.weekScore : 0, won: own?.weekPaid === key };
+}
+
+/** Fortschritt und eigene Bestwerte */
+export async function getPlayer(userId: string): Promise<{ progress: Progress; bests: Partial<Record<ScenarioId, number>>; week: WeekStand; endless: EndlessStands }> {
+  const [row, others, endless, community] = await Promise.all([
+    prisma.omageddonPlayer.findUnique({ where: { userId }, select: { progressJson: true, bestScore: true, weekKey: true, weekScore: true, weekPaid: true } }),
+    prisma.omageddonScenario.findMany({ where: { userId }, select: { scenario: true, bestScore: true } }),
+    endlessStands(userId),
+    getCommunityUnlocks(),
+  ]);
+  return {
+    progress: parseProgress(row?.progressJson ?? null, community), week: weekStand(row), endless,
+    bests: { haus: row?.bestScore ?? 0, ...Object.fromEntries(others.map((o) => [o.scenario, o.bestScore])) },
+  };
 }

@@ -83,7 +83,7 @@ function steer(g: OmageddonEngine): number {
   return best;
 }
 
-export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setup: RunSetup = DEFAULT_SETUP, endless = false): BotRun {
+export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setup: RunSetup = DEFAULT_SETUP): BotRun {
   const g = new OmageddonEngine(seed, startWeapon, setup);
   const inputs: number[] = [];
   const hpAtWaveEnd: number[] = [];
@@ -104,7 +104,7 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
     else for (let i = 0; i < Math.max(1, g.items.length); i++) if (send(Cmd.Guest + i)) break;
   };
   for (;;) {
-    if (g.phase === "lost" || (g.phase === "won" && (!endless || !send(Cmd.Endless)))) break;
+    if (g.phase === "lost" || g.phase === "won") break;
     if (g.phase === "wave") {
       if (g.frame % reaction === 0) {
         const dir = steer(g);

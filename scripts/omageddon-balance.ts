@@ -11,8 +11,8 @@ const endless = ["ja", "endlos"].includes(process.argv[6]);
 const danger = Number(process.argv[7] ?? 1);
 const scenario = (process.argv[8] ?? "haus") as ScenarioId;
 const WAVES = SCENARIOS[scenario].waves;
-const setup: RunSetup = { hero, danger, scenario, unlocked: all ? [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id)] : [] };
-console.log(`Figur ${hero}, Reaktion ${reaction}, Stufe ${danger}, ${all ? "alles freigeschaltet" : "nur Grundausstattung"}`);
+const setup: RunSetup = { hero, danger: endless ? ENDLESS.danger : danger, scenario, endless, unlocked: all ? [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id)] : [] };
+console.log(`Figur ${hero}, Reaktion ${reaction}, Stufe ${setup.danger}, ${all ? "alles freigeschaltet" : "nur Grundausstattung"}`);
 const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 let frames = 0, ms = 0, inputs = 0, peak = 0;
 for (const id of WEAPON_IDS) {
@@ -23,9 +23,9 @@ for (const id of WEAPON_IDS) {
   const scores: number[] = [], levels: number[] = [], bossSec: number[] = [];
   let won = 0;
   for (let s = 0; s < runs; s++) {
-    const r = playBot(s * 7919 + 17, id, reaction, setup, endless);
+    const r = playBot(s * 7919 + 17, id, reaction, setup);
     if (r.game.endless) reached.push(r.game.wave);
-    if (r.game.win) { won++; if (!endless) bossSec.push(r.game.waveLength / 60 - r.game.waveTicks / 60); } else lostIn[r.game.wave - 1]++;
+    if (r.game.win) { won++; bossSec.push(r.game.waveLength / 60 - r.game.waveTicks / 60); } else lostIn[r.game.wave - 1]++;
     r.hpAtWaveEnd.forEach((h, i) => hp[i].push(h));
     r.coinsAtShop.forEach((c, i) => coins[i].push(c));
     scores.push(r.game.score); levels.push(r.game.level);

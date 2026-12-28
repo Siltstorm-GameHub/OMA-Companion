@@ -22,7 +22,7 @@ const RESTORE_MS = 24;
 
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
-  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt",
+  level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bass: "bass", bolt: "bolt",
   charge: "charge", blink: "zap", jack: "call", bang: "boom", treat: "steal", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", curve: "horn", slide: "slide", roll: "charge", snap: "throw", steam: "steam", rally: "call", spin: "spin", prize: "prize", print: "print", phase: "boss", won: "won", lost: "lost",
 };
 
@@ -52,7 +52,9 @@ export class GameRunner {
 
   constructor(host: HTMLElement, seed: number, weapon: WeaponId, setup: RunSetup, private onSync: () => void, private onOver: (r: GameRunner) => void, onStick: (s: StickView | null) => void,
     /** Zwischenstand sichern */
-    private onSave: (r: GameRunner) => void, resume?: { inputs: number[]; frames: number }) {
+    private onSave: (r: GameRunner) => void,
+    /** Vor dem ersten Tick einer Welle: Steht noch eine Szene an? Dann wartet das Spiel */
+    private waits: (g: OmageddonEngine) => boolean, resume?: { inputs: number[]; frames: number }) {
     const past = resume && new Replay(seed, weapon, resume.inputs, resume.frames, setup);
     this.game = past ? past.game : new OmageddonEngine(seed, weapon, setup);
     if (resume) {
@@ -60,14 +62,14 @@ export class GameRunner {
       this.paused = true;
       this.restoring = 0;
     }
-    this.input = new MoveInput(host, onStick, () => !this.paused && this.game.phase === "wave");
+    this.input = new MoveInput(host, onStick, () => !this.paused && !this.held && this.game.phase === "wave");
     // Grafik abgestürzt (zu wenig Speicher, App gewechselt): Stand sichern und anhalten, bis das Bild wieder da ist
     this.renderer.onLost = () => {
       if (this.restoring !== null) return;
       this.onSave(this);
       if (this.game.phase === "wave") this.setPaused(true);
     };
-    void Promise.all([this.renderer.init(host, this.game.waveDef(1).room, this.game.scenarioId), past && this.restore(past)]).then(() => {
+    void Promise.all([this.renderer.init(host, this.game.waveDef(1).room, this.game.endless ? "alles" : this.game.scenarioId), past && this.restore(past)]).then(() => {
       if (this.dead) return;
       this.last = performance.now();
       // Wiederhergestellter Lauf, der schon zu Ende war: Wertung nachholen
@@ -94,7 +96,7 @@ export class GameRunner {
 
   async restart(seed: number, weapon: WeaponId, setup: RunSetup): Promise<void> {
     // Anderes Szenario als eben (neuer Wochenlauf): erst dessen Bilder
-    await loadTextures(setup.scenario ?? "haus");
+    await loadTextures(setup.endless ? "alles" : setup.scenario ?? "haus");
     if (this.dead) return;
     this.inputs = [];
     this.reported = false;
@@ -115,15 +117,16 @@ export class GameRunner {
     this.onSync();
   }
 
+  /** Wartet auf eine Szene der Geschichte */
+  get held(): boolean {
+    const g = this.game;
+    return g.phase === "wave" && g.waveTicks === g.waveLength && this.waits(g);
+  }
+
   /** Aktion in Laden/Levelauswahl. Liefert, ob sie erlaubt war. */
   send(cmd: number): boolean {
     const ok = this.apply(cmd);
     if (cmd >= Cmd.Buy && cmd !== Cmd.NextWave && cmd !== Cmd.Forfeit) gameAudio.play(ok ? "buy" : "no");
-    if (ok && cmd === Cmd.Endless) {
-      // Der Sieg ist gemeldet, das Ende des Endlos-Laufs kommt noch
-      this.reported = false;
-      this.overFor = 0;
-    }
     if (ok) { this.flush(); this.onSave(this); }
     this.report();
     this.onSync();
@@ -157,7 +160,7 @@ export class GameRunner {
     if (!events.length) return;
     this.renderer.onEvents(events, this.game);
     for (const e of events) {
-      const s = SOUNDS[e.type];
+      const s = e.type === "program" ? (e.works ? "program" : "fizzle") : SOUNDS[e.type];
       if (s) gameAudio.play(s);
       if (e.type === "lost" || (e.type === "kill" && ENEMIES[e.kind].boss) || (e.type === "phase" && e.phase === 3)) this.slowmo = 45;
     }
@@ -171,7 +174,7 @@ export class GameRunner {
     const phase = this.game.phase;
     let dt = 0;
     if (phase === "won" || phase === "lost") this.overFor += ms;
-    if (!this.paused) {
+    if (!this.paused && !this.held) {
       dt = Math.min(MAX_CATCHUP, ms / STEP_MS);
       if (this.slowmo > 0) { this.slowmo -= dt; dt *= 0.35; }
       if (phase === "wave") {

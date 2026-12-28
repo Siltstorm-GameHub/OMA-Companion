@@ -106,7 +106,7 @@ test("Toaster wirft zwei Toasts, die erst beim Aufprall treffen", () => {
 
 test("Falscher Enkel klaut Münzen, gibt sie zurück oder entkommt damit", () => {
   for (const caught of [true, false]) {
-    const g = at(3, caught ? "heinz" : "oma"), e = put(g, "phone", g.x + 60, g.y, caught ? 1 : 500);
+    const g = at(3, caught ? "kleinholz" : "oma"), e = put(g, "phone", g.x + 60, g.y, caught ? 1 : 500);
     g.coins = 50;
     run(g, 120, e, () => e.loot > 0);
     assert.equal(g.coins, 50 - e.loot);
@@ -201,7 +201,7 @@ test("Glitch springt mit Abstand neben Oma und schießt erst danach", () => {
 });
 
 test("Waschmaschine: höchstens eine auf einmal, am Ende springen Socken heraus", () => {
-  const g = at(7, "heinz"), e = put(g, "washer", g.x + 90, g.y, 1);
+  const g = at(7, "kleinholz"), e = put(g, "washer", g.x + 90, g.y, 1);
   g.turrets.push({ id: 1, x: e.x - 60, y: e.y, cd: 0, since: 0, dx: 1, dy: 0 } as OmageddonEngine["turrets"][number]);
   run(g, 60, e, () => g.kills > 0);
   assert.equal(g.marks.filter((m) => m.kind === "sock").length, WASHER.socks);

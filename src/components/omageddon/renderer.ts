@@ -79,7 +79,8 @@ function loadGround(room: RoomId): Promise<Texture> {
   return t;
 }
 
-export async function loadTextures(scenario: ScenarioId): Promise<Textures> {
+/** "alles": Endlos-Modus, da kommen Gegner aus jedem Szenario */
+export async function loadTextures(scenario: ScenarioId | "alles"): Promise<Textures> {
   const load = (trip: boolean) => Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).filter((n) => TRIP_ONLY.has(n) === trip && !MENU_ONLY.has(n)).map(async (name) => {
     const { svg, frames, box, scale } = SPRITE_DEFS[name];
     // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
@@ -89,9 +90,9 @@ export async function loadTextures(scenario: ScenarioId): Promise<Textures> {
     textures[name] = tex[0];
     textures.frames[name] = tex;
     if (FLASH_SPRITES.includes(name)) textures.flash[name] = pics.map((c) => Texture.from(whiten(c)));
-    if (/^(oma|hilde|rosi|gerda|heinz)(Normal|Low|Level)$/.test(name)) textures.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
+    if (/^(oma|hilde|rosi|gerda|erle|siltstorm|kleinholz)(Normal|Low|Level)$/.test(name)) textures.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
   }));
-  await Promise.all([(texturesReady.all ??= load(false)), scenario === "kaffeefahrt" && (texturesReady.trip ??= load(true))]);
+  await Promise.all([(texturesReady.all ??= load(false)), scenario !== "haus" && (texturesReady.trip ??= load(true))]);
   return textures;
 }
 
@@ -184,7 +185,7 @@ export class GameRenderer {
   /** Wackeln und Blitzen reduzieren (Systemeinstellung „Bewegung reduzieren“) */
   calm = false;
 
-  async init(host: HTMLElement, room: RoomId, scenario: ScenarioId): Promise<void> {
+  async init(host: HTMLElement, room: RoomId, scenario: ScenarioId | "alles"): Promise<void> {
     const [tex, first] = await Promise.all([
       loadTextures(scenario),
       loadGround(room),
@@ -450,6 +451,21 @@ export class GameRenderer {
           this.ring(e.x, e.y, 150, 0xffffff, 18);
           this.emit("puff", 8, { x: e.x, y: e.y + 20, speed: 6, size: 40, life: 22, tint: 0xc8cde0, alpha: 0.4 });
           break;
+        case "bass":
+          for (const [k, m] of [[0.5, 14], [0.8, 20], [1.1, 28]]) this.ring(e.x, e.y, e.radius * k, 0xc6ff3d, m);
+          this.emit("puff", 10, { x: e.x, y: e.y + 20, speed: 8, size: 40, life: 22, tint: 0xeaffb0, alpha: 0.35 });
+          this.shake = Math.max(this.shake, 4);
+          break;
+        case "program":
+          if (e.works) {
+            for (const [k, m] of [[0.6, 18], [1, 30]]) this.ring(e.x, e.y, e.radius * k, 0x7cc8ff, m);
+            this.emit("shard", 10, { x: e.x, y: e.y, speed: 9, size: 13, life: 26, tint: 0x9fd4ff });
+            this.number(e.x, e.y - 86, "Läuft!", 0x9fd4ff, true);
+          } else {
+            this.emit("puff", 4, { x: e.x, y: e.y - 40, speed: 2, size: 30, life: 30, tint: 0x9aa0b8, alpha: 0.5 });
+            this.number(e.x, e.y - 86, "Tut nichts.", 0xb8bdd0, true);
+          }
+          break;
         case "magnet": for (const [r, m] of [[260, 26], [160, 34]]) this.ring(e.x, e.y, r, 0xffd04a, m); break;
         case "level":
           this.levelGlow = 70;
@@ -637,7 +653,7 @@ export class GameRenderer {
     this.flare(e.tx, e.ty, 70, 0xc8dcff);
   }
 
-  /** Schuss aus Heinz' Geschütz, dünner als die Waffen der Figur */
+  /** Schuss aus Kleinholz’ Geschütz, dünner als die Waffen der Figur */
   private bolt(e: Extract<GameEvent, { type: "bolt" }>): void {
     const x = e.x + e.dx * 34, y = e.y - 8 + e.dy * 20, tx = e.x + e.dx * e.length, ty = e.y + e.dy * e.length;
     const len = Math.max(10, Math.sqrt((tx - x) ** 2 + (ty - y) ** 2)) / this.tex.beam.width;
@@ -1012,7 +1028,7 @@ export class GameRenderer {
       const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale * big) / s.texture.width;
       const age = this.time - (this.born.get(key) ?? 0);
       const pop = age < 14 ? Math.min(1.12, 0.3 + age * 0.075) : 1;
-      const wave = this.time * 0.2 + e.id * 1.7;
+      const wave = (e.frozen ? 0 : this.time * 0.2) + e.id * 1.7;
       const wob = Math.sin(wave), hop = e.kind === "snail" || e.kind === "vacuum" || e.kind === "suitcase" || still || flat ? 0 : leap ? 46 * Math.sin((e.wait / BLANKET.leapTime) * Math.PI) : Math.abs(Math.sin(wave)) * (e.kind === "sock" ? 17 : e.kind === "guide" ? 13 : e.kind === "phone" ? 9 : e.kind === "washer" ? 3 : 5);
       const prep = e.windup > 0 ? 0.1 * Math.abs(Math.sin(this.time * 0.5)) + 0.06 : 0;
       const hit = flash ? 0.12 : 0;
@@ -1022,6 +1038,19 @@ export class GameRenderer {
       s.rotation = dizzy ? Math.sin(this.time * 0.35) * 0.28 : e.kind === "washer" ? Math.sin(this.time * 0.9) * 0.02 : e.kind === "snail" || e.kind === "vacuum" || e.kind === "suitcase" || still || flat ? 0 : wob * 0.08;
       s.zIndex = y + e.radius;
       s.tint = e.windup > 0 && !flash ? 0xffc2d6 : 0xffffff;
+      const white = this.tex.flash[name];
+      if (e.frozen && white) {
+        // Eisschicht aus der weißen Fassung; kurz vor dem Auftauen wird sie dünn
+        const ice = this.keep(`ez${e.id}`, this.actors, name);
+        ice.texture = white[Math.max(0, frames.indexOf(tex))];
+        ice.scale.copyFrom(s.scale);
+        ice.position.copyFrom(s.position);
+        ice.rotation = s.rotation;
+        ice.zIndex = s.zIndex + 0.1;
+        ice.tint = 0x8fd4ff;
+        ice.alpha = 0.62 * Math.min(1, 0.35 + e.frozen / 40);
+        this.glowAt(`eg${e.id}`, x, y, e.radius * 4.5, 0x4aa8ff, 0.45);
+      }
       if (e.windup > 0) this.glowAt(`eg${e.id}`, x, y - hop, e.radius * 5.5, 0xff2d78, 0.3 + 0.4 * Math.abs(Math.sin(this.time * 0.5)));
       s.alpha = 1;
       if (blinks) {

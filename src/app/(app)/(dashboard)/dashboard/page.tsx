@@ -26,6 +26,7 @@ import { loadEventViewerContext } from "@/lib/event-viewer";
 import { friendsFirst, parseRanking, rankingWithTies, relevanceTags, startsInLabel } from "@/lib/event-display";
 import { activeQuestWhere, ensureWeekQuests } from "@/lib/quests";
 import { daysLeftInWeek, isQuestHidden, WEEK_BONUS_NEEDED } from "@/lib/quest-week";
+import { SpecialGoalsSection } from "@/components/goals/SpecialGoals";
 import { MonthGoalHome } from "@/components/quests/MonthGoalCard";
 import { buildHomeTasks, closestQuests, parseHiddenResults, pickWanderpokalTask, RESULTS_HIDE_COOKIE } from "@/lib/home-tasks";
 import { loadCommunityTaskInputs } from "@/lib/home-task-sources";
@@ -857,6 +858,10 @@ export default async function DashboardPage() {
               loggedIn={!!userId}
             />
             {homeMatch && <MyMatchModule match={homeMatch} />}
+            {/* Special Community-Ziele aus OMAgeddon (lib/game-goals) */}
+            <Suspense fallback={null}>
+              <SpecialGoalsSection userId={userId ?? null} />
+            </Suspense>
             {/* Laufende Community-Ziele: "Gemeinsam schaffen wir …" mit Fortschritt */}
             <Suspense fallback={<div className="h-16 animate-pulse rounded-card border border-line bg-surface" aria-hidden />}>
               <CommunityGoalsBanner userId={userId} />

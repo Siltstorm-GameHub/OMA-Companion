@@ -57,9 +57,9 @@ test("Verkauftes, Verschmolzenes und die letzte Waffe lassen sich nicht zurückl
 });
 
 test("In jeder Lage sagt jemand am Tisch etwas, nie die eigene Figur", () => {
-  for (const scenario of SCENARIO_IDS) for (const hero of HERO_IDS) for (let wave = 1; wave < 25; wave++) {
+  for (const scenario of SCENARIO_IDS) for (const endless of [false, true]) for (const hero of HERO_IDS) for (let wave = 1; wave < (endless ? 25 : 10); wave++) {
     for (const [flawless, hpLeft, coins] of [[true, 1, 10], [false, 0.1, 10], [false, 0.8, 300], [false, 0.8, 0]] as const) {
-      const g = new OmageddonEngine(wave, "needles", { hero, unlocked: [], scenario });
+      const g = new OmageddonEngine(wave, "needles", { hero, unlocked: [], scenario, endless });
       Object.assign(g, { wave, coins, waveReport: { ...g.waveReport, flawless, hpLeft } });
       const t = tableTalk(g);
       assert.notEqual(t.hero, hero);
@@ -137,12 +137,12 @@ test("Ein besiegter Endgegner bringt Münzen und mindestens ein Sonntagsstück",
   assert.equal(g.coins, 10 + SHOP.bossCoins);
 });
 
-test("Späte Läden sind deutlich teurer, im Endlos-Modus nur wenig", () => {
+test("Späte Läden sind deutlich teurer, im Endlos-Modus steigt der Aufschlag nach Welle 10 nicht weiter", () => {
   const price = (wave: number, endless = false) => {
-    const all = tables(wave, (g) => { g.endless = endless; }).flatMap((g) => g.offers.filter((o) => o.type === "item" && o.rarity === 1 && o.id === "suppe"));
+    const all = tables(wave, (g) => { (g as { endless: boolean }).endless = endless; }).flatMap((g) => g.offers.filter((o) => o.type === "item" && o.rarity === 1 && o.id === "suppe"));
     return all[0].price / 15;
   };
   assert.ok(price(4) < 1.5, "früh bleibt es günstig");
   assert.ok(price(9) > price(4) * 2);
-  assert.ok(price(11, true) < price(9), "nach dem Sieg wird es wieder günstiger");
+  assert.ok(price(11, true) / price(9, true) < price(9) / price(8), "später flacher");
 });

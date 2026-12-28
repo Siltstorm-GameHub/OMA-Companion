@@ -18,6 +18,8 @@ import { getActiveTournaments } from "@/lib/blocks/tournament";
 import ChallengeCard from "./ChallengeCard";
 import TournamentTeaser from "./TournamentTeaser";
 import BlocksStartCard, { BlocksRewardsOverview } from "./BlocksStartCard";
+import { GameMonthGoal } from "@/components/goals/GameMonthGoal";
+import { getMonthView } from "@/lib/game-goals/service";
 import OmaWordmark from "@/components/OmaWordmark";
 import { PageHeader } from "@/components/ui/PageHeader";
 import VersusLobbyLive from "./VersusLobbyLive";
@@ -32,7 +34,7 @@ function toEntry(r: BlocksRankingRow): LeaderboardEntry {
 export default async function BlocksHubPanel({ userId }: { userId: string }) {
   const season = seasonKey();
   const label = seasonLabel(season);
-  const [monthRows, allRows, monthPlace, allPlace, finished, versus, rewards, goals, challenges, tournaments] = await Promise.all([
+  const [monthRows, allRows, monthPlace, allPlace, finished, versus, rewards, goals, challenges, tournaments, community] = await Promise.all([
     getBlocksRanking(season, 100),
     getBlocksRanking(ALL_TIME, 100),
     getBlocksPlace(userId, season),
@@ -43,6 +45,7 @@ export default async function BlocksHubPanel({ userId }: { userId: string }) {
     getBlocksGoals(),
     getActiveChallenges(userId),
     getActiveTournaments(),
+    getMonthView("blocks", userId),
   ]);
   const rewardRows = rewards.slice(0, 3).map((r, i) => ({ place: i + 1, label: rewardLabel(r) })).filter((r) => r.label);
   const daysLeft = seasonDaysLeft();
@@ -82,6 +85,9 @@ export default async function BlocksHubPanel({ userId }: { userId: string }) {
           {challenges.map((c) => <ChallengeCard key={c.eventId} p={c} compact />)}
         </div>
       )}
+
+      {/* Gemeinsames Ziel aller Mitglieder; „Monatsziele“ weiter unten sind die persönlichen */}
+      <div id="community-ziel" className="scroll-mt-24"><GameMonthGoal goal={community} /></div>
 
       {/* Spielen: Solo und Versus gleichrangig nebeneinander */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch">

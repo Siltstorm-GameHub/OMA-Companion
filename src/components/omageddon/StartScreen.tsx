@@ -7,10 +7,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
-import { DANGERS, dangerText, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
-import { awaitsEndless, type SavedRun } from "@/lib/omageddon/saved-run";
-import type { Stand } from "@/lib/omageddon/service";
+import { ArrowLeft, BookOpen, Coins, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
+import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import type { SavedRun } from "@/lib/omageddon/saved-run";
+import type { EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
+import { sceneKey, STORY } from "@/lib/omageddon/story";
+import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
 import { GUESTS } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
@@ -18,57 +20,38 @@ import { BetaBadge } from "./BetaNotice";
 import { ScenarioPicker } from "./ScenarioPicker";
 import { heroIcon } from "./sprites";
 import { Stage } from "./Stage";
+import { StoryBook } from "./Story";
 import { Button, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, weaponFacts } from "./ui";
 
 interface Props {
+  mode: "campaign" | "endless"; setMode: (m: "campaign" | "endless") => void;
   hero: HeroId; setHero: (h: HeroId) => void;
   weapon: WeaponId; setWeapon: (w: WeaponId) => void;
   danger: number; setDanger: (d: number) => void;
   scenario: ScenarioId; setScenario: (s: ScenarioId) => void; tester: boolean;
-  weekly: WeeklyRun; weekBest: number;
-  progress: Progress; stands: Partial<Record<ScenarioId, Stand>>; busy: boolean; error: string | null; onStart: (weekly: boolean) => void;
+  weekly: WeeklyRun; week: WeekStand; endless: EndlessStands; /** Bekannte Szenen der Geschichte */ seen: string[];
+  progress: Progress; bests: Partial<Record<ScenarioId, number>>; busy: boolean; error: string | null; onStart: (mode: RunMode) => void;
   /** Unterbrochener Lauf, der sich fortsetzen lässt */
-  saved: SavedRun | null; onResume: (endless: boolean) => void;
+  saved: SavedRun | null; onResume: () => void;
 }
 
+const fmt = (n: number) => n.toLocaleString("de-DE");
 type Tab = "hero" | "weapon" | "danger";
 const CARD = "flex w-full items-center gap-3 rounded-card border border-line-strong bg-surface p-3 text-left short:p-2";
 const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb-1! short:text-sm";
 
-/** Gewonnener Lauf: feiert den Sieg und führt direkt in den Endlos-Modus */
-function EndlessInvite({ saved, record, busy, onResume }: { saved: SavedRun; record: number; busy: boolean; onResume: (endless: boolean) => void }) {
-  const { hero, danger, scenario } = saved.run;
-  return (
-    <section className="relative overflow-hidden rounded-card border-2 border-coin bg-coin-soft p-3 short:p-2">
-      <InfinityIcon aria-hidden className="pointer-events-none absolute -right-5 -top-9 size-36 text-coin opacity-15" />
-      <div className="relative flex items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={heroIcon("level", hero)} alt="" className="size-14 shrink-0 object-contain short:size-10" />
-        <div className="min-w-0 grow">
-          <p className="flex items-center gap-1.5 text-xs font-bold text-coin"><Trophy size={14} aria-hidden /> „{SCENARIOS[scenario].name}“ gewonnen, Stufe {danger}</p>
-          <h2 className="text-lg font-extrabold leading-tight short:text-base">{HEROES[hero].name} will Nachschlag!</h2>
-          <p className="text-sm leading-snug text-muted short:text-xs">Wie weit kommst du mit deiner Ausrüstung im Endlos-Modus?{record > saved.wave && <> Dein Rekord: <b className="text-fg">Welle {record}</b>.</>}</p>
-        </div>
-      </div>
-      <button type="button" data-pad-default="" onClick={() => onResume(true)} disabled={busy} className="relative mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-coin px-4 font-extrabold text-canvas transition hover:brightness-110 active:translate-y-px disabled:opacity-40 short:mt-1.5 short:min-h-11">
-        <InfinityIcon size={22} strokeWidth={2.75} aria-hidden /> Weiter mit Welle {saved.wave + 1}
-      </button>
-      <div className="relative -mb-2 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
-        <span>Geht nur, bis du einen neuen Lauf startest.</span>
-        <button type="button" onClick={() => onResume(false)} disabled={busy} className="min-h-11 font-semibold underline underline-offset-2 hover:text-fg">Ergebnis ansehen</button>
-      </div>
-    </section>
-  );
-}
-
-export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, weekBest, progress, stands, busy, error, onStart, saved, onResume }: Props) {
+export function StartScreen({ mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume }: Props) {
   const [collection, setCollection] = useState(false);
   const [picking, setPicking] = useState(false);
   // Die Auswahl erscheint erst, wenn es etwas auszuwählen gibt
-  const scenarios = visibleScenarios(tester), several = scenarios.length > 1;
-  const { best = 0, place = null } = stands[scenario] ?? {};
+  const scenarios = visibleScenarios(tester, progress), several = scenarios.length > 1;
+  const best = bests[scenario] ?? 0, isEndless = mode === "endless";
+  const [reading, setReading] = useState(false);
+  const told = STORY[scenario].filter((x) => seen.includes(sceneKey(scenario, x.at))).length;
   /** Hochformat: Was gerade zur Auswahl steht */
-  const [tab, setTab] = useState<Tab>("hero");
+  const [picked, setTab] = useState<Tab>("hero");
+  // Im Endlos-Modus gibt es keine Stufen
+  const tab = isEndless && picked === "danger" ? "hero" : picked;
   /** Angetippte gesperrte Kachel: zeigt die Aufgabe statt der Beschreibung */
   const [hint, setHint] = useState<string | null>(null);
   const [dangerHint, setDangerHint] = useState<number | null>(null);
@@ -104,19 +87,19 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
   const tabs: { id: Tab; name: string; picture: ReactNode }[] = [
     { id: "hero", name: HEROES[hero].name, picture: <UnlockPicture u={{ id: hero, kind: "hero" }} className="h-8 w-full" /> },
     { id: "weapon", name: WEAPONS[weapon].name, picture: <UnlockPicture u={{ id: weapon, kind: "weapon" }} className="h-8 w-full" /> },
-    { id: "danger", name: DANGERS[danger - 1].name, picture: <span className="text-2xl font-extrabold leading-8 text-coin">{danger}</span> },
+    ...(isEndless ? [] : [{ id: "danger" as const, name: DANGERS[danger - 1].name, picture: <span className="text-2xl font-extrabold leading-8 text-coin">{danger}</span> }]),
   ];
   const tabLabel: Record<Tab, string> = { hero: "Figur", weapon: "Startwaffe", danger: "Schwierigkeit" };
 
   return (
     <div role="dialog" aria-modal="true" aria-label="OMAgeddon starten" className="absolute inset-0 overflow-y-auto split:grid split:grid-cols-[1.25fr_1fr] split:overflow-hidden short:grid-cols-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      <Stage scenario={scenario} hero={hero} weapon={weapon} title={
+      <Stage scenario={isEndless ? null : scenario} hero={hero} weapon={weapon} title={
         <>
           <Link href="/games/omageddon" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gray-300 hover:text-fg short:min-h-9"><ArrowLeft size={18} /> <span>Zurück<span className="hidden split:inline short:hidden"> zur App</span></span></Link>
           <h1 className="mb-1.5 text-3xl font-extrabold leading-none tracking-wide [text-shadow:0_3px_12px_#000] split:text-5xl short:text-2xl">OMAgeddon</h1>
           <BetaBadge />
-          {several && (
-            <button type="button" onClick={() => setPicking(true)} aria-label={`Szenario wechseln, jetzt ${SCENARIOS[scenario].name}`} className="mt-1.5 flex min-h-11 max-w-28 flex-col justify-center gap-0.5 rounded-control border border-line-strong bg-surface/85 px-2.5 py-1 text-left text-xs font-bold leading-tight hover:border-primary split:max-w-xs split:flex-row split:items-center split:gap-2 split:px-3 split:text-sm short:max-w-28 short:flex-col short:items-start short:gap-0.5 short:px-2.5 short:text-xs">
+          {several && !isEndless && (
+            <button type="button" onClick={() => setPicking(true)} aria-label={`Kampagne wechseln, jetzt ${SCENARIOS[scenario].name}`} className="mt-1.5 flex min-h-11 max-w-28 flex-col justify-center gap-0.5 rounded-control border border-line-strong bg-surface/85 px-2.5 py-1 text-left text-xs font-bold leading-tight hover:border-primary split:max-w-xs split:flex-row split:items-center split:gap-2 split:px-3 split:text-sm short:max-w-28 short:flex-col short:items-start short:gap-0.5 short:px-2.5 short:text-xs">
               <span className="min-w-0">{SCENARIOS[scenario].name}</span><span className="shrink-0 text-primary">Wechseln</span>
             </button>
           )}
@@ -127,24 +110,32 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
         </div>
         <fieldset className="mt-3 hidden split:block short:mt-1.5">
           <legend className="sr-only">Figur</legend>
-          <div className="grid grid-cols-5 gap-2 short:gap-1.5">{heroTiles}</div>
+          <div className="grid grid-cols-7 gap-2 short:gap-1.5">{heroTiles}</div>
         </fieldset>
       </Stage>
 
       <div className="flex min-h-[calc(58dvh-env(safe-area-inset-top))] flex-col gap-3 pt-3 split:min-h-0 split:overflow-y-auto split:border-l split:border-line short:gap-2 short:pt-2" style={SAFE_SIDES}>
         <div className="mx-auto flex w-full max-w-xl grow flex-col gap-3 split:my-auto split:grow-0 split:gap-4 split:px-4 split:pb-6 split:pt-3 short:my-0 short:grow short:gap-2 short:px-0 short:pb-0 short:pt-0">
-          {saved && awaitsEndless(saved) && <EndlessInvite saved={saved} record={stands[saved.run.scenario]?.endless.wave ?? 0} busy={busy} onResume={onResume} />}
-          {saved && !awaitsEndless(saved) && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Spielmodus">
+            {([["campaign", "Kampagne", "Geschichte mit Ende", BookOpen], ["endless", "Endlos", "Für die Rangliste", InfinityIcon]] as const).map(([id, name, text, Icon]) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
+                className={`flex min-h-14 items-center gap-2.5 rounded-card border-2 px-3 py-2 text-left transition short:min-h-11 short:py-1 ${mode === id ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong"}`}>
+                <Icon size={24} className={`shrink-0 ${mode === id ? "text-primary" : "text-muted"}`} aria-hidden />
+                <span className="min-w-0"><span className="block font-extrabold leading-tight">{name}</span><span className="block text-xs text-muted">{text}</span></span>
+              </button>
+            ))}
+          </div>
+          {saved && (
             <section className="flex items-center gap-3 rounded-card border-2 border-primary bg-primary-soft p-3 short:p-2">
               <div className="min-w-0 grow">
-                <h2 className="font-extrabold">{saved.phase === "lost" || saved.phase === "won" ? "Lauf noch nicht gewertet" : saved.wave > SCENARIOS[saved.run.scenario].waves.length ? "Angefangener Endlos-Lauf" : "Angefangener Lauf"}</h2>
-                <p className="text-xs text-muted">{saved.run.weekly && "Wochenlauf, "}{several && `${SCENARIOS[saved.run.scenario].name}, `}{HEROES[saved.run.hero].name}, Stufe {saved.run.danger}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
+                <h2 className="font-extrabold">{saved.phase === "lost" || saved.phase === "won" ? "Lauf noch nicht gewertet" : saved.run.mode === "endless" ? "Angefangener Endlos-Lauf" : "Angefangener Lauf"}</h2>
+                <p className="text-xs text-muted">{saved.run.mode === "weekly" && "Wochenlauf, "}{saved.run.mode !== "endless" && `${SCENARIOS[saved.run.scenario].name}, Stufe ${saved.run.danger}, `}{HEROES[saved.run.hero].name}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
               </div>
-              <Button primary padDefault onClick={() => onResume(false)} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
+              <Button primary padDefault onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
             </section>
           )}
 
-          <div className="grid grid-cols-3 gap-2 split:hidden">
+          <div className={`grid gap-2 split:hidden ${isEndless ? "grid-cols-2" : "grid-cols-3"}`}>
             {tabs.map(({ id, name, picture }) => (
               <button key={id} type="button" aria-pressed={tab === id} aria-label={`${tabLabel[id]} wählen, jetzt ${name}`} onClick={() => setTab(id)}
                 className={`flex min-w-0 flex-col items-center gap-0.5 rounded-card border-2 p-1.5 transition ${tab === id ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
@@ -159,7 +150,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
           <div className="min-h-32 split:contents">
             <fieldset className={`${tab === "hero" ? "" : "hidden"} split:hidden`}>
               <legend className="sr-only">Figur</legend>
-              <div className="grid grid-cols-5 gap-1.5">{heroTiles}</div>
+              <div className="grid grid-cols-4 gap-1.5">{heroTiles}</div>
               <p className="mt-1.5 text-sm text-muted">{statText(HEROES[hero].stats)}</p>
             </fieldset>
             <fieldset className={field("weapon")}>
@@ -167,7 +158,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
               <div className="grid grid-cols-6 gap-1.5 split:gap-2 short:gap-1.5">{WEAPON_IDS.map((id) => tile("weapon", id, WEAPONS[id].name, weapon === id, () => setWeapon(id)))}</div>
               <p className={note} aria-live="polite">{task(WEAPON_IDS) || <><b className="text-fg">{WEAPONS[weapon].name}:</b> {WEAPONS[weapon].text} <span className="short:hidden">{weaponFacts(weapon, 1)}.</span></>}</p>
             </fieldset>
-            <fieldset className={field("danger")}>
+            {!isEndless && <fieldset className={field("danger")}>
               <legend className={LEGEND}>Schwierigkeit</legend>
               <div className="grid grid-cols-5 gap-1.5 split:gap-2 short:gap-1.5">
                 {DANGERS.map((d, i) => {
@@ -185,24 +176,38 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
               <p className={note} aria-live="polite">
                 {dangerHint ? <><Lock size={13} className="mr-1 inline" />{dangerTask(dangerHint)}</> : <><b className="text-fg">{DANGERS[danger - 1].name}:</b> {dangerText(danger, scenario)}{danger === open && open < MAX_DANGER && " Ein Sieg schaltet die nächste Stufe frei."}</>}
               </p>
-            </fieldset>
+            </fieldset>}
           </div>
+          {isEndless && (
+            <section className="rounded-card border border-line-strong bg-surface p-3 text-sm short:p-2 short:text-xs">
+              <h2 className="font-extrabold">{ENDLESS.name}</h2>
+              <p className="text-muted">{ENDLESS.story}</p>
+              <p className="mt-1.5 font-semibold">{endless.month.place ? `Diesen Monat: Platz ${endless.month.place} mit ${fmt(endless.month.best)} Punkten. ` : "Diesen Monat hast du noch keinen Lauf. "}{endless.all.best > 0 && `Dein Rekord: ${fmt(endless.all.best)} Punkte, Welle ${endless.all.wave}.`}</p>
+            </section>
+          )}
 
           <div className="sticky bottom-0 z-10 order-last mt-auto bg-canvas pt-2 split:static split:order-none split:mt-0 split:pt-0 short:sticky short:order-last short:mt-auto short:pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] split:pb-0 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             {error && <p role="alert" className="mb-2 text-sm font-semibold text-danger">{error}</p>}
-            <Button primary={!saved} padDefault={!saved} onClick={() => onStart(false)} disabled={busy} className="min-h-14! w-full text-xl short:min-h-11! short:text-base">
-              <Play size={20} /> {busy ? "Startet …" : <>Los geht’s <span className="text-sm font-semibold opacity-80">Stufe {danger}, Punkte {scoreFactor(danger)}</span></>}
+            <Button primary={!saved} padDefault={!saved} onClick={() => onStart(mode)} disabled={busy} className="min-h-14! w-full text-xl short:min-h-11! short:text-base">
+              <Play size={20} /> {busy ? "Startet …" : <>Los geht’s <span className="text-sm font-semibold opacity-80">{isEndless ? "Endlos" : `Stufe ${danger}, Punkte ${scoreFactor(danger)}`}</span></>}
             </Button>
           </div>
 
+          {!isEndless && told > 0 && (
+            <button type="button" onClick={() => setReading(true)} className={`${CARD} transition hover:border-primary`}>
+              <BookOpen size={26} className="mx-2 shrink-0 text-primary" />
+              <span className="min-w-0 grow"><span className="block font-extrabold leading-tight">Die Geschichte nachlesen</span><span className="block text-xs text-muted">{told} von {STORY[scenario].length} Szenen aus „{SCENARIOS[scenario].name}“ erlebt</span></span>
+            </button>
+          )}
           <section className={CARD}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroIcon("normal", weekly.hero)} alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold leading-tight">Wochenlauf</h2>
-              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {GUESTS[weekly.guest].name}.{weekBest > 0 && ` Dein Bestwert: ${weekBest.toLocaleString("de-DE")}`}</p>
+              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {GUESTS[weekly.guest].name}.</p>
+              <p className={`mt-0.5 flex items-center gap-1 text-xs font-bold ${week.won ? "text-success" : "text-coin"}`}><Coins size={13} aria-hidden /> {week.won ? "Gewonnen, deine Münzen hast du bekommen" : `${OMAGEDDON_WEEKLY_COINS} Münzen, wenn du ihn gewinnst`}</p>
             </div>
-            <Button onClick={() => onStart(true)} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
+            <Button onClick={() => onStart("weekly")} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
           </section>
           <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={`${CARD} transition hover:border-primary`}>
             {next ? <UnlockPicture u={next} locked className="h-10 w-10 shrink-0" /> : <Trophy size={26} className="mx-2 shrink-0 text-coin" />}
@@ -214,8 +219,8 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{unlocks.length}</span>
           </button>
           <p className="text-center text-xs text-muted">
-            Heute zu Gast am Küchentisch: <b className="text-fg">{GUESTS[today].name}</b>.{" "}
-            {best > 0 && <>Bestwert <b className="text-fg">{best.toLocaleString("de-DE")}</b>{place && `, Platz ${place}`}. </>}
+            {!isEndless && <>Heute zu Gast am Küchentisch: <b className="text-fg">{GUESTS[today].name}</b>. </>}
+            {!isEndless && best > 0 && <>Dein Bestwert: <b className="text-fg">{fmt(best)}</b>. </>}
             <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
             <span className="hidden pointer-coarse:inline">Finger auflegen und ziehen, um zu laufen. </span>
             Geschossen wird von selbst.
@@ -224,10 +229,11 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
       </div>
       {picking && (
         <div className="fixed inset-0 z-20">
-          <ScenarioPicker ids={scenarios} active={scenario} hero={hero} progress={progress} tester={tester} stands={stands}
+          <ScenarioPicker ids={scenarios} active={scenario} hero={hero} progress={progress} tester={tester} bests={bests}
             onPick={(id) => { setDangerHint(null); setScenario(id); setPicking(false); }} onClose={() => setPicking(false)} />
         </div>
       )}
+      {reading && <div className="fixed inset-0 z-20"><StoryBook ids={scenarios} hero={hero} seen={seen} onClose={() => setReading(false)} /></div>}
       {collection && (
         <div className="fixed inset-0 z-20">
           <Panel title={`Sammlung: ${done} von ${unlocks.length}`} mood="level" hero={hero} wide>

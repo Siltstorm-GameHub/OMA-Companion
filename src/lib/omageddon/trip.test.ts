@@ -183,11 +183,11 @@ test("Gegenstand Heizdecke heilt und bremst nur im Stehen", () => {
   assert.ok(!g.cosy && g.hp === hp);
 });
 
-test("Belohnung Heizdecke: ein Sieg genügt, für Mitglieder bis zur Freigabe verborgen und nicht im Wochenlauf", () => {
+test("Belohnung Heizdecke: ein Sieg genügt, für Mitglieder bis zur Freigabe verborgen, im Wochenlauf dabei wie die Kaffeefahrt", () => {
   assert.ok(unlockedIds({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }).includes("heizdecke"));
   assert.equal(shownUnlocks(true).some((u) => u.id === "heizdecke"), true);
   assert.equal(shownUnlocks(false).some((u) => u.id === "heizdecke"), SCENARIOS.kaffeefahrt.status === "offen");
-  assert.ok(!weeklyUnlocked("2026-12-28").includes("heizdecke"));
+  assert.ok(weeklyUnlocked("2026-12-28").includes("heizdecke"));
 });
 
 test("Gratis-Geschenk bleibt liegen, bis jemand nahe kommt", () => {
@@ -252,11 +252,11 @@ test("Vollautomat: Dampf nur in die angesagte Richtung, heißer Kaffee kühlt ab
   assert.ok(boss.twin, "angeschlagen dampft er nach zwei Seiten");
 });
 
-test("Kaffeefahrt: Nachspielen stimmt, auch im Endlos-Modus, und Stufe 1 ist zu schaffen", () => {
+test("Kaffeefahrt: Nachspielen stimmt, und Stufe 1 ist zu schaffen", () => {
   let won = 0;
   for (let i = 0; i < 6; i++) {
     const setup = { hero: "hilde" as const, unlocked: ITEMS.map((x) => x.id), danger: i < 4 ? 1 : 3 + (i % 2) * 2, scenario: "kaffeefahrt" as const };
-    const { game, inputs } = playBot(40 + i, "yarn", 14, setup, i < 2);
+    const { game, inputs } = playBot(40 + i, "yarn", 14, setup);
     if (i < 4 && game.win) won++;
     const again = replay(40 + i, "yarn", inputs, game.frame, setup);
     assert.deepEqual([again?.score, again?.dealt, again?.hitBy, again?.wave], [game.score, game.dealt, game.hitBy, game.wave]);

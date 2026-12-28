@@ -37,7 +37,7 @@ export const STAT_INFO: Record<StatKey, { label: string; unit: string; help: str
 
 // ── Figuren ──
 
-export type HeroId = "oma" | "hilde" | "rosi" | "gerda" | "heinz";
+export type HeroId = "oma" | "hilde" | "rosi" | "gerda" | "erle" | "siltstorm" | "kleinholz";
 
 export interface HeroDef {
   name: string;
@@ -64,8 +64,16 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: "Gerda", text: "Der Kartenhai spielt auf Risiko: Ihr Schaden schwankt stark.", trait: "Mischt am Küchentisch nach jeder Welle einmal gratis neu.",
     stats: { maxHp: -2, crit: 3 }, locked: true,
   },
-  heinz: {
-    name: "Heinz", text: "Der Bastler trifft selbst schwächer.", trait: "Stellt beim Laufen kleine Geschütze auf, höchstens drei auf einmal.",
+  erle: {
+    name: "Erle", text: "Der Organisator mit Techno im Blut. Seine Waffen reichen weniger weit.", trait: "Sein Bass stößt alle paar Sekunden alle Gegner um ihn herum weg.",
+    stats: { range: -15 }, locked: true,
+  },
+  siltstorm: {
+    name: "Siltstorm", text: "Der Nerd programmiert nebenbei und greift deshalb langsamer an.", trait: "Sein Programm friert alle paar Sekunden Gegner in der Nähe ein. Manchmal tut es gar nichts.",
+    stats: { attackSpeed: -4 }, locked: true,
+  },
+  kleinholz: {
+    name: "Kleinholz", text: "Der Schreiner streamt nebenbei und trifft selbst schwächer.", trait: "Zimmert beim Laufen kleine Geschütze, höchstens drei auf einmal.",
     stats: { damage: -22 }, locked: true,
   },
 };
@@ -77,7 +85,11 @@ export const SOUP = { chance: 0.09, heal: 3 };
 export const RUSH = { full: 40, max: 70, speed: 1.2, cost: 8, sharpTurn: 12, damage: 10, damagePerWave: 6, knockback: 13 };
 /** Gerda: Schaden je Angriff zwischen low und high, im Schnitt wie bei allen */
 export const GAMBLE = { low: 0.4, high: 1.6 };
-/** Heinz: Geschütze (Zeiten in Ticks) */
+/** Erle: Bass-Schlag. Wartet, bis ein Gegner auf `near` heran ist, damit er nicht verpufft (Zeiten in Ticks) */
+export const BASS = { first: 120, every: 210, near: 130, radius: 220, force: 27 };
+/** Siltstorm: Programm, das Gegner einfriert. `fail`: Chance, dass es nichts tut. Endgegner sind immun */
+export const PROGRAM = { first: 120, every: 290, near: 170, radius: 280, freeze: 120, fail: 0.25 };
+/** Kleinholz: Geschütze (Zeiten in Ticks) */
 export const TURRET = { max: 3, first: 30, every: 480, range: 300, cooldown: 60, damage: 3, damagePerWave: 1, knockback: 3 };
 
 /** Auswahl beim Levelaufstieg */
@@ -356,8 +368,10 @@ export interface WaveDef {
   mix: Partial<Record<EnemyKind, number>>;
   room: RoomId;
   boss?: EnemyKind;
-  /** Ansage des Gegenspielers vor der Welle */
+  /** Ansage vor der Welle */
   line?: string;
+  /** Wer sie macht; ohne Angabe der Gegenspieler des Szenarios */
+  by?: string;
 }
 
 /**
@@ -365,21 +379,22 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 11;
+export const GAME_VERSION = 12;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
-// Jedes hat eigene Stufen und Ranglisten. Figuren, Waffen und Gegenstände gelten überall.
+// Jedes ist eine Kampagne mit eigenen Stufen, einer Geschichte (story.ts) und einem festen Ende. Figuren, Waffen und
+// Gegenstände gelten überall.
 
 export type ScenarioId = "haus" | "kaffeefahrt";
 
 export interface ScenarioDef {
   name: string;
   story: string;
-  /** „entwurf“: nirgends zu sehen; „vorschau“: nur für Admins, ohne Freischaltung; „offen“: für alle */
+  /** „entwurf“: nirgends zu sehen; „vorschau“: nur für Admins, ohne Freischaltung, bis ein Special-Ziel der Community es öffnet (lib/game-goals); „offen“: für alle */
   status: "entwurf" | "vorschau" | "offen";
-  /** Frei nach einem Sieg im Haus auf dieser Stufe; 0 = von Anfang an */
-  needs: number;
+  /** Frei nach einem Sieg in diesem Szenario; ohne Angabe von Anfang an */
+  after?: ScenarioId;
   /** Ab der ersten ganzen Woche nach diesem Tag im Wochenlauf dabei. Nie einen vergangenen Tag eintragen, sonst wechselt der laufende. */
   weeklyFrom?: string;
   /** Wer die Ansagen macht */
@@ -388,8 +403,9 @@ export interface ScenarioDef {
   taunts: string[];
   /** Beschreibung der höchsten Stufe, auf der der erste Endgegner im Finale hilft */
   hardest: string;
-  /** Endbildschirm: Endgegner besiegt, nur überstanden, was danach passiert, Ende im Endlos-Modus */
-  end: { beaten: string; survived: string; won: string; endless: string };
+  /** Endbildschirm: Endgegner besiegt, nur überstanden, was danach passiert */
+  end: { beaten: string; survived: string; won: string };
+  /** Sprüche des Gegenspielers im Endlos-Modus */
   endlessLines: string[];
   waves: WaveDef[];
 }
@@ -397,8 +413,8 @@ export interface ScenarioDef {
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   haus: {
     name: "Das Haus spielt verrückt",
-    story: "Enkelin Mia hat aus Omas altem Fernseher einen Verbündeten gebaut: ALLY. Leider nimmt er seinen Auftrag zu ernst. Der Kuchen ist abbestellt, und Oma soll ins Bett. Um drei kommt aber das Kaffeekränzchen!",
-    status: "offen", needs: 0, weeklyFrom: "2026-01-05",
+    story: "Um drei treffen sich die Old Masters Allies bei Oma. Enkelin Mia hat ihnen aus einem alten Fernseher einen Verbündeten gebaut: ALLY. Leider nimmt er seinen Auftrag zu ernst, bestellt den Kuchen ab und lädt alle Gäste aus.",
+    status: "vorschau", after: "kaffeefahrt",
     villain: "ALLY",
     taunts: [
       "Der Kuchen ist abbestellt. Zu Ihrer Sicherheit.",
@@ -411,8 +427,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
     hardest: "Alles auf einmal, und im Keller bekommt ALLY Hilfe vom Küchenwunder.",
     end: {
       beaten: "Geschafft! ALLY startet neu.", survived: "Geschafft! ALLY gibt auf.",
-      won: "Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.",
-      endless: "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Und ALLY? Der spült ab. Dein Sieg zählt natürlich weiter.",
+      won: "Punkt drei sitzen alle am Tisch. Die Old Masters Allies sind einer mehr.",
     },
     endlessLines: [
       // Nach dem Neustart ist er auf Omas Seite: Er spielt den Gegner nur noch, damit sie üben kann, und duzt sie
@@ -435,77 +450,120 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   },
   kaffeefahrt: {
     name: "Kaffeefahrt",
-    story: "Mini-Oma hat eine Tagesfahrt gewonnen, mit Kaffee, Kuchen und einem Geschenk für jeden. Am Steuer sitzt aber RABATTO, ein Verkaufsautomat. Er lässt niemanden aussteigen, bis alle eine Heizdecke gekauft haben.",
-    status: "offen", needs: 3, weeklyFrom: "2027-01-04",
+    story: "So fing alles an: Hinten im Reisebus sitzen Erle, Kleinholz und Siltstorm, drei alte Zockerfreunde, jeder für sich. Verkaufsautomat RABATTO lässt niemanden aussteigen. Allein kommt hier keiner raus.",
+    status: "offen", weeklyFrom: "2026-01-05",
     villain: "RABATTO",
     taunts: [
       "Heute nur für Sie: 80 Prozent auf alles, was Sie nicht brauchen.",
       "Aussteigen ist leider ausverkauft.",
       "Fühlen Sie mal. Echte Heizdecke!",
       "Unterschreiben Sie einfach hier, hier und hier.",
+      "Nur Platz zwei? Dafür habe ich ein Abo!",
+      "Spaß ist im Grundpreis leider nicht enthalten.",
     ],
     hardest: "Alles auf einmal, und im Verkaufssaal hilft der Vollautomat RABATTO.",
     end: {
       beaten: "Geschafft! RABATTO ist pleite.", survived: "Geschafft! RABATTO macht Feierabend.",
-      won: "Die Türen gehen auf. Auf der Heimfahrt gibt es Kuchen für alle, diesmal wirklich gratis.",
-      endless: "Der Bus fährt heim, alle sind satt. Dein Sieg über RABATTO zählt natürlich weiter.",
+      won: "Aus „müssten wir mal wieder“ ist „heute Abend um acht“ geworden. So sind die Old Masters Allies entstanden.",
     },
-    endlessLines: ["Moment, ich habe da noch ein Angebot!", "Die Rückfahrt verzögert sich um eine Verkaufsrunde.", "Nur noch wenige Stück! Also ungefähr neuntausend.", "Umtausch ist ausgeschlossen."],
+    endlessLines: ["Moment, ich habe da noch ein Angebot!", "Die Rückfahrt verzögert sich um eine Verkaufsrunde.", "Nur noch wenige Stück! Also ungefähr neuntausend.", "Umtausch ist ausgeschlossen.", "Nur Platz zwei? Dafür habe ich ein Abo!", "Spaß ist im Grundpreis leider nicht enthalten."],
     waves: [
       { room: "reisebus", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 }, line: "Willkommen an Bord! Die Türen bleiben zu Ihrer Freude geschlossen." },
       { room: "reisebus", seconds: 28, every: [96, 66], size: [2, 4], mix: { bug: 6, blanket: 2 }, line: "Fühlen Sie mal, wie weich!" },
-      { room: "reisebus", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, blanket: 2, glitch: 1, suitcase: 1 }, line: "Ihr Gepäck reist heute selbstständig." },
+      { room: "reisebus", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, blanket: 2, glitch: 1, suitcase: 1 }, by: "Kleinholz", line: "Hallo an alle drei Zuschauer! Heute mit rollenden Koffern." },
       { room: "raststaette", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, blanket: 2, gift: 2, snail: 1 }, line: "Ein Geschenk für jeden. Greifen Sie zu!" },
       { room: "raststaette", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, blanket: 1 }, boss: "barista", line: "Kaffee ist inklusive. Der Becher kostet 49 Euro." },
       { room: "kurpark", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 2, blanket: 2, suitcase: 1, guide: 1 }, line: "Bitte folgen Sie dem Fähnchen." },
-      { room: "kurpark", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, gift: 2, suitcase: 1, guide: 1 }, line: "Die Rückfahrt ist leider ausgebucht." },
-      { room: "kurpark", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, blanket: 2, glitch: 3, gift: 2, guide: 1 }, line: "Wer zuerst kauft, sitzt vorn." },
+      { room: "kurpark", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, gift: 2, suitcase: 1, guide: 1 }, by: "Erle", line: "Heute Abend zocken? Ich trag dich mal ein. Absagen gilt nicht." },
+      { room: "kurpark", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, blanket: 2, glitch: 3, gift: 2, guide: 1 }, by: "Siltstorm", line: "Mein Programm hat jetzt 14 Menüpunkte. Es kann noch nichts." },
       { room: "verkaufssaal", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, blanket: 2, snail: 2, suitcase: 1, gift: 1, guide: 1 }, line: "Niemand verlässt den Saal ohne Vertrag." },
       { room: "verkaufssaal", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "rabatto", line: "Für Sie mache ich einen Sonderpreis." },
     ],
   },
 };
-export const SCENARIO_IDS = Object.keys(SCENARIOS) as ScenarioId[];
+/** In der Reihenfolge der Geschichte */
+export const SCENARIO_IDS: ScenarioId[] = ["kaffeefahrt", "haus"];
 export const isScenario = (id: unknown): id is ScenarioId => SCENARIO_IDS.includes(id as ScenarioId);
 /** Endgegner eines Szenarios in der Reihenfolge ihres Auftritts, der letzte ist der Gegenspieler */
 export const bossesOf = (id: ScenarioId): EnemyKind[] => SCENARIOS[id].waves.flatMap((w) => (w.boss ? [w.boss] : []));
 /** Beschreibung einer Stufe */
 export const dangerText = (danger: number, id: ScenarioId): string => (danger === MAX_DANGER ? SCENARIOS[id].hardest : DANGERS[danger - 1].text);
-/** Welle des ersten Endgegners im Haus */
-export const FIRST_BOSS_WAVE = SCENARIOS.haus.waves.findIndex((w) => w.boss) + 1;
+/** Welle des ersten Endgegners, in jedem Szenario dieselbe */
+export const FIRST_BOSS_WAVE = SCENARIOS.kaffeefahrt.waves.findIndex((w) => w.boss) + 1;
 
 // ── Endlos-Modus „Ein Stück geht noch“ ──
+// Oma erzählt beim Kaffeekränzchen von ihren Abenteuern und wirft alles durcheinander: Orte, Gegner und Endgegner
+// aller Szenarien, in jedem Lauf anders. Zu Ende ist es erst, wenn man verliert.
 
-/** Nach dem Sieg geht es mit derselben Ausrüstung weiter. maxWave hält Läufe endlich, damit der Server sie nachspielen kann. */
 export const ENDLESS = {
-  name: "Ein Stück geht noch", maxWave: 40, seconds: 45, bossSeconds: 70, bossEvery: 5,
-  /** Leben der Gegner je Welle nach der letzten: mal so viel; Schaden: plus so viel; Tempo: plus dieser Anteil, höchstens speedMax */
-  growth: 1.38, damage: 4, speed: 0.025, speedMax: 0.5, bossHp: 11000,
+  name: "Ein Stück geht noch",
+  story: "Oma erzählt beim Kaffeekränzchen von ihren Abenteuern. Mit jedem Stück Kuchen übertreibt sie mehr: Orte, Gegner und Endgegner kommen wild durcheinander, bis du verlierst.",
+  /** Für alle dieselbe Schwierigkeit, damit die Rangliste fair ist */
+  danger: 2,
+  /** Bis hierhin steigt es an wie in den Szenarien, danach wird jede Welle deutlich stärker */
+  from: 10,
+  /** Nur damit der Server jeden Lauf nachspielen kann: So weit kommt niemand */
+  maxWave: 40,
+  seconds: 45, bossSeconds: 70, bossEvery: 5,
+  /**
+   * Je Welle nach `from`: Leben der Gegner mal growth; Schaden plus damage und mal hurt (sonst wird man mit genug
+   * Rüstung unverwundbar und wartet nur noch die Zeit ab); Tempo plus dieser Anteil, höchstens speedMax
+   */
+  growth: 1.38, damage: 4, hurt: 1.1, speed: 0.025, speedMax: 0.5, bossHp: 11000,
 };
 
-/** Welle des Endlos-Modus: gemischt aus dem ganzen Szenario, für denselben Startwert immer gleich. */
-export function endlessWave(seed: number, wave: number, scenario: ScenarioId = "haus"): WaveDef {
-  const { waves, endlessLines } = SCENARIOS[scenario];
-  // Räume und Gegner in der Reihenfolge ihres ersten Auftritts
-  const rooms = [...new Set(waves.map((w) => w.room))], bosses = bossesOf(scenario);
-  const n = wave - waves.length;
+const ALL_ROOMS = Object.keys(ROOMS) as RoomId[];
+/** Erste Welle, in der ein Gegner in seinem Szenario vorkommt: früher kommt er auch im Endlos-Modus nicht */
+const FIRST_SEEN = new Map<EnemyKind, number>();
+for (const id of SCENARIO_IDS) {
+  SCENARIOS[id].waves.forEach((w, i) => { for (const k of Object.keys(w.mix) as EnemyKind[]) FIRST_SEEN.set(k, Math.min(FIRST_SEEN.get(k) ?? 99, i + 1)); });
+}
+
+/** Element `n` einer endlosen Folge, die alle Einträge immer wieder neu mischt und nie zweimal dasselbe hintereinander bringt */
+function shuffled<T>(seed: number, list: readonly T[], n: number): T {
+  let last: T | undefined, now: T[] = [];
+  for (let r = 0; r <= Math.floor(n / list.length); r++) {
+    const rng = new Rng(seed + r * 6151), rest = [...list];
+    now = [];
+    while (rest.length) now.push(...rest.splice(rng.int(rest.length), 1));
+    if (now[0] === last) now.push(now.shift()!);
+    last = now.at(-1);
+  }
+  return now[n % list.length];
+}
+
+/** Welle des Endlos-Modus: gemischt aus allen Szenarien, für denselben Startwert immer gleich. */
+export function endlessWave(seed: number, wave: number): WaveDef {
   const rng = new Rng(seed + wave * 7919);
-  const boss = wave % ENDLESS.bossEvery === 0 ? bosses[(wave / ENDLESS.bossEvery - 1) % bosses.length] : undefined;
-  // Bugs sind immer dabei, dazu vier andere (mit Endgegner zwei)
-  const others = [...new Set(waves.flatMap((w) => Object.keys(w.mix) as EnemyKind[]))].filter((k) => k !== "bug");
+  const turn = wave / ENDLESS.bossEvery - 1;
+  let boss: EnemyKind | undefined;
+  if (Number.isInteger(turn)) {
+    // Erst ein kleiner, dann ein großer Endgegner, danach alle durcheinander
+    const [small, big] = [0, 1].map((i) => SCENARIO_IDS.map((id) => bossesOf(id)[i]));
+    const second = shuffled(seed + 3, big, 0), all = [...small, ...big];
+    // Der aus Welle 10 kommt nicht gleich in Welle 15 wieder
+    let order = seed + 5;
+    while (shuffled(order, all, 0) === second) order++;
+    boss = turn === 0 ? shuffled(seed + 3, small, 0) : turn === 1 ? second : shuffled(order, all, turn - 2);
+  }
+  // Bugs sind immer dabei, dazu mit der Zeit bis zu vier andere (mit Endgegner zwei)
+  const others = [...FIRST_SEEN].filter(([k, first]) => k !== "bug" && first <= wave + 1).map(([k]) => k);
   const mix: WaveDef["mix"] = { bug: 6 };
-  for (let i = 0; i < (boss ? 2 : 4) && others.length; i++) {
+  const kinds = boss ? 2 : Math.min(4, 1 + Math.floor(wave / 2));
+  for (let i = 0; i < kinds && others.length; i++) {
     const [kind] = others.splice(rng.int(others.length), 1);
     // Einzelgänger (Telefon, Lautsprecher) bleiben selten
     mix[kind] = ENEMIES[kind].group > 9 ? 1 : 2 + rng.int(2);
   }
-  const more = Math.min(6, Math.floor(n / 2));
+  const speaker = SCENARIO_IDS.find((id) => boss && bossesOf(id).includes(boss)) ?? SCENARIO_IDS[rng.int(SCENARIO_IDS.length)];
+  const { villain: by, endlessLines, waves } = SCENARIOS[speaker];
+  const base = { room: shuffled(seed + 1, ALL_ROOMS, wave - 1), mix, boss, by, line: endlessLines[rng.int(endlessLines.length)] };
+  // Menge und Dauer der ersten Wellen wie in den Szenarien
+  if (wave < ENDLESS.from) { const { seconds, every, size } = waves[wave - 1]; return { ...base, seconds, every, size }; }
+  const more = Math.min(6, Math.floor((wave - ENDLESS.from) / 2));
   return {
-    // Alle zwei Wellen ein anderer Raum
-    room: rooms[((seed % rooms.length) + Math.floor((n - 1) / 2)) % rooms.length],
-    seconds: boss ? ENDLESS.bossSeconds : ENDLESS.seconds,
+    ...base, seconds: boss ? ENDLESS.bossSeconds : ENDLESS.seconds,
     every: boss ? [80, 60] : [46, 28], size: boss ? [5 + more, 7 + more] : [6 + more, 10 + more],
-    mix, boss, line: endlessLines[(n - 1) % endlessLines.length],
   };
 }
 
@@ -594,7 +652,7 @@ export const setOf = (item: string): SetDef | undefined => SETS.find((s) => s.it
 
 /** Angebote im Laden (Wellen zählen ab der gerade geschafften) */
 export const SHOP = {
-  /** Aufschlag auf alle Preise je Welle. Ab Welle `lateFrom` kommt `late` dazu, damit man auch mit vollem Beutel wählen muss. Im Endlos-Modus gilt stattdessen der feste Aufschlag `endless`. */
+  /** Aufschlag auf alle Preise je Welle. Ab Welle `lateFrom` kommt `late` dazu, damit man auch mit vollem Beutel wählen muss. Im Endlos-Modus gilt nach Welle 10 stattdessen der feste Aufschlag `endless`. */
   inflation: 0.12, lateFrom: 5, late: 0.3, endless: 0.2, tierPrice: [1, 2.1, 4.2],
   /** Anteil der Waffen, wenn nicht ohnehin eine kommt */
   weapon: 0.18,
@@ -612,6 +670,8 @@ export const SHOP = {
 export type GuestId = "guenther" | "weber" | "rudi" | "mia" | "krause" | "kater" | "helfi";
 export const GUEST = {
   every: 3,
+  /** Montag bis Sonntag */
+  all: ["guenther", "weber", "rudi", "mia", "krause", "kater", "helfi"] as GuestId[],
   /** Günther: Grundpreis des Pakets, ab dieser Welle mit dieser Chance ein Erbstück */
   parcel: 24, heirloomFrom: 5, heirloom: 0.25,
   /** Dr. Weber */

@@ -191,6 +191,9 @@ model User {
   blocksMatchPlayers          BlocksMatchPlayer[]
   omageddonPlayer             OmageddonPlayer?
   omageddonScenarios          OmageddonScenario[]
+  omageddonBests              OmageddonBest[]
+  omageddonTallies            OmageddonTally[]
+  gameGoalRewards             GameGoalReward[]
   omageddonFeedback           OmageddonFeedback[]
   cosmetics                   UserCosmetic[]
   createdEvents               Event[]                      @relation("EventCreator")
@@ -3379,37 +3382,35 @@ model OmageddonPlayer {
   runHero      String?
   runWeapon    String?
   runStartedAt DateTime?
-  /// Was beim Start frei war: Der Sieg wird vor dem Endlos-Modus gewertet und kann selbst etwas freischalten.
+  /// Was beim Start frei war
   runUnlocked  String[]  @default([])
-  /// Sieg schon gewertet, der Lauf darf noch im Endlos-Modus weitergehen
-  runWon       Boolean   @default(false)
   /// Schwierigkeit 1–5 des Laufs
   runDanger    Int       @default(1)
   /// Gesetzt, wenn es ein Wochenlauf ist (Datum des Montags, lib/omageddon/weekly.ts)
   runWeek      String?
-  /// Szenario des Laufs (ScenarioId in lib/omageddon/data.ts)
+  /// Szenario des Laufs (ScenarioId in lib/omageddon/data.ts) oder "endlos"
   runScenario  String    @default("haus")
-
-  /// Bester Lauf im Endlos-Modus (eigene Rangliste)
-  endlessScore Int       @default(0)
-  endlessWave  Int       @default(0)
-  endlessHero  String?
-  endlessAt    DateTime?
-  endlessDanger Int      @default(0)
 
   /// Bester Wochenlauf; gilt nur, solange weekKey die laufende Woche ist
   weekKey      String?
   weekScore    Int       @default(0)
   weekWave     Int       @default(0)
   weekAt       DateTime?
+  /// Letzte Woche, für die es die Belohnung fürs Gewinnen schon gab
+  weekPaid     String?
+
+  /// Nicht mehr benutzt: Endlos war bis Dezember 2026 die Fortsetzung eines gewonnenen Laufs, heute steht es in
+  /// OmageddonBest. Die Spalten bleiben, weil der Build keine Spalten mit Daten löscht (scripts/db-push.mjs).
+  runWon       Boolean   @default(false)
+  endlessScore Int       @default(0)
+  endlessWave  Int       @default(0)
+  endlessHero  String?
+  endlessAt    DateTime?
+  endlessDanger Int      @default(0)
 
   updatedAt    DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([bestScore])
-  @@index([endlessScore])
-  @@index([weekKey, weekScore])
 }
 
 /// Bestwerte in allen weiteren Szenarien; die aus dem Haus stehen in OmageddonPlayer. Gleiche Spaltennamen, damit
@@ -3423,6 +3424,7 @@ model OmageddonScenario {
   bestWeapon    String?
   bestAt        DateTime?
   bestDanger    Int       @default(0)
+  /// Nicht mehr benutzt, siehe OmageddonPlayer
   endlessScore  Int       @default(0)
   endlessWave   Int       @default(0)
   endlessHero   String?
@@ -3432,8 +3434,83 @@ model OmageddonScenario {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, scenario])
-  @@index([scenario, bestScore])
-  @@index([scenario, endlessScore])
+}
+
+/// Bester Endlos-Lauf je Mitglied: season = "YYYY-MM" (Monatswertung, Berliner Zeit) oder "all" (All-Time), wie BlocksBest.
+model OmageddonBest {
+  userId    String
+  season    String
+  score     Int
+  wave      Int
+  hero      String
+  reachedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, season])
+  @@index([season, score])
+}
+
+/// Gemeinsame Ziele in OMA Blocks und OMAgeddon (lib/game-goals). kind "month": automatisch, id = "<Spiel>-YYYY-MM";
+/// "special": von Admins für OMAgeddon angelegt, schaltet etwas für alle frei.
+model GameGoal {
+  id                String    @id @default(cuid())
+  game              String
+  kind              String
+  /// Was gezählt wird (rules.ts)
+  metric            String
+  target            Int
+  title             String
+  text              String    @default("")
+  /// Kennungen aus UNLOCKABLES (rules.ts)
+  unlocks           String[]  @default([])
+  published         Boolean   @default(false)
+  startAt           DateTime
+  endAt             DateTime?
+  reachedAt         DateTime?
+  /// Special-Ziele: Start und Erfolg an alle gemeldet
+  announcedAt       DateTime?
+  reachedNotifiedAt DateTime?
+  /// Monatsziele: höchste gemeldete Stufe
+  notifiedPct       Int       @default(0)
+  createdAt         DateTime  @default(now())
+
+  rewards GameGoalReward[]
+
+  @@index([kind, reachedAt])
+}
+
+/// Ausgezahlte Stufen der Monatsziele; der Schlüssel verhindert doppelte Münzen
+model GameGoalReward {
+  goalId    String
+  userId    String
+  step      Int
+  createdAt DateTime @default(now())
+
+  goal GameGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, userId, step])
+}
+
+/// Beiträge aus OMAgeddon-Läufen: scope = Monat "YYYY-MM" oder Kennung eines Special-Ziels
+model OmageddonTally {
+  scope  String
+  metric String
+  userId String
+  amount Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scope, metric, userId])
+  @@index([userId])
+}
+
+/// Abgeschlossene Monatswertungen (Endstand eingefroren, siehe cron/blocks-season).
+model OmageddonSeason {
+  season      String   @id
+  finalizedAt DateTime @default(now())
+  rankingJson String
 }
 
 /// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).

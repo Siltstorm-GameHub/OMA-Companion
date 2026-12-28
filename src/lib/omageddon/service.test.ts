@@ -1,126 +1,136 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { GAME_VERSION, type ScenarioId } from "./data";
-import { Cmd } from "./engine";
+import { ENDLESS, GAME_VERSION, type ScenarioId } from "./data";
+import type { RunMode, StartedRun } from "./service";
+import { testDb } from "./test-db";
 
-// Kleine Datenbank im Speicher: nur, was service.ts benutzt
-type Row = Record<string, unknown> & { userId: string };
-const rows = new Map<string, Row>();
-const EMPTY = { runScenario: "haus", progressJson: "{}", bestScore: 0, bestWave: 0, bestHero: null, bestWeapon: null, bestAt: null, endlessScore: 0, endlessWave: 0, endlessHero: null, endlessAt: null, runWon: false, runDanger: 1, runWeek: null, bestDanger: 0, endlessDanger: 0, weekKey: null, weekScore: 0, weekWave: 0, weekAt: null };
-const want = (hero: string, weapon: string, danger = 1, weekly = false, scenario: ScenarioId = "haus") => ({ hero, weapon, danger, weekly, scenario });
-(globalThis as unknown as { prisma: unknown }).prisma = {
-  omageddonPlayer: {
-    findUnique: async ({ where }: { where: { userId: string } }) => { const r = rows.get(where.userId); return r ? { ...r } : null; },
-    upsert: async ({ where, create, update }: { where: { userId: string }; create: Row; update: object }) => {
-      const old = rows.get(where.userId);
-      rows.set(where.userId, old ? { ...old, ...update } : { ...EMPTY, ...create });
-    },
-    updateMany: async ({ where, data }: { where: { userId: string; runId: string; runWon: boolean }; data: object }) => {
-      const r = rows.get(where.userId);
-      if (!r || r.runId !== where.runId || r.runStartedAt === null || r.runWon !== where.runWon) return { count: 0 };
-      rows.set(where.userId, { ...r, ...data });
-      return { count: 1 };
-    },
-    count: async ({ where }: { where: { OR: [Record<string, { gt: number }>, unknown] } }) => {
-      const [[key, { gt }]] = Object.entries(where.OR[0]);
-      return [...rows.values()].filter((r) => (r[key] as number) > gt).length;
-    },
-  },
-};
-
+const db = testDb();
+const want = (hero: string, weapon: string, danger = 1, mode: RunMode = "campaign", scenario: ScenarioId = "kaffeefahrt") => ({ hero, weapon, danger, mode, scenario });
+const player = (userId: string) => db.omageddonPlayer.rows.find((r) => r.userId === userId)!;
 /** Tut so, als wäre der Lauf vor genau einer Woche gestartet: lange genug her und derselbe Wochentag, an dem der Gast hängt */
-const lastWeek = () => new Date(Date.now() - 7 * 86_400_000);
-const age = (userId: string) => { rows.get(userId)!.runStartedAt = lastWeek(); };
+const age = (userId: string) => { player(userId).runStartedAt = new Date(Date.now() - 7 * 86_400_000); };
+const setupOf = (s: StartedRun) => ({ hero: s.hero, unlocked: s.unlocked, guest: s.guest, danger: s.danger, scenario: s.scenario, endless: s.mode === "endless" });
+const status = (r: object) => (r as { status?: number }).status;
+/** Spielt mit verschiedenen Startwerten, bis das Ergebnis passt, und trägt den Startwert ein */
+function play(userId: string, s: StartedRun, won: boolean) {
+  for (let seed = 1; seed < 60; seed++) {
+    const r = playBot(seed, s.weapon, 14, setupOf(s));
+    if (r.game.win === won) { player(userId).runSeed = seed; age(userId); return r; }
+  }
+  throw new Error("kein passender Lauf");
+}
 
 test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
   const { startRun, finishRun, getPlayer, isRunOpen } = await import("./service");
   const s = await startRun("a", want("oma", "needles"), GAME_VERSION);
   assert.ok(!("error" in s));
-  const { game, inputs } = playBot(s.seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest });
-  assert.equal((await finishRun("a", s.runId, inputs, game.frame, GAME_VERSION) as { status?: number }).status, 422, "zu schnell fertig");
+  const { game, inputs } = playBot(s.seed, "needles", 14, setupOf(s));
+  const send = () => finishRun("a", s.runId, inputs, game.frame, GAME_VERSION);
+  assert.equal(status(await send()), 422, "zu schnell fertig");
   age("a");
-  const twice = await Promise.all([finishRun("a", s.runId, inputs, game.frame, GAME_VERSION), finishRun("a", s.runId, inputs, game.frame, GAME_VERSION)]);
+  assert.equal(await isRunOpen("a", s.runId), true);
+  const twice = await Promise.all([send(), send()]);
   assert.equal(twice.filter((r) => !("error" in r)).length, 1, "gleichzeitig doppelt gesendet");
-  const again = await finishRun("a", s.runId, inputs, game.frame, GAME_VERSION);
-  assert.ok(!("error" in again) && !again.newBest && again.fresh.length === 0, "erneut gesendet: Stand ohne neue Wertung");
-  assert.equal(await isRunOpen("a", s.runId), game.phase === "won", "nach einem Sieg offen für den Endlos-Modus, sonst geschlossen");
+  const again = await send();
+  assert.ok(!("error" in again) && !again.newBest && again.fresh.length === 0 && again.best === game.score, "erneut gesendet: Stand ohne neue Wertung");
+  assert.equal(await isRunOpen("a", s.runId), false, "auch nach einem Sieg ist Schluss");
   const p = await getPlayer("a");
-  assert.deepEqual([p.stands.haus!.best, p.stands.haus!.place, p.progress.kills], [game.score, 1, game.kills]);
+  assert.deepEqual([p.bests.kaffeefahrt, p.bests.haus, p.progress.kills, p.endless.all.place], [game.score, 0, game.kills, null]);
+  assert.equal(db.omageddonBest.rows.length, 0, "Kampagnen stehen in keiner Rangliste");
 });
 
 test("Fremde, alte und gesperrte Läufe zählen nicht", async () => {
   const { startRun, finishRun, isRunOpen } = await import("./service");
-  const status = async (r: Promise<object>) => (await r as { status?: number }).status;
-  assert.equal(await status(startRun("b", want("hilde", "needles"), GAME_VERSION)), 403);
-  assert.equal(await status(startRun("b", want("oma", "needles"), GAME_VERSION - 1)), 409);
+  assert.equal(status(await startRun("b", want("hilde", "needles"), GAME_VERSION)), 403);
+  assert.equal(status(await startRun("b", want("hilde", "needles", 1, "endless"), GAME_VERSION)), 403);
+  assert.equal(status(await startRun("b", want("oma", "needles", 2), GAME_VERSION)), 403);
+  assert.equal(status(await startRun("b", want("oma", "needles", 1, "campaign", "haus"), GAME_VERSION)), 403, "erst nach der Kaffeefahrt");
+  assert.equal(status(await startRun("b", want("oma", "needles"), GAME_VERSION - 1)), 409);
   const first = await startRun("b", want("oma", "needles"), GAME_VERSION);
   assert.ok(!("error" in first));
-  assert.equal(await isRunOpen("b", first.runId), true);
-  assert.equal(await isRunOpen("c", first.runId), false);
+  assert.deepEqual([await isRunOpen("b", first.runId), await isRunOpen("c", first.runId)], [true, false]);
   await startRun("b", want("oma", "cane"), GAME_VERSION);
   assert.equal(await isRunOpen("b", first.runId), false, "durch einen neuen ersetzt");
-  assert.equal(await status(finishRun("b", first.runId, [], 0, GAME_VERSION)), 409);
-  assert.equal(await status(finishRun("c", first.runId, [], 0, GAME_VERSION)), 409);
+  assert.equal(status(await finishRun("b", first.runId, [], 0, GAME_VERSION)), 409);
+  assert.equal(status(await finishRun("c", first.runId, [], 0, GAME_VERSION)), 409);
 });
 
-test("Sieg zählt sofort, Endlos danach nur in der eigenen Rangliste", async () => {
-  const { startRun, finishRun, getPlayer } = await import("./service");
-  const s = await startRun("d", want("oma", "yarn"), GAME_VERSION);
+test("Sieg in der Kaffeefahrt: nächste Stufe ist frei; das Haus erst, wenn die Community es öffnet", async () => {
+  const { startRun, finishRun } = await import("./service");
+  const s = await startRun("e", want("oma", "yarn"), GAME_VERSION);
   assert.ok(!("error" in s));
-  let seed = 1, r = playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest }, true);
-  while (!r.game.endless) r = playBot(++seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest }, true);
-  Object.assign(rows.get("d")!, { runSeed: seed, runStartedAt: lastWeek() });
-  const cut = r.inputs.findIndex((i) => i % 256 === Cmd.Endless), winFrame = Math.floor(r.inputs[cut] / 256);
-  const sendWin = () => finishRun("d", s.runId, r.inputs.slice(0, cut), winFrame, GAME_VERSION);
-
-  const twice = await Promise.all([sendWin(), sendWin()]);
-  assert.equal(twice.filter((x) => !("error" in x)).length, 1);
-  const again = await sendWin();
-  assert.ok(!("error" in again) && !again.newBest && !again.endless && again.progress.wins === 1, "Sieg nochmal gesendet");
-  // Der Sieg hat Neues freigeschaltet; im laufenden Lauf darf das nichts ändern
-  assert.ok(again.progress.bestWave === 10);
-
-  const end = await finishRun("d", s.runId, r.inputs, r.game.frame, GAME_VERSION);
-  assert.ok(!("error" in end) && end.endless?.newBest);
-  assert.deepEqual([end.endless.best, end.endless.wave, end.endless.place, end.best, end.newBest], [r.game.score, r.game.wave, 1, r.game.win!.score, false]);
-  assert.deepEqual([end.progress.wins, end.progress.runs, end.progress.kills], [1, 1, r.game.kills]);
-  const repeat = await finishRun("d", s.runId, r.inputs, r.game.frame, GAME_VERSION);
-  assert.ok(!("error" in repeat) && repeat.endless && !repeat.endless.newBest && repeat.progress.kills === r.game.kills);
-  assert.deepEqual((await getPlayer("d")).stands.haus!.endless, { best: r.game.score, wave: r.game.wave, place: 1 });
-});
-
-test("Stufen: gesperrte weist der Server ab, ein Sieg schaltet genau die nächste frei", async () => {
-  const { startRun, finishRun, getPlayer } = await import("./service");
-  const { openDanger } = await import("./unlocks");
-  assert.equal((await startRun("e", want("oma", "needles", 2), GAME_VERSION) as { status?: number }).status, 403);
-  const s = await startRun("e", want("oma", "needles"), GAME_VERSION);
-  assert.ok(!("error" in s));
-  let seed = 1, r = playBot(seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest, danger: 1 });
-  while (!r.game.win) r = playBot(++seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest, danger: 1 });
-  rows.get("e")!.runSeed = seed;
-  age("e");
-  const end = await finishRun("e", s.runId, r.inputs, r.game.frame, GAME_VERSION);
+  const { game, inputs } = play("e", s, true);
+  const end = await finishRun("e", s.runId, inputs, game.frame, GAME_VERSION);
   assert.ok(!("error" in end));
-  assert.deepEqual([end.newDanger, openDanger(end.progress), rows.get("e")!.bestDanger], [2, 2, 1]);
-  assert.equal(openDanger((await getPlayer("e")).progress), 2);
+  assert.deepEqual([end.newDanger, end.newScenario, end.best, end.newBest, end.week, end.endless], [2, null, game.score, true, null, null]);
   assert.ok(!("error" in await startRun("e", want("oma", "needles", 2), GAME_VERSION)));
+  const house = (tester = false) => startRun("e", want("oma", "needles", 1, "campaign", "haus"), GAME_VERSION, tester);
+  assert.equal(status(await house()), 403);
+
+  // Admins dürfen hinein, ihr Lauf zählt aber nicht für die Community
+  const before = db.omageddonTally.rows.length, admin = await house(true);
+  assert.ok(before > 0 && !("error" in admin));
+  const trial = playBot(admin.seed, admin.weapon, 14, setupOf(admin));
+  age("e");
+  assert.ok(!("error" in await finishRun("e", admin.runId, trial.inputs, trial.game.frame, GAME_VERSION)));
+  assert.equal(db.omageddonTally.rows.length, before);
+  assert.equal(db.omageddonTally.rows.reduce((n, r) => n + (r.userId === "e" && r.metric === "kills" ? (r.amount as number) : 0), 0), game.kills);
+
+  await db.gameGoal.create({ data: { id: "haus-auf", kind: "special", reachedAt: new Date(), unlocks: ["scenario:haus"] } });
+  assert.ok(!("error" in await house()));
+  db.gameGoal.rows.length = 0;
 });
 
-test("Wochenlauf: gleicher Lauf für alle, zählt nur in der Wochen-Rangliste", async () => {
+test("Endlos: für alle gleich schwer, zählt für Monat und All-Time, nur der beste Lauf", async () => {
   const { startRun, finishRun, getPlayer } = await import("./service");
-  const { weeklyRun, weeklyUnlocked } = await import("./weekly");
-  const w = weeklyRun();
-  const s = await startRun("f", want("quatsch", "quatsch", 5, true), GAME_VERSION);
-  assert.ok(!("error" in s));
-  assert.deepEqual([s.seed, s.hero, s.weapon, s.danger, s.weekly], [w.seed, w.hero, w.weapon, w.danger, true]);
-  const { game, inputs } = playBot(w.seed, w.weapon, 14, { hero: w.hero, unlocked: weeklyUnlocked(w.key), danger: w.danger, guest: w.guest });
-  age("f");
-  const end = await finishRun("f", s.runId, inputs, game.frame, GAME_VERSION);
-  assert.ok(!("error" in end));
-  assert.deepEqual(end.week, { best: game.score, place: 1, newBest: true });
-  assert.deepEqual([end.best, end.newBest, end.progress.runs], [0, false, 1]);
-  assert.deepEqual((await getPlayer("f")).week, { best: game.score, place: 1 });
-  rows.get("f")!.weekKey = "2020-01-06";
-  assert.deepEqual((await getPlayer("f")).week, { best: 0, place: null }, "Vorwoche zählt nicht mehr");
+  const { getEndlessRanking, ALL_TIME } = await import("./ranking");
+  const { seasonKey } = await import("@/lib/month-season");
+  const run = async (user: string, weapon: string) => {
+    const s = await startRun(user, want("oma", weapon, 5, "endless"), GAME_VERSION);
+    assert.ok(!("error" in s) && s.danger === ENDLESS.danger);
+    const { game, inputs } = playBot(s.seed, s.weapon, 14, setupOf(s));
+    age(user);
+    const r = await finishRun(user, s.runId, inputs, game.frame, GAME_VERSION);
+    assert.ok(!("error" in r) && r.endless && !r.newDanger);
+    return { r, score: game.score };
+  };
+  const one = await run("g", "yarn"), two = await run("g", "needles");
+  const best = Math.max(one.score, two.score);
+  assert.ok(one.r.newBest && one.r.endless!.newMonthBest);
+  assert.deepEqual([two.r.best, two.r.newBest], [best, two.score > one.score]);
+  await run("h", "yarn");
+  const list = await getEndlessRanking(ALL_TIME, 10), month = await getEndlessRanking(seasonKey(), 10);
+  assert.equal(list.length, 2);
+  assert.ok(list[0].score >= list[1].score);
+  assert.deepEqual(month, list);
+  const stand = (await getPlayer("g")).endless;
+  assert.deepEqual([stand.all.best, stand.month.best, list[stand.all.place! - 1].userId], [best, best, "g"]);
+  assert.deepEqual((await getPlayer("g")).bests, { haus: 0 }, "zählt nicht als Kampagne");
+});
+
+test("Wochenlauf: gleicher Lauf für alle, 100 Münzen nur für den ersten Sieg der Woche", async () => {
+  const { startRun, finishRun, getPlayer } = await import("./service");
+  const { weeklyRun } = await import("./weekly");
+  const w = weeklyRun(), coins = () => db.user.rows.find((u) => u.id === "f")?.points ?? 0;
+  const run = async (won: boolean) => {
+    const s = await startRun("f", want("quatsch", "quatsch", 5, "weekly"), GAME_VERSION);
+    assert.ok(!("error" in s));
+    assert.deepEqual([s.seed, s.hero, s.weapon, s.danger, s.mode, s.scenario], [w.seed, w.hero, w.weapon, w.danger, "weekly", w.scenario]);
+    const { game, inputs } = play("f", s, won), send = () => finishRun("f", s.runId, inputs, game.frame, GAME_VERSION);
+    const [r] = (await Promise.all([send(), send()])).filter((x) => !("error" in x));
+    assert.ok(r && !("error" in r) && r.week);
+    const repeat = await send();
+    assert.ok(!("error" in repeat) && repeat.week!.coins === 0);
+    return r.week;
+  };
+  assert.deepEqual([(await run(false)).coins, coins()], [0, 0], "verloren gibt nichts");
+  const win = await run(true);
+  assert.deepEqual([win.coins, win.won, coins()], [100, true, 100]);
+  assert.deepEqual([(await run(true)).coins, coins()], [0, 100], "zweiter Sieg in derselben Woche");
+  assert.equal(db.pointTransaction.rows.filter((t) => t.userId === "f").length, 1);
+  assert.equal(db.omageddonBest.rows.some((r) => r.userId === "f"), false, "keine Rangliste");
+  Object.assign(player("f"), { weekKey: "2020-01-06", weekPaid: "2020-01-06" });
+  assert.deepEqual((await getPlayer("f")).week, { best: 0, won: false }, "neue Woche, neue Belohnung");
+  assert.equal((await run(true)).coins, 100);
 });

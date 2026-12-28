@@ -9,8 +9,9 @@ describe("Monatsziel", () => {
     assert.equal(monthRange("2027-01").start.toISOString(), "2026-12-31T23:00:00.000Z");
   });
 
-  test("Plan: Start mit Blocks, nie zweimal dasselbe Ziel hintereinander", () => {
-    assert.equal(plannedGoal("2027-01"), "BLOCKS_LINES");
+  test("Plan: ohne Blocks (hat ein eigenes Ziel), nie zweimal dasselbe Ziel hintereinander", () => {
+    assert.equal(plannedGoal("2027-01"), "LUCKY_STREAK");
+    for (let i = 0; i < 12; i++) assert.notEqual(plannedGoal(shiftMonth("2027-01", i)), "BLOCKS_LINES");
     for (let i = 0; i < 12; i++) assert.notEqual(plannedGoal(shiftMonth("2027-01", i)), plannedGoal(shiftMonth("2027-01", i + 1)));
   });
 
@@ -26,7 +27,7 @@ describe("Monatsziel", () => {
   });
 
   test("Abstimmung: meiste Stimmen, sonst der geplante", () => {
-    const o = goalOptions("2027-02", "BLOCKS_LINES");
+    const o = goalOptions("2027-02", "LUCKY_STREAK");
     assert.equal(winningGoal(o, []), "VOICE_OF_OMA");
     assert.equal(winningGoal(o, [o[1], o[1], o[0]]), o[1]);
     assert.equal(winningGoal(o, [o[1], o[0]]), o[0]);

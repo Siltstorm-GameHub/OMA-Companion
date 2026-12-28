@@ -7,7 +7,7 @@
 
 import {
   ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
-  PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
+  PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, BASS, PROGRAM, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
@@ -31,8 +31,6 @@ export const Cmd = {
   Buy: 100,
   Reroll: 110,
   NextWave: 111,
-  /** Nach dem Sieg im Endlos-Modus weiterspielen */
-  Endless: 112,
   /** + Index 0–3 */
   Upgrade: 120,
   /** + Waffenplatz 0–5 */
@@ -51,6 +49,8 @@ export interface Enemy {
   id: number; kind: EnemyKind; x: number; y: number; px: number; py: number;
   hp: number; maxHp: number; damage: number; radius: number; speed: number;
   kx: number; ky: number;
+  /** Von Siltstorms Programm eingefroren: noch so viele Ticks */
+  frozen?: number;
   /** Zähler für Angriffe/Pfützen */
   t: number;
   /** Ticks seit dem letzten Treffer (Aufblitzen) */
@@ -102,7 +102,7 @@ export interface Lob { id: number; x0: number; y0: number; x1: number; y1: numbe
 /** Gebiss im Flug */
 export interface Fang { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; t: number; out: number; tier: number; damage: number; crit: boolean; knockback: number; hit: number[] }
 export interface Drop { id: number; x: number; y: number; px: number; py: number; value: number; pulled: boolean; v: number; /** Hildes Suppe: heilt */ soup: boolean }
-/** Heinz' Geschütz */
+/** Kleinholz’ Geschütz */
 export interface Turret { id: number; x: number; y: number; cd: number; dx: number; dy: number; since: number }
 export interface Mark { id: number; x: number; y: number; t: number; kind: EnemyKind }
 /** Aufgestellter Gartenzwerg: lenkt Gegner ab */
@@ -146,6 +146,9 @@ export type GameEvent =
   | { type: "soup"; x: number; y: number; heal: number }
   | { type: "ram"; x: number; y: number }
   | { type: "build"; x: number; y: number }
+  | { type: "bass"; x: number; y: number; radius: number }
+  /** `works`: false = das Programm tut nichts */
+  | { type: "program"; x: number; y: number; radius: number; works: boolean }
   | { type: "bolt"; x: number; y: number; dx: number; dy: number; length: number }
   /** Wirkungen von Gegenständen */
   | { type: "zap"; x: number; y: number; tx: number; ty: number }
@@ -181,9 +184,11 @@ export interface RunSetup {
   unlocked: readonly string[];
   /** Schwierigkeit 1–5 */
   danger?: number;
-  /** Ohne Angabe das Haus */
+  /** Ohne Angabe das Haus. Im Endlos-Modus ohne Bedeutung */
   scenario?: ScenarioId;
-  /** Gast des Tages; ohne Angabe kommt niemand */
+  /** Endlos-Modus: gemischte Wellen, bis man verliert */
+  endless?: boolean;
+  /** Gast des Tages; ohne Angabe kommt niemand. Im Endlos-Modus kommen alle der Reihe nach */
   guest?: GuestId;
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
@@ -240,6 +245,8 @@ export class OmageddonEngine {
   level = 0;
   pendingLevels = 0;
   kills = 0;
+  /** Besiegte Gegner nach Art, für die Community-Ziele */
+  defeated: Partial<Record<EnemyKind, number>> = {};
   coinsTotal = 0;
 
   weapons: Weapon[] = [];
@@ -281,9 +288,7 @@ export class OmageddonEngine {
 
   /** Endgegner des Laufs besiegt (nicht nur die Zeit überstanden)? */
   bossBeaten = false;
-  /** Stand beim Sieg über die letzte Welle; bleibt im Endlos-Modus erhalten */
-  win: { score: number; wave: number; kills: number; coinsTotal: number; flawlessWaves: number } | null = null;
-  endless = false;
+  readonly endless: boolean;
 
   upgrades: { stat: StatKey; value: number }[] = [];
   offers: Offer[] = [];
@@ -308,6 +313,8 @@ export class OmageddonEngine {
   private vx = 0;
   private vy = 0;
   private turretIn = 0;
+  /** Ticks bis zu Erles Bass oder Siltstorms Programm */
+  private powerIn = 0;
   private source: DamageSource = "needles";
   private def: DangerDef;
   readonly scenarioId: ScenarioId;
@@ -345,6 +352,7 @@ export class OmageddonEngine {
     this.def = DANGERS[this.danger - 1];
     this.scenarioId = setup.scenario ?? "haus";
     this.scenario = SCENARIOS[this.scenarioId];
+    this.endless = setup.endless ?? false;
     this.guest = setup.guest ?? null;
     // Reihenfolge kommt aus data.ts, nicht aus `unlocked`: sonst liefe derselbe Startwert verschieden
     this.weaponPool = WEAPON_IDS.filter((id) => !WEAPONS[id].locked || id === startWeapon || setup.unlocked.includes(id));
@@ -356,6 +364,10 @@ export class OmageddonEngine {
 
   // ── Abgeleitetes für die Anzeige ──
 
+  /** Szenario gewonnen? Im Endlos-Modus gibt es keinen Sieg */
+  get win(): boolean {
+    return this.phase === "won" && !this.endless;
+  }
   get score(): number {
     return Math.round((this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0)) * this.def.score);
   }
@@ -366,12 +378,11 @@ export class OmageddonEngine {
   get room(): RoomDef {
     return ROOMS[this.waveDef(this.wave).room];
   }
-  /** Welle des Szenarios oder, danach, des Endlos-Modus */
   waveDef(wave: number): WaveDef {
-    const { waves } = this.scenario;
-    if (wave <= waves.length) return waves[wave - 1];
+    // Nach dem Finale kommt nichts mehr; die Anzeige fragt trotzdem schon nach dem nächsten Ort
+    if (!this.endless) return this.scenario.waves[Math.min(wave, this.scenario.waves.length) - 1];
     let def = this.endlessWaves.get(wave);
-    if (!def) this.endlessWaves.set(wave, (def = endlessWave(this.seed, wave, this.scenarioId)));
+    if (!def) this.endlessWaves.set(wave, (def = endlessWave(this.seed, wave)));
     return def;
   }
   get bossEnemy(): Enemy | null {
@@ -478,12 +489,6 @@ export class OmageddonEngine {
       return true;
     }
     if (cmd >= Cmd.Upgrade && cmd < Cmd.Upgrade + 4) return this.chooseUpgrade(cmd - Cmd.Upgrade);
-    if (cmd === Cmd.Endless) {
-      if (this.phase !== "won" || this.endless) return false;
-      this.endless = true;
-      this.finishWave();
-      return true;
-    }
     if (this.phase !== "shop") return false;
     if (cmd >= Cmd.Buy && cmd < Cmd.Buy + 4) return this.buy(cmd - Cmd.Buy);
     if (cmd >= Cmd.Return && cmd < Cmd.Return + 4) return this.giveBack(cmd - Cmd.Return);
@@ -619,7 +624,7 @@ export class OmageddonEngine {
 
   /** Zufälliger Gegenstand von einem Gast */
   private giftItem(not?: string): string {
-    const pool = this.itemPool.filter((x) => x.id !== not && !(this.wave === this.scenario.waves.length - 1 && SAVING_ITEMS.includes(x.id)));
+    const pool = this.itemPool.filter((x) => x.id !== not && !(this.beforeFinale && SAVING_ITEMS.includes(x.id)));
     return pool[this.rng.int(pool.length)].id;
   }
 
@@ -717,6 +722,7 @@ export class OmageddonEngine {
     this.bossBeaten = false;
     this.turrets.length = 0;
     this.turretIn = TURRET.first;
+    this.powerIn = this.hero === "erle" ? BASS.first : PROGRAM.first;
     this.weapons.forEach((w, i) => { w.cd = 20 + i * 7; w.since = 999; });
     this.events.push({ type: "waveStart" });
     if (def.boss) this.marks.push({ id: this.nextId++, x: ARENA_W / 2, y: 190, t: 110, kind: def.boss });
@@ -733,10 +739,8 @@ export class OmageddonEngine {
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
     this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)), boss: this.bossBeaten ? SHOP.bossCoins : 0, flawless: !this.hurtThisWave, hpLeft: this.hp / this.stats.maxHp };
-    if (this.wave === this.scenario.waves.length) this.win = { score: 0, wave: this.wave, kills: this.kills, coinsTotal: this.coinsTotal, flawlessWaves: this.flawlessWaves };
-    if (this.wave === this.scenario.waves.length || this.wave >= ENDLESS.maxWave) {
+    if (this.wave >= (this.endless ? ENDLESS.maxWave : this.scenario.waves.length)) {
       this.phase = "won";
-      if (!this.endless) this.win!.score = this.score;
       this.events.push({ type: "won" });
       return;
     }
@@ -766,7 +770,8 @@ export class OmageddonEngine {
     this.phase = "shop";
     this.rerolls = this.freeRerolls = 0;
     this.rollOffers();
-    this.visit = this.guest && !this.endless && this.wave % GUEST.every === 0 ? { id: this.guest, done: false, spot: -1 } : null;
+    const guest = this.endless ? GUEST.all[(this.seed + this.wave / GUEST.every) % GUEST.all.length] : this.guest;
+    this.visit = guest && this.wave % GUEST.every === 0 ? { id: guest, done: false, spot: -1 } : null;
     if (this.visit?.id === "kater") {
       const free = this.catSpots();
       if (free.length) this.visit.spot = free[this.rng.int(free.length)];
@@ -784,7 +789,7 @@ export class OmageddonEngine {
     const old = this.offers;
     // Beim Neuauftischen kommt nichts, was gerade erst dalag
     const used = new Set<string>(old.filter((o) => o.type === "item" && (o.locked || this.rerolls > 0)).map((o) => o.id));
-    if (!this.endless && this.wave === this.scenario.waves.length - 1) for (const id of SAVING_ITEMS) used.add(id);
+    if (this.beforeFinale) for (const id of SAVING_ITEMS) used.add(id);
     let treat = this.waveReport.boss > 0 && this.rerolls === 0;
     this.offers = [];
     for (let i = 0; i < 4; i++) {
@@ -806,8 +811,13 @@ export class OmageddonEngine {
     }
   }
 
+  /** Letzter Laden vor dem Endgegner: Was sich erst später auszahlt, bringt hier nichts mehr */
+  private get beforeFinale(): boolean {
+    return !this.endless && this.wave === this.scenario.waves.length - 1;
+  }
+
   private priceOf(base: number): number {
-    const late = this.endless ? SHOP.endless : Math.max(0, this.wave - SHOP.lateFrom + 1) * SHOP.late;
+    const late = this.wave > ENDLESS.from ? SHOP.endless : Math.max(0, this.wave - SHOP.lateFrom + 1) * SHOP.late;
     return Math.round(base * (1 + (this.wave - 1) * SHOP.inflation + late));
   }
 
@@ -847,7 +857,9 @@ export class OmageddonEngine {
     this.updateEnemies();
     if (this.phase !== "wave") return;
     this.updateWeapons();
-    if (this.hero === "heinz") this.updateTurrets();
+    if (this.hero === "kleinholz") this.updateTurrets();
+    else if (this.hero === "erle") this.updateBass();
+    else if (this.hero === "siltstorm") this.updateProgram();
     this.updateLobs();
     this.updateFangs();
     this.updateShots();
@@ -986,6 +998,24 @@ export class OmageddonEngine {
     return Math.max(1, Math.round(base * Math.max(0.1, 1 + this.stats.damage / 100)));
   }
 
+  /** Bereit und ein Gegner nah genug? Sonst wartet die Fähigkeit */
+  private powerReady(near: number): boolean {
+    return --this.powerIn <= 0 && this.enemies.some((e) => dist(e.x - this.x, e.y - this.y) < near + e.radius);
+  }
+  private updateBass(): void {
+    if (!this.powerReady(BASS.near)) return;
+    this.powerIn = BASS.every;
+    this.events.push({ type: "bass", x: this.x, y: this.y, radius: BASS.radius });
+    this.pushAway(BASS.radius, BASS.force);
+  }
+  private updateProgram(): void {
+    if (!this.powerReady(PROGRAM.near)) return;
+    this.powerIn = PROGRAM.every;
+    const works = this.rng.next() >= PROGRAM.fail;
+    this.events.push({ type: "program", x: this.x, y: this.y, radius: PROGRAM.radius, works });
+    if (works) for (const e of this.enemies) if (!ENEMIES[e.kind].boss && dist(e.x - this.x, e.y - this.y) < PROGRAM.radius + e.radius) e.frozen = PROGRAM.freeze;
+  }
+
   private updateTurrets(): void {
     if (--this.turretIn <= 0) {
       this.turretIn = TURRET.every;
@@ -1085,9 +1115,9 @@ export class OmageddonEngine {
     const d = ENEMIES[kind];
     const late = d.boss ? 0 : Math.max(0, this.wave - LATE.from);
     // Endlos: jede Welle mehr als die davor (Schleife statt Math.pow, damit überall dasselbe herauskommt)
-    const extra = Math.max(0, this.wave - this.scenario.waves.length);
-    let grow = 1;
-    for (let i = 0; i < extra; i++) grow *= ENDLESS.growth;
+    const extra = Math.max(0, this.wave - ENDLESS.from);
+    let grow = 1, hurt = 1;
+    for (let i = 0; i < extra; i++) { grow *= ENDLESS.growth; hurt *= ENDLESS.hurt; }
     const { def } = this;
     // Zweiter Endgegner neben dem eigentlichen: hilft nur mit
     const helper = !!d.boss && !!this.boss;
@@ -1096,9 +1126,9 @@ export class OmageddonEngine {
     const hp = Math.max(1, Math.round(base * (elite ? ELITE.hp : 1) * (this.helped ? GUEST.tough : 1)));
     const e: Enemy = {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
-      damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
+      damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * hurt * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
       radius: elite ? Math.round(d.radius * ELITE.radius) : d.radius, elite,
-      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, haste: 0, twin: false,
+      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, haste: 0, twin: false, frozen: 0,
     };
     this.enemies.push(e);
     if (kind === "mixer") this.mixerEnemy = e;
@@ -1117,7 +1147,7 @@ export class OmageddonEngine {
 
   /** Aufschlag der Schwierigkeit: beginnt klein, damit auch hohe Stufen einen Aufbau zulassen */
   private ramp(f: number): number {
-    return f <= 1 ? f : 1 + (f - 1) * Math.min(1, this.wave / this.scenario.waves.length);
+    return f <= 1 ? f : 1 + (f - 1) * Math.min(1, this.wave / ENDLESS.from);
   }
 
   private updateEnemies(): void {
@@ -1148,6 +1178,19 @@ export class OmageddonEngine {
       const e = enemies[i];
       e.px = e.x;
       e.py = e.y;
+      if (e.frozen) {
+        // Steht still und tut nichts, lässt sich aber wegstoßen
+        e.frozen--;
+        e.flash++;
+        e.x = clamp(e.x + e.kx, e.radius, W - e.radius);
+        e.y = clamp(e.y + e.ky, e.radius, H - e.radius);
+        this.unblock(e, e.radius * 0.8);
+        e.kx *= 0.82;
+        e.ky *= 0.82;
+        xs[i] = e.x;
+        ys[i] = e.y;
+        continue;
+      }
       e.t++;
       e.flash++;
       let dx = this.x - e.x, dy = this.y - e.y;
@@ -1367,7 +1410,7 @@ export class OmageddonEngine {
       if (!isBoss && !rolls && !leaps && this.unblock(e, e.radius * 0.8)) {
         hit = true;
         // Seitlich vorbei, sonst bleiben Gegner genau hinter dem Hindernis hängen
-        if (this.scenarioId !== "haus") {
+        if (this.endless || this.scenarioId !== "haus") {
           if (go > 0 && e.mode !== 2) this.around(e, dx, dy, e.speed * go);
         } else if (e.mode !== 2) {
           const side = (e.x - e.px) * dy - (e.y - e.py) * dx > 0 ? 1 : -1;
@@ -1810,10 +1853,13 @@ export class OmageddonEngine {
   /** Rollator: schiebt alle in der Nähe weg */
   private shove(): void {
     this.events.push({ type: "shove", x: this.x, y: this.y });
+    this.pushAway(ITEM_FX.shove, ITEM_FX.shoveForce);
+  }
+  private pushAway(radius: number, force: number): void {
     for (const e of this.enemies) {
       const dx = e.x - this.x, dy = e.y - this.y, d = dist(dx, dy) || 1;
-      if (d > ITEM_FX.shove + e.radius) continue;
-      const push = ITEM_FX.shoveForce * ENEMIES[e.kind].push;
+      if (d > radius + e.radius) continue;
+      const push = force * ENEMIES[e.kind].push;
       e.kx += (dx / d) * push;
       e.ky += (dy / d) * push;
     }
@@ -1985,6 +2031,7 @@ export class OmageddonEngine {
     if (crit && this.own.eierlikoer) this.pop(e, damage);
     if (e.hp > 0) return;
     this.kills++;
+    this.defeated[e.kind] = (this.defeated[e.kind] ?? 0) + 1;
     this.events.push({ type: "kill", x: e.x, y: e.y, kind: e.kind });
     if (this.kills % SET_FX.healEvery === 0 && this.hp < this.stats.maxHp && this.fullSet("praxis")) {
       this.hp = Math.min(this.stats.maxHp, this.hp + SET_FX.heal);

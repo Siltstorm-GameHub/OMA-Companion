@@ -20,19 +20,29 @@ test("Neue Figuren haben eine Besonderheit und eine Schwäche", () => {
 test("Zu Beginn ist nichts frei, durch Läufe wird nach und nach alles erreichbar", () => {
   assert.deepEqual(unlockedIds(EMPTY_PROGRESS), []);
   let p = EMPTY_PROGRESS;
-  // Belohnungen anderer Szenarien gibt es nur dort
-  const all = UNLOCKS.filter((u) => !u.from).length;
+  // Belohnungen anderer Szenarien und des Endlos-Modus gibt es nur dort
+  const all = UNLOCKS.filter((u) => !u.from && u.id !== "siltstorm").length;
   const after: number[] = [];
   while (after.at(-1) !== all && after.length < 90) {
     // Reihum mit allen freien Waffen; fehlt nur noch ein Sieg mit bestimmten Waffen, dann auf der leichtesten Stufe
     const free = unlockedIds(p), weapons = WEAPON_IDS.filter((w) => !WEAPONS[w].locked || free.includes(w)), open = weapons.filter((w) => !p.winWeapons.includes(w));
     const n = after.length, weapon = (open.length ? open : weapons)[n % (open.length || weapons.length)];
-    p = addRun(p, playBot(500 + n, weapon, 10, { hero: "oma", unlocked: free, danger: p.wonDanger >= 3 ? 1 : openDanger(p) }).game);
+    p = addRun(p, playBot(500 + n, weapon, 10, { hero: "oma", unlocked: free, danger: p.wonDanger >= 3 ? 1 : openDanger(p, "haus") }).game);
     after.push(unlockedIds(p).length);
   }
   assert.equal(after.at(-1), all, `nach ${after.length} Läufen offen: ${unlockedIds(p)}`);
   assert.ok(after[0] >= 1 && after[0] <= 3 && after[4] <= 7 && after.length >= 20, `zu schnell oder zu langsam: ${after}`);
   assert.deepEqual(parseProgress(JSON.stringify(p)), p);
+});
+
+test("Erle für den ersten Sieg in der Kaffeefahrt, Siltstorm für Welle 12 im Endlos-Modus", () => {
+  assert.ok(unlockedIds({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }).includes("erle"));
+  assert.ok(!unlockedIds({ ...EMPTY_PROGRESS, wonDanger: 1 }).includes("erle"));
+  const run = (endless: boolean) => addRun(EMPTY_PROGRESS, { ...playBot(3, "yarn", 30, { hero: "oma", unlocked: [], endless }).game, wave: 12 } as never);
+  assert.ok(unlockedIds(run(true)).includes("siltstorm") && !unlockedIds(run(false)).includes("siltstorm"));
+  // Alte Stände: Über Welle 10 hinaus kam man nur endlos
+  assert.equal(parseProgress('{"bestWave":14}').endlessWave, 14);
+  assert.equal(parseProgress('{"bestWave":10}').endlessWave, 0);
 });
 
 test("Kaputter Speicher wird abgefangen", () => {

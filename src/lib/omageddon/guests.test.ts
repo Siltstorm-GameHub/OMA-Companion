@@ -28,9 +28,15 @@ test("Jeder Wochentag hat seinen Gast, nach deutscher Zeit, und der Wochenlauf e
   for (const w of weeks) assert.equal(guestOn(new Date(), w.key), w.guest);
 });
 
-test("Gäste kommen nach Welle 3, 6 und 9, nicht im Endlos-Modus und nicht ohne Angabe", () => {
+test("Gäste kommen nach Welle 3, 6 und 9, im Endlos-Modus alle reihum, ohne Angabe keiner", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((w) => shop("mia", w).visit), [3, 6, 9]);
-  assert.equal(shop("mia", 12, 5, (g) => { g.endless = true; }).visit, null);
+  const all = GUEST_IDS.map((_, i) => {
+    const g = new OmageddonEngine(5, "needles", { hero: "oma", unlocked: [], endless: true });
+    g.wave = 3 * (i + 1);
+    (g as unknown as Inner).openShop();
+    return g.visit?.id;
+  });
+  assert.deepEqual([...all].sort(), [...GUEST_IDS].sort());
   assert.equal(new OmageddonEngine(1, "needles").guest, null);
 });
 

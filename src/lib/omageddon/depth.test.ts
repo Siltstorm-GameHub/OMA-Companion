@@ -37,9 +37,9 @@ test("Nachspielen stimmt auf jeder Stufe", () => {
 });
 
 test("Freischalten: alte Stände mit Sieg beginnen bei Stufe 3, neue bei 1", () => {
-  assert.equal(openDanger(parseProgress(null)), 1);
-  assert.equal(openDanger(parseProgress(JSON.stringify({ wins: 2 }))), 3);
-  assert.equal(openDanger(parseProgress(JSON.stringify({ wins: 9, wonDanger: 5 }))), 5);
+  assert.equal(openDanger(parseProgress(null), "haus"), 1);
+  assert.equal(openDanger(parseProgress(JSON.stringify({ wins: 2 })), "haus"), 3);
+  assert.equal(openDanger(parseProgress(JSON.stringify({ wins: 9, wonDanger: 5 })), "haus"), 5);
 });
 
 test("Festgehaltene Angebote bleiben beim Neumischen und im nächsten Laden", () => {

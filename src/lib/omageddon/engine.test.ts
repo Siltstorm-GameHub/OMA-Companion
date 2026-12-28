@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { HERO_IDS, ITEMS, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS } from "./data";
+import { HERO_IDS, ITEMS, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS, PROGRAM, type HeroId } from "./data";
 import { Cmd, OmageddonEngine, replay } from "./engine";
 import { DIR_X, DIR_Y, DIRS } from "./math";
 
@@ -139,7 +139,7 @@ test("Bratpfanne schlägt Schüsse weg, Gebiss kommt zurück", () => {
   assert.ok(most >= 1 && most <= 3 && back);
 });
 
-const inWave = (hero: "oma" | "hilde" | "rosi" | "gerda" | "heinz") => new OmageddonEngine(11, "needles", { hero, unlocked: [] });
+const inWave = (hero: HeroId) => new OmageddonEngine(11, "needles", { hero, unlocked: [] });
 const dummy = (g: OmageddonEngine, x: number, y: number, hp = 500) => {
   const e = { id: 9000 + g.enemies.length, kind: "bug" as const, x, y, px: x, py: y, hp, maxHp: hp, damage: 2, radius: 22, speed: 0, kx: 0, ky: 0, t: 0, flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, elite: false, haste: 0, twin: false };
   g.enemies.push(e);
@@ -167,8 +167,8 @@ test("Rosi rammt nur in voller Fahrt", () => {
   assert.equal(g.rushing, false, "Kehrtwende kostet den Schwung");
 });
 
-test("Heinz stellt höchstens drei Geschütze auf, und sie treffen", () => {
-  const g = inWave("heinz");
+test("Kleinholz stellt höchstens drei Geschütze auf, und sie treffen", () => {
+  const g = inWave("kleinholz");
   g.weapons.length = 0;
   g.waveTicks = 60 * 60;
   for (let i = 0; i < 60 * 40; i++) { g.hp = 15; g.enemies.length = g.marks.length = 0; g.tick(); }
@@ -176,6 +176,43 @@ test("Heinz stellt höchstens drei Geschütze auf, und sie treffen", () => {
   const e = dummy(g, g.turrets[0].x + 200, g.turrets[0].y);
   for (let i = 0; i < 45; i++) g.tick();
   assert.ok(e.hp < 500);
+});
+
+test("Erles Bass wartet auf Gegner und stößt sie weg", () => {
+  for (const hero of ["erle", "oma"] as const) {
+    const g = inWave(hero);
+    g.weapons.length = 0;
+    for (let i = 0; i < 200; i++) { g.hp = 15; g.enemies.length = g.marks.length = 0; g.tick(); }
+    const e = dummy(g, g.x + 90, g.y);
+    for (let i = 0; i < 40; i++) g.tick();
+    assert.equal(e.x - g.x > 180, hero === "erle", hero);
+  }
+});
+
+test("Siltstorms Programm friert ein, tut manchmal nichts und lässt Endgegner in Ruhe", () => {
+  const g = inWave("siltstorm");
+  g.weapons.length = 0;
+  g.waveTicks = 60 * 300;
+  let works = 0, fails = 0;
+  for (let i = 0; i < 60 * 200; i++) {
+    g.hp = 15;
+    g.enemies.length = g.marks.length = 0;
+    const bug = dummy(g, g.x + 120, g.y), boss = dummy(g, g.x - 160, g.y);
+    boss.kind = "rabatto" as never;
+    g.events.length = 0;
+    g.tick();
+    for (const e of g.events) if (e.type === "program") {
+      if (e.works) works++; else fails++;
+      assert.equal(!!(bug as { frozen?: number }).frozen, e.works);
+      assert.ok(!(boss as { frozen?: number }).frozen);
+    }
+  }
+  assert.ok(works > fails && fails > 0, `${works}/${fails}`);
+  // Eingefroren: läuft nicht und verletzt nicht
+  g.enemies.length = 0;
+  const e = Object.assign(dummy(g, g.x + 20, g.y), { frozen: PROGRAM.freeze, speed: 3 }), x = e.x, hp = g.hp;
+  for (let i = 0; i < 30; i++) { g.marks.length = 0; g.tick(); }
+  assert.deepEqual([e.x, g.hp], [x, hp]);
 });
 
 test("Hildes Suppe heilt, bleibt bei vollem Leben aber liegen", () => {

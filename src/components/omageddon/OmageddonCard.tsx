@@ -19,7 +19,7 @@ export default function OmageddonCard() {
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3"><h2 id="og-title"><OmaWordmark product="omageddon" size="md" /></h2><BetaBadge /></div>
-        <p className="text-sm text-muted">Das Haus spielt verrückt: Räume mit Mini-Oma in zehn Wellen auf, sammle Waffen und schalte neue Figuren frei. Das Spiel ist noch nicht fertig, vieles kann sich ändern.</p>
+        <p className="text-sm text-muted">Erlebe in der Kampagne, wie die Old Masters Allies entstanden sind, oder kämpfe im Endlos-Modus um die Rangliste. Das Spiel ist noch nicht fertig, vieles kann sich ändern.</p>
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <Link href="/games/omageddon" className={buttonClasses("primary", "md")}><Play className="size-4" /> Testversion ansehen</Link>
         </div>

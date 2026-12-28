@@ -1,10 +1,9 @@
 // ============================================
-// OMAgeddon — das Kaffeekränzchen: Hilde, Rosi, Gerda und Heinz als Vektorgrafik
+// OMAgeddon — das Kaffeekränzchen: Hilde, Rosi und Gerda als Vektorgrafik
 // ============================================
 // Gleiche Maße wie Mini-Oma in sprites.ts (Kugelradius rund 200, 0/0 ist die Mitte). Die Augen nutzen den Verlauf
 // „lens“, den sprites.ts je Stimmung einfärbt.
 
-import type { HeroId } from "@/lib/omageddon/data";
 import type { Mood } from "./sprites";
 
 const INK="#07070d",RED="#ff5c6c",GOLD="#fbbf24";
@@ -17,10 +16,9 @@ const c=(x:number,y:number,r:number,f:string,a="") =>`<circle cx="${x}" cy="${y}
 const el=(x:number,y:number,a:number,b:number,f:string,z="") =>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${z}/>`;
 const lin=(id:string,s:string[],d='x2="1" y2="1"') =>`<linearGradient id="${id}" ${d}>${s.map((k,i) =>`<stop offset="${i/(s.length-1)}" stop-color="${k}"/>`).join("")}</linearGradient>`;
 export const KIT_DEFS=lin("hair",["#f4f6fc","#bcc1d2","#777c94"])+lin("lilac",["#efe2ff","#b79af0","#6b4bb0"])
- +lin("sk1",["#f6c4a8","#e0a184","#ad6b5c"],'x2="1" y2="0"')+lin("sk2",["#f3bfa4","#dd9d86","#a9655a"],'x2="1" y2="0"')+lin("sk3",["#b87a58","#965b40","#643527"],'x2="1" y2="0"')+lin("sk4",["#e9b08c","#c98a68","#925340"],'x2="1" y2="0"')
- +lin("pot",["#7db7ff","#2f74e0","#173a86"])+lin("pink",["#ff8fc6","#e42f86","#7d1150"])+lin("yel",["#ffe27a","#f0a51c","#96560a"])+lin("pur",["#a676f2","#6b35c0","#371670"])+lin("den",["#5b8bd0","#2f5596","#182f5c"])+lin("brass",["#ffe9a3","#d99a2b","#7c4a10"])+lin("steel",["#eef1fa","#a9afc4","#5c6179"])
+ +lin("sk1",["#f6c4a8","#e0a184","#ad6b5c"],'x2="1" y2="0"')+lin("sk2",["#f3bfa4","#dd9d86","#a9655a"],'x2="1" y2="0"')+lin("sk3",["#b87a58","#965b40","#643527"],'x2="1" y2="0"')
+ +lin("pot",["#7db7ff","#2f74e0","#173a86"])+lin("pink",["#ff8fc6","#e42f86","#7d1150"])+lin("yel",["#ffe27a","#f0a51c","#96560a"])+lin("pur",["#a676f2","#6b35c0","#371670"])+lin("brass",["#ffe9a3","#d99a2b","#7c4a10"])+lin("steel",["#eef1fa","#a9afc4","#5c6179"])
  +`<pattern id="chk" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#fff"/><rect width="22" height="44" fill="#ef4444" opacity=".55"/><rect width="44" height="22" fill="#ef4444" opacity=".55"/></pattern>`
- +`<pattern id="chk2" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="#f08a3c"/><rect width="20" height="50" fill="#9a3f10" opacity=".55"/><rect width="50" height="20" fill="#9a3f10" opacity=".55"/></pattern>`
  +`<filter id="gl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>`;
 const SHADE="M60 178C130 130 160 60 150 -40L196 -30C204 60 160 150 60 178Z";
 const COLLAR="M-172 112C-110 160 110 160 172 112C184 136 180 158 160 172C90 214 -90 214 -160 172C-180 158 -184 136 -172 112Z";
@@ -76,25 +74,11 @@ const gerda=(mood:Mood) => {
   +(mood==="low"?teeth(4,104):fill("M-46 98Q-22 82 -4 92Q24 78 62 82Q42 130 4 128Q-30 126 -46 98Z","#d61f4a",T)+line("M-40 100Q10 112 56 86",INK,6))
   +fill(COLLAR,"url(#pur)",O)+Array.from({length:11},(_,i) => {const t=(i-5)/5;return c(t*150,168-t*t*32,17,"#fff7ea",T)}).join("");
 };
-const heinz=(mood:Mood) => {
-  const tuft=[[-206,-40,34],[-222,8,36],[-206,52,30]].map(([x,y,r]) =>c(x,y,r,"url(#hair)",O)).join("");
-  const gear=Array.from({length:10},(_,i) =>`<rect x="-13" y="-98" width="26" height="30" rx="5" transform="rotate(${i*36})" fill="url(#brass)" ${T}/>`).join("");
-  return line("M150 -96L252 -214",INK,42)+line("M150 -96L238 -198",GOLD,20)+fill("M226 -200L244 -184L266 -230Z","#f2d2ae",T)+both(tuft)+head("sk4")
-  +el(-60,-138,56,22,"#fff",'opacity=".5" transform="rotate(-18 -60 -138)"')
-  +fill("M-196 -62Q0 -142 196 -62L203 -22Q0 -102 -203 -22Z","#2b2d42",O)+line("M-180 -52Q0 -124 180 -52","#5d6284",7)
-  +c(-6,-110,62,"#fff3b0",'filter="url(#gl)" opacity=".7"')+c(-6,-110,46,"url(#steel)",O)+c(-6,-110,28,"#fff6c2",T)
-  +lensR(-84,8,56,"#ededf5")
-  +`<g transform="translate(88 4)">${gear}${c(0,0,80,"url(#brass)",O)}${c(0,0,56,"url(#lens)",ink(14))}${c(0,0,34,"none",'stroke="#0e6f64" stroke-width="7" opacity=".8"')}${c(0,0,16,"#07201e")}${c(6,-6,6,"#fff")}${fill("M-42 -8A44 44 0 0 1 -6 -42L-14 -28A30 30 0 0 0 -30 -4Z","#fff",'opacity=".9"')}</g>`
-  +(mood==="low"?angry(-84,-56):fill("M-156 -70Q-96 -104 -34 -64L-40 -40Q-96 -66 -150 -44Z","#f4f6fc",T))
-  +el(0,62,36,28,"url(#sk4)",T)+el(-10,54,10,6,"#fff",'opacity=".5"')
-  +both(fill("M0 84C44 58 92 66 126 100C146 120 168 112 180 92C186 150 122 176 66 152C34 142 12 126 0 116Z","url(#hair)",O)+line("M24 98C70 90 100 128 146 134","#7d8299",7))
-  +fill(COLLAR,"url(#chk2)",O)+fill("M-92 156C-40 172 40 172 92 156L84 208C40 220 -40 220 -84 208Z","url(#den)",O)+both(c(-66,176,13,GOLD,T))+line("M-34 190H34","#a9c6f5",7);
-};
 
 /** `still`: Standbild mit allem dran. Im Spiel ist Rosis Schal ein eigenes, wehendes Teil. */
-export const CREW: Record<Exclude<HeroId, "oma">, (mood: Mood, still: boolean) => string> = { hilde, rosi, gerda, heinz };
+export const CREW: Record<"hilde" | "rosi" | "gerda", (mood: Mood, still: boolean) => string> = { hilde, rosi, gerda };
 
 /** Suppenteller (rund 190 breit) */
 export const SOUP_ART = `<g transform="translate(0 0)">${line("M-20 -92C-34 -116 0 -126 -14 -152M34 -92C20 -116 54 -126 40 -152","#d5dae8",11,'opacity=".7"')}${fill("M-92 -50H92Q90 70 44 84H-44Q-90 70 -92 -50Z","#f4f6fc",O)}${el(0,-50,92,28,"#f0a51c",O)}${c(-30,-52,11,"#ef6a2e")}${c(24,-46,11,"#ef6a2e")}${c(0,-60,7,"#4ade80")}${c(52,-54,7,"#4ade80")}${line("M-70 0H70","#2f74e0",14)}</g>`;
-/** Heinz' Geschütz, zeigt nach rechts */
+/** Kleinholz’ Geschütz, zeigt nach rechts */
 export const TURRET_ART = `<g transform="translate(0 0)">${line("M0 10L-64 104M0 10L64 104M0 10V104",INK,38)}${line("M0 10L-64 104M0 10L64 104M0 10V104","#a9afc4",15)}<rect x="28" y="-64" width="112" height="24" rx="8" fill="url(#steel)" ${O}/><rect x="28" y="-28" width="112" height="24" rx="8" fill="url(#steel)" ${O}/><rect x="-74" y="-90" width="118" height="106" rx="20" fill="url(#brass)" ${O}/>${c(-18,-38,28,"url(#lens)",ink(12))}${c(-14,-38,9,"#07201e")}${line("M-46 -92V-128","#a9afc4",12)}${c(-46,-136,16,RED,T)}</g>`;

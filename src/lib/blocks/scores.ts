@@ -11,8 +11,8 @@
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/notify-dispatch";
 import { seasonKey, seasonLabel } from "@/lib/month-season";
-import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
-import { getBlocksRewards, rewardLabel, type BlocksPlaceReward } from "./rewards-config";
+import { payReward } from "@/lib/game-rewards";
+import { getBlocksRewards, rewardLabel } from "./rewards-config";
 import { BLOCKS_MONTH_PARTICIPATION_COINS } from "@/lib/reward-rules";
 import { getBlocksGoals, goalProgress } from "./goals-config";
 import type { EngineStats } from "./engine";
@@ -203,22 +203,6 @@ async function payGoals(season: string): Promise<void> {
       url: "/games/blocks",
     });
   }
-}
-
-/** Bucht eine Belohnung (Münzen und/oder Rang-Punkte) inkl. Transaktions-Einträgen. */
-async function payReward(userId: string, reason: string, reward: BlocksPlaceReward): Promise<void> {
-  if (reward.coins <= 0 && reward.rankPoints <= 0) return;
-  await prisma.$transaction([
-    ...(reward.coins > 0 ? [prisma.pointTransaction.create({ data: { userId, amount: reward.coins, reason: `${COIN_PREFIX} ${reason}` } })] : []),
-    ...(reward.rankPoints > 0 ? [prisma.pointTransaction.create({ data: { userId, amount: reward.rankPoints, reason: `${RANK_PREFIX} ${reason}` } })] : []),
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(reward.coins > 0 && { points: { increment: reward.coins } }),
-        ...(reward.rankPoints > 0 && { rankPoints: { increment: reward.rankPoints } }),
-      },
-    }),
-  ]);
 }
 
 // ── Versus ──

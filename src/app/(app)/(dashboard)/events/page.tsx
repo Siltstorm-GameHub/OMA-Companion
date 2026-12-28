@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import ShareCardButton from "@/components/share/ShareCardButton";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -26,6 +27,7 @@ import { getCaptainedSquadIds } from "@/lib/roles";
 import { attachCommentCounts } from "@/lib/event-comments";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import EventCard, { type EventCardData } from "@/components/events/EventCard";
+import { SpecialGoalsSection } from "@/components/goals/SpecialGoals";
 import ForYouStrip, { type ForYouItem } from "@/components/events/ForYouStrip";
 import LiveRefresh from "@/app/(app)/(dashboard)/tournament/[id]/LiveRefresh";
 import { isPeriodEvent } from "@/lib/event-period";
@@ -371,6 +373,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         )}
 
         <ForYouStrip items={forYouItems.slice(0, 4)} />
+
+        <Suspense fallback={null}><SpecialGoalsSection userId={userId ?? null} /></Suspense>
 
         {/* Frische Ergebnisse (≤ 3 Tage) oben, sonst steht "Beendet" unten */}
         {recentResults.length > 0 && finishedSection}

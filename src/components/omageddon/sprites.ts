@@ -7,6 +7,7 @@
 
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
 import { BOSS_PARTS, BOSS_SPRITES, TRIP_BOSS } from "./bosses";
+import { FOUNDER_DEFS, FOUNDERS } from "./founders";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 import { HOUSE_SPRITES } from "./house";
 import { TRIP_SPRITES } from "./trip";
@@ -57,8 +58,9 @@ function heroBody(mood: Mood): string {
 }
 /** Die anderen Figuren haben Zubehör, das weiter absteht als bei Mini-Oma */
 const hero = (mood: Mood, id: HeroId = "oma", still = false) => sprite(
-  id === "oma" ? heroBody(mood) : CREW[id](mood, still), id === "oma" ? [-245, -410, 490, 640] : [-365, -430, 730, 670],
-  HERO_SCALE, (id === "oma" ? DEFS : KIT_DEFS) + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES[mood]),
+  id === "oma" ? heroBody(mood) : id in FOUNDERS ? FOUNDERS[id as keyof typeof FOUNDERS](mood, still) : CREW[id as keyof typeof CREW](mood, still),
+  id === "oma" ? [-245, -410, 490, 640] : id in FOUNDERS ? [-335, -370, 670, 680] : [-365, -430, 730, 670],
+  HERO_SCALE, (id === "oma" ? DEFS : id in FOUNDERS ? FOUNDER_DEFS : KIT_DEFS) + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES[mood]),
 );
 const shoe = (c: string) => sprite(
   fill("M-46 -46H46L54 22H-54Z", "#55557a", O) + line("M-22 -8H22M-24 8H20", "#ededf5", 7) + fill("M-62 20H62V54H-58Q-68 38 -62 20Z", c, O),
@@ -196,10 +198,12 @@ const SPRITES = {
   hildeNormal: hero("normal", "hilde"), hildeLow: hero("low", "hilde"), hildeLevel: hero("level", "hilde"),
   rosiNormal: hero("normal", "rosi"), rosiLow: hero("low", "rosi"), rosiLevel: hero("level", "rosi"),
   gerdaNormal: hero("normal", "gerda"), gerdaLow: hero("low", "gerda"), gerdaLevel: hero("level", "gerda"),
-  heinzNormal: hero("normal", "heinz"), heinzLow: hero("low", "heinz"), heinzLevel: hero("level", "heinz"),
-  omaShoeL: shoe(TEAL), omaShoeR: shoe(RED), hildeShoe: shoe("#2f74e0"), rosiShoe: shoe("#e42f86"), gerdaShoe: shoe("#6b35c0"), heinzShoe: shoe("#f08a3c"),
+  erleNormal: hero("normal", "erle"), erleLow: hero("low", "erle"), erleLevel: hero("level", "erle"),
+  siltstormNormal: hero("normal", "siltstorm"), siltstormLow: hero("low", "siltstorm"), siltstormLevel: hero("level", "siltstorm"),
+  kleinholzNormal: hero("normal", "kleinholz"), kleinholzLow: hero("low", "kleinholz"), kleinholzLevel: hero("level", "kleinholz"),
+  omaShoeL: shoe(TEAL), omaShoeR: shoe(RED), hildeShoe: shoe("#2f74e0"), rosiShoe: shoe("#e42f86"), gerdaShoe: shoe("#6b35c0"), erleShoe: shoe("#b6f03a"), siltstormShoe: shoe("#3a63d8"), kleinholzShoe: shoe("#a0673c"),
   omaTail: tail("#d0303f", "#7d1a27", RED), hildeTail: tail("#f4a0a0", "#c53a3a", "#ffffff"), rosiTail: tail("#ffe27a", "#c07a10", "#fff6cf"),
-  gerdaTail: tail("#a676f2", "#371670", "#d9c2ff"), heinzTail: tail("#f08a3c", "#9a3f10", "#ffd0a0"),
+  gerdaTail: tail("#a676f2", "#371670", "#d9c2ff"), erleTail: tail("#ffb03a", "#a8380a", "#eaffb0"), siltstormTail: tail("#4b7cf0", "#142a72", "#9db8ff"), kleinholzTail: tail("#d2333f", "#5c1420", "#ffd9a0"),
   soup: sprite(SOUP_ART, [-120, -170, 240, 270], 0.26, KIT_DEFS), turret: sprite(TURRET_ART, [-110, -170, 280, 310], 0.3, KIT_DEFS + radial("lens", 'cx=".5" cy=".5" r=".6"', LENSES.normal)),
   needles1: weapon("needles", 1, 0.4), needles2: weapon("needles", 2, 0.44), needles3: weapon("needles", 3, 0.49),
   cane1: weapon("cane", 1, 0.42), cane2: weapon("cane", 2, 0.46), cane3: weapon("cane", 3, 0.51),

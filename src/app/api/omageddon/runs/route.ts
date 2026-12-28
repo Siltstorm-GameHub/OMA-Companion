@@ -11,7 +11,7 @@ import { startRun } from "@/lib/omageddon/service";
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ hero: z.string().max(20), weapon: z.string().max(20), danger: z.number().int().min(1).max(MAX_DANGER), weekly: z.boolean(), scenario: z.custom<ScenarioId>(isScenario).default("haus"), version: z.number().int() });
+const bodySchema = z.object({ hero: z.string().max(20), weapon: z.string().max(20), danger: z.number().int().min(1).max(MAX_DANGER), mode: z.enum(["campaign", "endless", "weekly"]), scenario: z.custom<ScenarioId>(isScenario), version: z.number().int() });
 
 export async function POST(req: Request) {
   const session = await auth();

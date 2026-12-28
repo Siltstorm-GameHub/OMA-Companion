@@ -1,73 +1,65 @@
-// Endlos-Modus: gemischte Wellen, Weiterspielen nach dem Sieg und Nachspielen auf dem Server
+// Endlos-Modus: wild gemischte Wellen aus allen Szenarien, kein Sieg, immer irgendwann zu Ende, auf dem Server nachspielbar
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { ENDLESS, ENEMIES, endlessWave, SCENARIOS } from "./data";
-import { Cmd, OmageddonEngine } from "./engine";
+import { ENDLESS, ENEMIES, endlessWave, ROOMS, SCENARIO_IDS, SCENARIOS, type EnemyKind } from "./data";
+import { OmageddonEngine } from "./engine";
 import { addRun, EMPTY_PROGRESS } from "./unlocks";
 import { verifyRun } from "./verify";
 
-const WAVES = SCENARIOS.haus.waves;
+const SETUP = { hero: "oma" as const, unlocked: [], danger: ENDLESS.danger, endless: true };
+const waves = (seed: number, to = ENDLESS.maxWave) => Array.from({ length: to }, (_, i) => endlessWave(seed, i + 1));
 
-/** Erster Lauf des Testspielers, der gewinnt und danach weitergeht */
-function endlessRun() {
-  for (let seed = 1; seed < 40; seed++) {
-    const r = playBot(seed, "yarn", 14, { hero: "oma", unlocked: [] }, true);
-    if (r.game.endless) return { seed, ...r };
+test("Wellen: gleich je Startwert, aus allen Szenarien gemischt, alle fünf Wellen ein Endgegner", () => {
+  for (const seed of [1, 77, 2 ** 31 - 2]) {
+    const list = waves(seed);
+    assert.deepEqual(waves(seed), list);
+    list.forEach((def, i) => {
+      assert.equal(!!def.boss, (i + 1) % 5 === 0);
+      assert.ok(Object.keys(def.mix).every((k) => !ENEMIES[k as EnemyKind].boss) && def.line && def.by);
+      if (i > 0) assert.notEqual(def.room, list[i - 1].room, `Welle ${i + 1}: jede an einem anderen Ort`);
+    });
+    assert.equal(new Set(list.map((d) => d.room)).size, Object.keys(ROOMS).length);
+    const bosses = list.flatMap((d) => d.boss ?? []);
+    assert.equal(new Set(bosses.slice(2, 6)).size, 4, "alle vier, bevor sich einer wiederholt");
+    assert.ok(bosses.every((b, i) => b !== bosses[i - 1]));
+    const kinds = new Set(SCENARIO_IDS.flatMap((id) => SCENARIOS[id].waves.flatMap((w) => Object.keys(w.mix))));
+    assert.deepEqual(new Set(list.flatMap((d) => Object.keys(d.mix))), kinds);
   }
-  throw new Error("kein Sieg");
-}
-const run = endlessRun();
+  assert.notDeepEqual(waves(78, 10), waves(77, 10));
+});
 
-test("Endlos-Wellen: gleich je Startwert, gemischt, mit Endgegner alle fünf Wellen", () => {
-  const rooms = new Set<string>(), kinds = new Set<string>();
-  for (let w = WAVES.length + 1; w <= ENDLESS.maxWave; w++) {
-    const def = endlessWave(77, w);
-    assert.deepEqual(endlessWave(77, w), def);
-    assert.equal(!!def.boss, w % 5 === 0);
-    assert.ok(Object.keys(def.mix).every((k) => !ENEMIES[k as keyof typeof ENEMIES].boss));
-    rooms.add(def.room);
-    Object.keys(def.mix).forEach((k) => kinds.add(k));
+test("Der Einstieg überfordert nicht: anfangs nur frühe Gegner, zuerst ein kleiner Endgegner", () => {
+  for (let seed = 1; seed < 60; seed++) {
+    assert.ok(!("washer" in endlessWave(seed, 1).mix) && Object.keys(endlessWave(seed, 1).mix).length <= 2);
+    assert.ok(["mixer", "barista"].includes(endlessWave(seed, 5).boss!) && ["helfi", "rabatto"].includes(endlessWave(seed, 10).boss!));
   }
-  assert.equal(rooms.size, 4);
-  assert.equal(kinds.size, 8);
-  assert.notDeepEqual(endlessWave(78, 11), endlessWave(77, 11));
 });
 
-test("Weiter geht es nur nach einem Sieg und nur einmal", () => {
-  const g = new OmageddonEngine(3, "needles");
-  assert.equal(g.apply(Cmd.Endless), false);
-  g.wave = WAVES.length;
-  (g as unknown as { endWave(): void }).endWave();
-  assert.equal(g.phase, "won");
-  const score = g.score;
-  assert.equal(g.win?.score, score);
-  assert.ok(g.apply(Cmd.Endless));
-  assert.ok(["shop", "levelup"].includes(g.phase));
-  assert.ok(g.score >= score && g.win?.score === score, "Punkte bleiben, der Sieg ist festgehalten");
-  assert.equal(g.apply(Cmd.Endless), false);
-  // Selbst wer alles übersteht, kommt irgendwann ans Ende
-  g.phase = "wave";
-  g.wave = ENDLESS.maxWave;
-  (g as unknown as { endWave(): void }).endWave();
-  assert.equal(g.phase, "won");
-  assert.equal(g.apply(Cmd.Endless), false);
+test("Kein Sieg: Nach Welle 10 geht es weiter, in der Kampagne ist dort Schluss", () => {
+  const end = (endless: boolean) => {
+    const g = new OmageddonEngine(3, "needles", { ...SETUP, endless });
+    g.wave = 10;
+    (g as unknown as { endWave(): void }).endWave();
+    return g;
+  };
+  assert.ok(["shop", "levelup"].includes(end(true).phase) && !end(true).win);
+  assert.ok(end(false).phase === "won" && end(false).win);
+  assert.equal(end(false).waveDef(11), end(false).waveDef(10), "die Anzeige fragt im Finale schon nach dem nächsten Ort");
 });
 
-test("Server spielt Endlos-Läufe bis zum gleichen Ergebnis nach", () => {
-  const { seed, game, inputs } = run;
-  const g = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], danger: 1, inputs, frames: game.frame, elapsedMs: (game.frame / 60) * 1000 });
-  assert.ok(g?.endless);
-  assert.deepEqual([g.score, g.wave, g.kills, g.win], [game.score, game.wave, game.kills, game.win]);
-});
-
-test("Fortschritt: Sieg und Endlos zusammen zählen genauso viel wie ein Stück", () => {
-  const { seed, game, inputs } = run;
-  const shift = inputs.findIndex((i) => i % 256 === Cmd.Endless);
-  const frames = Math.floor(inputs[shift] / 256);
-  const won = verifyRun({ seed, hero: "oma", weapon: "yarn", unlocked: [], danger: 1, inputs: inputs.slice(0, shift), frames, elapsedMs: 1e9 });
-  assert.equal(won?.phase, "won");
-  assert.deepEqual(addRun(addRun(EMPTY_PROGRESS, won), game, true), addRun(EMPTY_PROGRESS, game));
-  assert.equal(addRun(EMPTY_PROGRESS, game).wins, 1);
+test("Jeder Lauf endet irgendwann, auch mit viel Rüstung, und der Server kommt auf dasselbe Ergebnis", () => {
+  const { game, inputs } = playBot(23, "pan", 8, { ...SETUP, unlocked: ["pan"] });
+  assert.ok(game.phase === "lost" && game.wave < ENDLESS.maxWave, `Welle ${game.wave}`);
+  const c = { seed: 23, hero: "oma" as const, weapon: "pan" as const, unlocked: ["pan"], danger: ENDLESS.danger, inputs, frames: game.frame, elapsedMs: 1e9 };
+  const g = verifyRun({ ...c, endless: true });
+  assert.deepEqual([g?.score, g?.wave, g?.kills], [game.score, game.wave, game.kills]);
+  // Mit 61 Rüstung darf ein später Treffer nicht verpuffen
+  const late = new OmageddonEngine(1, "needles", SETUP) as unknown as { wave: number; enemies: { damage: number }[]; addEnemy(k: EnemyKind, x: number, y: number): void };
+  late.wave = 32;
+  late.addEnemy("bug", 0, 0);
+  assert.ok(late.enemies.at(-1)!.damage / (1 + 61 / 12) > 60);
+  const p = addRun(EMPTY_PROGRESS, game);
+  assert.deepEqual([p.wins, p.wonDanger, p.wonIn, p.runs], [0, 0, {}, 1]);
 });

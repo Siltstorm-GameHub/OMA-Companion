@@ -4,8 +4,9 @@
 // ============================================
 
 import type { Dispatch, SetStateAction } from "react";
-import { Play, RefreshCw } from "lucide-react";
-import { DANGERS, dangerText, ENDLESS, ENEMIES, HEROES, ITEM_BY_ID, SCENARIOS, WEAPONS, type WeaponId } from "@/lib/omageddon/data";
+import { Coins, Play, RefreshCw } from "lucide-react";
+import { DANGERS, dangerText, ENEMIES, HEROES, ITEM_BY_ID, SCENARIOS, WEAPONS, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
@@ -20,12 +21,16 @@ export type Saving = { state: "saving" } | { state: "done"; result: FinishedRun 
 interface EndProps {
   g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
   /** Neuer Lauf, auf Wunsch auf einer anderen Stufe */
-  again: (danger?: number) => void; toMenu: () => void; goOn: () => void;
+  again: (danger?: number) => void; toMenu: () => void;
+  /** Zur Auswahl mit dieser Kampagne */
+  openScenario: (id: ScenarioId) => void;
+  /** Die Szene nach dem Sieg war gerade zu sehen */
+  told: boolean;
   feedbackSent: boolean; onFeedback: () => void; runId: string; draft: FeedbackDraft; setDraft: Dispatch<SetStateAction<FeedbackDraft>>;
 }
 
 const sourceName = (s: DamageSource): string =>
-  s === "turret" ? "Heinz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s === "geschenk" ? "Explodierte Geschenke" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
+  s === "turret" ? "Kleinholz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s === "geschenk" ? "Explodierte Geschenke" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
 
 /** Welche Waffe wie viel beigetragen hat */
 function DamageList({ g }: { g: OmageddonEngine }) {
@@ -47,33 +52,31 @@ function DamageList({ g }: { g: OmageddonEngine }) {
   );
 }
 
-export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, goOn, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
+export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, openScenario, told, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
   const wait = busy || saving.state === "saving";
   const won = g.phase === "won";
   const { end } = g.scenario;
-  // Bestwert und Platz der Rangliste, die zu diesem Ende gehört
-  const stand = result && (result.week ?? result.endless ?? result);
-  const list = weekly ? "Wochen-Rangliste" : g.endless ? "Endlos-Rangliste" : "Rangliste";
   const harder = result?.newDanger ?? null;
-  const canGoOn = won && !g.endless && !weekly;
+  const month = result?.endless?.month, coins = result?.week?.coins ?? 0;
   // Die beiden Ziele, die am nächsten sind
   const next = nextUnlocks(progress, 2, tester);
   const facts: [string, string][] = [
-    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
+    ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], g.endless ? ["Erreichtes Level", String(g.level)] : ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],
   ];
   return (
     <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
-      {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : end.endless}</p>}
+      {g.endless && <p className="mb-3 text-muted">Dann war der Kuchen alle. Morgen erzählt Oma weiter.</p>}
       {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
       {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{ENEMIES[g.hitBy].name}</b>.</p>}
-      {won && !g.endless && g.scenarioId === "haus" && <AllyRestart />}
+      {won && !g.endless && g.scenarioId === "haus" && !told && <AllyRestart />}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
         {saving.state === "saving" && <p>Punkte. Dein Lauf wird gewertet …</p>}
-        {stand && <p>Punkte. {stand.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${stand.best.toLocaleString("de-DE")}.`}{stand.place && ` Platz ${stand.place} in der ${list}.`}</p>}
+        {result && <p>Punkte. {result.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${result.best.toLocaleString("de-DE")}.`}</p>}
+        {month?.place && <p>{result?.endless?.newMonthBest ? "Damit stehst du" : `Mit ${month.best.toLocaleString("de-DE")} Punkten stehst du`} in der Monats-Rangliste auf <b className="text-fg">Platz {month.place}</b>.</p>}
         {saving.state === "failed" && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="font-semibold text-danger">Nicht gewertet: {saving.error}</p>
@@ -81,6 +84,18 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
           </div>
         )}
       </div>
+      {weekly && result && (
+        <section className={`mb-5 rounded-card border-2 p-3 ${coins > 0 ? "border-coin bg-coin-soft" : "border-line bg-surface-2"}`}>
+          <h3 className={`flex items-center gap-2 font-extrabold ${coins > 0 ? "text-coin" : ""}`}><Coins size={18} aria-hidden /> {coins > 0 ? `Wochenlauf gewonnen: +${coins} Münzen` : result.week?.won ? "Diese Woche schon gewonnen" : `${OMAGEDDON_WEEKLY_COINS} Münzen warten noch`}</h3>
+          <p className="text-sm text-muted">{coins > 0 ? "Sie sind schon auf deinem Konto. Ab Montag wartet der nächste Wochenlauf." : result.week?.won ? "Deine Münzen hast du schon bekommen. Ab Montag gibt es einen neuen Wochenlauf." : "Überstehe alle Wellen des Wochenlaufs. Bis Sonntag darfst du es so oft versuchen, wie du willst."}</p>
+        </section>
+      )}
+      {result?.goals.map((x) => (
+        <section key={x.id} className={`mb-5 rounded-card border-2 p-3 ${x.reached ? "border-coin bg-coin-soft" : "border-line bg-surface-2"}`}>
+          <h3 className={`font-extrabold ${x.reached ? "text-coin" : ""}`}>{x.reached ? `Gemeinsam geschafft: ${x.title}` : `Community-Ziel: ${x.title}`}</h3>
+          <p className="text-sm text-muted">Dein Lauf zählt mit: <b className="text-fg">+{x.added.toLocaleString("de-DE")}</b>. Zusammen habt ihr {x.total.toLocaleString("de-DE")} von {x.target.toLocaleString("de-DE")} geschafft ({x.unit}).{x.reached && ` Freigeschaltet: ${x.unlocks.join(", ")}.`}</p>
+        </section>
+      ))}
       {harder && (
         <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
           <h3 className="font-extrabold text-coin">Stufe {harder} freigeschaltet: {DANGERS[harder - 1].name}</h3>
@@ -90,15 +105,9 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
       )}
       {result?.newScenario && (
         <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
-          <h3 className="font-extrabold text-coin">Neues Szenario freigeschaltet: {SCENARIOS[result.newScenario].name}</h3>
-          <p className="text-sm text-muted">{SCENARIOS[result.newScenario].story} Du findest es unter „Zur Auswahl“ bei „Wechseln“.</p>
-        </section>
-      )}
-      {canGoOn && (
-        <section className="mb-5 rounded-card border-2 border-primary bg-primary-soft p-3">
-          <h3 className="font-extrabold">{ENDLESS.name}: Endlos-Modus</h3>
-          <p className="mb-3 text-sm text-muted">Spiel mit deiner Ausrüstung weiter, bis Schluss ist. Die Gegner kommen bunt gemischt und werden jede Welle stärker. Dein Sieg ist schon gewertet, fürs Weiterspielen gibt es eine eigene Rangliste.</p>
-          <Button primary padDefault onClick={goOn} disabled={wait} className="w-full"><Play size={18} /> Weiter mit Welle {g.wave + 1}</Button>
+          <h3 className="font-extrabold text-coin">Neue Kampagne freigeschaltet: {SCENARIOS[result.newScenario].name}</h3>
+          <p className="mb-3 text-sm text-muted">{SCENARIOS[result.newScenario].story}</p>
+          <Button onClick={() => openScenario(result.newScenario!)} disabled={wait} className="w-full"><Play size={18} /> Geschichte weiterspielen</Button>
         </section>
       )}
       <dl className="mb-5 grid grid-cols-2 gap-3">
@@ -119,11 +128,11 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
           <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
         </section>
       )}
-      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={!!g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
+      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
       {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-        <Button primary={!canGoOn} padDefault={!canGoOn} onClick={() => again()} disabled={wait} className="grow">Nochmal</Button>
+        <Button primary padDefault onClick={() => again()} disabled={wait} className="grow">Nochmal</Button>
         <Button onClick={toMenu} disabled={wait} className="grow">Zur Auswahl</Button>
       </div>
     </Panel>

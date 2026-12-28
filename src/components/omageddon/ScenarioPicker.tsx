@@ -1,9 +1,8 @@
 "use client";
-// OMAgeddon — Übersicht der Szenarien, geöffnet über „Wechseln“ auf dem Startbildschirm
+// OMAgeddon — Übersicht der Kampagnen (im Code: Szenarien), geöffnet über „Wechseln“ auf dem Startbildschirm
 
 import { Lock, X } from "lucide-react";
 import { ARENA_H, ARENA_W, bossesOf, ENEMIES, MAX_DANGER, SCENARIOS, type HeroId, type ScenarioId } from "@/lib/omageddon/data";
-import type { Stand } from "@/lib/omageddon/service";
 import { isScenarioOpen, scenarioTask, wonDangerIn, type Progress } from "@/lib/omageddon/unlocks";
 import { groundSvg } from "./rooms";
 import { spriteIcon } from "./sprites";
@@ -11,15 +10,15 @@ import { Button, Panel } from "./ui";
 
 interface Props {
   ids: ScenarioId[]; active: ScenarioId; hero: HeroId; progress: Progress; tester: boolean;
-  stands: Partial<Record<ScenarioId, Stand>>; onPick: (id: ScenarioId) => void; onClose: () => void;
+  bests: Partial<Record<ScenarioId, number>>; onPick: (id: ScenarioId) => void; onClose: () => void;
 }
 
-export function ScenarioPicker({ ids, active, hero, progress, tester, stands, onPick, onClose }: Props) {
+export function ScenarioPicker({ ids, active, hero, progress, tester, bests, onPick, onClose }: Props) {
   return (
-    <Panel title="Szenario wählen" mood="normal" hero={hero} wide>
+    <Panel title="Kampagne wählen" mood="normal" hero={hero} wide>
       <ul className="grid gap-3 md:grid-cols-2">
-        {ids.map((id) => {
-          const s = SCENARIOS[id], open = isScenarioOpen(id, progress, tester), boss = bossesOf(id).at(-1)!, best = stands[id]?.best ?? 0;
+        {ids.map((id, i) => {
+          const s = SCENARIOS[id], open = isScenarioOpen(id, progress, tester), boss = bossesOf(id).at(-1)!, best = bests[id] ?? 0;
           return (
             <li key={id}>
               <button type="button" aria-pressed={id === active} disabled={!open} onClick={() => onPick(id)}
@@ -32,8 +31,8 @@ export function ScenarioPicker({ ids, active, hero, progress, tester, stands, on
                 </span>
                 <span className="flex grow flex-col gap-1 p-3">
                   <span className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight">
-                    {!open && <Lock size={16} className="text-muted" aria-hidden />}{s.name}
-                    {s.status === "vorschau" && <span className="rounded-control bg-coin-soft px-2 py-0.5 text-xs font-bold text-coin">Vorschau, nur für Admins</span>}
+                    {!open && <Lock size={16} className="text-muted" aria-hidden />}<span><span className="block text-xs font-bold text-primary">Kapitel {i + 1}</span>{s.name}</span>
+                    {s.status === "vorschau" && !progress.community.includes(`scenario:${id}`) && <span className="rounded-control bg-coin-soft px-2 py-0.5 text-xs font-bold text-coin">Vorschau, nur für Admins</span>}
                   </span>
                   <span className="text-sm text-muted">{s.story}</span>
                   <span className="mt-auto pt-1 text-sm font-semibold">
@@ -47,7 +46,7 @@ export function ScenarioPicker({ ids, active, hero, progress, tester, stands, on
           );
         })}
       </ul>
-      <p className="mt-3 text-sm text-muted">Jedes Szenario hat eigene Stufen und Ranglisten. Deine Figuren, Waffen und Gegenstände gelten überall.</p>
+      <p className="mt-3 text-sm text-muted">Jede Kampagne hat eigene Stufen. Deine Figuren, Waffen und Gegenstände gelten überall.</p>
       <Button padDefault padBack onClick={onClose} className="sticky bottom-3 mt-4 w-full shadow-card"><X size={18} /> Schließen</Button>
     </Panel>
   );

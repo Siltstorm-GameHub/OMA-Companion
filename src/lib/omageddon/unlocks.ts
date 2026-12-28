@@ -13,6 +13,8 @@ export interface Progress {
   kills: number;
   coins: number;
   bestWave: number;
+  /** Höchste erreichte Welle im Endlos-Modus */
+  endlessWave: number;
   bestLevel: number;
   topTier: number;
   flawlessWaves: number;
@@ -23,8 +25,13 @@ export interface Progress {
   wonDanger: number;
   /** Dasselbe für die anderen Szenarien */
   wonIn: Partial<Record<ScenarioId, number>>;
+  /** Von der Community gemeinsam freigeschaltet (lib/game-goals). Kommt bei jedem Laden frisch dazu, wird nicht gespeichert */
+  community: string[];
 }
-export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {} };
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, endlessWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {}, community: [] };
+
+/** Höchste gewonnene Schwierigkeit, egal in welchem Szenario */
+const topDanger = (p: Progress): number => Math.max(p.wonDanger, ...Object.values(p.wonIn));
 
 export interface Unlock {
   /** Kennung der Waffe, des Gegenstands oder der Figur */
@@ -43,36 +50,42 @@ export interface Unlock {
  */
 export const UNLOCKS: Unlock[] = [
   { id: "pan", kind: "weapon", task: `Erreiche Welle ${FIRST_BOSS_WAVE}`, goal: FIRST_BOSS_WAVE, value: (p) => p.bestWave },
-  { id: "hilde", kind: "hero", task: "Gewinne auf Stufe 2", goal: 2, value: (p) => p.wonDanger },
+  { id: "erle", kind: "hero", task: `Gewinne „${SCENARIOS.kaffeefahrt.name}“`, goal: 1, value: (p) => p.wonIn.kaffeefahrt ?? 0, from: "kaffeefahrt" },
+  { id: "hilde", kind: "hero", task: "Gewinne auf Stufe 2", goal: 2, value: topDanger },
   { id: "kittel", kind: "item", task: "Besiege insgesamt 3.000 Gegner", goal: 3000, value: (p) => p.kills },
   { id: "kissen", kind: "item", task: "Überstehe insgesamt 15 Wellen ohne Treffer", goal: 15, value: (p) => p.flawlessWaves },
-  { id: "spray", kind: "weapon", task: "Gewinne auf Stufe 3", goal: 3, value: (p) => p.wonDanger },
+  { id: "spray", kind: "weapon", task: "Gewinne auf Stufe 3", goal: 3, value: topDanger },
   { id: "sparschwein", kind: "item", task: "Sammle insgesamt 7.500 Münzen", goal: 7500, value: (p) => p.coins },
   { id: "dauerwelle", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
   { id: "lupe", kind: "item", task: "Gewinne mit vier verschiedenen Startwaffen", goal: 4, value: (p) => p.winWeapons.length },
+  { id: "siltstorm", kind: "hero", task: "Erreiche Welle 12 im Endlos-Modus", goal: 12, value: (p) => p.endlessWave },
   { id: "teeth", kind: "weapon", task: "Besiege insgesamt 12.000 Gegner", goal: 12_000, value: (p) => p.kills },
   { id: "rosi", kind: "hero", task: "Überstehe insgesamt 40 Wellen ohne Treffer", goal: 40, value: (p) => p.flawlessWaves },
   { id: "gerda", kind: "hero", task: "Sammle insgesamt 20.000 Münzen", goal: 20_000, value: (p) => p.coins },
   { id: "gartenzwerg", kind: "item", task: "Spiele 25 Läufe", goal: 25, value: (p) => p.runs },
-  { id: "heinz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
+  { id: "kleinholz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
   { id: "heizdecke", kind: "item", task: `Gewinne „${SCENARIOS.kaffeefahrt.name}“`, goal: 1, value: (p) => p.wonIn.kaffeefahrt ?? 0, from: "kaffeefahrt" },
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
-export const openDanger = (p: Progress, scenario: ScenarioId = "haus"): number => Math.min(MAX_DANGER, wonDangerIn(p, scenario) + 1);
+export const openDanger = (p: Progress, scenario: ScenarioId): number => Math.min(MAX_DANGER, wonDangerIn(p, scenario) + 1);
 export const wonDangerIn = (p: Progress, scenario: ScenarioId): number => (scenario === "haus" ? p.wonDanger : p.wonIn[scenario] ?? 0);
 export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${danger - 1} („${DANGERS[danger - 2].name}“)`;
 
 // ── Szenarien ──
 
 /** Diese Szenarien bekommt ein Mitglied zu sehen, auch wenn sie noch gesperrt sind. tester: Admins sehen auch die Vorschau. */
-export const visibleScenarios = (tester: boolean): ScenarioId[] =>
-  SCENARIO_IDS.filter((id) => SCENARIOS[id].status === "offen" || (tester && SCENARIOS[id].status === "vorschau"));
+export const visibleScenarios = (tester: boolean, p: Progress = EMPTY_PROGRESS): ScenarioId[] =>
+  SCENARIO_IDS.filter((id) => SCENARIOS[id].status === "offen" || (SCENARIOS[id].status === "vorschau" && (tester || p.community.includes(`scenario:${id}`))));
+/** Wer ein Szenario schon einmal gewonnen hat, behält es */
 export const isScenarioOpen = (id: ScenarioId, p: Progress, tester: boolean): boolean =>
-  visibleScenarios(tester).includes(id) && (SCENARIOS[id].status === "vorschau" || p.wonDanger >= SCENARIOS[id].needs);
-export const scenarioTask = (id: ScenarioId): string => `Gewinne „${SCENARIOS.haus.name}“ auf Stufe ${SCENARIOS[id].needs}`;
+  visibleScenarios(tester, p).includes(id) && ((tester && SCENARIOS[id].status === "vorschau") || !SCENARIOS[id].after || wonDangerIn(p, SCENARIOS[id].after) > 0 || wonDangerIn(p, id) > 0);
+export function scenarioTask(id: ScenarioId): string {
+  const { after } = SCENARIOS[id];
+  return after ? `Gewinne „${SCENARIOS[after].name}“` : "";
+}
 
-export const isDone = (u: Unlock, p: Progress): boolean => u.value(p) >= u.goal;
+export const isDone = (u: Unlock, p: Progress): boolean => p.community.includes(u.id) || u.value(p) >= u.goal;
 export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDone(u, p)).map((u) => u.id);
 
 /** Alles, was ein Mitglied in der Sammlung sieht */
@@ -89,22 +102,23 @@ export function unlockName(u: Unlock): string {
   return u.kind === "weapon" ? WEAPONS[u.id as WeaponId].name : u.kind === "hero" ? HEROES[u.id as HeroId].name : ITEM_BY_ID.get(u.id)!.name;
 }
 
-/** Fortschritt nach einem beendeten Lauf. winSaved: Der Sieg vor dem Endlos-Modus ist schon gezählt, nur der Rest kommt dazu. */
-export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progress {
-  const won = !!g.win && !winSaved;
+/** Fortschritt nach einem beendeten Lauf */
+export function addRun(p: Progress, g: OmageddonEngine): Progress {
+  const won = g.win;
   const id = g.scenarioId, before = wonDangerIn(p, id);
   // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
   const after = won && g.danger === before + 1 ? g.danger : before;
-  const old = winSaved && g.win ? g.win : { kills: 0, coinsTotal: 0, flawlessWaves: 0 };
   return {
+    community: p.community,
     // Sofort abgebrochene Läufe zählen nicht
-    runs: p.runs + (g.wave > 1 && !winSaved ? 1 : 0),
-    kills: p.kills + g.kills - old.kills,
-    coins: p.coins + g.coinsTotal - old.coinsTotal,
+    runs: p.runs + (g.wave > 1 ? 1 : 0),
+    kills: p.kills + g.kills,
+    coins: p.coins + g.coinsTotal,
     bestWave: Math.max(p.bestWave, g.wave),
+    endlessWave: g.endless ? Math.max(p.endlessWave, g.wave) : p.endlessWave,
     bestLevel: Math.max(p.bestLevel, g.level),
     topTier: Math.max(p.topTier, g.topTier),
-    flawlessWaves: p.flawlessWaves + g.flawlessWaves - old.flawlessWaves,
+    flawlessWaves: p.flawlessWaves + g.flawlessWaves,
     wins: p.wins + (won ? 1 : 0),
     winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
     wonDanger: id === "haus" ? after : p.wonDanger,
@@ -113,14 +127,15 @@ export function addRun(p: Progress, g: OmageddonEngine, winSaved = false): Progr
 }
 
 /** Liest gespeicherten Fortschritt; Fehlendes oder Unsinn wird durch den Anfangswert ersetzt. */
-export function parseProgress(raw: string | null): Progress {
-  const p: Progress = { ...EMPTY_PROGRESS };
+export function parseProgress(raw: string | null, community: string[] = []): Progress {
+  const p: Progress = { ...EMPTY_PROGRESS, community };
   if (!raw) return p;
   try {
     const o = JSON.parse(raw) as Record<string, unknown> | null;
     if (!o || typeof o !== "object") return p;
     for (const k of Object.keys(EMPTY_PROGRESS) as (keyof Progress)[]) {
       const v = o[k];
+      if (k === "community") continue;
       if (k === "winWeapons") {
         if (Array.isArray(v)) p.winWeapons = [...new Set(v.filter((w): w is string => typeof w === "string" && w in WEAPONS))];
       } else if (k === "wonIn") {
@@ -128,6 +143,8 @@ export function parseProgress(raw: string | null): Progress {
         p.wonIn = Object.fromEntries(SCENARIO_IDS.filter((id) => id !== "haus" && Number.isInteger(won[id]) && (won[id] as number) > 0).map((id) => [id, Math.min(MAX_DANGER, won[id] as number)]));
       } else if (typeof v === "number" && Number.isFinite(v) && v >= 0) p[k] = Math.floor(v);
     }
+    // Früher nicht eigens gezählt: Über Welle 10 hinaus kam man nur endlos
+    if (!("endlessWave" in o) && p.bestWave > 10) p.endlessWave = p.bestWave;
     // Vor den Stufen war das Spiel ungefähr so schwer wie Stufe 2
     if (p.wins > 0 && !("wonDanger" in o)) p.wonDanger = 2;
     p.wonDanger = Math.min(MAX_DANGER, p.wonDanger);

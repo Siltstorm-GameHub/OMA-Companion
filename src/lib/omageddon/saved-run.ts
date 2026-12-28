@@ -15,12 +15,7 @@ export interface SavedRun {
   /** Für die Anzeige vor dem Weiterspielen */
   wave: number;
   phase: string;
-  /** Sieg ist gewertet, es kann endlos weitergehen. Fehlt bei älteren Ständen */
-  scored?: boolean;
 }
-
-/** Gewonnener und gewerteter Lauf, der nur noch auf den Endlos-Modus wartet (den hat der Wochenlauf nicht) */
-export const awaitsEndless = (s: SavedRun): boolean => s.phase === "won" && !s.run.weekly && s.scored !== false;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const keyOf = (userId: string) => `omageddon-lauf-${userId}`;
@@ -42,7 +37,6 @@ export function loadSavedRun(store: Store, userId: string): SavedRun | null {
   try {
     const s = JSON.parse(store.getItem(keyOf(userId)) ?? "null") as SavedRun | null;
     if (!s || s.version !== GAME_VERSION || typeof s.run?.runId !== "string" || !Array.isArray(s.inputs) || !Number.isInteger(s.frames)) return null;
-    // Läufe aus der Zeit vor den Szenarien
-    return { ...s, run: { ...s.run, scenario: s.run.scenario ?? "haus" } };
+    return s;
   } catch { return null; }
 }

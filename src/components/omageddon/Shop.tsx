@@ -7,7 +7,7 @@
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Coins, Info, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
-import { ENEMIES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
+import { ENEMIES, HEROES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
 import { GUESTS, guestTalk, visitResult } from "@/lib/omageddon/guests";
@@ -44,7 +44,7 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
         <Pic src={calm} className="absolute inset-0 size-full object-cover object-top" />
       </picture>
       <div className={`absolute inset-x-0 -bottom-2 flex lg:-bottom-3 short:left-40 short:right-auto short:-bottom-1 ${seated ? "pl-1 lg:-bottom-1 lg:pl-[25cqw] short:hidden" : "justify-center gap-1.5 lg:gap-[1.3cqw]"}`}>
-        {guests(g.hero).map((h) => {
+        {guests(g.hero, g.wave, talk.hero).map((h) => {
           const speaks = !guest && h === talk.hero;
           return <Pic key={h} src={heroIcon(speaks && talk.happy ? "level" : "normal", h)} className={`${seated ? "-mr-2 h-14 lg:-mr-[0.3cqw] lg:h-[10.4cqw]" : "h-19 lg:h-[11.8cqw]"} w-auto drop-shadow-[0_6px_8px_#0b0d1699] short:h-14 ${speaks ? "-translate-y-2 short:translate-y-0" : "short:hidden"}`} />;
         })}
@@ -61,7 +61,7 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
     </div>
   );
 }
-const HERO_NAME = (t: Talk): string => ({ oma: "Mini-Oma", hilde: "Hilde", rosi: "Rosi", gerda: "Gerda", heinz: "Heinz" })[t.hero];
+const HERO_NAME = (t: Talk): string => HEROES[t.hero].name;
 
 // ── Tisch ──
 

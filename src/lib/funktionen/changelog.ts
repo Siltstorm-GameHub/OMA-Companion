@@ -30,6 +30,39 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "Erle, Siltstorm und Kleinholz sind jetzt spielbare Figuren in OMAgeddon. Kleinholz übernimmt die Geschütze von Heinz, der dafür in Rente geht.",
+    details: "- **Erle** stößt mit seinem Bass Gegner weg. Du bekommst ihn für deinen ersten Sieg in der Kaffeefahrt\n- **Siltstorm** friert Gegner kurz ein, manchmal tut sein Programm aber gar nichts. Du bekommst ihn für Welle 12 im Endlos-Modus\n- **Kleinholz** bekommst du für Siege mit allen sechs Startwaffen. Wer Heinz schon hatte, hat jetzt Kleinholz\n- Bisherige Erfolge zählen mit",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "Special Community-Ziele in OMAgeddon: Schafft ihr zusammen, was dort steht, schaltet ihr für alle etwas Neues frei. Laufende Ziele findest du auf der Übersicht, bei den Events und auf der Seite von OMAgeddon.",
+    details: "Jeder gewertete Lauf zählt, im Endlos-Modus, im Wochenlauf und in der Kampagne. Nach dem Lauf siehst du, wie viel du beigetragen hast und wie weit ihr zusammen seid. Startet ein neues Ziel oder habt ihr eins geschafft, bekommst du eine Nachricht.",
+  },
+  {
+    date: "2026-12-28", feature: "blocks", kind: "neu",
+    text: "Ab Januar 2027 haben OMA Blocks und OMAgeddon jeden Monat je ein eigenes Community-Ziel. Bei 50, 75 und 100 % bekommen alle Münzen, die mitgemacht haben, zusammen bis zu 100 je Spiel.",
+    details: "Das Ziel wechselt jeden Monat und richtet sich danach, wie viel ihr in den Monaten davor geschafft habt. Den Stand siehst du auf der Seite des Spiels.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "„Das Haus spielt verrückt“ ist als Kampagne vorerst geschlossen. Gegner und Endgegner aus dem Haus triffst du weiter im Endlos-Modus, auch ALLY. Der Wochenlauf spielt jetzt auf der Kaffeefahrt.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon wählst du jetzt zwischen Kampagne und Endlos-Modus. Im Endlos-Modus kommen Orte, Gegner und Endgegner wild durcheinander, und nur er zählt für die Rangliste: eine für den Monat, eine für alle Zeiten.",
+    details: "- **Rangliste:** Sie beginnt neu. Ab Januar 2027 gibt es am Monatsende Münzen und Rang-Punkte nach Platzierung, 20 Münzen bekommen alle, die mitgemacht haben\n- **Kampagne:** Sie endet nach zehn Wellen. Deine Bestwerte bleiben für dich sichtbar\n- **Endlos-Modus:** Er ist sofort offen und für alle gleich schwer. Die Gäste am Küchentisch kommen jetzt auch dort vorbei",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "Die Kampagnen in OMAgeddon erzählen jetzt eine Geschichte: Auf der Kaffeefahrt erlebst du, wie Erle, Kleinholz und Siltstorm wieder zusammenfinden und die Old Masters Allies gründen.",
+    details: "Die Figuren reden vor dem Start, an jedem neuen Ort, vor den Endgegnern und nach dem Sieg. Jedes Gespräch lässt sich überspringen und später nachlesen. Die Kaffeefahrt ist jetzt das erste Kapitel und für alle offen.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "Gewinnst du den Wochenlauf in OMAgeddon, bekommst du 100 Münzen, einmal pro Woche. Die Rangliste für den Wochenlauf entfällt dafür.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Aus HELFI wird ALLY: In OMAgeddon wartet jetzt ein alter Fernseher mit Geweih als Endgegner auf dich, mit neuer Geschichte. Besiegst du ihn, startet Oma ihn neu, und er steht endlich auf deiner Seite.",
   },

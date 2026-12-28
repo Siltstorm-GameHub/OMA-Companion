@@ -24,7 +24,7 @@ const inWeekly = (id: ScenarioId, key: string): boolean => { const from = SCENAR
 /** Reihum, wer in dieser Woche schon dabei ist. Der Vergleich mit dem Montag hält die laufende Woche fest. */
 function weeklyScenario(week: number, key: string): ScenarioId {
   const ids = SCENARIO_IDS.filter((id) => inWeekly(id, key));
-  return ids[((week % ids.length) + ids.length) % ids.length] ?? "haus";
+  return ids[((week % ids.length) + ids.length) % ids.length] ?? SCENARIO_IDS[0];
 }
 
 /** Gast des Tages (deutsche Zeit). Im Wochenlauf gilt der Gast der Woche. */

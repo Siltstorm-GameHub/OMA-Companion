@@ -4,17 +4,20 @@
 // ============================================
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ARENA_H, ARENA_W, bossesOf, HEROES, SCENARIOS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, bossesOf, HEROES, SCENARIO_IDS, SCENARIOS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
 
 const LINE_MS = 8000;
 
 /** `children`: Inhalt am unteren Rand (Name der Figur, am PC auch die Auswahl) */
-export function Stage({ scenario, hero, weapon, title, children }: { scenario: ScenarioId; hero: HeroId; weapon: WeaponId; title: ReactNode; children: ReactNode }) {
+export function Stage({ scenario, hero, weapon, title, children }: { /** null: Endlos-Modus */ scenario: ScenarioId | null; hero: HeroId; weapon: WeaponId; title: ReactNode; children: ReactNode }) {
   const [line, setLine] = useState(0);
-  const { taunts, waves } = SCENARIOS[scenario];
-  const floor = useMemo(() => `data:image/svg+xml,${encodeURIComponent(groundSvg(waves[0].room, ARENA_W, ARENA_H))}`, [waves]);
+  // Endlos: Omas Wohnzimmer, und alle Gegenspieler reden durcheinander
+  const id = scenario ?? SCENARIO_IDS[line % SCENARIO_IDS.length];
+  const says = scenario ? SCENARIOS[id].taunts[line % SCENARIOS[id].taunts.length] : SCENARIOS[id].endlessLines[Math.floor(line / SCENARIO_IDS.length) % SCENARIOS[id].endlessLines.length];
+  const room = scenario ? SCENARIOS[scenario].waves[0].room : "wohnzimmer";
+  const floor = useMemo(() => `data:image/svg+xml,${encodeURIComponent(groundSvg(room, ARENA_W, ARENA_H))}`, [room]);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = setInterval(() => setLine((n) => n + 1), LINE_MS);
@@ -29,9 +32,9 @@ export function Stage({ scenario, hero, weapon, title, children }: { scenario: S
         <img src={floor} alt="" draggable={false} className={`${spot} w-[max(1000px,110vw,95dvh)] max-w-none brightness-75 split:w-[max(1300px,170dvh,75vw)] short:w-[max(760px,75vw)]`} />
         <div className="absolute inset-0 bg-[linear-gradient(#0a0a10cc,#0a0a1000_30%,#0a0a1000_50%,#0a0a10f2_92%)]" />
         <div className="absolute right-3 top-3 flex w-40 flex-col items-end gap-1.5 split:right-6 split:top-6 split:w-56 short:right-3 short:top-3 short:w-36">
-          <p className="rounded-control bg-fg px-3 py-1.5 text-left text-xs font-bold leading-snug text-canvas split:text-sm short:text-[0.7rem]">{taunts[line % taunts.length]}</p>
+          <p className="rounded-control bg-fg px-3 py-1.5 text-left text-xs font-bold leading-snug text-canvas split:text-sm short:text-[0.7rem]">{says}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={spriteIcon(bossesOf(scenario).at(-1)!)} alt="" draggable={false} className="h-16 w-auto motion-safe:animate-[oma-wippen_4s_ease-in-out_infinite] split:h-28 short:h-12" />
+          <img src={spriteIcon(bossesOf(id).at(-1)!)} alt="" draggable={false} className="h-16 w-auto motion-safe:animate-[oma-wippen_4s_ease-in-out_infinite] split:h-28 short:h-12" />
         </div>
         <div className={`${spot} h-[17dvh] min-h-28 split:h-[31dvh] short:h-[30dvh] short:min-h-0`}>
           <div className="relative h-full motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite]">

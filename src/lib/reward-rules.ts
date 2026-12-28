@@ -409,6 +409,15 @@ export function blocksMonthPlaceReward(place: number): Reward {
 
 export const BLOCKS_MONTH_PARTICIPATION_COINS = PARTICIPATION_COINS;
 
+// ── OMAgeddon (seit 2026-12) ──
+// Monatswertung im Endlos-Modus: dieselben Belohnungen wie OMA Blocks. Dazu fürs Gewinnen des Wochenlaufs einmal
+// je Woche feste Münzen, ohne Rangliste.
+export const OMAGEDDON_WEEKLY_COINS = 100;
+
+// ── Community-Ziele der Spiele (OMA Blocks, OMAgeddon) ──
+// Jeden Monat je Spiel ein gemeinsames Ziel; bei jeder Stufe Münzen für alle, die mitgemacht haben. Umsetzung: lib/game-goals.
+export const GAME_GOAL_STEPS = [{ pct: 50, coins: 25 }, { pct: 75, coins: 25 }, { pct: 100, coins: 50 }] as const;
+
 // ── Discord-Aktivität (seit 2026-12) ──
 // Nur noch volle Stunden im Sprachkanal geben Münzen, höchstens 2 Stunden am Tag. Keine Tages-Boni,
 // keine Münzen für Nachrichten oder Reaktionen, keine Rang-Punkte. Umsetzung: lib/points.ts + bot/activity.ts.
