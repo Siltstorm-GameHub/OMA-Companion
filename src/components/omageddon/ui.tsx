@@ -105,14 +105,14 @@ export function Button({ children, onClick, primary, disabled, className = "", l
 export const SAFE_SIDES = { paddingLeft: "max(0.75rem, env(safe-area-inset-left))", paddingRight: "max(0.75rem, env(safe-area-inset-right))" };
 
 /** `action`: Knopf rechts in der Titelzeile */
-export function Panel({ title, mood, hero = "oma", children, wide, action }: { title: string; mood: Mood; hero?: HeroId; children: ReactNode; wide?: boolean; action?: ReactNode }) {
+export function Panel({ title, mood, hero = "oma", children, wide, action, cheer }: { /** Zum Feiern: Figur groß und in Bewegung */ cheer?: boolean; title: string; mood: Mood; hero?: HeroId; children: ReactNode; wide?: boolean; action?: ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="absolute inset-0 scroll-pb-28 scroll-pt-6 overflow-y-auto bg-black/65 p-2 sm:p-6 short:p-2" style={SAFE_SIDES}>
       <div className={`mx-auto flex min-h-full items-center ${wide ? "max-w-5xl" : "max-w-xl"}`}>
         <div className="w-full rounded-card border border-line-strong bg-surface p-4 shadow-card sm:p-6 short:p-3">
           <div className="mb-3 flex items-center gap-3 sm:mb-4 short:mb-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={heroIcon(mood, hero)} alt="" className="h-11 w-auto sm:h-14 short:h-9" />
+            <img src={heroIcon(mood, hero)} alt="" className={`w-auto ${cheer ? "h-20 motion-safe:animate-[oma-wippen_1.1s_ease-in-out_infinite] sm:h-26 short:h-14" : "h-11 sm:h-14 short:h-9"}`} />
             <h2 className="min-w-0 grow text-2xl font-extrabold short:text-xl">{title}</h2>
             {action}
           </div>

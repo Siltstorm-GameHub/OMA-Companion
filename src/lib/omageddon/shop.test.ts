@@ -183,3 +183,11 @@ test("Späte Läden sind deutlich teurer, im Endlos-Modus steigt der Aufschlag n
   assert.ok(price(9) > price(4) * 2);
   assert.ok(price(11, true) / price(9, true) < price(9) / price(8), "später flacher");
 });
+
+test("Punkte: Die Aufstellung ergibt zusammen genau die Punktzahl", () => {
+  for (const danger of [1, 2, 3, 5]) {
+    const { game } = playBot(11, "needles", 20, { hero: "oma", unlocked: [], danger }, 4);
+    assert.ok(game.score > 0);
+    assert.equal(game.scoreParts.reduce((sum, x) => sum + x.points, 0), game.score);
+  }
+});

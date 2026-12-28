@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Nach einem Lauf in OMAgeddon siehst du jetzt, woher deine Punkte kommen und wie viel bis zu deinem Bestwert fehlt. Siege werden mit Konfetti gefeiert.",
+    details: "- **Übersichtlicher:** Am PC und im Querformat stehen Ergebnis und Auswertung nebeneinander\n- **Ausrüstung:** Waffen, Gegenstände, Sets und Werte des Laufs klappst du zum Nachsehen auf\n- **Rückmeldung:** Den Bogen öffnest du jetzt über „Wie war’s?“",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "In der Pause von OMAgeddon siehst du jetzt deine Waffen, Gegenstände, Sets und Werte. Dort stellst du auch ein, ob alle Schadenszahlen erscheinen, nur Volltreffer oder gar keine.",
     details: "- **Im Spiel:** Leben, Level und Münzen stehen auf einer dunklen Fläche und sind besser zu lesen\n- **Nach dem Lauf:** Neue Freischaltungen stehen direkt unter deinen Punkten, die Schadensliste klappst du bei Bedarf auf",
   },

@@ -197,6 +197,8 @@ export interface RunSetup {
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
 export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle" | "geschenk";
+/** Wofür es Punkte gibt */
+export type ScorePart = "kills" | "coins" | "waves" | "bosses" | "win";
 export const DEFAULT_SETUP: RunSetup = { hero: "oma", unlocked: [] };
 
 export const PLAYER_RADIUS = 30;
@@ -382,7 +384,21 @@ export class OmageddonEngine {
     return this.phase === "won" && !this.endless;
   }
   get score(): number {
-    return Math.round((this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0) + this.bossesBeaten * VICTORY.points) * this.def.score);
+    return Math.round(this.basePoints.reduce((sum, [, points]) => sum + points, 0) * this.def.score);
+  }
+  /** Woher die Punkte kommen, noch ohne den Faktor der Stufe */
+  private get basePoints(): [ScorePart, number][] {
+    return [["kills", this.kills * 10], ["coins", this.coinsTotal * 5], ["waves", (this.wave - 1) * 250], ["bosses", this.bossesBeaten * VICTORY.points], ["win", this.win ? 1500 : 0]];
+  }
+  /** Dasselbe für die Anzeige mit Faktor; zusammen genau `score` */
+  get scoreParts(): { part: ScorePart; points: number }[] {
+    let sum = 0, shown = 0;
+    return this.basePoints.map(([part, points]) => {
+      sum += points;
+      const upTo = Math.round(sum * this.def.score), own = upTo - shown;
+      shown = upTo;
+      return { part, points: own };
+    }).filter((x) => x.points > 0);
   }
   /** Punkte für einen besiegten Endgegner */
   get bossPoints(): number {
