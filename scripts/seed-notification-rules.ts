@@ -745,22 +745,19 @@ async function main() {
     (await prisma.botConfig.findMany()).map((r) => [r.key, r.value]),
   );
 
-  for (const rule of RULES) {
-    const legacyText = rule.legacyBotConfigKey
-      ? legacyConfig[`${rule.legacyBotConfigKey}_text`]
-      : undefined;
-    const legacyEnabled = rule.legacyBotConfigKey
-      ? legacyConfig[`${rule.legacyBotConfigKey}_enabled`]
-      : undefined;
+  // Alle Regeln in einem Rutsch statt einzeln: Der Lauf hängt an jedem Vercel-Build, und jede
+  // Abfrage von dort (USA) zur Datenbank (EU) kostet gut eine halbe Sekunde.
+  // skipDuplicates: Bereits vorhandene Regeln bleiben unangetastet (idempotent bei erneutem Lauf).
+  const created = await prisma.notificationRule.createMany({
+    data: RULES.map((rule) => {
+      const legacyText = rule.legacyBotConfigKey
+        ? legacyConfig[`${rule.legacyBotConfigKey}_text`]
+        : undefined;
+      const legacyEnabled = rule.legacyBotConfigKey
+        ? legacyConfig[`${rule.legacyBotConfigKey}_enabled`]
+        : undefined;
 
-    const bodyTemplate = legacyText ?? rule.bodyTemplate;
-    const discordChanEnabled = legacyEnabled !== undefined
-      ? legacyEnabled === "true"
-      : rule.discordChanEnabled;
-
-    await prisma.notificationRule.upsert({
-      where: { key: rule.key },
-      create: {
+      return {
         key: rule.key,
         label: rule.label,
         description: rule.description,
@@ -768,20 +765,21 @@ async function main() {
         pushEnabled: rule.pushEnabled,
         inAppEnabled: rule.inAppEnabled,
         discordDmEnabled: rule.discordDmEnabled,
-        discordChanEnabled,
+        discordChanEnabled: legacyEnabled !== undefined
+          ? legacyEnabled === "true"
+          : rule.discordChanEnabled,
         titleTemplate: rule.titleTemplate,
-        bodyTemplate,
+        bodyTemplate: legacyText ?? rule.bodyTemplate,
         urlTemplate: rule.urlTemplate ?? null,
         reminderHoursBefore: rule.reminderHoursBefore ?? null,
         isEventNotification: rule.isEventNotification ?? false,
         eventAudience: rule.eventAudience ?? "all",
-      },
-      update: {}, // Bereits vorhandene Regeln nicht überschreiben (idempotent bei erneutem Lauf)
-    });
-    console.log(`✓ ${rule.key}${legacyText ? " (Text aus BotConfig übernommen)" : ""}`);
-  }
+      };
+    }),
+    skipDuplicates: true,
+  });
 
-  console.log(`\n${RULES.length} Notification-Regeln geseedet.`);
+  console.log(`${RULES.length} Notification-Regeln geprüft, ${created.count} neu angelegt.`);
 }
 
 main()

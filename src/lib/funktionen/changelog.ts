@@ -30,6 +30,15 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Mit dem Controller geht OMAgeddon jetzt schneller: Nächste Welle, neu auftischen, Gespräche weiterschalten oder überspringen und noch mal spielen haben eigene Tasten.",
+    details: "Ist ein Controller verbunden, steht die passende Taste direkt auf dem Knopf. Der ausgewählte Knopf ist besser zu erkennen, und mit dem rechten Stick scrollst du durch lange Seiten wie den Kodex.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Die Gespräche in den Kampagnen von OMAgeddon siehst du jetzt in jedem Lauf, nicht nur beim ersten Mal. Überspringen kannst du sie weiterhin.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "OMAgeddon hat jetzt einen Kodex: Er stellt dir Gegner, Figuren und die wichtigsten Regeln vor, sobald du sie kennengelernt hast. Wer ihn schreibt, ist noch ein Geheimnis.",
     details: "- Du öffnest ihn auf dem Startbildschirm oder in der Pause\n- Bei jedem Gegner steht, was gegen ihn hilft und wie oft du ihn besiegt hast. Gezählt wird ab jetzt\n- Nach einem Lauf siehst du, was neu dazugekommen ist\n- In der Kampagne „Old Masters Origins“ sitzen am Küchentisch nur noch Oma, Erle, Kleinholz und Siltstorm",

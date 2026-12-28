@@ -84,7 +84,7 @@ export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { 
         <div ref={next} className="mt-3 flex items-center gap-3 short:mt-2">
           <Button padBack onClick={onDone}><SkipForward size={16} /> Überspringen</Button>
           <p className="grow text-center text-sm tabular-nums text-muted">{n + 1} von {scene.lines.length}</p>
-          <Button primary padDefault onClick={() => (end ? onDone() : setN(n + 1))}>{end ? <><Play size={16} /> {last}</> : <>Weiter <ChevronRight size={18} /></>}</Button>
+          <Button primary padDefault padInstant onClick={() => (end ? onDone() : setN(n + 1))}>{end ? <><Play size={16} /> {last}</> : <>Weiter <ChevronRight size={18} /></>}</Button>
         </div>
       </div>
     </div>

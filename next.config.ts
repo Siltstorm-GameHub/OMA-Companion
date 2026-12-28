@@ -31,6 +31,21 @@ const nextConfig: NextConfig = {
     // public/event-covers: Vorlagen-Cover, die branded-cover.ts für Discord von der Platte liest
     ].map((route) => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/event-covers/**/*"]]),
   ),
+  // Gegenstück dazu: Dateien, die keine Function zur Laufzeit von der Platte liest, die das Tracing
+  // aber trotzdem einpackt (zählt bei Vercel als "Function Storage", je Deployment erneut).
+  //  - public/…: share-card/assets.ts und branded-cover.ts lesen Bilder über einen erst zur Laufzeit
+  //    bekannten Pfad, deshalb landet sonst ganz public/ in ~50 Functions. Im Browser bleiben die
+  //    Dateien normal erreichbar. Wer eins dieser Bilder serverseitig einlesen will, nimmt es hier raus.
+  //  - Prisma-WASM: Engines für andere Datenbanken/Edge — hier läuft die native Engine (library.js).
+  outputFileTracingExcludes: {
+    "/*": [
+      "public/models/**/*",
+      "public/overlay/**/*",
+      "public/infografik/**/*",
+      "public/OMALogoNew.png",
+      "node_modules/@prisma/client/runtime/*.wasm",
+    ],
+  },
   // /games ist die Übersicht des Games-Bereichs (OMA GameSwipe + OMA Blocks), OMA Blocks liegt unter /games/blocks
   // (Solo: /games/blocks/solo). OMA Gems ist entfernt, ebenso das frühere
   // Karten-/Kampfsystem (Battle Cards), OMA Quest und OMA Duels — alte Links leiten dauerhaft (308) weiter.

@@ -65,7 +65,7 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
   const controls = [
     { icon: Monitor, name: "Tastatur", text: "Laufen mit WASD oder Pfeiltasten, Pause mit P" },
     { icon: Smartphone, name: "Handy", text: "Finger auflegen und ziehen" },
-    { icon: Gamepad2, name: "Controller", text: "Laufen mit dem linken Stick, in Menüs A für Auswählen, Pause mit Start" },
+    { icon: Gamepad2, name: "Controller", text: "Laufen mit dem linken Stick, Pause mit Start. In Menüs steht die Taste auf den wichtigen Knöpfen, der rechte Stick scrollt" },
   ];
   // Belohnungen eines Szenarios nur, wenn es selbst zu sehen ist
   const unlocks = shownUnlocks(true).filter((u) => !u.from || scenarios.includes(u.from));

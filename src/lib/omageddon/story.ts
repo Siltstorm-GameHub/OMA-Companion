@@ -5,7 +5,7 @@
 // vor den Endgegnern und nach dem Sieg. Die Kaffeefahrt ist der Anfang: Die drei Gründer
 // Kleinholz, Erle und Siltstorm finden wieder zusammen (was echt und was erfunden ist: docs/omageddon/kaffeefahrt-geschichte.md).
 // Im Haus kommt ALLY dazu. Neue Kampagnen brauchen Szenen an denselben Stellen (story.test.ts prüft das).
-// Gesehene Szenen merkt sich der Browser: Beim nächsten Lauf geht es ohne Unterbrechung los.
+// Sie laufen in jedem Kampagnen-Lauf. Gesehene merkt sich der Browser nur, damit man sie nachlesen kann.
 
 import { SCENARIOS, type HeroId, type RoomId, type ScenarioId } from "./data";
 

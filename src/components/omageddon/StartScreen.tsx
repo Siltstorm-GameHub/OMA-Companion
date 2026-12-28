@@ -23,7 +23,7 @@ import { ScenarioPicker } from "./ScenarioPicker";
 import { heroIcon } from "./sprites";
 import { Stage } from "./Stage";
 import { StoryBook } from "./Story";
-import { Button, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, useAllyStage, weaponFacts } from "./ui";
+import { Button, PAD, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, useAllyStage, weaponFacts } from "./ui";
 
 interface Props {
   userId: string;
@@ -138,7 +138,7 @@ export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setW
                 <h2 className="font-extrabold">{saved.phase === "lost" || saved.phase === "won" ? "Lauf noch nicht gewertet" : saved.run.mode === "endless" ? "Angefangener Endlos-Lauf" : "Angefangener Lauf"}</h2>
                 <p className="text-xs text-muted">{saved.run.mode === "weekly" && "Wochenlauf, "}{saved.run.mode !== "endless" && `${SCENARIOS[saved.run.scenario].name}, Stufe ${saved.run.danger}, `}{HEROES[saved.run.hero].name}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
               </div>
-              <Button primary padDefault onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
+              <Button primary padDefault padKey={PAD.Start} onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
             </section>
           )}
 
@@ -195,7 +195,7 @@ export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setW
 
           <div className="sticky bottom-0 z-10 order-last mt-auto bg-canvas pt-2 split:static split:order-none split:mt-0 split:pt-0 short:sticky short:order-last short:mt-auto short:pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] split:pb-0 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             {error && <p role="alert" className="mb-2 text-sm font-semibold text-danger">{error}</p>}
-            <Button primary={!saved} padDefault={!saved} onClick={() => onStart(mode)} disabled={busy} className="min-h-14! w-full text-xl short:min-h-11! short:text-base">
+            <Button primary={!saved} padDefault={!saved} padKey={saved ? undefined : PAD.Start} onClick={() => onStart(mode)} disabled={busy} className="min-h-14! w-full text-xl short:min-h-11! short:text-base">
               <Play size={20} /> {busy ? "Startet …" : <>Los geht’s <span className="text-sm font-semibold opacity-80">{isEndless ? "Endlos" : `Stufe ${danger}, Punkte ${scoreFactor(danger)}`}</span></>}
             </Button>
           </div>

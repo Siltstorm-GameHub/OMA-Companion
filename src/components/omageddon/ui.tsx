@@ -4,6 +4,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
+import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
@@ -58,20 +59,40 @@ export const statText = (stats: Partial<Stats>): string => (Object.entries(stats
 /** Punktefaktor einer Stufe als Text: „×1,3“ */
 export const scoreFactor = (danger: number): string => `×${DANGERS[danger - 1].score.toLocaleString("de-DE")}`;
 
+/** Controller-Tasten nach ihrer Lage: unten, rechts, links, oben */
+export const PAD = { A: 0, B: 1, X: 2, Y: 3, Start: 9 } as const;
+const padLabels = (name: string): Record<number, string> => ({
+  ...(/dualsense|dualshock|playstation|054c/i.test(name) || /^wireless controller/i.test(name) ? { 0: "✕", 1: "○", 2: "□", 3: "△" }
+    : /nintendo|joy-?con|switch|057e/i.test(name) ? { 0: "B", 1: "A", 2: "Y", 3: "X" } : { 0: "A", 1: "B", 2: "X", 3: "Y" }),
+  9: "Start",
+});
+/** Taste auf dem Knopf, nur solange ein Controller verbunden ist */
+function PadHint({ button }: { button: number }) {
+  const name = useGamepadName();
+  if (name === null) return null;
+  return <span aria-hidden className="inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full border border-current px-1.5 text-xs font-extrabold leading-none">{padLabels(name)[button]}</span>;
+}
+
 interface ButtonProps {
   children: ReactNode; onClick: () => void; primary?: boolean; disabled?: boolean; className?: string; label?: string; pressed?: boolean;
   /** Controller: hier beginnt die Auswahl */
   padDefault?: boolean;
   /** Controller: B löst diesen Knopf aus */
   padBack?: boolean;
+  /** Controller: A löst diesen Knopf sofort aus, ohne ihn erst auszuwählen (mit padDefault) */
+  padInstant?: boolean;
+  /** Controller: Schnelltaste, egal wo die Auswahl steht */
+  padKey?: number;
 }
-export function Button({ children, onClick, primary, disabled, className = "", label, pressed, padDefault, padBack }: ButtonProps) {
+export function Button({ children, onClick, primary, disabled, className = "", label, pressed, padDefault, padBack, padInstant, padKey }: ButtonProps) {
+  const hint = padKey ?? (padInstant ? PAD.A : padBack ? PAD.B : null);
   return (
     <button
-      type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed} data-pad-default={padDefault ? "" : undefined} data-pad-back={padBack ? "" : undefined}
+      type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed} data-pad-default={padDefault ? "" : undefined} data-pad-back={padBack ? "" : undefined} data-pad-instant={padInstant ? "" : undefined} data-pad-key={padKey}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 font-bold transition active:translate-y-px disabled:opacity-40 ${primary ? "bg-primary text-primary-ink hover:bg-primary-hover" : "border border-line-strong bg-surface-3 text-fg hover:border-primary"} ${className}`}
     >
       {children}
+      {hint !== null && <PadHint button={hint} />}
     </button>
   );
 }

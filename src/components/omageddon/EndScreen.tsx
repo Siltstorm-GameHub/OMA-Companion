@@ -16,7 +16,7 @@ import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon
 import { AllyRestart } from "./AllyRestart";
 import { Codex, CodexPicture } from "./Codex";
 import { FeedbackForm } from "./FeedbackForm";
-import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage } from "./ui";
+import { Button, PAD, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage } from "./ui";
 
 /** Stand der Wertung nach einem Lauf */
 export type Saving = { state: "saving" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
@@ -148,8 +148,8 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
       {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-        <Button primary padDefault onClick={() => again()} disabled={wait} className="grow">Nochmal</Button>
-        <Button onClick={toMenu} disabled={wait} className="grow">Zur Auswahl</Button>
+        <Button primary padDefault padKey={PAD.X} onClick={() => again()} disabled={wait} className="grow">Nochmal</Button>
+        <Button padKey={PAD.Y} onClick={toMenu} disabled={wait} className="grow">Zur Auswahl</Button>
       </div>
     </Panel>
   );

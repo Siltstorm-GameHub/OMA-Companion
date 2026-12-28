@@ -165,6 +165,12 @@ html, body { overflow-x: hidden; }
   outline: 2px solid rgba(20,184,166,0.9);
   outline-offset: 2px;
 }
+/* OMAgeddon: auch auf türkisen Knöpfen, hellen Karten und roter Tischdecke gut zu sehen */
+.omageddon [data-pad-focus]:focus {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #0a0a10;
+}
 
 /* ── Mobile optimizations ──────────────────────────────────────── */
 /* Prevent text resize on orientation change (safe, no layout impact) */

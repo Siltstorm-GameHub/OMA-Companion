@@ -16,7 +16,7 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
-import { Button, SAFE_SIDES, useAllyStage, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
+import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
 
 const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
@@ -171,7 +171,7 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
           </div>
         )}
         <div className="flex gap-1.5">
-          <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={i === 0} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
+          <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={!o.sold} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
             className={`min-w-0 grow px-2! ${o.sold ? "border-2! border-[#cbb9a3]! bg-transparent! text-sm text-[#2a1a1f]!" : "disabled:bg-[#dccfb8]! disabled:text-[#5f4d48]! disabled:opacity-100!"}`}>
             {o.sold ? (back ? <><Undo2 size={16} className="shrink-0" /> Zurücklegen</> : "Gekauft") : o.gift ? <><Gift size={16} className="shrink-0" /> Gratis</> : <><Coins size={16} /> {o.full && <s className="font-semibold opacity-75">{o.full}</s>}{o.price}</>}
           </Button>
@@ -207,7 +207,7 @@ function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
           </div>
         </div>
         {!v.done && !gone && (
-          <Button onClick={() => { if (def.pick) setPicking(!open); else send(Cmd.Guest); }} disabled={!can} className="shrink-0 bg-coin! text-[#2a1a00]! disabled:bg-[#4a5654]! disabled:text-[#d9e4dc]! disabled:opacity-100!">
+          <Button onClick={() => { if (def.pick) setPicking(!open); else send(Cmd.Guest); }} disabled={!can} padBack={open} className="shrink-0 bg-coin! text-[#2a1a00]! disabled:bg-[#4a5654]! disabled:text-[#d9e4dc]! disabled:opacity-100!">
             {open ? "Doch nicht" : def.button}{price > 0 && <> für <Coins size={16} /> {price}</>}{pays > 0 && <>: <Coins size={16} /> +{pays}</>}
           </Button>
         )}
@@ -398,14 +398,14 @@ export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: 
             <div className="grid gap-4 lg:grid-cols-[13rem_1fr_21rem] lg:gap-7">
               <section className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:flex-col lg:items-stretch lg:justify-start lg:gap-3">
                 <p className="flex items-center gap-2 text-2xl font-extrabold text-coin lg:text-3xl"><Pic src={TABLE.purse} className="w-10 lg:w-13" /><span className="sr-only">Münzen:</span>{g.coins}</p>
-                <Button onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice} className="text-sm"><RefreshCw size={16} /> Neu auftischen ({g.rerollPrice || "gratis"})</Button>
+                <Button padKey={PAD.Y} onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice} className="text-sm"><RefreshCw size={16} /> Neu auftischen ({g.rerollPrice || "gratis"})</Button>
                 {extras.length > 0 && <p className="w-full text-xs text-muted lg:hidden short:block">{extras.join(", ")}</p>}
               </section>
               <Weapons g={g} send={send} />
               <StatList g={g} />
             </div>
             {next.room !== g.waveDef(g.wave).room && (g.visit || !talk.aboutRoom) && <p className="mt-3 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
-            <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${veil(ENEMIES[next.boss].name, stage)})`}</Button>
+            <Button primary padDefault padKey={PAD.X} onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${veil(ENEMIES[next.boss].name, stage)})`}</Button>
           </div>
         </div>
       </div>

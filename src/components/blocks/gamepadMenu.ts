@@ -8,6 +8,8 @@
 //
 // Sicherheit: A klickt nur ein Element, das per Controller fokussiert wurde. Ist noch nichts per Controller
 // gewählt (z.B. A wird beim Game Over noch gehämmert), fokussiert A nur das Startelement (data-pad-default).
+// Ausnahme: Startelemente mit data-pad-instant löst A sofort aus (z.B. „Weiter“ in einem Gespräch).
+// Schnelltasten: data-pad-key="2" löst das Element mit dieser Taste aus, egal wo der Fokus steht. Der rechte Stick scrollt.
 // Die Belegung ist bewusst fest (unabhängig von der Spiel-Belegung), wie bei Konsolen-Menüs üblich.
 
 import { useEffect } from "react";
@@ -126,8 +128,11 @@ function move(dir: Dir): void {
 function confirm(): void {
   const el = padFocused();
   if (!el) {
-    const list = candidates();
-    if (list.length) padFocus(firstOf(list));
+    const list = candidates(), first = list.length ? firstOf(list) : null;
+    // Startelement gerade gesperrt (z.B. wird noch gespeichert): nichts anderes wählen, sonst träfe es der nächste Druck
+    if (!first || (!first.hasAttribute(DEFAULT_ATTR) && root().querySelector(`[${DEFAULT_ATTR}]`))) return;
+    padFocus(first);
+    if (first.hasAttribute("data-pad-instant")) first.click();
     return;
   }
   if (el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "radio" && el.type !== "button" && el.type !== "submit") {
@@ -141,6 +146,34 @@ function back(): void {
   const dialogs = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
   const dialog = dialogs[dialogs.length - 1];
   dialog?.querySelector<HTMLElement>("button[aria-label='Schließen'], [data-pad-back]")?.click();
+}
+
+/** Schnelltaste eines sichtbaren, nicht gesperrten Elements */
+function shortcut(button: number): void {
+  candidates().find((el) => el.getAttribute("data-pad-key") === String(button))?.click();
+}
+
+const SCROLL_PX_PER_MS = 1.1;
+const SCROLL_DEADZONE = 0.25;
+
+function scrolls(el: HTMLElement): boolean {
+  return el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+}
+/** Was der rechte Stick im offenen Dialog bewegt: den Bereich um den Fokus, sonst den ersten, der sich scrollen lässt */
+function scrollArea(): HTMLElement | null {
+  const dialog = root();
+  if (!(dialog instanceof HTMLElement)) return null;
+  for (let el = document.activeElement as HTMLElement | null; el && dialog.contains(el); el = el.parentElement) if (scrolls(el)) return el;
+  return [dialog, ...dialog.querySelectorAll<HTMLElement>("*")].find(scrolls) ?? null;
+}
+function rightStick(): number {
+  try {
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      const y = pad?.connected && pad.mapping === "standard" ? pad.axes[3] ?? 0 : 0;
+      if (Math.abs(y) > SCROLL_DEADZONE) return y;
+    }
+  } catch { /* z.B. durch Permissions-Policy gesperrt */ }
+  return 0;
 }
 
 /** Controller-Menüsteuerung, solange `enabled` (also nicht während man selbst spielt). */
@@ -173,11 +206,23 @@ export function useGamepadMenu(enabled: boolean): void {
           timer = setTimeout(repeat, REPEAT_DELAY_MS);
         } else if (b === CONFIRM) confirm();
         else if (b === BACK) back();
+        else shortcut(b);
       }
     });
+    let area: HTMLElement | null = null, last = performance.now(), raf = 0;
+    const scroll = (now: number) => {
+      const y = rightStick();
+      // Den Bereich nur beim Ausschlagen suchen, nicht in jedem Bild
+      if (y === 0) area = null;
+      else (area ??= scrollArea())?.scrollBy({ top: y * SCROLL_PX_PER_MS * Math.min(50, now - last), behavior: "instant" });
+      last = now;
+      raf = requestAnimationFrame(scroll);
+    };
+    raf = requestAnimationFrame(scroll);
     return () => {
       unsubscribe();
       stop();
+      cancelAnimationFrame(raf);
       document.querySelectorAll(`[${PAD_ATTR}]`).forEach((e) => e.removeAttribute(PAD_ATTR));
     };
   }, [enabled]);

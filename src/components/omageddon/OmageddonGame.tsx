@@ -35,6 +35,7 @@ import { Codex } from "./Codex";
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
+interface Shown { game: OmageddonEngine | null; keys: string[] }
 export interface GameProps { userId: string; initialProgress: Progress; initialBests: Partial<Record<ScenarioId, number>>; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands }
 
 export default function OmageddonGame({ userId, initialProgress, initialBests, tester, weekly, initialWeek, initialEndless }: GameProps) {
@@ -54,11 +55,11 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [runId, setRunId] = useState("");
   const [runMode, setRunMode] = useState<RunMode>("campaign");
-  /** Szenen der Geschichte, die dieses Mitglied hier schon kennt. Der Ref ist für die Spielschleife */
+  /** Szenen der Geschichte, die dieses Mitglied hier schon kennt, zum Nachlesen */
   const [seen, setSeen] = useState(() => loadSeen(localStorage, userId));
-  const seenRef = useRef(seen);
-  /** Lauf, in dem gerade die Szene nach dem Sieg zu sehen war */
-  const [toldFor, setToldFor] = useState("");
+  /** Szenen, die in diesem Lauf schon liefen: In jedem neuen Lauf kommen sie wieder. Der Ref ist für die Spielschleife */
+  const [shown, setShown] = useState<Shown>({ game: null, keys: [] });
+  const shownRef = useRef(shown);
   /** Lauf, zu dem es schon eine Rückmeldung gibt */
   const [feedbackFor, setFeedbackFor] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,15 +140,18 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   const start = async (kind: RunMode) => { resume.current = null; if (await begin(kind, danger)) setPlaying(true); };
 
   /** Szene, die gerade ansteht: vor dem ersten Tick einer Welle oder nach dem Sieg, nur in der Kampagne */
-  const dueScene = (game: OmageddonEngine, kind: RunMode, known: string[]) => {
+  const dueScene = (game: OmageddonEngine, kind: RunMode, done: Shown) => {
     const at: SceneAt | null = kind !== "campaign" ? null : game.win ? "sieg" : game.phase === "wave" && game.waveTicks === game.waveLength ? game.wave : null;
-    return at !== null && !known.includes(sceneKey(game.scenarioId, at)) ? sceneAt(game.scenarioId, at) : undefined;
+    return at !== null && !(done.game === game && done.keys.includes(sceneKey(game.scenarioId, at))) ? sceneAt(game.scenarioId, at) : undefined;
   };
-  const sceneDone = (id: ScenarioId, at: SceneAt) => {
-    seenRef.current = [...seenRef.current, sceneKey(id, at)];
-    setSeen(seenRef.current);
-    saveSeen(localStorage, userId, seenRef.current);
-    if (at === "sieg") setToldFor(runId);
+  const sceneDone = (game: OmageddonEngine, at: SceneAt) => {
+    const key = sceneKey(game.scenarioId, at), old = shownRef.current;
+    shownRef.current = { game, keys: old.game === game ? [...old.keys, key] : [key] };
+    setShown(shownRef.current);
+    if (!seen.includes(key)) {
+      setSeen([...seen, key]);
+      saveSeen(localStorage, userId, [...seen, key]);
+    }
   };
 
   /** Jedes Szenario hat eigene Stufen: beim Wechsel auf die höchste offene */
@@ -195,7 +199,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   useEffect(() => {
     const s = started.current;
     if (!playing || !host.current || !s) return;
-    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario, endless: s.mode === "endless", guest: s.guest }, sync, (x) => void submit(x), setStick, store, (x) => !!dueScene(x, started.current?.mode ?? "weekly", seenRef.current), resume.current ?? undefined);
+    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario, endless: s.mode === "endless", guest: s.guest }, sync, (x) => void submit(x), setStick, store, (x) => !!dueScene(x, started.current?.mode ?? "weekly", shownRef.current), resume.current ?? undefined);
     setRun(r);
     if (process.env.NODE_ENV !== "production") (window as unknown as { omageddon?: GameRunner }).omageddon = r;
     // Neu laden, Tab schließen oder App wechseln: den genauen Stand sichern
@@ -209,7 +213,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   const g = run?.game;
   const phase = g?.phase;
   const over = phase === "won" || phase === "lost";
-  const scene = run && g && run.restoring === null && !run.paused && (!over || run.overFor > END_DELAY_MS) ? dueScene(g, runMode, seen) : undefined;
+  const scene = run && g && run.restoring === null && !run.paused && (!over || run.overFor > END_DELAY_MS) ? dueScene(g, runMode, shown) : undefined;
 
   // Ein laufender Lauf bleibt gesichert und wartet auf dem Startbildschirm
   const toMenu = () => { if (run) store(run); started.current = null; setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
@@ -264,7 +268,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   const known = allyStage(progress.community), stage = known === "geheim" && g?.scenarioId === "haus" && !g.endless ? "alt" : known;
   return createPortal(
     <AllyStageContext value={stage}>
-    <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
+    <div className="omageddon fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
       {!playing && <StartScreen userId={userId} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} />}
       {run && run.restoring !== null && (
@@ -294,8 +298,8 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
               <PauseMenu codex={(close) => <Codex userId={userId} progress={addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
-          {scene && <SceneView key={sceneKey(g.scenarioId, scene.at)} scenario={g.scenarioId} scene={scene} onDone={() => sceneDone(g.scenarioId, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
-          {over && !scene && run.overFor > END_DELAY_MS && <EndScreen userId={userId} g={g} tester={tester} weekly={runMode === "weekly"} told={toldFor === runId} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
+          {scene && <SceneView key={sceneKey(g.scenarioId, scene.at)} scenario={g.scenarioId} scene={scene} onDone={() => sceneDone(g, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
+          {over && !scene && run.overFor > END_DELAY_MS && <EndScreen userId={userId} g={g} tester={tester} weekly={runMode === "weekly"} told={shown.game === g && shown.keys.includes(sceneKey(g.scenarioId, "sieg"))} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
     </div>
