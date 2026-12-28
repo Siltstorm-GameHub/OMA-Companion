@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshDiscoverPool } from "@/lib/games/discover-pool";
+import { refreshDiscoverCache } from "@/lib/games/discover-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const result = await refreshDiscoverPool();
+  refreshDiscoverCache("games-discover-pool");
   // Zusammenfassung ins Vercel-Log — so sieht man, ob der Nachschub stimmt
   console.log("[games] Cron game-pool", JSON.stringify(result));
   return NextResponse.json(result);

@@ -61,7 +61,7 @@ export async function buildWeeklyDrop(now = new Date()): Promise<WeeklyDrop> {
 
   const [games, discover, tips] = await Promise.all([
     prisma.game.findMany({ where: { status: "APPROVED" }, select: PLAN_GAME_SELECT }),
-    getDiscoverItems(),
+    getDiscoverItems({ fresh: true }),
     prisma.gameTip.findMany({
       where: { status: "approved", game: { status: "APPROVED" } },
       orderBy: { createdAt: "asc" },

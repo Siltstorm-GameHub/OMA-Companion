@@ -43,7 +43,7 @@ function dropGameNames(drop: WeeklyDrop, names: Map<string, string>): string {
 }
 
 export async function notifySwipeUsers(opts: { dropCreated?: boolean } = {}): Promise<{ drop: number; newCards: number }> {
-  const ctx = await loadDeckContext();
+  const ctx = await loadDeckContext(new Date(), { fresh: true });
   const now = ctx.now;
   const users = await prisma.user.findMany({
     where: { deletedAt: null },
