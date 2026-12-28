@@ -31,6 +31,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Küchentisch in OMAgeddon hat jetzt große, farbige Karten: Waffen sind grün, Alltagsstücke graublau, Sonntagsstücke blau und Erbstücke lila mit goldenem Rand. Am Handy passt außerdem mehr auf einen Blick.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Die Pause in OMAgeddon ist jetzt eine Kaffeepause: Du siehst sofort, wie dein Lauf steht, und „Weiterspielen“ ist der größte Knopf.",
     details: "- **Dein Lauf:** Welle, übrige Zeit, Punkte und besiegte Gegner auf einen Blick\n- **Ausrüstung:** Waffen, Gegenstände, Sets und Werte öffnest du über die Kachel\n- **Ton:** Geräusche und Musik schaltest du mit dem Lautsprecher einzeln stumm und holst sie genauso laut zurück\n- **Lauf aufgeben:** Vorher siehst du, mit wie vielen Punkten er gewertet wird",
   },

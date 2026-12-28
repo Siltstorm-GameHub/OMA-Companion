@@ -3,9 +3,10 @@
 // OMAgeddon — Laden am Küchentisch
 // ============================================
 // Oben die Küche mit dem Kaffeekränzchen, das den Lauf kommentiert, darunter der gedeckte Tisch mit vier Angeboten, dazu
-// die eigene Tasche. Drei Fassungen: Handy hoch (2 × 2 Angebote), Handy quer (flach, eine Reihe) und ab 1024 px mit Tafel.
-// Alles soll ohne Scrollen ins Bild passen: Die Küche gibt Höhe ab, wenn es eng wird, und neben dem Tisch liegt die Tasche,
-// sobald die Breite reicht. Die Leiste unten (Münzen, neu auftischen, verschmelzen, weiter) steht immer fest.
+// die eigene Tasche. Drei Fassungen: Handy hoch (2 × 2 Angebote), Handy quer (flach, eine Reihe) und ab 1024 px mit Tasche rechts.
+// Küche und Tischdecke sind gedämpft, damit die farbigen Karten leuchten wie beim Levelaufstieg.
+// Alles soll ohne Scrollen ins Bild passen: Neben dem Tisch liegt die Tasche, sobald die Breite reicht, und auf niedrigen
+// Handys rücken die Karten zusammen (tight). Die Leiste unten (Münzen, neu auftischen, verschmelzen, weiter) steht immer fest.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Coins, Gift, Info, Lock, LockOpen, Play, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -19,7 +20,7 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
-import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatIcon, StatLines, waveTitle, WeaponPicture } from "./ui";
+import { Button, PAD, useAllyStage, signed, StatIcon, StatLines, waveTitle, WeaponPicture } from "./ui";
 
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
 const DOUBLE_TAP_MS = 600;
@@ -39,30 +40,33 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
   // Der Sonntagsgast zeigt sich erst nach seinem Neustart so, wie er jetzt ist
   const early = guest === "helfi" && stage !== "echt";
   // Der Kater liegt auf einem Angebot, alle anderen sitzen groß vorn am Tisch
-  const seated = guest && guest !== "kater";
+  const seated = !!guest && guest !== "kater";
   const [wide, calm] = useMemo(() => [true, false].map((x) => kitchen(x, minutes, guest, stage === "echt")), [minutes, guest, stage]);
-  const title = waveTitle(g);
   return (
-    <div className={`relative shrink basis-46 overflow-hidden bg-[#2a4441] lg:min-h-34 low:min-h-27 lg:basis-[22.5cqw] short:min-h-14 short:basis-14 ${seated ? "min-h-38" : "min-h-31"}`}>
+    <div className="relative isolate shrink-0 overflow-hidden bg-[#2a4441] lg:min-h-34 lg:shrink lg:basis-[21cqw] low:min-h-27">
       <picture>
         <source media="(min-width: 1024px) and (min-height: 501px)" srcSet={wide} />
-        <Pic src={calm} className="absolute inset-0 size-full object-cover object-top" />
+        <Pic src={calm} className="absolute inset-0 -z-10 size-full object-cover object-top" />
       </picture>
-      <div className={`absolute inset-x-0 -bottom-2 flex items-end lg:-bottom-3 lg:h-full short:left-40 short:right-auto short:-bottom-1 short:h-auto ${seated ? "pl-1 lg:-bottom-1 lg:pl-[25cqw] short:hidden" : "justify-center gap-1.5 lg:gap-[1.3cqw]"}`}>
-        {guests(g, talk.hero).map((h) => {
-          const speaks = !guest && h === talk.hero;
-          return <Pic key={h} src={heroIcon(speaks && talk.happy ? "level" : "normal", h)} className={`${seated ? "-mr-2 h-14 lg:-mr-[0.3cqw] lg:h-[min(10.4cqw,70%)]" : "h-19 lg:h-[min(11.8cqw,84%)]"} w-auto drop-shadow-[0_6px_8px_#0b0d1699] short:h-14 ${speaks ? "-translate-y-2 short:translate-y-0" : "short:hidden"}`} />;
-        })}
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_30%_70%,#ffb45a4d,#0000_60%),linear-gradient(#120a1880,#120a18a6)]" />
+      <div className="grid h-full grid-cols-[auto_1fr] items-end gap-x-2.5 px-3 pt-2 lg:flex lg:gap-[1.8cqw] lg:px-[2cqw] lg:pt-0 short:flex short:items-center short:pt-1">
+        <div className={`flex shrink-0 self-end ${seated ? "hidden lg:flex short:hidden" : ""}`}>
+          {guests(g, talk.hero).map((h) => {
+            const speaks = !guest && h === talk.hero;
+            return <Pic key={h} src={heroIcon(speaks && talk.happy ? "level" : "normal", h)} className={`w-auto drop-shadow-[0_6px_8px_#0b0d1699] lg:-mb-1 lg:block ${seated ? "lg:-mr-[1.6cqw] lg:h-[min(8.2cqw,8rem)]" : "h-15 lg:h-[min(9.6cqw,10rem)] short:h-12"} ${h === talk.hero ? "lg:-translate-y-2" : "hidden short:hidden"}`} />;
+          })}
+        </div>
+        <div className={`min-w-0 self-center pr-13 lg:shrink-0 lg:pr-0 short:shrink-0 ${seated ? "max-lg:col-span-2" : ""}`}>
+          <h2 className="text-[1.9rem] font-extrabold leading-none text-[#ffe3b8] [-webkit-text-stroke:6px_#4a2412] [paint-order:stroke_fill] [text-shadow:0_4px_0_#4a2412,0_8px_14px_#000] lg:text-[clamp(2rem,4.4cqw,4rem)] short:text-xl">Küchentisch</h2>
+          <p className="mt-1.5 text-sm font-bold leading-tight [text-shadow:0_1px_3px_#000] lg:mt-2.5 lg:text-[max(1.35cqw,0.875rem)] short:mt-1 short:text-xs">{waveTitle(g)}</p>
+          {extras.length > 0 && <p className="max-w-[24rem] text-xs font-bold leading-tight text-[#ffd98a] [text-shadow:0_1px_3px_#000] tight:hidden lg:mt-0.5 lg:max-w-[27cqw] lg:text-[max(1.15cqw,0.8rem)] short:hidden">{extras.join(", ")}</p>}
+        </div>
+        <p aria-live="polite" className={`z-1 my-2 min-w-0 rounded-2xl bg-[#fff8ea] px-3 py-1.5 text-[0.8rem] font-semibold leading-snug text-[#2a1a1f] shadow-[0_3px_0_#0004] max-lg:col-span-2 tight:my-1.5 tight:py-1 tight:text-xs lg:my-0 lg:max-w-[25cqw] lg:self-center lg:px-4 lg:py-2.5 lg:text-[max(1.2cqw,0.8rem)] short:my-1 short:mr-13 short:line-clamp-3 short:grow short:py-1 short:text-xs ${seated ? "max-lg:mr-26" : ""}`}>
+          <b className="mr-1.5 text-[#a02c44] lg:mr-0 lg:block">{guest ? guestName(guest, stage) : HERO_NAME(talk)}</b>{guest ? guestTalk(g, stage) : veil(talk.text, stage)}
+        </p>
+        {guest && <Pic src={early ? spriteIcon("helfi") : guestIcon(guest)} className={`w-auto drop-shadow-[0_8px_12px_#0b0d16bb] ${early && stage === "geheim" ? "opacity-75 brightness-0" : ""} ${seated ? "max-lg:absolute max-lg:-bottom-1 max-lg:right-2 max-lg:h-24 lg:-mb-1 lg:ml-auto lg:mr-[3cqw] lg:h-[min(16cqw,86%)] lg:self-end short:static short:order-first short:h-12 short:self-end" : "hidden short:order-first short:block short:h-12 short:self-end"}`} />}
       </div>
-      {guest && <Pic src={early ? spriteIcon("helfi") : guestIcon(guest)} className={`absolute ${early && stage === "geheim" ? "opacity-75 brightness-0" : ""} drop-shadow-[0_8px_12px_#0b0d16bb] short:-bottom-1 short:left-40 short:right-auto short:h-14 ${seated ? "-bottom-0.5 right-0.5 h-27 lg:bottom-0 lg:right-[2.5cqw] lg:h-[86%]" : "hidden short:block"}`} />}
-      <h2 className="absolute inset-x-0 top-0 flex h-12 items-center border-b-4 border-[#a8662c] bg-[#22302f]/95 px-3 text-lg font-extrabold text-[#fdf8ea] lg:left-[4cqw] lg:right-auto lg:top-[3.7cqw] lg:block lg:h-auto lg:w-[19cqw] lg:-rotate-1 lg:border-0 lg:bg-transparent lg:p-0 lg:font-[Segoe_Print,Bradley_Hand,Chalkboard_SE,cursive] lg:text-[1.75cqw] lg:leading-tight short:left-0 short:top-0 short:h-14 short:w-40 short:rotate-0 short:border-0 short:px-3 short:font-sans short:text-base short:flex">
-        {title}
-      </h2>
-      {extras.length > 0 && <p className="absolute left-[4cqw] top-[7.2cqw] hidden -rotate-1 font-[Segoe_Print,Bradley_Hand,Chalkboard_SE,cursive] text-[max(1.15cqw,12px)] leading-[1.45] text-[#ffe08a] lg:block short:hidden">{extras.map((e) => <span key={e} className="block">{e}</span>)}</p>}
-      <p aria-live="polite" className={`absolute left-3 top-14 z-1 rounded-control bg-[#fff8ea] px-3 py-1.5 text-[0.8rem] font-semibold leading-snug text-[#2a1a1f] lg:left-auto lg:w-[20cqw] ${seated ? "right-33 lg:right-[26cqw] lg:top-[1.6cqw]" : "right-3 lg:bottom-2 lg:right-[4cqw] lg:top-auto"} lg:rounded-card lg:px-4 lg:py-2.5 lg:text-[max(1.2cqw,12.5px)] short:inset-y-1.5 short:left-56 short:right-16 short:w-auto short:flex short:items-center short:gap-1.5 short:rounded-control short:px-3 short:py-0 short:text-[0.8rem]`}>
-        <b className={`mr-1.5 text-[#a02c44] lg:mr-0 lg:block short:shrink-0 ${seated ? "block short:inline" : ""}`}>{guest ? guestName(guest, stage) : HERO_NAME(talk)}</b>{guest ? guestTalk(g, stage) : veil(talk.text, stage)}
-      </p>
-      <div className="absolute right-1.5 top-0.5 lg:right-3 lg:top-3 short:top-1.5">{menu}</div>
+      <div className="absolute right-3 top-2 lg:top-3 short:top-1.5">{menu}</div>
     </div>
   );
 }
@@ -72,28 +76,29 @@ const HERO_NAME = (t: Talk): string => SPEAKER_NAMES[t.hero];
 // ── Tisch ──
 
 const CLOTH: CSSProperties = {
-  background: "linear-gradient(#0000 60%,#0004), repeating-linear-gradient(90deg,#0000 0 34px,#c14b5c66 34px 68px), repeating-linear-gradient(0deg,#0000 0 34px,#c14b5c66 34px 68px), #7a2135",
+  background: "radial-gradient(circle at 40% 0,#ffb45a33,#0000 60%), linear-gradient(#1a0a1455,#1a0a14b3), repeating-linear-gradient(90deg,#0000 0 34px,#c14b5c55 34px 68px), repeating-linear-gradient(0deg,#0000 0 34px,#c14b5c55 34px 68px), #5a1828",
 };
-/** Je seltener der Gegenstand, desto feiner das Geschirr */
-const PLATES: Record<Rarity, CSSProperties> = {
-  1: { background: "radial-gradient(closest-side,#fff 0 62%,#d9e1f2 64% 70%,#fff 72% 88%,#8fb4ef 90% 95%,#fff 96%)" },
-  2: { background: "radial-gradient(closest-side,#fff 0 62%,#cfdcf5 64% 67%,#fff 69%,#fff0 70%),repeating-conic-gradient(#1d4fa8 0 9deg,#fff 9deg 18deg)", boxShadow: "inset 0 0 0 3px #1d4fa8,0 4px 0 #0005" },
-  3: { background: "radial-gradient(closest-side,#fffdf2 0 62%,#c98a12 64% 67%,#5f2bb0 69% 84%,#ffd75e 86% 95%,#a56a08 97%)", boxShadow: "0 0 18px 3px #ffd75e99,0 4px 0 #0005" },
+interface CardLook { light: string; dark: string; edge: string }
+const WEAPON_LOOK: CardLook = { light: "#1f8f81", dark: "#0c3b38", edge: "#9ff0e2" };
+const SOLD_LOOK: CardLook = { light: "#3b3440", dark: "#221c28", edge: "#ffffff33" };
+/** Je seltener der Gegenstand, desto kräftiger die Karte */
+const ITEM_LOOK: Record<Rarity, CardLook> = {
+  1: { light: "#596a8a", dark: "#252d40", edge: "#cfdaf0" },
+  2: { light: "#2b6fd6", dark: "#123470", edge: "#a9cfff" },
+  3: { light: "#8449ca", dark: "#38196a", edge: "#ffd75e" },
 };
-const RARITY_BADGE: Record<Rarity, string> = { 1: "", 2: "bg-[#1d4fa8] text-white", 3: "bg-[#5f2bb0] text-[#ffe58a]" };
 const RARITY_BORDER: Record<Rarity, string> = { 1: "border-transparent", 2: "border-[#6f9bf0]", 3: "border-[#b48cf0]" };
 const LACE: CSSProperties = { background: "radial-gradient(circle at 50% 0,#f3e6cf 0 12px,#0000 12.6px) 0 8px/26px 14px repeat-x, linear-gradient(#f3e6cf 0 0) 0 0/100% 9px no-repeat", filter: "drop-shadow(0 3px 0 #0003)" };
 
-/** Eine Zeile der Karte: links groß die Zahl, rechts wofür. Ohne `good` neutral (Waffendaten). */
+/** Eine Zeile der Karte: groß die Zahl, dahinter wofür. Ohne `good` neutral (Waffendaten). */
 function Fact({ value, label, good, more }: { value: string; label: string; good?: boolean; more?: ReactNode }) {
   return (
-    <li className="contents">
-      <b className={`whitespace-nowrap text-right text-base font-extrabold leading-tight tabular-nums xl:text-xl short:text-sm ${good === undefined ? "" : good ? "text-[#0b6b52]" : "text-[#b3203a]"}`}>{value}</b>
-      <span className="min-w-0 self-center font-semibold leading-tight max-[350px]:text-[0.68rem] lg:max-xl:text-xs">{label}{more}</span>
+    <li className="flex flex-wrap items-baseline justify-center gap-x-1.5 leading-tight tight:justify-start short:justify-start">
+      <b className={`whitespace-nowrap text-base font-extrabold tabular-nums xl:text-xl tight:text-sm short:text-sm ${good === undefined ? "" : good ? "text-[#8ff5cf]" : "text-[#ffb3bd]"}`}>{value}</b>
+      <span className="min-w-0 text-xs font-semibold lg:text-sm">{label}</span>{more}
     </li>
   );
 }
-const FACTS = "grid grid-cols-[auto_1fr] gap-x-1.5 gap-y-0.5 lg:gap-x-2";
 
 /** „+4 % Volltreffer“ */
 const bonusText = (s: SetDef): string => (Object.entries(s.bonus) as [StatKey, number][]).map(([k, v]) => `+${v}${STAT_INFO[k].unit.replace(" ", "\u00a0")} ${STAT_INFO[k].label}`).join(", ");
@@ -106,12 +111,12 @@ function SetLine({ g, id, open }: { g: OmageddonEngine; id: string; open: boolea
   if (!set || !isPossible(g, set)) return null;
   const old = g.owns(id), n = g.setCount(set) + (old ? 0 : 1);
   return (
-    <span className={`mt-1.5 block rounded px-1.5 py-1 leading-snug ${!old && n > 1 ? "bg-[#ffe3a1]" : "bg-[#f1e5cf]"}`}>
-      <span className="flex items-center justify-between gap-1.5 font-bold">
+    <span className={`mx-auto mt-1.5 block w-fit max-w-full rounded-xl px-2.5 py-0.5 text-xs leading-snug tight:mx-0 tight:mt-1 short:mx-0 short:mt-1 short:text-[0.68rem] ${!old && n > 1 ? "bg-black/55 text-[#ffd98a] ring-1 ring-coin/70" : "bg-black/35"}`}>
+      <span className="flex items-center justify-center gap-1.5 font-bold">
         <span className="min-w-0 truncate">{set.name}</span>
-        <span className="flex shrink-0 gap-1" role="img" aria-label={`${n} von 3 Teilen`}>{[1, 2, 3].map((x) => <span key={x} className={`size-2 rounded-full border border-[#8a5a00] ${x <= n ? "bg-[#8a5a00]" : ""}`} />)}</span>
+        <span className="flex shrink-0 gap-1" role="img" aria-label={`${n} von 3 Teilen`}>{[1, 2, 3].map((x) => <span key={x} className={`size-2 rounded-full border border-coin ${x <= n ? "bg-coin" : ""}`} />)}</span>
       </span>
-      {open && <span className="mt-0.5 block">2 Teile: {bonusText(set)}<br />3 Teile: {set.effect}</span>}
+      {open && <span className="mb-0.5 mt-0.5 block">2 Teile: {bonusText(set)}<br />3 Teile: {set.effect}</span>}
     </span>
   );
 }
@@ -132,30 +137,33 @@ function OfferCard({ o, i, g, send, makeRoom }: { o: Offer; i: number; g: Omaged
   const noRoom = o.type === "weapon" && !o.sold && full && !match;
   const back = g.canReturn(i);
   const cat = g.visit?.id === "kater" && g.visit.spot === i && !o.sold;
-  const ring = o.sold ? "" : o.locked ? "ring-3 ring-coin" : match || o.gift ? "ring-3 ring-primary" : "";
+  const look = o.sold ? SOLD_LOOK : o.type === "weapon" ? WEAPON_LOOK : ITEM_LOOK[rarity];
+  const glow = o.sold ? null : o.locked ? "#ffc02e" : match || o.gift ? "#2dd4bf" : null;
   const act = () => {
     if (!o.sold) { boughtAt.current = performance.now(); send(Cmd.Buy + i); }
     else if (performance.now() - boughtAt.current > DOUBLE_TAP_MS) send(Cmd.Return + i);
   };
   return (
-    <article className="relative flex min-w-0 flex-col items-center">
-      {cat && <Pic src={guestIcon("kater")} alt="Der Kater liegt auf diesem Angebot" className="absolute -top-15.5 right-0.5 z-1 w-20 drop-shadow-[0_4px_4px_#0006] lg:-right-2.5 lg:-top-[17px] lg:z-2 lg:w-34 short:-top-11.5 short:right-0.5 short:w-15" />}
-      <div className={`absolute -top-2 left-0.5 z-1 grid size-15 place-items-center rounded-full shadow-[0_4px_0_#0005] lg:relative lg:left-auto lg:top-auto lg:size-32 low:size-22 short:absolute short:-top-2 short:size-12 ${cat ? "lg:-translate-x-10 short:translate-x-0" : ""}`} style={PLATES[o.sold ? 1 : rarity]}>
-        <Pic src={o.sold ? TABLE.crumbs : o.type === "weapon" ? weaponIcon(o.id, o.tier) : itemIcon(o.id)} className={o.type === "weapon" && !o.sold ? "max-h-[56%] max-w-[64%]" : "size-[68%] object-contain"} />
+    <article className={`relative flex min-w-0 flex-col rounded-2xl border-4 p-2 text-center text-white lg:p-3 lg:pt-2 tight:border-3 tight:p-1.5 short:border-3 short:p-1.5 ${o.sold ? "" : "shadow-[0_6px_0_#0007]"}`}
+      style={{ borderColor: glow ?? look.edge, background: `radial-gradient(circle at 50% 22%,${look.light},${look.dark} 80%)`, ...(glow && { boxShadow: `0 6px 0 #0007, 0 0 26px ${glow}99` }) }}>
+      {cat && <Pic src={guestIcon("kater")} alt="Der Kater liegt auf diesem Angebot" className="absolute -top-14 right-0.5 z-1 w-20 drop-shadow-[0_4px_4px_#0006] lg:right-1 lg:top-7 lg:w-28 low:w-25 short:-top-11 short:right-0.5 short:w-15" />}
+      {!o.sold && (o.locked || o.gift) && <span className={`absolute -top-3 right-1 z-2 rotate-4 rounded-full px-2.5 text-xs font-extrabold leading-5 shadow-[0_3px_0_#0005] ${o.locked ? "bg-coin text-[#2a1a00]" : "bg-primary text-[#04231f]"}`}>{o.locked ? "Reserviert" : "Geschenk"}</span>}
+      <div className="tight:grid tight:grid-cols-[auto_1fr] tight:items-center tight:gap-x-2 tight:text-left short:grid short:grid-cols-[auto_1fr] short:items-center short:gap-x-2 short:text-left">
+        <p className="truncate text-[0.68rem] font-extrabold uppercase leading-4 tracking-wider lg:text-xs tight:col-start-2 tight:self-end tight:text-[0.6rem] tight:tracking-normal short:col-start-2 short:self-end short:text-[0.6rem] short:tracking-normal" style={{ color: o.sold ? "#cfc6d6" : look.edge }}>{o.sold ? "Eingepackt" : o.type === "weapon" ? `Waffe, Stufe ${o.tier}` : RARITIES[rarity].name}</p>
+        <div className={`mx-auto my-1.5 grid size-14 place-items-center rounded-full bg-[#fff8ea] lg:my-2 lg:size-24 low:size-19 tight:row-span-2 tight:row-start-1 tight:my-0 tight:size-11 short:row-span-2 short:row-start-1 short:my-0 short:size-10 ${cat ? "lg:-translate-x-9 short:translate-x-0" : ""} ${o.sold ? "opacity-60" : ""}`} style={{ boxShadow: `inset 0 0 0 3px ${look.edge}, 0 3px 0 #0005` }}>
+          <Pic src={o.sold ? TABLE.crumbs : o.type === "weapon" ? weaponIcon(o.id, o.tier) : itemIcon(o.id)} className={o.type === "weapon" && !o.sold ? "max-h-[56%] max-w-[66%]" : "size-[68%] object-contain"} />
+        </div>
+        <h3 className="text-[0.95rem] font-extrabold leading-tight [overflow-wrap:anywhere] hyphens-auto lg:text-xl low:text-lg tight:self-start tight:text-[0.82rem] short:self-start short:text-[0.8rem]">{name}</h3>
       </div>
-      {o.locked && !o.sold && <span className="absolute -top-2.5 right-1 z-2 -rotate-4 rounded bg-coin px-2 text-xs font-extrabold text-[#2a1a00] shadow-[0_3px_0_#0004] lg:right-3 lg:top-23 low:top-14 lg:py-0.5 lg:text-sm short:-top-2.5 short:right-1 short:py-0 short:text-xs">Reserviert</span>}
-      {o.gift && !o.locked && !o.sold && <span className="absolute -top-2.5 right-1 z-2 -rotate-4 rounded bg-primary px-2 text-xs font-extrabold text-[#04231f] shadow-[0_3px_0_#0004] lg:right-3 lg:top-23 low:top-14 lg:py-0.5 lg:text-sm short:-top-2.5 short:right-1 short:py-0 short:text-xs">Geschenk</span>}
-      <div className={`flex w-full grow flex-col rounded-card p-2 text-[#2a1a1f] shadow-[0_4px_0_#0004] lg:-mt-8 lg:p-3 lg:pt-9 low:-mt-6 low:pt-7 short:mt-0 short:p-2 ${ring} ${o.sold ? "bg-[#e9dcc6]" : "bg-[#fff8ea]"}`}>
-        <h3 className="flex min-h-11 flex-col items-start justify-center gap-0.5 pl-14 text-sm font-extrabold max-[350px]:text-xs leading-tight [overflow-wrap:anywhere] hyphens-auto lg:min-h-0 lg:items-center lg:pl-0 lg:text-center lg:text-[1.05rem] short:min-h-9 short:items-start short:pl-12 short:text-left short:text-[0.8rem]">{name}{rarity > 1 && <span className={`whitespace-nowrap rounded-full px-2 text-[0.68rem] font-bold leading-[1.5] max-[350px]:-ml-1 max-[350px]:px-1.5 max-[350px]:text-[0.6rem] lg:text-xs lg:leading-[1.6] ${RARITY_BADGE[rarity]}`}>{RARITIES[rarity].name}</span>}{o.type === "weapon" && !o.sold && <span className="whitespace-nowrap text-[0.7rem] font-bold text-[#6d5a55] lg:text-xs">Stufe {o.tier}</span>}</h3>
-        {o.sold ? <p className="mb-2 grow pt-1.5 text-xs">{o.gift ? "Dein Geschenk ist eingepackt." : `Eingepackt für ${o.price} Münzen.`}</p> : (
-          <div className="relative mb-2 grow pt-1.5 text-xs leading-snug lg:text-sm short:pt-1 short:text-[0.7rem]">
+        {o.sold ? <p className="mb-2 grow pt-1.5 text-xs text-white/80 tight:text-left short:text-left">{o.gift ? "Dein Geschenk ist eingepackt." : `Eingepackt für ${o.price} Münzen.`}</p> : (
+          <div className="relative mb-2 grow pt-1 text-xs leading-snug lg:text-sm tight:mb-1.5 tight:text-left short:mb-1.5 short:text-left short:text-[0.7rem]">
             {/* Die ganze Beschreibung ist antippbar */}
-            <button type="button" aria-expanded={open} aria-label={`${name}: ${open ? "weniger" : "mehr"} anzeigen`} onClick={() => setOpen(!open)} className="absolute -inset-x-1 inset-y-0 rounded-control hover:bg-[#2a1a1f0d]" />
+            <button type="button" aria-expanded={open} aria-label={`${name}: ${open ? "weniger" : "mehr"} anzeigen`} onClick={() => setOpen(!open)} className="absolute -inset-x-1 inset-y-0 rounded-control hover:bg-white/10" />
             <div className="pointer-events-none relative">
-              <ul className={FACTS}>
+              <ul className="space-y-0.5 tight:space-y-0 short:space-y-0">
                 {item ? changes.map(([k, v]) => (
                   <Fact key={k} value={signed(v, STAT_INFO[k].unit)} label={STAT_INFO[k].label} good={v > 0}
-                    more={open && <span className="block font-normal text-[#6d5a55]">{g.stats[k]} → {k === "maxHp" ? Math.max(1, g.stats[k] + v) : g.stats[k] + v}{STAT_INFO[k].unit}</span>} />
+                    more={open && <span className="w-full text-xs text-white/75">{g.stats[k]} → {k === "maxHp" ? Math.max(1, g.stats[k] + v) : g.stats[k] + v}{STAT_INFO[k].unit}</span>} />
                 )) : o.type === "weapon" && (
                   <>
                     <Fact value={String(WEAPONS[o.id].damage[o.tier - 1])} label="Schaden" />
@@ -163,33 +171,32 @@ function OfferCard({ o, i, g, send, makeRoom }: { o: Offer; i: number; g: Omaged
                   </>
                 )}
               </ul>
-              {match && <p className="mt-1.5 font-bold text-[#0b6b52]">Zu zweit wird sie Stufe {o.type === "weapon" && o.tier + 1}</p>}
-              {noRoom && <p className="mt-1.5 font-bold text-[#b3203a]">Kein Platz frei, kostet {o.price}</p>}
-              {(!item || item.effect) && <p className="mt-1.5 flex items-start gap-1 border-t border-[#dccfb8] pt-1.5 text-[#4a383d]">
-                <Info size={14} className="mt-px shrink-0 text-[#8a5a00]" aria-hidden />
-                <span className="min-w-0">{item ? (open ? item.effect : item.brief) : o.type === "weapon" && (open ? <>{WEAPONS[o.id].text}{noRoom && " Verkaufe oder verschmelze erst eine Waffe, dann passt sie."}{match && full && " Sie verschmilzt beim Kauf sofort."}</> : "Mehr zur Waffe")}</span>
+              {match && <p className="mt-1 font-bold text-[#8ff5cf]">Zu zweit wird sie Stufe {o.type === "weapon" && o.tier + 1}</p>}
+              {noRoom && <p className="mt-1 font-bold text-[#ffb3bd]">Kein Platz frei, kostet {o.price}</p>}
+              {(!item || item.effect) && <p className="mt-1 text-balance text-white/90">
+                <Info size={14} className="mr-1 inline align-[-2px] text-coin" aria-hidden />
+                <span>{item ? (open ? item.effect : item.brief) : o.type === "weapon" && (open ? <>{WEAPONS[o.id].text}{noRoom && " Verkaufe oder verschmelze erst eine Waffe, dann passt sie."}{match && full && " Sie verschmilzt beim Kauf sofort."}</> : "Mehr zur Waffe")}</span>
               </p>}
               {item && <SetLine g={g} id={o.id} open={open} />}
             </div>
           </div>
         )}
         <div className="flex gap-1.5">
-          {noRoom ? <Button onClick={makeRoom} padDefault label={`Platz schaffen für ${name}`} className="min-w-0 grow border-2! border-[#b3203a]! bg-transparent! px-1! text-sm! leading-tight text-[#b3203a]!">Platz schaffen</Button> : <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={!o.sold} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
-            className={`min-w-0 grow px-2! ${o.sold ? "border-2! border-[#cbb9a3]! bg-transparent! text-sm text-[#2a1a1f]!" : "disabled:bg-[#dccfb8]! disabled:text-[#5f4d48]! disabled:opacity-100!"}`}>
+          {noRoom ? <Button onClick={makeRoom} padDefault label={`Platz schaffen für ${name}`} className="min-w-0 grow rounded-full! border-2! border-[#ffb3bd]! bg-black/35! px-1! text-sm! leading-tight text-[#ffb3bd]!">Platz schaffen</Button> : <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={!o.sold} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
+            className={`min-w-0 grow rounded-full! px-2! tight:min-h-10! ${o.sold ? "border-white/35! bg-transparent! text-sm" : "text-lg shadow-[0_3px_0_#0b6b5f] disabled:bg-black/40! disabled:text-white/70! disabled:opacity-100! disabled:shadow-none short:text-base"}`}>
             {o.sold ? (back ? <><Undo2 size={16} className="shrink-0" /> Zurücklegen</> : "Gekauft") : o.gift ? <><Gift size={16} className="shrink-0" /> Gratis</> : <><Coins size={16} /> {o.full && <s className="font-semibold opacity-75">{o.full}</s>}{o.price}</>}
           </Button>}
           {!o.sold && (
-            <Button onClick={() => send(Cmd.Lock + i)} pressed={o.locked} label={`${name} für den nächsten Laden reservieren`} className={`w-11 shrink-0 border-2! px-0! ${o.locked ? "border-[#b87708]! bg-coin! text-[#2a1a00]!" : "border-[#cbb9a3]! bg-transparent! text-[#6d5a55]!"}`}>
+            <Button onClick={() => send(Cmd.Lock + i)} pressed={o.locked} label={`${name} für den nächsten Laden reservieren`} className={`w-11 shrink-0 rounded-full! px-0! tight:min-h-10! ${o.locked ? "border-coin! bg-coin! text-[#2a1a00]!" : "border-white/25! bg-black/40!"}`}>
               {o.locked ? <Lock size={16} /> : <LockOpen size={16} />}
             </Button>
           )}
         </div>
-      </div>
     </article>
   );
 }
 
-/** Tafel mit dem Angebot des Gastes: annehmen, bei manchen vorher etwas aussuchen, danach steht hier das Ergebnis */
+/** Karte mit dem Angebot des Gastes: annehmen, bei manchen vorher etwas aussuchen, danach steht hier das Ergebnis */
 function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
   const [picking, setPicking] = useState(false);
   const v = g.visit!, def = GUESTS[v.id], stage = useAllyStage();
@@ -200,23 +207,23 @@ function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
   const hint = def.pick === "item" && !can ? "Du hast gerade nichts, was Frau Krause haben will." : v.id === "mia" && !can ? "Dafür reichen deine Münzen nicht." : def.rule;
   const open = picking && !v.done && can;
   return (
-    <section aria-label={`Angebot: ${guestName(v.id, stage)}`} className="relative mb-4 rounded-card border-4 border-[#a8662c] bg-[#22302f] p-2.5 text-[#fdf8ea] shadow-[0_5px_0_#0005] lg:mb-4.5 lg:py-3 lg:pl-5 lg:pr-3.5 low:mb-3 low:py-1.5 short:mb-3 short:border-3 short:px-3 short:py-1.5">
+    <section aria-label={`Angebot: ${guestName(v.id, stage)}`} className="relative mb-4 rounded-2xl border-4 border-[#ffd9a0] bg-[radial-gradient(circle_at_30%_20%,#8a5426,#3a2010_85%)] p-2.5 text-[#fdf8ea] shadow-[0_6px_0_#0007] lg:mb-4.5 lg:py-3 lg:pl-5 lg:pr-3.5 low:mb-3 low:py-1.5 short:mb-3 short:border-3 short:px-3 short:py-1.5">
       <div className="flex items-center gap-2.5 sm:gap-4">
         <div className="flex min-w-0 grow items-center gap-2.5" aria-live="polite">
           {v.done && v.item && <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#fff8ea]"><Pic src={itemIcon(v.item.id)} className="size-9" /></span>}
           <div className="leading-snug">
             <p className="font-extrabold lg:text-lg short:text-sm">{v.done ? visitResult(g) : gone ? "Der Kater ist satt und schläft woanders weiter." : def.offer}</p>
-            {!v.done && !gone && <p className="text-[0.8rem] text-[#d9e4dc] lg:text-sm short:text-xs">{open ? "Das lässt sich nicht zurücknehmen." : hint}</p>}
+            {!v.done && !gone && <p className="text-[0.8rem] text-[#f3e0c8] lg:text-sm short:text-xs">{open ? "Das lässt sich nicht zurücknehmen." : hint}</p>}
           </div>
         </div>
         {!v.done && !gone && (
-          <Button onClick={() => { if (def.pick) setPicking(!open); else send(Cmd.Guest); }} disabled={!can} padBack={open} className="max-w-[45%] shrink-0 bg-coin! max-sm:px-3! max-sm:text-sm text-[#2a1a00]! disabled:bg-[#4a5654]! disabled:text-[#d9e4dc]! disabled:opacity-100!">
+          <Button onClick={() => { if (def.pick) setPicking(!open); else send(Cmd.Guest); }} disabled={!can} padBack={open} className="max-w-[45%] shrink-0 rounded-full! border-coin! bg-coin! max-sm:px-3! max-sm:text-sm text-[#2a1a00]! disabled:border-transparent! disabled:bg-black/40! disabled:text-white/70! disabled:opacity-100!">
             {open ? "Doch nicht" : def.button}{price > 0 && <> für <Coins size={16} /> {price}</>}{pays > 0 && <>: <Coins size={16} /> +{pays}</>}
           </Button>
         )}
       </div>
       {open && (
-        <ul className="mt-2.5 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto md:grid-cols-3 lg:absolute lg:-inset-x-1 lg:top-full lg:z-3 lg:mt-1 lg:rounded-card lg:border-4 lg:border-[#a8662c] lg:bg-[#22302f] lg:p-2.5 lg:shadow-card short:static short:mt-2.5 short:grid-cols-3 short:border-0 short:p-0 short:shadow-none">
+        <ul className="mt-2.5 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto md:grid-cols-3 lg:absolute lg:-inset-x-1 lg:top-full lg:z-3 lg:mt-1 lg:rounded-2xl lg:border-4 lg:border-[#ffd9a0] lg:bg-[#3a2010] lg:p-2.5 lg:shadow-card short:static short:mt-2.5 short:grid-cols-3 short:border-0 short:p-0 short:shadow-none">
           {list.map((x, i) => {
             const w = def.pick === "weapon" ? g.weapons[i] : null, it = w ? null : g.items[i];
             const name = w ? WEAPONS[w.id].name : ITEM_BY_ID.get(it!.id)!.name;
@@ -242,14 +249,14 @@ function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
   );
 }
 
-const PROP = "absolute hidden @min-[69rem]:block short:hidden";
+const PROP = "absolute hidden brightness-85 @min-[80rem]:block short:hidden";
 const SHADOW = "relative w-full drop-shadow-[0_7px_3px_#2a081277]";
 
 function Table({ g, send, makeRoom }: { g: OmageddonEngine; send: Send; makeRoom: () => void }) {
   // Am Handy braucht der Kater über seiner Reihe Platz
   const spot = g.visit?.id === "kater" ? g.visit.spot : -1, catRow = spot >= 0 && !g.offers[spot].sold ? Math.floor(spot / 2) : -1;
   return (
-    <div className="relative flex shrink-0 grow flex-col justify-center px-2.5 pb-3 pt-8 lg:px-5 lg:pb-5 @min-[69rem]:px-42 low:pb-3 low:pt-7 short:px-2.5 short:pb-2.5 short:pt-6" style={CLOTH}>
+    <div className="relative flex shrink-0 grow flex-col justify-center px-2.5 pb-3 pt-8 lg:px-5 lg:pb-5 @min-[80rem]:px-42 low:pb-4 low:pt-9 tight:pb-3 tight:pt-6 short:px-2.5 short:pb-2.5 short:pt-6">
       <div className="absolute inset-x-0 top-0 h-6" style={LACE} aria-hidden />
       <div aria-hidden>
         <div className={`${PROP} left-1 top-9 w-39`}><Pic src={TABLE.doily} className="absolute -bottom-4 w-full" /><Pic src={TABLE.pot} className={SHADOW} /></div>
@@ -258,7 +265,7 @@ function Table({ g, send, makeRoom }: { g: OmageddonEngine; send: Send; makeRoom
         <div className={`${PROP} bottom-6 right-6 w-28`}><Pic src={TABLE.cup} className={SHADOW} /></div>
       </div>
       {g.visit && <VisitBoard g={g} send={send} />}
-      <div className={`grid grid-cols-2 gap-x-2.5 lg:grid-cols-4 lg:gap-3.5 lg:pt-0 short:grid-cols-4 short:gap-2 ${catRow === 1 ? "gap-y-17" : "gap-y-4"} ${catRow === 0 ? "pt-13" : ""} ${catRow >= 0 ? "short:pt-9" : ""}`}>
+      <div className={`mx-auto grid w-full max-w-2xl grid-cols-2 gap-x-2.5 lg:max-w-[76rem] lg:grid-cols-4 lg:gap-3.5 lg:pt-0 short:max-w-none short:grid-cols-4 short:gap-2 ${catRow === 1 ? "gap-y-15" : "gap-y-3.5 tight:gap-y-2.5"} ${catRow === 0 ? "pt-11" : ""} ${catRow >= 0 ? "short:pt-6" : ""}`}>
         {g.offers.map((o, i) => <OfferCard key={`${g.wave}-${i}`} o={o} i={i} g={g} send={send} makeRoom={makeRoom} />)}
       </div>
     </div>
@@ -333,7 +340,7 @@ function mergePair(g: OmageddonEngine): number | null {
   return slots.length ? slots.reduce((best, i) => (g.weapons[i].tier > g.weapons[best].tier ? i : best)) : null;
 }
 const TIER_BADGE = ["bg-[#dccfb8] text-[#4a383d]", "bg-primary text-primary-ink", "bg-[#5f2bb0] text-[#ffe58a]"];
-const GOLD = "border-2! border-[#8a5a00]! bg-coin! text-[#2a1a00]! hover:brightness-110";
+const GOLD = "rounded-full! border-2! border-[#8a5a00]! bg-coin! text-[#2a1a00]! hover:brightness-110";
 
 /** Zuletzt verschmolzen: `n` startet das Aufblitzen auch beim zweiten Mal */
 interface Merged { uid: number; name: string; tier: number; n: number }
@@ -343,7 +350,7 @@ function MergeBar({ g, merge, merged }: { g: OmageddonEngine; merge: (slot: numb
   const slot = mergePair(g);
   if (slot === null) {
     return merged && (
-      <p role="status" className="flex min-h-13 min-w-0 flex-1 items-center justify-center gap-2 rounded-control border-2 border-coin/50 bg-coin-soft px-2 text-center text-sm font-bold leading-tight text-coin short:min-h-11 short:text-xs">
+      <p role="status" className="flex min-h-13 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border-2 border-coin/50 bg-coin-soft px-2 text-center text-sm font-bold leading-tight text-coin short:min-h-11 short:text-xs">
         <Sparkles size={18} className="shrink-0" aria-hidden /> {merged.name}: jetzt Stufe {merged.tier}!
       </p>
     );
@@ -367,20 +374,20 @@ function MergeBar({ g, merge, merged }: { g: OmageddonEngine; merge: (slot: numb
 function WeaponCard({ g, slot, merge, sell }: { g: OmageddonEngine; slot: number; merge: (slot: number) => void; sell: (slot: number) => void }) {
   const w = g.weapons[slot], def = WEAPONS[w.id], last = g.weapons.length < 2, bar = g.weapons[mergePair(g) ?? slot];
   return (
-    <div className="mt-3 rounded-card bg-[#fff8ea] p-3 text-[#2a1a1f] shadow-[0_4px_0_#0004]" aria-live="polite">
+    <div className="mt-3 rounded-2xl border-3 p-3 text-white short:mt-2 short:p-2" style={{ borderColor: WEAPON_LOOK.edge, background: `radial-gradient(circle at 30% 20%,${WEAPON_LOOK.light},${WEAPON_LOOK.dark} 85%)` }} aria-live="polite">
       <div className="flex items-center gap-3">
-        <span className="grid size-16 shrink-0 place-items-center rounded-full shadow-[0_3px_0_#0004]" style={PLATES[1]}><WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-9 max-w-10" /></span>
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-[#fff8ea] shadow-[0_3px_0_#0004] short:hidden"><WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-9 max-w-10" /></span>
         <div className="min-w-0 grow">
           <p className="flex flex-wrap items-center gap-x-2 font-extrabold leading-tight">{def.name}<span className={`whitespace-nowrap rounded-full px-2 text-xs font-bold leading-[1.6] ${TIER_BADGE[w.tier - 1]}`}>Stufe {w.tier}</span></p>
-          <p className="mt-0.5 text-sm leading-snug">{def.text}</p>
+          <p className="mt-0.5 text-sm leading-snug short:text-xs">{def.text}</p>
         </div>
       </div>
       <p className="mt-2 flex flex-wrap gap-x-5 text-sm"><span><b className="text-base font-extrabold">{def.damage[w.tier - 1]}</b> Schaden</span><span><b className="text-base font-extrabold">{seconds(def.cooldown[w.tier - 1])}</b> je Angriff</span></p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {/* Das Paar aus der goldenen Leiste nicht doppelt anbieten */}
         {g.canMerge(slot) && (bar.id !== w.id || bar.tier !== w.tier) && <Button onClick={() => merge(slot)} className={`grow ${GOLD}`}><Sparkles size={16} className="shrink-0" /> Verschmelzen</Button>}
-        {last ? <p className="text-sm font-semibold text-[#6d5a55]">Deine letzte Waffe kannst du nicht verkaufen.</p> : (
-          <Button onClick={() => sell(slot)} className="grow border-2! border-[#cbb9a3]! bg-transparent! text-[#2a1a1f]!">Verkaufen für <Coins size={16} className="shrink-0" /> {g.sellPrice(w)}</Button>
+        {last ? <p className="text-sm font-semibold text-white/80">Deine letzte Waffe kannst du nicht verkaufen.</p> : (
+          <Button onClick={() => sell(slot)} className="grow rounded-full! border-white/35! bg-black/35!">Verkaufen für <Coins size={16} className="shrink-0" /> {g.sellPrice(w)}</Button>
         )}
       </div>
     </div>
@@ -460,7 +467,7 @@ export function Loadout({ g }: { g: OmageddonEngine }) {
 function Bag({ g, children }: { g: OmageddonEngine; children: ReactNode }) {
   const [tab, setTab] = useState<"items" | "stats" | null>(null);
   const toggle = (id: "items" | "stats", name: string) => (
-    <button type="button" aria-expanded={tab === id} onClick={() => setTab(tab === id ? null : id)} className={`flex min-h-11 grow items-center justify-between gap-1 rounded-control border px-3 text-sm font-bold ${tab === id ? "border-primary bg-surface-3" : "border-line-strong"}`}>
+    <button type="button" aria-expanded={tab === id} onClick={() => setTab(tab === id ? null : id)} className={`flex min-h-11 grow items-center justify-between gap-1 rounded-full border bg-black/45 px-4 text-sm font-bold short:px-3 short:text-xs ${tab === id ? "border-primary" : "border-white/30"}`}>
       {name} <ChevronDown size={18} className={`shrink-0 ${tab === id ? "rotate-180" : ""}`} />
     </button>
   );
@@ -506,33 +513,33 @@ export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: 
     tile.closest("section")?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [room]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Küchentisch nach Welle ${g.wave}`} className="absolute inset-0 flex items-center justify-center bg-black/65 sm:py-4 low:py-2 short:py-0" style={SAFE_SIDES}>
-      <div className="flex size-full max-w-3xl flex-col overflow-hidden rounded-card border border-line-strong bg-surface-2 shadow-card side:max-w-[100rem] lg:max-h-[58rem] short:max-h-none short:rounded-none short:border-y-0">
+    <div role="dialog" aria-modal="true" aria-label={`Küchentisch nach Welle ${g.wave}`} className="absolute inset-0 bg-[#1c0f18]" style={{ paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+      <div className="flex size-full flex-col overflow-hidden" style={CLOTH}>
         <div className="flex min-h-0 grow flex-col overflow-y-auto side:flex-row side:overflow-hidden">
           {/* Am Handy sind Küche, Tisch und Tasche direkte Kinder der Spalte, damit die Küche Höhe abgeben kann */}
           <div className="contents side:@container side:flex side:min-w-0 side:flex-1 side:flex-col side:overflow-y-auto">
             <Kitchen g={g} talk={talk} extras={extras} menu={menu} />
             <Table g={g} send={send} makeRoom={makeRoom} />
           </div>
-          <div ref={bag} className="flex shrink-0 flex-col gap-3 border-t-4 border-[#5a3420] p-2.5 side:overflow-y-auto side:border-l-4 side:border-t-0 lg:w-76 lg:gap-4 lg:p-4 xl:w-92 low:gap-2 low:px-3 low:py-2 side:short:w-44 short:gap-2 short:p-2">
+          <div ref={bag} className="flex shrink-0 flex-col gap-3 bg-black/45 p-2.5 side:overflow-y-auto side:bg-[#170c14]/85 lg:w-76 lg:gap-4 lg:p-4 xl:w-92 low:gap-2 low:px-3 low:py-2 side:short:w-44 short:gap-2 short:p-2">
             <Bag g={g}><Weapons g={g} picked={picked} setPicked={setPicked} merge={merge} sell={(slot) => { send(Cmd.Sell + slot); setPicked(null); }} merged={merged} /></Bag>
-            {extras.length > 0 && <p className="text-xs text-muted lg:hidden short:block">{extras.join(", ")}</p>}
+            {extras.length > 0 && <p className="hidden text-xs text-muted tight:block short:block">{extras.join(", ")}</p>}
             {next.room !== g.waveDef(g.wave).room && (g.visit || !talk.aboutRoom) && <p className="text-sm text-muted low:text-xs short:text-xs">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
           </div>
         </div>
         {/* Bleibt immer im Bild: Münzen, neu auftischen, verschmelzen und weiter */}
-        <div className="flex shrink-0 flex-col gap-2 border-t border-line-strong bg-surface-2 p-2.5 lg:flex-row lg:gap-3 lg:px-4 low:py-2 short:flex-row short:gap-2 short:p-1.5" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+        <div className="flex shrink-0 flex-col gap-2 bg-[#170c14]/85 p-2.5 lg:flex-row lg:gap-3 lg:px-5 lg:py-3 low:py-2.5 short:flex-row short:gap-2 short:p-1.5" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
           <div className="flex items-stretch gap-2 lg:gap-3">
-            <p className="flex min-w-24 items-center justify-center gap-2 rounded-control border-2 border-coin/50 bg-coin-soft px-3 text-2xl font-extrabold tabular-nums text-coin lg:min-w-34 lg:text-3xl short:min-w-0 short:px-2 short:text-xl"><Pic src={TABLE.purse} className="w-8 lg:w-11 short:w-7" /><span className="sr-only">Münzen:</span><span aria-live="polite">{g.coins}</span></p>
-            <Button padKey={PAD.Y} onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice} label={`Neu auftischen${g.rerollPrice ? ` für ${g.rerollPrice} Münzen` : ", gratis"}`} className="grow border-2! border-coin/70! px-3! hover:border-coin! lg:text-lg short:px-2.5! short:text-sm">
+            <p className="flex min-w-24 items-center justify-center gap-2 rounded-full bg-black/60 px-3 text-2xl font-extrabold tabular-nums text-coin lg:min-w-34 lg:text-3xl short:min-w-0 short:px-2 short:text-xl"><Pic src={TABLE.purse} className="w-8 lg:w-11 short:w-7" /><span className="sr-only">Münzen:</span><span aria-live="polite">{g.coins}</span></p>
+            <Button padKey={PAD.Y} onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice} label={`Neu auftischen${g.rerollPrice ? ` für ${g.rerollPrice} Münzen` : ", gratis"}`} className="grow rounded-full! border-2! border-coin/70! bg-black/60! px-3! hover:border-coin! lg:text-lg short:px-2.5! short:text-sm">
               <RefreshCw size={18} className="shrink-0" /> <span className="whitespace-nowrap short:whitespace-normal short:leading-tight">Neu auftischen</span>
               <span className="flex items-center gap-1 whitespace-nowrap text-coin">{g.rerollPrice ? <><Coins size={16} /> {g.rerollPrice}</> : "gratis"}</span>
             </Button>
           </div>
           <div className="flex min-w-0 grow gap-2 lg:gap-3">
             <MergeBar g={g} merge={merge} merged={merged} />
-            <Button primary padDefault padKey={PAD.X} onClick={() => send(Cmd.NextWave)} className="min-h-13 min-w-0 flex-1 px-2! py-1! text-base lg:text-lg short:min-h-11 short:text-sm">
-              <Play size={20} className="shrink-0" /> <span className="min-w-0 leading-tight">Welle {g.wave + 1} starten{next.boss && <span className="block text-xs font-bold">{veil(ENEMIES[next.boss].name, stage)}</span>}</span>
+            <Button primary padDefault padKey={PAD.X} onClick={() => send(Cmd.NextWave)} className="min-h-13 min-w-0 flex-1 rounded-full! px-2! py-1! text-lg font-extrabold shadow-[0_4px_0_#0b6b5f] lg:text-xl short:min-h-11 short:text-sm">
+              <Play size={20} fill="currentColor" className="shrink-0" /> <span className="min-w-0 leading-tight">Welle {g.wave + 1} starten{next.boss && <span className="block text-xs font-bold">{veil(ENEMIES[next.boss].name, stage)}</span>}</span>
             </Button>
           </div>
         </div>
