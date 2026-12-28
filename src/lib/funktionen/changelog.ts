@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "OMAgeddon hat neue Musik: Jeder Ort und jeder Gegenspieler klingt anders, und die Musik reagiert darauf, wie es bei dir läuft.",
+    details: "- **Küchentisch:** ein gemütlicher Walzer\n- **Das Haus spielt verrückt:** Swing, in den sich HELFI immer mehr einmischt\n- **Kaffeefahrt:** eine Polka, die von Welle zu Welle schiefer wird\n- **Endgegner:** eigene Stücke für HELFI und RABATTO, die mit jeder Phase wilder werden\n- **In der Welle:** Nach und nach spielen mehr Instrumente mit, in den letzten 10 Sekunden zieht das Tempo an. Wird dein Leben knapp, klingt alles dumpf, und du hörst einen Herzschlag.\n\nIn der Pause läuft die Musik leise weiter. Ihre Lautstärke stellst du im Pausenmenü getrennt von den Geräuschen ein.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "In OMAgeddon gibt es jetzt Sets: Je drei Gegenstände gehören zusammen. Mit zwei davon bekommst du einen Bonus, mit allen dreien eine besondere Wirkung.",
     details: "- **Kaffeepause:** Filterkaffee, Eierlikör, Hühnersuppe\n- **Lesestunde:** Lesebrille, Kreuzworträtsel, Leselupe\n- **Sprechstunde:** Rheumasalbe, Hörgerät, Haftcreme\n- **Spaziergang:** Stützstrümpfe, Rollator, Dicke Strickjacke\n- **Sparstrumpf:** Rentenbescheid, Sparschwein, Kittelschürze\n- **Feierabend:** Sofakissen, Heizdecke, Gartenzwerg\n\nAm Küchentisch steht auf jeder Karte, zu welchem Set ein Gegenstand gehört. Hast du ein Set angefangen, kommen die fehlenden Teile etwas öfter. Zum Ausgleich halten die Gegner in späten Wellen und im Endlos-Modus etwas mehr aus und schlagen etwas härter zu.",

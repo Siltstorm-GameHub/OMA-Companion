@@ -22,6 +22,7 @@ import { gameAudio } from "./audio";
 import { EndScreen, type Saving } from "./EndScreen";
 import type { StickView } from "./input";
 import { gameMusic } from "./music";
+import { sceneOf } from "./songs";
 import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
@@ -112,6 +113,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   /** Holt einen neuen Lauf vom Server. Vollbild und Ton gehen nur direkt nach dem Klick, deshalb zuerst. */
   const begin = async (isWeekly: boolean, level: number): Promise<StartedRun | null> => {
     gameAudio.unlock();
+    gameMusic.prepare();
     requestBrowserFullscreen();
     setBusy(true);
     setError(null);
@@ -133,6 +135,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   const goOnSaved = async () => {
     if (!saved) return;
     gameAudio.unlock();
+    gameMusic.prepare();
     requestBrowserFullscreen();
     setBusy(true);
     setError(null);
@@ -200,10 +203,9 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
     return subscribePadButtons((pressed) => { if (pressed.includes(9) && !isOver(run)) run.setPaused(!run.paused); });
   }, [run]);
 
-  // Musik passend zur Lage; in Pause, am Ende und beim Verlassen Stille
-  const music = !run || run.paused || over ? null : phase === "wave" ? (g?.bossEnemy ? "boss" : "wave") : "calm";
-  useEffect(() => { gameMusic.play(music); }, [music]);
-  useEffect(() => () => gameMusic.play(null), []);
+  // Musik passend zur Lage: Der Lauf meldet sich mehrmals pro Sekunde, deshalb bei jedem Durchgang
+  useEffect(() => { gameMusic.update(run && run.restoring === null ? sceneOf(run.game, run.paused) : null); });
+  useEffect(() => () => gameMusic.update(null), []);
 
   // Tasten: Pause, Auswahl, Laden
   useEffect(() => {

@@ -111,6 +111,8 @@ class GameAudio {
 
   play(s: Sfx): void {
     if (!this.ctx || !this.on || this.levels.sfx <= 0 || this.ctx.state !== "running") return;
+    // Sieg und Niederlage übernimmt die Musik, wenn sie an ist
+    if ((s === "won" || s === "lost") && this.hasMusic) return;
     const now = performance.now();
     const since = now - (this.last.get(s) ?? -1e9);
     if (since < (GAP[s] ?? 0)) return;

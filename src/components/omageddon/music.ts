@@ -1,168 +1,201 @@
 // ============================================
-// OMAgeddon — Musik (im Browser erzeugt, keine Audiodateien)
+// OMAgeddon — spielt die Musik ab
 // ============================================
-// Zwei Stücke als Notenlisten: das Kaffeekränzchen (im Laden ruhig, in der Welle mit Rhythmus) und das Boss-Stück.
-// Ein Zeitgeber legt die Töne immer ein kleines Stück im Voraus fest, so stolpert die Musik nicht, wenn das Spiel ruckelt.
+// Bekommt laufend die Lage im Spiel (songs.ts: sceneOf) und legt immer den nächsten Takt fest, damit nichts stolpert, wenn
+// das Spiel ruckelt. Neue Instrumente kommen zum nächsten Takt dazu, ein anderes Stück beginnt auf dem nächsten Schlag.
 
 import { gameAudio } from "./audio";
+import { isDrum, RATE, render, rootFor, SAMPLES, type InstrumentId } from "./instruments";
+import { barNotes, SONGS, speedOf, timeOf, type Note, type Scene, type Song, type SongId } from "./songs";
 
-export type Track = "calm" | "wave" | "boss";
-
-interface Piece {
-  /** Achtel in Sekunden */
-  step: number;
-  /** Je Takt: Basston und Dreiklang (MIDI-Nummern) */
-  chords: [number, number[]][];
-  /** Je Takt acht Achtel, 0 = Pause */
-  tune: number[][];
-}
-
-const C: [number, number[]] = [48, [60, 64, 67]], Am: [number, number[]] = [45, [60, 64, 69]], F: [number, number[]] = [41, [60, 65, 69]];
-const G: [number, number[]] = [43, [59, 62, 67]], Dm: [number, number[]] = [50, [62, 65, 69]], Em: [number, number[]] = [40, [59, 64, 67]], E: [number, number[]] = [40, [59, 64, 68]];
-
-const COFFEE: Omit<Piece, "step"> = {
-  chords: [C, Am, F, G, C, Am, Dm, G, F, Em, Dm, G, F, Em, Dm, C],
-  tune: [
-    [76, 0, 79, 0, 84, 0, 79, 0], [81, 0, 76, 0, 72, 0, 76, 0], [77, 0, 81, 0, 84, 0, 81, 77], [79, 0, 74, 0, 71, 0, 74, 0],
-    [76, 0, 79, 0, 84, 0, 88, 0], [86, 84, 81, 0, 76, 0, 81, 0], [77, 0, 81, 0, 79, 77, 74, 0], [79, 0, 77, 0, 74, 0, 71, 0],
-    [72, 0, 77, 0, 81, 0, 0, 0], [71, 0, 76, 0, 79, 0, 0, 0], [74, 0, 77, 0, 81, 79, 77, 74], [79, 0, 0, 0, 74, 76, 77, 0],
-    [81, 0, 84, 0, 81, 0, 77, 0], [79, 0, 83, 0, 79, 0, 76, 0], [77, 76, 74, 0, 71, 0, 74, 0], [72, 0, 0, 0, 0, 0, 0, 0],
-  ],
+/** So weit im Voraus wird der nächste Takt festgelegt (Sekunden) */
+const AHEAD = 0.3;
+/** Gesamtlautstärke, abgestimmt auf die Geräusche */
+const MASTER = 0.42;
+/** Platz im Raum (links −1, rechts 1) und Hallanteil */
+const SEAT: Record<InstrumentId, [number, number]> = {
+  bass: [0, 0.05], tuba: [-0.15, 0.15], piano: [-0.25, 0.2], accordion: [0.2, 0.22], clarinet: [0.38, 0.3], trumpet: [-0.38, 0.3], strings: [0.1, 0.45], musicbox: [0.45, 0.4], synth: [-0.1, 0.12],
+  kick: [0, 0.03], brush: [0.12, 0.15], snare: [0.08, 0.15], hat: [0.3, 0.08], crash: [-0.3, 0.3], tom: [-0.2, 0.2], block: [0.45, 0.25], clap: [0.05, 0.25], heart: [0, 0], crackle: [-0.45, 0.1],
 };
-
-const PIECES: Record<Track, Piece> = {
-  calm: { step: 0.31, ...COFFEE },
-  wave: { step: 0.235, ...COFFEE },
-  boss: {
-    step: 0.19,
-    chords: [Am, Am, F, E, Am, Am, Dm, E],
-    tune: [
-      [69, 0, 0, 72, 0, 0, 76, 0], [75, 0, 76, 0, 72, 0, 69, 0], [77, 0, 0, 72, 0, 0, 69, 0], [68, 0, 71, 0, 76, 0, 74, 71],
-      [69, 0, 0, 72, 0, 0, 76, 0], [81, 0, 80, 0, 81, 0, 76, 0], [77, 0, 76, 0, 74, 0, 69, 0], [68, 0, 71, 0, 68, 0, 64, 0],
-    ],
-  },
-};
-
-const LOOKAHEAD = 0.35;
-const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 class GameMusic {
-  private track: Track | null = null;
+  private scene: Scene | null = null;
+  private samples = new Map<string, AudioBuffer>();
+  private state: "leer" | "rechnet" | "fertig" = "leer";
   private timer = 0;
-  private pos = 0;
-  private at = 0;
-  /** Eigener Regler je Stück, damit das alte beim Wechsel weich ausklingt */
+  /** Dämpfung bei wenig Leben und in der Pause */
+  private filter: BiquadFilterNode | null = null;
+  private master: GainNode | null = null;
+  private room: ConvolverNode | null = null;
+  /** Ausgang des laufenden Stücks, damit das alte beim Wechsel weich ausklingt */
   private bus: GainNode | null = null;
+  /** Hallanteil des laufenden Stücks, wird mit ausgeblendet */
+  private wet: GainNode | null = null;
+  private seats = new Map<InstrumentId, AudioNode>();
+  private song: SongId | null = null;
+  private part = 1;
+  private bar = 0;
+  /** Beginn des nächsten Takts und Schlaglänge des laufenden */
+  private at = 0;
+  private barAt = 0;
+  private beat = 0.4;
+  private heartAt = 0;
+  /** Takt, bei dem ein Stück das nächste Mal einsetzt: So hört man nicht immer denselben Anfang */
+  private from = new Map<SongId, number>();
 
-  play(track: Track | null): void {
-    if (track === this.track) return;
+  /** Klänge vorberechnen, je Bild nur einen. Gleich nach dem ersten Klick, dann ist beim Spielstart alles da */
+  prepare(): void {
     const { ctx, musicOut } = gameAudio;
-    // Laden und Welle spielen dasselbe Stück: an derselben Stelle weiter
-    const same = (this.track === "calm" || this.track === "wave") && track !== null && track !== "boss";
-    if (!same) this.pos = 0;
-    this.track = track;
-    clearInterval(this.timer);
-    this.timer = 0;
-    if (ctx && this.bus) {
-      const old = this.bus;
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
-      setTimeout(() => old.disconnect(), 900);
-    }
-    this.bus = null;
-    if (!track || !ctx || !musicOut) return;
-    this.bus = ctx.createGain();
-    this.bus.connect(musicOut);
-    this.at = ctx.currentTime + 0.15;
-    this.timer = window.setInterval(this.fill, 100);
+    if (!ctx || !musicOut || this.state !== "leer") return;
+    this.state = "rechnet";
+    this.filter = ctx.createBiquadFilter();
+    this.filter.type = "lowpass";
+    this.filter.frequency.value = 18000;
+    this.master = ctx.createGain();
+    this.master.gain.value = MASTER;
+    this.filter.connect(this.master).connect(musicOut);
+    this.room = ctx.createConvolver();
+    this.room.buffer = echo(ctx);
+    this.room.connect(this.filter);
+    let i = 0;
+    const next = () => {
+      const { id, root, data } = render(SAMPLES[i++]), b = ctx.createBuffer(1, data.length, RATE);
+      b.getChannelData(0).set(data);
+      this.samples.set(id + root, b);
+      if (i < SAMPLES.length) setTimeout(next, 4);
+      else this.state = "fertig";
+    };
+    setTimeout(next);
   }
 
-  private fill = () => {
-    const { ctx } = gameAudio;
-    if (!ctx || !this.track || ctx.state !== "running") return;
-    const { step } = PIECES[this.track];
-    // Nach einer Unterbrechung nicht alles auf einmal nachholen
-    if (this.at < ctx.currentTime) this.at = ctx.currentTime + 0.05;
-    while (this.at < ctx.currentTime + LOOKAHEAD) {
-      if (gameAudio.hasMusic) this.notes(this.track, this.at);
-      this.pos++;
-      this.at += step;
+  /** Neue Lage im Spiel; null = Stille */
+  update(scene: Scene | null): void {
+    this.prepare();
+    this.scene = scene;
+    if (scene && !this.timer) this.timer = window.setInterval(this.tick, 60);
+    if (!scene && this.timer) {
+      clearInterval(this.timer);
+      this.timer = 0;
+      this.leave();
     }
+  }
+
+  private tick = () => {
+    const { ctx } = gameAudio, s = this.scene;
+    if (!ctx || !s || !this.filter || this.state !== "fertig" || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    // Anderer Tab, anderes Fenster oder Musik aus: still, danach geht es am Anfang des Abschnitts weiter
+    if (!gameAudio.hasMusic || document.hidden || (s.soft && !document.hasFocus())) { this.leave(); return; }
+    this.mood(s, ctx, now);
+    if (s.song !== this.song || s.part !== this.part) this.change(s, ctx, now);
+    if (!this.bus || this.at > now + AHEAD) return;
+    // Nach einer Unterbrechung nichts nachholen
+    if (this.at < now) this.at = now + 0.05;
+    const song = SONGS[s.song];
+    if (song.once && this.bar >= song.tune.length) return;
+    this.bar = this.playBar(song, this.bar, s, this.at);
   };
 
-  private notes(track: Track, t: number): void {
-    const { step, chords, tune } = PIECES[track];
-    const bar = Math.floor(this.pos / 8) % tune.length, i = this.pos % 8;
-    const [bass, chord] = chords[bar], n = tune[bar][i];
-    if (track === "boss") {
-      this.note("sawtooth", bass - (i % 2 ? 0 : 12) + 12, t, step * 0.9, 0.2, 420);
-      if (n) this.note("square", n, t, step * 1.7, 0.07, 1900);
-      if (i === 0) for (const c of chord) this.note("sawtooth", c, t, step * 7, 0.03, 900);
-      if (i % 4 === 0) this.drum(t, 0.4);
-      if (i % 4 === 2) this.tick(t, 0.12, 0.1);
-      this.tick(t, 0.03, 0.03);
-      return;
-    }
-    const lively = track === "wave";
-    if (n) {
-      this.note("triangle", n, t, step * 2.6, 0.16);
-      // Ein leiser Oberton macht daraus eine Spieluhr
-      this.note("sine", n + 12, t, step * 1.4, 0.05);
-    }
-    // Bass und Akkord im Wechsel, wie beim Tanztee
-    if (i === 0 || i === 4) this.note("triangle", i ? bass + 7 : bass, t, step * 1.8, 0.24);
-    if (i === 2 || i === 6) for (const c of chord) this.note("triangle", c, t, step * (lively ? 0.8 : 1.6), 0.05);
-    if (lively) {
-      if (i % 4 === 0) this.drum(t, 0.22);
-      if (i % 2) this.tick(t, 0.04, 0.03);
-      if (i === 2 || i === 6) this.tick(t, 0.07, 0.07);
-    }
+  /** Legt einen Takt fest und gibt die Nummer des nächsten zurück */
+  private playBar(song: Song, bar: number, s: Scene, at: number): number {
+    const speed = speedOf(s);
+    for (const n of barNotes(song, bar, s)) this.note(n, at + timeOf(song, n.at, speed), (n.len * song.step) / speed);
+    this.barAt = at;
+    this.beat = (2 * song.step) / speed;
+    this.at = at + (song.beats * song.step) / speed;
+    return bar + 1;
   }
 
-  private note(type: OscillatorType, n: number, t: number, dur: number, vol: number, cut = 0): void {
+  private change(s: Scene, ctx: AudioContext, now: number): void {
+    const before = this.song;
+    // Auf dem nächsten Schlag des alten Stücks
+    const at = this.bus ? this.barAt + Math.max(0, Math.ceil((now + 0.06 - this.barAt) / this.beat)) * this.beat : now + 0.1;
+    this.leave(at);
+    this.song = s.song;
+    this.part = s.part;
+    this.bus = ctx.createGain();
+    this.bus.connect(this.filter!);
+    this.wet = ctx.createGain();
+    this.wet.connect(this.room!);
+    this.seats.clear();
+    this.bar = SONGS[s.song].once ? 0 : (this.from.get(s.song) ?? 0);
+    this.at = at;
+    // Welle geschafft
+    if (s.song === "tisch" && before && before !== "tisch") this.playBar(SONGS.tusch, 0, s, at);
+  }
+
+  /** Laufendes Stück ausklingen lassen */
+  private leave(at = 0): void {
+    const { ctx } = gameAudio, { bus, wet } = this;
+    if (ctx && bus && wet) {
+      const t = Math.max(at, ctx.currentTime);
+      for (const out of [bus, wet]) out.gain.setTargetAtTime(0, t, 0.07);
+      setTimeout(() => { bus.disconnect(); wet.disconnect(); }, (t - ctx.currentTime) * 1000 + 700);
+      // Beim nächsten Mal mit dem folgenden Abschnitt weiter
+      if (this.song) this.from.set(this.song, (Math.ceil(this.bar / 8) * 8) % SONGS[this.song].tune.length);
+    }
+    this.bus = null;
+    this.wet = null;
+    this.song = null;
+  }
+
+  /** Wenig Leben: dumpf, dazu ein Herzschlag. Pause: leise im Hintergrund */
+  private mood(s: Scene, ctx: AudioContext, now: number): void {
+    this.filter!.frequency.setTargetAtTime(s.soft ? 500 : s.low ? 1100 : 18000, now, s.low || s.soft ? 0.12 : 0.4);
+    this.master!.gain.setTargetAtTime(s.soft ? MASTER * 0.45 : MASTER, now, 0.15);
+    if (!s.low || s.soft || now < this.heartAt - 0.15) return;
+    const at = Math.max(now + 0.03, this.heartAt);
+    this.heartAt = at + 0.85;
+    // Am Filter vorbei, sonst ginge er mit unter
+    const { musicOut } = gameAudio;
+    if (musicOut) for (const [off, vol] of [[0, 0.42], [0.2, 0.28]]) this.voice("heart", 60, at + off, 0.4, vol, 0, musicOut);
+  }
+
+  private note(n: Note, t: number, len: number): void {
     const { ctx } = gameAudio;
-    if (!ctx || !this.bus) return;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type;
-    o.frequency.value = hz(n);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    if (cut) {
-      const f = ctx.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = cut;
-      o.connect(f).connect(g);
-    } else o.connect(g);
-    g.connect(this.bus);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+    if (!ctx || !this.bus || !this.wet) return;
+    let seat = this.seats.get(n.inst);
+    if (!seat) {
+      const [pan, wet] = SEAT[n.inst], p = ctx.createStereoPanner(), send = ctx.createGain();
+      p.pan.value = pan;
+      send.gain.value = wet;
+      p.connect(this.bus);
+      p.connect(send).connect(this.wet);
+      this.seats.set(n.inst, (seat = p));
+    }
+    this.voice(n.inst, n.note, t, len, n.vol, n.cents ?? 0, seat);
   }
 
-  private drum(t: number, vol: number): void {
-    const { ctx } = gameAudio;
-    if (!ctx || !this.bus) return;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(120, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
-    o.connect(g).connect(this.bus);
-    o.start(t);
-    o.stop(t + 0.18);
+  private voice(id: InstrumentId, note: number, t: number, len: number, vol: number, cents: number, to: AudioNode): void {
+    const ctx = gameAudio.ctx!, root = rootFor(id, note), buffer = this.samples.get(id + root);
+    if (!buffer) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), start = Math.max(t, ctx.currentTime);
+    src.buffer = buffer;
+    src.playbackRate.value = 2 ** ((note - root) / 12 + cents / 1200);
+    g.gain.value = vol;
+    src.connect(g).connect(to);
+    src.start(start);
+    if (isDrum(id)) return;
+    const release = id === "piano" || id === "bass" || id === "musicbox" ? 0.09 : 0.04;
+    g.gain.setTargetAtTime(0, start + len, release);
+    src.stop(start + len + release * 7);
   }
+}
 
-  private tick(t: number, vol: number, dur: number): void {
-    const { ctx, noise } = gameAudio;
-    if (!ctx || !this.bus || !noise) return;
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = noise;
-    f.type = "highpass";
-    f.frequency.value = 5000;
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(f).connect(g).connect(this.bus);
-    s.start(t, Math.random() * 0.5, dur + 0.02);
+/** Nachhall eines kleinen Saals */
+function echo(ctx: AudioContext): AudioBuffer {
+  const n = Math.round(ctx.sampleRate * 1.1), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = b.getChannelData(c);
+    let soft = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      // Hinten dunkler als vorn
+      soft += (Math.random() * 2 - 1 - soft) * (0.55 - 0.4 * t);
+      data[i] = i < ctx.sampleRate * 0.012 ? 0 : soft * (1 - t) ** 3.2;
+    }
   }
+  return b;
 }
 
 export const gameMusic = new GameMusic();
