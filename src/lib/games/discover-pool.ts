@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import type { DiscoverItem } from "./deck-plan";
+import { discoverCached } from "./discover-cache";
 import { poolModes, steamSearchAppIds, steamSoloOnly } from "./discover-parse";
 import { igdbConfigured } from "./igdb";
 import { igdbReady } from "./options";
@@ -216,7 +217,17 @@ export async function refreshDiscoverPool() {
 }
 
 type PoolRow = Awaited<ReturnType<typeof readyRows>>[number];
-const readyRows = () => prisma.discoverPoolGame.findMany({ where: { status: "ready" }, orderBy: { rank: "asc" } });
+/** Ohne Beschreibung: Sie macht den Großteil der Datenmenge aus und wird nur für gezeigte Karten gebraucht (withPoolDescriptions). */
+const readyRows = () => prisma.discoverPoolGame.findMany({
+  where: { status: "ready" },
+  orderBy: { rank: "asc" },
+  select: {
+    steamAppId: true, name: true, coverUrl: true, releaseYear: true, genres: true, modes: true, steamTags: true, platforms: true,
+    crossplay: true, isFree: true, minPlayers: true, maxPlayers: true, sessionLength: true,
+    priceCents: true, priceInitialCents: true, discountPercent: true, priceCurrency: true,
+    createdAt: true, checkedAt: true, igdbCheckedAt: true,
+  },
+});
 
 /** Sichtbar im Stapel, wartet auf IGDB oder reines Solospiel (gehört nicht in den Mehrspieler-Pool) */
 function visibility(r: PoolRow, igdbOn: boolean): "visible" | "waiting" | "solo" {
@@ -239,8 +250,22 @@ export async function poolStats(): Promise<{ readyTotal: number; visible: number
 
 // ── Lesen ───────────────────────────────────────────────────────────────────────
 
-/** Fertige Pool-Karten, beliebteste zuerst. addedAt = Zeitpunkt der Details (für die Anzeige, nicht "neu"). */
-export async function getPoolItems(): Promise<DiscoverItem[]> {
+/**
+ * Fertige Pool-Karten, beliebteste zuerst. addedAt = Zeitpunkt der Details (für die Anzeige, nicht "neu").
+ * Gecacht bis zum nächsten Pool-Cron (discover-cache.ts) und ohne Beschreibung (siehe withPoolDescriptions).
+ */
+export const getPoolItems = discoverCached("games-discover-pool", loadPoolItems);
+
+/** Beschreibungen für die paar Karten nachladen, die wirklich gezeigt oder übernommen werden. */
+export async function withPoolDescriptions(items: DiscoverItem[]): Promise<DiscoverItem[]> {
+  const ids = items.flatMap(i => (i.source === "pool" && i.steamAppId ? [i.steamAppId] : []));
+  if (ids.length === 0) return items;
+  const rows = await prisma.discoverPoolGame.findMany({ where: { steamAppId: { in: ids } }, select: { steamAppId: true, description: true } });
+  const byId = new Map(rows.map(r => [r.steamAppId, r.description]));
+  return items.map(i => (i.source === "pool" && i.steamAppId ? { ...i, description: byId.get(i.steamAppId) ?? null } : i));
+}
+
+async function loadPoolItems(): Promise<DiscoverItem[]> {
   const rows = await readyRows();
   const igdbOn = igdbConfigured();
   // Keine reinen Solospiele; unklarer Mehrspieler erst nach dem IGDB-Abgleich (igdbReady)
@@ -253,7 +278,7 @@ export async function getPoolItems(): Promise<DiscoverItem[]> {
     coverUrl: r.coverUrl,
     releaseYear: r.releaseYear,
     releaseDate: null,
-    description: r.description,
+    description: null,
     genres: r.genres as DiscoverItem["genres"],
     // Steam-Kategorien plus die Mehrspieler-Tags, unter denen das Spiel gefunden wurde (Kategorien sind oft unvollständig)
     modes: poolModes(r.modes, r.steamTags, r.maxPlayers),
