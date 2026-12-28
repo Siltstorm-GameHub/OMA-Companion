@@ -158,6 +158,22 @@ export async function listApprovedGames(userId: string | undefined): Promise<Gam
   });
 }
 
+/** Bis zu drei Gesichter je Spiel für die Karten in "Alle Spiele" (öffentlich: "Am Start"); man selbst steht nicht dabei */
+export async function listInFaces(viewerId: string | undefined): Promise<Record<string, { name: string; image: string | null }[]>> {
+  const rows = await prisma.gameReaction.findMany({
+    where: { status: "in", game: { status: "APPROVED" }, ...(viewerId ? { userId: { not: viewerId } } : {}) },
+    select: { gameId: true, userId: true }, orderBy: { updatedAt: "desc" },
+  });
+  const byGame = new Map<string, string[]>();
+  for (const r of rows) {
+    const ids = byGame.get(r.gameId) ?? [];
+    if (ids.length < 3) byGame.set(r.gameId, [...ids, r.userId]);
+  }
+  const users = await prisma.user.findMany({ where: { id: { in: [...new Set([...byGame.values()].flat())] } }, select: { id: true, name: true, username: true, image: true } });
+  const people = new Map(users.map(u => [u.id, { name: u.username ?? u.name ?? "Mitglied", image: u.image }]));
+  return Object.fromEntries([...byGame].map(([id, ids]) => [id, ids.flatMap(u => people.get(u) ?? [])]));
+}
+
 function pickListFields(f: GameFields): Omit<GameFields, "description"> {
   return {
     genres: f.genres, tags: f.tags, modes: f.modes, platforms: f.platforms, crossplay: f.crossplay,

@@ -179,8 +179,21 @@ describe("Filter & Sortierung", () => {
     assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, modes: ["coop"] }).map(g => g.slug), ["ow"]);
     assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, freeOnly: true }).map(g => g.slug), ["rl"]);
     assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, players: 6 }).map(g => g.slug), ["rl", "cs"]);
-    assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, mineOnly: true }).map(g => g.slug), ["ow"]);
+    assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, mine: "in" }).map(g => g.slug), ["ow"]);
     assert.deepEqual(filterGames(games, { ...EMPTY_FILTERS, genre: "shooter", platforms: ["pc"] }).map(g => g.slug), []);
+  });
+  test("Eigene Wahl: Nicht meins fehlt, außer man sucht danach oder blendet es ein", () => {
+    const own = [item({ slug: "in", name: "Alpha", myStatus: "in" }), item({ slug: "out", name: "Beta", myStatus: "out" }), item({ slug: "open", name: "Gamma" })];
+    const slugs = (f: object) => filterGames(own, { ...EMPTY_FILTERS, ...f }).map(g => g.slug);
+    assert.deepEqual(slugs({}), ["in", "open"]);
+    assert.deepEqual(slugs({ mine: "open" }), ["open"]);
+    assert.deepEqual(slugs({ showOut: true }), ["in", "out", "open"]);
+    assert.deepEqual(slugs({ q: "beta" }), ["out"]);
+  });
+  test("Günstigste zuerst: kostenlos vorn, ohne Preis hinten", () => {
+    const p = [item({ slug: "ohne" }), item({ slug: "teuer", priceCents: 1999 }), item({ slug: "frei", isFree: true }), item({ slug: "billig", priceCents: 499 })];
+    assert.deepEqual(sortGames(p, "cheap").map(g => g.slug), ["frei", "billig", "teuer", "ohne"]);
+    assert.deepEqual(sortGames(games, "in").map(g => g.slug), ["cs", "rl", "ow"]);
   });
   test("Sortierungen", () => {
     assert.deepEqual(sortGames(games, "rating").map(g => g.slug), ["rl", "cs", "ow"]);

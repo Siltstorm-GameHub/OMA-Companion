@@ -44,12 +44,14 @@ export interface GameListItem {
   myStatus:      SwipeStatus | null;
 }
 
-export type GameSort = "popular" | "rating" | "new" | "sale" | "name";
+export type GameSort = "in" | "popular" | "rating" | "new" | "sale" | "cheap" | "name";
 
 export const GAME_SORTS: Record<GameSort, string> = {
+  in:      "Meiste am Start",
   popular: "Beliebt",
   rating:  "Bestbewertet",
   new:     "Neu",
+  cheap:   "Günstigste zuerst",
   sale:    "Größter Rabatt",
   name:    "A–Z",
 };
@@ -64,7 +66,10 @@ export interface GameFilters {
   sessionLength: SessionLength | null;
   freeOnly:      boolean;
   crossplayOnly: boolean;
-  mineOnly:      boolean;
+  /** Eigene Wahl; "open" = noch nicht entschieden */
+  mine:          "in" | "wish" | "open" | null;
+  /** Spiele mit "Nicht meins" mitzeigen (sonst nur, wenn man nach dem Namen sucht) */
+  showOut:       boolean;
   onSaleOnly:    boolean;
   /** Mindestens eines dieser Abos (leer = egal) */
   subscriptions: string[];
@@ -72,12 +77,12 @@ export interface GameFilters {
 
 export const EMPTY_FILTERS: GameFilters = {
   q: "", players: null, modes: [], genre: null, platforms: [], sessionLength: null,
-  freeOnly: false, crossplayOnly: false, mineOnly: false, onSaleOnly: false, subscriptions: [],
+  freeOnly: false, crossplayOnly: false, mine: null, showOut: false, onSaleOnly: false, subscriptions: [],
 };
 
 export function activeFilterCount(f: GameFilters): number {
   return (f.players !== null ? 1 : 0) + f.modes.length + (f.genre ? 1 : 0) + f.platforms.length
-    + (f.sessionLength ? 1 : 0) + (f.freeOnly ? 1 : 0) + (f.crossplayOnly ? 1 : 0) + (f.mineOnly ? 1 : 0)
+    + (f.sessionLength ? 1 : 0) + (f.freeOnly ? 1 : 0) + (f.crossplayOnly ? 1 : 0) + (f.mine ? 1 : 0) + (f.showOut ? 1 : 0)
     + (f.onSaleOnly ? 1 : 0) + f.subscriptions.length;
 }
 
@@ -103,7 +108,8 @@ export function filterGames(games: GameListItem[], f: GameFilters): GameListItem
     if (f.sessionLength && g.sessionLength !== f.sessionLength) return false;
     if (f.freeOnly && g.isFree !== true) return false;
     if (f.crossplayOnly && !g.crossplay) return false;
-    if (f.mineOnly && (g.myStatus === null || g.myStatus === "out") && g.myRating === null) return false;
+    if (f.mine && g.myStatus !== (f.mine === "open" ? null : f.mine)) return false;
+    if (g.myStatus === "out" && !f.showOut && !qKey) return false;
     if (f.onSaleOnly && g.discountPercent <= 0) return false;
     if (f.subscriptions.length > 0 && !f.subscriptions.some(s => g.subscriptions.includes(s))) return false;
     return true;
@@ -119,7 +125,11 @@ export function sortGames(games: GameListItem[], sort: GameSort): GameListItem[]
   const byRating = (a: GameListItem, b: GameListItem) =>
     weightedRating(b.ratingSum, b.ratingCount) - weightedRating(a.ratingSum, a.ratingCount);
   const list = [...games];
+  /** Kostenlos = 0, unbekannt ganz nach hinten */
+  const cost = (g: GameListItem) => (g.isFree ? 0 : g.priceCents ?? Number.MAX_SAFE_INTEGER);
   switch (sort) {
+    case "in":     return list.sort((a, b) => b.inCount - a.inCount || popularityScore(b) - popularityScore(a) || byName(a, b));
+    case "cheap":  return list.sort((a, b) => cost(a) - cost(b) || b.inCount - a.inCount || byName(a, b));
     case "name":   return list.sort(byName);
     case "new":    return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
     case "rating": return list.sort((a, b) => byRating(a, b) || b.ratingCount - a.ratingCount || byName(a, b));

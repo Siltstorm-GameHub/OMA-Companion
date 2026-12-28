@@ -4,11 +4,13 @@
 // bleibt (bis xl) eine schmale Leiste mit Name und „Planen“ oben stehen.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import GameCover from "@/components/GameCover";
 import { Poster } from "@/components/games/SwipeCard";
 import { posterUrl } from "@/lib/games/poster-url";
 import { shareText } from "@/components/games/share-text";
+import { returnToList } from "@/lib/games/list-return";
 import { ArrowLeft, CalendarPlus, Pencil, Send } from "@/components/icons";
 
 const round = "grid size-11 place-items-center rounded-full border border-white/20 bg-black/60 text-white transition hover:bg-black/80";
@@ -39,6 +41,7 @@ export default function GameHero({ slug, name, coverUrl, steamAppId, planUrl, ed
   /** Preis und Abos */
   children?: ReactNode;
 }) {
+  const router = useRouter();
   const ref = useRef<HTMLElement>(null);
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -63,7 +66,12 @@ export default function GameHero({ slug, name, coverUrl, steamAppId, planUrl, ed
         <div className="absolute inset-0 -z-10"><WideArt name={name} coverUrl={coverUrl} steamAppId={steamAppId} /></div>
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(rgb(0_0_0/.35),transparent_25%,color-mix(in_srgb,var(--color-canvas)_88%,transparent)_70%,var(--color-canvas))]" />
         <div className="absolute inset-x-5 top-3 flex gap-2 sm:inset-x-4 sm:top-4">
-          <Link href="/spiele" aria-label="Zurück zu GameSwipe" className={round}><ArrowLeft className="size-5" /></Link>
+          <Link href="/spiele" aria-label="Zurück zu GameSwipe" className={round}
+            onClick={e => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              const list = returnToList(slug);
+              if (list) { e.preventDefault(); router.push(list, { scroll: false }); }
+            }}><ArrowLeft className="size-5" /></Link>
           <span className="flex-1" />
           {editUrl && <Link href={editUrl} aria-label="Spiel bearbeiten" className={round}><Pencil className="size-4.5" /></Link>}
           <button type="button" aria-label="Spiel teilen" className={round}

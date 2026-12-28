@@ -31,6 +31,17 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "gameswipe", kind: "update",
+    text: "„Alle Spiele“ ist jetzt eine Bilderwand: Auf jeder Karte siehst du, wer am Start ist, für wie viele das Spiel ist und was es kostet. Deine Wahl triffst du direkt auf der Karte.",
+    details:
+      "- Suche und Schnellfilter bleiben beim Scrollen stehen. Neu sind „Am Start“, „Wunschliste“ und „Noch offen“.\n" +
+      "- Filter und Sortierung bleiben erhalten, wenn du ein Spiel öffnest und über den Pfeil oben links zurückgehst. Du kannst den Link auch teilen.\n" +
+      "- Neue Sortierungen: „Meiste am Start“ und „Günstigste zuerst“.\n" +
+      "- Spiele mit „Nicht meins“ sind ausgeblendet. Am Ende der Liste holst du sie zurück.\n" +
+      "- „Zufall“ schlägt dir ein Spiel aus deinen Treffern vor.\n" +
+      "- „Spiel hinzufügen“ steht am PC oben und am Handy am Ende der Liste.",
+  },
+  {
+    date: "2026-12-28", feature: "gameswipe", kind: "update",
     text: "Die Seite eines Spiels ist neu: großes Bild, deine Wahl gleich oben und darunter, wer mit dir spielen würde. Vieles, was früher weit unten stand, siehst du jetzt sofort.",
     details:
       "- Du kannst durch Bilder aus dem Spiel blättern und sie groß ansehen.\n" +
