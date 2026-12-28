@@ -26,7 +26,7 @@ function steer(g: OmageddonEngine): number {
     for (const e of g.enemies) {
       const d = dist(e.x - x, e.y - y) - e.radius;
       if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
-      if (e.kind === "gift" && d < GIFT.range + 20) s -= (GIFT.range + 20 - d) * 0.5;
+      if (e.kind === "gift" && d < GIFT.near + 15) s -= (GIFT.near + 15 - d) * 0.6;
       // Aus dem Weg der springenden Heizdecke
       if (e.kind === "blanket" && (e.mode === 1 || e.mode === 2)) {
         const jump = e.mode === 2, l = dist(g.x - e.x, g.y - e.y) || 1, ax = jump ? e.ax : (g.x - e.x) / l, ay = jump ? e.ay : (g.y - e.y) / l;
@@ -44,12 +44,16 @@ function steer(g: OmageddonEngine): number {
       }
     }
     for (const b of g.shots) {
-      const d = dist(b.x + b.vx * 12 - x, b.y + b.vy * 12 - y);
+      const ahead = b.hold && b.hold > 12 ? 0 : 12, d = dist(b.x + b.vx * ahead - x, b.y + b.vy * ahead - y);
       if (d < 90) s -= (90 - d) * 0.9;
     }
     for (const b of g.bombs) {
       const d = dist(b.x1 - x, b.y1 - y);
       if (d < b.radius + 34) s -= (b.radius + 34 - d) * 0.9;
+    }
+    for (const j of g.jacks) {
+      const d = dist(j.x - x, j.y - y);
+      if (d < GIFT.radius + 40) s -= (GIFT.radius + 40 - d) * 0.9;
     }
     for (const p of g.spills) {
       const d = dist(p.x - x, (p.y - y) / 0.72);

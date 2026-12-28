@@ -6,9 +6,9 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
-  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
+  SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
 import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
@@ -86,7 +86,7 @@ export interface Wheel { t: number; prize: number }
 export interface Curve { dir: 1 | -1; warn: number; hold: number }
 /** Essen im Bogenflug: trifft erst beim Aufprall, das Ziel ist vorher am Boden zu sehen */
 export interface Bomb { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; radius: number; food: number; by: EnemyKind }
-/** HELFIs Lichtschranke: erst Warnung, dann tut sie weh */
+/** ALLYs Lichtschranke: erst Warnung, dann tut sie weh */
 export interface Fence { id: number; x: number; y: number; w: number; h: number; warn: number; life: number; damage: number }
 export interface Weapon {
   uid: number; id: WeaponId; tier: number; cd: number;
@@ -95,7 +95,9 @@ export interface Weapon {
   /** Ticks seit dem letzten Angriff */
   since: number;
 }
-export interface Shot { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; life: number; damage: number; by: EnemyKind }
+export interface Shot { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; life: number; damage: number; by: EnemyKind; /** Der Absturz: Ticks bis zum Einfrieren, dann Ticks bis zum Weiterflug */ fly?: number; hold?: number }
+/** Springteufel aus dem Gratis-Geschenk: knallt nach `t` Ticks oder wirft Münzen */
+export interface Jack { id: number; x: number; y: number; t: number; damage: number; treat: boolean }
 export interface Lob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; total: number; damage: number; crit: boolean; radius: number; knockback: number; split: number }
 /** Gebiss im Flug */
 export interface Fang { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; t: number; out: number; tier: number; damage: number; crit: boolean; knockback: number; hit: number[] }
@@ -163,8 +165,12 @@ export type GameEvent =
   | { type: "curve" | "slide" }
   | { type: "print" | "spin" }
   | { type: "prize"; x: number; y: number; prize: number }
+  /** Glitch springt; tx, ty = neue Stelle */
+  | { type: "blink"; x: number; y: number; tx: number; ty: number }
+  /** Springteufel kommt heraus, knallt oder wirft Münzen */
+  | { type: "jack" | "bang" | "treat"; x: number; y: number }
   | { type: "snap" | "steam" | "rally" | "roll"; x: number; y: number }
-  /** HELFI wechselt die Phase (2 = ruft Geräte, 3 = Der Absturz) */
+  /** ALLY wechselt die Phase (2 = ruft Geräte, 3 = Der Absturz) */
   | { type: "phase"; x: number; y: number; phase: number }
   | { type: "waveStart" | "waveEnd" | "won" | "lost" };
 
@@ -181,7 +187,7 @@ export interface RunSetup {
   guest?: GuestId;
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
-export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle";
+export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle" | "geschenk";
 export const DEFAULT_SETUP: RunSetup = { hero: "oma", unlocked: [] };
 
 export const PLAYER_RADIUS = 30;
@@ -249,6 +255,7 @@ export class OmageddonEngine {
   bombs: Bomb[] = [];
   fences: Fence[] = [];
   spills: Spill[] = [];
+  jacks: Jack[] = [];
   prints: Print[] = [];
   wheel: Wheel | null = null;
   private lastPrize = -1;
@@ -287,7 +294,7 @@ export class OmageddonEngine {
   private setBonus: SetId[] = [];
   /** Gast am Tisch in diesem Laden */
   visit: Visit | null = null;
-  /** HELFIs Hilfe: In der nächsten Welle kommen mehr und zähere Gegner */
+  /** ALLYs Hilfe: In der nächsten Welle kommen mehr und zähere Gegner */
   helped = false;
   /** Beute der letzten Welle (Anzeige im Laden) */
   waveReport = { pension: 0, leftover: 0, interest: 0, boss: 0, flawless: false, hpLeft: 1 };
@@ -721,7 +728,7 @@ export class OmageddonEngine {
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
     this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
@@ -846,6 +853,8 @@ export class OmageddonEngine {
     this.updateShots();
     if (this.phase !== "wave") return;
     this.updateBombs();
+    if (this.phase !== "wave") return;
+    this.updateJacks();
     if (this.phase !== "wave") return;
     this.updateFences();
     if (this.phase !== "wave") return;
@@ -1014,6 +1023,7 @@ export class OmageddonEngine {
         // Nie zwei Reihen auf einmal
         kind = "bug";
       }
+      if (kind === "washer" && (this.enemies.some((e) => e.kind === "washer") || this.marks.some((m) => m.kind === "washer"))) kind = "bug";
       // Gruppen erscheinen zusammen, aber nie direkt neben der Figur
       let cx = 0, cy = 0;
       for (let tries = 0; tries < 12; tries++) {
@@ -1131,7 +1141,7 @@ export class OmageddonEngine {
       cellHead[c] = i;
     }
     // Erst nach der Schleife auswerten: Besiegte fallen dabei aus der Liste
-    const rammed: Enemy[] = [];
+    const rammed: Enemy[] = [], opened: Enemy[] = [];
     let escaped = false;
 
     for (let i = 0; i < enemies.length; i++) {
@@ -1159,14 +1169,31 @@ export class OmageddonEngine {
 
       let go = 1;
       if (e.kind === "glitch") {
-        // Hält Abstand und schießt nach kurzem Ausholen
-        go = e.windup > 0 ? 0 : d > 290 ? 1 : d < 200 ? -0.7 : 0;
+        // Läuft heran, flimmert, springt an eine andere Stelle rund um die Figur und schießt von dort
+        go = e.windup > 0 || e.mode === 1 || d < GLITCH.min ? 0 : 1;
         if (e.windup > 0) {
           if (--e.windup === 0) this.shoot(e, dx, dy, e.damage);
-        } else if (e.t >= 170 && d < 480) {
-          e.t = 0;
-          e.windup = 34;
+        } else if (e.mode === 1) {
+          if (--e.wait <= 0) {
+            this.events.push({ type: "blink", x: e.x, y: e.y, tx: e.ax, ty: e.ay });
+            e.x = e.px = e.ax;
+            e.y = e.py = e.ay;
+            e.kx = e.ky = 0;
+            e.mode = 0;
+            e.t = 0;
+            e.windup = GLITCH.aim;
+          }
+        } else if (e.t >= GLITCH.every && d < GLITCH.range && e.tangle <= 0) this.flicker(e);
+      } else if (e.kind === "sock") {
+        // Rennt kreuz und quer, meistens grob in Omas Richtung
+        if (--e.wait <= 0) {
+          e.wait = WASHER.turn + this.rng.int(20);
+          const k = this.rng.int(DIRS), pull = this.rng.range(0.2, 0.9), ax = DIR_X[k] + dx * pull, ay = DIR_Y[k] + dy * pull, l = dist(ax, ay) || 1;
+          e.ax = ax / l;
+          e.ay = ay / l;
         }
+        dx = e.ax;
+        dy = e.ay;
       } else if (e.kind === "snail") {
         if (e.t % 34 === 0 && this.puddles.length < 160) this.puddles.push({ id: this.nextId++, x: e.x, y: e.y + 18, life: PUDDLE_LIFE });
       } else if (e.kind === "vacuum") {
@@ -1220,25 +1247,28 @@ export class OmageddonEngine {
       } else if (e.kind === "helfi") {
         go = e.windup > 0 ? 0 : d > 300 ? 1 : 0;
         if (e.windup > 0) {
-          if (--e.windup === 0) this.helfiAttack(e, dx, dy);
-        } else if (e.t >= HELFI.every) {
+          if (--e.windup === 0) this.allyAttack(e, dx, dy);
+        } else if (e.t >= ALLY.every) {
           e.t = 0;
-          e.windup = HELFI.aim;
+          e.windup = ALLY.aim;
         }
         const share = e.hp / e.maxHp;
-        if (e.mode === 0 && share < HELFI.callBelow) {
+        if (e.mode === 0 && share < ALLY.callBelow) {
           e.mode = 1;
           this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
           if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: bossesOf(this.scenarioId)[0] });
         }
-        if (share < HELFI.crashBelow) this.crash(e);
-      } else if (e.kind === "blanket" || e.kind === "gift") {
-        const k = e.kind === "blanket" ? BLANKET : GIFT;
+        if (share < ALLY.crashBelow) this.crash(e);
+      } else if (e.kind === "gift") {
+        go = 0;
+        if (d < GIFT.near) { e.hp = 0; opened.push(e); }
+      } else if (e.kind === "blanket") {
+        const k = BLANKET;
         if (e.mode === 2) {
           dx = e.ax;
           dy = e.ay;
           go = k.leap / e.speed;
-          if (--e.wait <= 0) { e.mode = 3; e.wait = e.kind === "blanket" ? BLANKET.flat : GIFT.rest; }
+          if (--e.wait <= 0) { e.mode = 3; e.wait = k.flat; }
         } else if (e.mode === 3) {
           go = 0;
           if (--e.wait <= 0) { e.mode = 0; e.t = 0; }
@@ -1253,8 +1283,8 @@ export class OmageddonEngine {
           }
         } else {
           // Die Decke flattert nur bis auf Sprungweite heran
-          if (e.kind === "gift" || d < BLANKET.near) go = 0;
-          if (d < k.range && (e.kind === "gift" || e.t >= BLANKET.rest)) { e.mode = 1; e.windup = k.aim; }
+          if (d < BLANKET.near) go = 0;
+          if (d < k.range && e.t >= k.rest) { e.mode = 1; e.windup = k.aim; }
         }
       } else if (e.kind === "suitcase") {
         dx = e.ax;
@@ -1328,7 +1358,7 @@ export class OmageddonEngine {
       }
       const isBoss = !!ENEMIES[e.kind].boss;
       // Rollkoffer halten ihre Bahn, springende Decken und Geschenke fliegen über alles hinweg
-      const rolls = e.kind === "suitcase", leaps = e.mode === 2 && (e.kind === "blanket" || e.kind === "gift");
+      const rolls = e.kind === "suitcase", leaps = e.mode === 2 && e.kind === "blanket";
       const spread = isBoss || rolls || e.mode === 2 ? 0 : 1.6;
       const nx = e.x + dx * e.speed * go + sx * spread + e.kx, ny = e.y + dy * e.speed * go + sy * spread + e.ky + (rolls ? 0 : this.slide * (isBoss ? CURVE.boss : 1));
       e.x = clamp(nx, e.radius, W - e.radius);
@@ -1360,9 +1390,13 @@ export class OmageddonEngine {
           e.rammed = this.frame;
           rammed.push(e);
         } else if (e.kind === "phone" && (e.loot > 0 || this.coins > 0)) this.steal(e);
-        else if (this.frame - e.rammed > 30 && this.hurt(e.damage, e.kind, e) && leaps && e.kind === "blanket") this.wrapped = BLANKET.wrap;
+        else if (this.frame - e.rammed > 30 && this.hurt(e.damage, e.kind, e) && leaps) this.wrapped = BLANKET.wrap;
       }
       if (this.phase !== "wave") return;
+    }
+    for (const e of opened) {
+      swapRemove(enemies, enemies.indexOf(e));
+      this.jack(e);
     }
     if (escaped) {
       for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1612,9 +1646,9 @@ export class OmageddonEngine {
     }
   }
 
-  /** HELFI: sperrt den Raum mit Lichtschranken ab, ruft ab Phase 2 abwechselnd Geräte */
-  private helfiAttack(e: Enemy, dx: number, dy: number): void {
-    const turn = Math.floor(this.frame / (HELFI.every + 1)) % 2;
+  /** ALLY: sperrt den Raum mit Lichtschranken ab, ruft ab Phase 2 abwechselnd Geräte */
+  private allyAttack(e: Enemy, dx: number, dy: number): void {
+    const turn = Math.floor(this.frame / (ALLY.every + 1)) % 2;
     if (e.mode === 1 && turn === 0) {
       this.events.push({ type: "call", x: e.x, y: e.y });
       for (const kind of ["vacuum", "toaster", "vacuum"] as const) {
@@ -1622,9 +1656,9 @@ export class OmageddonEngine {
         this.mark(kind, this.x + DIR_X[k] * 330, this.y + DIR_Y[k] * 330);
       }
     } else {
-      const w = HELFI.fenceWidth, side = () => (this.rng.next() < 0.5 ? -1 : 1) * this.rng.range(70, 190);
+      const w = ALLY.fenceWidth, side = () => (this.rng.next() < 0.5 ? -1 : 1) * this.rng.range(70, 190);
       const fx = clamp(this.x + side(), 60, ARENA_W - 60), fy = clamp(this.y + side(), 60, ARENA_H - 60);
-      const both = { warn: HELFI.fenceWarn, life: HELFI.fenceLife, damage: e.damage };
+      const both = { warn: ALLY.fenceWarn, life: ALLY.fenceLife, damage: e.damage };
       this.fences.push({ id: this.nextId++, x: fx - w / 2, y: 0, w, h: ARENA_H, ...both }, { id: this.nextId++, x: 0, y: fy - w / 2, w: ARENA_W, h: w, ...both });
       this.events.push({ type: "fence" });
     }
@@ -1634,7 +1668,7 @@ export class OmageddonEngine {
     }
   }
 
-  /** HELFI stürzt ab: gleiche Lebensleiste, neuer Gegner */
+  /** ALLY stürzt ab: gleiche Lebensleiste, neuer Gegner */
   private crash(e: Enemy): void {
     const def = ENEMIES.boss;
     e.kind = "boss";
@@ -1674,9 +1708,58 @@ export class OmageddonEngine {
     this.events.push({ type: "enemyShot", x, y });
   }
 
+  /** Sucht dem Glitch eine Stelle rund um die Figur. Im Eck probiert er ein paar Mal, bis genug Abstand bleibt. */
+  private flicker(e: Enemy): void {
+    const at = { x: e.x, y: e.y };
+    for (let tries = 0; tries < 6; tries++) {
+      const k = this.rng.int(DIRS), far = this.rng.range(GLITCH.min, GLITCH.max);
+      at.x = clamp(this.x + DIR_X[k] * far, 50, W - 50);
+      at.y = clamp(this.y + DIR_Y[k] * far, 50, H - 50);
+      this.unblock(at, e.radius);
+      if (dist(at.x - this.x, at.y - this.y) > GLITCH.min * 0.8) break;
+    }
+    e.mode = 1;
+    e.wait = GLITCH.flicker;
+    e.ax = clamp(at.x, 50, W - 50);
+    e.ay = clamp(at.y, 50, H - 50);
+  }
+
+  private jack(e: Enemy): void {
+    this.jacks.push({ id: this.nextId++, x: e.x, y: e.y, t: GIFT.fuse, damage: e.damage, treat: this.rng.next() < GIFT.treat });
+    this.events.push({ type: "jack", x: e.x, y: e.y });
+  }
+
+  private updateJacks(): void {
+    for (let i = this.jacks.length - 1; i >= 0; i--) {
+      const j = this.jacks[i];
+      if (--j.t > 0) continue;
+      swapRemove(this.jacks, i);
+      if (j.treat) {
+        this.events.push({ type: "treat", x: j.x, y: j.y });
+        const total = GIFT.coins + this.wave, turn = this.rng.int(DIRS);
+        for (let k = 0; k < GIFT.piles; k++) {
+          const a = (turn + Math.floor((k * DIRS) / GIFT.piles)) % DIRS, far = this.rng.range(30, 85);
+          const x = clamp(j.x + DIR_X[a] * far, 30, W - 30), y = clamp(j.y + DIR_Y[a] * far, 30, H - 30);
+          this.drop(x, y, Math.floor(total / GIFT.piles) + (k < total % GIFT.piles ? 1 : 0));
+        }
+        continue;
+      }
+      this.events.push({ type: "bang", x: j.x, y: j.y });
+      this.source = "geschenk";
+      // Kopie: getroffene Gegner können dabei aus der Liste fallen
+      for (const e of [...this.enemies]) {
+        const dx = e.x - j.x, dy = e.y - j.y, d = dist(dx, dy);
+        if (d < GIFT.radius + e.radius * 0.6) this.damageEnemy(e, GIFT.damage + GIFT.damagePerWave * this.wave, false, d > 1 ? dx / d : 0, d > 1 ? dy / d : 0, 9);
+      }
+      if (dist(this.x - j.x, this.y - j.y) < GIFT.radius + PLAYER_RADIUS * 0.4) this.hurt(j.damage, "gift");
+      if (this.phase !== "wave") return;
+    }
+  }
+
   private bossAttack(e: Enemy, dx: number, dy: number): void {
-    // Abwechselnd Rundum-Salve und gezielter Fächer; unter halbem Leben dichter
-    const angry = e.hp < e.maxHp * HELFI.angryBelow;
+    // Abwechselnd Rundum-Salve und gezielter Fächer, zum Schluss dichter. Alle Schüsse frieren unterwegs gemeinsam ein.
+    const from = this.shots.length;
+    const angry = e.hp < e.maxHp * ALLY.angryBelow;
     if (Math.floor(this.frame / 177) % 2 === 0) {
       const n = angry ? 16 : 11;
       const off = this.rng.int(DIRS);
@@ -1691,6 +1774,7 @@ export class OmageddonEngine {
         this.shoot(e, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 2);
       }
     }
+    for (let i = from; i < this.shots.length; i++) this.shots[i].fly = CRASH.fly;
   }
 
   /** `touched`: Gegner, der die Figur berührt hat. true = Treffer hat Leben gekostet */
@@ -1913,10 +1997,22 @@ export class OmageddonEngine {
       this.events.push({ type: "refund", x: e.x, y: e.y, value: e.loot });
     }
     if (this.hero === "hilde" && !ENEMIES[e.kind].boss && this.rng.next() < SOUP.chance) this.drops.push({ id: this.nextId++, x: e.x + 14, y: e.y, px: e.x + 14, py: e.y, value: 0, pulled: false, v: 0, soup: true });
-    const value = ENEMIES[e.kind].coins * (e.elite ? ELITE.coins : 1);
+    if (e.kind === "gift") this.jack(e);
+    if (e.kind === "washer") {
+      // Die Socken liegen kurz da und rennen dann los
+      const turn = this.rng.int(DIRS);
+      for (let k = 0; k < WASHER.socks && this.enemies.length + this.marks.length < MAX_ENEMIES; k++) {
+        const a = (turn + Math.floor((k * DIRS) / WASHER.socks)) % DIRS;
+        this.marks.push({ id: this.nextId++, x: clamp(e.x + DIR_X[a] * 46, 30, W - 30), y: clamp(e.y + DIR_Y[a] * 46, 30, H - 30), t: 22, kind: "sock" });
+      }
+    }
+    this.drop(e.x, e.y, ENEMIES[e.kind].coins * (e.elite ? ELITE.coins : 1));
+  }
+
+  private drop(x: number, y: number, value: number): void {
     if (value <= 0) return;
     if (this.drops.length >= MAX_DROPS) this.drops[this.rng.int(this.drops.length)].value += value;
-    else this.drops.push({ id: this.nextId++, x: e.x, y: e.y, px: e.x, py: e.y, value, pulled: false, v: 0, soup: false });
+    else this.drops.push({ id: this.nextId++, x, y, px: x, py: y, value, pulled: false, v: 0, soup: false });
   }
 
   /** Eierlikör: Volltreffer reißen Umstehende mit */
@@ -1963,9 +2059,14 @@ export class OmageddonEngine {
       const s = this.shots[i];
       s.px = s.x;
       s.py = s.y;
-      s.x += s.vx;
-      s.y += s.vy;
-      if (--s.life <= 0 || s.x < 0 || s.y < 0 || s.x > ARENA_W || s.y > ARENA_H || this.room.blocks.some((b) => blockGap(b, s.x, s.y) < 0)) { swapRemove(this.shots, i); continue; }
+      if (s.hold) s.hold--;
+      else {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.life--;
+        if (s.fly && --s.fly === 0) s.hold = CRASH.hold;
+      }
+      if (s.life <= 0 || s.x < 0 || s.y < 0 || s.x > ARENA_W || s.y > ARENA_H || this.room.blocks.some((b) => blockGap(b, s.x, s.y) < 0)) { swapRemove(this.shots, i); continue; }
       if (dist(s.x - this.x, s.y - this.y) < SHOT_RADIUS + PLAYER_RADIUS * 0.75) {
         swapRemove(this.shots, i);
         this.hurt(s.damage, s.by);

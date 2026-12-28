@@ -381,6 +381,22 @@ select.input-glass option { background: var(--color-surface-2); }
 .omageddon-count { animation: omageddon-count 1s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .omageddon-count { animation: none; opacity: 0.4; } }
 
+/* OMAgeddon: ALLYs Neustart. Das Bild fällt zu einem Strich zusammen und geht wieder an */
+@keyframes omageddon-off {
+  0%, 60% { opacity: 1; transform: none; }
+  78%     { opacity: 1; transform: scale(1.05, 0.03); }
+  100%    { opacity: 0; transform: scale(0, 0.03); }
+}
+@keyframes omageddon-on {
+  0%   { opacity: 0; transform: scale(0, 0.03); }
+  30%  { opacity: 1; transform: scale(1.05, 0.03); }
+  70%  { opacity: 1; transform: scale(0.96, 1.05); }
+  100% { opacity: 1; transform: none; }
+}
+.omageddon-off { animation: omageddon-off 2.2s ease-in both; }
+.omageddon-on { animation: omageddon-on 0.8s ease-out 2.5s both; }
+@media (prefers-reduced-motion: reduce) { .omageddon-off { display: none; } .omageddon-on { animation: none; } }
+
 /* Glimmender Bomben-Kern */
 @keyframes gems-ember {
   0%, 100% { opacity: 0.75; }

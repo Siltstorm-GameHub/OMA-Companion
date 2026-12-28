@@ -1,9 +1,9 @@
 // ============================================
 // OMAgeddon — Szenario „Das Haus spielt verrückt“: Geräte, Endgegner, Einrichtung
 // ============================================
-// Gegner sind rund 100 breit, 0/0 ist die Mitte. Türkises Licht = HELFI hat das Gerät übernommen.
+// Gegner sind rund 100 breit, 0/0 ist die Mitte. Türkises Licht = ALLY hat das Gerät übernommen.
 
-import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, RED, sprite } from "./svg";
+import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite } from "./svg";
 
 const E = ink(8), T = ink(5);
 const wave = (f: number, n = 4) => Math.sin((f / n) * Math.PI * 2);
@@ -38,67 +38,57 @@ function toaster(f: number): string {
 }
 const TOASTER_DEFS = BLUR + STEEL + linear("toast", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e9a85a"], [1, "#9a5a22"]]);
 
-/** Falscher Enkel: ein Handy mit Kappe und viel zu freundlichem Lächeln */
+/** Falscher Enkel: ein altes Wählscheibentelefon mit Diebesmaske und Turnschuhen, der Hörer hüpft beim Rennen */
 function phone(f: number): string {
-  const s = [8, 0, -8, 0][f];
-  const leg = (x: number, k: number) => line(`M${x} 42L${x + k * 0.6} 56`, INK, 13) + line(`M${x} 42L${x + k * 0.6} 56`, "#3b4470", 5) + fill(`M${x - 9 + k * 0.6} 54H${x + 10 + k * 0.6}Q${x + 16 + k * 0.6} 66 ${x + 4 + k * 0.6} 66H${x - 9 + k * 0.6}Z`, "#ff5c6c", T);
-  const hand = (x: number, y: number) => line(`M${x * 0.72} 8L${x} ${y}`, INK, 12) + line(`M${x * 0.72} 8L${x} ${y}`, "#3b4470", 5) + circle(x, y, 9, "#fff", T);
-  return leg(-14, s) + leg(14, -s) + hand(-48, 6 - s) + hand(48, -16 + s)
-    + rect(-34, -44, 68, 90, 13, "#20243f", E) + rect(-27, -30, 54, 66, 6, "url(#scr)") + fill("M-27 -30H2L-20 36H-27Z", "#fff", 'opacity=".16"')
-    + both(ellipse(-12, -6, 8, 10, "#fff", ink(3)) + circle(-10, -4, 4, INK) + line("M-20 -20Q-12 -25 -5 -20", INK, 4))
-    + fill("M-20 10Q0 16 20 10Q16 30 0 30Q-16 30 -20 10Z", "#7c1230", ink(4)) + fill("M-16 13Q0 18 16 13L13 19Q0 23 -13 19Z", "#fff")
-    + fill("M-38 -36Q-36 -66 0 -66Q36 -66 38 -36Q0 -46 -38 -36Z", "url(#cap)", E) + fill("M20 -46Q62 -48 66 -34Q44 -30 28 -36Z", "#c21d33", T) + circle(0, -66, 5, GOLD, ink(3));
+  const s = [8, 0, -8, 0][f], up = [0, -5, 0, -5][f];
+  const leg = (x: number, k: number) => line(`M${x} 40L${x + k * 0.6} 55`, INK, 14) + line(`M${x} 40L${x + k * 0.6} 55`, "#3b4470", 6) + fill(`M${x - 10 + k * 0.6} 53H${x + 9 + k * 0.6}Q${x + 17 + k * 0.6} 66 ${x + 5 + k * 0.6} 66H${x - 10 + k * 0.6}Z`, "#f6f7ff", T);
+  const hand = (x: number, y: number) => line(`M${x * 0.76} 14L${x} ${y}`, INK, 13) + line(`M${x * 0.76} 14L${x} ${y}`, "#e32c40", 6) + circle(x, y, 9, "#fff", T);
+  const holes = range(9).map((i) => { const a = 0.35 + i * 0.62 + f * 0.16; return circle(+(Math.cos(a) * 26).toFixed(1), +(10 + Math.sin(a) * 26).toFixed(1), 3.6, "#7d1020"); }).join("");
+  return leg(-16, s) + leg(16, -s) + hand(-58, 16 - s) + hand(58, 4 + s)
+    + fill("M-28 -22H28Q36 -22 40 -10L52 32Q55 46 42 46H-42Q-55 46 -52 32L-40 -10Q-36 -22 -28 -22Z", "url(#red)", E) + line("M-32 -12L-42 24", "#ffc2c8", 5, 'opacity=".8"')
+    + both(rect(-26, -34, 13, 14, 4, "#7d1020", T)) + circle(0, 10, 33, "#ffeccb", T) + holes + circle(0, 10, 20.5, "#fffaf0", ink(3))
+    + fill("M-34 -2Q-16 -9 0 -2Q16 -9 34 -2L31 12Q14 18 0 9Q-14 18 -31 12Z", "#1b1d2e", ink(3)) + both(ellipse(-13, 5, 8, 6.5, "#fff") + circle(-10 - s * 0.2, 5, 3.4, INK))
+    + fill("M-12 19Q2 25 15 15Q12 29 0 29Q-10 28 -12 19Z", "#7c1230", ink(3)) + line("M-7 22Q3 25 11 20", "#fff", 3)
+    + `<g transform="translate(0 ${up}) rotate(${s * 0.7} 0 -44)">${fill("M-56 -34Q-58 -62 -32 -62H32Q58 -62 56 -34Q56 -26 46 -26H36Q28 -26 28 -36Q28 -44 20 -44H-20Q-28 -44 -28 -36Q-28 -26 -36 -26H-46Q-56 -26 -56 -34Z", "url(#red)", E)}${line("M-42 -46Q-38 -54 -28 -54H10", "#ffd9dc", 5, 'opacity=".9"')}</g>`;
 }
-const PHONE_DEFS = linear("scr", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#9ff0c8"], [1, "#2aa57c"]]) + linear("cap", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#ff8a96"], [0.5, "#e32c40"], [1, "#7d1020"]]);
+const PHONE_DEFS = linear("red", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#ff7a86"], [0.45, "#e02a3e"], [1, "#7d1020"]]);
 
+/** Lautsprecher: ein Kassettenradio, die Boxen sind die Augen und pumpen im Takt */
 function speaker(f: number): string {
   const p = 1 + wave(f) * 0.07;
-  return both(rect(-32, 40, 20, 12, 5, "#171a2c", T))
-    + fill("M-40 -34V30Q-40 46 0 46Q40 46 40 30V-34Z", "url(#mesh)", E) + range(5).map((i) => line(`M-36 ${-18 + i * 13}Q0 ${-8 + i * 13} 36 ${-18 + i * 13}`, "#0c0f20", 2.5, 'opacity=".5"')).join("")
-    + ellipse(0, -36, 40, 15, "#20253f", E) + ellipse(0, -37, 29, 9, "none", 'stroke="#5ff5e2" stroke-width="6"') + `<g filter="url(#g)" opacity=".9">${ellipse(0, -37, 29, 9, "none", 'stroke="#5ff5e2" stroke-width="7"')}</g>`
-    + `<g transform="translate(0 18) scale(${p.toFixed(3)})">${circle(0, 0, 21, "#0c0f20", ink(5))}${circle(0, 0, 14, "url(#cone)")}${circle(0, 0, 6, "#0c0f20")}</g>`
-    + led("M-31 -16L-8 -8L-10 0L-30 -4Z") + mirror(led("M-31 -16L-8 -8L-10 0L-30 -4Z"))
-    + range(2).map((i) => (f + i) % 4 < 2 ? both(line(`M${54 + i * 13} ${-14 - i * 5}Q${64 + i * 15} 8 ${54 + i * 13} ${30 + i * 5}`, "#5ff5e2", 5, `opacity="${0.8 - i * 0.3}"`)) : "").join("");
+  const cone = `<g transform="translate(-42 10) scale(${p.toFixed(3)})">${circle(0, 0, 25, "#0c0f20", T)}${circle(0, 0, 20, "url(#cone)")}${circle(0, 0, 11, "#fff", ink(3))}${circle(3, 2, 5, INK)}</g>` + fill("M-70 -20L-18 -5L-21 6Q-44 -10 -68 0Z", "#2b3157", T);
+  const bars = range(6).map((i) => { const b = 4 + Math.abs(Math.sin(i * 1.7 + f * 1.57)) * 11; return rect(-23 + i * 8, -9 - b, 5.5, b, 1, i > 3 ? "#ff8a2e" : "#5ff5e2"); }).join("");
+  return both(rect(-58, 42, 22, 10, 4, "#171a2c", T)) + line("M50 -30L74 -58", INK, 9) + line("M50 -30L74 -58", "#cfd6ea", 3) + circle(75, -59, 4.5, "#ff4d5e", ink(3))
+    + line("M-46 -28V-48Q-46 -53 -40 -53H40Q46 -53 46 -48V-28", INK, 16) + line("M-46 -28V-48Q-46 -53 -40 -53H40Q46 -53 46 -48V-28", "#8b95bd", 7)
+    + rect(-74, -32, 148, 78, 14, "url(#mesh)", E) + line("M-62 -24H-34", "#fff", 5, 'opacity=".7"') + rect(-28, -27, 56, 21, 4, "#0c0f20", ink(4)) + bars
+    + both(cone) + rect(-15, 6, 30, 32, 5, "#0c0f20", T) + fill("M-11 11L-6 18L0 11L6 18L11 11V8H-11Z", "#fff") + fill("M-11 33L-6 26L0 33L6 26L11 33V36H-11Z", "#fff")
+    + range(2).map((i) => (f + i) % 4 < 2 ? both(line(`M${82 + i * 6} ${-8 - i * 7}Q${88 + i * 7} 10 ${82 + i * 6} ${28 + i * 7}`, "#5ff5e2", 4.5, `opacity="${0.8 - i * 0.3}"`)) : "").join("");
 }
-const SPEAKER_DEFS = BLUR + linear("mesh", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#8b95bd"], [0.35, "#59638c"], [1, "#232843"]]) + radial("cone", 'cx=".4" cy=".35" r=".8"', [[0, "#6a759e"], [1, "#20253f"]]);
+const SPEAKER_DEFS = linear("mesh", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#a78bff"], [0.45, "#5c48c9"], [1, "#241a5e"]]) + radial("cone", 'cx=".4" cy=".35" r=".8"', [[0, "#7ff7e8"], [1, "#0f5f6e"]]);
 
-// ── Endgegner ──
-
-/** Küchenwunder 3000: Küchenmaschine auf Saugfüßen, der Rührbesen dreht sich in der Schüssel */
-function mixer(f: number): string {
-  const w = wave(f) * 5;
-  const foot = (x: number, k: number) => line(`M${x} 84Q${x * 1.15} 100 ${x * 1.2 + k} 106`, INK, 24) + line(`M${x} 84Q${x * 1.15} 100 ${x * 1.2 + k} 106`, "#59638c", 12) + ellipse(x * 1.2 + k, 111, 23, 10, "#20253f", ink(7));
-  const eye = "M-52 -88L-10 -74L-14 -54Q-34 -48 -50 -62Z";
-  const whisk = `<g transform="translate(-52 -8)">${[-1, 0, 1].map((i) => line(`M0 -32C${(i * 34 + w * 2).toFixed(1)} -14 ${(i * 34 + w * 2).toFixed(1)} 24 0 38`, INK, 11) + line(`M0 -32C${(i * 34 + w * 2).toFixed(1)} -14 ${(i * 34 + w * 2).toFixed(1)} 24 0 38`, "#e4e9f8", 5)).join("")}</g>`;
-  return foot(-86, w) + foot(86, w) + foot(-30, -w) + foot(34, -w)
-    + fill("M34 80V-60H96Q112 -60 112 -40V80Z", "url(#mint)", ink(11)) + line("M102 -36V60", "#fff", 6, 'opacity=".5"')
-    + rect(-124, 66, 248, 26, 12, "url(#mint)", ink(11)) + line("M-108 74H40", "#eafff8", 5, 'opacity=".8"')
-    + whisk
-    + fill("M-116 6H12Q12 66 -22 72H-82Q-116 66 -116 6Z", "url(#steel)", ink(11)) + ellipse(-52, 6, 64, 14, "#f7d9a4", ink(8)) + ellipse(-66 + w, 4, 20, 5, "#fff3d6") + line("M-102 24Q-100 48 -84 60", "#fff", 7, 'opacity=".8"')
-    + fill("M-118 -50Q-118 -112 -54 -112H70Q116 -112 116 -72Q116 -36 82 -34H-88Q-118 -34 -118 -50Z", "url(#mint)", ink(11)) + line("M-96 -86Q-84 -100 -56 -100H54", "#f2fffb", 7, 'opacity=".85"')
-    + `<g transform="translate(-22 4)">${led(eye, "#ff4d5e")}${mirror(led(eye, "#ff4d5e"))}${both(circle(-32, -66, 6, "#fff"))}</g>`
-    + `<g transform="translate(78 -72)">${circle(0, 0, 22, "url(#steel)", ink(7))}<g transform="rotate(${f * 24})">${line("M0 0V-15", RED, 7)}</g></g>`
-    + rect(-94, -34, 84, 11, 4, "#1c2138") + rect(44, 2, 60, 26, 6, "#1c2138", ink(4)) + `<text x="74" y="22" font-family="Arial Black,Arial" font-weight="900" font-size="21" text-anchor="middle" fill="${GOLD}">3000</text>`
-    + both(line("M-122 -96Q-140 -112 -134 -128", INK, 14) + line("M-122 -96Q-140 -112 -134 -128", "#59638c", 6) + circle(-134, -130, 9, "#ff4d5e", ink(5)));
+/** Waschmaschine: rüttelt, die Wäsche dreht sich hinter dem Bullauge, eine Socke hängt schon heraus */
+function washer(f: number): string {
+  const s = [0, 2, 0, -2][f], eye = "M-25 -4L-5 6L-8 15L-24 9Z";
+  return both(fill("M-46 48H-24V60H-46Z", "#2a2f48", T)) + `<g transform="rotate(${s} 0 56)">` + rect(-58, -66, 116, 118, 12, "url(#wh)", E) + line("M-52 -36H52", INK, 4)
+    + rect(-47, -59, 34, 13, 4, "#8fa0c4", ink(4)) + circle(4, -52, 8, "#fff", ink(4)) + `<g transform="translate(4 -52) rotate(${f * 45})">${line("M0 0V-6", "#ff3d4f", 4)}</g>` + rect(22, -59, 28, 14, 3, "#0d2a2a", ink(4)) + rect(26, -54.5, f % 2 ? 19 : 12, 5, 1, "#5ff5e2")
+    + circle(0, 10, 41, "#aab4cf", E) + circle(0, 10, 31, "url(#wat)", T)
+    + `<g transform="rotate(${f * 90} 0 10)">${fill("M-24 10Q-20 -10 -4 -14Q-12 4 -8 18Q-18 24 -24 10Z", "#ff5c9a", 'opacity=".75"')}${fill("M24 10Q20 30 4 34Q12 16 8 2Q18 -4 24 10Z", "#ffd75e", 'opacity=".7"')}</g>` + fill("M-29 14Q-14 2 0 14T29 12Q26 38 0 40Q-26 38 -29 14Z", "#7fd6ff", 'opacity=".45"')
+    + led(eye, "#ff4d5e") + mirror(led(eye, "#ff4d5e")) + line("M-17 27L-10 22L-4 28L3 22L10 28L17 22", "#fff", 5)
+    + fill("M32 30Q50 32 52 50Q53 64 42 64Q32 63 33 50Q34 42 26 39Z", "#5fd6c4", T) + line("M36 50H50M34 42L47 38", "#fff", 5) + line("M-50 -28V34", "#fff", 5, 'opacity=".8"') + "</g>"
+    + [[-50, -76, 9], [-32, -84, 6], [54, -80, 8]].map(([x, y, r], i) => circle(x, y - ((f + i) % 4) * 4, r, "#bdeaff", 'stroke="#fff" stroke-width="3" opacity=".8"')).join("");
 }
-const MIXER_DEFS = BLUR + STEEL + linear("mint", 'x1="0" y1="0" x2=".4" y2="1"', [[0, "#a9f7e0"], [0.4, "#3fbf9f"], [1, "#0f5548"]]);
+const WASHER_DEFS = BLUR + linear("wh", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#ffffff"], [0.6, "#d3daea"], [1, "#8c96b4"]]) + radial("wat", 'cx=".5" cy=".35" r=".8"', [[0, "#3d86c9"], [1, "#0b1f45"]]);
 
-/** HELFI: schwebender Hausassistent mit Fliege, weißen Handschuhen und Dauerlächeln */
-function helfi(f: number, angry: boolean): string {
-  const w = wave(f) * 5, c = angry ? "#ff9a2e" : "#5ff5e2";
-  const eye = angry ? "M-54 -34L-14 -16L-16 0Q-38 6 -52 -10Z" : "M-52 -8Q-34 -42 -14 -8L-22 -4Q-34 -22 -44 -4Z";
-  const smile = angry ? "M-48 16L-36 26L-24 16L-12 27L0 16L12 27L24 16L36 26L48 16Q40 50 0 50Q-40 50 -48 16Z" : "M-40 16Q0 30 40 16Q30 46 0 46Q-30 46 -40 16Z";
-  const glove = (k: number) => `<g transform="translate(${-122 + k} ${30 - k * 1.4}) rotate(${k * 2})">${range(3).map((i) => rect(-22 + i * 14, -32, 13, 30, 6, "#fff", ink(6))).join("")}${rect(-26, -14, 48, 38, 15, "#fff", ink(7))}${rect(18, -10, 20, 14, 7, "#fff", ink(6))}${rect(-20, 20, 36, 14, 6, "#20253f", ink(6))}</g>`;
-  return ellipse(0, 104, 62, 16, c, 'opacity=".5" filter="url(#g2)"') + fill("M-44 78H44L30 98H-30Z", "#20253f", ink(8)) + ellipse(0, 98, 30, 6, c)
-    + glove(w) + mirror(glove(-w))
-    + line("M0 -98V-126", INK, 15) + line("M0 -98V-126", "#aab4cf", 6) + circle(0, -132, 13, c, ink(7))
-    + `<g transform="translate(0 -6)">${ellipse(0, 0, 102, 94, "url(#shell)", ink(11))}${line("M-78 -36Q-62 -76 -22 -84", "#fff", 9, 'opacity=".95"')}</g>`
-    + rect(-80, -58, 160, 112, 46, "#0a0d1d", ink(8)) + rect(-73, -51, 146, 98, 40, "url(#face)")
-    + led(eye, c) + mirror(led(eye, c)) + led(smile, c) + (angry ? "" : both(circle(-58, 14, 9, "#ff7aa8", 'opacity=".6"'))) + fill("M-62 -48Q-20 -56 10 -51L-30 44H-50Q-70 36 -73 4Z", "#fff", 'opacity=".07"')
-    + fill("M0 76L-40 58V96ZM0 76L40 58V96Z", "url(#bow)", ink(8)) + circle(0, 77, 11, "#c21d33", ink(6));
+/** Socke: Sockenpuppe mit Knopfaugen und großem Maul */
+function sock(f: number): string {
+  const s = [0, 6, 0, -6][f], open = [9, 14, 9, 5][f], button = (x: number, c: string) => circle(x, -45, 9.5, c, T) + line(`M${x - 3} -48L${x + 3} -42M${x + 3} -48L${x - 3} -42`, INK, 2.5);
+  return `<g transform="translate(0 4) skewX(${-s})">`
+    + fill("M-17 46V2Q-34 -4 -33 -24Q-32 -52 0 -52Q32 -52 33 -24Q34 -4 17 2V46Z", "url(#knit)", E) + `<clipPath id="so"><path d="M-17 46V2Q-34 -4 -33 -24Q-32 -52 0 -52Q32 -52 33 -24Q34 -4 17 2V46Z"/></clipPath>`
+    + `<g clip-path="url(#so)">${rect(-20, 10, 40, 8, 0, "#fff")}${rect(-20, 25, 40, 8, 0, "#fff")}${ellipse(0, -56, 26, 13, "#ff7a5c")}</g>` + rect(-22, 37, 44, 14, 6, "#fff", T) + line("M-12 41V47M-4 41V47M4 41V47M12 41V47", "#b9c4d8", 2.5)
+    + ellipse(0, -14, 24, open, "#5c1030", T) + ellipse(0, -14 + open * 0.55, 13, open * 0.4, "#ff7a9c") + button(-14, "#ffd75e") + button(14, "#ff8fc0")
+    + line("M-3 -54Q-8 -66 -1 -66M3 -54Q12 -64 5 -70", INK, 5) + line("M-26 -26Q-26 -36 -21 -40", "#dffff8", 4, 'opacity=".8"') + "</g>";
 }
-const HELFI_DEFS = (angry: boolean) => BLUR + blur("g2", 10) + radial("shell", 'cx=".36" cy=".22" r=".95"', [[0, "#ffffff"], [0.5, "#dfe5f5"], [0.85, "#98a2c4"], [1, "#5c6688"]])
-  + radial("face", 'cx=".5" cy=".4" r=".8"', angry ? [[0, "#4a1a0e"], [1, "#0d0710"]] : [[0, "#12394a"], [1, "#070b18"]]) + linear("bow", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#ff7a88"], [0.5, "#e32c40"], [1, "#7d1020"]]);
+const SOCK_DEFS = linear("knit", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#8ff0de"], [0.5, "#36b8a6"], [1, "#126a66"]]);
 
 // ── Einrichtung und Essen ──
 
@@ -131,11 +121,10 @@ export const FOOD_TINT = [0xe0a04a, 0xe8303c, 0xffd36a, 0xff8a1f, 0x7a4320];
 export const HOUSE_SPRITES = {
   vacuum: anim(range(4).map(vacuum), [-72, -54, 144, 114], 0.68, VACUUM_DEFS),
   toaster: anim(range(4).map(toaster), [-72, -86, 164, 146], 0.62, TOASTER_DEFS),
-  phone: anim(range(4).map(phone), [-74, -80, 150, 156], 0.56, PHONE_DEFS),
-  speaker: anim(range(4).map(speaker), [-92, -64, 184, 122], 0.7, SPEAKER_DEFS),
-  mixer: anim(range(4).map(mixer), [-156, -150, 312, 280], 0.9, MIXER_DEFS),
-  helfi: anim(range(4).map((f) => helfi(f, false)), [-180, -154, 360, 286], 0.82, HELFI_DEFS(false)),
-  helfiAngry: anim(range(4).map((f) => helfi(f, true)), [-180, -154, 360, 286], 0.82, HELFI_DEFS(true)),
+  phone: anim(range(4).map(phone), [-76, -76, 152, 150], 0.56, PHONE_DEFS),
+  speaker: anim(range(4).map(speaker), [-100, -70, 200, 128], 0.62, SPEAKER_DEFS),
+  washer: anim(range(4).map(washer), [-76, -106, 152, 174], 0.74, WASHER_DEFS),
+  sock: anim(range(4).map(sock), [-46, -74, 92, 132], 0.5, SOCK_DEFS),
   bed: sprite(bed, [-100, -70, 200, 160], 1, BLUR + radial("soil", 'cx=".4" cy=".3" r=".9"', [[0, "#6d4630"], [1, "#2a170f"]]) + linear("stone", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#aab2c4"], [1, "#565e74"]])),
   gnome: sprite(gnome, [-48, -92, 96, 156], 0.86, BLUR + linear("hat", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#ff7a88"], [0.5, "#e32c40"], [1, "#7d1020"]])),
   tv: sprite(tv, [-80, -92, 160, 170], 0.92, BLUR + STEEL + linear("woodtv", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#a8683c"], [1, "#4a2814"]]) + radial("snow", 'cx=".45" cy=".4" r=".8"', [[0, "#2c5a72"], [1, "#0a1424"]])),

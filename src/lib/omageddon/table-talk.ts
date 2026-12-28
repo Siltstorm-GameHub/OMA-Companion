@@ -56,7 +56,7 @@ export function tableTalk(g: OmageddonEngine): Talk {
   return { hero, happy: pool === FLAWLESS || pool === RICH || pool === HEIRLOOM, text: text.replace("{boss}", next.boss ? inSentence(ENEMIES[next.boss].name) : ""), aboutRoom: pool === ROOM[next.room] };
 }
 
-/** Name mitten im Satz: „der Vollautomat“, „das Küchenwunder 3000“, aber „HELFI“ */
+/** Name mitten im Satz: „der Vollautomat“, „das Küchenwunder 3000“, aber „ALLY“ */
 const inSentence = (name: string): string => name.replace(/^Der /, "der ").replace(/^Küchenwunder/, "das Küchenwunder");
 
 /** Wer am Tisch sitzt */

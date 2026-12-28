@@ -17,9 +17,11 @@ test("Jeder Takt ist voll, hat einen Akkord, und lange Töne passen meistens daz
     s.tune.forEach((bar, b) => {
       assert.equal(bar.length, s.beats, `${id}, Takt ${b + 1}`);
       bar.forEach((n, at) => {
-        if (typeof n !== "number" || (at % (s.beats === 6 ? 2 : 4) && bar[at + 1] !== "-")) return;
+        if (typeof n !== "number" || (at % 4 && bar[at + 1] !== "-")) return;
         strong++;
-        if (chordAt(s, b, at).includes(n % 12)) fits++;
+        const tones = chordAt(s, b, at);
+        // Im Jazz klingen auch None und Tredezime zum Akkord
+        if (tones.includes(n % 12) || (s.style === "cafe" && [2, 9].includes((n - tones[0] + 120) % 12))) fits++;
       });
     });
     assert.ok(fits / strong > 0.9, `${id}: ${fits} von ${strong}`);
@@ -60,6 +62,10 @@ test("Klänge sind sauber: nicht übersteuert, kein Knacken am Ende", () => {
     for (const v of data) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); }
     assert.ok(peak > 0.1 && peak < 1 && data.length < RATE * 3.1, s.id);
     assert.ok(Math.abs(data[data.length - 1]) < 0.001, s.id);
+    // Jede Tonhöhe ist gleich zu Beginn gut zu hören, auch ganz oben
+    let loud = 0;
+    for (let i = 0; i < RATE * 0.35; i++) loud += (data[i] ?? 0) ** 2;
+    assert.ok(isDrum(s.id) || Math.sqrt(loud / (RATE * 0.35)) > 0.09, `${s.id} ${s.root} zu leise`);
   }
 });
 

@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARENA_H, ARENA_W, ENEMIES, FIRST_BOSS_WAVE, HELFI, ROOMS, type EnemyKind, type HeroId, SCENARIOS } from "./data";
+import { ARENA_H, ARENA_W, CRASH, ENEMIES, FIRST_BOSS_WAVE, GLITCH, ALLY, ROOMS, type EnemyKind, type HeroId, SCENARIOS, WASHER } from "./data";
 import { blockGap, Cmd, OmageddonEngine, PLAYER_RADIUS, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
 
@@ -155,7 +155,7 @@ test("Küchenwunder 3000 saugt die Figur an und wirft dann Zutaten", () => {
   assert.ok(g.bombs.length >= 3 && g.bombs.every((b) => b.food > 0));
 });
 
-test("HELFI sperrt ab, ruft Geräte und wird zum Absturz; erst dessen Ende beendet den Lauf", () => {
+test("ALLY sperrt ab, ruft Geräte und wird zum Absturz; erst dessen Ende beendet den Lauf", () => {
   const g = at(10);
   g.marks.push({ id: 1, x: 750, y: 190, t: 1, kind: "helfi" });
   g.tick();
@@ -172,12 +172,12 @@ test("HELFI sperrt ab, ruft Geräte und wird zum Absturz; erst dessen Ende beend
   run(g, 5, boss);
   assert.equal(g.hp, hp);
   g.hurtCd = 0;
-  assert.ok(run(g, HELFI.fenceWarn + 20, boss, () => g.hp < hp).some((x) => x.type === "hurt"));
+  assert.ok(run(g, ALLY.fenceWarn + 20, boss, () => g.hp < hp).some((x) => x.type === "hurt"));
 
-  boss.hp = boss.maxHp * (HELFI.callBelow - 0.01);
+  boss.hp = boss.maxHp * (ALLY.callBelow - 0.01);
   assert.ok(run(g, 3, boss).some((x) => x.type === "phase" && x.phase === 2));
   assert.ok(run(g, 700, boss, () => false).some((x) => x.type === "call"));
-  boss.hp = boss.maxHp * (HELFI.crashBelow - 0.01);
+  boss.hp = boss.maxHp * (ALLY.crashBelow - 0.01);
   assert.ok(run(g, 3, boss).some((x) => x.type === "phase" && x.phase === 3));
   assert.equal(g.bossEnemy?.kind, "boss");
   assert.equal(g.fences.length, 0);
@@ -186,4 +186,51 @@ test("HELFI sperrt ab, ruft Geräte und wird zum Absturz; erst dessen Ende beend
   g.tick();
   assert.equal(g.phase, "won");
   assert.ok(g.bossBeaten);
+});
+
+test("Glitch springt mit Abstand neben Oma und schießt erst danach", () => {
+  const g = at(6), e = put(g, "glitch", 750, 200);
+  e.t = GLITCH.every;
+  run(g, 5, e, () => e.mode === 1);
+  const goal = [e.ax, e.ay];
+  const ev = run(g, GLITCH.flicker + 1, e, () => e.mode === 0);
+  assert.ok(ev.some((x) => x.type === "blink") && !ev.some((x) => x.type === "enemyShot"));
+  assert.deepEqual([e.x, e.y], goal);
+  assert.ok(dist(e.x - g.x, e.y - g.y) > GLITCH.min * 0.7);
+  assert.ok(run(g, GLITCH.aim + 1, e).some((x) => x.type === "enemyShot"));
+});
+
+test("Waschmaschine: höchstens eine auf einmal, am Ende springen Socken heraus", () => {
+  const g = at(7, "heinz"), e = put(g, "washer", g.x + 90, g.y, 1);
+  g.turrets.push({ id: 1, x: e.x - 60, y: e.y, cd: 0, since: 0, dx: 1, dy: 0 } as OmageddonEngine["turrets"][number]);
+  run(g, 60, e, () => g.kills > 0);
+  assert.equal(g.marks.filter((m) => m.kind === "sock").length, WASHER.socks);
+
+  for (const wave of [6, 7, 8, 9]) {
+    const h = at(wave);
+    let most = 0, seen = 0;
+    for (let i = 0; i < 2400 && h.phase === "wave"; i++) {
+      h.hp = h.stats.maxHp;
+      h.x = h.y = 60;
+      h.enemies = h.enemies.filter((x) => x.kind === "washer");
+      h.tick();
+      const n = h.enemies.filter((x) => x.kind === "washer").length + h.marks.filter((m) => m.kind === "washer").length;
+      most = Math.max(most, n);
+      seen += n;
+    }
+    assert.ok(seen > 0 && most === 1, `Welle ${wave}: ${most}`);
+  }
+});
+
+test("Der Absturz: Schüsse bleiben stehen und fliegen gemeinsam weiter", () => {
+  const g = at(10), e = put(g, "boss", 750, 200);
+  run(g, 400, e, () => g.shots.length > 0);
+  assert.ok(g.shots.length >= 5 && g.shots.every((s) => s.fly! > 0));
+  g.x = g.y = 40;
+  for (let i = 0; i < CRASH.fly + 2; i++) { g.hp = 99; g.tick(); }
+  const s = g.shots.find((x) => x.hold)!, x = s.x;
+  for (let i = 0; i < 20; i++) { g.hp = 99; g.tick(); }
+  assert.equal(s.x, x);
+  for (let i = 0; i < CRASH.hold; i++) { g.hp = 99; g.tick(); }
+  assert.ok(s.x !== x && !s.hold);
 });

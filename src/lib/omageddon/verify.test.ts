@@ -39,5 +39,5 @@ test("Spiel geändert? Dann GAME_VERSION erhöhen und den Fingerabdruck hier anp
     const { game } = playBot(100 + i, w, 14, { hero: HERO_IDS[i % 5], unlocked: ALL, danger: 1 + (i % 5), guest: GUEST_IDS[i] });
     return `${game.score}/${game.frame}`;
   }).join(" ");
-  assert.deepEqual({ version: GAME_VERSION, print }, { version: 10, print: "20345/20933 34567/23342 47200/25155 56460/24012 46275/18932 20105/21438" });
+  assert.deepEqual({ version: GAME_VERSION, print }, { version: 11, print: "21570/22181 32377/21391 46024/24898 55200/25433 39388/15760 20060/20751" });
 });

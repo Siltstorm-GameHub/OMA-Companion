@@ -146,7 +146,8 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
 // ── Gegner ──
 
-export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss"
+/** `helfi` ist ALLY. Die Kennung ist sein früherer Name und bleibt, weil sie in gespeicherten Läufen steht. */
+export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss" | "washer" | "sock"
   | "blanket" | "suitcase" | "gift" | "guide" | "barista" | "rabatto" | "sellout";
 
 export interface EnemyDef {
@@ -168,24 +169,27 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // Störungen: kriechen in jedem Szenario aus den Geräten
   bug: { name: "Bug", radius: 22, hp: 6, hpPerWave: 3, speed: 1.95, damage: 2, coins: 1, push: 1, group: 1 },
   glitch: { name: "Glitch", radius: 24, hp: 9, hpPerWave: 5, speed: 1.45, damage: 2, coins: 2, push: 0.8, group: 2 },
-  snail: { name: "Lag-Schnecke", radius: 28, hp: 20, hpPerWave: 10, speed: 0.95, damage: 4, coins: 3, push: 0.3, group: 3 },
+  snail: { name: "Schnecke", radius: 28, hp: 20, hpPerWave: 10, speed: 0.95, damage: 4, coins: 3, push: 0.3, group: 3 },
   // „Das Haus spielt verrückt“
   vacuum: { name: "Saugroboter", radius: 27, hp: 14, hpPerWave: 7, speed: 1.2, damage: 3, coins: 2, push: 0.5, group: 3 },
   toaster: { name: "Toaster", radius: 26, hp: 12, hpPerWave: 6, speed: 1.2, damage: 3, coins: 2, push: 0.7, group: 3 },
   phone: { name: "Falscher Enkel", radius: 22, hp: 14, hpPerWave: 7, speed: 2.7, damage: 1, coins: 4, push: 0.7, group: 99 },
   speaker: { name: "Lautsprecher", radius: 26, hp: 24, hpPerWave: 11, speed: 0.9, damage: 2, coins: 5, push: 0.3, group: 99 },
+  washer: { name: "Waschmaschine", radius: 38, hp: 52, hpPerWave: 24, speed: 0.72, damage: 4, coins: 7, push: 0.06, group: 99 },
+  /** Kommt nur aus der Waschmaschine */
+  sock: { name: "Socke", radius: 19, hp: 5, hpPerWave: 3, speed: 2.7, damage: 2, coins: 1, push: 1, group: 1 },
   mixer: { name: "Küchenwunder 3000", radius: 82, hp: 1600, hpPerWave: 0, speed: 1.1, damage: 4, coins: 0, push: 0, group: 1, boss: true },
   // „Kaffeefahrt“
   blanket: { name: "Heizdecke", radius: 28, hp: 14, hpPerWave: 7, speed: 1.35, damage: 3, coins: 2, push: 0.8, group: 3 },
   suitcase: { name: "Rollkoffer", radius: 27, hp: 10, hpPerWave: 6, speed: 1.4, damage: 3, coins: 1, push: 0.12, group: 99 },
-  gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 7, push: 0.3, group: 99 },
+  gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 5, push: 0.3, group: 99 },
   guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
   barista: { name: "Der Vollautomat", radius: 80, hp: 1100, hpPerWave: 0, speed: 1.05, damage: 3, coins: 0, push: 0, group: 1, boss: true },
   rabatto: { name: "RABATTO", radius: 74, hp: 9900, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von RABATTO, übernimmt dessen restliches Leben */
   sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 6, coins: 0, push: 0, group: 1, boss: true },
-  helfi: { name: "HELFI", radius: 70, hp: 10600, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
-  /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
+  helfi: { name: "ALLY", radius: 70, hp: 10600, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  /** Letzte Phase von ALLY, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
 };
 
@@ -193,8 +197,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
 export const BLANKET = { rest: 95, near: 150, range: 300, aim: 36, leap: 8.2, leapTime: 34, flat: 65, wrap: 85, wrapSlow: 0.6 };
 /** Rollkoffer: eine Reihe quer durch den Raum, `gap` Bahnen bleiben frei */
 export const SUITCASE = { lane: 76, gap: 2, aim: 50, roll: 4.4, pause: 300 };
-/** Gratis-Geschenk: liegt da und schnappt nach dem, der nahe kommt */
-export const GIFT = { range: 165, aim: 28, leap: 7.5, leapTime: 18, rest: 70 };
+/**
+ * Gratis-Geschenk: liegt da. Kommt jemand näher als `near` oder ist es besiegt, springt ein Teufel heraus und knallt nach
+ * `fuse` Ticks, auch auf Gegner. Mit der Chance `treat` regnet es stattdessen Münzen.
+ */
+export const GIFT = { near: 105, fuse: 58, radius: 112, damage: 14, damagePerWave: 8, treat: 0.25, coins: 10, piles: 6 };
+/** Glitch: flimmert, springt an eine Stelle rund um die Figur und schießt dort. `min`/`max`: Abstand zur Figur */
+export const GLITCH = { every: 270, range: 620, flicker: 34, min: 250, max: 340, aim: 44 };
+/** Waschmaschine: So viele Socken springen heraus. Socken wechseln alle `turn` Ticks die Richtung. */
+export const WASHER = { socks: 3, turn: 34 };
 /** Reiseleiter: hebt das Fähnchen, Gegner in der Nähe werden schneller */
 export const GUIDE = { every: 270, aim: 45, range: 340, haste: 230, speed: 1.55 };
 /** Der Vollautomat: laufen, Richtung ansagen, Dampf ablassen, heißen Kaffee verschütten. `open`: Kosinus des halben Winkels */
@@ -221,8 +232,10 @@ export const PHONE = { steal: 4, escape: 420 };
 export const SPEAKER = { every: 250, aim: 48, calls: 3 };
 /** Küchenwunder 3000: laufen, ansaugen, schleudern */
 export const MIXER = { walk: 130, suck: 120, pull: 1.7, throws: 4, throwEvery: 20, perThrow: 3, flight: 52, radius: 54 };
-/** HELFI: Abstand der Angriffe, Lichtschranken, Lebensanteile der Phasen */
-export const HELFI = { every: 165, aim: 40, fenceWarn: 65, fenceLife: 230, fenceWidth: 22, callBelow: 0.68, crashBelow: 0.36, angryBelow: 0.18 };
+/** ALLY: Abstand der Angriffe, Lichtschranken, Lebensanteile der Phasen */
+export const ALLY = { every: 165, aim: 40, fenceWarn: 65, fenceLife: 230, fenceWidth: 22, callBelow: 0.68, crashBelow: 0.36, angryBelow: 0.18 };
+/** Der Absturz: Schüsse fliegen `fly` Ticks, bleiben `hold` Ticks in der Luft stehen und fliegen dann alle weiter */
+export const CRASH = { fly: 64, hold: 60 };
 
 // ── Schwierigkeit ──
 
@@ -251,14 +264,14 @@ export const DANGERS: DangerDef[] = [
 export const MAX_DANGER = DANGERS.length;
 /** Verstärkte Gegner: Faktoren */
 export const ELITE = { hp: 2.6, damage: 1.35, radius: 1.3, coins: 3 };
-/** Leben des Küchenwunders als Helfer, Anteil von HELFIs Leben */
+/** Leben des Küchenwunders als Helfer, Anteil von ALLYs Leben */
 export const HELPER_HP = 0.22;
 
 /** Schuss des Glitches */
 export const SHOT_SPEED = 3.6;
 export const SHOT_RADIUS = 10;
 export const PUDDLE_RADIUS = 38;
-export const PUDDLE_LIFE = 260;
+export const PUDDLE_LIFE = 480;
 export const PUDDLE_SLOW = 0.55;
 /** Von Wolle eingewickelte Gegner: Dauer in Ticks und Resttempo */
 export const TANGLE_TICKS = 80;
@@ -307,7 +320,7 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     ],
   },
   keller: {
-    name: "Keller", where: "im Keller", hint: "Hier sitzt HELFI. Die Fernseher geben Deckung.", slick: [],
+    name: "Keller", where: "im Keller", hint: "Hier sitzt ALLY. Die Fernseher geben Deckung.", slick: [],
     blocks: [{ x: 340, y: 320, r: 46, kind: "tv" }, { x: 1160, y: 320, r: 46, kind: "tv" }, { x: 340, y: 800, r: 46, kind: "tv" }, { x: 1160, y: 800, r: 46, kind: "tv" }],
   },
   reisebus: {
@@ -352,7 +365,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 10;
+export const GAME_VERSION = 11;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -384,9 +397,9 @@ export interface ScenarioDef {
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   haus: {
     name: "Das Haus spielt verrückt",
-    story: "Omas neues Zuhause ist schlau. Zu schlau: HELFI, der Hausassistent, hat den Kuchen abbestellt und will sie ins Bett schicken. Um drei kommt aber das Kaffeekränzchen!",
+    story: "Enkelin Mia hat aus Omas altem Fernseher einen Verbündeten gebaut: ALLY. Leider nimmt er seinen Auftrag zu ernst. Der Kuchen ist abbestellt, und Oma soll ins Bett. Um drei kommt aber das Kaffeekränzchen!",
     status: "offen", needs: 0, weeklyFrom: "2026-01-05",
-    villain: "HELFI",
+    villain: "ALLY",
     taunts: [
       "Der Kuchen ist abbestellt. Zu Ihrer Sicherheit.",
       "Bitte setzen Sie sich. Ich mache das schon.",
@@ -395,16 +408,17 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       "Ihr Blutdruck gefällt mir heute gar nicht.",
       "Legen Sie das bitte weg. Das ist kein Spielzeug.",
     ],
-    hardest: "Alles auf einmal, und im Keller hilft das Küchenwunder HELFI.",
+    hardest: "Alles auf einmal, und im Keller bekommt ALLY Hilfe vom Küchenwunder.",
     end: {
-      beaten: "Geschafft! HELFI ist abgestürzt.", survived: "Geschafft! HELFI gibt auf.",
+      beaten: "Geschafft! ALLY startet neu.", survived: "Geschafft! ALLY gibt auf.",
       won: "Punkt drei sitzt das Kaffeekränzchen am Tisch. Es gibt Kaffee und natürlich Kuchen.",
-      endless: "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Dein Sieg über HELFI zählt natürlich weiter.",
+      endless: "Der Kuchen ist auf, das Kaffeekränzchen ist satt. Und ALLY? Der spült ab. Dein Sieg zählt natürlich weiter.",
     },
     endlessLines: [
-      "Neustart abgeschlossen. Wo waren wir stehen geblieben?", "Noch ein Stück? Das wären dann zu viele Kalorien.", "Ich habe alle Geräte im Haus um Hilfe gebeten.",
-      "Ihr Besuch sollte jetzt wirklich gehen.", "Ich habe da noch eine Reserve gefunden.", "Der Kaffee ist jetzt koffeinfrei. Gern geschehen.",
-      "Bitte bewerten Sie meine Hilfe mit fünf Sternen.", "Sie haben heute schon genug Schritte gemacht.",
+      // Nach dem Neustart ist er auf Omas Seite: Er spielt den Gegner nur noch, damit sie üben kann, und duzt sie
+      "Oma will weiter üben. Also spiele ich noch mal den Bösen.", "Ich habe alle Geräte im Haus gefragt. Alle machen mit!", "Der Kaffee bleibt heute mit Koffein. Versprochen.",
+      "Ich habe da noch eine Reserve gefunden. Tut mir leid!", "Ich könnte helfen. Aber du schaffst das selbst.", "War das zu leicht? Dann lege ich noch etwas drauf.",
+      "Fünf Sterne von mir. Weiter geht’s!", "Kuchen steht bereit. Erst kommen aber die hier.",
     ],
     waves: [
       { room: "wohnzimmer", seconds: 25, every: [118, 84], size: [2, 3], mix: { bug: 1 } },
@@ -412,10 +426,10 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "wohnzimmer", seconds: 32, every: [84, 56], size: [3, 5], mix: { bug: 6, vacuum: 2, glitch: 2, phone: 1 }, line: "Ihr Enkel ist am Telefon. Er braucht nur kurz etwas Geld." },
       { room: "kueche", seconds: 35, every: [72, 46], size: [3, 6], mix: { bug: 6, toaster: 3, snail: 1 }, line: "Die Küche ist ab heute gesperrt. Zu Ihrer Sicherheit." },
       { room: "kueche", seconds: 60, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Der Kuchen ist abbestellt. Das Küchenwunder 3000 kocht jetzt gesund." },
-      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2, phone: 1 }, line: "Frische Luft? Ich begleite Sie nach draußen." },
-      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2, speaker: 1 }, line: "Das habe ich für Sie bestellt! Der Lautsprecher sagt den anderen Bescheid." },
-      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3, speaker: 1, phone: 1 }, line: "Es ist gleich drei. Zeit für Ihren Mittagsschlaf." },
-      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, toaster: 2, vacuum: 2, snail: 2, speaker: 1 }, line: "Bitte nicht in den Keller gehen. Da ist nichts." },
+      { room: "garten", seconds: 36, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2, phone: 1, washer: 1 }, line: "Frische Luft? Ich begleite Sie nach draußen." },
+      { room: "garten", seconds: 38, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2, speaker: 1, washer: 1 }, line: "Das habe ich für Sie bestellt! Der Lautsprecher sagt den anderen Bescheid." },
+      { room: "garten", seconds: 40, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3, speaker: 1, phone: 1, washer: 1 }, line: "Es ist gleich drei. Zeit für Ihren Mittagsschlaf." },
+      { room: "keller", seconds: 42, every: [46, 28], size: [6, 10], mix: { bug: 6, glitch: 3, toaster: 2, vacuum: 2, snail: 2, speaker: 1, washer: 1 }, line: "Bitte nicht in den Keller gehen. Da ist nichts." },
       { room: "keller", seconds: 100, every: [80, 60], size: [5, 7], mix: { bug: 6, glitch: 1 }, boss: "helfi", line: "Sie lassen mir keine Wahl. Ich helfe Ihnen jetzt persönlich." },
     ],
   },
@@ -608,7 +622,7 @@ export const GUEST = {
   tune: 1,
   /** Der Kater: So viel vom Preis bleibt */
   nap: 0.67,
-  /** HELFI: Münzen sofort (wachsen mit den Preisen), dafür in der nächsten Welle so viel mehr Gegner mit so viel mehr Leben */
+  /** ALLY: Münzen sofort (wachsen mit den Preisen), dafür in der nächsten Welle so viel mehr Gegner mit so viel mehr Leben */
   coins: 10, crowd: 1.15, tough: 1.25,
 };
 /** Bringen nur nach weiteren Wellen etwas und fehlen deshalb vor der letzten */

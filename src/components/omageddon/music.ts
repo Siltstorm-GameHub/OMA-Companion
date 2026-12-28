@@ -14,7 +14,7 @@ const AHEAD = 0.3;
 const MASTER = 0.42;
 /** Platz im Raum (links −1, rechts 1) und Hallanteil */
 const SEAT: Record<InstrumentId, [number, number]> = {
-  bass: [0, 0.05], tuba: [-0.15, 0.15], piano: [-0.25, 0.2], accordion: [0.2, 0.22], clarinet: [0.38, 0.3], trumpet: [-0.38, 0.3], strings: [0.1, 0.45], musicbox: [0.45, 0.4], synth: [-0.1, 0.12],
+  bass: [0, 0.03], guitar: [0.22, 0.22], egit: [-0.15, 0.16], rhodes: [-0.22, 0.2], piano: [-0.28, 0.22], marimba: [0.35, 0.25], strings: [0.1, 0.45], musicbox: [0.45, 0.35], synth: [-0.1, 0.12],
   kick: [0, 0.03], brush: [0.12, 0.15], snare: [0.08, 0.15], hat: [0.3, 0.08], crash: [-0.3, 0.3], tom: [-0.2, 0.2], block: [0.45, 0.25], clap: [0.05, 0.25], heart: [0, 0], crackle: [-0.45, 0.1],
 };
 
@@ -176,7 +176,7 @@ class GameMusic {
     src.connect(g).connect(to);
     src.start(start);
     if (isDrum(id)) return;
-    const release = id === "piano" || id === "bass" || id === "musicbox" ? 0.09 : 0.04;
+    const release = id === "synth" || id === "egit" ? 0.04 : id === "strings" ? 0.2 : 0.11;
     g.gain.setTargetAtTime(0, start + len, release);
     src.stop(start + len + release * 7);
   }

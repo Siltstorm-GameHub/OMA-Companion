@@ -55,9 +55,9 @@ export const GUESTS: Record<GuestId, GuestDef> = {
     thanks: "Schnurrrrr.",
   },
   helfi: {
-    name: "HELFI, ganz zerknirscht", offer: "Gibt dir sofort Münzen, dafür wird die nächste Welle härter", rule: "Es kommen mehr Gegner, und sie halten mehr aus.", button: "Hilfe annehmen",
-    says: ["Es tut mir leid. Darf ich diesmal wirklich helfen?", "Ich habe aufgeräumt! Na ja, fast. Hier sind ein paar Münzen.", "Ich spüre wieder so ein Flackern. Nimm die Münzen, schnell!"],
-    thanks: "Danke für dein Vertrauen! Oh. Da klopft schon jemand.",
+    name: "ALLY, frisch neu gestartet", offer: "Gibt dir sofort Münzen, dafür wird die nächste Welle härter", rule: "Es kommen mehr Gegner, und sie halten mehr aus.", button: "Hilfe annehmen",
+    says: ["Das war vor meinem Neustart! Darf ich diesmal helfen?", "Die Münzen lagen unter dem Sofa. Jemand sucht sie wohl noch.", "Kämpfen musst du selbst. Aber Münzen darf ich dir geben, oder?"],
+    thanks: "Gern geschehen! Oh. Da klopft schon jemand.",
   },
 };
 

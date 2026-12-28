@@ -10,6 +10,7 @@ import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
 import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import { AllyRestart } from "./AllyRestart";
 import { FeedbackForm } from "./FeedbackForm";
 import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow } from "./ui";
 
@@ -24,7 +25,7 @@ interface EndProps {
 }
 
 const sourceName = (s: DamageSource): string =>
-  s === "turret" ? "Heinz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
+  s === "turret" ? "Heinz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s === "geschenk" ? "Explodierte Geschenke" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
 
 /** Welche Waffe wie viel beigetragen hat */
 function DamageList({ g }: { g: OmageddonEngine }) {
@@ -68,6 +69,7 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
       {g.endless && <p className="mb-3 text-muted">{won ? "Der Kuchen ist restlos aufgegessen. Mehr geht wirklich nicht." : end.endless}</p>}
       {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
       {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{ENEMIES[g.hitBy].name}</b>.</p>}
+      {won && !g.endless && g.scenarioId === "haus" && <AllyRestart />}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
         {saving.state === "saving" && <p>Punkte. Dein Lauf wird gewertet …</p>}

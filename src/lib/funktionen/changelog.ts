@@ -31,6 +31,19 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Aus HELFI wird ALLY: In OMAgeddon wartet jetzt ein alter Fernseher mit Geweih als Endgegner auf dich, mit neuer Geschichte. Besiegst du ihn, startet Oma ihn neu, und er steht endlich auf deiner Seite.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Die Gegner in OMAgeddon sind überarbeitet: neue Figuren, neue Angriffe und eine Waschmaschine voller Socken. Alle Endgegner bewegen sich jetzt richtig, holen sichtbar aus und schauen dir nach.",
+    details: "- **Glitch:** Er springt an eine andere Stelle und schießt erst von dort. Wo es flimmert, taucht er auf\n- **Schnecke:** Ihre Schleimspur bleibt länger liegen\n- **Waschmaschine:** Neu im Haus ab Welle 6. Langsam und zäh, am Ende springen drei Socken heraus\n- **Gratis-Geschenke:** Ein Springteufel kommt heraus und knallt, auch zwischen anderen Gegnern. Ungefähr jedes vierte Mal regnet es stattdessen Münzen\n- **Der Absturz:** Seine Schüsse bleiben kurz in der Luft stehen und fliegen dann alle gleichzeitig weiter",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Die Musik in OMAgeddon klingt jetzt moderner und natürlicher: Gitarre, E-Piano und Marimba statt Akkordeon und Bläsern, dazu neue Melodien. Am Küchentisch läuft Kaffeehaus-Jazz mit Klavier, Bass und Besen.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Der Küchentisch in OMAgeddon ist wieder übersichtlich: Auf jeder Karte siehst du sofort, welcher Wert um wie viel steigt oder sinkt. Alles Weitere erscheint, wenn du die Beschreibung antippst.",
   },
   {

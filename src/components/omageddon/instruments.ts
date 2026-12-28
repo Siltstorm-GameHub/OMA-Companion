@@ -6,7 +6,7 @@
 
 export const RATE = 32000;
 
-export type MelodicId = "bass" | "piano" | "accordion" | "clarinet" | "trumpet" | "tuba" | "musicbox" | "synth" | "strings";
+export type MelodicId = "bass" | "guitar" | "egit" | "rhodes" | "piano" | "marimba" | "musicbox" | "synth" | "strings";
 export type DrumId = "kick" | "brush" | "snare" | "hat" | "crash" | "tom" | "block" | "clap" | "heart" | "crackle";
 export type InstrumentId = MelodicId | DrumId;
 
@@ -41,6 +41,63 @@ function struck(note: number, seconds: number, partials: [number, number, number
     const n = noise(note);
     let low = 0;
     for (let i = 0; i < RATE * 0.03; i++) out[i] += (low += (n() - low) * 0.25) * thump * (1 - i / (RATE * 0.03));
+  }
+  return out;
+}
+
+/** Gezupfte Saite: Ein kurzes Rauschen läuft im Kreis und wird bei jeder Runde dumpfer, wie auf einer echten Saite */
+function plucked(note: number, seconds: number, o: { decay: number; soft: number; dull: number }): Float32Array {
+  const f = freq(note), out = new Float32Array(Math.round(seconds * RATE)), n = noise(note * 31);
+  // Kurze Saiten laufen öfter im Kreis: je Runde weniger dämpfen, sonst verstummen hohe Töne sofort
+  const dull = o.dull * Math.min(1, (330 / f) ** 1.6);
+  const len = RATE / f - dull, size = Math.ceil(len) + 2, line = new Float32Array(size);
+  // Anzupfen: Die Saite wird nahe am Steg zur Spitze gezogen, der Finger rauscht dabei etwas
+  const whole = Math.floor(len - 0.1), part = len - whole, bend = (1 - part) / (1 + part);
+  let low = 0, sum = 0;
+  for (let i = 0; i < size; i++) {
+    const p = (i / len) % 1;
+    low += (n() - low) * Math.min(0.9, o.soft + f / 2500);
+    line[i] = (p < 0.16 ? p / 0.16 : (1 - p) / 0.84) + low * 0.55;
+    if (i >= size - whole) sum += line[i];
+  }
+  for (let i = 0; i < size; i++) line[i] -= sum / whole;
+  const loss = Math.exp(-1 / (f * o.decay));
+  let w = 0, before = 0, rest = 0, last = 0, x = 0;
+  for (let i = 0; i < out.length; i++) {
+    // Bruchteile eines Schritts verlustfrei verzögern, sonst wäre der Ton verstimmt
+    const a = line[(w - whole + size) % size];
+    x = bend * (a - x) + last;
+    last = a;
+    const y = loss * (x * (1 - dull) + before * dull);
+    before = x;
+    line[w] = y;
+    w = (w + 1) % size;
+    // Ruhelage abziehen, sonst zieht sie den Verstärker schief
+    rest += (y - rest) * 0.004;
+    out[i] = y - rest;
+  }
+  return out;
+}
+
+/** Holzkorpus: hebt die Tiefen um zwei Eigentöne an */
+function body(x: Float32Array): Float32Array {
+  const out = Float32Array.from(x);
+  for (const [f, gain] of [[112, 0.9], [215, 0.7]]) {
+    const r = Math.exp(-(Math.PI * 45) / RATE), a = 2 * r * Math.cos((2 * Math.PI * f) / RATE);
+    let y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) { const y = (x[i] - (x[i - 2] ?? 0)) * (1 - r * r) * 0.5 * gain + a * y1 - r * r * y2; y2 = y1; y1 = y; out[i] += y; }
+  }
+  return out;
+}
+
+/** E-Piano: ein Hammer schlägt eine Metallzunge an, laut angeschlagen glockig, danach rund */
+function epiano(note: number, seconds: number): Float32Array {
+  const w = (2 * Math.PI * freq(note)) / RATE, out = new Float32Array(Math.round(seconds * RATE)), life = 1.5 * 2 ** ((60 - note) / 26);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE, bark = 1.15 * Math.exp(-t * 3.2) + 0.18;
+    const tone = Math.sin(w * i + bark * Math.sin(w * i)) + 0.35 * Math.sin(w * 1.0012 * i);
+    const tine = w * 7 < 2.6 ? 0.11 * Math.sin(w * 7 * i) * Math.exp(-t * 16) : 0;
+    out[i] = (tone * Math.exp(-t / life) + tine) * Math.min(1, t / 0.003) * (1 + 0.07 * Math.sin(2 * Math.PI * 4.6 * t));
   }
   return out;
 }
@@ -112,18 +169,25 @@ function melodic(id: MelodicId, note: number): Float32Array {
   // Tiefe Saiten klingen länger nach
   const long = 2 ** ((60 - note) / 30);
   switch (id) {
-    case "bass": return struck(note, 1.3, [[1, 1, 0.5], [2, 0.6, 0.28], [3, 0.34, 0.16], [4, 0.2, 0.09], [5, 0.12, 0.06], [7, 0.06, 0.03]], 1.2);
+    case "bass": return plucked(note, 1.5, { decay: 0.75, soft: 0.16, dull: 0.5 });
+    case "guitar": return body(plucked(note, 2, { decay: 0.95 * long ** 0.5, soft: 0.34, dull: 0.42 }));
+    // Verstärker übersteuert, die Box schluckt die schrillen Höhen
+    case "egit": {
+      const x = plucked(note, 1.8, { decay: 1.7, soft: 0.5, dull: 0.3 });
+      let a = 0, b = 0;
+      for (let i = 0; i < x.length; i++) { a += (Math.tanh(x[i] * 9) - a) * 0.4; b += (a - b) * 0.4; x[i] = b * Math.exp((-i / RATE) * 1.1); }
+      return x;
+    }
+    case "rhodes": return epiano(note, 2.2);
+    case "marimba": return struck(note, 1, [[1, 1, 0.3 * long], [3.93, 0.28, 0.07], [9.4, 0.1, 0.025]], 0.5);
     case "piano": return struck(note, 1.9, Array.from({ length: 11 }, (_, k): [number, number, number] => {
       const h = k + 1;
-      return [h * Math.sqrt(1 + 0.0005 * h * h) * (k % 2 ? 1.0007 : 1), 1 / h ** 1.35, (0.75 * long) / h ** 0.75];
-    }).concat([[1.0016, 0.5, 1.1 * long]]), 0.35);
+      // Mit Filz gedämpft
+      return [h * Math.sqrt(1 + 0.0005 * h * h) * (k % 2 ? 1.0007 : 1), 1 / h ** 1.75, (0.75 * long) / h ** 0.75];
+    }).concat([[1.0008, 0.22, 1.1 * long]]), 0.6);
     case "musicbox": return struck(note, 1.6, [[1, 1, 0.55], [2.005, 0.18, 0.3], [5.4, 0.3, 0.09], [8.9, 0.12, 0.04]], 0.05);
-    case "accordion": return held(note, 2.6, { dull: falling(14, 1.25, 0.8), bright: falling(18, 0.95, 0.85), attack: 0.045, bloom: 0.25, voices: [-7, 0, 8] });
-    case "clarinet": return held(note, 2.2, { dull: falling(9, 1.5, 0.08), bright: falling(13, 1.05, 0.16), attack: 0.035, bloom: 0.2, vibrato: 0.004 });
-    case "trumpet": return held(note, 1.9, { dull: falling(8, 1.5), bright: [0.7, 0.9, 1, 0.85, 0.65, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08], attack: 0.022, bloom: 0.09, vibrato: 0.004 });
-    case "tuba": return held(note, 1, { dull: falling(6, 1.6), bright: [1, 0.8, 0.5, 0.3, 0.18, 0.1, 0.06], attack: 0.025, bloom: 0.1 });
     case "strings": return held(note, 3, { dull: falling(12, 1.4), bright: falling(18, 1.1), attack: 0.14, bloom: 0.8, vibrato: 0.003, voices: [-9, -3, 4, 10] });
-    // HELFI: hohl und kantig, ohne jede Wärme
+    // ALLY: hohl und kantig, ohne jede Wärme
     case "synth": {
       const out = held(note, 0.9, { dull: falling(17, 0.9, 0), bright: falling(17, 1.2, 0), attack: 0.003, bloom: 0.12, voices: [0, 5] });
       for (let i = 0; i < out.length; i++) out[i] = (Math.round(out[i] * 14) / 14) * (0.35 + 0.65 * Math.exp((-i / RATE) * 7));
@@ -134,8 +198,9 @@ function melodic(id: MelodicId, note: number): Float32Array {
 
 /** Vorberechnete Tonhöhen; dazwischen wird schneller oder langsamer abgespielt */
 const ROOTS: Record<MelodicId, number[]> = {
-  bass: [29, 35, 41, 47, 53], tuba: [29, 35, 41, 47], piano: [48, 54, 60, 66, 72, 78, 84, 90], accordion: [54, 60, 66, 72, 78, 84, 90], clarinet: [54, 60, 66, 72, 78, 84, 90],
-  trumpet: [54, 60, 66, 72, 78, 84], strings: [48, 54, 60, 66, 72, 78, 84], musicbox: [66, 72, 78, 84, 90, 96], synth: [36, 42, 48, 54, 60, 66, 72, 78, 84, 90],
+  bass: [29, 35, 41, 47, 53], guitar: [48, 54, 60, 66, 72, 78, 84, 90], egit: [42, 48, 54, 60, 66, 72, 78, 84], rhodes: [48, 54, 60, 66, 72, 78, 84, 90], piano: [48, 54, 60, 66, 72, 78, 84, 90], marimba: [54, 60, 66, 72, 78, 84, 90],
+  
+strings: [48, 54, 60, 66, 72, 78, 84], musicbox: [66, 72, 78, 84, 90, 96], synth: [36, 42, 48, 54, 60, 66, 72, 78, 84, 90],
 };
 const DRUMS: DrumId[] = ["kick", "brush", "snare", "hat", "crash", "tom", "block", "clap", "heart", "crackle"];
 

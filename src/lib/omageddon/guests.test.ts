@@ -97,7 +97,7 @@ test("Der Kater verbilligt genau ein Angebot, zieht einmal um und kommt nach dem
   }
 });
 
-test("HELFI zahlt sofort, und nur die nächste Welle wird härter", () => {
+test("ALLY zahlt sofort, und nur die nächste Welle wird härter", () => {
   const g = shop("helfi"), pay = g.visitPays();
   assert.ok(pay > 0 && g.apply(Cmd.Guest) && g.coins === 1000 + pay && g.helped);
   assert.ok(g.apply(Cmd.NextWave) && g.helped);

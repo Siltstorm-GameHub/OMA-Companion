@@ -16,17 +16,17 @@ const tag = (x: number, y: number, r: number) => `<g transform="translate(${x} $
 
 // ── Gegner ──
 
-/** Heizdecke: flatternde Karodecke mit glühenden Drähten und Stecker */
+/** Heizdecke: ein Karogespenst mit glühenden Drähten, das Kabel zieht es als Schwanz hinterher */
 function blanket(f: number): string {
-  const a = wave(f) * 7, b = wave(f + 1) * 7;
-  const body = `M-50 ${-34 + a}Q-24 ${-50 - a} 0 ${-38 + b}Q26 ${-26 + a} 50 ${-38 - b}Q58 0 ${50 + a * 0.5} ${34 + b}Q38 ${24 - b} 26 ${36 + a}Q12 ${46 - a} 0 ${34 - b}Q-14 ${24 + b} -26 ${36 - a}Q-40 ${46 + b} ${-52 - a * 0.5} ${32 - b}Q-58 0 -50 ${-34 + a}Z`;
-  const eye = "M-34 -14L-10 -3L-13 7Q-28 9 -33 -2Z";
-  const cord = `M48 24Q70 30 66 ${48 + a}T84 ${56 - a}`;
-  return line(cord, INK, 11) + line(cord, "#f4e7d0", 4) + rect(78, 48 - a, 16, 14, 4, "#2a2f45", T) + line(`M94 ${52 - a}h7M94 ${58 - a}h7`, "#ffd98a", 3)
+  const a = wave(f) * 5, b = wave(f + 1) * 5;
+  const body = `M-46 ${38 + a}Q-52 -4 -44 -22Q-36 -58 0 -58Q36 -58 44 -22Q52 -4 46 ${38 - b}Q38 ${28 - b} 31 ${38 + b}Q23 ${48 + b} 15 ${36 - a}Q8 ${28 - a} 0 ${40 + a}Q-8 ${50 + a} -16 ${37 + b}Q-23 ${28 + b} -31 ${40 - a}Q-39 ${48 - a} -46 ${38 + a}Z`;
+  const paw = (y: number) => fill(`M-42 -8Q-60 ${-26 + y} -68 ${-10 + y}Q-72 ${6 + y} -56 ${10 + y}Q-48 14 -42 14Z`, "url(#wool)", E), cord = `M40 30Q66 34 64 ${48 + a}T84 ${54 - a}`;
+  const wire = `M-60 ${20 + b}L-40 ${28 + b}L-24 ${18 + b}L-8 ${28 + b}L8 ${18 + b}L24 ${28 + b}L40 ${18 + b}L60 ${26 + b}`;
+  return line(cord, INK, 11) + line(cord, "#f4e7d0", 4) + rect(78, 46 - a, 16, 14, 4, "#2a2f45", T) + line(`M94 ${50 - a}h7M94 ${56 - a}h7`, "#ffd98a", 3) + paw(a) + mirror(paw(-a))
     + fill(body, "url(#wool)", E) + `<clipPath id="cl"><path d="${body}"/></clipPath><g clip-path="url(#cl)">`
-    + range(4).map((i) => rect(-52 + i * 28, -56, 11, 120, 0, "#fff3d6", 'opacity=".28"') + rect(-64, -40 + i * 24, 130, 9, 0, "#5a0f24", 'opacity=".3"')).join("")
-    + `<g opacity=".9" filter="url(#g)">${line(`M-60 ${22 + b}H-18Q-10 ${32 + b} 0 ${22 + b}T18 ${22 + b}H60M-60 -26H60`, "#ffb13d", 6)}</g>${line(`M-60 ${22 + b}H-18Q-10 ${32 + b} 0 ${22 + b}T18 ${22 + b}H60M-60 -26H60`, "#ffe08a", 2.5)}</g>`
-    + glowing(eye, "#ffe45c") + mirror(glowing(eye, "#ffe45c")) + fill("M-18 11L-9 17L0 11L9 17L18 11Q14 25 0 25Q-14 25 -18 11Z", "#2b0612", ink(4)) + tag(-46, -36, -24);
+    + range(4).map((i) => rect(-46 + i * 27, -62, 10, 120, 0, "#fff3d6", 'opacity=".34"') + rect(-64, -48 + i * 25, 130, 9, 0, "#5a0f24", 'opacity=".34"')).join("")
+    + `<g opacity=".9" filter="url(#g)">${line(wire, "#ffb13d", 7)}</g>${line(wire, "#ffe9a0", 3)}</g>` + line("M-34 -28Q-28 -48 -8 -50", "#ffe0c4", 5, 'opacity=".8"')
+    + both(ellipse(-16, -20, 12, 15, "#2b0612", ink(3)) + `<g opacity=".9" filter="url(#g)">${circle(-14, -17, 5, "#ffe45c")}</g>` + circle(-14, -17, 4.5, "#fff3a0")) + ellipse(0, 6 + a * 0.3, 9, 8 + b * 0.5, "#2b0612", ink(3));
 }
 const BLANKET_DEFS = BLUR + linear("wool", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#ff9a62"], [0.45, "#e0463c"], [1, "#7c1830"]]);
 
@@ -51,75 +51,32 @@ function gift(f: number): string {
     + `${range(3).map((i) => circle(-25 + i * 4, -2 + i * 14, 3.4, "#fff", 'opacity=".6"') + circle(24 - i * 3, 2 + i * 13, 3.4, "#fff", 'opacity=".6"')).join("")}`
     + `${f === 2 ? both(line("M-28 -4L-14 0", "#ffe45c", 4)) : ""}${rect(-42, -30, 84, 19, 6, "url(#paper)", E)}${rect(-9, -30, 18, 19, 0, "url(#ribbon)", ink(4))}${line("M-34 -24H-14", "#fff", 4, 'opacity=".6"')}<g transform="translate(0 -30)">${BOW}</g></g>`;
 }
-function giftOpen(f: number): string {
-  const up = [0, 5, 9, 5][f];
-  const teeth = "M-34 -14L-26 0L-18 -14L-10 0L-2 -14L6 0L14 -14L22 0L34 -14Z";
-  return rect(-36, -14, 72, 52, 6, "url(#paper)", E) + rect(-8, 6, 16, 32, 0, "url(#ribbon)", ink(4)) + fill(`M-36 -14L-32 ${-34 - up}H32L36 -14Q36 8 0 8Q-36 8 -36 -14Z`, "#3a0616", E)
-    + fill("M-14 2Q0 -18 16 0Q24 22 8 24Q0 24 -4 8Z", "#ff6f8f", ink(4)) + fill(teeth, "#fff", ink(3)) + `<g transform="translate(0 ${-20 - up * 2}) rotate(180)">${fill(teeth, "#fff", ink(3))}</g>`
-    + `<g transform="translate(0 ${-20 - up}) rotate(-9)">${rect(-42, -30, 84, 19, 6, "url(#paper)", E)}${rect(-9, -30, 18, 19, 0, "url(#ribbon)", ink(4))}<g transform="translate(0 -30)">${BOW}</g></g>`
-    + `<g transform="translate(0 ${-24 - up})">${glowing("M-30 -8L-10 1L-12 9L-29 5Z", "#ffe45c")}${mirror(glowing("M-30 -8L-10 1L-12 9L-29 5Z", "#ffe45c"))}</g>`;
+/** Der Springteufel aus dem Geschenk, wippt auf seiner Feder */
+function jack(f: number): string {
+  const s = [0, 7, 0, -7][f], up = [0, 5, 9, 5][f], coil = range(5).map((i) => [s * (i + 1) * 0.22, -16 - i * (8.5 + up * 0.2)] as const);
+  const top = -80 - up, x = s * 1.5;
+  return rect(-36, -14, 72, 52, 6, "url(#paper)", E) + rect(-8, -14, 16, 52, 0, "url(#ribbon)", ink(4)) + fill("M-34 -14H34L26 -5H-26Z", "#1a0b33")
+    + coil.map(([cx, cy]) => ellipse(cx, cy, 16, 6, "none", `stroke="${INK}" stroke-width="10"`) + ellipse(cx, cy, 16, 6, "none", 'stroke="#dfe5f5" stroke-width="4"')).join("")
+    + `<g transform="translate(${x} ${top}) rotate(${s})">${both(fill("M-24 -14Q-46 -34 -50 -8Q-40 -14 -28 2Z", "#ff3d4f", T) + circle(-50, -6, 6, "#ffd75e", ink(3)))}${circle(0, 0, 30, "url(#clown)", E)}${both(fill("M-22 -12L-5 -6L-8 3Q-19 4 -22 -12Z", "#fff", ink(3)) + circle(-12, -3, 3.4, INK))}${fill("M-19 9Q0 17 19 9Q14 25 0 25Q-14 25 -19 9Z", "#43101a", ink(4))}${fill("M-12 11L-7 18L-2 13ZM2 13L7 18L12 11Z", "#fff")}${circle(0, 3, 6, "#ff3d4f", ink(3))}${line("M-18 -20Q-8 -27 4 -26", "#f2ffe0", 4, 'opacity=".8"')}</g>`
+    + `<g transform="translate(50 ${-30 - up}) rotate(52)">${rect(-38, -9, 76, 18, 5, "url(#paper)", T)}${rect(-8, -9, 16, 18, 0, "url(#ribbon)", ink(3))}</g>`;
 }
-const GIFT_DEFS = BLUR + linear("paper", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#c79bff"], [0.5, "#7b3fd6"], [1, "#3a1780"]]) + linear("ribbon", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#fff0a8"], [0.5, "#ffc02e"], [1, "#b8700a"]]);
+const GIFT_DEFS = BLUR + linear("paper", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#c79bff"], [0.5, "#7b3fd6"], [1, "#3a1780"]]) + linear("ribbon", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#fff0a8"], [0.5, "#ffc02e"], [1, "#b8700a"]]) + radial("clown", 'cx=".36" cy=".25" r=".9"', [[0, "#d8ffb0"], [0.5, "#6fce3f"], [1, "#1f6a2a"]]);
 
-/** Reiseleiter: ein Megafon in Uniform, das Fähnchen geht hoch, wenn er ruft */
+/** Reiseleiter: ein Regenschirm mit Wimpel. Zusammengeklappt hüpft er auf dem Griff, zum Rufen spannt er sich auf. */
 function guide(f: number, up: boolean): string {
-  const s = [8, 0, -8, 0][f], w = wave(f) * 6;
-  const leg = (x: number, k: number) => line(`M${x} 36L${x + k * 0.6} 54`, INK, 14) + line(`M${x} 36L${x + k * 0.6} 54`, "#26356e", 6) + ellipse(x + 3 + k * 0.6, 58, 13, 7, "#1a1d30", T);
-  const hx = up ? 44 : 50, hy = up ? -24 : 14, top = up ? -92 : -48;
-  return leg(-13, s) + leg(13, -s)
-    + line(`M${hx} ${hy + 8}V${top}`, INK, 10) + line(`M${hx} ${hy + 8}V${top}`, "#e8c48a", 4) + fill(`M${hx} ${top}Q${hx + 20} ${top - 8 + w} ${hx + 44} ${top + 2}L${hx + 34} ${top + 16}L${hx + 44} ${top + 30}Q${hx + 20} ${top + 22 + w} ${hx} ${top + 30}Z`, "url(#flag)", T) + line(`M${hx + 8} ${top + 15}H${hx + 26}`, "#fff", 5)
-    + fill("M-28 40Q-32 -2 0 -4Q32 -2 28 40Z", "url(#coat)", E) + line("M0 2V36", INK, 3) + both(circle(-6, 12, 3, GOLD) + circle(-6, 24, 3, GOLD)) + fill("M-7 0L0 16L7 0Z", "#ff3d4f", ink(3))
-    + line(`M24 8L${hx} ${hy}`, INK, 14) + line(`M24 8L${hx} ${hy}`, "#3d56b8", 6) + circle(hx, hy, 9, "#fff", T) + line("M-24 8L-40 22", INK, 14) + line("M-24 8L-40 22", "#3d56b8", 6) + circle(-41, 24, 9, "#fff", T)
-    + fill("M-32 -46Q-36 -4 0 -2Q36 -4 32 -46Q30 -56 0 -56Q-30 -56 -32 -46Z", "url(#head)", E) + both(fill("M-24 -34L-6 -26L-8 -17Q-22 -16 -25 -26Z", "#fff", ink(3)) + circle(-14, -24, 4, INK))
-    + ellipse(0, -10, up ? 15 : 11, up ? 9 : 5, "#4a0f1c", ink(4)) + fill("M-36 -48Q-34 -74 0 -74Q34 -74 36 -48Q0 -58 -36 -48Z", "url(#coat)", E) + fill("M-34 -48Q0 -60 34 -48Q20 -38 0 -40Q-20 -38 -34 -48Z", "#10183a", T) + circle(0, -63, 6, GOLD, ink(3))
-    + (up ? line(`M-46 ${-18 - f * 2}L-62 ${-24 - f * 3}M-46 -8H-64M-46 2L-62 8`, "#ffd75e", 5) : "");
+  const w = wave(f) * 5, tip = up ? -84 : -78, face = up ? -47 : -20;
+  const stick = "M0 -10V46Q0 60 13 60Q24 60 24 49", flag = `M2 ${tip - 26}Q18 ${tip - 32 + w} 34 ${tip - 24}L28 ${tip - 16}L34 ${tip - 7}Q18 ${tip - 14 + w} 2 ${tip - 8}Z`;
+  const eyes = both(fill("M-22 -8L-4 0L-6 9Q-19 10 -22 -8Z", "#fff", ink(3)) + circle(-12, 1, 3.4, INK));
+  const canopy = up
+    ? fill("M-72 -18Q-66 -80 0 -82Q66 -80 72 -18Q59 -32 44 -20Q30 -32 15 -20Q0 -32 -15 -20Q-30 -32 -44 -20Q-59 -32 -72 -18Z", "url(#coat)", E)
+      + both(fill("M-44 -20Q-44 -58 0 -82Q-20 -60 -15 -20Q-30 -32 -44 -20Z", "#ffd04a", ink(3))) + line("M-58 -38Q-48 -64 -24 -72", "#e4ebff", 5, 'opacity=".8"')
+    : fill("M0 -78Q38 -40 44 20Q32 10 22 24Q11 14 0 27Q-11 14 -22 24Q-32 10 -44 20Q-38 -40 0 -78Z", "url(#coat)", E)
+      + both(fill("M0 -78Q-22 -40 -22 24Q-32 10 -44 20Q-38 -40 0 -78Z", "#ffd04a", ink(3))) + line("M-14 -34Q-20 -14 -23 4", "#fff6d0", 4, 'opacity=".9"') + rect(-44, 4, 88, 9, 4, "#e3203c", ink(4));
+  return line(stick, INK, 17) + line(stick, "#c98544", 8) + line("M-1 0V44", "#f0c48a", 2.5) + line(`M0 ${tip + 4}V${tip - 28}`, INK, 9) + line(`M0 ${tip + 4}V${tip - 28}`, "#e8c48a", 3.5) + fill(flag, "url(#flag)", T)
+    + `<g transform="rotate(${up ? w * 0.6 : 0})">${canopy}<g transform="translate(0 ${face}) scale(${up ? 1.2 : 1.45})">${eyes}${up ? ellipse(0, 16, 11, 7, "#4a0f1c", ink(4)) : line("M-8 13Q0 9 8 13", INK, 4.5)}</g></g>`
+    + (up ? both(line(`M-78 ${-52 - f * 2}L-92 ${-60 - f * 3}M-82 -36H-98`, "#ffd75e", 5)) : "");
 }
-const GUIDE_DEFS = linear("coat", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#6f8cff"], [0.5, "#2f49b0"], [1, "#141f5c"]]) + linear("flag", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#ff7a5c"], [1, "#e3203c"]]) + radial("head", 'cx=".4" cy=".3" r=".9"', [[0, "#fff6df"], [0.6, "#f0cfa0"], [1, "#a87848"]]);
-
-// ── Endgegner ──
-
-/** Der Vollautomat: Kaffeemaschine auf Beinen, zwei Düsen links und rechts, Bohnen im Kopf */
-function barista(f: number, angry: boolean): string {
-  const w = wave(f) * 6, drop = f * 9;
-  const leg = (x: number, k: number) => line(`M${x} 78Q${x * 1.2} 94 ${x * 1.15 + k} 104`, INK, 25) + line(`M${x} 78Q${x * 1.2} 94 ${x * 1.15 + k} 104`, "#717a94", 12) + ellipse(x * 1.15 + k, 110, 25, 11, "#20253f", ink(7));
-  const nozzle = line("M-94 -8Q-128 -10 -130 18", INK, 24) + line("M-94 -8Q-128 -10 -130 18", "#b9c0d2", 12) + fill("M-146 16H-114L-120 40H-140Z", "url(#chrome)", ink(7)) + ellipse(-130, 41, 9, 4, angry ? "#ffb13d" : "#e8f4ff");
-  const eye = angry ? "M-52 -44L-12 -28L-15 -10Q-36 -4 -50 -20Z" : "M-52 -34Q-34 -48 -14 -34L-14 -16Q-34 -8 -52 -18Z", c = angry ? "#ff5230" : "#ffc04a";
-  return leg(-52, w) + leg(52, -w) + both(nozzle)
-    + fill("M-54 -96L-66 -142H66L54 -96Z", "url(#glass)", ink(9)) + range(11).map((i) => `<g transform="translate(${-46 + (i % 6) * 18 + (i > 5 ? 9 : 0)} ${-104 - Math.floor(i / 6) * 13 + (((i + f) % 4) - 1.5)}) rotate(${i * 47})">${ellipse(0, 0, 9, 6.5, "#5a2f16", ink(3))}${line("M-6 0Q0 3 6 0", "#2a1208", 2)}</g>`).join("") + rect(-72, -152, 144, 15, 7, "#2a2f45", ink(7)) + line("M-50 -132L-44 -106", "#fff", 6, 'opacity=".6"')
-    + fill("M-98 78V-74Q-98 -98 -74 -98H74Q98 -98 98 -74V78Q98 88 88 88H-88Q-98 88 -98 78Z", "url(#shell)", ink(11)) + line("M-82 -66Q-82 -84 -64 -84H48", "#ffd9c0", 7, 'opacity=".85"') + line("M86 -56V64", "#ff9d7a", 4, 'opacity=".5"')
-    + rect(-72, -66, 144, 66, 15, "#160a0c", ink(8)) + glowing(eye, c) + mirror(glowing(eye, c)) + both(circle(-30, -26, 6, "#2a0a08"))
-    + rect(-58, 14, 116, 62, 9, "#0e0a10", ink(7)) + rect(-20, 10, 40, 16, 5, "url(#chrome)", ink(5)) + both(rect(-14, 24, 9, 9, 2, "#717a94", ink(3))) + both(line(`M-9.5 34V${44 + (drop % 12)}`, "#8a4a22", 5))
-    + fill("M-22 48H22L17 72H-17Z", "#fff", ink(5)) + line("M22 53Q34 54 30 63Q26 68 19 66", "#fff", 5) + ellipse(0, 49, 20, 4.5, "#5a2f16") + both(circle(-44, 30, 6, angry ? "#ff4d5e" : "#6ee787", ink(3)) + circle(-44, 48, 6, GOLD, ink(3)))
-    + `<g transform="translate(78 40) rotate(-12) scale(1.5)">${tag(0, 0, 0)}</g>`;
-}
-const BARISTA_DEFS = BLUR + CHROME + linear("shell", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#ff8a5c"], [0.4, "#c23428"], [1, "#4f0d1a"]]) + linear("glass", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#ffe9c888"], [0.5, "#c98f5a77"], [1, "#6b3a2099"]]);
-
-/**
- * RABATTO: Verkaufsautomat im Goldanzug mit Fliege und Haarteil, Ware hinter Glas. burst = der Anzug ist geplatzt.
- */
-function rabatto(f: number, burst: boolean): string {
-  const w = wave(f) * 6, b = wave(f + 1) * 4;
-  const leg = (x: number, k: number) => line(`M${x} 92L${x + k} 118`, INK, 32) + line(`M${x} 92L${x + k} 118`, burst ? "#717a94" : "#3a2a60", 18) + ellipse(x + 6 * Math.sign(x) + k, 126, 28, 12, "#1a1226", ink(7)) + ellipse(x + 2 * Math.sign(x) + k, 122, 12, 3, "#8d7ab8", 'opacity=".7"');
-  const sleeve = burst ? "#b9c0d2" : "#e0a92e", cuff = "#fff";
-  const arm = (x: number, y: number, hx: number, hy: number) => line(`M${x} ${y}Q${(x + hx) / 2 + (hx > 0 ? 16 : -16)} ${(y + hy) / 2 + 14} ${hx} ${hy}`, INK, 30) + line(`M${x} ${y}Q${(x + hx) / 2 + (hx > 0 ? 16 : -16)} ${(y + hy) / 2 + 14} ${hx} ${hy}`, sleeve, 17) + (burst ? "" : circle(hx, hy, 13, cuff, ink(5))) + circle(hx + (hx > 0 ? 9 : -9), hy - 6, 15, "#f7f3ff", ink(6));
-  const goods = [["#e0463c", "#ffd75e"], ["#1f8f97", "#7ff0df"], ["#7b3fd6", "#ffc02e"]];
-  const shelf = (y: number, k: number) => range(4).map((i) => { const c = goods[(i + k) % 3], x = -51 + i * 28, fall = burst && (i + k) % 3 === 0; return `<g transform="translate(${x} ${y + (fall ? 5 : 0)}) rotate(${fall ? 24 : 0})">${rect(0, 0, 19, 23, 3, c[0], ink(3))}${rect(3, 8, 13, 6, 1, c[1])}</g>`; }).join("") + line(`M-58 ${y + 27}H60`, "#c8d4f0", 4);
-  const eye = burst ? "M-48 -92L-10 -76L-14 -60Q-34 -54 -46 -70Z" : "M-46 -84Q-30 -98 -12 -82L-14 -66Q-30 -58 -46 -68Z", c = burst ? "#ff5230" : "#ffe45c";
-  const suit = burst
-    // Fetzen am Rand, Federn und Funken
-    ? fill("M-92 -28L-74 -14L-84 6L-66 22L-82 44L-62 58L-78 96H-92Z", "url(#gold)", ink(6)) + mirror(fill("M-92 -20L-70 -6L-86 18L-68 34L-80 60L-64 74L-76 96H-92Z", "url(#gold)", ink(6)))
-      + line(`M84 -112Q${104 + b} -132 ${92 + b} -146T${112 - b} -166`, INK, 9) + line(`M84 -112Q${104 + b} -132 ${92 + b} -146T${112 - b} -166`, "#dfe6ff", 4) + fill(`M-104 -${120 + f * 3}l9 13h-8l7 14l-18 -17h9z`, "#fff27a", ink(3))
-    : fill("M-92 -34L-62 -36L-22 98H-92Z", "url(#gold)", ink(7)) + mirror(fill("M-92 -34L-62 -36L-22 98H-92Z", "url(#gold)", ink(7))) + both(fill("M-74 -35L-50 -30L-38 18L-62 0L-52 -10Z", "#fff0b0", ink(5)) + circle(-34, 78, 6, "#fff0b0", ink(3)))
-      + fill("M0 -28L-30 -42V-12Z", "#e3203c", ink(5)) + fill("M0 -28L30 -42V-12Z", "#e3203c", ink(5)) + circle(0, -28, 8, "#ff7a8c", ink(4));
-  const hair = burst ? "" : fill("M-66 -122Q-70 -158 -22 -156Q22 -176 58 -148Q76 -138 66 -118Q40 -136 6 -130Q-34 -126 -66 -122Z", "url(#hair)", ink(8)) + line("M-46 -138Q-10 -152 36 -146", "#ffcf8a", 5, 'opacity=".7"');
-  return leg(-44, w) + leg(44, -w) + arm(-86, -6, -132, 34 - b) + arm(86, -8, 128, burst ? -66 + b * 2 : -52 + b * 2)
-    + rect(-92, -126, 184, 224, 24, "url(#case)", ink(11)) + line("M-76 -96Q-76 -112 -58 -112H40", "#f4e0ff", 7, 'opacity=".8"')
-    + rect(-70, -106, 140, 62, 18, "#120a20", ink(8)) + glowing(eye, c) + mirror(glowing(eye, c)) + both(circle(-28, -74, 5, "#2a0a08"))
-    + (burst ? line("M-30 -52L-18 -57L-6 -51L6 -57L18 -51L30 -56", "#ff5230", 6) : fill("M-30 -60Q0 -34 30 -60Q0 -50 -30 -60Z", "#fff", ink(3)))
-    + rect(-64, -34, 128, 96, 9, "#1a1030", ink(8)) + shelf(-30, 0) + shelf(4, 1) + shelf(36, 2) + fill("M-58 -28H-24L-54 40H-58Z", "#fff", 'opacity=".14"') + (burst ? line("M20 -34L6 -6L24 10L4 34L18 62M6 -6L-26 6", "#dfe6ff", 4) : "")
-    + rect(-34, 70, 68, 20, 6, "#120a20", ink(6)) + suit + hair + `<g transform="translate(${burst ? 136 : 138} ${(burst ? -92 : -80) + b * 2}) rotate(-14) scale(1.9)">${tag(0, 0, 0)}</g>`;
-}
-const RABATTO_DEFS = BLUR + linear("case", 'x1="0" y1="0" x2=".5" y2="1"', [[0, "#a477ff"], [0.45, "#5a2fb0"], [1, "#22104f"]]) + linear("gold", 'x1="0" y1="0" x2=".4" y2="1"', [[0, "#fff0a8"], [0.4, "#e0a92e"], [1, "#7d4c08"]]) + linear("hair", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#d98a3a"], [1, "#6e3512"]]);
+const GUIDE_DEFS = linear("coat", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#7f9bff"], [0.5, "#2f49b0"], [1, "#141f5c"]]) + linear("flag", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#ff7a5c"], [1, "#e3203c"]]);
 
 /** Glücksrad: acht Felder, reihum Rollkoffer, Heizdecken, Geschenke, Trostpreis. Feld 0 liegt oben unter dem Zeiger. */
 const WHEEL_COLORS = ["#1f8f97", "#e0463c", "#7b3fd6", "#e0a92e"];
@@ -179,17 +136,13 @@ export const TRIP_SPRITES = {
   blanket: anim(range(4).map(blanket), [-72, -66, 180, 140], 0.72, BLANKET_DEFS),
   suitcase: anim(range(4).map(suitcase), [-62, -86, 124, 150], 0.66, SUITCASE_DEFS),
   gift: anim(range(4).map(gift), [-60, -94, 120, 142], 0.66, GIFT_DEFS),
-  giftOpen: anim(range(4).map(giftOpen), [-60, -94, 120, 142], 0.66, GIFT_DEFS),
-  guide: anim(range(4).map((f) => guide(f, false)), [-76, -112, 184, 184], 0.6, GUIDE_DEFS),
-  guideCall: anim(range(4).map((f) => guide(f, true)), [-76, -112, 184, 184], 0.6, GUIDE_DEFS),
-  barista: anim(range(4).map((f) => barista(f, false)), [-160, -164, 320, 292], 0.86, BARISTA_DEFS),
-  baristaAngry: anim(range(4).map((f) => barista(f, true)), [-160, -164, 320, 292], 0.86, BARISTA_DEFS),
+  jack: anim(range(4).map(jack), [-90, -132, 180, 176], 0.72, GIFT_DEFS),
+  guide: anim(range(4).map((f) => guide(f, false)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
+  guideCall: anim(range(4).map((f) => guide(f, true)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
   seat: sprite(seat, [-70, -112, 140, 234], 1, BLUR + linear("plush", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#7a4fc0"], [1, "#2c1a66"]]) + linear("back", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#4a2f92"], [1, "#8a5ad6"]])),
   bench: sprite(bench, [-106, -50, 212, 98], 1, BLUR + linear("wood", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c98544"], [1, "#6e3d1a"]])),
   fountain: anim(range(4).map(fountain), [-150, -118, 300, 262], 1, BLUR + radial("water", 'cx=".5" cy=".4" r=".7"', [[0, "#5fc8ea"], [0.6, "#2377a8"], [1, "#123f70"]]) + linear("stone", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c8d0e4"], [1, "#76809f"]]) + linear("stone2", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#76809f"], [1, "#353c58"]])),
   stall: sprite(stall, [-128, -78, 256, 144], 1, BLUR + CHROME + linear("cloth", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#8a5ad6"], [1, "#3a1780"]])),
-  rabatto: anim(range(4).map((f) => rabatto(f, false)), [-180, -186, 360, 334], 0.86, RABATTO_DEFS),
-  sellout: anim(range(4).map((f) => rabatto(f, true)), [-180, -186, 360, 334], 0.86, RABATTO_DEFS + CHROME),
   wheel: sprite(wheel, [-108, -108, 216, 216], 0.9),
   pointer: sprite(pointer, [-24, -130, 48, 54], 0.9),
   priceTag: sprite(`<g transform="scale(2)">${tag(0, 0, 0)}</g>`, [-38, -26, 82, 52], 0.62),

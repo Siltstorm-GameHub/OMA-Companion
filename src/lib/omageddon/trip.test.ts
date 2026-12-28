@@ -193,10 +193,34 @@ test("Belohnung Heizdecke: ein Sieg genügt, für Mitglieder bis zur Freigabe ve
 test("Gratis-Geschenk bleibt liegen, bis jemand nahe kommt", () => {
   const g = at(4), e = put(g, "gift", 400, 550);
   run(g, 200, [e]);
-  assert.deepEqual([e.x, e.y, e.mode], [400, 550, 0]);
-  g.x = 400 + GIFT.range - 20;
+  assert.deepEqual([e.x, e.y, g.jacks.length], [400, 550, 0]);
+  g.x = 400 + GIFT.near - 20;
+  assert.ok(run(g, 3, [e], () => g.jacks.length > 0).some((x) => x.type === "jack"));
+  assert.ok(!g.enemies.includes(e));
+});
+
+test("Springteufel: knallt auf Oma und Gegner oder wirft Münzen, ungefähr jedes vierte Mal", () => {
+  const g = at(4), bug = put(g, "bug", 460, 550);
+  g.x = 400;
+  g.y = 600;
   g.hurtCd = 0;
-  assert.ok(run(g, 90, [e]).some((x) => x.type === "hurt"));
+  g.jacks.push({ id: 1, x: 400, y: 550, t: 3, damage: 3, treat: false });
+  const hp = bug.hp, ev = run(g, 4, [bug]);
+  assert.ok(ev.some((x) => x.type === "bang") && ev.some((x) => x.type === "hurt") && bug.hp < hp);
+  g.drops.length = 0;
+  g.x = 1200;
+  g.jacks.push({ id: 2, x: 400, y: 550, t: 3, damage: 3, treat: true });
+  assert.ok(!run(g, 4, []).some((x) => x.type === "hurt"));
+  assert.equal(g.drops.reduce((n, c) => n + c.value, 0), GIFT.coins + g.wave);
+
+  let treats = 0;
+  for (let i = 0; i < 400; i++) {
+    const e = put(g, "gift", g.x + 40, g.y);
+    g.jacks.length = 0;
+    run(g, 1, [e]);
+    treats += g.jacks[0].treat ? 1 : 0;
+  }
+  assert.ok(treats > 70 && treats < 130, String(treats));
 });
 
 test("Reiseleiter treibt Gegner in der Nähe an, entfernte nicht", () => {

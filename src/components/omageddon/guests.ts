@@ -5,6 +5,7 @@
 // und haben deshalb echte Augen statt leuchtender Brillen.
 
 import type { GuestId } from "@/lib/omageddon/data";
+import { ALLY_DEFS, allyArt } from "./ally";
 
 const K='#07070d',GOLD='#fbbf24';
 const ink=(w:number)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`,O=ink(13),T=ink(8);
@@ -105,14 +106,9 @@ const kater=f('M176 120C290 130 330 60 290 -10C276 -40 236 -26 250 4C266 40 240 
  +both(e(-118,206,66,40,'#f4f6fc',O)+l('M-138 200V222M-114 198V224',K,8))
  +`<g font-family="Georgia,serif" font-weight="700" fill="#fff" stroke="${K}" stroke-width="12" paint-order="stroke"><text x="-262" y="-190" font-size="92">Z</text><text x="-316" y="-272" font-size="64">z</text></g>`;
 
-const helfi=tube('M0 -196V-262','#a9afc4',16)+c(0,-284,30,'#5b8cf5',O)+c(-8,-292,9,'#fff')+both(r(-232,-52,52,112,22,'#a9b6d2',O))
- +r(-206,-196,412,346,104,'url(#shell)',O)+l('M-168 -96Q-160 -156 -96 -166','#fff',14)+r(-164,-152,328,254,66,'url(#scr)',O)+f('M-140 -92Q-134 -130 -92 -132H-40L-124 -8Q-142 -30 -140 -92Z','#fff','opacity=".07"')
- +`<g stroke="#5ff5e2" fill="none" stroke-linecap="round"><g stroke-width="16"><path d="M-118 -66L-58 -92M118 -66L58 -92"/></g><path d="M-52 64Q0 26 52 64" stroke-width="15"/></g>`
- +both(e(-80,-16,34,40,'#5ff5e2')+c(-70,2,16,'#071220')+c(-92,-30,11,'#fff'))+f('M104 34Q128 66 108 80Q84 76 104 34Z','#8fd0ff',ink(5))
- +at(-150,-158,-34,r(-62,-21,124,42,19,'#f6cfa4',O)+r(-20,-21,40,42,0,'#fdf0de',ink(5))+[-44,44].map(x=>c(x,-7,4,'#b5764a')+c(x,8,4,'#b5764a')).join(''))
- +f('M-120 146H120L150 226H-150Z','url(#shell)',O)+f('M0 176L-66 146V210ZM0 176L66 146V210Z','url(#red)',O)+c(0,177,17,'#e32c40',T)
- // Entschuldigungsstrauß
- +at(226,92,14,l('M-34 20L-6 122M4 0L0 122M44 22L8 122','#3f9a46',13)+f('M-72 38L0 152L76 38Q0 82 -72 38Z','#fff8ea',O)+flower(-42,8,'#ff8ba0')+flower(44,8,'#c9aef5')+flower(2,-34,'#fff')+f('M-26 96L28 84L30 102L-24 114Z','#e8506a',T))+c(196,176,30,'#e4eaf7',O);
+// Im Hoodie aus Omas Schrank, mit Entschuldigungsstrauß. Die Beine sind unter dem Tisch.
+const helfi=`<defs>${ALLY_DEFS}</defs><g transform="translate(-14 12) scale(1.72)">${allyArt({face:'offen',left:['offen',-122,14,-14],right:['ruhig',110,92,-20],legs:false})}</g>`
+ +at(196,112,14,l('M-34 20L-6 122M4 0L0 122M44 22L8 122','#3f9a46',13)+f('M-72 38L0 152L76 38Q0 82 -72 38Z','#fff8ea',O)+flower(-42,8,'#ff8ba0')+flower(44,8,'#c9aef5')+flower(2,-34,'#fff')+f('M-26 96L28 84L30 102L-24 114Z','#e8506a',T));
 
 const ART: Record<GuestId, string> = { guenther, weber, rudi, mia, krause, kater, helfi };
 const cache = new Map<GuestId, string>();

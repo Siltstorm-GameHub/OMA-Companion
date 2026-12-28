@@ -6,10 +6,11 @@
 // Symbole im Laden (weaponIcon).
 
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
+import { BOSS_PARTS, BOSS_SPRITES, TRIP_BOSS } from "./bosses";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 import { HOUSE_SPRITES } from "./house";
 import { TRIP_SPRITES } from "./trip";
-import { anim, blur, fill, GOLD, INK, ink, line, linear, mirror, radial, range, RED, sprite, TEAL, type SpriteDef } from "./svg";
+import { circle, anim, blur, fill, GOLD, INK, ink, line, linear, mirror, radial, range, RED, sprite, TEAL, type SpriteDef } from "./svg";
 
 const LENSES = {
   normal: [[0, "#d8fffa"], [0.5, "#5eead4"], [1, "#12998a"]],
@@ -173,44 +174,17 @@ function glitchFrame(f: number): string {
 }
 const GLITCH_DEFS = linear("gl", 'x1=".2" y1="0" x2=".8" y2="1"', [[0, "#ff9ad8"], [0.4, "#e83a9c"], [1, "#5a1a9c"]]);
 
+/** Schnecke: gemütlich, mit Häuschen, die Fühler wippen */
+const SHELL = "M" + range(34).map((i) => { const a = i * 0.42 + 2.2, r = 33 - i * 0.93; return `${(16 + Math.cos(a) * r).toFixed(1)} ${(-6 + Math.sin(a) * r).toFixed(1)}`; }).join("L");
 function snailFrame(f: number): string {
   const s = Math.sin((f / 8) * Math.PI * 2) * 2.5;
-  const stalk = (x: number, tx: number, ty: number) => line(`M${x} 6Q${x - 2} -14 ${tx} ${ty}`, INK, 16) + line(`M${x} 6Q${x - 2} -14 ${tx} ${ty}`, "#8fb0ff", 8)
-    + `<circle cx="${tx}" cy="${ty}" r="11" fill="#f4f8ff" ${ink(5)}/><circle cx="${tx - 3}" cy="${ty + 2}" r="4.6" fill="#150a28"/><circle cx="${tx - 5}" cy="${ty - 2}" r="2.2" fill="#fff"/>` + line(`M${tx - 10} ${ty - 5}L${tx + 8} ${ty - 9}`, INK, 6);
+  const stalk = (x: number, tx: number, ty: number) => line(`M${x} 6Q${x - 2} -14 ${tx} ${ty}`, INK, 16) + line(`M${x} 6Q${x - 2} -14 ${tx} ${ty}`, "#c9d68a", 8)
+    + `<circle cx="${tx}" cy="${ty}" r="11" fill="#fffdf2" ${ink(5)}/><circle cx="${tx - 3}" cy="${ty + 2}" r="4.6" fill="#24140a"/><circle cx="${tx - 5}" cy="${ty}" r="1.8" fill="#fff"/>` + fill(`M${tx - 11} ${ty - 1}A11 11 0 0 1 ${tx + 11} ${ty - 1}Z`, "#a9ba62", ink(3));
   const body = `M-60 40Q-62 -2 -38 -2Q-20 -2 -16 18H${42 + s}Q58 22 ${66 + s} 40Q0 48 -60 40Z`;
-  // Der Panzer ist ein Ladekreis, der nie fertig wird
-  const spin = range(8).map((i) => {
-    const a = (i / 8) * Math.PI * 2, o = ((i - f + 8) % 8) / 8;
-    return `<circle cx="${(16 + Math.cos(a) * 21).toFixed(1)}" cy="${(-6 + Math.sin(a) * 21).toFixed(1)}" r="${(3 + o * 3).toFixed(1)}" fill="#a9f5ff" opacity="${(0.15 + o * 0.85).toFixed(2)}"/>`;
-  }).join("");
-  return blur("s", 4) + stalk(-38, -50, -34 + s) + stalk(-26, -24, -38 - s) + fill(body, "url(#gel)", E) + line("M-52 20Q-54 4 -40 4", "#eaf2ff", 5, 'opacity=".8"') + line("M-48 26Q-40 32 -30 26", "#1d2a66", 5)
-    + `<circle cx="16" cy="-6" r="38" fill="url(#shell)" ${E}/><circle cx="16" cy="-6" r="32" fill="none" stroke="#8aa4ff" stroke-width="3" opacity=".5"/>`
-    + `<g filter="url(#s)" opacity=".8">${spin}</g>${spin}` + `<ellipse cx="2" cy="-28" rx="13" ry="6" transform="rotate(-35 2 -28)" fill="#fff" opacity=".6"/>`;
+  return stalk(-38, -50, -34 + s) + stalk(-26, -24, -38 - s) + fill(body, "url(#gel)", E) + line("M-52 20Q-54 4 -40 4", "#f8ffd8", 5, 'opacity=".8"') + line("M-50 24Q-42 31 -31 26", "#4d5a1c", 5) + circle(-29, 19, 4.5, "#ff9a7a", 'opacity=".6"')
+    + `<circle cx="16" cy="-6" r="38" fill="url(#shell)" ${E}/>` + line(SHELL, "#7a3d14", 7) + line(SHELL, "#ffe0a8", 2.5, 'opacity=".55"') + `<ellipse cx="2" cy="-30" rx="12" ry="5.5" transform="rotate(-35 2 -30)" fill="#fff" opacity=".6"/>`;
 }
-const SNAIL_DEFS = linear("gel", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c6d8ff"], [0.5, "#7e9cf0"], [1, "#3a4fae"]]) + radial("shell", 'cx=".35" cy=".28" r=".85"', [[0, "#6f86e8"], [0.45, "#2d3c92"], [1, "#0f1440"]]);
-
-/** Endgegner: ein abgestürzter Röhrenbildschirm auf Kabelbeinen */
-function bossFrame(f: number, angry: boolean): string {
-  const w = Math.sin((f / 4) * Math.PI * 2) * 7;
-  const plug = (x: number, y: number) => `<rect x="${x - 9}" y="${y - 8}" width="18" height="17" rx="4" fill="#4a5478" ${ink(6)}/>` + line(`M${x - 4} ${y + 10}V${y + 18}M${x + 4} ${y + 10}V${y + 18}`, "#ffd98a", 4);
-  const cable = (d: string, c: string) => line(d, INK, 19) + line(d, c, 9) + line(d, "#fff", 2, 'opacity=".35" transform="translate(-2 -2)"');
-  const legs = cable(`M-46 52Q-62 72 ${-70 + w} 84`, "#3f4a72") + cable(`M46 52Q62 72 ${70 + w} 84`, "#3f4a72") + cable(`M-16 56Q-22 78 ${-26 - w} 90`, "#5a3a7a") + cable(`M16 56Q22 78 ${26 - w} 90`, "#5a3a7a")
-    + plug(-70 + w, 88) + plug(70 + w, 88) + plug(-26 - w, 94) + plug(26 - w, 94);
-  const arm = (s: number) => cable(`M88 -16Q${124 + s} -22 ${122 + s} 14`, "#8a2f4a") + fill(`M${108 + s} 12H${136 + s}L${142 + s} 30L${130 + s} 26L${122 + s} 38L${114 + s} 26L${102 + s} 30Z`, "url(#metal)", ink(6));
-  const eye = fill("M-58 -44L-14 -26L-18 0Q-40 8 -54 -8Z", "#fff") + `<circle cx="-32" cy="-14" r="8" fill="${angry ? "#7a0018" : "#0b2f9c"}"/>`;
-  const mouth = "M-44 20L-32 10L-20 20L-8 10L4 20L16 10L28 20L44 9V24L28 34L16 24L4 34L-8 24L-20 34L-32 24L-44 32Z";
-  return legs + arm(w) + mirror(arm(-w))
-    + `<rect x="-92" y="-88" width="184" height="146" rx="26" fill="url(#metal)" ${ink(11)}/>` + line("M-74 -78H60", "#c9d3f5", 5, 'opacity=".7"') + line("M82 -50V36Q80 48 66 48", "#6fd8ff", 4, 'opacity=".5"')
-    + `<rect x="-78" y="-74" width="156" height="112" rx="17" fill="#080a16"/><rect x="-72" y="-68" width="144" height="100" rx="13" fill="url(#screen)"/>`
-    + `<clipPath id="sc2"><rect x="-72" y="-68" width="144" height="100" rx="13"/></clipPath><g clip-path="url(#sc2)">`
-    + `<g opacity=".7" filter="url(#g)">${eye}${mirror(eye)}${fill(mouth, "#fff")}</g>${eye}${mirror(eye)}${fill(mouth, "#fff")}`
-    + line(range(9).map((i) => `M-74 ${-60 + i * 11}H74`).join(""), "#000", 3, 'opacity=".14"') + fill("M-72 -68H-10L-52 32H-72Z", "#fff", 'opacity=".1"')
-    + line("M72 -58L48 -50L56 -36L34 -34M48 -50L38 -62M56 -36L72 -24", "#fff", 3.5, 'opacity=".9"') + (angry ? line("M-72 12L-54 6L-58 -4M-54 6L-46 18", "#fff", 3.5) : "") + "</g>"
-    + `<circle cx="66" cy="48" r="4.5" fill="${angry ? "#ff4d5e" : "#5eead4"}"/>` + line("M-66 48H-36M-28 48H-14", "#0b0d1c", 5)
-    + fill("M-70 -88L-84 -108L-52 -88ZM70 -88L84 -108L52 -88Z", "url(#metal)", ink(7));
-}
-const BOSS_DEFS = (angry: boolean) => blur("g", 6) + linear("metal", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#8b96bf"], [0.35, "#4a5378"], [1, "#191d33"]])
-  + radial("screen", 'cx=".45" cy=".35" r=".85"', angry ? [[0, "#ff9d7a"], [0.45, "#e02a3c"], [1, "#5c0620"]] : [[0, "#8ad0ff"], [0.45, "#2b6df0"], [1, "#0c1f86"]]);
+const SNAIL_DEFS = linear("gel", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e4edaa"], [0.5, "#b3c268"], [1, "#66752c"]]) + radial("shell", 'cx=".35" cy=".28" r=".85"', [[0, "#ffcf8a"], [0.5, "#d9853a"], [1, "#7a3512"]]);
 
 // ── Effekt-Formen: weiß, werden in der Farbe des Effekts getönt ──
 
@@ -236,16 +210,14 @@ const SPRITES = {
   bug: anim(range(4).map(bugFrame), [-76, -60, 152, 122], 0.62, BUG_DEFS),
   glitch: anim(range(4).map(glitchFrame), [-76, -58, 152, 116], 0.62, GLITCH_DEFS),
   snail: anim(range(8).map(snailFrame), [-76, -60, 152, 112], 0.72, SNAIL_DEFS),
-  boss: anim(range(4).map((f) => bossFrame(f, false)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(false)),
-  bossAngry: anim(range(4).map((f) => bossFrame(f, true)), [-160, -120, 320, 246], 0.95, BOSS_DEFS(true)),
   ...HOUSE_SPRITES,
-  ...TRIP_SPRITES,
+  ...TRIP_SPRITES, ...BOSS_SPRITES, ...BOSS_PARTS,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
   shot: sprite(`<rect x="-22" y="-22" width="44" height="44" rx="9" fill="url(#o)" ${ink(7)}/><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#fff"/>`, [-34, -34, 68, 68], 0.46, radial("o", 'cx=".5" cy=".5" r=".7"', [[0, "#ffd0e4"], [0.5, "#ff3d86"], [1, "#a00a4c"]])),
   mark: sprite(`<ellipse rx="44" ry="25" fill="#ff2d55" opacity=".22" filter="url(#f5)"/><ellipse rx="36" ry="20" fill="none" stroke="#ff5c7a" stroke-width="5" stroke-dasharray="22 12"/><ellipse rx="22" ry="12" fill="none" stroke="#ffb3c1" stroke-width="3"/>`, [-64, -44, 128, 88], 0.8, SOFT),
-  puddle: sprite(`<path d="M-88 4C-92 -34 -40 -52 -6 -44C30 -56 88 -36 88 0C92 34 44 52 6 44C-34 54 -84 40 -88 4Z" fill="url(#p)" filter="url(#f5)"/><ellipse cx="-20" cy="-14" rx="13" ry="4" fill="#fff" opacity=".35"/><circle cx="30" cy="12" r="6" fill="#cfe0ff" opacity=".35"/>`,
-    [-100, -60, 200, 120], 0.46, SOFT + radial("p", 'cx=".5" cy=".5" r=".55"', [[0, "#8fb4ff70"], [0.6, "#5f80ee60"], [1, "#5f80ee20"]])),
+  puddle: sprite(`<path d="M-88 4C-92 -34 -40 -52 -6 -44C30 -56 88 -36 88 0C92 34 44 52 6 44C-34 54 -84 40 -88 4Z" fill="url(#p)" filter="url(#f5)"/><ellipse cx="-20" cy="-14" rx="13" ry="4" fill="#fff" opacity=".35"/><circle cx="30" cy="12" r="6" fill="#f4ffd0" opacity=".4"/>`,
+    [-100, -60, 200, 120], 0.46, SOFT + radial("p", 'cx=".5" cy=".5" r=".55"', [[0, "#dff08c78"], [0.6, "#a9c04a68"], [1, "#8aa03020"]])),
   tangle: sprite(line("M-46 -14Q0 10 46 -18M-48 4Q-4 28 48 2M-44 20Q4 -14 46 18M-30 -30Q0 -6 34 -32", "#1c0c46", 9, 'opacity=".7"') + line("M-46 -14Q0 10 46 -18M-48 4Q-4 28 48 2M-44 20Q4 -14 46 18M-30 -30Q0 -6 34 -32", "#c9b4ff", 5), [-56, -44, 112, 88], 0.6),
   shadow: sprite(`<ellipse rx="46" ry="16" fill="#02030a" opacity=".62" filter="url(#f5)"/>`, [-70, -36, 140, 72], 1, SOFT),
   ring: shape(`<circle r="84" fill="url(#r)"/><circle r="84" fill="none" stroke="#fff" stroke-width="7" filter="url(#f2)"/>`, [-100, -100, 200, 200], SOFT + radial("r", 'cx=".5" cy=".5" r=".5"', [[0, "#ffffff00"], [0.6, "#ffffff00"], [1, "#ffffff88"]])),
@@ -272,10 +244,12 @@ const SPRITES = {
   shade: shape(`<rect x="-100" y="-100" width="200" height="200" fill="url(#v)"/>`, [-100, -100, 200, 200], radial("v", 'cx=".5" cy=".5" r=".72"', [[0, "#04030c00"], [0.55, "#04030c00"], [1, "#04030cc8"]])),
 } satisfies Record<string, SpriteDef>;
 
-export type SpriteName = keyof typeof SPRITES;
-export const SPRITE_DEFS = SPRITES as Record<SpriteName, SpriteDef>;
+export type SpriteName = keyof typeof SPRITES | keyof typeof BOSS_PARTS;
+export const SPRITE_DEFS = SPRITES as unknown as Record<SpriteName, SpriteDef>;
 export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${encodeURIComponent(SPRITE_DEFS[name].svg)}`;
 /** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
-export const TRIP_ONLY = new Set(Object.keys(TRIP_SPRITES));
+export const TRIP_ONLY = new Set([...Object.keys(TRIP_SPRITES), ...Object.keys(BOSS_PARTS).filter((n) => TRIP_BOSS.test(n))]);
+/** Nur als Bild in den Menüs; im Spiel stehen die Endgegner aus ihren Einzelteilen da */
+export const MENU_ONLY = new Set(Object.keys(BOSS_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "boss", "bossAngry", "vacuum", "toaster", "phone", "speaker", "mixer", "helfi", "helfiAngry", "blanket", "suitcase", "gift", "giftOpen", "guide", "guideCall", "barista", "baristaAngry", "rabatto", "sellout"];
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "blanket", "suitcase", "gift", "guide", "guideCall", ...(Object.keys(BOSS_PARTS) as SpriteName[])];

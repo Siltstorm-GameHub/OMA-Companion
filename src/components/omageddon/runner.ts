@@ -23,7 +23,7 @@ const RESTORE_MS = 24;
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
   level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bolt: "bolt",
-  charge: "charge", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", curve: "horn", slide: "slide", roll: "charge", snap: "throw", steam: "steam", rally: "call", spin: "spin", prize: "prize", print: "print", phase: "boss", won: "won", lost: "lost",
+  charge: "charge", blink: "zap", jack: "call", bang: "boom", treat: "steal", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", curve: "horn", slide: "slide", roll: "charge", snap: "throw", steam: "steam", rally: "call", spin: "spin", prize: "prize", print: "print", phase: "boss", won: "won", lost: "lost",
 };
 
 export class GameRunner {

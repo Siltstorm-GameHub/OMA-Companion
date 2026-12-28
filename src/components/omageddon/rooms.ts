@@ -2,7 +2,7 @@
 // OMAgeddon — Böden der Räume von Omas Haus
 // ============================================
 // Bewusst dunkel und ruhig: Figuren, Gegner und Schüsse müssen sich abheben. Die türkisen Leitungen gehören zu
-// HELFI und werden von Raum zu Raum mehr.
+// ALLY und werden von Raum zu Raum mehr.
 
 import type { RoomId } from "@/lib/omageddon/data";
 import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
@@ -22,7 +22,7 @@ const doily = (cx: number, cy: number, r: number, c: string[]) => {
     + [1, 0.76, 0.54, 0.31].map((k) => circle(cx, cy, r * k - 5, "none", 'stroke="#f0dfe8" stroke-width="2.5" stroke-dasharray="7 7" opacity=".28"')).join("");
 };
 
-/** HELFIs Leitungen */
+/** ALLYs Leitungen */
 function traces(w: number, h: number, rnd: Rnd, n: number): string {
   let d = "", dots = "";
   for (let i = 0; i < n; i++) {
@@ -86,7 +86,7 @@ function cellar(w: number, h: number, rnd: Rnd): string {
     if (rnd() < 0.3) s += `<path d="M${x * 150 + 20 + rnd() * 60} ${y * 150 + 10}l${(12 + rnd() * 20).toFixed()} 34l-16 26l${(20 + rnd() * 20).toFixed()} 40" fill="none" stroke="#11131e" stroke-width="3" opacity=".9"/>`;
   }
   for (let i = 0; i < 9; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(60 + rnd() * 70).toFixed(), +(36 + rnd() * 40).toFixed(), "#0c0e18", 'opacity=".4" filter="url(#f9)"');
-  // Dicke Kabel laufen alle zu HELFIs Platz oben in der Mitte
+  // Dicke Kabel laufen alle zu ALLYs Platz oben in der Mitte
   const cables = [[340, 320], [1160, 320], [340, 800], [1160, 800], [60, 560], [w - 60, 560], [560, h - 30], [960, h - 30]];
   const cols = ["#a23a50", "#2f8f8a", "#7a5cc0", "#b8862e"];
   s += cables.map(([x, y], i) => {

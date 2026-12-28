@@ -31,7 +31,7 @@ test("Endlos-Wellen: gleich je Startwert, gemischt, mit Endgegner alle fünf Wel
     Object.keys(def.mix).forEach((k) => kinds.add(k));
   }
   assert.equal(rooms.size, 4);
-  assert.equal(kinds.size, 7);
+  assert.equal(kinds.size, 8);
   assert.notDeepEqual(endlessWave(78, 11), endlessWave(77, 11));
 });
 
