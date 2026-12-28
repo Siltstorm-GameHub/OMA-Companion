@@ -3,12 +3,12 @@
 // OMAgeddon — Oberfläche: Start, Anzeige, Levelaufstieg, Laden, Ende
 // ============================================
 
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
-import { ArrowDown, ArrowLeft, ArrowUp, Backpack, BookUser, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, Coins, Menu, Pause, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine, type RunSetup } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
@@ -30,14 +30,13 @@ import type { StickView } from "./input";
 import { gameMusic } from "./music";
 import { COUNTDOWN, FINALE, sceneOf } from "./songs";
 import { GameRunner } from "./runner";
-import { NUMBER_MODES, numberMode, setNumberMode } from "./damage-numbers";
 import { LevelUp } from "./LevelUp";
-import { Loadout, Shop } from "./Shop";
+import { PauseMenu } from "./PauseMenu";
+import { Shop } from "./Shop";
 import { StartScreen, type MenuMode } from "./StartScreen";
 import { chapterPlace, SceneView, type ScenePlace } from "./Story";
-import { AllyStageContext, HeroTextsContext, Button, Panel, SAFE_SIDES, useAllyStage } from "./ui";
+import { AllyStageContext, HeroTextsContext, SAFE_SIDES, useAllyStage } from "./ui";
 import { Codex } from "./Codex";
-import { VolumeSliders } from "./VolumeSliders";
 
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
@@ -332,14 +331,12 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
           {phase === "wave" && !run.paused && !scene && !g.victory && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
           {(phase === "levelup" || phase === "shop") && (
-            <div inert={run.paused}>
+            <div inert={run.paused} className="isolate">
               {phase === "levelup" ? <LevelUp g={g} send={(c) => run.send(c)} menu={menu} /> : <Shop g={g} send={(c) => run.send(c)} menu={menu} />}
             </div>
           )}
           {!over && run.paused && (
-            <Panel title="Pause" mood="normal" hero={g.hero} wide>
-              <PauseMenu g={g} codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
-            </Panel>
+            <PauseMenu g={g} trial={!!trial} codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
           )}
           {scene && <SceneView key={keyOf(runStory, g, scene.at)} place={placeOf(runStory, g, scene.at)} scene={scene} onDone={() => sceneDone(g, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
           {over && !scene && run.overFor > END_DELAY_MS && <EndScreen userId={userId} g={g} tester={tester} weekly={runMode === "weekly"} told={shown.game === g && shown.keys.includes(keyOf(runStory, g, "sieg"))} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
@@ -459,58 +456,6 @@ function Stick({ s }: { s: StickView }) {
   return (
     <div className="pointer-events-none absolute size-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/30 bg-white/5" style={{ left: s.x, top: s.y }}>
       <div className="absolute left-1/2 top-1/2 size-12 rounded-full bg-white/45" style={{ transform: `translate(calc(-50% + ${s.dx}px), calc(-50% + ${s.dy}px))` }} />
-    </div>
-  );
-}
-
-/** Aufgeben beendet den Lauf endgültig, deshalb erst nach einer Rückfrage */
-function PauseMenu({ g, codex, sound, toggleSound, onResume, onLeave, onForfeit }: { g: OmageddonEngine; codex: (close: () => void) => ReactNode; sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
-  const [asking, setAsking] = useState(false);
-  const [reading, setReading] = useState(false);
-  /** Schmale Bildschirme: Ausrüstung statt Menü */
-  const [gear, setGear] = useState(false);
-  if (asking) {
-    return (
-      <div key="frage" className="mx-auto flex max-w-xl flex-col gap-3">
-        <p>Willst du den Lauf wirklich aufgeben? Er wird mit deinen bisherigen Punkten gewertet, weiterspielen kannst du ihn dann nicht mehr.</p>
-        <Button onClick={() => setAsking(false)} primary padDefault padBack>Nicht aufgeben</Button>
-        <Button onClick={onForfeit}>Ja, Lauf aufgeben</Button>
-      </div>
-    );
-  }
-  return (
-    <div key="pause" className="lg:grid lg:grid-cols-[1fr_1.1fr] lg:gap-8">
-    <div className={`${gear ? "hidden lg:flex" : "flex"} flex-col gap-3`}>
-      <VolumeSliders sound={sound} toggleSound={toggleSound} />
-      <DamageNumbers />
-      <Button onClick={onResume} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
-      <div className="grid gap-3 short:grid-cols-2">
-        <Button onClick={() => setGear(true)} className="lg:hidden"><Backpack size={16} /> Deine Ausrüstung</Button>
-        <Button onClick={() => setReading(true)}><BookUser size={16} /> Kodex</Button>
-        <Button onClick={onLeave}><Save size={16} /> Später weiterspielen</Button>
-        <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
-      </div>
-    </div>
-    <div className={gear ? "" : "hidden lg:block"}>
-      <Button onClick={() => setGear(false)} padBack={gear} className="mb-3 w-full lg:hidden"><ArrowLeft size={16} /> Zurück zur Pause</Button>
-      <Loadout g={g} />
-    </div>
-    {reading && <div className="fixed inset-0 z-20">{codex(() => setReading(false))}</div>}
-    </div>
-  );
-}
-
-/** Wie viele Schadenszahlen über den Gegnern erscheinen */
-function DamageNumbers() {
-  const [mode, setMode] = useState(numberMode);
-  return (
-    <div role="group" aria-label="Schadenszahlen" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="font-semibold">Schadenszahlen</span>
-      <div className="flex grow gap-1 rounded-control border border-line bg-surface-2 p-1">
-        {NUMBER_MODES.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setNumberMode(id); setMode(id); }} className={`min-h-9 grow whitespace-nowrap rounded-control px-2 text-sm font-semibold pointer-coarse:min-h-11 ${mode === id ? "bg-primary-soft text-primary-fg" : "text-muted hover:text-fg"}`}>{label}</button>
-        ))}
-      </div>
     </div>
   );
 }

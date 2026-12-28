@@ -2,7 +2,7 @@
 // OMAgeddon — gemeinsame Bausteine der Oberfläche
 // ============================================
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { Crosshair, Footprints, Heart, HeartPulse, Lock, Magnet, PiggyBank, Shield, Swords, Target, Zap, type LucideIcon } from "lucide-react";
 import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
@@ -143,6 +143,26 @@ export function Panel({ title, mood, hero = "oma", children, wide, action, cheer
       </div>
     </div>
   );
+}
+
+/** Ansicht über einem Menü: Esc schließt nur sie, danach liegt der Fokus wieder auf dem Knopf, der sie geöffnet hat */
+export function SubView({ children }: { /** Mit einem `padBack`-Knopf, den Esc drückt */ children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), opener = useRef<Element | null>(null);
+  useEffect(() => {
+    opener.current ??= document.activeElement;
+    (box.current?.querySelector<HTMLElement>("[data-pad-default]") ?? box.current?.querySelector<HTMLElement>("[data-pad-back]"))?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Escape" || box.current?.closest("[inert]")) return;
+      e.stopImmediatePropagation();
+      box.current?.querySelector<HTMLElement>("[data-pad-back]")?.click();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
+    };
+  }, []);
+  return <div ref={box}>{children}</div>;
 }
 
 export function StatLines({ stats }: { stats: Partial<Stats> }) {

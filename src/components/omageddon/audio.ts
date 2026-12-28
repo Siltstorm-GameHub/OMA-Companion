@@ -22,6 +22,8 @@ class GameAudio {
   private coinRun = 0;
   private on = true;
   levels: Levels = { sfx: 0.6, music: 0.4 };
+  /** Lautstärke vor dem Stummschalten, damit der Lautsprecher sie zurückholt */
+  readonly before: Levels = { sfx: 0.6, music: 0.4 };
 
   /** Muss in einer Nutzer-Aktion aufgerufen werden, sonst bleibt der Browser stumm. */
   unlock(): void {
@@ -64,6 +66,7 @@ class GameAudio {
   }
 
   setLevels(l: Levels): void {
+    for (const k of ["sfx", "music"] as const) if (l[k] === 0 && this.levels[k] > 0) this.before[k] = this.levels[k];
     this.levels = l;
     this.applyLevels();
     try { localStorage.setItem(LEVELS_KEY, JSON.stringify(l)); } catch { /* privater Modus */ }

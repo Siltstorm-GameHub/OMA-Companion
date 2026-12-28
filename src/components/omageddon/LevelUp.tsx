@@ -10,7 +10,7 @@ import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { upgradeHelp } from "@/lib/omageddon/upgrade-help";
 import { Loadout } from "./Shop";
 import { heroIcon } from "./sprites";
-import { Button, calm, PAD, Panel, SAFE_SIDES, signed, STAT_GROUPS, STAT_LOOK, waveTitle } from "./ui";
+import { Button, calm, PAD, Panel, SAFE_SIDES, signed, STAT_GROUPS, STAT_LOOK, SubView, waveTitle } from "./ui";
 
 /** So lange nehmen neue Karten nichts an: Ein zweiter schneller Tipp soll nicht blind wählen */
 const GUARD_MS = 400;
@@ -30,7 +30,7 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
   const [total] = useState(g.pendingLevels);
   const [picked, setPicked] = useState<number | null>(null);
   const [gear, setGear] = useState(false);
-  const cards = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), gearBox = useRef<HTMLDivElement>(null), opener = useRef<HTMLButtonElement>(null), readyAt = useRef(Infinity), timer = useRef(0);
+  const cards = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), readyAt = useRef(Infinity), timer = useRef(0);
   const nth = total - g.pendingLevels + 1, price = g.rerollPrice, poor = g.coins < price;
 
   // Neue Karten: kurz gesperrt, dazu ein sichtbarer Wechsel
@@ -68,20 +68,6 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  // Ausrüstung: Esc schließt nur sie und pausiert nicht, der Fokus kehrt zum Knopf zurück
-  const closeGear = () => { setGear(false); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })); };
-  useEffect(() => {
-    if (!gear) return;
-    gearBox.current?.querySelector<HTMLElement>("[data-pad-back]")?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Escape" || gearBox.current?.closest("[inert]")) return;
-      e.stopImmediatePropagation();
-      closeGear();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [gear]);
 
   const level = g.level - g.pendingLevels + 1;
   return (
@@ -123,7 +109,7 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
               <Button padKey={PAD.Y} onClick={reroll} disabled={poor || picked !== null} label={`Andere Auswahl für ${price} Münzen, du hast ${g.coins}`} className={PILL}>
                 <RefreshCw size={16} aria-hidden /> Andere Auswahl <span className="flex items-center gap-1 whitespace-nowrap text-coin"><Coins size={16} aria-hidden /> {price}</span><span className="whitespace-nowrap font-normal text-muted sm:text-sm">von {g.coins}</span>
               </Button>
-              <button ref={opener} type="button" disabled={picked !== null} onClick={() => setGear(true)} className={`inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-bold hover:border-primary! ${PILL}`}><Backpack size={16} aria-hidden /> Ausrüstung</button>
+              <button type="button" disabled={picked !== null} onClick={() => setGear(true)} className={`inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-bold hover:border-primary! ${PILL}`}><Backpack size={16} aria-hidden /> Ausrüstung</button>
             </div>
           </div>
           </div>
@@ -131,9 +117,9 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
         <div className="absolute right-3 top-3 short:top-2" style={{ right: SAFE_SIDES.paddingRight }}>{menu}</div>
       </div>
       {gear && (
-        <div ref={gearBox}>
-          <Panel title="Deine Ausrüstung" mood="normal" hero={g.hero} wide action={<Button padBack onClick={closeGear}><ArrowLeft size={16} aria-hidden /> Zurück</Button>}><Loadout g={g} /></Panel>
-        </div>
+        <SubView>
+          <Panel title="Deine Ausrüstung" mood="normal" hero={g.hero} wide action={<Button padBack onClick={() => setGear(false)}><ArrowLeft size={16} aria-hidden /> Zurück</Button>}><Loadout g={g} /></Panel>
+        </SubView>
       )}
     </>
   );
