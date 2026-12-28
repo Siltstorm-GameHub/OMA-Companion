@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "OMAgeddon hat einen neuen Startbildschirm: Deine Figur steht groß im Licht, und einen angefangenen Lauf setzt du mit einem Tipp fort. Startest du neu, fragt dich das Spiel vorher, damit kein Lauf aus Versehen verloren geht.",
+    details: "- **Goldene Haken:** Du siehst, mit welchen Startwaffen und auf welchen Stufen du schon gewonnen hast\n- **Nächstes Ziel:** Ein Balken zeigt, wie weit deine nächste Freischaltung ist\n- **Figuren:** Stärken und Schwächen stehen als Symbole unter dem Namen",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Der Küchentisch in OMAgeddon hat jetzt große, farbige Karten: Waffen sind grün, Alltagsstücke graublau, Sonntagsstücke blau und Erbstücke lila mit goldenem Rand. Am Handy passt außerdem mehr auf einen Blick.",
   },
   {

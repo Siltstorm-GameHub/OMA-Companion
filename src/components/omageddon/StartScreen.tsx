@@ -1,21 +1,21 @@
 "use client";
 // ============================================
-// OMAgeddon — Startbildschirm: Bühne mit der Figur, Auswahl, Wochenlauf und nächste Freischaltung
+// OMAgeddon — Startbildschirm: Titelbild mit der Figur in der Mitte, drumherum Modus, Waffe, Stufe und Startknopf
 // ============================================
-// Zwei Spalten am PC und am Handy im Querformat (`split`). Im Hochformat steht die Bühne oben, und drei Felder
-// schalten um, was man gerade auswählt: So passt alles ohne Scrollen auf den Bildschirm.
+// Am PC und am Handy im Querformat (`split`) liegt alles in einem Raster um die Figur, im Hochformat untereinander.
+// Die Startknöpfe bleiben im Hochformat unten stehen, auch wenn der Rest auf kleinen Handys scrollt.
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, BookUser, CalendarDays, Coins, Infinity as InfinityIcon, Lock, Play, ScrollText, Trophy, Volume2, VolumeX } from "lucide-react";
-import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioDef, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ArrowLeft, BookOpen, BookUser, CalendarDays, Check, Coffee, Coins, Infinity as InfinityIcon, Lock, Play, RotateCcw, ScrollText, Trophy, Volume2, VolumeX } from "lucide-react";
+import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, heroWith, MAX_DANGER, SCENARIOS, STAT_INFO, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioDef, type ScenarioId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { Bests, EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
 import { heroText } from "@/lib/omageddon/hero-texts";
 import { storyKey } from "@/lib/omageddon/campaign";
 import { sceneKey, STORY } from "@/lib/omageddon/story";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
-import { dangerTask, isDone, MODES_TASK, loadGoal, modesOpen, nextUnlocks, openDanger, openStoryDanger, saveGoal, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
+import { dangerTask, isDone, MODES_TASK, loadGoal, modesOpen, nextUnlocks, openDanger, openStoryDanger, saveGoal, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, wonDangerIn, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { codex, isUnread, loadRead } from "@/lib/omageddon/codex";
 import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
@@ -24,10 +24,10 @@ import { BetaBadge } from "./BetaNotice";
 import { Codex } from "./Codex";
 import { Collection } from "./Collection";
 import { ScenarioPicker } from "./ScenarioPicker";
-import { Stage } from "./Stage";
+import { Backdrop, Duo } from "./Stage";
 import { StoryBook } from "./Story";
 import { VolumeSliders } from "./VolumeSliders";
-import { Button, PAD, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, useAllyStage, useHeroTexts, weaponFacts } from "./ui";
+import { Button, PAD, Panel, scoreFactor, signed, StatIcon, SubView, UnlockPicture, useAllyStage, useHeroTexts, weaponFacts } from "./ui";
 
 /** Was oben ausgewählt ist */
 export type MenuMode = "campaign" | "endless" | "weekly";
@@ -49,10 +49,16 @@ interface Props {
 }
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
-type Tab = "hero" | "weapon" | "danger";
-const CARD = "rounded-card border border-line-strong bg-surface p-3 text-sm short:p-2 short:text-xs";
-const LINK = "relative flex min-h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-card border border-line-strong bg-surface px-1.5 py-1.5 text-center transition hover:border-primary split:flex-row split:gap-2.5 split:text-left short:min-h-11 short:gap-1.5 short:py-1";
-const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb-1! short:text-sm";
+/** So viele Läufe lang steht die Steuerung dabei */
+const LEARNING_RUNS = 3;
+const card = (light: string, dark: string, edge: string, on: boolean): CSSProperties => ({ borderColor: on ? edge : `${edge}66`, background: `radial-gradient(circle at 50% 15%,${light},${dark} 85%)` });
+const MODE_LOOK = { campaign: ["#1f8f81", "#0c3b38", "#9ff0e2"], endless: ["#8449ca", "#38196a", "#ffd75e"], weekly: ["#b06a24", "#4a270c", "#ffd9a0"] } as const;
+const BOX = "rounded-2xl bg-black/50 p-2.5 lg:p-3.5 low:p-3 short:p-2";
+const PILL = "relative inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-black/55 px-3 text-sm font-bold transition hover:border-primary tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs";
+const LEGEND = "mb-1.5 flex w-full items-baseline justify-between text-sm font-extrabold short:mb-1 short:text-xs";
+const NOTE = "mt-1.5 min-h-8 text-xs leading-snug text-white/85 lg:min-h-10 lg:text-sm low:text-[0.8rem] short:mt-1 short:min-h-0 short:text-[0.68rem] short:leading-tight";
+/** Damit wurde schon gewonnen */
+const Won = () => <span aria-hidden className="absolute -right-1 -top-1 grid size-4.5 place-items-center rounded-full bg-coin text-[#2a1a00] shadow"><Check size={12} strokeWidth={4} /></span>;
 
 export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume, sound, toggleSound }: Props) {
   const [collection, setCollection] = useState(false);
@@ -71,10 +77,6 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
   const shownHero = isWeekly ? weekly.hero : hero;
   const [reading, setReading] = useState(false);
   const told = STORY[scenario].filter((x) => seen.includes(sceneKey(scenario, x.at))).length;
-  /** Hochformat: Was gerade zur Auswahl steht */
-  const [picked, setTab] = useState<Tab>("hero");
-  // Im Endlos-Modus gibt es keine Stufen
-  const tab = isEndless && picked === "danger" ? "hero" : picked;
   /** Angetippte gesperrte Kachel: zeigt die Aufgabe statt der Beschreibung */
   const [hint, setHint] = useState<string | null>(null);
   const [dangerHint, setDangerHint] = useState<number | null>(null);
@@ -91,21 +93,27 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
     if (u.kind === "hero") setHero(u.id as HeroId); else setWeapon(u.id as WeaponId);
     // Im Wochenlauf stehen Figur und Waffe fest
     if (isWeekly) setMode("campaign");
-    setTab(u.kind); setHint(null); setCollection(false);
+    setHint(null); setCollection(false);
   };
   const open = story ? (story.trial ? MAX_DANGER : openStoryDanger(progress, story.id)) : openDanger(progress, scenario), modes = modesOpen(progress);
+  const wonDanger = story ? progress.stories[story.id] ?? 0 : wonDangerIn(progress, scenario);
+  /** Rückfrage: Ein neuer Lauf ersetzt den angefangenen */
+  const [asking, setAsking] = useState(false);
+  const begin = () => onStart(story ? "workshop" : mode);
+  const finished = saved?.phase === "lost" || saved?.phase === "won";
 
   const tile = (kind: "hero" | "weapon", id: string, name: string, active: boolean, pick: () => void) => {
-    const lock = lockOf(id);
+    const lock = lockOf(id), won = kind === "weapon" && !story && progress.winWeapons.includes(id as WeaponId);
     return (
       <button
-        key={id} type="button" aria-pressed={active} aria-label={lock ? `${name}, gesperrt: ${lock.task}` : name} title={name}
+        key={id} type="button" aria-pressed={active} aria-label={lock ? `${name}, gesperrt: ${lock.task}` : won ? `${name}, schon damit gewonnen` : name} title={name}
         onClick={() => { if (lock) setHint(id); else { setHint(null); pick(); } }}
-        className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-card border-2 p-1.5 transition short:min-h-11 short:p-1 ${active ? "border-primary bg-primary-soft" : hint === id ? "border-line-strong bg-surface-2" : "border-line bg-surface/90 hover:border-line-strong"}`}
+        className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl p-1 transition ${kind === "weapon" ? "lg:min-h-12" : ""} ${lock ? `bg-black/50 hover:bg-black/70 ${hint === id ? "outline-2 outline-white/60" : ""}` : active ? "bg-[#fff8ea] text-[#2a1a1f] shadow-[0_0_18px_#2dd4bf99] outline-3 outline-primary" : "bg-[#e3dacb] text-[#2a1a1f] hover:bg-[#fff8ea]"}`}
       >
-        <UnlockPicture u={{ id, kind }} locked={!!lock} className={kind === "hero" ? "h-11 w-full split:h-12 short:h-7" : "h-9 w-full short:h-7"} />
-        {kind === "hero" && <span className={`whitespace-nowrap text-[0.7rem] font-bold leading-tight split:text-xs short:hidden ${lock ? "text-muted" : ""}`}>{name}</span>}
-        {lock && <Lock size={12} className="absolute right-1 top-1 text-muted" aria-hidden />}
+        <UnlockPicture u={{ id, kind }} locked={!!lock} className={kind === "hero" ? "h-10 w-full lg:h-12 low:h-10 short:h-8" : "h-7 w-[85%]"} />
+        {kind === "hero" && <span className={`hidden w-full truncate text-center text-[0.65rem] font-bold leading-tight tracking-tight sm:block xl:text-xs xl:tracking-normal short:hidden ${lock ? "text-white/70" : ""}`}>{name}</span>}
+        {lock && <Lock size={11} className="absolute right-1 top-1 text-white/75" aria-hidden />}
+        {won && <Won />}
       </button>
     );
   };
@@ -114,165 +122,188 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
     const lock = hint && ids.includes(hint) ? lockOf(hint) : undefined;
     return lock && <><Lock size={13} className="mr-1 inline" /><b className="text-fg">{unlockName(lock)}:</b> {lock.task} ({unlockCount(lock, progress)})</>;
   };
-  const heroTiles = HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)));
-  const note = "mt-1.5 min-h-10 text-sm text-muted short:mt-1 short:min-h-8 short:text-xs";
-  const field = (id: Tab) => (tab === id ? "" : "hidden split:block");
-  const tabs: { id: Tab; name: string; picture: ReactNode }[] = [
-    { id: "hero", name: HEROES[hero].name, picture: <UnlockPicture u={{ id: hero, kind: "hero" }} className="h-8 w-full" /> },
-    { id: "weapon", name: WEAPONS[weapon].name, picture: <UnlockPicture u={{ id: weapon, kind: "weapon" }} className="h-8 w-full" /> },
-    ...(isEndless ? [] : [{ id: "danger" as const, name: DANGERS[danger - 1].name, picture: <span className="text-2xl font-extrabold leading-8 text-coin">{danger}</span> }]),
-  ];
-  const linkText = (name: string, count: string) => <span className="min-w-0 leading-tight"><span className="block text-sm font-extrabold">{name}</span><span className="block text-xs text-muted">{count}</span></span>;
-  const tabLabel: Record<Tab, string> = { hero: "Figur", weapon: "Startwaffe", danger: "Schwierigkeit" };
+  const traits = Object.entries(HEROES[shownHero].stats) as [StatKey, number][];
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="OMAgeddon starten" className="absolute inset-0 overflow-y-auto split:grid split:grid-cols-[1.25fr_1fr] split:overflow-hidden short:grid-cols-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      <Stage scenario={isEndless ? null : isWeekly ? weekly.scenario : scenario} custom={custom} hero={shownHero} weapon={isWeekly ? weekly.weapon : weapon} title={
-        <>
-          <div className="flex items-center gap-3"><Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : "/games/omageddon"} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gray-300 hover:text-fg short:min-h-9"><ArrowLeft size={18} /> <span>Zurück<span className="hidden split:inline short:hidden"> {story?.trial ? "zum Workshop" : "zur App"}</span></span></Link>
-            <button type="button" onClick={() => { gameAudio.unlock(); setVolume(true); }} aria-label={sound ? "Ton einstellen" : "Ton einstellen, gerade stumm"} title="Ton einstellen" className="grid size-11 place-items-center rounded-control text-gray-300 hover:text-fg short:size-9">{sound ? <Volume2 size={20} /> : <VolumeX size={20} />}</button></div>
-          <h1 className="mb-1.5 text-3xl font-extrabold leading-none tracking-wide [text-shadow:0_3px_12px_#000] split:text-5xl short:text-2xl">OMAgeddon</h1>
-          <BetaBadge />
-          {custom && <p className="mt-1.5 max-w-40 text-sm font-bold leading-tight text-primary [text-shadow:0_1px_4px_#000] split:max-w-xs split:text-lg short:text-xs">{custom.name}</p>}
-          {several && !isEndless && !isWeekly && !story && (
-            <button type="button" onClick={() => setPicking(true)} aria-label={`Kampagne wechseln, jetzt ${SCENARIOS[scenario].name}`} className="mt-1.5 flex min-h-11 max-w-28 flex-col justify-center gap-0.5 rounded-control border border-line-strong bg-surface/85 px-2.5 py-1 text-left text-xs font-bold leading-tight hover:border-primary split:max-w-xs split:flex-row split:items-center split:gap-2 split:px-3 split:text-sm short:max-w-28 short:flex-col short:items-start short:gap-0.5 short:px-2.5 short:text-xs">
-              <span className="min-w-0">{SCENARIOS[scenario].name}</span><span className="shrink-0 text-primary">Wechseln</span>
-            </button>
-          )}
-        </>
-      }>
-        <div className="mx-auto min-h-5 max-w-lg text-sm split:min-h-10 leading-snug text-gray-200 [text-shadow:0_1px_4px_#000] short:min-h-8 short:text-xs" aria-live="polite">
-          {(!isWeekly && task(HERO_IDS)) || <><p>{heroText(shownHero, texts).text}</p>{HEROES[shownHero].trait && <p className="font-bold text-coin">{HEROES[shownHero].trait}</p>}<p className="hidden text-xs text-muted split:block short:hidden">{statText(HEROES[shownHero].stats)}</p></>}
-        </div>
-        {!isWeekly && <fieldset className="mt-3 hidden split:block short:mt-1.5">
-          <legend className="sr-only">Figur</legend>
-          <div className="grid grid-cols-7 gap-2 short:gap-1.5">{heroTiles}</div>
-        </fieldset>}
-      </Stage>
-
-      <div className="flex min-h-[calc(66dvh-env(safe-area-inset-top))] flex-col gap-3 pt-3 split:min-h-0 split:overflow-y-auto split:border-l split:border-line short:gap-2 short:pt-2" style={SAFE_SIDES}>
-        <div className="mx-auto flex w-full max-w-xl grow flex-col gap-3 split:my-auto split:grow-0 split:gap-4 split:px-4 split:pb-6 split:pt-3 short:my-0 short:grow short:gap-2 short:px-0 short:pb-0 short:pt-0">
-          {custom ? (
-            <section className="rounded-card border border-line-strong bg-surface p-3 short:p-2">
-              <h2 className="font-extrabold">{custom.name}</h2>
-              <p className="text-sm text-muted">{custom.story}</p>
-              <p className="mt-1 text-xs text-muted">{story?.trial ? "Probelauf: Alle Stufen, Figuren und Waffen sind frei. Gewertet wird nichts." : `${custom.waves.length} Wellen. Hier zählt nur dein eigener Bestwert, ohne Münzen, Rangliste oder Freischaltungen.`}</p>
-            </section>
-          ) : <div className="grid grid-cols-3 gap-2 short:gap-1.5" role="group" aria-label="Spielmodus">
-            {([["campaign", "Kampagne", "Mit Geschichte", BookOpen], ["endless", "Endlos", modes ? "Für die Rangliste" : "Nach deinem ersten Sieg", modes ? InfinityIcon : Lock],
-              ["weekly", "Wochenlauf", !modes ? "Nach deinem ersten Sieg" : week.won ? "Gewonnen" : days <= 1 ? "Endet heute" : `Noch ${days} Tage`, modes ? CalendarDays : Lock]] as const).map(([id, name, text, Icon]) => (
-              <button key={id} type="button" aria-pressed={mode === id} disabled={id !== "campaign" && !modes} onClick={() => setMode(id)}
-                className={`disabled:border-line disabled:text-muted flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-card border-2 px-1.5 py-2 text-center transition split:flex-row split:gap-2.5 split:px-3 split:text-left short:min-h-11 short:gap-1.5 short:px-2 short:py-1 ${mode === id ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong"}`}>
-                <Icon size={24} className={`shrink-0 short:size-5 ${mode === id ? "text-primary" : "text-muted"}`} aria-hidden />
-                <span className="min-w-0"><span className="block font-extrabold leading-tight short:text-sm">{name}</span><span className="block text-xs leading-tight text-muted short:text-[0.68rem]">{text}</span>
-                  {id === "weekly" && modes && !week.won && <span className="mt-0.5 flex items-center justify-center gap-1 text-xs font-bold leading-tight text-coin split:justify-start short:hidden"><Coins size={12} aria-hidden /> {OMAGEDDON_WEEKLY_COINS} Münzen</span>}</span>
-              </button>
-            ))}
-          </div>}
-          {saved && (
-            <section className="flex items-center gap-3 rounded-card border-2 border-primary bg-primary-soft p-3 short:p-2">
-              <div className="min-w-0 grow">
-                <h2 className="font-extrabold">{saved.phase === "lost" || saved.phase === "won" ? "Lauf noch nicht gewertet" : saved.run.mode === "endless" ? "Angefangener Endlos-Lauf" : "Angefangener Lauf"}</h2>
-                <p className="text-xs text-muted">{saved.run.mode === "weekly" && "Wochenlauf, "}{saved.run.mode !== "endless" && `${saved.run.story?.campaign.title ?? SCENARIOS[saved.run.scenario].name}, Stufe ${saved.run.danger}, `}{HEROES[saved.run.hero].name}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
-              </div>
-              <Button primary padDefault padKey={PAD.Start} onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
-            </section>
-          )}
-
-          {!isWeekly && <><div className={`grid gap-2 split:hidden ${isEndless ? "grid-cols-2" : "grid-cols-3"}`}>
-            {tabs.map(({ id, name, picture }) => (
-              <button key={id} type="button" aria-pressed={tab === id} aria-label={`${tabLabel[id]} wählen, jetzt ${name}`} onClick={() => setTab(id)}
-                className={`flex min-w-0 flex-col items-center gap-0.5 rounded-card border-2 p-1.5 transition ${tab === id ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
-                <span className="text-[0.7rem] font-semibold text-muted">{tabLabel[id]}</span>
-                {picture}
-                <span className="w-full truncate text-center text-xs font-bold">{name}</span>
-              </button>
-            ))}
+    <div role="dialog" aria-modal="true" aria-label="OMAgeddon starten" className="absolute inset-0">
+      <Backdrop scenario={isEndless ? null : isWeekly ? weekly.scenario : scenario} custom={custom} />
+      <div inert={asking} className="absolute inset-0 overflow-y-auto" style={{ paddingTop: "env(safe-area-inset-top)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+        {/* Hochformat: untereinander. Sonst Raster: Kopfzeile, Modus | Figur | Waffe und Stufe, unten Nachschlagen und Start */}
+        <div className="relative mx-auto flex min-h-full max-w-xl flex-col gap-2 px-3 pt-2 lg:h-full lg:min-h-0 lg:max-w-[100rem] split:grid split:grid-cols-[clamp(13rem,21vw,20rem)_minmax(0,1fr)_clamp(15rem,24vw,23rem)] split:grid-rows-[auto_1fr_auto_auto] lg:gap-x-6 lg:gap-y-3 lg:px-6 lg:py-4 low:gap-y-2 low:py-3 short:min-h-full short:max-w-none short:grid-cols-[10.5rem_minmax(0,1fr)_15rem] short:gap-x-3 short:gap-y-1.5 short:px-3 short:py-1.5">
+          <div className="flex items-center gap-2 self-start">
+            <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : "/games/omageddon"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span>Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zum Workshop" : "zur App"}</span></span></Link>
+            <button type="button" onClick={() => { gameAudio.unlock(); setVolume(true); }} aria-label={sound ? "Ton einstellen" : "Ton einstellen, gerade stumm"} title="Ton einstellen" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9">{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
+            <BetaBadge className="lg:hidden short:hidden" />
+          </div>
+          <div className="text-center split:self-start short:self-center">
+            <h1 className="text-[2.4rem] font-extrabold leading-none text-[#ffe3b8] [-webkit-text-stroke:7px_#4a2412] [paint-order:stroke_fill] [text-shadow:0_5px_0_#4a2412,0_10px_16px_#000] tight:text-[2.1rem] lg:text-[clamp(3rem,5.4vw,5.5rem)] low:text-[clamp(2.75rem,4.6vw,4rem)] short:text-[1.7rem]">OMAgeddon</h1>
+            {custom && <p className="mt-2 text-sm font-bold leading-tight text-[#ffd98a] [text-shadow:0_1px_4px_#000] lg:mt-3 lg:text-lg short:hidden">{custom.name}</p>}
+          </div>
+          <div className="hidden flex-col items-end gap-2 lg:flex short:hidden">
+            <BetaBadge />
+            {!isEndless && !isWeekly && <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-xs font-bold"><Coffee size={14} className="shrink-0 text-coin" aria-hidden /> Heute zu Gast: {guestName(today, stage)}</span>}
           </div>
 
-          {/* Im Hochformat immer gleich hoch, damit beim Umschalten nichts springt */}
-          <div className="min-h-32 split:contents">
-            <fieldset className={`${tab === "hero" ? "" : "hidden"} split:hidden`}>
-              <legend className="sr-only">Figur</legend>
-              <div className="grid grid-cols-4 gap-1.5">{heroTiles}</div>
-              <p className="mt-1.5 text-sm text-muted">{statText(HEROES[hero].stats)}</p>
-            </fieldset>
-            <fieldset className={field("weapon")}>
-              <legend className={LEGEND}>Startwaffe</legend>
-              <div className="grid grid-cols-6 gap-1.5 split:gap-2 short:gap-1.5">{WEAPON_IDS.map((id) => tile("weapon", id, WEAPONS[id].name, weapon === id, () => setWeapon(id)))}</div>
-              <p className={note} aria-live="polite">{task(WEAPON_IDS) || <><b className="text-fg">{WEAPONS[weapon].name}:</b> {WEAPONS[weapon].text} <span className="short:hidden">{weaponFacts(weapon, 1)}.</span></>}</p>
-            </fieldset>
-            {!isEndless && <fieldset className={field("danger")}>
-              <legend className={LEGEND}>Schwierigkeit</legend>
-              <div className="grid grid-cols-5 gap-1.5 split:gap-2 short:gap-1.5">
-                {DANGERS.map((d, i) => {
-                  const n = i + 1, locked = n > open, active = danger === n;
-                  return (
-                    <button key={n} type="button" aria-pressed={active} aria-label={`Stufe ${n}: ${d.name}${locked ? `, gesperrt: ${dangerTask(n)}` : ""}`} title={d.name}
-                      onClick={() => { if (locked) setDangerHint(n); else { setDangerHint(null); setDanger(n); } }}
-                      className={`relative min-h-12 rounded-card border-2 p-1 text-xl font-extrabold transition short:min-h-11 ${active ? "border-coin bg-coin-soft text-coin" : "border-line bg-surface hover:border-line-strong"} ${locked ? "text-subtle" : ""}`}>
-                      {n}
-                      {locked && <Lock size={12} className="absolute right-1 top-1 text-muted" aria-hidden />}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className={note} aria-live="polite">
-                {dangerHint ? <><Lock size={13} className="mr-1 inline" />{dangerTask(dangerHint)}</> : <><b className="text-fg">{DANGERS[danger - 1].name}:</b> {dangerText(danger, custom ?? SCENARIOS[scenario])}{danger === open && open < MAX_DANGER && " Ein Sieg schaltet die nächste Stufe frei."}</>}
-              </p>
-            </fieldset>}
-          </div></>}
-          {isEndless && (
-            <section className={CARD}>
-              <h2 className="font-extrabold">{ENDLESS.name}</h2>
-              <p className="text-muted [@media(max-height:760px)_and_(orientation:portrait)]:hidden">{ENDLESS.story}</p>
-              <div className="mt-1.5 flex items-center justify-between gap-3"><p className="font-semibold">{endless.month.place ? `Diesen Monat: Platz ${endless.month.place} mit ${fmt(endless.month.best)} Punkten. ` : "Diesen Monat hast du noch keinen Lauf. "}{endless.all.best > 0 && `Dein Rekord: ${fmt(endless.all.best)} Punkte, Welle ${endless.all.wave}.`}</p>
-              <Link href="/games/omageddon#omageddon-ranking" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line-strong px-3 font-bold hover:border-primary short:min-h-9"><Trophy size={16} className="text-coin" /> Rangliste</Link></div>
-            </section>
-          )}
-          {isWeekly && (
-            <section className={CARD}>
-              <h2 className="text-base font-extrabold short:text-sm">Diese Woche für alle gleich</h2>
-              <p className="text-muted">Du spielst mit {heroWith(weekly.hero)}, {WEAPONS[weekly.weapon].name} und Stufe {weekly.danger} („{DANGERS[weekly.danger - 1].name}“){several && ` in „${SCENARIOS[weekly.scenario].name}“`}. Zu Gast am Küchentisch: {guestName(weekly.guest, stage)}. Du hast beliebig viele Versuche.</p>
-              <p className={`mt-1.5 flex items-center gap-1.5 font-bold ${week.won ? "text-success" : "text-coin"}`}><Coins size={16} aria-hidden /> {week.won ? "Gewonnen, deine Münzen hast du bekommen. Ab Montag gibt es einen neuen." : `${OMAGEDDON_WEEKLY_COINS} Münzen, wenn du alle Wellen überstehst`}</p>
-              {week.best > 0 && <p className="mt-1 font-semibold">Dein Bestwert diese Woche: {fmt(week.best)}</p>}
-            </section>
-          )}
-
-          <div className="sticky bottom-0 z-10 order-last mt-auto bg-canvas pt-2 split:static split:order-none split:mt-0 split:pt-0 short:sticky short:order-last short:mt-auto short:pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] split:pb-0 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            {error && <p role="alert" className="mb-2 text-sm font-semibold text-danger">{error}</p>}
-            <Button primary={!saved} padDefault={!saved} padKey={saved ? undefined : PAD.Start} onClick={() => onStart(story ? "workshop" : mode)} disabled={busy} className="min-h-14! w-full text-xl short:min-h-11! short:text-base">
-              <Play size={20} /> {busy ? "Startet …" : <>Los geht’s <span className="text-sm font-semibold opacity-80">{isEndless ? "Endlos" : isWeekly ? "Wochenlauf" : `Stufe ${danger}, Punkte ${scoreFactor(danger)}`}</span></>}
-            </Button>
+          <div className="flex min-w-0 flex-col items-center justify-end gap-1 text-center split:col-start-2 split:row-start-2 split:justify-center lg:gap-1.5 low:gap-1">
+            <Duo scenario={isEndless ? null : isWeekly ? weekly.scenario : scenario} custom={custom} hero={shownHero} weapon={isWeekly ? weekly.weapon : weapon} />
+            <h2 className="text-xl font-extrabold leading-tight [text-shadow:0_2px_6px_#000] lg:text-3xl low:text-2xl short:text-base">{HEROES[shownHero].name}</h2>
+            <div className="max-w-xl text-xs leading-snug [text-shadow:0_1px_4px_#000] lg:text-sm" aria-live="polite">
+              {(!isWeekly && task(HERO_IDS)) || <><p>{heroText(shownHero, texts).text}</p>{HEROES[shownHero].trait && <p className="font-bold text-coin">{HEROES[shownHero].trait}</p>}</>}
+            </div>
+            {traits.length > 0 && <ul className="flex flex-wrap justify-center gap-1 text-[0.7rem] font-bold lg:gap-1.5 lg:text-xs">
+              {traits.map(([k, v]) => <li key={k} className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 lg:px-2.5 lg:py-1 low:py-0.5" title={STAT_INFO[k].label}><StatIcon stat={k} /><span className={v > 0 ? "text-[#8ff5cf]" : "text-[#ffb3bd]"}>{signed(v, STAT_INFO[k].unit)}</span><span className="sr-only lg:not-sr-only short:sr-only!">{STAT_INFO[k].label}</span></li>)}
+            </ul>}
           </div>
 
-          {!story && (
-            <nav aria-label="Nachschlagen" className="flex gap-2 short:gap-1.5">
-              {told > 0 && (
-                <button type="button" onClick={() => setReading(true)} aria-label={`Die Geschichte nachlesen, ${told} von ${STORY[scenario].length} Szenen aus „${SCENARIOS[scenario].name}“ erlebt`} className={LINK}>
-                  <ScrollText size={20} className="shrink-0 text-primary" aria-hidden />{linkText("Geschichte", `${told} von ${STORY[scenario].length}`)}
-                </button>
+          {!isWeekly && <fieldset className="split:col-start-2 split:row-start-3">
+            <legend className="sr-only">Figur</legend>
+            <div className="mx-auto grid max-w-2xl grid-cols-7 gap-1.5 lg:gap-2 short:gap-1">{HERO_IDS.map((id) => tile("hero", id, HEROES[id].name, hero === id, () => setHero(id)))}</div>
+          </fieldset>}
+
+          <div className="flex flex-col gap-2 split:col-start-1 split:row-span-2 split:row-start-2 split:justify-center lg:gap-3 low:gap-2.5 short:gap-1.5">
+            {custom ? (
+              <section className={BOX}>
+                <h2 className="font-extrabold short:text-sm">{custom.name}</h2>
+                <p className="text-sm text-white/85 short:text-xs">{custom.story}</p>
+                <p className="mt-1 text-xs text-white/70 short:text-[0.68rem] short:leading-tight">{story?.trial ? "Probelauf: Alle Stufen, Figuren und Waffen sind frei. Gewertet wird nichts." : `${custom.waves.length} Wellen. Hier zählt nur dein eigener Bestwert, ohne Münzen, Rangliste oder Freischaltungen.`}</p>
+              </section>
+            ) : <div className="grid grid-cols-3 gap-2 split:grid-cols-1 lg:gap-3 low:gap-2.5 short:gap-1.5" role="group" aria-label="Spielmodus">
+              {([["campaign", "Kampagne", "Mit Geschichte", BookOpen], ["endless", "Endlos", !modes ? "Nach deinem ersten Sieg" : endless.month.place ? `Platz ${endless.month.place} im Monat` : "Für die Rangliste", modes ? InfinityIcon : Lock],
+                ["weekly", "Wochenlauf", !modes ? "Nach deinem ersten Sieg" : week.won ? "Gewonnen" : days <= 1 ? "Endet heute" : `Noch ${days} Tage`, modes ? CalendarDays : Lock]] as const).map(([id, name, text, Icon]) => {
+                const on = mode === id, [light, dark, edge] = MODE_LOOK[id];
+                return (
+                  <button key={id} type="button" aria-pressed={on} disabled={id !== "campaign" && !modes} onClick={() => setMode(id)} style={{ ...card(light, dark, edge, on), boxShadow: `0 5px 0 #0007${on ? `, 0 0 24px ${light}cc` : ""}` }}
+                    className={`flex min-w-0 flex-col items-center gap-0.5 rounded-2xl border-3 px-1 py-1.5 text-center transition split:flex-row split:gap-3 split:px-3.5 split:text-left lg:py-2.5 low:py-2 short:min-h-11 short:gap-2 short:px-2.5 short:py-0.5 ${on ? "" : "brightness-75 saturate-75 enabled:hover:brightness-100"} disabled:grayscale`}>
+                    <Icon className="size-6 shrink-0 lg:size-7 short:size-5" style={{ color: edge }} aria-hidden />
+                    <span className="min-w-0"><span className="block text-[0.95rem] font-extrabold leading-tight lg:text-lg low:text-base short:text-sm">{name}</span><span className="block text-xs leading-tight text-white/90 short:text-[0.65rem]">{text}</span>
+                      {id === "weekly" && modes && !week.won && <span className="mt-0.5 flex items-center justify-center gap-1 text-xs font-bold leading-tight text-coin split:justify-start short:hidden"><Coins size={12} aria-hidden /> {OMAGEDDON_WEEKLY_COINS} Münzen</span>}</span>
+                  </button>
+                );
+              })}
+            </div>}
+            {!story && !isEndless && !isWeekly && (several || told > 0) && <div className="flex flex-wrap gap-2 short:gap-1.5">
+              {several && <button type="button" onClick={() => setPicking(true)} aria-label={`Kampagne wechseln, jetzt ${SCENARIOS[scenario].name}`} className={`${PILL} min-w-0 max-w-full grow`}>
+                <span className="min-w-0 truncate">{SCENARIOS[scenario].name}</span><span className="shrink-0 text-primary">Wechseln</span>
+              </button>}
+              {told > 0 && <button type="button" onClick={() => setReading(true)} aria-label={`Die Geschichte nachlesen, ${told} von ${STORY[scenario].length} Szenen aus „${SCENARIOS[scenario].name}“ erlebt`} className={`${PILL} grow`}>
+                <ScrollText size={16} className="shrink-0 text-coin" aria-hidden /> Geschichte <span className="font-semibold text-white/70">{told}/{STORY[scenario].length}</span>
+              </button>}
+            </div>}
+          </div>
+
+          <div className={`split:col-start-3 split:row-span-2 split:row-start-2 split:self-center ${BOX} flex flex-col gap-2 lg:gap-3 low:gap-2 short:gap-1.5`}>
+            {isWeekly ? (
+              <section className="text-sm short:text-xs">
+                <h2 className="text-base font-extrabold short:text-sm">Diese Woche für alle gleich</h2>
+                <p className="text-white/85">Du spielst mit {heroWith(weekly.hero)}, {WEAPONS[weekly.weapon].name} und Stufe {weekly.danger} („{DANGERS[weekly.danger - 1].name}“){several && ` in „${SCENARIOS[weekly.scenario].name}“`}. Zu Gast am Küchentisch: {guestName(weekly.guest, stage)}. Du hast beliebig viele Versuche.</p>
+                <p className={`mt-1.5 flex items-center gap-1.5 font-bold ${week.won ? "text-success" : "text-coin"}`}><Coins size={16} className="shrink-0" aria-hidden /> {week.won ? "Gewonnen, deine Münzen hast du bekommen. Ab Montag gibt es einen neuen." : `${OMAGEDDON_WEEKLY_COINS} Münzen, wenn du alle Wellen überstehst`}</p>
+                {week.best > 0 && <p className="mt-1 font-semibold">Dein Bestwert diese Woche: {fmt(week.best)}</p>}
+              </section>
+            ) : <>
+              <fieldset>
+                <legend className={LEGEND}>Startwaffe{!story && progress.winWeapons.length > 0 && <span className="text-xs font-semibold text-white/70 short:hidden">{progress.winWeapons.length} von {WEAPON_IDS.length} gewonnen</span>}</legend>
+                <div className="grid grid-cols-6 gap-1.5 short:gap-1">{WEAPON_IDS.map((id) => tile("weapon", id, WEAPONS[id].name, weapon === id, () => setWeapon(id)))}</div>
+                <p className={NOTE} aria-live="polite">{task(WEAPON_IDS) || <><b>{WEAPONS[weapon].name}:</b> {WEAPONS[weapon].text} <span className="short:hidden">{weaponFacts(weapon, 1)}.</span></>}</p>
+              </fieldset>
+              {!isEndless && <fieldset>
+                <legend className={LEGEND}>Schwierigkeit{best > 0 && <span className="flex items-center gap-1 text-xs font-semibold text-white/70"><Trophy size={12} className="text-coin" aria-hidden /> Bestwert {fmt(best)}</span>}</legend>
+                <div className="grid grid-cols-5 gap-1.5 short:gap-1">
+                  {DANGERS.map((d, i) => {
+                    const n = i + 1, locked = n > open, active = danger === n, won = n <= wonDanger;
+                    return (
+                      <button key={n} type="button" aria-pressed={active} aria-label={`Stufe ${n}: ${d.name}${locked ? `, gesperrt: ${dangerTask(n)}` : won ? ", schon gewonnen" : ""}`} title={d.name}
+                        onClick={() => { if (locked) setDangerHint(n); else { setDangerHint(null); setDanger(n); } }}
+                        className={`relative min-h-11 rounded-xl text-xl font-extrabold transition short:min-h-10 short:text-base ${active ? "bg-coin text-[#2a1a00] shadow-[0_0_18px_#ffc02e88]" : locked ? `bg-black/50 text-white/45 hover:bg-black/70 ${dangerHint === n ? "outline-2 outline-white/60" : ""}` : "bg-white/18 hover:bg-white/30"}`}>
+                        {n}
+                        {locked && <Lock size={11} className="absolute right-1 top-1 text-white/75" aria-hidden />}
+                        {won && <Won />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className={NOTE} aria-live="polite">
+                  {dangerHint ? <><Lock size={13} className="mr-1 inline" />{dangerTask(dangerHint)}</> : <><b>{DANGERS[danger - 1].name}:</b> {dangerText(danger, custom ?? SCENARIOS[scenario])}<span className="tight:hidden short:hidden">{danger === open && danger > wonDanger && open < MAX_DANGER && " Ein Sieg schaltet die nächste Stufe frei."}</span></>}
+                </p>
+              </fieldset>}
+              {isEndless && (
+                <section className="text-sm short:text-xs">
+                  <h2 className="font-extrabold">{ENDLESS.name}</h2>
+                  <p className="text-white/85 tight:hidden short:hidden">{ENDLESS.story}</p>
+                  <p className="mt-1 font-semibold">{endless.month.place ? `Diesen Monat: Platz ${endless.month.place} mit ${fmt(endless.month.best)} Punkten. ` : "Diesen Monat hast du noch keinen Lauf. "}{endless.all.best > 0 && `Dein Rekord: ${fmt(endless.all.best)} Punkte, Welle ${endless.all.wave}.`}</p>
+                  <Link href="/games/omageddon#omageddon-ranking" className={`${PILL} mt-2 w-full`}><Trophy size={16} className="text-coin" aria-hidden /> Rangliste</Link>
+                </section>
               )}
-              <button type="button" onClick={() => setCodexOpen(true)} aria-label={`Kodex öffnen: Gegner, Figuren, Ausrüstung und Spielwissen, ${known.length} von ${entries.length} entdeckt${unread > 0 ? `, ${unread} neu` : ""}`} className={LINK}>
-                <BookUser size={20} className="shrink-0 text-primary" aria-hidden />{linkText("Kodex", `${known.length} von ${entries.length}`)}
-                {unread > 0 && <span className="absolute -right-1 -top-1.5 rounded-full bg-coin px-1.5 text-xs font-extrabold leading-[1.5] text-canvas">{unread} neu</span>}
-              </button>
-              <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={LINK}>
-                <Trophy size={20} className="shrink-0 text-coin" aria-hidden />{linkText("Sammlung", `${done} von ${unlocks.length}`)}
-              </button>
-            </nav>
-          )}
-          <p className="text-center text-xs text-muted short:text-[0.68rem] short:leading-tight">
-            {!story && !modes && <>{MODES_TASK}, dann öffnen sich Endlos und Wochenlauf. </>}
-            {!story && next && <>{next.id === goal ? "Dein Ziel" : "Bald frei"}: <b className="text-fg">{unlockName(next)}</b> ({unlockCount(next, progress)}). </>}
-            {!isEndless && !isWeekly && <>Heute zu Gast am Küchentisch: <b className="text-fg">{guestName(today, stage)}</b>. </>}
-            {!isEndless && !isWeekly && best > 0 && <>Dein Bestwert: <b className="text-fg">{fmt(best)}</b>. </>}
-            <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
-            <span className="hidden pointer-coarse:inline">Finger auflegen und ziehen, um zu laufen. </span>
-            Geschossen wird von selbst.
-          </p>
+            </>}
+          </div>
+
+          <div className="flex flex-col justify-end gap-2 split:col-start-1 split:row-start-4 short:contents">
+            {!story && (next || !modes) && <div className={`${modes ? "" : "short:hidden"} flex items-center gap-2.5 rounded-2xl bg-black/50 px-3 py-1.5 short:col-start-1 short:row-start-2 short:self-start short:px-2.5 short:py-1`}>
+              {modes && next ? <>
+                <UnlockPicture u={next} locked className="size-8 shrink-0 short:hidden" />
+                <div className="min-w-0 grow text-xs font-bold short:text-[0.65rem] short:leading-tight">
+                  <p className="flex flex-wrap justify-between gap-x-2 short:flex-nowrap"><span className="min-w-0 short:truncate"><span className="short:sr-only">{next.id === goal ? "Dein Ziel" : "Bald frei"}: </span>{unlockName(next)}</span><span className="whitespace-nowrap text-coin">{unlockCount(next, progress)}</span></p>
+                  <div aria-hidden className="mt-1 h-2 overflow-hidden short:mt-0.5 short:h-1.5 rounded-full bg-white/20"><div className="h-full rounded-full bg-coin" style={{ width: `${(Math.min(next.goal, next.value(progress)) / next.goal) * 100}%` }} /></div>
+                </div>
+              </> : <p className="text-xs font-semibold leading-snug"><Trophy size={14} className="mr-1 inline text-coin" aria-hidden />{MODES_TASK}, dann öffnen sich Endlos und Wochenlauf.</p>}
+            </div>}
+            {!story && (
+              <nav aria-label="Nachschlagen" className="flex flex-wrap gap-2 lg:gap-1.5 short:col-start-3 short:row-start-1 short:flex-nowrap short:justify-end short:gap-1.5">
+                <button type="button" onClick={() => setCodexOpen(true)} aria-label={`Kodex öffnen: Gegner, Figuren, Ausrüstung und Spielwissen, ${known.length} von ${entries.length} entdeckt${unread > 0 ? `, ${unread} neu` : ""}`} className={`${PILL} grow split:px-2 split:text-[0.8rem] xl:text-sm short:grow-0 short:text-xs`}>
+                  <BookUser size={16} className="shrink-0 text-coin" aria-hidden /> Kodex <span className="font-semibold text-white/70">{known.length}/{entries.length}</span>
+                  {unread > 0 && <span className="absolute -top-2 right-1 rounded-full bg-coin px-1.5 text-xs font-extrabold leading-[1.5] text-canvas">{unread} neu</span>}
+                </button>
+                <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={`${PILL} grow split:px-2 split:text-[0.8rem] xl:text-sm short:grow-0 short:text-xs`}>
+                  <Trophy size={16} className="shrink-0 text-coin" aria-hidden /> Sammlung <span className="font-semibold text-white/70">{done}/{unlocks.length}</span>
+                </button>
+              </nav>
+            )}
+            {!isEndless && !isWeekly && <p className="text-center text-xs font-semibold text-white/85 split:hidden"><Coffee size={13} className="mr-1 inline text-coin" aria-hidden />Heute zu Gast: {guestName(today, stage)}</p>}
+          </div>
+
+          <div className="sticky bottom-0 z-10 -mx-3 mt-auto flex flex-col justify-end gap-2 bg-[linear-gradient(#0000,#1c0f18_0.75rem)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 split:static split:col-span-2 split:col-start-2 split:row-start-4 split:mx-0 split:mt-0 split:bg-none split:p-0 short:col-span-3 short:col-start-1 short:pb-[env(safe-area-inset-bottom)]">
+            {error && <p role="alert" className="rounded-xl bg-black/70 px-3 py-1.5 text-center text-sm font-semibold text-danger">{error}</p>}
+            {progress.runs < LEARNING_RUNS && <p className="text-center text-xs text-white/80 short:hidden">
+              <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
+              <span className="hidden pointer-coarse:inline">Finger auflegen und ziehen, um zu laufen. </span>
+              Geschossen wird von selbst.
+            </p>}
+            <div className="flex flex-col gap-2 split:flex-row split:items-center lg:gap-3">
+              {saved && (
+                <section className="flex min-w-0 grow items-center gap-2.5 rounded-2xl border-3 border-[#ffd75e] bg-[radial-gradient(circle_at_15%_20%,#2a9c8c,#0c3b38_85%)] p-2 shadow-[0_5px_0_#0007,0_0_26px_#2dd4bf66] lg:gap-4 lg:border-4 lg:p-2.5 short:p-1">
+                  <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-[#fff8ea] lg:size-15 low:size-13 short:size-10"><UnlockPicture u={{ id: saved.run.hero, kind: "hero" }} className="h-[80%] w-[80%]" /></span>
+                  <div className="min-w-0 grow leading-tight">
+                    <h2 className="font-extrabold lg:text-xl short:text-sm">{finished ? "Noch nicht gewertet" : `Welle ${saved.wave} wartet`}</h2>
+                    <p className="text-xs text-white/85 lg:text-sm short:text-[0.68rem]">{saved.run.mode === "weekly" ? "Wochenlauf, " : saved.run.mode === "endless" ? "Endlos, " : ""}{HEROES[saved.run.hero].name}{finished && `, Welle ${saved.wave}`}{saved.run.mode !== "endless" && `, Stufe ${saved.run.danger}`}{saved.run.mode !== "endless" && <span className="max-lg:hidden short:hidden">, {saved.run.story?.campaign.title ?? SCENARIOS[saved.run.scenario].name}</span>}</p>
+                  </div>
+                  <Button primary padDefault padKey={PAD.Start} onClick={onResume} disabled={busy} className="min-h-12! shrink-0 rounded-full! font-extrabold! shadow-[0_4px_0_#0b6b5f] lg:min-h-14! lg:px-7! lg:text-xl low:min-h-12! short:min-h-10! short:text-sm"><Play size={18} fill="currentColor" className="shrink-0" /> {finished ? "Jetzt werten" : "Weiterspielen"}</Button>
+                </section>
+              )}
+              <Button primary={!saved} padDefault={!saved} padKey={saved ? undefined : PAD.Start} onClick={() => { if (saved) setAsking(true); else begin(); }} disabled={busy}
+                className={`rounded-full! font-extrabold! ${saved ? "min-h-11! shrink-0 border-2! border-primary! bg-black/60! lg:min-h-14! lg:px-6! lg:text-lg low:min-h-12! short:text-sm" : "min-h-14! grow text-xl shadow-[0_5px_0_#0b6b5f] lg:min-h-16! lg:text-2xl low:min-h-14! short:min-h-12! short:text-lg"}`}>
+                {saved ? <RotateCcw size={17} className="shrink-0" /> : <Play size={22} fill="currentColor" className="shrink-0" />} {busy ? "Startet …" : <>{saved ? "Neuer Lauf" : "Los geht’s"} <span className="text-sm font-semibold opacity-80 short:text-xs">{isEndless ? "Endlos" : isWeekly ? "Wochenlauf" : saved ? `Stufe ${danger}` : `Stufe ${danger}, Punkte ${scoreFactor(danger)}`}</span></>}
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
+      {asking && saved && (
+        <div className="fixed inset-0 z-20">
+          <SubView>
+            <div role="dialog" aria-modal="true" aria-label="Neu anfangen?" className="absolute inset-0 grid place-items-center overflow-y-auto bg-black/75 p-4 short:p-2">
+              <div className="w-full max-w-md rounded-3xl border-4 border-[#ffd9a0] bg-[radial-gradient(circle_at_50%_15%,#8a5426,#3a2010_85%)] p-5 text-center shadow-[0_8px_0_#0008] short:p-3">
+                <UnlockPicture u={{ id: saved.run.hero, kind: "hero" }} className="mx-auto h-20 short:h-12" />
+                <h2 className="mt-2 text-2xl font-extrabold short:mt-1 short:text-xl">Neu anfangen?</h2>
+                <p className="mt-1">{finished ? "Dein letzter Lauf ist noch nicht gewertet." : `Du hast noch einen angefangenen Lauf (${HEROES[saved.run.hero].name}, Welle ${saved.wave}).`} Startest du neu, ist er weg.</p>
+                <div className="mt-4 grid gap-2.5 short:mt-3 short:grid-cols-2">
+                  <Button primary padDefault onClick={() => { setAsking(false); onResume(); }} className="min-h-12! rounded-full! text-lg shadow-[0_4px_0_#0b6b5f] short:text-sm">{finished ? "Lieber werten" : "Lieber weiterspielen"}</Button>
+                  <Button onClick={() => { setAsking(false); begin(); }} className="rounded-full! border-2! border-white/40! bg-black/35! short:text-sm">Neuen Lauf starten</Button>
+                  <Button padBack onClick={() => setAsking(false)} className="rounded-full! border-transparent! bg-transparent! hover:underline short:col-span-2 short:min-h-9!">Abbrechen</Button>
+                </div>
+              </div>
+            </div>
+          </SubView>
+        </div>
+      )}
       {volume && (
         <div className="fixed inset-0 z-20">
           <Panel title="Ton" mood="normal" hero={hero}>
