@@ -195,6 +195,7 @@ model User {
   omageddonTallies            OmageddonTally[]
   gameGoalRewards             GameGoalReward[]
   omageddonFeedback           OmageddonFeedback[]
+  omageddonCampaigns          OmageddonCampaign[]
   cosmetics                   UserCosmetic[]
   createdEvents               Event[]                      @relation("EventCreator")
   createdEventSeries          EventSeries[]                @relation("EventSeriesCreator")
@@ -3434,6 +3435,39 @@ model OmageddonScenario {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, scenario])
+}
+
+/// Kampagne aus dem OMAgeddon-Workshop (lib/omageddon/campaigns.ts). status: "entwurf" | "offen" | "zurueckgezogen".
+/// Der Entwurf ist getrennt von dem, was Mitglieder spielen: Das steht in OmageddonCampaignVersion.
+model OmageddonCampaign {
+  id          String    @id @default(cuid())
+  title       String
+  status      String    @default("entwurf")
+  draftJson   String
+  /// Zuletzt veröffentlichte Fassung, 0 = noch nie
+  version     Int       @default(0)
+  publishedAt DateTime?
+  authorId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  author   User?                      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  versions OmageddonCampaignVersion[]
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+}
+
+/// Veröffentlichte Fassung, wird nie geändert: Der Server spielt laufende Läufe damit nach.
+model OmageddonCampaignVersion {
+  campaignId String
+  version    Int
+  dataJson   String
+  createdAt  DateTime @default(now())
+
+  campaign OmageddonCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, version])
 }
 
 /// Bester Endlos-Lauf je Mitglied: season = "YYYY-MM" (Monatswertung, Berliner Zeit) oder "all" (All-Time), wie BlocksBest.

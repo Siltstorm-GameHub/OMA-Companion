@@ -11,7 +11,7 @@ import type { OmageddonEngine } from "./engine";
 type Line = [HeroId, string];
 const TRIP: HeroId[] = ["oma", "erle", "kleinholz", "siltstorm"];
 /** Wer bei diesem Lauf zum Kaffeekränzchen gehört, ohne die eigene Figur */
-const company = (g: OmageddonEngine): HeroId[] => (g.scenarioId === "kaffeefahrt" && !g.endless ? TRIP : HERO_IDS).filter((h) => h !== g.hero);
+const company = (g: OmageddonEngine): HeroId[] => (g.scenarioId === "kaffeefahrt" && !g.endless && !g.custom ? TRIP : HERO_IDS).filter((h) => h !== g.hero);
 export interface Talk { hero: HeroId; happy: boolean; text: string; aboutRoom: boolean }
 
 const BOSS: Line[] = [

@@ -920,7 +920,7 @@ export class GameRenderer {
 
   /** Die drei Gründer sitzen und stehen dabei. Wer selbst gespielt wird, fehlt im Raum */
   private drawFriends(g: OmageddonEngine): void {
-    const list = (this.room && FRIENDS[this.room]) || [];
+    const list = (g.scenario.friends !== false && this.room && FRIENDS[this.room]) || [];
     list.forEach((f, i) => {
       const pics = this.tex.frames[f.pose];
       if (f.id === g.hero || !pics) return;

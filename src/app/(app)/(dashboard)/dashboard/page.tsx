@@ -36,6 +36,9 @@ import QuietRefresh from "@/components/QuietRefresh";
 import { cookies, headers } from "next/headers";
 import { getShopConfig } from "@/lib/shop-config";
 import HomeTaskBar from "./HomeTaskBar";
+import FirstSteps from "./FirstSteps";
+import { FIRST_STEPS_COOKIE } from "@/lib/first-steps";
+import { loadFirstSteps } from "@/lib/first-steps-load";
 import { loadDailyPolls } from "@/lib/daily-poll";
 import { DailyMessageBanner } from "@/components/DailyMessageBanner";
 import WhatsAppCommunityBanner from "@/components/WhatsAppCommunityBanner";
@@ -329,6 +332,7 @@ export default async function DashboardPage() {
     swipe,
     communityTasks,
     newsTiles,
+    firstSteps,
   ] = await Promise.all([
     getHomeGlobals(month, year),
     userId
@@ -370,6 +374,8 @@ export default async function DashboardPage() {
     loadCommunityTaskInputs(userId, now),
     // News: Monatsausgabe (14 Tage nach Erscheinen) und "Deine Woche" (Mo–Mi, ersetzt den Wochenrückblick)
     (async () => { const jar = await cookies(); return loadHomeNewsTiles(userId ?? null, now, name => jar.get(name)?.value).catch(() => ({ monthly: null, week: null })); })(),
+    // "Erste Schritte": nur für neue Mitglieder bis zum ersten Event, wegklickbar
+    userId ? cookies().then(jar => (jar.has(FIRST_STEPS_COOKIE) ? null : loadFirstSteps(userId, now).catch(() => null))) : null,
   ]);
 
   const {
@@ -830,6 +836,9 @@ export default async function DashboardPage() {
              ist auf der Übersicht ausgeblendet, damit nichts doppelt dasteht */
           <GuestWelcome />
         )}
+
+        {/* ── Erste Schritte für neue Mitglieder (lib/first-steps.ts) ── */}
+        {firstSteps && <FirstSteps view={firstSteps} />}
 
         {/* ── Neu im Community-Board seit deinem letzten Besuch (Stories, lib/board-news.ts) ── */}
         {communityTasks.boardNews && <BoardStories stories={communityTasks.boardNews.stories} />}

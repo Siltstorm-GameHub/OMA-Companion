@@ -14,7 +14,7 @@ import { HEROES, type EnemyKind, type HeroId } from "@/lib/omageddon/data";
 import type { Progress } from "@/lib/omageddon/unlocks";
 import { ALLY_WAVES } from "./ally";
 import { heroIcon, spriteIcon } from "./sprites";
-import { Button, HIDDEN, Panel, statText, useAllyStage } from "./ui";
+import { Button, HIDDEN, Panel, statText, useAllyStage, useHeroTexts } from "./ui";
 
 const TOPIC_ICON: Record<string, LucideIcon> = {
   laufen: Crosshair, muenzen: Coins, wochenlauf: CalendarDays, kurven: Undo2, tisch: Armchair, verschmelzen: Combine, liegen: PiggyBank, seltenheit: Gem,
@@ -69,7 +69,7 @@ function Known({ e, fresh, who }: { e: CodexEntry; fresh: boolean; who: string }
 
 /** `fromRun`: Einträge aus dem Lauf gerade eben, sie sind auf jeden Fall neu */
 export function Codex({ userId, progress, hero, fromRun = [], onClose }: { userId: string; progress: Progress; hero: HeroId; fromRun?: string[]; onClose: () => void }) {
-  const stage = useAllyStage(), all = codex(progress, stage), known = all.filter((e) => e.known);
+  const stage = useAllyStage(), all = codex(progress, stage, useHeroTexts()), known = all.filter((e) => e.known);
   // Beim allerersten Öffnen wäre alles neu, dann ist nichts markiert
   const [read] = useState(() => loadRead(localStorage, userId));
   const isNew = (e: CodexEntry) => e.known && (fromRun.includes(e.key) || (read !== null && !read.includes(e.key)));

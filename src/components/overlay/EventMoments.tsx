@@ -9,7 +9,8 @@ import { useEffect, useState } from "react";
 import RankedAvatar from "@/components/RankedAvatar";
 import { BRAND_LOGO } from "@/lib/brand";
 import { Crown, Megaphone, Star, Trophy } from "@/components/icons";
-import { buildResultView, detectMoments, type Moment, type ResultView } from "@/lib/overlay-moments";
+import AllyFigure from "./AllyFigure";
+import { buildResultView, detectMoments, startMoment, type Moment, type ResultView } from "@/lib/overlay-moments";
 import { TopEdge } from "./tiles";
 import { THEME_VARS } from "./theme";
 import {
@@ -29,16 +30,18 @@ type Positions = Map<string, { position: number }>;
 /**
  * Vergleicht jeden neuen Stand mit dem vorherigen: neue Ergebnisse/Phasen landen in einer
  * Warteschlange (eins nach dem anderen), geänderte Tabellenplätze als Pfeile für MOVEMENT_MS.
- * `paused` (z.B. während der Siegerehrung) leert die Warteschlange.
+ * `paused` (z.B. während der Siegerehrung) leert die Warteschlange. Mit `ally` gibt es auch
+ * ein Banner zum Eventstart, auf dem ALLY steht.
  */
-export function useEventMoments(state: EventOverlayState, positions: Positions, paused: boolean) {
+export function useEventMoments(state: EventOverlayState, positions: Positions, paused: boolean, ally = false) {
   // Vergleich mit dem vorherigen Stand direkt beim Rendern (wie useZoomTransition) — der erste
   // Stand nach dem Laden erzeugt bewusst nichts.
   const [prevState, setPrevState] = useState(state);
   const [queue, setQueue] = useState<Moment[]>([]);
   if (prevState !== state) {
     setPrevState(state);
-    const found = paused ? [] : detectMoments(prevState, state);
+    const start = ally ? startMoment(prevState, state) : null;
+    const found = paused ? [] : [...(start ? [start] : []), ...detectMoments(prevState, state)];
     if (found.length > 0) setQueue(q => [...q, ...found.filter(f => !q.some(o => o.key === f.key))].slice(-MAX_QUEUE));
   }
   if (paused && queue.length > 0) setQueue([]);
@@ -158,6 +161,41 @@ export function AnnouncementBanner({ announcement }: { announcement: OverlayAnno
         )}
       </div>
     </BannerShell>
+  );
+}
+
+/** So lange vor dem Ende der Meldung duckt ALLY sich weg */
+const ALLY_LEAVES_MS = 600;
+/** Zur Siegerehrung klatscht er am Anfang und macht dann Platz für das Podium und weitere Alerts */
+const ALLY_CEREMONY_MS = 12_000;
+
+/** ALLY für `ms`, danach nichts mehr. */
+function AllyVisit({ occasion, ms, style }: { occasion: "start" | "win" | "ceremony"; ms: number; style: React.CSSProperties }) {
+  const [step, setStep] = useState<"in" | "out" | "gone">("in");
+  useEffect(() => {
+    const out = setTimeout(() => setStep("out"), ms - ALLY_LEAVES_MS), gone = setTimeout(() => setStep("gone"), ms);
+    return () => { clearTimeout(out); clearTimeout(gone); };
+  }, [ms]);
+  return step === "gone" ? null : <AllyFigure occasion={occasion} amount={null} phase={step} style={style} />;
+}
+
+/** Banner, hinter dem ALLY hervorschaut — so weit heruntergerückt, dass er ganz ins Bild passt. */
+export function MomentWithAlly({ moment, occasion, children }: { moment: Moment; occasion: "start" | "win" | null; children: React.ReactNode }) {
+  if (!occasion) return children;
+  return (
+    <div style={{ position: "relative", width: "100%", marginTop: 204 }}>
+      {children}
+      <AllyVisit occasion={occasion} ms={moment.kind === "result" ? RESULT_MS : PHASE_MS} style={{ width: 270, right: 24 }} />
+    </div>
+  );
+}
+
+/** ALLY zur Siegerehrung: schaut rechts neben dem Podium vom unteren Bildrand herein. */
+export function CeremonyAlly() {
+  return (
+    <div style={{ position: "absolute", inset: 0, zIndex: 65, pointerEvents: "none" }}>
+      <AllyVisit occasion="ceremony" ms={ALLY_CEREMONY_MS} style={{ width: 330, right: 30, bottom: 0 }} />
+    </div>
   );
 }
 

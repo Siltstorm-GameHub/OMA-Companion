@@ -27,10 +27,12 @@ export interface Progress {
   wonIn: Partial<Record<ScenarioId, number>>;
   /** Gegner, denen man begegnet ist, und wie oft man sie besiegt hat (0: nur gesehen). Für den Kodex */
   met: Partial<Record<EnemyKind, number>>;
+  /** Höchste gewonnene Schwierigkeit je Workshop-Kampagne. Mehr zählt von dort nicht (campaign.ts) */
+  stories: Record<string, number>;
   /** Von der Community gemeinsam freigeschaltet (lib/game-goals). Kommt bei jedem Laden frisch dazu, wird nicht gespeichert */
   community: string[];
 }
-export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, endlessWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {}, met: {}, community: [] };
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, endlessWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {}, met: {}, stories: {}, community: [] };
 
 /** Höchste gewonnene Schwierigkeit, egal in welchem Szenario */
 const topDanger = (p: Progress): number => Math.max(p.wonDanger, ...Object.values(p.wonIn));
@@ -72,6 +74,7 @@ export const UNLOCKS: Unlock[] = [
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
 export const openDanger = (p: Progress, scenario: ScenarioId): number => Math.min(MAX_DANGER, wonDangerIn(p, scenario) + 1);
 export const wonDangerIn = (p: Progress, scenario: ScenarioId): number => (scenario === "haus" ? p.wonDanger : p.wonIn[scenario] ?? 0);
+export const openStoryDanger = (p: Progress, story: string): number => Math.min(MAX_DANGER, (p.stories[story] ?? 0) + 1);
 export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${danger - 1} („${DANGERS[danger - 2].name}“)`;
 
 /** Endlos-Modus und Wochenlauf gibt es erst nach dem ersten Sieg in der ersten Kampagne: Alle lernen das Spiel mit ihr kennen */
@@ -117,7 +120,7 @@ export function addRun(p: Progress, g: OmageddonEngine): Progress {
   // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
   const after = won && g.danger === before + 1 ? g.danger : before;
   return {
-    community: p.community,
+    community: p.community, stories: p.stories,
     // Sofort abgebrochene Läufe zählen nicht
     runs: p.runs + (g.wave > 1 ? 1 : 0),
     kills: p.kills + g.kills,
@@ -133,6 +136,11 @@ export function addRun(p: Progress, g: OmageddonEngine): Progress {
     met,
     wonIn: id === "haus" || after === before ? p.wonIn : { ...p.wonIn, [id]: after },
   };
+}
+
+/** Workshop-Kampagnen öffnen nur ihre eigenen Stufen: keine Freischaltungen, Zähler oder Kodex-Einträge */
+export function addStoryRun(p: Progress, story: string, g: OmageddonEngine): Progress {
+  return g.win && g.danger === (p.stories[story] ?? 0) + 1 ? { ...p, stories: { ...p.stories, [story]: g.danger } } : p;
 }
 
 /** Alle Gegner einer Kampagne bis zu dieser Welle */
@@ -156,6 +164,9 @@ export function parseProgress(raw: string | null, community: string[] = []): Pro
       } else if (k === "wonIn") {
         const won = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
         p.wonIn = Object.fromEntries(SCENARIO_IDS.filter((id) => id !== "haus" && Number.isInteger(won[id]) && (won[id] as number) > 0).map((id) => [id, Math.min(MAX_DANGER, won[id] as number)]));
+      } else if (k === "stories") {
+        const won = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+        p.stories = Object.fromEntries(Object.entries(won).filter(([, n]) => Number.isInteger(n) && (n as number) > 0).map(([id, n]) => [id, Math.min(MAX_DANGER, n as number)]));
       } else if (k === "met") {
         const met = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
         p.met = Object.fromEntries(Object.entries(met).filter(([kind, n]) => kind in ENEMIES && Number.isInteger(n) && (n as number) >= 0));

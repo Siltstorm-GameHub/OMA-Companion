@@ -17,7 +17,7 @@ export default async function AdminOmageddonPage() {
   const entries: FeedbackEntry[] = rows.map((r) => ({
     id: r.id, userId: r.userId, name: r.user.username ?? r.user.name ?? "Unbekannt", date: when.format(r.createdAt),
     likedTopics: r.likedTopics, liked: r.liked, dislikedTopics: r.dislikedTopics, disliked: r.disliked, ideas: r.ideas,
-    run: `${r.scenario === ENDLESS_RUN ? "Endlos-Modus: " : r.scenario !== "haus" ? `${SCENARIOS[r.scenario as ScenarioId]?.name ?? "Unbekanntes Szenario"}: ` : ""}${HEROES[r.hero as HeroId]?.name ?? "Unbekannte Figur"}, ${WEAPONS[r.weapon as WeaponId]?.name ?? "unbekannte Waffe"}, ${r.danger && r.scenario !== ENDLESS_RUN ? `Stufe ${r.danger}, ` : ""}${r.scenario === ENDLESS_RUN ? `bis Welle ${r.wave}` : r.won ? (r.wave > (SCENARIOS[r.scenario as ScenarioId] ?? SCENARIOS.haus).waves.length ? `gewonnen, endlos bis Welle ${r.wave}` : "gewonnen") : `verloren in Welle ${r.wave}`}`,
+    run: `${r.scenario === ENDLESS_RUN ? "Endlos-Modus: " : r.scenario.startsWith("w:") ? "Workshop-Kampagne: " : r.scenario !== "haus" ? `${SCENARIOS[r.scenario as ScenarioId]?.name ?? "Unbekanntes Szenario"}: ` : ""}${HEROES[r.hero as HeroId]?.name ?? "Unbekannte Figur"}, ${WEAPONS[r.weapon as WeaponId]?.name ?? "unbekannte Waffe"}, ${r.danger && r.scenario !== ENDLESS_RUN ? `Stufe ${r.danger}, ` : ""}${r.scenario === ENDLESS_RUN ? `bis Welle ${r.wave}` : r.won ? (r.wave > (SCENARIOS[r.scenario as ScenarioId] ?? SCENARIOS.haus).waves.length ? `gewonnen, endlos bis Welle ${r.wave}` : "gewonnen") : `verloren in Welle ${r.wave}`}`,
     version: r.version,
   }));
   return (

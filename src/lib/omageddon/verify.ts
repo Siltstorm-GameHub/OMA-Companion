@@ -4,7 +4,7 @@
 // Der Browser schickt nur seine Eingaben. Punkte und Fortschritt errechnet der Server selbst aus dem Startwert,
 // den er vergeben hat (Dauer: rund 0,2 s je Lauf, spät im Endlos-Modus mehrere Sekunden). Ohne Datenbank, damit es sich testen lässt.
 
-import { ENDLESS, FPS, HERO_IDS, HEROES, WEAPON_IDS, WEAPONS, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { ENDLESS, FPS, HERO_IDS, HEROES, WEAPON_IDS, WEAPONS, type GuestId, type HeroId, type ScenarioDef, type ScenarioId, type WeaponId } from "./data";
 import { replay, type OmageddonEngine } from "./engine";
 
 /** Der längste mögliche Lauf: Endlos-Modus bis zur letzten möglichen Welle */
@@ -28,6 +28,8 @@ export interface RunClaim {
   danger: number;
   /** Ohne Angabe das Haus */
   scenario?: ScenarioId;
+  /** Kampagne aus dem Workshop */
+  custom?: ScenarioDef;
   endless?: boolean;
   guest?: GuestId;
   inputs: number[];
@@ -40,6 +42,6 @@ export interface RunClaim {
 export function verifyRun(c: RunClaim): OmageddonEngine | null {
   if (c.frames > MAX_FRAMES || c.inputs.length > MAX_INPUTS) return null;
   if ((c.frames / FPS) * 1000 > c.elapsedMs + REALTIME_SLACK_MS) return null;
-  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked, danger: c.danger, scenario: c.scenario, endless: c.endless, guest: c.guest });
+  const g = replay(c.seed, c.weapon, c.inputs, c.frames, { hero: c.hero, unlocked: c.unlocked, danger: c.danger, scenario: c.scenario, custom: c.custom, endless: c.endless, guest: c.guest });
   return g.frame === c.frames && (g.phase === "won" || g.phase === "lost") ? g : null;
 }

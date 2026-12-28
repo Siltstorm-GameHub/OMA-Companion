@@ -29,6 +29,7 @@ import { emptyFrameLayout } from "@/components/overlay/frames";
 import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
 import { baseOverlayTheme } from "@/components/overlay/themeRules";
 import { isOmaOriginal } from "@/lib/oma-original";
+import { allyInStreams } from "@/lib/ally-stream";
 import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
 
 /**
@@ -158,7 +159,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
       },
       // Alle Rollen: Zuschauer zählen für die Tabellenpunkte (Teilnahmepunkte), nicht aber als Teilnehmer.
       registrations: {
-        select: { userId: true, role: true, user: { select: { id: true, name: true, username: true, image: true, rankPoints: true } } },
+        select: { userId: true, role: true, teamEntryId: true, user: { select: { id: true, name: true, username: true, image: true, rankPoints: true } } },
       },
     },
   });
@@ -229,6 +230,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),
     look: pickEventLook(event.overlayThemeJson, event.series?.overlayThemeJson, isOmaOriginal(event)),
     seriesId: event.seriesId,
+    ...(teamUsers.size > 0 && { teamByUser: Object.fromEntries(event.registrations.flatMap(r => (r.teamEntryId ? [[r.userId, r.teamEntryId]] : []))) }),
   });
   return { state, seriesId: event.seriesId };
 }
@@ -592,6 +594,8 @@ export async function getStreamerOverlayPayload(
   // Twitch-Kategorie des laufenden Streams — für eigene Design-Regeln je Spiel ohne Event (Abruf ist gecacht).
   const liveGame = preview ? null : (await getCommunityLive().catch(() => null))?.get(userId)?.game ?? null;
   const eventId = preview?.mode === "profile" ? null : realEventId;
+  // ALLY nur, wenn die Community ihn schon freigespielt hat (oder zum Testen für Admins)
+  const alerts = config.alerts.ally && !(await allyInStreams(userId).catch(() => false)) ? { ...config.alerts, ally: false } : config.alerts;
   const common = {
     streamer, pauseText: config.pauseText, lite: config.lite, sceneTransitions: config.sceneTransitions, scene: control.scene, pauseBackground: config.pauseBackground,
     // In der Vorschau immer stumm — sonst spielt die Einstellungsseite Clips mit Ton ab.
@@ -601,7 +605,7 @@ export async function getStreamerOverlayPayload(
     cameraScene: config.cameraScene ?? defaultCameraScene(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
     together: null, togetherHint: config.togetherHint, raidTips, communityChat, chatLogos: {},
-    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts: config.alerts,
+    twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts,
     // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
     theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme,
     frameLayout: config.frameLayout ?? emptyFrameLayout(), pauseFrameLayout: config.pauseFrameLayout ?? emptyFrameLayout(), frames: config.frames,

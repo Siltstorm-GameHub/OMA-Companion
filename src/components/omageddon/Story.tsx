@@ -5,8 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronRight, Lock, Play, SkipForward, X } from "lucide-react";
-import { ARENA_H, ARENA_W, HERO_IDS, ROOMS, SCENARIOS, type HeroId, type ScenarioId } from "@/lib/omageddon/data";
-import { sceneKey, sceneRoom, SPEAKER_NAMES, STORY, type FounderId, type StoryLine, type StoryScene } from "@/lib/omageddon/story";
+import { ARENA_H, ARENA_W, HERO_IDS, ROOMS, SCENARIOS, type HeroId, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { sceneKey, sceneRoom, SPEAKER_NAMES, STORY, type FounderId, type SceneAt, type StoryLine, type StoryScene } from "@/lib/omageddon/story";
 import { ALLY_WAVES } from "./ally";
 import { RestartPicture } from "./AllyRestart";
 import { DEER } from "./founders";
@@ -16,7 +16,7 @@ import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon } from "./sprites";
 import { Button, Panel, SAFE_SIDES, SHADOW, useAllyStage } from "./ui";
 
-function portrait({ who, mood = "normal" }: StoryLine): string | null {
+export function portrait({ who, mood = "normal" }: StoryLine): string | null {
   switch (who) {
     case "erzaehler": return null;
     case "mia": return guestIcon("mia");
@@ -53,10 +53,13 @@ function Group({ picture, trip }: { picture: "freunde" | "alle" | "fastalle"; tr
   );
 }
 
+export interface ScenePlace { /** Name der Kampagne */ name: string; room: RoomId; /** Auf Gruppenbildern nur Oma und die Gründer */ trip: boolean }
+export const chapterPlace = (id: ScenarioId, at: SceneAt): ScenePlace => ({ name: SCENARIOS[id].name, room: sceneRoom(id, at), trip: id === "kaffeefahrt" });
+
 /** Ein Gespräch, Sprechblase für Sprechblase. `onDone` auch beim Überspringen */
-export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { scenario: ScenarioId; scene: StoryScene; onDone: () => void; last?: string }) {
+export function SceneView({ place, scene, onDone, last = "Los geht’s" }: { place: ScenePlace; scene: StoryScene; onDone: () => void; last?: string }) {
   const [n, setN] = useState(0);
-  const line = scene.lines[n], end = n === scene.lines.length - 1, picture = line.picture === "hirsch" ? DEER : portrait(line), room = sceneRoom(scenario, scene.at);
+  const line = scene.lines[n], end = n === scene.lines.length - 1, picture = line.picture === "hirsch" ? DEER : portrait(line), { room } = place;
   const shadow = useAllyStage() !== "echt";
   const next = useRef<HTMLDivElement>(null);
   // Leertaste und Eingabe blättern sofort weiter
@@ -67,12 +70,12 @@ export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { 
       <img src={`data:image/svg+xml,${encodeURIComponent(groundSvg(room, ARENA_W, ARENA_H))}`} alt="" draggable={false} className="absolute inset-0 size-full object-cover brightness-75" />
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(#0a0a10aa,#0a0a1000_35%,#0a0a10e6)]" />
       <div className="absolute inset-x-4 top-[max(1rem,env(safe-area-inset-top))] text-center short:top-2">
-        <p className="text-sm font-semibold text-muted">{SCENARIOS[scenario].name}, {ROOMS[room].name}</p>
+        <p className="text-sm font-semibold text-muted">{place.name}, {ROOMS[room].name}</p>
         <h2 className="text-2xl font-extrabold [text-shadow:0_2px_8px_#000] sm:text-3xl short:text-lg">{scene.title}</h2>
       </div>
       <div className="relative mx-auto flex w-full max-w-2xl flex-col pb-[max(1rem,env(safe-area-inset-bottom))] short:pb-2">
         <div className="flex h-[34vh] items-end justify-center short:h-[30vh]" aria-hidden>
-          {line.picture === "neustart" ? <RestartPicture className="h-full" /> : line.picture && line.picture !== "hirsch" ? <Group picture={line.picture} trip={scenario === "kaffeefahrt"} /> : picture && (
+          {line.picture === "neustart" ? <RestartPicture className="h-full" /> : line.picture && line.picture !== "hirsch" ? <Group picture={line.picture} trip={place.trip} /> : picture && (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={line.who} src={picture} alt="" draggable={false} className={`h-full w-auto max-w-[70%] object-contain motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite] ${shadow && line.who === "ally" ? SHADOW : "drop-shadow-[0_10px_10px_#000c]"}`} />
           )}
@@ -94,7 +97,7 @@ export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { 
 /** Alle Szenen zum Nachlesen; noch nicht erlebte bleiben geheim */
 export function StoryBook({ ids, hero, seen, onClose }: { ids: ScenarioId[]; hero: HeroId; seen: string[]; onClose: () => void }) {
   const [open, setOpen] = useState<{ id: ScenarioId; scene: StoryScene } | null>(null);
-  if (open) return <SceneView scenario={open.id} scene={open.scene} onDone={() => setOpen(null)} last="Fertig" />;
+  if (open) return <SceneView place={chapterPlace(open.id, open.scene.at)} scene={open.scene} onDone={() => setOpen(null)} last="Fertig" />;
   return (
     <Panel title="Die Geschichte" mood="normal" hero={hero} wide>
       <div className="grid gap-5 md:grid-cols-2">

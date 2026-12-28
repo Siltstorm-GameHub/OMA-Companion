@@ -115,6 +115,7 @@ export async function buildUserExport(userId: string) {
       omageddonTallies: true,
       gameGoalRewards: true,
       omageddonFeedback: true,
+      omageddonCampaigns: true,
       gameReactions: { include: { game: { select: { name: true } } } },
       serverInterests: { include: { game: { select: { name: true } } } },
       gameEdits: { include: { game: { select: { name: true } } } },

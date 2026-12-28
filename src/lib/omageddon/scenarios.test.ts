@@ -17,7 +17,7 @@ test("Jedes Szenario ist vollständig: Sprüche, Wellen, Endgegner im Finale", (
     const s = SCENARIOS[id];
     assert.ok(s.taunts.length && s.endlessLines.length && s.waves.length === 10, id);
     assert.ok(s.waves.at(-1)!.boss && bossesOf(id).length === 2, id);
-    assert.equal(dangerText(MAX_DANGER, id), s.hardest);
+    assert.equal(dangerText(MAX_DANGER, s), s.hardest);
   }
   assert.deepEqual([SCENARIO_IDS[0], SCENARIOS[FIRST].after, SCENARIOS[OTHER].after], [FIRST, undefined, FIRST]);
 });

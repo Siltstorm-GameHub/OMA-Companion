@@ -136,6 +136,8 @@ export type AlertConfig = {
   showAvatar: boolean;
   /** Nachricht zum Sub/Cheer zeigen — standardmäßig aus (ungefilterter Text im Stream). */
   showMessage: boolean;
+  /** ALLY schaut über der Meldung ins Bild. Ob er schon darf, prüft der Server (lib/ally-stream.ts). */
+  ally: boolean;
   types: Record<TwitchEventType, AlertTypeConfig>;
 };
 
@@ -159,6 +161,7 @@ export const DEFAULT_ALERT_CONFIG: AlertConfig = {
   volume: 60,
   showAvatar: true,
   showMessage: false,
+  ally: false,
   types: {
     follow: { enabled: true, text: "{name} folgt jetzt!", min: 0, accent: null },
     sub: { enabled: true, text: "{name} hat abonniert!", min: 0, accent: null },
@@ -194,6 +197,7 @@ export function sanitizeAlertConfig(raw: unknown, base: AlertConfig = DEFAULT_AL
     volume: "volume" in r ? clampInt(r.volume, 0, 100, base.volume) : base.volume,
     showAvatar: typeof r.showAvatar === "boolean" ? r.showAvatar : base.showAvatar,
     showMessage: typeof r.showMessage === "boolean" ? r.showMessage : base.showMessage,
+    ally: typeof r.ally === "boolean" ? r.ally : base.ally,
     types: Object.fromEntries(TWITCH_EVENT_TYPES.map(t => {
       const b = base.types[t];
       const v = types[t] ?? {};

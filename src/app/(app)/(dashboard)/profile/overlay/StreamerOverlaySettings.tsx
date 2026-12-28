@@ -58,7 +58,7 @@ const combine = (...all: SaveStatus[]): SaveStatus =>
 
 export default function StreamerOverlaySettings({
   overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialSceneTransitions, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
-  initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, initialCommunityChat, communityMembers, embedded = false,
+  initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, allyAvailable, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, initialCommunityChat, communityMembers, embedded = false,
 }: {
   overlayUrl: string;
   initialLayouts: OverlayLayouts;
@@ -81,6 +81,8 @@ export default function StreamerOverlaySettings({
   eventReason: EventModeReason | null;
   /** Alerts und Follower-Ziel (Bereich "Alerts"). */
   initialAlerts: AlertConfig;
+  /** ALLY darf im Stream auftreten (lib/ally-stream.ts) */
+  allyAvailable: boolean;
   initialFollowGoal: number | null;
   /** Stil (Vorlage + Feinschliff), Bereich "Aussehen". */
   initialTheme: OverlayTheme;
@@ -384,7 +386,7 @@ export default function StreamerOverlaySettings({
                   onReset: () => setAlerts(a => ({ ...a, style: "theme", sound: "theme" })),
                   content: (
                     <AlertSettings
-                      value={alerts} onChange={setAlerts} goal={goal} onGoalChange={setGoal} saveStatus={alertStatus} theme={theme}
+                      value={alerts} onChange={setAlerts} allyAvailable={allyAvailable} goal={goal} onGoalChange={setGoal} saveStatus={alertStatus} theme={theme}
                       connected={twitchConnected} embedded={embedded}
                       lookPicker={<AlertLookPicker value={alerts} onChange={setAlerts} theme={theme} />}
                     />

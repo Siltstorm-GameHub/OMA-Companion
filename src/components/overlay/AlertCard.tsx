@@ -9,6 +9,8 @@ import {
 import { TopEdge, tileChrome } from "./tiles";
 import { THEME_VARS, type ThemePresetKey } from "./theme";
 import { ALERT_SKIN_CSS } from "./alertSkins";
+import AllyFigure from "./AllyFigure";
+import { allyComes } from "./allyRules";
 
 /**
  * Alerts im OMA-Design — „Wie Stil“ (folgt dem Overlay-Stil) und fünf feste Designs (Glas, Banner, Neon, Pokal, Dezent), je Streamer
@@ -30,9 +32,9 @@ function rgba(hex: string, a: number) {
 
 export type AlertPhase = "in" | "out";
 
-type CardProps = { event: OverlayTwitchEvent; config: AlertConfig; phase: AlertPhase };
+type CardProps = { event: OverlayTwitchEvent; config: AlertConfig; phase: AlertPhase; /** ALLY schaut über der Meldung ins Bild */ ally?: boolean };
 
-function useParts({ event, config }: Omit<CardProps, "phase">) {
+function useParts({ event, config }: Pick<CardProps, "event" | "config">) {
   const accent = config.types[event.type]?.accent ?? config.accent;
   const Icon = TYPE_ICON[event.type];
   const headline = alertText(config.types[event.type]?.text ?? "{name}", event);
@@ -158,7 +160,7 @@ function NeonAlert({ event, config, phase }: CardProps) {
 
 // ── 4. Pokal: Abzeichen wie ein Erfolg im Spiel, mit Konfetti ───────────────────
 const CONFETTI = Array.from({ length: 26 }, (_, i) => i);
-function TrophyAlert({ event, config, phase }: CardProps) {
+function TrophyAlert({ event, config, phase, ally }: CardProps) {
   const { accent, Icon, headline, detail, message, eyebrow } = useParts({ event, config });
   const colors = [accent, "#5eead4", "#fbbf24", "#f472b6", "#ffffff"];
   return (
@@ -188,7 +190,7 @@ function TrophyAlert({ event, config, phase }: CardProps) {
         </div>
       </div>
       <div style={{
-        marginTop: -22, position: "relative", padding: "18px 44px 16px", borderRadius: 16, textAlign: "center", minWidth: 420,
+        marginTop: -22, position: "relative", padding: "18px 44px 16px", borderRadius: 16, textAlign: "center", minWidth: ally ? 660 : 420,
         background: "rgba(9,9,14,0.9)", border: `1px solid ${rgba(accent, 0.45)}`, boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
       }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", color: accent }}>
@@ -284,7 +286,31 @@ function ThemedAvatar({ src, ring, Icon }: { src: string; ring: React.CSSPropert
   return <span style={ring}><img src={src} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>;
 }
 
+/**
+ * Wo ALLY je Design steht (px im 1920er-Bild): Er lugt hinter der Oberkante der Meldung hervor. Neon hat keine Kante,
+ * dort steht er ganz im Bild neben dem Symbol. `above`: So weit ragt er über die Meldung hinaus.
+ */
+const ALLY_PLACE: Record<AlertConfig["style"], { style: React.CSSProperties; above: number; full?: boolean }> = {
+  theme: { style: { width: 270, right: 24 }, above: 216 },
+  glass: { style: { width: 270, right: 24 }, above: 216 },
+  banner: { style: { width: 270, right: 60 }, above: 216 },
+  neon: { style: { width: 260, left: "calc(50% + 50px)", bottom: "calc(100% - 118px)" }, above: 150, full: true },
+  trophy: { style: { width: 240, left: "calc(50% + 98px)", bottom: "calc(100% - 168px)" }, above: 24 },
+  toast: { style: { width: 160, right: 6 }, above: 128 },
+};
+
 export function AlertCard(props: CardProps) {
+  if (!props.ally) return <AlertBody {...props} />;
+  const { event, config, phase } = props, place = ALLY_PLACE[config.style];
+  return (
+    <div style={{ position: "relative" }}>
+      <AlertBody {...props} />
+      <AllyFigure occasion={event.type} amount={event.amount} phase={phase} full={place.full} style={place.style} />
+    </div>
+  );
+}
+
+function AlertBody(props: CardProps) {
   switch (props.config.style) {
     case "theme": return <ThemedAlert {...props} />;
     case "banner": return <BannerAlert {...props} />;
@@ -295,14 +321,16 @@ export function AlertCard(props: CardProps) {
   }
 }
 
-/** Platzierung im 1920×1080-Bild je nach Position (Dezent: am rechten Rand). */
+/** Platzierung im 1920×1080-Bild je nach Position (Dezent: am rechten Rand). Oben rückt die Meldung mit ALLY so weit
+ *  herunter, dass er ganz ins Bild passt — auch wenn er gerade Pause macht, damit sie nicht hin und her springt. */
 export function alertSlotStyle(config: AlertConfig): React.CSSProperties {
   const base: React.CSSProperties = { position: "absolute", display: "flex", pointerEvents: "none", zIndex: 90, fontFamily: FONT, color: "#fff" };
+  const room = config.ally ? ALLY_PLACE[config.style].above + 16 : 0;
   if (config.style === "toast") {
-    const v = config.position === "top" ? { top: 28 } : config.position === "bottom" ? { bottom: 28 } : { top: 0, bottom: 0, alignItems: "center" };
+    const v = config.position === "top" ? { top: Math.max(28, room) } : config.position === "bottom" ? { bottom: 28 } : { top: 0, bottom: 0, alignItems: "center" };
     return { ...base, right: 28, ...v };
   }
-  const v = config.position === "top" ? { top: 70, alignItems: "flex-start" } : config.position === "bottom" ? { bottom: 130, alignItems: "flex-end" } : { top: 0, bottom: 0, alignItems: "center" };
+  const v = config.position === "top" ? { top: Math.max(70, room), alignItems: "flex-start" } : config.position === "bottom" ? { bottom: 130, alignItems: "flex-end" } : { top: 0, bottom: 0, alignItems: "center" };
   return { ...base, left: 0, right: 0, justifyContent: "center", ...v };
 }
 
@@ -429,7 +457,9 @@ export function AlertLayer({ twitch, config, preset }: { twitch: OverlayTwitch |
   const queue = useRef<OverlayTwitchEvent[]>([]);
   const busy = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const [current, setCurrent] = useState<{ event: OverlayTwitchEvent; phase: AlertPhase } | null>(null);
+  const [current, setCurrent] = useState<{ event: OverlayTwitchEvent; phase: AlertPhase; ally: boolean } | null>(null);
+  /** ALLYs letzter Auftritt zu einem Follower — danach macht er bei Followern kurz Pause. */
+  const allyFollow = useRef<number | null>(null);
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
   const presetRef = useRef(preset);
@@ -458,7 +488,9 @@ export function AlertLayer({ twitch, config, preset }: { twitch: OverlayTwitch |
       if (!next) { busy.current = false; setCurrent(null); return; }
       busy.current = true;
       const durationMs = configRef.current.durationSec * 1000;
-      setCurrent({ event: next, phase: "in" });
+      const ally = configRef.current.ally && (next.test || allyComes(next.type, Date.now(), allyFollow.current));
+      if (ally && next.type === "follow" && !next.test) allyFollow.current = Date.now();
+      setCurrent({ event: next, phase: "in", ally });
       playAlertSound(configRef.current.sound, configRef.current.volume, presetRef.current);
       later(() => setCurrent(c => (c ? { ...c, phase: "out" } : c)), durationMs);
       later(showNext, durationMs + EXIT_MS + 250);
@@ -471,7 +503,7 @@ export function AlertLayer({ twitch, config, preset }: { twitch: OverlayTwitch |
     <>
       <AlertStyles />
       <div style={alertSlotStyle(config)}>
-        <AlertCard key={current.event.id} event={current.event} config={config} phase={current.phase} />
+        <AlertCard key={current.event.id} event={current.event} config={config} phase={current.phase} ally={current.ally} />
       </div>
     </>
   );

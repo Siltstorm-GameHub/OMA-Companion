@@ -86,6 +86,8 @@ export type EventOverlayState = {
   /** Nur FFA-Formate: Eventpunkte je User (Stats × Punkte + Punkte je Rundenplatz) — bestimmen wie
    *  auf der Turnierseite die Reihenfolge des Gesamtrankings. Leer/fehlt = keine Eventpunkte. */
   eventPointsByUser?: Record<string, number>;
+  /** Team-Events: Team-Meldung je Spieler (steht im Spielplan statt der User-ID) — fehlt bei Einzel-Events. */
+  teamByUser?: Record<string, string>;
   /** Reihentabelle (separat von der Einzelevent-"table") — null, wenn das Event
    *  zu keiner Reihe gehört. */
   seriesTable: SeriesTable | null;

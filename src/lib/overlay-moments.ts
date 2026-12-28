@@ -25,6 +25,8 @@ export type MomentState = {
   format: string | null; statFields: string | null; avgDirection?: AvgDirection; matches: MomentMatch[];
   /** Eventpunkte je User, falls sie die Platzierung festlegen (leer/fehlt = nicht). */
   eventPointsByUser?: Record<string, number>;
+  /** Nur für ALLYs Auftritte (startMoment, momentOccasion) */
+  title?: string; status?: string; tournamentStatus?: string | null; completedAt?: string | null; teamByUser?: Record<string, string>;
 };
 
 const ELIMINATION_FORMATS = ["single_elimination", "double_elimination"];
@@ -199,6 +201,35 @@ export function detectMoments(prev: MomentState | null, next: MomentState): Mome
     }
   }
   return moments;
+}
+
+// ── ALLYs Auftritte ──────────────────────────────────────────────────────────
+
+const isRunning = (s: MomentState) => !s.completedAt && (s.tournamentStatus === "active" || s.status === "active");
+
+/** Das Event ist gerade losgegangen. Mit Ergebnissen ist es kein Start mehr (wieder geöffnet, erst beim Eintragen aktiv). */
+export function startMoment(prev: MomentState | null, next: MomentState): Moment | null {
+  if (!prev || isRunning(prev) || !isRunning(next) || next.matches.some(m => isMatchDone(m) && !isBye(m))) return null;
+  return { kind: "phase", key: "phase:start", title: "Es geht los!", detail: next.title ?? null };
+}
+
+/** Hat dieser User das Match gewonnen — selbst, mit seinem Team oder als Erster der Runde? */
+export function hasWon(m: MomentMatch, state: MomentState, userId: string): boolean {
+  if (isDuel(m)) return !!m.winnerId && !isBye(m) && (m.winnerId === userId || m.winnerId === state.teamByUser?.[userId]);
+  const flag = (e: MomentEntry) => num(parseStats(e.statsJson)["Match Win"]);
+  // Coop oder Sieger-Stat: Das eigene Häkchen zählt, nicht die besten Werte.
+  if (state.format === "coop_stats" || m.entries.some(e => (flag(e) ?? 0) > 0)) return m.entries.some(e => e.userId === userId && (flag(e) ?? 0) > 0);
+  const view = buildResultView(m, state);
+  const row = view?.kind === "field" ? view.rows.find(r => r.userId === userId) : undefined;
+  // Ohne Platzierung und ohne Werte steht kein Sieger fest.
+  return row?.place === 1 && (row.text !== "" || m.entries.some(e => e.placement != null));
+}
+
+/** Zu welchen Momenten kommt ALLY: Eventstart und eigene Siege des Streamers. */
+export function momentOccasion(moment: Moment, state: MomentState, userId: string | null): "start" | "win" | null {
+  if (moment.kind === "phase") return moment.key === "phase:start" ? "start" : null;
+  const match = state.matches.find(m => m.id === moment.matchId);
+  return userId && match && hasWon(match, state, userId) ? "win" : null;
 }
 
 // ── "Mein Turnier" ───────────────────────────────────────────────────────────

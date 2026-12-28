@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
 import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
+import type { HeroTexts } from "@/lib/omageddon/hero-texts";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
 import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
@@ -15,6 +16,9 @@ import { heroIcon, weaponIcon, type Mood } from "./sprites";
 /** Was dieses Mitglied schon über ALLY wissen darf (lib/omageddon/ally-stage.ts) */
 export const AllyStageContext = createContext<AllyStage>("geheim");
 export const useAllyStage = (): AllyStage => useContext(AllyStageContext);
+/** Von Admins angepasste Beschreibungen der User-Figuren */
+export const HeroTextsContext = createContext<HeroTexts>({});
+export const useHeroTexts = (): HeroTexts => useContext(HeroTextsContext);
 /** Bild nur als Umriss */
 export const HIDDEN = "opacity-45 brightness-0 invert";
 /** Der neu gestartete ALLY, solange ihn die Community noch nicht freigespielt hat: dunkler Schatten im Gegenlicht */

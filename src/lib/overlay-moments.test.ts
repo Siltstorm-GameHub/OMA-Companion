@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildMyStatus, buildResultView, currentKnockoutStage, detectMoments, isMatchDone,
+  buildMyStatus, buildResultView, currentKnockoutStage, detectMoments, hasWon, isMatchDone, momentOccasion, startMoment,
   type MomentMatch, type MomentState,
 } from "./overlay-moments";
 
@@ -128,6 +128,44 @@ describe("Overlay-Momente: Phasenwechsel", () => {
     const before = st("liga", [duel("m1", 1, "a", "b"), duel("m2", 2, "a", "c")]);
     const after = st("liga", [duel("m1", 1, "a", "b", { winnerId: "a" }), duel("m2", 2, "a", "c")]);
     assert.ok(detectMoments(before, after).every(m => m.kind === "result"));
+  });
+});
+
+describe("Overlay-Momente: ALLYs Auftritte", () => {
+  test("Eventstart: nur beim Wechsel auf laufend und ohne Ergebnisse", () => {
+    const open = { ...st("liga", [duel("m1", 1, "a", "b")]), title: "Cup", status: "open", tournamentStatus: "pending" };
+    const live = { ...open, tournamentStatus: "active" };
+    const start = startMoment(open, live);
+    assert.equal(start?.kind === "phase" && start.detail, "Cup");
+    assert.equal(momentOccasion(start!, live, null), "start");
+    assert.equal(startMoment(null, live), null);
+    assert.equal(startMoment(live, live), null);
+    assert.equal(startMoment(live, { ...live, status: "active" }), null);
+    assert.equal(startMoment(open, { ...live, matches: [duel("m1", 1, "a", "b", { winnerId: "a", playedAt: played })] }), null);
+    assert.equal(startMoment(open, { ...live, completedAt: played }), null);
+  });
+
+  test("Sieg im Duell: selbst oder mit dem Team, nicht bei Niederlage oder Unentschieden", () => {
+    const m = duel("m1", 1, "a", "b", { winnerId: "a", playedAt: played });
+    const s = st("liga", [m]);
+    assert.equal(momentOccasion({ kind: "result", key: "r", matchId: "m1" }, s, "a"), "win");
+    assert.equal(momentOccasion({ kind: "result", key: "r", matchId: "m1" }, s, "b"), null);
+    assert.equal(momentOccasion({ kind: "result", key: "r", matchId: "m1" }, s, null), null);
+    assert.equal(hasWon({ ...m, winnerId: null }, s, "a"), false);
+    assert.equal(hasWon(m, { ...s, teamByUser: { x: "a", y: "b" } }, "x"), true);
+    assert.equal(hasWon(m, { ...s, teamByUser: { x: "a", y: "b" } }, "y"), false);
+  });
+
+  test("Sieg in Runden: Erster Platz, Coop nur mit Sieg-Häkchen", () => {
+    const ffa = round("m1", 1, [{ userId: "a", placement: 2 }, { userId: "b", placement: 1 }], { playedAt: played });
+    assert.equal(hasWon(ffa, st("ffa", [ffa]), "b"), true);
+    assert.equal(hasWon(ffa, st("ffa", [ffa]), "a"), false);
+    const empty = round("m1", 1, [{ userId: "a" }, { userId: "b" }], { playedAt: played });
+    assert.equal(hasWon(empty, st("ffa", [empty]), "a"), false);
+    const coop = round("m1", 1, [{ userId: "a", stats: { Kills: 9, "Match Win": 0 } }, { userId: "b", stats: { Kills: 2, "Match Win": 0 } }], { playedAt: played });
+    assert.equal(hasWon(coop, st("coop_stats", [coop], ["Kills", "Match Win"]), "a"), false);
+    const won = round("m1", 1, [{ userId: "a", stats: { Kills: 9, "Match Win": 0 } }, { userId: "b", stats: { Kills: 2, "Match Win": 1 } }], { playedAt: played });
+    assert.equal(hasWon(won, st("coop_stats", [won], ["Kills", "Match Win"]), "b"), true);
   });
 });
 

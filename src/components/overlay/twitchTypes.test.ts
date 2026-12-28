@@ -39,6 +39,13 @@ describe("Twitch-Alerts", () => {
     assert.equal(sanitizeAlertConfig({ types: { follow: { text: "   " } } }).types.follow.text, DEFAULT_ALERT_CONFIG.types.follow.text);
   });
 
+  test("ALLY ist anfangs aus und bleibt bei Teil-Updates, wie er ist", () => {
+    assert.equal(sanitizeAlertConfig({ ally: "ja" }).ally, false);
+    const on = sanitizeAlertConfig({ ally: true });
+    assert.equal(on.ally, true);
+    assert.equal(sanitizeAlertConfig({ volume: 10 }, on).ally, true);
+  });
+
   test("Platzhalter und Zusatzzeile", () => {
     assert.equal(alertText("{name} cheert {amount} Bits!", { name: "Bit", amount: 1500, tier: null }), "Bit cheert 1.500 Bits!");
     assert.equal(alertText("{name} ({tier})", { name: "A", amount: null, tier: "2000" }), "A (Stufe 2)");

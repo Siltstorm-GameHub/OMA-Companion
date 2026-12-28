@@ -12,6 +12,7 @@ import { ALL_TIME, getEndlessRanking } from "@/lib/omageddon/ranking";
 import { getPlayer } from "@/lib/omageddon/service";
 import { hasMinRole } from "@/lib/roles";
 import { visibleScenarios } from "@/lib/omageddon/unlocks";
+import { cachedStories } from "@/lib/omageddon/stories-cache";
 import { weeklyRun } from "@/lib/omageddon/weekly";
 
 export const metadata = { title: "OMAgeddon (Testversion) | Games | OMA" };
@@ -22,12 +23,12 @@ export default async function OmageddonPage() {
   const userId = session.user.id;
   const tester = hasMinRole(session.user.role, "admin");
   const season = seasonKey();
-  const [player, month, allTime, goal, specials] = await Promise.all([getPlayer(userId), getEndlessRanking(season, 100), getEndlessRanking(ALL_TIME, 100), getMonthView("omageddon", userId), getSpecialViews(userId)]);
+  const [player, month, allTime, goal, specials, stories] = await Promise.all([getPlayer(userId), getEndlessRanking(season, 100), getEndlessRanking(ALL_TIME, 100), getMonthView("omageddon", userId), getSpecialViews(userId), cachedStories()]);
 
   return (
     <div className="px-5 pb-5 pt-0 sm:p-6 max-w-5xl mx-auto w-full min-w-0 space-y-5 animate-fade-in">
       <GamesSectionTabs active="omageddon" />
-      <OmageddonHub userId={userId} player={player} scenarios={visibleScenarios(tester, player.progress)} tester={tester} goal={goal} specials={specials} season={season} month={month} allTime={allTime} weekly={weeklyRun()} />
+      <OmageddonHub userId={userId} player={player} stories={stories} scenarios={visibleScenarios(tester, player.progress)} tester={tester} goal={goal} specials={specials} season={season} month={month} allTime={allTime} weekly={weeklyRun()} />
     </div>
   );
 }

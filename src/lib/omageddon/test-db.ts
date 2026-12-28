@@ -45,6 +45,8 @@ export function testDb() {
   const db = {
     omageddonPlayer: table({ progressJson: "{}", bestScore: 0, bestAt: null, runId: null, runStartedAt: null, runWeek: null, weekKey: null, weekScore: 0, weekWave: 0, weekPaid: null }),
     omageddonScenario: table({ bestScore: 0 }),
+    omageddonCampaign: table({ status: "entwurf", version: 0, publishedAt: null, updatedAt: new Date(0) }, ["id"]),
+    omageddonCampaignVersion: table({}, ["campaignId", "version"]),
     omageddonBest: table(),
     omageddonSeason: table({}, ["season"]),
     omageddonTally: table(),

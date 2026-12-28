@@ -153,8 +153,10 @@ export async function getCommunityUnlocks(db: Db = prisma): Promise<string[]> {
   const rows = await db.gameGoal.findMany({ where: { kind: "special", reachedAt: { not: null } }, select: { unlocks: true } });
   return [...new Set(rows.flatMap((r) => r.unlocks))];
 }
+/** Dasselbe, höchstens eine Minute alt: für viel besuchte Seiten */
+export const cachedCommunityUnlocks = (): Promise<string[]> => cachedInMemory("community-unlocks", 60_000, () => getCommunityUnlocks());
 /** Für App-Funktionen wie ALLY: Hat die Community sie schon freigespielt? */
-export const hasCommunityUnlock = async (key: string): Promise<boolean> => (await cachedInMemory("community-unlocks", 60_000, () => getCommunityUnlocks())).includes(key);
+export const hasCommunityUnlock = async (key: string): Promise<boolean> => (await cachedCommunityUnlocks()).includes(key);
 
 export interface SpecialView { id: string; title: string; text: string; metric: string; unit: string; status: GoalStatus; startAt: Date; endAt: Date | null; reachedAt: Date | null; target: number; total: number; percent: number; contributors: number; mine: number; unlocks: string[]; /** Freischaltungen in Worten */ labels: string[] }
 

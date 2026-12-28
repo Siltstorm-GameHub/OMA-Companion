@@ -48,6 +48,8 @@ export interface HeroDef {
   stats: Partial<Stats>;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
   locked?: boolean;
+  /** Basiert auf einem echten User. Admins passen die Beschreibung im Workshop an (hero-texts.ts) */
+  user?: boolean;
 }
 
 /** Name im Satz: Die Altmeisterin ist ein Titel und braucht einen Artikel, die anderen sind Vornamen */
@@ -71,15 +73,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   erle: {
     name: "Erle", text: "Der Organisator mit Techno im Blut. Seine Waffen reichen weniger weit.", trait: "Sein Bass stößt alle paar Sekunden alle Gegner um ihn herum weg.",
-    stats: { range: -15 }, locked: true,
+    stats: { range: -15 }, locked: true, user: true,
   },
   siltstorm: {
     name: "Siltstorm", text: "Der Nerd programmiert nebenbei und greift deshalb langsamer an.", trait: "Sein Programm friert alle paar Sekunden Gegner in der Nähe ein. Manchmal tut es gar nichts.",
-    stats: { attackSpeed: -4 }, locked: true,
+    stats: { attackSpeed: -4 }, locked: true, user: true,
   },
   kleinholz: {
     name: "Kleinholz", text: "Der Schreiner streamt nebenbei und trifft selbst schwächer.", trait: "Zimmert beim Laufen kleine Geschütze, höchstens drei auf einmal.",
-    stats: { damage: -22 }, locked: true,
+    stats: { damage: -22 }, locked: true, user: true,
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -415,6 +417,8 @@ export interface ScenarioDef {
   /** Sprüche des Gegenspielers im Endlos-Modus */
   endlessLines: string[];
   waves: WaveDef[];
+  /** false: Die Gründer sitzen nicht mit in den Räumen (nur Workshop, campaign.ts) */
+  friends?: boolean;
 }
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
@@ -494,7 +498,7 @@ export const isScenario = (id: unknown): id is ScenarioId => SCENARIO_IDS.includ
 /** Endgegner eines Szenarios in der Reihenfolge ihres Auftritts, der letzte ist der Gegenspieler */
 export const bossesOf = (id: ScenarioId): EnemyKind[] => SCENARIOS[id].waves.flatMap((w) => (w.boss ? [w.boss] : []));
 /** Beschreibung einer Stufe */
-export const dangerText = (danger: number, id: ScenarioId): string => (danger === MAX_DANGER ? SCENARIOS[id].hardest : DANGERS[danger - 1].text);
+export const dangerText = (danger: number, scenario: ScenarioDef): string => (danger === MAX_DANGER ? scenario.hardest : DANGERS[danger - 1].text);
 /** Welle des ersten Endgegners, in jedem Szenario dieselbe */
 export const FIRST_BOSS_WAVE = SCENARIOS.kaffeefahrt.waves.findIndex((w) => w.boss) + 1;
 
@@ -525,6 +529,8 @@ const FIRST_SEEN = new Map<EnemyKind, number>();
 for (const id of SCENARIO_IDS) {
   SCENARIOS[id].waves.forEach((w, i) => { for (const k of Object.keys(w.mix) as EnemyKind[]) FIRST_SEEN.set(k, Math.min(FIRST_SEEN.get(k) ?? 99, i + 1)); });
 }
+
+export const firstWave = (kind: EnemyKind): number => FIRST_SEEN.get(kind) ?? 99;
 
 /** Element `n` einer endlosen Folge, die alle Einträge immer wieder neu mischt und nie zweimal dasselbe hintereinander bringt */
 function shuffled<T>(seed: number, list: readonly T[], n: number): T {

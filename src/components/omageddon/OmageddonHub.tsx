@@ -7,11 +7,12 @@ import LeaderboardList from "@/components/games/LeaderboardList";
 import { GameMonthGoal } from "@/components/goals/GameMonthGoal";
 import { SpecialGoalCard } from "@/components/goals/SpecialGoals";
 import OmaWordmark from "@/components/OmaWordmark";
-import { Check, Coins, Gamepad2, Monitor, Play, Smartphone } from "@/components/icons";
+import { Check, Coins, Gamepad2, Monitor, Pencil, Play, Smartphone } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import type { MonthView, SpecialView } from "@/lib/game-goals/service";
-import { HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPONS, type ScenarioId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, ENEMIES, HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPONS, type ScenarioId } from "@/lib/omageddon/data";
+import { storyKey, waveCount, type Story } from "@/lib/omageddon/campaign";
 import { FIRST_PAID_SEASON, type EndlessStand, type RankingRow } from "@/lib/omageddon/ranking";
 import type { getPlayer } from "@/lib/omageddon/service";
 import { isDone, isScenarioOpen, MODES_TASK, modesOpen, scenarioTask, shownUnlocks, wonDangerIn } from "@/lib/omageddon/unlocks";
@@ -20,7 +21,8 @@ import { seasonDaysLeft, seasonLabel } from "@/lib/month-season";
 import { BLOCKS_MONTH_PARTICIPATION_COINS, BLOCKS_MONTH_PLACES, blocksMonthPlaceReward, OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import { BetaBadge, BetaNotice } from "./BetaNotice";
 import { RankingTabs } from "./RankingTabs";
-import { heroIcon } from "./sprites";
+import { groundSvg } from "./rooms";
+import { heroIcon, spriteIcon } from "./sprites";
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 
@@ -29,6 +31,8 @@ interface Props {
   player: Awaited<ReturnType<typeof getPlayer>>;
   /** Sichtbare Kampagnen */
   scenarios: ScenarioId[];
+  /** Veröffentlichte Kampagnen aus dem Workshop */
+  stories: Story[];
   tester: boolean;
   goal: MonthView | null;
   specials: SpecialView[];
@@ -59,7 +63,45 @@ function MonthRewards({ season }: { season: string }) {
   );
 }
 
-export default function OmageddonHub({ userId, player, scenarios, tester, goal, specials, season, month, allTime, weekly }: Props) {
+/** Kampagnen aus dem Workshop. Admins sehen den Bereich auch leer, für den Weg in den Workshop */
+function Stories({ stories, tester, open, player: { progress, bests } }: { stories: Story[]; tester: boolean; open: boolean; player: Props["player"] }) {
+  if (!stories.length && !tester) return null;
+  return (
+    <section id="geschichten" aria-labelledby="omageddon-stories" className="scroll-mt-24 space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="omageddon-stories" className="font-display text-lg font-bold text-fg">Geschichten</h2>
+          <p className="text-sm text-muted">{open ? "Eigene Kampagnen aus der Community. Hier zählt nur dein eigener Bestwert, ohne Münzen, Rangliste oder Freischaltungen." : `Gesperrt: ${MODES_TASK}`}</p>
+        </div>
+        {tester && <Link href="/games/omageddon/workshop" className={buttonClasses("secondary", "sm")}><Pencil className="size-3.5" /> Zum Workshop</Link>}
+      </div>
+      {!stories.length && <p className="rounded-card border border-dashed border-line p-4 text-sm text-muted">Noch ist keine Geschichte veröffentlicht. Diesen Hinweis sehen nur Admins.</p>}
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {stories.map(({ id, campaign: c }) => {
+          const waves = waveCount(c.length), boss = c.bosses[waves / 5 - 1], won = progress.stories[id] ?? 0, best = bests[storyKey(id)] ?? 0;
+          return (
+            <li key={id} className="flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
+              <div className="relative h-28 overflow-hidden" aria-hidden>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`data:image/svg+xml,${encodeURIComponent(groundSvg(c.rooms[0], ARENA_W, ARENA_H))}`} alt="" loading="lazy" className={`absolute inset-0 size-full object-cover ${open ? "brightness-75" : "brightness-50 grayscale"}`} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={spriteIcon(boss)} alt="" className="absolute bottom-2 left-1/2 h-20 w-auto -translate-x-1/2" />
+              </div>
+              <div className="flex grow flex-col gap-2 p-4">
+                <h3 className="font-bold text-fg [overflow-wrap:anywhere]">{c.title}</h3>
+                <p className="text-sm text-muted [overflow-wrap:anywhere]">{c.story}</p>
+                <p className="mt-auto text-xs text-muted">{waves} Wellen, Endgegner: {ENEMIES[boss].name}. {won > 0 ? `Gewonnen bis Stufe ${won} von ${MAX_DANGER}` : "Noch nicht gewonnen"}{best > 0 && `. Dein Bestwert: ${fmt(best)}`}</p>
+                {open && <Link href={`/games/omageddon/geschichten/${id}`} aria-label={`„${c.title}“ spielen`} className={`${buttonClasses("primary", "sm")} w-full`}><Play className="size-4" /> Spielen</Link>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+export default function OmageddonHub({ userId, player, scenarios, stories, tester, goal, specials, season, month, allTime, weekly }: Props) {
   const { progress, bests, week, endless } = player;
   const list = (rows: RankingRow[]) => rows.map((r) => ({ userId: r.userId, name: r.name, image: r.image, value: fmt(r.score), detail: `Bis Welle ${r.wave}, ${HEROES[r.hero]?.name ?? ""}` }));
   const controls = [
@@ -86,6 +128,7 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
         {specials.map((g) => <SpecialGoalCard key={g.id} goal={g} />)}
         <GameMonthGoal goal={goal} />
       </div>
+      <Stories stories={stories} tester={tester} open={modesOpen(progress) || tester} player={player} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label="Dein Stand" className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex items-center gap-4">

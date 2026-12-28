@@ -6,6 +6,7 @@
 
 import { NO_NAME, type AllyStage } from "./ally-stage";
 import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, PHONE, PROGRAM, RARITIES, SCENARIOS, SHOP, SOUP, TURRET, VICTORY, WASHER, type EnemyKind, type HeroId } from "./data";
+import type { HeroTexts } from "./hero-texts";
 import { isDone, MODES_TASK, modesOpen, openDanger, UNLOCKS, type Progress } from "./unlocks";
 
 export type CodexPart = "gegner" | "figuren" | "wissen";
@@ -117,7 +118,7 @@ function where(kind: EnemyKind): string {
 }
 
 /** Alle Einträge für dieses Mitglied, in fester Reihenfolge */
-export function codex(p: Progress, stage: AllyStage): CodexEntry[] {
+export function codex(p: Progress, stage: AllyStage, texts: HeroTexts = {}): CodexEntry[] {
   const enemies = ENEMY_ORDER.map((id): CodexEntry => {
     const form = FORMS[id], seen = p.met[id] !== undefined, base = { key: `gegner/${id}`, part: "gegner" as const, id, boss: !!ENEMIES[id].boss };
     if (!seen) return { ...base, known: false, name: NO_NAME, text: where(id) };
@@ -133,7 +134,7 @@ export function codex(p: Progress, stage: AllyStage): CodexEntry[] {
     const lock = UNLOCKS.find((u) => u.id === id), free = !lock || isDone(lock, p), base = { key: `figuren/${id}`, part: "figuren" as const, id };
     // Die Gründer lernt man schon in der Geschichte kennen
     if (!free && !(FOUNDERS.includes(id) && p.runs > 0)) return { ...base, known: false, name: NO_NAME, text: `Zum Kennenlernen: ${lock!.task}.` };
-    return { ...base, known: true, name: HEROES[id].name, ...HERO_LORE[id], tip: free ? undefined : `Noch nicht spielbar: ${lock!.task}.` };
+    return { ...base, known: true, name: HEROES[id].name, text: texts[id]?.lore ?? HERO_LORE[id].text, note: texts[id]?.note ?? HERO_LORE[id].note, tip: free ? undefined : `Noch nicht spielbar: ${lock!.task}.` };
   });
   const topics = TOPICS.map((t): CodexEntry => {
     const base = { key: `wissen/${t.id}`, part: "wissen" as const, id: t.id };

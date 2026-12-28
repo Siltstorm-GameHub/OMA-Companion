@@ -30,6 +30,15 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "In OMAgeddon gibt es den neuen Bereich „Geschichten“. Dort erscheinen nach und nach eigene Kampagnen aus unserer Community, mit neuen Gesprächen, Orten und Gegnern.",
+    details: "- **Spielen:** Geschichten öffnen sich nach deinem ersten Sieg in „Old Masters Origins“\n- **Länge:** Kurze haben 5 Wellen, lange 10\n- **Wertung:** Jede Geschichte hat eigene Stufen und deinen eigenen Bestwert. Münzen, Rangliste, Community-Ziele und Freischaltungen gibt es dort nicht",
+  },
+  {
+    date: "2026-12-28", feature: "uebersicht", kind: "neu",
+    text: "Neu bei OMA? Auf der Übersicht zeigen dir jetzt vier „Erste Schritte“ den Weg bis zu deinem ersten Event. Was du geschafft hast, hakt sich von selbst ab.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "In OMAgeddon ist im Reisebus mehr los, Geschenke explodieren heftiger, und RABATTO schlägt deutlich härter zu.",
     details: "- **Reisebus:** Draußen ziehen Landschaft, Laternen und Autos vorbei, drinnen rollt allerlei über den Boden\n- **Geschenke:** Sie springen schon aus etwas größerer Entfernung auf, der Knall reicht weiter und zündet andere Geschenke in der Nähe\n- **RABATTO:** Seine Treffer kosten etwa doppelt so viel Leben, das Kleingedruckte noch mehr. Dort stehen jetzt neue Sprüche\n- **Bratpfanne:** Du schaltest sie jetzt mit insgesamt 5.000 besiegten Gegnern frei",

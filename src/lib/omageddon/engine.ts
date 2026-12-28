@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, BASS, PROGRAM, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -188,6 +188,8 @@ export interface RunSetup {
   danger?: number;
   /** Ohne Angabe das Haus. Im Endlos-Modus ohne Bedeutung */
   scenario?: ScenarioId;
+  /** Kampagne aus dem Workshop (campaign.ts), geht vor `scenario` */
+  custom?: ScenarioDef;
   /** Endlos-Modus: gemischte Wellen, bis man verliert */
   endless?: boolean;
   /** Gast des Tages; ohne Angabe kommt niemand. Im Endlos-Modus kommen alle der Reihe nach */
@@ -327,6 +329,8 @@ export class OmageddonEngine {
   private def: DangerDef;
   readonly scenarioId: ScenarioId;
   readonly scenario: ScenarioDef;
+  /** Kampagne aus dem Workshop? `scenarioId` hat dann keine Bedeutung */
+  readonly custom: boolean;
   readonly guest: GuestId | null;
   private mixerEnemy: Enemy | null = null;
   private own: Record<string, number> = {};
@@ -358,8 +362,9 @@ export class OmageddonEngine {
     this.startWeapon = startWeapon;
     this.danger = setup.danger ?? 1;
     this.def = DANGERS[this.danger - 1];
-    this.scenarioId = setup.scenario ?? "haus";
-    this.scenario = SCENARIOS[this.scenarioId];
+    this.custom = !!setup.custom;
+    this.scenarioId = setup.custom ? "kaffeefahrt" : setup.scenario ?? "haus";
+    this.scenario = setup.custom ?? SCENARIOS[this.scenarioId];
     this.endless = setup.endless ?? false;
     this.guest = setup.guest ?? null;
     // Reihenfolge kommt aus data.ts, nicht aus `unlocked`: sonst liefe derselbe Startwert verschieden
@@ -382,6 +387,10 @@ export class OmageddonEngine {
   /** Punkte für einen besiegten Endgegner */
   get bossPoints(): number {
     return Math.round(VICTORY.points * this.def.score);
+  }
+  /** Hilft auf der höchsten Stufe im Finale: der erste Endgegner der Kampagne */
+  private get helperKind(): EnemyKind {
+    return this.scenario.waves.find((w) => w.boss)!.boss!;
   }
   /** Rosi in voller Fahrt? */
   get rushing(): boolean {
@@ -1354,7 +1363,7 @@ export class OmageddonEngine {
         if (e.mode === 0 && share < ALLY.callBelow) {
           e.mode = 1;
           this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
-          if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: bossesOf(this.scenarioId)[0] });
+          if (this.def.helper) this.marks.push({ id: this.nextId++, x: W / 2, y: H - 220, t: 100, kind: this.helperKind });
         }
         if (share < ALLY.crashBelow) this.crash(e);
       } else if (e.kind === "gift") {
@@ -1658,7 +1667,7 @@ export class OmageddonEngine {
     if (e.kind === "rabatto" && e.mode === 0 && share < RABATTO.wheelBelow) {
       e.mode = 1;
       this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
-      if (this.def.helper) this.marks.push({ id: this.nextId++, x: this.x < W / 2 ? W - 330 : 330, y: 610, t: 100, kind: bossesOf(this.scenarioId)[0] });
+      if (this.def.helper) this.marks.push({ id: this.nextId++, x: this.x < W / 2 ? W - 330 : 330, y: 610, t: 100, kind: this.helperKind });
     }
     if (e.kind === "rabatto" && share < RABATTO.selloutBelow) {
       const def = ENEMIES.sellout;

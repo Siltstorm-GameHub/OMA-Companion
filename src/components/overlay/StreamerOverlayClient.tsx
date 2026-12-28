@@ -98,7 +98,7 @@ export default function StreamerOverlayClient({
   // Zoom-Zustand des vorherigen Inhalts sollen nicht in den neuen hineinlaufen.
   return withTwitch(
     payload.mode === "event"
-      ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} />
+      ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} ally={!preview && payload.alerts.ally} />
       : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />,
     true, payload.frameLayout,
   );

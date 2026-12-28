@@ -4,6 +4,7 @@ import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEve
 import { parseStreamerConfig, defaultStreamerEventLayout, defaultProfileLayout } from "@/components/overlay/layout";
 import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
+import { allyInStreams } from "@/lib/ally-stream";
 import { emptyFrameLayout } from "@/components/overlay/frames";
 
 /**
@@ -24,7 +25,7 @@ export async function loadOverlaySettings(userId: string) {
 
   // Status: was zeigt der Link genau jetzt — und für welche kommenden Events ist der User als
   // Streamer angemeldet (die erscheinen dann automatisch, ohne hier etwas tun zu müssen)?
-  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions, communityMembers] = await Promise.all([
+  const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions, communityMembers, allyAvailable] = await Promise.all([
     getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
     getStreamerUpcomingEvents(user.id),
     prisma.overlayPresence.count({ where: { userId: user.id } }),
@@ -40,6 +41,7 @@ export async function loadOverlaySettings(userId: string) {
     }).then(us => us
       .map(u => ({ id: u.id, name: u.username ?? u.name ?? u.twitchLogin!, login: u.twitchLogin!.toLowerCase() }))
       .sort((a, b) => a.name.localeCompare(b.name))),
+    allyInStreams(user.id).catch(() => false),
   ]);
   const activeEvent = activeEventId
     ? await prisma.event.findUnique({ where: { id: activeEventId }, select: { id: true, title: true } })
@@ -68,6 +70,7 @@ export async function loadOverlaySettings(userId: string) {
     everConnected: presenceCount > 0,
     eventReason: activeEventId ? null : eventReason,
     initialAlerts: config.alerts,
+    allyAvailable,
     initialTheme: config.theme,
     initialEventLook: config.eventLook,
     initialThemeRules: config.themeRules,

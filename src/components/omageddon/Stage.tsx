@@ -4,7 +4,7 @@
 // ============================================
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ARENA_H, ARENA_W, bossesOf, HEROES, SCENARIO_IDS, SCENARIOS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, bossesOf, HEROES, SCENARIO_IDS, SCENARIOS, type HeroId, type ScenarioDef, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
 import { HIDDEN, useAllyStage } from "./ui";
@@ -12,14 +12,14 @@ import { HIDDEN, useAllyStage } from "./ui";
 const LINE_MS = 8000;
 
 /** `children`: Inhalt am unteren Rand (Name der Figur, am PC auch die Auswahl) */
-export function Stage({ scenario, hero, weapon, title, children }: { /** null: Endlos-Modus */ scenario: ScenarioId | null; hero: HeroId; weapon: WeaponId; title: ReactNode; children: ReactNode }) {
+export function Stage({ scenario, custom, hero, weapon, title, children }: { /** Kampagne aus dem Workshop, geht vor `scenario` */ custom?: ScenarioDef; /** null: Endlos-Modus */ scenario: ScenarioId | null; hero: HeroId; weapon: WeaponId; title: ReactNode; children: ReactNode }) {
   const [line, setLine] = useState(0);
   // Endlos: Omas Wohnzimmer, und alle Gegenspieler reden durcheinander
   const id = scenario ?? SCENARIO_IDS[line % SCENARIO_IDS.length];
-  const says = scenario ? SCENARIOS[id].taunts[line % SCENARIOS[id].taunts.length] : SCENARIOS[id].endlessLines[Math.floor(line / SCENARIO_IDS.length) % SCENARIOS[id].endlessLines.length];
+  const says = custom ? custom.taunts[line % custom.taunts.length] : scenario ? SCENARIOS[id].taunts[line % SCENARIOS[id].taunts.length] : SCENARIOS[id].endlessLines[Math.floor(line / SCENARIO_IDS.length) % SCENARIOS[id].endlessLines.length];
   // Kapitel 2 ist noch nicht offen: Im Endlos-Modus redet sein Gegenspieler nur als Umriss mit
-  const secret = useAllyStage() === "geheim" && !scenario && id === "haus";
-  const room = scenario ? SCENARIOS[scenario].waves[0].room : "wohnzimmer";
+  const secret = useAllyStage() === "geheim" && !custom && !scenario && id === "haus";
+  const room = custom ? custom.waves[0].room : scenario ? SCENARIOS[scenario].waves[0].room : "wohnzimmer";
   const floor = useMemo(() => `data:image/svg+xml,${encodeURIComponent(groundSvg(room, ARENA_W, ARENA_H))}`, [room]);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -37,7 +37,7 @@ export function Stage({ scenario, hero, weapon, title, children }: { /** null: E
         <div className="absolute right-3 top-3 flex w-40 flex-col items-end gap-1.5 split:right-6 split:top-6 split:w-56 short:right-3 short:top-3 short:w-36">
           <p className="rounded-control bg-fg px-3 py-1.5 text-left text-xs font-bold leading-snug text-canvas split:text-sm short:text-[0.7rem]">{says}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={spriteIcon(bossesOf(id).at(-1)!)} alt="" draggable={false} className={`h-16 w-auto motion-safe:animate-[oma-wippen_4s_ease-in-out_infinite] split:h-28 short:h-12 ${secret ? HIDDEN : ""}`} />
+          <img src={spriteIcon(custom ? custom.waves.at(-1)!.boss! : bossesOf(id).at(-1)!)} alt="" draggable={false} className={`h-16 w-auto motion-safe:animate-[oma-wippen_4s_ease-in-out_infinite] split:h-28 short:h-12 ${secret ? HIDDEN : ""}`} />
         </div>
         <div className={`${spot} h-[17dvh] min-h-28 split:h-[31dvh] short:h-[30dvh] short:min-h-0`}>
           <div className="relative h-full motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite]">

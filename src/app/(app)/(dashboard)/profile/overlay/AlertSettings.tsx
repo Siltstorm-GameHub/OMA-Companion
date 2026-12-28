@@ -129,9 +129,11 @@ export function AlertLookPicker({ value: cfg, onChange: setCfg, theme }: {
  * der Speicherstand steht in der gemeinsamen Statuszeile von „Aussehen“.
  */
 export default function AlertSettings({
-  value: cfg, onChange: setCfg, goal, onGoalChange: setGoal, saveStatus, theme, connected, embedded = false, lookPicker,
+  value: cfg, onChange: setCfg, allyAvailable, goal, onGoalChange: setGoal, saveStatus, theme, connected, embedded = false, lookPicker,
 }: {
   value: AlertConfig; onChange: React.Dispatch<React.SetStateAction<AlertConfig>>;
+  /** ALLY ist freigespielt (oder man testet ihn als Admin); vorher taucht er hier nicht auf. */
+  allyAvailable: boolean;
   goal: string; onGoalChange: (goal: string) => void; saveStatus: SaveStatus;
   /** Wirksamer Grundstil — für Vorschau und Ton „Wie Stil“. */
   theme: OverlayTheme;
@@ -174,6 +176,7 @@ export default function AlertSettings({
     else toast.error("Test-Alert fehlgeschlagen");
   }
 
+  const ally = allyAvailable && cfg.ally;
   // Allgemeine Farbe der festen Looks; bei „Wie Stil“ die Hauptfarbe des Stils.
   const baseAccent = cfg.style === "theme" ? (theme.accent ?? THEME_PRESETS[theme.preset].accent) : cfg.accent;
 
@@ -214,8 +217,8 @@ export default function AlertSettings({
           ))}
         </div>
         <Stage theme={theme}>
-          <div style={alertSlotStyle(cfg)}>
-            <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} />
+          <div style={alertSlotStyle({ ...cfg, ally })}>
+            <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} ally={ally} />
           </div>
         </Stage>
         <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -281,6 +284,18 @@ export default function AlertSettings({
             <input type="checkbox" checked={cfg.showMessage} onChange={e => set("showMessage", e.target.checked)} className="accent-teal-500" />
             Nachricht zu Sub/Bits zeigen <span className="text-[11px] text-gray-500">(ungefiltert)</span>
           </label>
+          {allyAvailable && (
+            <div>
+              <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                <input type="checkbox" checked={cfg.ally} onChange={e => { set("ally", e.target.checked); restart(); }} className="accent-teal-500" />
+                ALLY jubelt mit
+              </label>
+              <p className="text-[11px] text-gray-500 mt-0.5 pl-5">
+                Er schaut über der Meldung ins Bild und zeigt auf seinem Bildschirm, was los ist. Bei vielen Followern auf einmal macht er kurz Pause.
+                Bei Events kommt er auch zum Start, zu deinen Siegen und zur Siegerehrung.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

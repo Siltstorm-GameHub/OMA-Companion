@@ -16,10 +16,10 @@ import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon
 import { AllyRestart } from "./AllyRestart";
 import { Codex, CodexPicture } from "./Codex";
 import { FeedbackForm } from "./FeedbackForm";
-import { Button, PAD, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage } from "./ui";
+import { Button, PAD, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage, useHeroTexts } from "./ui";
 
 /** Stand der Wertung nach einem Lauf */
-export type Saving = { state: "saving" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
+export type Saving = { state: "saving" } | /** Probelauf aus dem Workshop: bleibt im Browser */ { state: "trial" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
 
 interface EndProps {
   userId: string; g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
@@ -58,15 +58,15 @@ function DamageList({ g }: { g: OmageddonEngine }) {
 export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, openScenario, told, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
-  const stage = useAllyStage(), [reading, setReading] = useState(false);
-  const learned = result?.codex.length ? codex(progress, stage).filter((e) => result.codex.includes(e.key)) : [];
+  const stage = useAllyStage(), texts = useHeroTexts(), [reading, setReading] = useState(false);
+  const learned = result?.codex.length ? codex(progress, stage, texts).filter((e) => result.codex.includes(e.key)) : [];
   const wait = busy || saving.state === "saving";
   const won = g.phase === "won";
   const { end } = g.scenario;
   const harder = result?.newDanger ?? null;
   const month = result?.endless?.month, coins = result?.week?.coins ?? 0;
   // Die beiden Ziele, die am nächsten sind
-  const next = nextUnlocks(progress, 2, tester);
+  const next = g.custom ? [] : nextUnlocks(progress, 2, tester);
   const facts: [string, string][] = [
     ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], g.endless ? ["Erreichtes Level", String(g.level)] : ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],
@@ -77,10 +77,11 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
       {g.endless && <p className="mb-3 text-muted">Dann war der Kuchen alle. Morgen erzählt Oma weiter.</p>}
       {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
       {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{veil(ENEMIES[g.hitBy].name, stage)}</b>.</p>}
-      {won && !g.endless && g.scenarioId === "haus" && !told && <AllyRestart />}
+      {won && !g.endless && !g.custom && g.scenarioId === "haus" && !told && <AllyRestart />}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
         {saving.state === "saving" && <p>Punkte. Dein Lauf wird gewertet …</p>}
+        {saving.state === "trial" && <p>Punkte. Das war ein Probelauf, er wird nicht gewertet.</p>}
         {result && <p>Punkte. {result.newBest ? "Das ist dein neuer Bestwert!" : `Dein Bestwert: ${result.best.toLocaleString("de-DE")}.`}</p>}
         {month?.place && <p>{result?.endless?.newMonthBest ? "Damit stehst du" : `Mit ${month.best.toLocaleString("de-DE")} Punkten stehst du`} in der Monats-Rangliste auf <b className="text-fg">Platz {month.place}</b>.</p>}
         {saving.state === "failed" && (
@@ -105,7 +106,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
       {harder && (
         <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
           <h3 className="font-extrabold text-coin">Stufe {harder} freigeschaltet: {DANGERS[harder - 1].name}</h3>
-          <p className="mb-3 text-sm text-muted">{dangerText(harder, g.scenarioId)} Punkte {scoreFactor(harder)}.</p>
+          <p className="mb-3 text-sm text-muted">{dangerText(harder, g.scenario)} Punkte {scoreFactor(harder)}.</p>
           {!weekly && <Button onClick={() => again(harder)} disabled={wait} className="w-full"><Play size={18} /> Stufe {harder} spielen</Button>}
         </section>
       )}
@@ -150,7 +151,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
           <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
         </section>
       )}
-      <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
+      {saving.state !== "trial" && <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />}
       {reading && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={g.hero} fromRun={result?.codex} onClose={() => setReading(false)} /></div>}
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
       {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}

@@ -6,8 +6,8 @@ import ZoomLayer, { useZoomTransition, ZoomBannerShell } from "./ZoomLayer";
 import { MotionStyles } from "./motion";
 import { IdentityFlipTile, LiveInfoTile, MatchTicker, LiveBadge, pickTickerMatch } from "./tiles";
 import { BracketPanel, TablePanel, SeriesTablePanel, ParticipantsPanel, computeTablePositions } from "./panels";
-import { AnnouncementBanner, CeremonyView, MomentBanner, TopCenterStack, useCeremonyActive, useEventMoments } from "./EventMoments";
-import { buildMyStatus, type MyStatus } from "@/lib/overlay-moments";
+import { AnnouncementBanner, CeremonyAlly, CeremonyView, MomentBanner, MomentWithAlly, TopCenterStack, useCeremonyActive, useEventMoments } from "./EventMoments";
+import { buildMyStatus, momentOccasion, type MyStatus } from "@/lib/overlay-moments";
 import PauseBackground from "./PauseBackground";
 import { DEFAULT_PAUSE_BACKGROUND } from "./pauseBackgrounds";
 import { BRAND_LOGO } from "@/lib/brand";
@@ -45,7 +45,7 @@ export function OverlayStage({ children, lite = false }: { children: React.React
  * per Props (EventOverlayClient bzw. StreamerOverlayClient öffnen den jeweiligen Stream).
  */
 export default function EventOverlayView({
-  eventId, state, layout, lite = false, together,
+  eventId, state, layout, lite = false, together, ally = false,
 }: {
   eventId: string;
   state: EventOverlayState;
@@ -53,6 +53,8 @@ export default function EventOverlayView({
   lite?: boolean;
   /** Gemeinsames Streamen (Hinweis in der Marken-Kachel) — nur beim festen Streamer-Link. */
   together?: OverlayTogether | null;
+  /** ALLY kommt zu Eventstart, eigenen Siegen und Siegerehrung — Schalter bei den Alerts, nur beim festen Streamer-Link. */
+  ally?: boolean;
 }) {
   const userByUserId = new Map(state.participants.map(p => [p.userId, p.user]));
   const userOf = (userId: string | null): OverlayUser | undefined => (userId ? userByUserId.get(userId) : undefined);
@@ -63,7 +65,7 @@ export default function EventOverlayView({
     [state.matches, state.participants, state.format, state.statFields, state.avgDirection, state.eventPointsByUser, state.avgPlacement],
   );
   const ceremonyActive = useCeremonyActive(state);
-  const { moment, movement } = useEventMoments(state, positions, ceremonyActive);
+  const { moment, movement } = useEventMoments(state, positions, ceremonyActive, ally);
 
   // Streamer spielt selbst mit → eigene Zeilen markieren und "Mein Turnier" in der Marken-Kachel.
   const myId = state.streamer && userByUserId.has(state.streamer.id) ? state.streamer.id : null;
@@ -133,10 +135,15 @@ export default function EventOverlayView({
       )}
 
       {ceremonyActive && <CeremonyView state={state} userOf={userOf} />}
+      {ceremonyActive && ally && <CeremonyAlly />}
 
       <TopCenterStack>
         <AnnouncementBanner announcement={state.control.announcement} />
-        {moment && !ceremonyActive && <MomentBanner key={moment.key} moment={moment} state={state} userOf={userOf} />}
+        {moment && !ceremonyActive && (
+          <MomentWithAlly key={moment.key} moment={moment} occasion={ally ? momentOccasion(moment, state, state.streamer?.id ?? null) : null}>
+            <MomentBanner moment={moment} state={state} userOf={userOf} />
+          </MomentWithAlly>
+        )}
       </TopCenterStack>
     </OverlayStage>
   );

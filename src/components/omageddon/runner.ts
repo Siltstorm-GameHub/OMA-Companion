@@ -96,7 +96,7 @@ export class GameRunner {
 
   async restart(seed: number, weapon: WeaponId, setup: RunSetup): Promise<void> {
     // Anderes Szenario als eben (neuer Wochenlauf): erst dessen Bilder
-    await loadTextures(setup.endless ? "alles" : setup.scenario ?? "haus");
+    await loadTextures(setup.endless || setup.custom ? "alles" : setup.scenario ?? "haus");
     if (this.dead) return;
     this.inputs = [];
     this.reported = false;
