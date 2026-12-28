@@ -5,11 +5,15 @@
 import type { ReactNode } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
+import type { OmageddonEngine } from "@/lib/omageddon/engine";
 import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { itemIcon } from "./items";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
 
 const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
+
+/** Überschrift nach einer Welle */
+export const waveTitle = (g: OmageddonEngine): string => (g.waveReport.boss > 0 ? "Endgegner besiegt!" : `Welle ${g.wave} geschafft!`);
 
 /** Bild von Waffe, Gegenstand oder Figur; gesperrt nur als Umriss */
 export function UnlockPicture({ u, locked, className }: { u: Pick<Unlock, "id" | "kind">; locked?: boolean; className: string }) {

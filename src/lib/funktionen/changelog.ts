@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Endgegner in OMAgeddon zu besiegen lohnt sich jetzt richtig: Du bekommst 30 Münzen, Extra-Punkte und am Küchentisch ein Geschenk. Und du hast kurz Zeit zum Feiern, bevor es weitergeht.",
+    details: "- Ist der Endgegner besiegt, verschwinden alle anderen Gegner, und alle Münzen fliegen von selbst zu dir\n- Das Geschenk ist gratis und mindestens ein Sonntagsstück\n- Überstehst du nur die Zeit, geht es weiter wie bisher, aber ohne Belohnung\n- Ein Lauf, den du vor diesem Update unterbrochen hast, lässt sich nicht mehr fortsetzen",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "Erle, Siltstorm und Kleinholz sind jetzt spielbare Figuren in OMAgeddon. Kleinholz übernimmt die Geschütze von Heinz, der dafür in Rente geht.",
     details: "- **Erle** stößt mit seinem Bass Gegner weg. Du bekommst ihn für deinen ersten Sieg in der Kaffeefahrt\n- **Siltstorm** friert Gegner kurz ein, manchmal tut sein Programm aber gar nichts. Du bekommst ihn für Welle 12 im Endlos-Modus\n- **Kleinholz** bekommst du für Siege mit allen sechs Startwaffen. Wer Heinz schon hatte, hat jetzt Kleinholz\n- Bisherige Erfolge zählen mit",

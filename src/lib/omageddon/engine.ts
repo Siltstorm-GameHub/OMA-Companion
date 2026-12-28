@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, BASS, PROGRAM, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -128,11 +128,13 @@ export interface Visit {
   item?: { id: string; rarity: Rarity }; gave?: string; weapon?: { id: WeaponId; tier: number }; coins?: number;
 }
 /** `full`: voller Preis, wenn der Kater darauf liegt */
-export type Offer = { price: number; full?: number; sold: boolean; locked: boolean; receipt?: Receipt } & ({ type: "weapon"; id: WeaponId; tier: number } | { type: "item"; id: string; rarity: Rarity });
+export type Offer = { price: number; /** Vom besiegten Endgegner, kostet nichts */ gift?: boolean; full?: number; sold: boolean; locked: boolean; receipt?: Receipt } & ({ type: "weapon"; id: WeaponId; tier: number } | { type: "item"; id: string; rarity: Rarity });
 
 export type GameEvent =
   | { type: "hit"; x: number; y: number; damage: number; crit: boolean }
   | { type: "kill"; x: number; y: number; kind: EnemyKind }
+  /** Endgegner besiegt, die Welle klingt aus */
+  | { type: "victory"; x: number; y: number }
   | { type: "stab"; slot: number; dx: number; dy: number; length: number }
   | { type: "beam"; slot: number; dx: number; dy: number; length: number }
   | { type: "sweep"; slot: number; dx: number; dy: number; length: number }
@@ -288,6 +290,10 @@ export class OmageddonEngine {
 
   /** Endgegner des Laufs besiegt (nicht nur die Zeit überstanden)? */
   bossBeaten = false;
+  /** Besiegte Endgegner im ganzen Lauf */
+  bossesBeaten = 0;
+  /** > 0: Der Endgegner ist besiegt, so viele Ticks bleiben zum Feiern und Einsammeln */
+  victory = 0;
   readonly endless: boolean;
 
   upgrades: { stat: StatKey; value: number }[] = [];
@@ -302,7 +308,7 @@ export class OmageddonEngine {
   /** ALLYs Hilfe: In der nächsten Welle kommen mehr und zähere Gegner */
   helped = false;
   /** Beute der letzten Welle (Anzeige im Laden) */
-  waveReport = { pension: 0, leftover: 0, interest: 0, boss: 0, flawless: false, hpLeft: 1 };
+  waveReport = { pension: 0, leftover: 0, interest: 0, boss: 0, escaped: false, flawless: false, hpLeft: 1 };
 
   events: GameEvent[] = [];
 
@@ -369,7 +375,11 @@ export class OmageddonEngine {
     return this.phase === "won" && !this.endless;
   }
   get score(): number {
-    return Math.round((this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0)) * this.def.score);
+    return Math.round((this.kills * 10 + this.coinsTotal * 5 + (this.wave - 1) * 250 + (this.win ? 1500 : 0) + this.bossesBeaten * VICTORY.points) * this.def.score);
+  }
+  /** Punkte für einen besiegten Endgegner */
+  get bossPoints(): number {
+    return Math.round(VICTORY.points * this.def.score);
   }
   /** Rosi in voller Fahrt? */
   get rushing(): boolean {
@@ -630,7 +640,7 @@ export class OmageddonEngine {
 
   /** Dorthin kann der Kater umziehen */
   private catSpots(): number[] {
-    return [0, 1, 2, 3].filter((i) => i !== this.visit?.spot && this.offers[i] && !this.offers[i].sold && !this.offers[i].full);
+    return [0, 1, 2, 3].filter((i) => i !== this.visit?.spot && this.offers[i] && !this.offers[i].sold && !this.offers[i].full && !this.offers[i].gift);
   }
 
   /** Der Kater legt sich hin: Das Angebot unter ihm wird billiger */
@@ -720,6 +730,7 @@ export class OmageddonEngine {
     this.hurtThisWave = false;
     this.rush = this.lastDir = this.vx = this.vy = 0;
     this.bossBeaten = false;
+    this.victory = 0;
     this.turrets.length = 0;
     this.turretIn = TURRET.first;
     this.powerIn = this.hero === "erle" ? BASS.first : PROGRAM.first;
@@ -728,17 +739,55 @@ export class OmageddonEngine {
     if (def.boss) this.marks.push({ id: this.nextId++, x: ARENA_W / 2, y: 190, t: 110, kind: def.boss });
   }
 
+  /** Endgegner besiegt: Alle anderen verschwinden, er lässt seine Münzen fallen */
+  private startVictory(boss: Enemy): void {
+    this.victory = VICTORY.ticks;
+    this.bossesBeaten++;
+    this.events.push({ type: "victory", x: boss.x, y: boss.y });
+    for (const e of this.enemies) {
+      this.coins += e.loot;
+      this.events.push({ type: "escape", x: e.x, y: e.y });
+    }
+    this.clearField();
+    this.mixerEnemy = null;
+    this.curve = this.wheel = null;
+    this.slide = this.wrapped = 0;
+    for (let i = 0; i < VICTORY.piles; i++) {
+      const a = Math.floor((i * DIRS) / VICTORY.piles), r = i % 2 ? 130 : 75;
+      this.drop(clamp(boss.x + DIR_X[a] * r, 30, W - 30), clamp(boss.y + DIR_Y[a] * r, 30, H - 30), SHOP.bossCoins / VICTORY.piles);
+    }
+  }
+
+  /** Die Welle klingt aus: laufen und einsammeln, sonst passiert nichts mehr */
+  private celebrate(): void {
+    this.movePlayer();
+    if (--this.victory === VICTORY.ticks - VICTORY.pull) {
+      this.events.push({ type: "magnet", x: this.x, y: this.y });
+      for (const d of this.drops) if (!d.soup) d.pulled = true;
+    }
+    this.updateDrops();
+    if (this.victory === 0) this.endWave();
+  }
+
+  /** Alles vom Spielfeld nehmen, was Schaden macht oder herumsteht. Münzen bleiben liegen. */
+  private clearField(): void {
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
+  }
+
   private endWave(): void {
     this.bossBeaten = !!this.boss && this.boss.hp <= 0;
+    const escaped = !!this.boss && !this.bossBeaten;
     this.helped = false;
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
-    const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.drops.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
+    // Was liegen bleibt, zählt zur Hälfte, nach einem besiegten Endgegner ganz
+    const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / (this.bossBeaten ? 1 : 2));
+    this.clearField();
+    this.drops.length = 0;
     this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
-    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)), boss: this.bossBeaten ? SHOP.bossCoins : 0, flawless: !this.hurtThisWave, hpLeft: this.hp / this.stats.maxHp };
+    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)), boss: this.bossBeaten ? SHOP.bossCoins : 0, escaped, flawless: !this.hurtThisWave, hpLeft: this.hp / this.stats.maxHp };
     if (this.wave >= (this.endless ? ENDLESS.maxWave : this.scenario.waves.length)) {
       this.phase = "won";
       this.events.push({ type: "won" });
@@ -749,10 +798,10 @@ export class OmageddonEngine {
 
   /** Beute gutschreiben, dann Levelaufstieg oder Laden */
   private finishWave(): void {
-    const { pension, leftover, interest, boss } = this.waveReport;
+    const { pension, leftover, interest } = this.waveReport;
     if (leftover > 0) this.gain(leftover);
-    // Rente, Zinsen und die Prämie für Endgegner füllen nur den Geldbeutel: keine Erfahrung, keine Punkte
-    this.coins += pension + interest + boss;
+    // Rente und Zinsen füllen nur den Geldbeutel: keine Erfahrung, keine Punkte
+    this.coins += pension + interest;
     this.events.push({ type: "waveEnd" });
     if (this.pendingLevels > 0) {
       this.phase = "levelup";
@@ -790,13 +839,15 @@ export class OmageddonEngine {
     // Beim Neuauftischen kommt nichts, was gerade erst dalag
     const used = new Set<string>(old.filter((o) => o.type === "item" && (o.locked || this.rerolls > 0)).map((o) => o.id));
     if (this.beforeFinale) for (const id of SAVING_ITEMS) used.add(id);
-    let treat = this.waveReport.boss > 0 && this.rerolls === 0;
+    const treat = this.waveReport.boss > 0 && this.rerolls === 0;
     this.offers = [];
     for (let i = 0; i < 4; i++) {
       // Festgehaltenes bleibt samt Preis an seinem Platz
-      if (old[i]?.locked) { this.offers.push(old[i]); continue; }
+      if (old[i]?.locked || (old[i]?.gift && !old[i].sold && this.rerolls > 0)) { this.offers.push(old[i]); continue; }
+      // Das Geschenk des Endgegners liegt immer ganz rechts, solange dort nichts reserviert ist
+      const gift = treat && i === (old[3]?.locked ? [2, 1, 0, 3].find((k) => !old[k]?.locked) : 3);
       // Im ersten Laden sind zwei Waffen sicher, sonst rund ein Drittel
-      const weapon = i === 0 || (i === 1 && this.wave === 1) || (!(treat && i === 3) && this.rng.next() < SHOP.weapon) ? this.rollWeapon() : null;
+      const weapon = !gift && (i === 0 || (i === 1 && this.wave === 1) || this.rng.next() < SHOP.weapon) ? this.rollWeapon() : null;
       if (weapon) { this.offers.push(weapon); continue; }
       // Fehlende Teile angefangener Sets kommen etwas öfter
       const wanted = this.itemPool.filter((x) => !used.has(x.id) && !this.own[x.id] && SETS.some((s) => s.items.includes(x.id) && this.setCount(s) > 0));
@@ -805,9 +856,8 @@ export class OmageddonEngine {
       while (used.has(item.id)) item = this.itemPool[this.rng.int(this.itemPool.length)];
       used.add(item.id);
       let rarity = this.rollRarity();
-      if (treat && rarity === 1) rarity = 2;
-      treat = false;
-      this.offers.push({ type: "item", id: item.id, rarity, sold: false, locked: false, price: this.priceOf(item.price * RARITIES[rarity].price) });
+      if (gift && rarity === 1) rarity = 2;
+      this.offers.push({ type: "item", id: item.id, rarity, sold: false, locked: false, price: gift ? 0 : this.priceOf(item.price * RARITIES[rarity].price), ...(gift && { gift }) });
     }
   }
 
@@ -849,6 +899,7 @@ export class OmageddonEngine {
   tick(): void {
     if (this.phase !== "wave") return;
     this.frame++;
+    if (this.victory > 0) { this.celebrate(); return; }
     this.waveTicks--;
     if (this.room.curves) this.updateCurve();
     this.movePlayer();
@@ -875,7 +926,8 @@ export class OmageddonEngine {
     this.updatePrints();
     if (this.phase !== "wave") return;
     this.updateDrops();
-    if (this.waveTicks <= 0 || (this.boss && this.boss.hp <= 0)) this.endWave();
+    if (this.boss && this.boss.hp <= 0) this.startVictory(this.boss);
+    else if (this.waveTicks <= 0) this.endWave();
   }
 
   /** Reisebus: kündigt Kurven an und lässt dann alles zur Seite rutschen */

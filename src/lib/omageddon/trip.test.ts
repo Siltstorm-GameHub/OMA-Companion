@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ENEMIES, GIFT, ITEMS, RABATTO, SCENARIOS, SUITCASE, type EnemyKind } from "./data";
+import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ENEMIES, GIFT, ITEMS, RABATTO, SCENARIOS, SUITCASE, VICTORY, type EnemyKind } from "./data";
 import { blockGap, Cmd, OmageddonEngine, replay, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
 import { EMPTY_PROGRESS, shownUnlocks, unlockedIds } from "./unlocks";
@@ -152,7 +152,7 @@ test("RABATTO: Preisschilder, Glücksrad mit angekündigtem Ergebnis, dann Alles
   assert.ok(run(g, 2, [boss]).some((x) => x.type === "phase" && x.phase === 3));
   assert.equal(g.bossEnemy?.kind, "sellout");
   boss.hp = 0;
-  g.tick();
+  for (let i = 0; i <= VICTORY.ticks; i++) g.tick();
   assert.ok(g.phase === "won" && g.bossBeaten);
 });
 

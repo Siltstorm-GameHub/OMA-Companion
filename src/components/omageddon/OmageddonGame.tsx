@@ -9,7 +9,7 @@ import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
 import { ArrowDown, ArrowUp, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
-import { ENEMIES, PRIZES, RABATTO, ROOMS, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
 import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
@@ -28,7 +28,7 @@ import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
 import { SceneView } from "./Story";
-import { Button, Panel, SAFE_SIDES, signed } from "./ui";
+import { Button, Panel, SAFE_SIDES, signed, waveTitle } from "./ui";
 
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
@@ -273,10 +273,11 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
       {run && g && run.restoring === null && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
-          {phase === "wave" && !run.paused && g.waveTicks <= COUNTDOWN && <Countdown second={Math.ceil(g.waveTicks / 60)} />}
+          {phase === "wave" && !run.paused && !g.victory && g.waveTicks <= COUNTDOWN && <Countdown second={Math.ceil(g.waveTicks / 60)} />}
+          {phase === "wave" && g.victory > 0 && <Victory g={g} />}
           <CurveSign g={g} />
           <WheelSign g={g} />
-          {phase === "wave" && !run.paused && !scene && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
+          {phase === "wave" && !run.paused && !scene && !g.victory && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
           {stick && phase === "wave" && <Stick s={stick} />}
           {(phase === "levelup" || phase === "shop") && (
             <div inert={run.paused}>
@@ -306,7 +307,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
   const low = g.hp <= g.stats.maxHp * 0.35;
   const boss = g.bossEnemy;
   const seconds = Math.ceil(g.waveTicks / 60);
-  const closing = g.phase === "wave" && g.waveTicks <= FINALE;
+  const closing = g.phase === "wave" && !g.victory && g.waveTicks <= FINALE;
   const icon = "grid size-11 place-items-center rounded-control border border-line-strong bg-surface/85 text-fg";
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 p-3" style={{ ...SAFE_SIDES, paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
@@ -324,14 +325,14 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
         </div>
         <div className={`rounded-card px-3 py-1 text-center ${closing ? "bg-canvas/85 ring-2 ring-coin" : "bg-canvas/65"}`}>
           <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${g.scenario.waves.length}`}<span className={`block text-xs ${closing ? "font-extrabold text-coin" : "font-semibold"}`}>{closing ? "Gleich geschafft!" : g.endless ? g.room.name : `${g.room.name}, Stufe ${g.danger}`}</span></p>
-          <p className={`text-4xl font-extrabold tabular-nums ${closing ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
+          <p className={`text-4xl font-extrabold tabular-nums ${closing ? "text-coin" : ""}`}>{g.phase === "wave" && !g.victory ? seconds : ""}</p>
         </div>
         <div className="pointer-events-auto flex justify-end gap-2">
           <button type="button" className={icon} onClick={toggleSound} aria-label={sound ? "Ton ausschalten" : "Ton einschalten"}>{sound ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
           {g.phase === "wave" && <button type="button" className={icon} onClick={() => run.setPaused(true)} aria-label="Pause"><Pause size={20} /></button>}
         </div>
       </div>
-      {boss && g.phase === "wave" && (
+      {boss && g.phase === "wave" && !g.victory && (
         <div className="mx-auto mt-2 max-w-lg">
           <p className="mb-1 text-center text-sm font-extrabold [text-shadow:0_1px_4px_#000]">{ENEMIES[boss.kind].name}</p>
           <div className="h-4 overflow-hidden rounded-control border-2 border-canvas bg-surface"><div className="h-full bg-[#5b8cf5] transition-[width] duration-150" style={{ width: `${Math.max(0, boss.hp / boss.maxHp) * 100}%` }} /></div>
@@ -346,6 +347,17 @@ function Countdown({ second }: { second: number }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
       <p key={second} className="omageddon-count text-[min(85vh,95vw)] font-extrabold leading-none tabular-nums text-transparent [-webkit-text-stroke:0.035em_var(--color-coin)]">{second}</p>
+    </div>
+  );
+}
+
+/** Endgegner besiegt: kurz feiern, während die Münzen zur Figur fliegen */
+function Victory({ g }: { g: OmageddonEngine }) {
+  const last = !g.endless && g.wave === g.scenario.waves.length;
+  return (
+    <div className="omageddon-victory pointer-events-none absolute inset-x-3 top-[16%] mx-auto w-fit max-w-3xl text-center short:top-[12%]" role="status">
+      <p className="text-4xl font-extrabold text-coin [text-shadow:0_3px_0_#000,0_0_24px_#000] sm:text-6xl short:text-4xl">Endgegner besiegt!</p>
+      <p className="mx-auto mt-3 w-fit rounded-card border-2 border-coin bg-canvas/85 px-4 py-2 font-bold">+{SHOP.bossCoins} Münzen, +{g.bossPoints.toLocaleString("de-DE")} Punkte{!last && <span className="block text-sm text-muted">Am Küchentisch wartet ein Geschenk auf dich.</span>}</p>
     </div>
   );
 }
@@ -377,13 +389,15 @@ const INTRO_TICKS = 300;
 
 /** Neuer Raum und was der Gegenspieler dazu sagt */
 function Intro({ g }: { g: OmageddonEngine }) {
-  const { room, line, by } = g.waveDef(g.wave);
+  const { room, line, by, boss } = g.waveDef(g.wave);
+  const last = !g.endless && g.wave === g.scenario.waves.length;
   const isNew = g.wave === 1 || g.waveDef(g.wave - 1).room !== room;
-  if (!isNew && !line) return null;
+  if (!isNew && !line && !boss) return null;
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-8 mx-auto w-fit max-w-md rounded-card border border-line-strong bg-surface/85 px-4 py-2 text-center shadow-card" role="status">
       {isNew && <p className="font-extrabold">{ROOMS[room].name}<span className="block text-sm font-semibold text-muted">{ROOMS[room].hint}</span></p>}
       {line && <p className="text-sm"><b className="text-primary">{by ?? g.scenario.villain}:</b> „{line}“</p>}
+      {boss && <p className="mt-1 text-sm font-bold text-coin">Endgegner! Besiegst du ihn vor Ablauf der Zeit, bekommst du {last ? `${g.bossPoints.toLocaleString("de-DE")} Punkte extra` : `${SHOP.bossCoins} Münzen und ein Geschenk`}.</p>}
     </div>
   );
 }
@@ -440,7 +454,7 @@ function VolumeSliders({ sound, toggleSound }: { sound: boolean; toggleSound: ()
 
 function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: number) => void; menu: ReactNode }) {
   return (
-    <Panel title={`Welle ${g.wave} geschafft!`} mood="level" hero={g.hero} action={menu}>
+    <Panel title={waveTitle(g)} mood="level" hero={g.hero} action={menu}>
       <h3 className="text-lg font-bold text-coin">Levelaufstieg{g.pendingLevels > 1 && ` (noch ${g.pendingLevels})`}</h3>
       <p className="mb-3 text-sm text-muted short:hidden">Such dir eine Verbesserung aus. Danach geht es an den Küchentisch.</p>
       <div className="grid gap-3 sm:grid-cols-2 short:mt-1 short:gap-2">

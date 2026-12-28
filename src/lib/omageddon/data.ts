@@ -379,7 +379,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 12;
+export const GAME_VERSION = 13;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -663,9 +663,11 @@ export const SHOP = {
   /** Alle Plätze voll: So oft passt die Waffe zum Verschmelzen */
   fit: 0.75,
   tier2From: 3, tier2Rise: 0.12, tier3From: 7, tier3Rise: 0.05,
-  /** Münzen für einen besiegten Endgegner, dazu liegt sicher ein Sonntagsstück auf dem Tisch */
+  /** Münzen, die ein besiegter Endgegner fallen lässt. Dazu liegt ein Geschenk auf dem Tisch, mindestens ein Sonntagsstück */
   bossCoins: 30,
 };
+/** Endgegner besiegt: So lange läuft die Welle ohne Gegner weiter, nach `pull` Ticks fliegen alle Münzen zur Figur. `points` zählen vor dem Faktor der Stufe. */
+export const VICTORY = { ticks: 210, pull: 70, piles: 10, points: 500 };
 /** Gast des Tages (siehe guests.ts): sitzt nach jeder dritten Welle mit am Tisch, nicht im Endlos-Modus */
 export type GuestId = "guenther" | "weber" | "rudi" | "mia" | "krause" | "kater" | "helfi";
 export const GUEST = {

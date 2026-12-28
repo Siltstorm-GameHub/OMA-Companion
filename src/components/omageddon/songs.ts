@@ -332,6 +332,7 @@ export const FINALE = 600, COUNTDOWN = 300;
 export function sceneOf(g: OmageddonEngine, paused: boolean): Scene {
   const base: Scene = { song: "tisch", part: 1, level: 2, odd: 0, low: false, close: g.phase === "wave" && g.waveTicks <= COUNTDOWN, soft: paused, key: 0 };
   if (g.phase === "won" || g.phase === "lost") return { ...base, song: g.phase === "won" ? "sieg" : "ende" };
+  if (g.victory > 0) return { ...base, song: "sieg", close: false };
   if (g.phase !== "wave") return { ...base, level: g.phase === "levelup" ? 1 : g.visit ? 3 : 2 };
   const low = g.hp < g.stats.maxHp * 0.3, end = g.waveTicks <= FINALE, share = 1 - g.waveTicks / g.waveLength;
   const def = g.waveDef(g.wave), boss = g.bossEnemy, kind = boss?.kind ?? def.boss;

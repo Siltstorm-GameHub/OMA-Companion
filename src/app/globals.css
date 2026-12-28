@@ -381,6 +381,15 @@ select.input-glass option { background: var(--color-surface-2); }
 .omageddon-count { animation: omageddon-count 1s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .omageddon-count { animation: none; opacity: 0.4; } }
 
+/* OMAgeddon: Endgegner besiegt */
+@keyframes omageddon-victory {
+  0%   { opacity: 0; transform: scale(0.4) rotate(-4deg); }
+  60%  { opacity: 1; transform: scale(1.08) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
+}
+.omageddon-victory { animation: omageddon-victory 0.45s ease-out 0.35s both; }
+@media (prefers-reduced-motion: reduce) { .omageddon-victory { animation: none; } }
+
 /* OMAgeddon: ALLYs Neustart. Das Bild fällt zu einem Strich zusammen und geht wieder an */
 @keyframes omageddon-off {
   0%, 60% { opacity: 1; transform: none; }

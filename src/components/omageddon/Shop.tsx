@@ -6,7 +6,7 @@
 // die eigene Tasche. Drei Fassungen: Handy hoch (2 × 2 Angebote), Handy quer (flach, eine Reihe) und ab 1024 px mit Tafel.
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, Coins, Info, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
+import { ChevronDown, Coins, Gift, Info, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
 import { ENEMIES, HEROES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
@@ -15,7 +15,7 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, weaponIcon } from "./sprites";
-import { Button, SAFE_SIDES, signed, StatLines, weaponFacts, WeaponPicture } from "./ui";
+import { Button, SAFE_SIDES, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
 
 const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
@@ -36,7 +36,7 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
   // Der Kater liegt auf einem Angebot, alle anderen sitzen groß vorn am Tisch
   const seated = guest && guest !== "kater";
   const [wide, calm] = useMemo(() => [kitchen(true, minutes, guest), kitchen(false, minutes, guest)], [minutes, guest]);
-  const title = `Welle ${g.wave} geschafft!`;
+  const title = waveTitle(g);
   return (
     <div className="relative h-46 overflow-hidden bg-[#2a4441] lg:h-[clamp(16cqw,34vh,22.5cqw)] short:h-14">
       <picture>
@@ -126,7 +126,7 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
   const noRoom = o.type === "weapon" && !o.sold && full && !match;
   const back = g.canReturn(i);
   const cat = g.visit?.id === "kater" && g.visit.spot === i && !o.sold;
-  const ring = o.sold ? "" : o.locked ? "ring-3 ring-coin" : match ? "ring-3 ring-primary" : "";
+  const ring = o.sold ? "" : o.locked ? "ring-3 ring-coin" : match || o.gift ? "ring-3 ring-primary" : "";
   const act = () => {
     if (!o.sold) { boughtAt.current = performance.now(); send(Cmd.Buy + i); }
     else if (performance.now() - boughtAt.current > DOUBLE_TAP_MS) send(Cmd.Return + i);
@@ -138,9 +138,10 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
         <Pic src={o.sold ? TABLE.crumbs : o.type === "weapon" ? weaponIcon(o.id, o.tier) : itemIcon(o.id)} className={o.type === "weapon" && !o.sold ? "max-h-[56%] max-w-[64%]" : "size-[68%] object-contain"} />
       </div>
       {o.locked && !o.sold && <span className="absolute -top-2.5 right-1 z-2 -rotate-4 rounded bg-coin px-2 text-xs font-extrabold text-[#2a1a00] shadow-[0_3px_0_#0004] lg:right-3 lg:top-23 lg:py-0.5 lg:text-sm short:-top-2.5 short:right-1 short:py-0 short:text-xs">Reserviert</span>}
+      {o.gift && !o.locked && !o.sold && <span className="absolute -top-2.5 right-1 z-2 -rotate-4 rounded bg-primary px-2 text-xs font-extrabold text-[#04231f] shadow-[0_3px_0_#0004] lg:right-3 lg:top-23 lg:py-0.5 lg:text-sm short:-top-2.5 short:right-1 short:py-0 short:text-xs">Geschenk</span>}
       <div className={`flex w-full grow flex-col rounded-card p-2 text-[#2a1a1f] shadow-[0_4px_0_#0004] lg:-mt-8 lg:p-3 lg:pt-9 short:mt-0 short:p-2 ${ring} ${o.sold ? "bg-[#e9dcc6]" : "bg-[#fff8ea]"}`}>
         <h3 className="flex min-h-11 flex-col items-start justify-center gap-0.5 pl-14 text-sm font-extrabold max-[350px]:text-xs leading-tight [overflow-wrap:anywhere] hyphens-auto lg:min-h-0 lg:items-center lg:pl-0 lg:text-center lg:text-[1.05rem] short:min-h-9 short:items-start short:pl-12 short:text-left short:text-[0.8rem]">{name}{rarity > 1 && <span className={`whitespace-nowrap rounded-full px-2 text-[0.68rem] font-bold leading-[1.5] max-[350px]:-ml-1 max-[350px]:px-1.5 max-[350px]:text-[0.6rem] lg:text-xs lg:leading-[1.6] ${RARITY_BADGE[rarity]}`}>{RARITIES[rarity].name}</span>}{o.type === "weapon" && !o.sold && <span className="whitespace-nowrap text-[0.7rem] font-bold text-[#6d5a55] lg:text-xs">Stufe {o.tier}</span>}</h3>
-        {o.sold ? <p className="mb-2 grow pt-1.5 text-xs">Eingepackt für {o.price} Münzen.</p> : (
+        {o.sold ? <p className="mb-2 grow pt-1.5 text-xs">{o.gift ? "Dein Geschenk ist eingepackt." : `Eingepackt für ${o.price} Münzen.`}</p> : (
           <div className="relative mb-2 grow pt-1.5 text-xs leading-snug lg:text-sm short:pt-1 short:text-[0.7rem]">
             {/* Die ganze Beschreibung ist antippbar */}
             <button type="button" aria-expanded={open} aria-label={`${name}: ${open ? "weniger" : "mehr"} anzeigen`} onClick={() => setOpen(!open)} className="absolute -inset-x-1 inset-y-0 rounded-control hover:bg-[#2a1a1f0d]" />
@@ -167,9 +168,9 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
           </div>
         )}
         <div className="flex gap-1.5">
-          <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={i === 0} label={o.sold ? (back ? `${name} zurücklegen, du bekommst ${o.price} Münzen zurück` : `${name} ist gekauft`) : `${name} kaufen für ${o.price} Münzen`}
+          <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={i === 0} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
             className={`min-w-0 grow px-2! ${o.sold ? "border-2! border-[#cbb9a3]! bg-transparent! text-sm text-[#2a1a1f]!" : "disabled:bg-[#dccfb8]! disabled:text-[#5f4d48]! disabled:opacity-100!"}`}>
-            {o.sold ? (back ? <><Undo2 size={16} className="shrink-0" /> Zurücklegen</> : "Gekauft") : <><Coins size={16} /> {o.full && <s className="font-semibold opacity-75">{o.full}</s>}{o.price}</>}
+            {o.sold ? (back ? <><Undo2 size={16} className="shrink-0" /> Zurücklegen</> : "Gekauft") : o.gift ? <><Gift size={16} className="shrink-0" /> Gratis</> : <><Coins size={16} /> {o.full && <s className="font-semibold opacity-75">{o.full}</s>}{o.price}</>}
           </Button>
           {!o.sold && (
             <Button onClick={() => send(Cmd.Lock + i)} pressed={o.locked} label={`${name} für den nächsten Laden reservieren`} className={`w-11 shrink-0 border-2! px-0! ${o.locked ? "border-[#b87708]! bg-coin! text-[#2a1a00]!" : "border-[#cbb9a3]! bg-transparent! text-[#6d5a55]!"}`}>
@@ -379,9 +380,9 @@ function Weapons({ g, send }: { g: OmageddonEngine; send: Send }) {
 export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: ReactNode }) {
   // Einmal beim Hinsetzen: Der Spruch soll nicht bei jedem Kauf wechseln
   const [talk] = useState(() => tableTalk(g));
-  const { leftover, pension, interest, boss } = g.waveReport;
+  const { leftover, pension, interest, boss, escaped } = g.waveReport;
   const next = g.waveDef(g.wave + 1);
-  const extras = [boss > 0 && `Endgegner besiegt: +${boss}`, pension > 0 && `Rente: +${pension}`, leftover > 0 && `Liegen geblieben: +${leftover}`, interest > 0 && `Zinsen: +${interest}`].filter((s) => s !== false);
+  const extras = [boss > 0 && `Prämie: +${boss} und ein Geschenk`, escaped && "Endgegner entwischt: keine Prämie", pension > 0 && `Rente: +${pension}`, leftover > 0 && `Liegen geblieben: +${leftover}`, interest > 0 && `Zinsen: +${interest}`].filter((s) => s !== false);
   return (
     <div role="dialog" aria-modal="true" aria-label={`Küchentisch nach Welle ${g.wave}`} className="absolute inset-0 scroll-pb-24 scroll-pt-6 overflow-y-auto bg-black/65 sm:p-4 short:p-0" style={SAFE_SIDES}>
       <div className="mx-auto flex min-h-full max-w-6xl items-center">

@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARENA_H, ARENA_W, CRASH, ENEMIES, FIRST_BOSS_WAVE, GLITCH, ALLY, ROOMS, type EnemyKind, type HeroId, SCENARIOS, WASHER } from "./data";
+import { ARENA_H, ARENA_W, CRASH, ENEMIES, FIRST_BOSS_WAVE, GLITCH, ALLY, ROOMS, type EnemyKind, type HeroId, SCENARIOS, VICTORY, WASHER } from "./data";
 import { blockGap, Cmd, OmageddonEngine, PLAYER_RADIUS, type Enemy, type GameEvent } from "./engine";
 import { dist } from "./math";
 
@@ -183,7 +183,7 @@ test("ALLY sperrt ab, ruft Geräte und wird zum Absturz; erst dessen Ende beende
   assert.equal(g.fences.length, 0);
   assert.equal(g.phase, "wave");
   boss.hp = 0;
-  g.tick();
+  for (let i = 0; i <= VICTORY.ticks; i++) g.tick();
   assert.equal(g.phase, "won");
   assert.ok(g.bossBeaten);
 });

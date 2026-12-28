@@ -65,6 +65,7 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
   const facts: [string, string][] = [
     ["Erreichte Welle", g.endless ? String(g.wave) : `${g.wave} von ${g.scenario.waves.length}`], g.endless ? ["Erreichtes Level", String(g.level)] : ["Schwierigkeit", `Stufe ${g.danger} (${scoreFactor(g.danger)})`],
     ["Besiegte Gegner", String(g.kills)], ["Gesammelte Münzen", String(g.coinsTotal)],
+    ...(g.bossesBeaten > 0 ? [["Besiegte Endgegner", `${g.bossesBeaten} (+${(g.bossesBeaten * g.bossPoints).toLocaleString("de-DE")} Punkte)`] as [string, string]] : []),
   ];
   return (
     <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>

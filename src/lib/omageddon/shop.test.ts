@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HERO_IDS, itemStats, MAX_WEAPONS, SAVING_ITEMS, SCENARIO_IDS, SHOP, type HeroId, type Rarity } from "./data";
+import { HERO_IDS, itemStats, MAX_WEAPONS, SAVING_ITEMS, SCENARIO_IDS, SHOP, VICTORY, type HeroId, type Rarity } from "./data";
 import { playBot } from "./bot";
 import { Cmd, encodeInput, OmageddonEngine, replay, type Offer } from "./engine";
 import { tableTalk } from "./table-talk";
@@ -129,12 +129,44 @@ test("Neu auftischen bringt andere Gegenstände, vor der letzten Welle keine Spa
   }
 });
 
-test("Ein besiegter Endgegner bringt Münzen und mindestens ein Sonntagsstück", () => {
-  for (const g of tables(5, (g) => { g.waveReport.boss = SHOP.bossCoins; })) assert.ok(g.offers.some((o) => o.type === "item" && o.rarity > 1));
+test("Endgegner besiegt: Die Welle klingt aus, alle Münzen landen in der Börse, und es gibt Punkte", () => {
   const g = new OmageddonEngine(1, "needles", { hero: "oma", unlocked: [] });
-  Object.assign(g, { wave: 5, coins: 10, boss: { hp: 0 } });
+  const far = { id: 9999, x: 40, y: 40, px: 40, py: 40, value: 7, pulled: false, v: 0, soup: false };
+  Object.assign(g, { wave: 5, coins: 10, waveTicks: 1, boss: { hp: 0, x: 700, y: 300 } });
+  g.enemies.length = 0;
+  g.drops.push(far);
+  const score = g.score;
+  g.tick();
+  assert.ok(g.phase === "wave" && g.victory > 0 && g.drops.length > 1, "nicht sofort vorbei, auch wenn die Zeit gerade abläuft");
+  assert.equal(g.score, score + VICTORY.points);
+  for (let i = 0; i < VICTORY.ticks; i++) g.tick();
+  assert.ok(g.phase !== "wave" && g.bossBeaten);
+  assert.equal(g.coins, 10 + 7 + SHOP.bossCoins);
+  assert.equal(g.waveReport.leftover, 0, "alles ist angekommen");
+});
+
+test("Nur die Zeit überstanden: keine Prämie und kein Geschenk", () => {
+  const g = new OmageddonEngine(1, "needles", { hero: "oma", unlocked: [] });
+  Object.assign(g, { wave: 5, coins: 10, waveTicks: 0, boss: { hp: 5, x: 700, y: 300 } });
   (g as unknown as { endWave(): void }).endWave();
-  assert.equal(g.coins, 10 + SHOP.bossCoins);
+  assert.ok(g.waveReport.escaped && !g.bossBeaten && g.bossesBeaten === 0);
+  assert.equal(g.coins, 10);
+  assert.ok(!g.offers.some((o) => o.gift));
+});
+
+test("Das Geschenk ist gratis, mindestens ein Sonntagsstück und bleibt beim Neuauftischen liegen", () => {
+  for (const g of tables(5, (g) => { g.waveReport.boss = SHOP.bossCoins; })) {
+    const gifts = g.offers.filter((o) => o.gift);
+    assert.equal(gifts.length, 1);
+    const [o] = gifts;
+    assert.ok(o.type === "item" && o.rarity > 1 && o.price === 0);
+    g.coins = 999;
+    assert.ok(g.apply(Cmd.Reroll) && g.offers[3] === o);
+    g.coins = 0;
+    assert.ok(g.apply(Cmd.Buy + 3) && g.coins === 0 && g.owns(o.id));
+    g.coins = 999;
+    assert.ok(g.apply(Cmd.Reroll) && !g.offers.some((x) => x.gift), "nur ein Geschenk je Endgegner");
+  }
 });
 
 test("Späte Läden sind deutlich teurer, im Endlos-Modus steigt der Aufschlag nach Welle 10 nicht weiter", () => {

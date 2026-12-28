@@ -540,6 +540,11 @@ export class GameRenderer {
           this.ring(e.x, e.y, 150, 0xffd04a, 24);
           break;
         case "suck": this.pull = 0; this.shake = Math.max(this.shake, 6); break;
+        case "victory":
+          // Konfetti in mehreren Farben und ein goldener Schein um die Figur
+          for (const tint of [0xffd04a, 0x2dd4bf, 0xff6b81, 0x8b5cf6]) this.emit("strand", 14, { x: e.x, y: e.y - 60, speed: 15, size: 30, life: 130, tint });
+          this.levelGlow = 120;
+          break;
         case "phase":
           this.shake = e.phase === 3 ? 22 : 12;
           for (const [r, m] of [[180, 26], [320, 42]]) this.ring(e.x, e.y, r, e.phase === 3 ? 0x6aa8ff : 0xff9a2e, m);
