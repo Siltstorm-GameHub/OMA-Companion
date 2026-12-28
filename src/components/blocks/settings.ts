@@ -24,12 +24,12 @@ export const ACTION_INPUTS: Record<Action, { down: number; up?: number }> = {
 export const ACTION_LABELS: Record<Action, string> = {
   left: "Links",
   right: "Rechts",
-  soft: "Soft Drop",
+  soft: "Runter",
   cw: "Drehen ↻",
   ccw: "Drehen ↺",
   r180: "Drehen 180°",
-  hard: "Hard Drop",
-  hold: "Hold",
+  hard: "Fallen lassen",
+  hold: "Halten",
 };
 
 /** Alles, was sich auf Tasten legen lässt: Spielaktionen plus Pause und Neustart (nur Solo). */

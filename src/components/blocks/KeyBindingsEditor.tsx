@@ -50,7 +50,7 @@ export default function KeyBindingsEditor({ bindings, onChange }: { bindings: Ke
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold text-subtle uppercase tracking-widest">Tasten</p>
+        <p className="font-bold text-fg">Tasten</p>
         <button
           type="button"
           onClick={() => {
@@ -70,7 +70,7 @@ export default function KeyBindingsEditor({ bindings, onChange }: { bindings: Ke
           const isCapturing = capturing === a;
           return (
             <div key={a} className="flex items-center justify-between gap-2 min-h-8">
-              <span className="text-xs text-muted shrink-0">{BINDABLE_LABELS[a]}</span>
+              <span className="text-sm text-fg shrink-0">{BINDABLE_LABELS[a]}</span>
               <span className="flex flex-wrap justify-end gap-1">
                 {keys.map((k) => (
                   <span key={k} className="inline-flex items-center gap-1 rounded-md bg-white/[0.07] border border-line pl-2 pr-1 py-0.5 text-xs font-semibold text-fg">
@@ -114,7 +114,7 @@ export default function KeyBindingsEditor({ bindings, onChange }: { bindings: Ke
         <p className="text-xs text-red-300">Ohne Taste: {empty.map((a) => BINDABLE_LABELS[a]).join(", ")}</p>
       )}
       <p className="text-xs text-subtle">
-        Bis zu {MAX_KEYS_PER_ACTION} Tasten pro Aktion · gespeichert auf diesem Gerät · Pause und Neustart gelten nur im Solo-Modus.
+        Bis zu {MAX_KEYS_PER_ACTION} Tasten pro Aktion. Sie gelten auf diesem Gerät. Pause und Neustart gibt es nur solo.
       </p>
     </div>
   );

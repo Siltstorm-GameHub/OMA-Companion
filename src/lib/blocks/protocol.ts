@@ -28,6 +28,8 @@ export interface RoomPlayer {
   /** Platz in der laufenden/letzten Runde (1 = Sieger), null solange noch im Spiel. */
   place: number | null;
   wins: number;
+  /** „Bereit“ bzw. „Nochmal“ gedrückt. Fehlt bei einem Server, der das noch nicht kennt. */
+  ready?: boolean;
 }
 
 /** Turnier-Raum (Live-Turnier eines Events): Runden laufen automatisch, kein Host. */
@@ -84,6 +86,8 @@ export type ClientMessage =
   | { t: "tjoin"; ticket: string }
   | { t: "leave" }
   | { t: "start" }
+  /** Bereit für die nächste Runde. Sind alle im Raum bereit (mindestens zwei), startet sie von selbst. */
+  | { t: "ready"; ready: boolean }
   /** Eigenes sichtbares Feld (200 Zeichen, siehe encodeVisibleBoard) + wartende Garbage. */
   | { t: "board"; b: string; g: number }
   /** Nach Verrechnung verbleibender Angriff (sent) für einen Clear. */

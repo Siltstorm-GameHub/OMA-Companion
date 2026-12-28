@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { seasonKey, seasonLabel } from "@/lib/month-season";
-import { ALL_TIME } from "@/lib/blocks/scores";
+import { getBlocksRivals } from "@/lib/blocks/scores";
+import { getBlocksGoals } from "@/lib/blocks/goals-config";
+import { rewardLabel } from "@/lib/blocks/rewards-config";
 import BlocksSoloClient from "@/components/blocks/BlocksSoloClient";
 
 export const metadata = {
@@ -19,18 +21,18 @@ export default async function BlocksSoloPage() {
   const userId = session.user.id;
   const season = seasonKey();
 
-  const bests = await prisma.blocksBest.findMany({
-    where: { userId, season: { in: [season, ALL_TIME] } },
-    select: { season: true, score: true },
-  });
+  const [best, rivals, goals] = await Promise.all([
+    prisma.blocksBest.findUnique({ where: { userId_season: { userId, season } }, select: { score: true } }),
+    getBlocksRivals(userId, season),
+    getBlocksGoals(),
+  ]);
 
   return (
-    <div className="p-3 sm:p-6 max-w-3xl mx-auto animate-fade-in">
-      <BlocksSoloClient
-        initialMonthBest={bests.find((b) => b.season === season)?.score ?? 0}
-        initialAllTimeBest={bests.find((b) => b.season === ALL_TIME)?.score ?? 0}
-        seasonLabel={seasonLabel(season)}
-      />
-    </div>
+    <BlocksSoloClient
+      initialMonthBest={best?.score ?? 0}
+      initialRivals={rivals}
+      goals={goals.map((g) => ({ score: g.score, label: rewardLabel(g) }))}
+      month={seasonLabel(season).split(" ")[0]}
+    />
   );
 }

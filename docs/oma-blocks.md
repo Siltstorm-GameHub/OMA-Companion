@@ -103,3 +103,7 @@ Lokal ohne Bot: `BLOCKS_MP_SECRET=dev APP_URL=http://localhost:3000 npm run bloc
   zufälliges lebendes Ziel und die Lücken-Spalte.
 - Wer zuletzt übrig ist, gewinnt. Runden mit mindestens 2 Spielern werden gespeichert (Versus-Rangliste im Monat).
 - Versus-Ergebnisse zählen nicht für die Solo-Highscores.
+
+## Bereit und Nochmal (Versus)
+
+In freien Räumen schickt der Client `ready`. Sind alle im Raum bereit (mindestens zwei), startet der Server die Runde. Der Host kann mit `start` weiterhin früher loslegen. App (Vercel) und Server (Render) werden getrennt ausgeliefert: Fehlt `ready` in `RoomPlayer`, läuft noch ein alter Server, und die App zeigt wie früher „Runde starten“ nur beim Host.

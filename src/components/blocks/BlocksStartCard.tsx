@@ -30,7 +30,7 @@ export function BlocksSoloCard({ month, allTime, neighbourScore, goals }: {
         <p className="text-xs leading-snug text-white/85">{next ? <>Ziel {fmt(next.score)}: <b className="text-coin">{rewardLabel(next)}</b></> : "Alle Monatsziele geschafft"}</p>
         <div aria-hidden className="h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-coin" style={{ width: `${pct}%` }} /></div>
       </>}
-      <GoLink area="blocks" href="/games/blocks/solo" label="Blocks solo spielen" className="w-full"><Play className="size-4" /> {allTime ? "Spielen" : "Los geht’s"}</GoLink>
+      <GoLink area="blocks" href="/games/blocks/solo?los=1" label="Blocks solo spielen" className="w-full"><Play className="size-4" /> {allTime ? "Spielen" : "Los geht’s"}</GoLink>
     </ModeCard>
   );
 }

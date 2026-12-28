@@ -65,6 +65,7 @@ interface Member {
   place: number | null;
   wins: number;
   lastAttacker: string | null;
+  ready: boolean;
 }
 
 /** Live-Turnier (Event): Raum je Gruppe bzw. Finale, Runden starten automatisch, kein Host-Start. */
@@ -142,6 +143,7 @@ function roomState(room: Room): RoomState {
       alive: m.alive,
       place: m.place,
       wins: m.wins,
+      ready: m.ready,
     })),
   };
 }
@@ -209,7 +211,7 @@ function joinRoom(c: Client, room: Room): void {
   leaveRoom(c);
   if (room.members.size >= MAX_ROOM_PLAYERS) return send(c, { t: "error", message: "Der Raum ist voll." });
   room.members.set(c.userId, {
-    client: c, host: room.members.size === 0, inRound: false, alive: false, place: null, wins: 0, lastAttacker: null,
+    client: c, host: room.members.size === 0, inRound: false, alive: false, place: null, wins: 0, lastAttacker: null, ready: false,
   });
   c.room = room;
   pushRoom(room);
@@ -243,6 +245,7 @@ function leaveRoom(c: Client): void {
   checkRoundEnd(room);
   scheduleTourStart(room);
   pushRoom(room);
+  startIfAllReady(room);
 }
 
 // ── Turnier-Räume ──
@@ -315,6 +318,7 @@ function startRound(room: Room): void {
     m.alive = plays;
     m.place = null;
     m.lastAttacker = null;
+    m.ready = false;
   }
   const seed = randomInt(1, 2 ** 31 - 1);
   broadcast(room, { t: "start", seed, round: room.round, countdownMs: COUNTDOWN_MS, players });
@@ -325,6 +329,12 @@ function startRound(room: Room): void {
     room.phase = "playing";
     pushRoom(room);
   }, COUNTDOWN_MS);
+}
+
+/** Freie Räume: Sobald alle „Bereit“ gedrückt haben, geht es ohne den Host los. */
+function startIfAllReady(room: Room): void {
+  if (room.tour || room.phase !== "lobby" || room.members.size < 2) return;
+  if ([...room.members.values()].every((m) => m.ready)) startRound(room);
 }
 
 function aliveMembers(room: Room): [string, Member][] {
@@ -375,6 +385,7 @@ function checkRoundEnd(room: Room): void {
     }
     scheduleTourStart(room);
     pushRoom(room);
+    startIfAllReady(room);
   }, RESULTS_MS);
 }
 
@@ -497,6 +508,12 @@ function handle(c: Client, msg: ClientMessage): void {
       if (room.phase !== "lobby") return;
       if (room.members.size < 2) return send(c, { t: "error", message: "Mindestens 2 Spieler nötig." });
       startRound(room);
+      return;
+    case "ready":
+      if (!room || !me || room.tour || (room.phase !== "lobby" && room.phase !== "results")) return;
+      me.ready = msg.ready === true;
+      pushRoom(room);
+      startIfAllReady(room);
       return;
     case "board":
       if (!room || !me?.inRound || room.phase !== "playing") return;

@@ -6,14 +6,15 @@
 // Zeit läuft (Countdown, Pause), und bekommt Ereignisse, HUD-Takt und das Endergebnis gemeldet.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { HEIGHT, VISIBLE_TOP, WIDTH, type BlocksEngine, type EngineEvent, type GameMode, type HandlingSettings } from "@/lib/blocks/engine";
+import { HEIGHT, VISIBLE_ROWS, VISIBLE_TOP, WIDTH, type BlocksEngine, type EngineEvent, type GameMode, type HandlingSettings } from "@/lib/blocks/engine";
 import { blocksAudio } from "./audio";
 import { BlocksRunner, type RunnerResult } from "./runner";
-import { BOARD_LEFT, LAYOUT_COLS, LAYOUT_ROWS } from "./render";
+import { boardLeft, BOARD_TOP, BOX_LABEL, holdHeight, layoutCols, LAYOUT_ROWS, nextHeight, ROOMY, SLIM } from "./render";
 import { actionForKey, DEFAULT_KEYS, DEFAULT_PAD, type BindableAction, type KeyBindings, type PadBindings } from "./settings";
 import { useGamepadActions } from "./gamepad";
+import { TITLE } from "./ui";
 import { useRoundScrollLock } from "./scrollLock";
-import { NO_SELECT_STYLE, PAD_HEIGHT, TouchPad, useBoardGestures, useTouchSafety } from "./TouchControls";
+import { NO_SELECT_STYLE, TouchPad, useBoardGestures, useTouchSafety } from "./TouchControls";
 
 export interface PlayfieldProps {
   seed: number;
@@ -28,8 +29,6 @@ export interface PlayfieldProps {
   gestureSensitivity?: number;
   /** Vibration bei Touch-Eingaben. */
   haptics?: boolean;
-  /** Platz, der unter/über dem Feld frei bleiben soll (Kopfzeile, Touch-Buttons). */
-  reserveHeight?: number;
   /** Maximale Zellgröße in CSS-Pixeln. */
   maxCell?: number;
   onEvents?: (events: EngineEvent[], engine: BlocksEngine) => void;
@@ -48,7 +47,9 @@ export interface PlayfieldProps {
   runnerRef?: { current: BlocksRunner | null };
   /** Seite nicht scrollbar (solange die eigene Runde läuft, inkl. Countdown). */
   lockScroll?: boolean;
-  /** Overlay über dem Feld (Countdown, Pause, Ergebnis). */
+  /** Unter „Halten“ (Level, Linien, Zeit). */
+  side?: ReactNode;
+  /** Overlay über dem Feld (Countdown, Platz). */
   overlay?: ReactNode;
 }
 
@@ -56,22 +57,24 @@ interface Callout {
   id: number;
   title: string;
   sub: string | null;
+  big: boolean;
 }
 
 function calloutFor(e: Extract<EngineEvent, { type: "clear" }>): Omit<Callout, "id"> | null {
   const { lines, spin, combo, b2b, perfectClear } = e.info;
-  const names = ["", "SINGLE", "DOUBLE", "TRIPLE", "QUAD"];
+  const names = ["", "EINER", "ZWEIER", "DREIER", "VIERER"];
   let title = "";
-  if (perfectClear) title = "PERFECT CLEAR";
-  else if (spin === "full") title = `T-SPIN ${names[lines] ?? ""}`.trim();
-  else if (spin === "mini") title = `MINI T-SPIN ${names[lines] ?? ""}`.trim();
-  else if (lines >= 4) title = "QUAD";
+  if (perfectClear) title = "ALLES WEG!";
+  else if (spin === "full") title = `T-DREHER ${names[lines] ?? ""}`.trim();
+  else if (spin === "mini") title = `MINI-T-DREHER ${names[lines] ?? ""}`.trim();
+  else if (lines >= 4) title = "VIERER!";
   else if (lines >= 2 && combo < 1) title = names[lines];
   const parts: string[] = [];
-  if (b2b) parts.push("B2B");
-  if (combo >= 1) parts.push(`${combo} COMBO`);
-  if (!title && parts.length === 0) return null;
-  return { title: title || parts.shift()!, sub: parts.length ? parts.join(" · ") : null };
+  if (e.score > 0 && lines > 0) parts.push(`+${e.score.toLocaleString("de-DE")}`);
+  if (b2b) parts.push("Serie");
+  if (combo >= 1) parts.push(`${combo + 1} in Folge`);
+  if (!title && combo < 1 && !b2b) return null;
+  return { title: title || parts.pop()!, sub: parts.length ? parts.join(", ") : null, big: lines >= 4 || perfectClear || spin === "full" };
 }
 
 /** Feld eng? Stapelhöhe (sichtbare Zeilen) plus wartender Garbage. */
@@ -101,19 +104,21 @@ function useIsTouch(): boolean {
 
 export default function BlocksPlayfield(props: PlayfieldProps) {
   const {
-    seed, mode, handling, ghost, running, touchControls, gestures = true, gestureSensitivity, haptics = true, reserveHeight = 200, maxCell = 32,
-    runnerRef: externalRef, overlay,
+    seed, mode, handling, ghost, running, touchControls, gestures = true, gestureSensitivity, haptics = true, maxCell = 44,
+    runnerRef: externalRef, overlay, side,
   } = props;
   const containerRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const internalRef = useRef<BlocksRunner | null>(null);
   const musicStartedRef = useRef(false);
   const callbacksRef = useRef(props);
-  const [cssCell, setCssCell] = useState(20);
+  const [{ cell: cssCell, layout }, setSize] = useState({ cell: 20, layout: SLIM });
+  const [newLevel, setNewLevel] = useState<number | null>(null);
   const [callout, setCallout] = useState<Callout | null>(null);
   const isTouch = useIsTouch();
   const showTouch = touchControls === "on" || (touchControls === "auto" && isTouch);
-  const gestureHandlers = useBoardGestures(internalRef, cssCell, BOARD_LEFT, gestures, haptics, gestureSensitivity);
+  const gestureHandlers = useBoardGestures(internalRef, cssCell, boardLeft(layout), gestures, haptics, gestureSensitivity);
   useTouchSafety(internalRef, isTouch || showTouch);
   useRoundScrollLock(!!props.lockScroll, containerRef);
 
@@ -133,7 +138,7 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
             if (c) setCallout({ id: ++calloutId, ...c });
             if (ev.info.lines > 0) blocksAudio.clear(ev.info);
           } else if (ev.type === "lock") blocksAudio.lock();
-          else if (ev.type === "levelup") blocksAudio.levelUp();
+          else if (ev.type === "levelup") { blocksAudio.levelUp(); setNewLevel(ev.level); }
           else if (ev.type === "garbage") blocksAudio.garbage(ev.lines);
           else if (ev.type === "gameover") {
             blocksAudio.musicStop();
@@ -187,29 +192,30 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
   // Callout nach kurzer Zeit ausblenden
   useEffect(() => {
     if (!callout) return;
-    const t = setTimeout(() => setCallout(null), 1100);
+    const t = setTimeout(() => setCallout(null), callout.big ? 1500 : 1100);
     return () => clearTimeout(t);
   }, [callout]);
-
-  // Größe an Container + Fensterhöhe anpassen
   useEffect(() => {
-    const el = containerRef.current;
+    if (!newLevel) return;
+    const t = setTimeout(() => setNewLevel(null), 1600);
+    return () => clearTimeout(t);
+  }, [newLevel]);
+
+  // So groß wie der freie Platz es zulässt; schmal oder breit, je nachdem womit das Feld größer wird
+  useEffect(() => {
+    const el = areaRef.current;
     if (!el) return;
     const update = () => {
-      const width = el.clientWidth;
-      const height = window.innerHeight - reserveHeight - (showTouch ? PAD_HEIGHT : 0);
-      const cell = Math.max(10, Math.min(maxCell, Math.floor(Math.min(width / LAYOUT_COLS, height / LAYOUT_ROWS))));
-      setCssCell(cell);
+      const fit = (l: typeof SLIM) => Math.min(maxCell, el.clientWidth / layoutCols(l), el.clientHeight / LAYOUT_ROWS);
+      const layout = fit(ROOMY) >= fit(SLIM) * 0.97 ? ROOMY : SLIM;
+      // Auf halbe Pixel genau, damit am Handy kein Rand verschenkt wird
+      setSize({ cell: Math.max(7, Math.floor(fit(layout) * 2) / 2), layout });
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    window.addEventListener("resize", update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, [reserveHeight, maxCell, showTouch]);
+    return () => ro.disconnect();
+  }, [maxCell]);
 
   // Canvas auflösen (devicePixelRatio) und an den Runner hängen
   useEffect(() => {
@@ -218,13 +224,13 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
     if (!canvas || !runner) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const cell = Math.round(cssCell * dpr);
-    canvas.width = Math.round(LAYOUT_COLS * cell);
+    canvas.width = Math.round(layoutCols(layout) * cell);
     canvas.height = Math.round(LAYOUT_ROWS * cell);
     runner.attach(canvas, cell, ghost);
-    runner.setCell(cell);
+    runner.setSize(cell, layout);
     // ghost wird separat gesetzt
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cssCell, seed]);
+  }, [cssCell, layout, seed]);
 
   // Geänderte Belegung: gehaltene Tasten loslassen, sonst bliebe z.B. "Links" hängen.
   const keyBindingsKey = JSON.stringify(props.keyBindings ?? null);
@@ -286,36 +292,43 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
   }, []);
   useGamepadActions(props.padBindings ?? DEFAULT_PAD, props.gamepad !== false, onPadPress, onPadRelease);
 
-  const cssWidth = LAYOUT_COLS * cssCell;
+  const cssWidth = layoutCols(layout) * cssCell;
   const cssHeight = LAYOUT_ROWS * cssCell;
+  const px = (cells: number) => cells * cssCell;
+  const label = { height: px(BOX_LABEL), fontSize: Math.max(6, Math.min(13, px(layout.side) / 4.7)) };
+  const box = "absolute rounded-xl border border-white/15 bg-[#0d0822]/75";
 
   return (
-    <div ref={containerRef} className="w-full flex flex-col items-center gap-3 select-none" style={NO_SELECT_STYLE}>
-      <div
-        className={`relative ${gestures && isTouch ? "touch-none select-none" : ""}`}
-        style={{ width: cssWidth, height: cssHeight, WebkitTouchCallout: "none" }}
-        {...gestureHandlers}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <canvas ref={canvasRef} style={{ width: cssWidth, height: cssHeight }} className="block" />
-        {callout && (
-          <div
-            key={callout.id}
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center animate-fade-in"
-            style={{ top: cssHeight * 0.35 }}
-          >
-            <p className="font-display font-black text-white tracking-wider drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]" style={{ fontSize: Math.max(14, cssCell * 0.9) }}>
-              {callout.title}
-            </p>
-            {callout.sub && <p className="text-xs font-bold text-teal-300 drop-shadow">{callout.sub}</p>}
+    <div ref={containerRef} className="flex h-full min-h-0 w-full flex-col select-none" style={NO_SELECT_STYLE}>
+      <div ref={areaRef} className="grid min-h-0 flex-1 place-items-center overflow-hidden">
+        <div
+          className={`relative ${gestures && isTouch ? "touch-none select-none" : ""}`}
+          style={{ width: cssWidth, height: cssHeight, WebkitTouchCallout: "none" }}
+          {...gestureHandlers}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <div aria-hidden className="absolute rounded-lg shadow-[0_0_0_3px_#8b5cf655,0_0_34px_#8b5cf699]" style={{ left: px(boardLeft(layout)), top: px(BOARD_TOP), width: px(WIDTH), height: px(VISIBLE_ROWS) }} />
+          <div className={box} style={{ left: 0, top: px(BOARD_TOP), width: px(layout.side), height: px(holdHeight(layout)) }}>
+            <p className="grid place-items-center font-bold text-[#cbbff2]" style={label}>Halten</p>
           </div>
-        )}
-        {overlay && <div className="absolute inset-0 flex items-center justify-center">{overlay}</div>}
+          <div className={box} style={{ right: 0, top: px(BOARD_TOP), width: px(layout.side), height: px(nextHeight(layout)) }}>
+            <p className="grid place-items-center font-bold text-[#cbbff2]" style={label}>Nächste</p>
+          </div>
+          {side && <div className="absolute left-0" style={{ top: px(BOARD_TOP + holdHeight(layout) + 0.35), width: px(layout.side), fontSize: label.fontSize }}>{side}</div>}
+          <canvas ref={canvasRef} style={{ width: cssWidth, height: cssHeight }} className="relative block" />
+          <div className="pointer-events-none absolute inset-x-0 text-center" style={{ top: px(BOARD_TOP + 2.4), fontSize: cssCell }}>
+            {newLevel && <p key={newLevel} className={`${TITLE} text-[1.2em] animate-[story-pop_300ms_ease-out]`}>Level {newLevel}</p>}
+          </div>
+          {callout && (
+            <div key={callout.id} className="pointer-events-none absolute inset-x-0 text-center animate-[story-pop_280ms_ease-out]" style={{ top: px(BOARD_TOP + 5), fontSize: cssCell }}>
+              <p className={`${TITLE} ${callout.big ? "-rotate-3 text-[2em]" : "text-[1.15em]"}`}>{callout.title}</p>
+              {callout.sub && <p className="mt-[0.5em] inline-block rounded-full bg-primary px-[0.8em] py-[0.25em] font-extrabold text-primary-ink" style={{ fontSize: Math.max(11, cssCell * 0.62) }}>{callout.sub}</p>}
+            </div>
+          )}
+          {overlay && <div className="absolute inset-0 flex items-center justify-center">{overlay}</div>}
+        </div>
       </div>
-
-      {showTouch && (
-        <TouchPad runner={internalRef} haptics={haptics} />
-      )}
+      {showTouch && <div className="shrink-0 pt-2"><TouchPad runner={internalRef} haptics={haptics} /></div>}
     </div>
   );
 }

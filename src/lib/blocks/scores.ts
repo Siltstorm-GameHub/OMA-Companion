@@ -16,6 +16,7 @@ import { getBlocksRewards, rewardLabel } from "./rewards-config";
 import { BLOCKS_MONTH_PARTICIPATION_COINS } from "@/lib/reward-rules";
 import { getBlocksGoals, goalProgress } from "./goals-config";
 import type { EngineStats } from "./engine";
+import type { Rival } from "./hunt";
 
 export const ALL_TIME = "all";
 
@@ -55,6 +56,12 @@ export async function getBlocksRanking(season: string, limit = 50): Promise<Bloc
     level: r.level,
     reachedAt: r.reachedAt.toISOString(),
   }));
+}
+
+/** Rangliste ohne einen selbst: gegen wen man in der Runde antritt (lib/blocks/hunt.ts) */
+export async function getBlocksRivals(userId: string, season: string): Promise<Rival[]> {
+  const rows = await getBlocksRanking(season, 300);
+  return rows.filter((r) => r.userId !== userId).map(({ userId: id, name, image, score }) => ({ userId: id, name, image, score }));
 }
 
 /** Platz eines Spielers (1-basiert) in einer Saison, null = kein Eintrag. */

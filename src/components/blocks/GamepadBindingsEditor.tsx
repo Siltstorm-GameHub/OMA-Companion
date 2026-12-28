@@ -42,7 +42,7 @@ export default function GamepadBindingsEditor({ bindings, onChange }: { bindings
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold text-subtle uppercase tracking-widest">Controller-Tasten</p>
+        <p className="font-bold text-fg">Controller-Tasten</p>
         <button
           type="button"
           onClick={() => {
@@ -66,7 +66,7 @@ export default function GamepadBindingsEditor({ bindings, onChange }: { bindings
           const isCapturing = capturing === a;
           return (
             <div key={a} className="flex items-center justify-between gap-2 min-h-8">
-              <span className="text-xs text-muted shrink-0">{BINDABLE_LABELS[a]}</span>
+              <span className="text-sm text-fg shrink-0">{BINDABLE_LABELS[a]}</span>
               <span className="flex flex-wrap justify-end gap-1">
                 {buttons.map((b) => (
                   <span key={b} className="inline-flex items-center gap-1 rounded-md bg-white/[0.07] border border-line pl-2 pr-1 py-0.5 text-xs font-semibold text-fg">
@@ -111,7 +111,7 @@ export default function GamepadBindingsEditor({ bindings, onChange }: { bindings
 
       {notice && <p className="text-xs text-coin">{notice}</p>}
       <p className="text-xs text-subtle">
-        Tastennamen nach Xbox / PlayStation-Layout · Start pausiert bzw. startet eine Solo-Runde · in Menüs: Steuerkreuz wählt, A bestätigt, B schließt · gespeichert auf diesem Gerät.
+        Die Namen gelten für Xbox und PlayStation. Start pausiert oder startet eine Solo-Runde. In Menüs wählst du mit dem Steuerkreuz, A bestätigt, B schließt.
       </p>
     </div>
   );

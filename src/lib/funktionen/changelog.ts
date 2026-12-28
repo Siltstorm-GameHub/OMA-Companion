@@ -30,6 +30,21 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "blocks", kind: "update",
+    text: "OMA Blocks sieht ganz neu aus und startet mit einem Tipp auf „Spielen“ direkt. Während der Runde siehst du, wen du als Nächstes überholst, und danach, wie weit es bis zum nächsten Platz ist.",
+    details:
+      "- Glänzende Steine, volle Linien zerspringen, und jedes Level hat eine eigene Hintergrundfarbe.\n" +
+      "- Am Handy ist das Spielfeld größer, und die Knöpfe liegen näher am Daumen.\n" +
+      "- Alles ist auf Deutsch beschriftet, zum Beispiel „Halten“ und „Fallen lassen“.\n" +
+      "- In der Pause stellst du die Lautstärke direkt ein. „Aufgeben“ fragt vorher nach.\n" +
+      "- Die Einstellungen haben jetzt vier Reiter. Am Handy probierst du das Wischen dort gleich aus.\n" +
+      "- **Versus:** Im Raum siehst du alle Plätze und wer bereit ist. Sind alle bereit, startet die Runde von selbst. Danach gibt es ein Siegerpodest mit „Nochmal“.",
+  },
+  {
+    date: "2026-12-28", feature: "blocks", kind: "fix",
+    text: "Schließt du in OMA Blocks die Einstellungen, läuft das Spiel nicht mehr sofort los. Es bleibt in der Pause und geht erst nach 3, 2, 1 weiter. In der Pause gibt es auch keinen Link mehr, der deine Runde ohne Wertung beendet.",
+  },
+  {
     date: "2026-12-28", feature: "allgemein", kind: "fix",
     text: "Die Zurück-Taste führt jetzt mit einem Druck zur vorigen Seite. Bisher passierte beim ersten Druck oft nichts.",
     details:

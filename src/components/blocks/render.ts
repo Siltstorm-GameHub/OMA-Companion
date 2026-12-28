@@ -1,5 +1,5 @@
 // ============================================
-// OMA Blocks — Canvas-Zeichnen (Spielfeld, Hold, Vorschau, Gegner-Minifelder)
+// OMA Blocks — Canvas-Zeichnen (Spielfeld, „Halten“, Vorschau, Gegner-Minifelder)
 // ============================================
 
 import {
@@ -9,26 +9,53 @@ import {
 /** Farben je Zell-Code (Index 0 = leer). Eigene OMA-Palette. */
 export const CELL_COLORS = ["", "#2dd4bf", "#fbbf24", "#c084fc", "#4ade80", "#fb7185", "#60a5fa", "#fb923c", "#64748b"];
 
-const BG = "#0b0f17";
-const GRID = "rgba(255,255,255,0.045)";
-const FRAME = "rgba(255,255,255,0.16)";
+const BG = "#0d0822";
+const GRID = "rgba(255,255,255,0.055)";
+const FRAME = "#c4a8ff";
 
-/** Spalten des Gesamtlayouts: Hold (4.5) | Feld (10) | Vorschau (4.5) — plus Garbage-Leiste. */
-export const LAYOUT_COLS = 4.5 + 0.6 + WIDTH + 0.5 + 4.5;
-/** Linker Rand des Spielfelds im Layout (in Zellen). */
-export const BOARD_LEFT = 4.5 + 0.6;
-/** Zeilen: sichtbares Feld + 2 Pufferzeilen oben. */
-export const LAYOUT_ROWS = VISIBLE_ROWS + 2.8;
+/** Aufteilung um das Feld, in Zellen: links „Halten“, rechts „Nächste“ (je `side` breit), dazwischen `gap`. */
+export interface FieldLayout { side: number; gap: number }
+/** Schmal: fast die ganze Handybreite gehört dem Feld. Breit: wenn die Höhe die Größe bestimmt. */
+export const SLIM: FieldLayout = { side: 2.1, gap: 0.3 };
+export const ROOMY: FieldLayout = { side: 4, gap: 0.6 };
+export const layoutCols = (l: FieldLayout): number => WIDTH + 2 * (l.side + l.gap);
+export const boardLeft = (l: FieldLayout): number => l.side + l.gap;
+/** Über dem Feld erscheinen neue Steine: zwei Reihen Platz */
+export const BOARD_TOP = 2.15;
+export const LAYOUT_ROWS = VISIBLE_ROWS + BOARD_TOP + 0.15;
+/** Kästen neben dem Feld (in Zellen, ab Oberkante des Feldes): Beschriftung, dann die Steine */
+export const BOX_LABEL = 1.05;
+const miniSize = (l: FieldLayout) => l.side * 0.21;
+export const holdHeight = (l: FieldLayout): number => BOX_LABEL + miniSize(l) * 2.7;
+export const nextHeight = (l: FieldLayout): number => BOX_LABEL + miniSize(l) * 3 * PREVIEW_COUNT;
+
+export const BAR_MS = 260;
+export const SHARD_MS = 800;
+/** Splitter einer geräumten Reihe, Ort und Tempo in Zellen */
+export interface Shard { x: number; y: number; vx: number; vy: number; turn: number; spin: number; size: number; color: string; age: number }
+
+// Steine einmal je Farbe und Größe malen, danach nur noch kopieren (200 Verläufe pro Bild wären am Handy zu viel)
+const stones = new Map<string, HTMLCanvasElement>();
+function stone(color: string, size: number): HTMLCanvasElement {
+  const px = Math.max(2, Math.round(size)), key = `${color}${px}`, known = stones.get(key);
+  if (known) return known;
+  if (stones.size > 120) stones.clear();
+  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+  c.width = c.height = px;
+  if (ctx) {
+    const m = px * 0.04, w = px - 2 * m, shade = ctx.createLinearGradient(0, 0, 0, px);
+    shade.addColorStop(0, "rgba(255,255,255,0.18)"); shade.addColorStop(0.5, "rgba(255,255,255,0)"); shade.addColorStop(1, "rgba(0,0,0,0.38)");
+    for (const fill of [color, shade]) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(m, m, w, w, px * 0.2); ctx.fill(); }
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.beginPath(); ctx.roundRect(px * 0.16, px * 0.13, px * 0.68, px * 0.2, px * 0.1); ctx.fill();
+  }
+  stones.set(key, c);
+  return c;
+}
 
 function drawCell(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, alpha = 1): void {
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, s, s);
-  // leichte Kante oben/links für Tiefe
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.fillRect(x, y, s, Math.max(1, s * 0.12));
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
-  ctx.fillRect(x, y + s - Math.max(1, s * 0.12), s, Math.max(1, s * 0.12));
+  ctx.drawImage(stone(color, s), x, y, s, s);
   ctx.globalAlpha = 1;
 }
 
@@ -41,32 +68,33 @@ function drawMiniPiece(ctx: CanvasRenderingContext2D, type: PieceType, cx: numbe
   const ox = cx - (w * s) / 2 - Math.min(...xs) * s;
   const oy = cy - (h * s) / 2 - Math.min(...ys) * s;
   const color = CELL_COLORS[PIECES.indexOf(type) + 1];
-  for (const [x, y] of cells) drawCell(ctx, ox + x * s, oy + y * s, s - 1, dim ? "#475569" : color);
+  for (const [x, y] of cells) drawCell(ctx, ox + x * s, oy + y * s, s, color, dim ? 0.35 : 1);
 }
 
 export interface DrawOptions {
   /** Kantenlänge einer Zelle in Canvas-Pixeln. */
   cell: number;
-  /** 0..1 — kurzes Aufblitzen nach Line-Clear. */
-  flash: number;
+  layout: FieldLayout;
   ghost: boolean;
+  bars: { y: number; age: number }[];
+  shards: Shard[];
 }
 
-/** Zeichnet das komplette Spielfeld inkl. Hold, Vorschau und Garbage-Leiste. */
+/** Zeichnet Spielfeld, „Halten“, Vorschau und die Leiste mit wartenden Reihen. Die Kästen dahinter sind HTML (BlocksPlayfield). */
 export function drawGame(ctx: CanvasRenderingContext2D, e: BlocksEngine, o: DrawOptions): void {
-  const s = o.cell;
-  const W = ctx.canvas.width;
-  const H = ctx.canvas.height;
-  ctx.clearRect(0, 0, W, H);
+  const s = o.cell, l = o.layout;
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-  const boardX = BOARD_LEFT * s;
-  const boardY = 2.5 * s;
+  const boardX = boardLeft(l) * s;
+  const boardY = BOARD_TOP * s;
   const boardW = WIDTH * s;
   const boardH = VISIBLE_ROWS * s;
 
   // Feld-Hintergrund + Raster
   ctx.fillStyle = BG;
-  ctx.fillRect(boardX, boardY, boardW, boardH);
+  ctx.beginPath();
+  ctx.roundRect(boardX, boardY, boardW, boardH, s * 0.22);
+  ctx.fill();
   ctx.strokeStyle = GRID;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -80,6 +108,13 @@ export function drawGame(ctx: CanvasRenderingContext2D, e: BlocksEngine, o: Draw
   }
   ctx.stroke();
 
+  // Rahmen
+  ctx.strokeStyle = FRAME;
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.beginPath();
+  ctx.roundRect(boardX, boardY, boardW, boardH, s * 0.22);
+  ctx.stroke();
+
   // Liegende Blöcke (inkl. 2 Pufferzeilen über dem Feld)
   const firstRow = VISIBLE_TOP - 2;
   for (let y = firstRow; y < HEIGHT; y++) {
@@ -90,17 +125,22 @@ export function drawGame(ctx: CanvasRenderingContext2D, e: BlocksEngine, o: Draw
     }
   }
 
-  // Ghost + aktives Teil
+  // Landeplatz + aktiver Stein
   if (e.active && !e.gameOver) {
     const color = CELL_COLORS[PIECES.indexOf(e.active.type) + 1];
     if (o.ghost) {
-      const gy = e.ghostY();
+      const gy = e.ghostY(), w = Math.max(1, s * 0.08);
       ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = Math.max(1, s * 0.08);
+      ctx.fillStyle = color;
+      ctx.lineWidth = w;
       for (const [x, y] of e.activeCells({ ...e.active, y: gy })) {
         if (y < firstRow) continue;
-        ctx.strokeRect(boardX + x * s + 1.5, boardY + (y - VISIBLE_TOP) * s + 1.5, s - 3, s - 3);
+        ctx.beginPath();
+        ctx.roundRect(boardX + x * s + s * 0.1, boardY + (y - VISIBLE_TOP) * s + s * 0.1, s * 0.8, s * 0.8, s * 0.16);
+        ctx.globalAlpha = 0.13;
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
@@ -110,43 +150,41 @@ export function drawGame(ctx: CanvasRenderingContext2D, e: BlocksEngine, o: Draw
     }
   }
 
-  // Aufblitzen nach Clear
-  if (o.flash > 0) {
-    ctx.fillStyle = `rgba(255,255,255,${0.18 * o.flash})`;
-    ctx.fillRect(boardX, boardY, boardW, boardH);
+  // Geräumte Reihen: leuchten auf und ziehen sich zur Mitte zusammen, darüber fliegen die Splitter
+  for (const b of o.bars) {
+    const k = 1 - b.age / BAR_MS, h = s * 0.8 * k;
+    ctx.globalAlpha = 0.9 * k;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.roundRect(boardX, boardY + (b.y - VISIBLE_TOP + 0.5) * s - h / 2, boardW, h, h / 2);
+    ctx.fill();
   }
+  for (const p of o.shards) {
+    const r = p.size * s;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 2.2 * (1 - p.age / SHARD_MS));
+    ctx.translate(boardX + p.x * s, boardY + (p.y - VISIBLE_TOP) * s);
+    ctx.rotate(p.turn);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-r / 2, -r / 2, r, r);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 
-  // Rahmen
-  ctx.strokeStyle = FRAME;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(boardX - 1, boardY - 1, boardW + 2, boardH + 2);
-
-  // Garbage-Leiste links vom Feld
+  // Wartende graue Reihen: rote Leiste links vom Feld
   const pending = e.pendingGarbageTotal;
   if (pending > 0) {
     const h = Math.min(VISIBLE_ROWS, pending) * s;
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(boardX - 0.5 * s, boardY + boardH - h, 0.35 * s, h);
+    ctx.fillStyle = "#ff4d5e";
+    ctx.fillRect(boardX - 0.26 * s, boardY + boardH - h, 0.2 * s, h);
   }
 
-  // Hold
-  const labelSize = Math.max(9, Math.round(s * 0.55));
-  ctx.font = `700 ${labelSize}px system-ui, sans-serif`;
-  ctx.fillStyle = "rgba(255,255,255,0.45)";
-  ctx.textAlign = "center";
-  ctx.fillText("HOLD", 2.25 * s, boardY + labelSize);
-  ctx.fillStyle = "rgba(255,255,255,0.04)";
-  ctx.fillRect(0.25 * s, boardY + labelSize * 1.4, 4 * s, 3 * s);
-  if (e.hold) drawMiniPiece(ctx, e.hold, 2.25 * s, boardY + labelSize * 1.4 + 1.5 * s, s * 0.8, e.holdUsed);
-
-  // Vorschau
-  const nextX = boardX + boardW + 0.5 * s;
-  ctx.fillStyle = "rgba(255,255,255,0.45)";
-  ctx.fillText("NEXT", nextX + 2.25 * s, boardY + labelSize);
-  ctx.fillStyle = "rgba(255,255,255,0.04)";
-  ctx.fillRect(nextX + 0.25 * s, boardY + labelSize * 1.4, 4 * s, PREVIEW_COUNT * 2.6 * s);
+  // Halten und Vorschau
+  const m = miniSize(l) * s;
+  if (e.hold) drawMiniPiece(ctx, e.hold, (l.side / 2) * s, boardY + BOX_LABEL * s + m * 1.2, m, e.holdUsed);
+  const nextX = boardX + boardW + (l.gap + l.side / 2) * s;
   for (let i = 0; i < PREVIEW_COUNT && i < e.queue.length; i++) {
-    drawMiniPiece(ctx, e.queue[i], nextX + 2.25 * s, boardY + labelSize * 1.4 + (i * 2.6 + 1.3) * s, s * (i === 0 ? 0.8 : 0.65));
+    drawMiniPiece(ctx, e.queue[i], nextX, boardY + BOX_LABEL * s + (i * 3 + 1.35) * m, i === 0 ? m : m * 0.85);
   }
 }
 
@@ -176,7 +214,7 @@ export function drawMiniBoard(ctx: CanvasRenderingContext2D, board: string | nul
     ctx.fillStyle = "#ef4444";
     ctx.fillRect(Math.max(0, ox - Math.ceil(s * 0.5)), VISIBLE_ROWS * s - h, Math.max(2, Math.floor(s * 0.35)), h);
   }
-  ctx.strokeStyle = FRAME;
+  ctx.strokeStyle = "rgba(196,168,255,0.6)";
   ctx.lineWidth = 1;
   ctx.strokeRect(ox + 0.5, 0.5, WIDTH * s - 1, VISIBLE_ROWS * s - 1);
 }

@@ -148,7 +148,7 @@ export default async function GamesOverviewPage() {
         </Poster>
         <Poster area="blocks" text="Solo um den Monatssieg oder Versus gegen andere." art={<BlocksArt size={28} />} small={<span className="mt-2 block"><BlocksArt size={13} /></span>} badge={tournaments.length > 0 ? "Live-Turnier" : undefined}
           stats={place ? <><Stat icon={Trophy}>Platz {place.place}</Stat><Stat icon={Target}>{fmt(place.score)}</Stat></> : <Stat icon={Flag}>Diesen Monat noch keine Runde</Stat>}>
-          <GoLink area="blocks" href="/games/blocks/solo" className="md:grow"><Play className="size-4" /> Solo spielen</GoLink>
+          <GoLink area="blocks" href="/games/blocks/solo?los=1" className="md:grow"><Play className="size-4" /> Solo spielen</GoLink>
           <SideLink href="/games/blocks" className="md:grow" label="Blocks: Versus und Ranglisten">Versus</SideLink>
         </Poster>
         <Poster area="omageddon" text="Omas Kampf gegen die Technik, Welle für Welle." art={<HeroesArt className="h-36" />} small={<HeroesArt className="h-20" />} back={<RoomArt />}

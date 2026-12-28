@@ -16,6 +16,8 @@ import { WIDTH } from "@/lib/blocks/engine";
 import type { BlocksRunner } from "./runner";
 import type { Action } from "./settings";
 
+/** Nur was Gesten brauchen, damit das Übungsfeld in den Einstellungen dieselbe Steuerung nutzen kann */
+type GestureRunner = Pick<BlocksRunner, "press" | "release" | "isRunning">;
 type RunnerRef = { current: BlocksRunner | null };
 
 /** Fenster-Ereignis: alle Touch-Eingaben zurücksetzen (Gesten + Gamepad-Anzeige). */
@@ -136,7 +138,7 @@ interface Gesture {
  * `boardLeft` = linker Rand des Feldes (in Zellen) innerhalb des Canvas-Layouts.
  */
 export function useBoardGestures(
-  runner: RunnerRef, cssCell: number, boardLeft: number, enabled: boolean, haptics: boolean, sensitivity = SENSITIVITY_DEFAULT,
+  runner: { current: GestureRunner | null }, cssCell: number, boardLeft: number, enabled: boolean, haptics: boolean, sensitivity = SENSITIVITY_DEFAULT,
 ) {
   const g = useRef<Gesture | null>(null);
 
@@ -287,8 +289,8 @@ const ICONS: Record<Action, ReactNode> = {
 };
 
 function PadButton({
-  action, label, runner, haptics, className = "", accent = false,
-}: { action: Action; label: string; runner: RunnerRef; haptics: boolean; className?: string; accent?: boolean }) {
+  action, label, runner, haptics, className = "", accent = false, bare = false,
+}: { action: Action; label: string; runner: RunnerRef; haptics: boolean; className?: string; accent?: boolean; /** Nur das Zeichen, ohne Beschriftung */ bare?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const down = useRef(false);
   // Gedrückt-Anzeige zurücksetzen, wenn useTouchSafety alles losgelassen hat
@@ -310,10 +312,8 @@ function PadButton({
     <button
       type="button"
       aria-label={label}
-      className={`relative flex flex-col items-center justify-center gap-0.5 select-none touch-none rounded-2xl border transition-[transform,background-color,box-shadow] duration-75 ${
-        accent
-          ? "bg-gradient-to-b from-teal-400/30 to-teal-600/20 border-teal-300/30 text-teal-100 shadow-[0_4px_0_rgba(13,148,136,0.35)]"
-          : "bg-gradient-to-b from-white/[0.10] to-white/[0.04] border-white/10 text-white shadow-[0_4px_0_rgba(0,0,0,0.35)]"
+      className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl border select-none touch-none transition-[transform,background-color,box-shadow] duration-75 ${
+        accent ? "border-primary bg-primary text-primary-ink shadow-[0_4px_0_#0b6b5f]" : "border-white/22 bg-white/12 text-white shadow-[0_4px_0_rgba(0,0,0,0.4)]"
       } ${pressed ? "translate-y-[3px] !shadow-none brightness-125" : ""} ${className}`}
       onPointerDown={(e) => {
         e.preventDefault();
@@ -328,34 +328,29 @@ function PadButton({
       onLostPointerCapture={up}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 24 24" className={bare ? "size-8" : "size-6 short:size-5"} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
         {ICONS[action]}
       </svg>
-      <span className="text-[9px] font-semibold uppercase tracking-widest opacity-60">{label}</span>
+      {!bare && <span className="max-w-full truncate text-[11px] font-bold leading-tight short:hidden">{label}</span>}
     </button>
   );
 }
 
-/** Höhe, die das Gamepad unter dem Feld braucht (inkl. Abstand). */
-export const PAD_HEIGHT = 136;
-
 export function TouchPad({ runner, haptics }: { runner: RunnerRef; haptics: boolean }) {
-  const p = { runner, haptics };
+  const p = { runner, haptics }, top = "h-12 short:h-9", low = "h-16 short:h-11";
   return (
-    <div className="w-full max-w-md grid grid-cols-[1fr_1.15fr] gap-4 px-1">
-      {/* links: Bewegung */}
-      <div className="grid grid-cols-3 gap-2">
-        <PadButton action="hold" label="Hold" className="col-span-3 h-12" {...p} />
-        <PadButton action="left" label="Links" className="h-16" {...p} />
-        <PadButton action="soft" label="Soft" className="h-16" {...p} />
-        <PadButton action="right" label="Rechts" className="h-16" {...p} />
+    <div className="mx-auto w-full max-w-md space-y-2.5 px-2.5 pb-1.5 short:space-y-2">
+      <div className="grid grid-cols-6 gap-2">
+        <PadButton action="hold" label="Halten" className={`col-span-2 ${top}`} {...p} />
+        <PadButton action="ccw" label="Links" className={top} {...p} />
+        <PadButton action="r180" label="180°" className={top} {...p} />
+        <PadButton action="cw" label="Drehen" className={`col-span-2 ${top}`} {...p} />
       </div>
-      {/* rechts: Drehen + Hard Drop */}
-      <div className="grid grid-cols-3 gap-2">
-        <PadButton action="ccw" label="Dreh L" className="h-12" {...p} />
-        <PadButton action="r180" label="180°" className="h-12" {...p} />
-        <PadButton action="cw" label="Dreh R" className="h-12" {...p} />
-        <PadButton action="hard" label="Hard Drop" className="col-span-3 h-16" accent {...p} />
+      <div className="grid grid-cols-[1fr_1fr_1fr_2.3fr] gap-2">
+        <PadButton action="left" label="Nach links" bare className={low} {...p} />
+        <PadButton action="soft" label="Runter" className={low} {...p} />
+        <PadButton action="right" label="Nach rechts" bare className={low} {...p} />
+        <PadButton action="hard" label="Fallen lassen" accent className={low} {...p} />
       </div>
     </div>
   );

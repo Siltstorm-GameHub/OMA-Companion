@@ -251,6 +251,8 @@ export class BlocksEngine {
   holdUsed = false;
   queue: PieceType[] = [];
   gameOver = false;
+  /** Beim letzten Ablegen geräumte Reihen (ursprüngliche Zeile und Farben), nur für Effekte */
+  lastCleared: { y: number; cells: number[] }[] = [];
   stats: EngineStats = {
     score: 0, lines: 0, level: 1, pieces: 0, frame: 0, tspins: 0, quads: 0, perfectClears: 0, maxCombo: 0, attackSent: 0,
   };
@@ -617,12 +619,14 @@ export class BlocksEngine {
 
     // Volle Zeilen entfernen
     let lines = 0;
+    this.lastCleared = [];
     for (let y = HEIGHT - 1; y >= 0; y--) {
       let full = true;
       for (let x = 0; x < WIDTH; x++) {
         if (this.board[y * WIDTH + x] === 0) { full = false; break; }
       }
       if (full) {
+        this.lastCleared.push({ y: y - lines, cells: [...this.board.slice(y * WIDTH, (y + 1) * WIDTH)] });
         this.board.copyWithin(WIDTH, 0, y * WIDTH);
         this.board.fill(0, 0, WIDTH);
         lines++;

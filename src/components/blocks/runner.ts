@@ -9,7 +9,7 @@
 import { BlocksEngine, FPS, Input, type EngineEvent, type EngineStats, type GameMode, type HandlingSettings } from "@/lib/blocks/engine";
 import { encodeInput } from "@/lib/blocks/replay";
 import { ACTION_INPUTS, type Action } from "./settings";
-import { drawGame } from "./render";
+import { BAR_MS, CELL_COLORS, SHARD_MS, drawGame, type FieldLayout, type Shard } from "./render";
 
 const STEP_MS = 1000 / FPS;
 /** Mehr Frames pro Bild werden nicht nachgeholt (z.B. nach Tab-Wechsel). */
@@ -36,13 +36,17 @@ export class BlocksRunner {
   readonly inputs: number[] = [];
   private canvas: HTMLCanvasElement | null = null;
   private cell = 24;
+  private layout: FieldLayout = { side: 4, gap: 0.6 };
   private ghost = true;
   private running = false;
   private raf = 0;
   private last = 0;
   private acc = 0;
   private lastSync = 0;
-  private flash = 0;
+  /** Geräumte Reihen (leuchten kurz auf) und die Splitter daraus */
+  private bars: { y: number; age: number }[] = [];
+  private shards: Shard[] = [];
+  private readonly calm = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private held = new Set<Action>();
   private finished = false;
   private destroyed = false;
@@ -66,8 +70,9 @@ export class BlocksRunner {
     }
   }
 
-  setCell(cell: number): void {
+  setSize(cell: number, layout: FieldLayout): void {
     this.cell = cell;
+    this.layout = layout;
   }
 
   setGhost(ghost: boolean): void {
@@ -144,7 +149,7 @@ export class BlocksRunner {
   private afterStep(): void {
     const events = this.engine.drainEvents();
     if (events.length) {
-      if (events.some((e) => e.type === "clear" && e.info.lines > 0)) this.flash = 1;
+      if (events.some((e) => e.type === "clear" && e.info.lines > 0)) this.burst();
       this.callbacks.onEvents?.(events, this.engine);
     }
     if (this.engine.gameOver && !this.finished) {
@@ -154,6 +159,31 @@ export class BlocksRunner {
       this.callbacks.onSync?.(this.engine);
       this.callbacks.onGameOver?.({ inputs: [...this.inputs], frames: this.engine.stats.frame, stats: { ...this.engine.stats } });
     }
+  }
+
+  /** Volle Reihen zerspringen: je mehr auf einmal, desto mehr Splitter */
+  private burst(): void {
+    const rows = this.engine.lastCleared, per = rows.length >= 4 ? 3 : 2;
+    for (const { y, cells } of rows) {
+      this.bars.push({ y, age: 0 });
+      if (this.calm) continue;
+      cells.forEach((c, x) => {
+        for (let i = 0; i < per; i++) {
+          this.shards.push({
+            x: x + Math.random(), y: y + Math.random(), vx: (Math.random() - 0.5) * 14, vy: -3 - Math.random() * 11,
+            turn: Math.random() * 6, spin: (Math.random() - 0.5) * 12, size: 0.16 + Math.random() * 0.26, color: CELL_COLORS[c], age: 0,
+          });
+        }
+      });
+    }
+  }
+
+  private moveEffects(dt: number): void {
+    if (this.bars.length) this.bars = this.bars.map((b) => ({ ...b, age: b.age + dt })).filter((b) => b.age < BAR_MS);
+    if (!this.shards.length) return;
+    const t = dt / 1000;
+    for (const s of this.shards) { s.age += dt; s.vy += 34 * t; s.x += s.vx * t; s.y += s.vy * t; s.turn += s.spin * t; }
+    this.shards = this.shards.filter((s) => s.age < SHARD_MS);
   }
 
   private frame = (now: number) => {
@@ -175,9 +205,9 @@ export class BlocksRunner {
       this.lastSync = now;
       this.callbacks.onSync?.(this.engine);
     }
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 180);
+    this.moveEffects(Math.min(dt, 50));
     const ctx = this.canvas?.getContext("2d");
-    if (ctx) drawGame(ctx, this.engine, { cell: this.cell, flash: this.flash, ghost: this.ghost });
+    if (ctx) drawGame(ctx, this.engine, { cell: this.cell, layout: this.layout, ghost: this.ghost, bars: this.bars, shards: this.shards });
     this.raf = requestAnimationFrame(this.frame);
   };
 }
