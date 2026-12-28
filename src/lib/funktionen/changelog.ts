@@ -31,6 +31,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Ein neues Level in OMAgeddon wird jetzt richtig gefeiert: mit großen, bunten Karten für Angriff, Schutz und Nutzen. Deine Waffen, Gegenstände und Werte findest du dort unter „Ausrüstung“.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Beim Levelaufstieg in OMAgeddon siehst du jetzt deinen Wert vorher und nachher und was dir eine Verbesserung wirklich bringt. Passt nichts, holst du dir für ein paar Münzen eine andere Auswahl.",
     details: "- **Symbole und Farben:** Angriff, Schutz und Nutzen erkennst du auf einen Blick, auch am Küchentisch und in der Pause\n- **Ausrüstung:** Deine Waffen, Gegenstände und Werte kannst du bei der Wahl nachsehen\n- **Kein Versehen mehr:** Hast du mehrere Level auf einmal, nehmen neue Karten erst nach einem kurzen Moment etwas an\n- **Angefangene Läufe:** Läufe von vor dieser Änderung lassen sich nicht fortsetzen",
   },

@@ -21,7 +21,7 @@ export function upgradeHelp(g: OmageddonEngine, stat: StatKey, value: number): s
     }
     case "armor": {
       const less = (v: number) => Math.round((1 - softened(1, v)) * 100);
-      return now >= 0 ? `Treffer tun dann ${less(then)} % ${now > 0 ? `statt ${less(now)} % ` : ""}weniger weh.` : "Treffer tun dir dann weniger weh.";
+      return now >= 0 ? `Treffer tun dann ${less(then)} % ${now > 0 ? `statt ${less(now)} % ` : ""}weniger weh.` : "Treffer tun dir dann weniger weh.";
     }
     case "damage": {
       const hit = (base: number, v: number) => Math.max(1, Math.round(base * Math.max(0.1, 1 + v / 100)));
@@ -30,7 +30,7 @@ export function upgradeHelp(g: OmageddonEngine, stat: StatKey, value: number): s
     }
     case "attackSpeed": {
       const rate = (v: number) => Math.max(0.3, 1 + v / 100);
-      return `Alle Waffen greifen etwa ${Math.round((rate(then) / rate(now) - 1) * 100)} % öfter an als jetzt.`;
+      return `Alle Waffen greifen etwa ${Math.round((rate(then) / rate(now) - 1) * 100)} % öfter an als jetzt.`;
     }
     case "crit": {
       if (then <= 0) return help;

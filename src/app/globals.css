@@ -640,6 +640,9 @@ a.card-hover:active { transform: scale(0.985); }
 }
 .omageddon-merged { animation: omageddon-merged 0.7s ease-out; }
 @media (prefers-reduced-motion: reduce) { .omageddon-merged { animation: none; } }
+@keyframes oma-strahlen {
+  to { rotate: 1turn; }
+}
 @keyframes oma-wippen {
   50% { transform: translateY(-4%); }
 }

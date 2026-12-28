@@ -256,7 +256,7 @@ test("Levelaufstieg: Der Hinweis rechnet mit den Werten aus diesem Lauf", () => 
   const { game: g } = playBot(5, "needles", 10, DEFAULT_SETUP, 3), last = g.scenario.waves.length;
   Object.assign(g.stats, { regen: 0, armor: 0, crit: 6, pension: 2, damage: 0 });
   assert.equal(upgradeHelp(g, "regen", 4), "Heilt dann 29 statt 0 Leben pro Minute.");
-  assert.equal(upgradeHelp(g, "armor", 2), "Treffer tun dann 14 % weniger weh.");
+  assert.equal(upgradeHelp(g, "armor", 2), "Treffer tun dann 14\u00a0% weniger weh.");
   assert.equal(upgradeHelp(g, "crit", 4), "Dann macht etwa jeder 10. Treffer doppelten Schaden.");
   g.wave = last - 2;
   assert.equal(upgradeHelp(g, "pension", 3), "Bringt dir bis zum Ende noch 3 Münzen.");
