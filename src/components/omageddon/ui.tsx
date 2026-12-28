@@ -3,33 +3,19 @@
 // ============================================
 
 import type { ReactNode } from "react";
-import {
-  Accessibility, BadgeCheck, BriefcaseMedical, Coffee, Ear, Footprints, Glasses, Grid3x3, HeartPulse, Lock, PiggyBank, Search, Shirt, Sofa, Soup,
-  Sprout, Sticker, ThermometerSun, UtensilsCrossed, Wallet, Wind, Wine, type LucideIcon,
-} from "lucide-react";
+import { BadgeCheck, Lock } from "lucide-react";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
+import { itemIcon } from "./items";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
-
-const ITEM_ICONS: Record<string, LucideIcon> = {
-  suppe: Soup, strickjacke: Shirt, kaffee: Coffee, eierlikoer: Wine, lesebrille: Glasses, salbe: BriefcaseMedical, struempfe: Footprints,
-  hoergeraet: Ear, rente: Wallet, rollator: Accessibility, haftcreme: Sticker, kreuzwort: Grid3x3,
-  kittel: UtensilsCrossed, sparschwein: PiggyBank, lupe: Search, dauerwelle: Wind, kissen: Sofa, gartenzwerg: Sprout, heizdecke: ThermometerSun,
-};
-
-export function ItemIcon({ id, size }: { id: string; size: number }) {
-  const Icon = ITEM_ICONS[id] ?? HeartPulse;
-  return <Icon size={size} />;
-}
 
 const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
 
 /** Bild von Waffe, Gegenstand oder Figur; gesperrt nur als Umriss */
 export function UnlockPicture({ u, locked, className }: { u: Pick<Unlock, "id" | "kind">; locked?: boolean; className: string }) {
   const dim = locked ? "opacity-45 brightness-0 invert" : "";
-  if (u.kind === "item") return <span className={`grid place-items-center text-coin ${dim} ${className}`}><ItemIcon id={u.id} size={28} /></span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={u.kind === "hero" ? heroIcon("normal", u.id as HeroId) : weaponIcon(u.id as WeaponId)} alt="" draggable={false} className={`object-contain ${dim} ${className}`} />;
+  return <img src={u.kind === "item" ? itemIcon(u.id) : u.kind === "hero" ? heroIcon("normal", u.id as HeroId) : weaponIcon(u.id as WeaponId)} alt="" draggable={false} className={`object-contain ${dim} ${className}`} />;
 }
 
 /** Eine Freischaltung mit Aufgabe und Fortschritt */
@@ -116,5 +102,5 @@ export function WeaponPicture({ id, tier = 1, className = "h-14" }: { id: Weapon
 
 export function weaponFacts(id: WeaponId, tier: number): string {
   const w = WEAPONS[id];
-  return `${w.damage[tier - 1]} Schaden, alle ${(w.cooldown[tier - 1] / 60).toFixed(1).replace(".", ",")} s`;
+  return `${w.damage[tier - 1]} Schaden, alle ${(w.cooldown[tier - 1] / 60).toFixed(1).replace(".", ",")}\u00a0s`;
 }

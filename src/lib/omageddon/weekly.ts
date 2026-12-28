@@ -5,10 +5,11 @@
 // Startwert. Alles ergibt sich aus der Kalenderwoche, es muss also nichts gespeichert oder angelegt werden.
 
 import { getBerlinDateParts } from "@/lib/time";
-import { HERO_IDS, ITEMS, SCENARIO_IDS, SCENARIOS, WEAPON_IDS, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { HERO_IDS, ITEMS, SCENARIO_IDS, SCENARIOS, WEAPON_IDS, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { GUEST_IDS } from "./guests";
 import { Rng } from "./math";
 
-export interface WeeklyRun { key: string; seed: number; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId }
+export interface WeeklyRun { key: string; seed: number; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; /** Sitzt die ganze Woche am Küchentisch */ guest: GuestId }
 
 const DAY = 86_400_000;
 /** Ein Montag, ab dem gezählt wird */
@@ -24,6 +25,13 @@ const inWeekly = (id: ScenarioId, key: string): boolean => { const from = SCENAR
 function weeklyScenario(week: number, key: string): ScenarioId {
   const ids = SCENARIO_IDS.filter((id) => inWeekly(id, key));
   return ids[((week % ids.length) + ids.length) % ids.length] ?? "haus";
+}
+
+/** Gast des Tages (deutsche Zeit). Im Wochenlauf gilt der Gast der Woche. */
+export function guestOn(at: Date, week: string | null = null): GuestId {
+  if (week) return weeklyRun(new Date(`${week}T12:00:00Z`)).guest;
+  const { year, month, day } = getBerlinDateParts(at);
+  return GUEST_IDS[(new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7];
 }
 
 /** So viele Tage läuft der Wochenlauf noch, heute mitgezählt. 0 = vorbei */
@@ -46,5 +54,6 @@ export function weeklyRun(at: Date = new Date()): WeeklyRun {
     hero: HERO_IDS[((week % HERO_IDS.length) + HERO_IDS.length) % HERO_IDS.length],
     weapon: WEAPON_IDS[rng.int(WEAPON_IDS.length)],
     danger: WEEKLY_DANGER,
+    guest: GUEST_IDS[((week % GUEST_IDS.length) + GUEST_IDS.length) % GUEST_IDS.length],
   };
 }

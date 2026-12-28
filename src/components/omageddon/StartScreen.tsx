@@ -12,7 +12,8 @@ import { DANGERS, dangerText, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_ID
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { Stand } from "@/lib/omageddon/service";
 import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
-import { weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
+import { GUESTS } from "@/lib/omageddon/guests";
+import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
 import { ScenarioPicker } from "./ScenarioPicker";
 import { heroIcon } from "./sprites";
@@ -46,6 +47,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
   const [hint, setHint] = useState<string | null>(null);
   const [dangerHint, setDangerHint] = useState<number | null>(null);
   const [days] = useState(() => weekDaysLeft(weekly.key));
+  const [today] = useState(() => guestOn(new Date()));
   const lockOf = (id: string) => UNLOCKS.find((u) => u.id === id && !isDone(u, progress));
   const unlocks = shownUnlocks(tester), done = unlocks.filter((u) => isDone(u, progress)).length;
   const [next] = nextUnlocks(progress, 1, tester);
@@ -171,7 +173,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <img src={heroIcon("normal", weekly.hero)} alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold leading-tight">Wochenlauf</h2>
-              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}.{weekBest > 0 && ` Dein Bestwert: ${weekBest.toLocaleString("de-DE")}`}</p>
+              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {GUESTS[weekly.guest].name}.{weekBest > 0 && ` Dein Bestwert: ${weekBest.toLocaleString("de-DE")}`}</p>
             </div>
             <Button onClick={() => onStart(true)} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
           </section>
@@ -185,6 +187,7 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{unlocks.length}</span>
           </button>
           <p className="text-center text-xs text-muted">
+            Heute zu Gast am Küchentisch: <b className="text-fg">{GUESTS[today].name}</b>.{" "}
             {best > 0 && <>Bestwert <b className="text-fg">{best.toLocaleString("de-DE")}</b>{place && `, Platz ${place}`}. </>}
             <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
             <span className="hidden pointer-coarse:inline">Finger auflegen und ziehen, um zu laufen. </span>

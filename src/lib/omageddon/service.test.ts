@@ -29,14 +29,15 @@ const want = (hero: string, weapon: string, danger = 1, weekly = false, scenario
   },
 };
 
-/** Tut so, als wäre der Lauf vor zehn Minuten gestartet */
-const age = (userId: string) => { rows.get(userId)!.runStartedAt = new Date(Date.now() - 600_000); };
+/** Tut so, als wäre der Lauf vor genau einer Woche gestartet: lange genug her und derselbe Wochentag, an dem der Gast hängt */
+const lastWeek = () => new Date(Date.now() - 7 * 86_400_000);
+const age = (userId: string) => { rows.get(userId)!.runStartedAt = lastWeek(); };
 
 test("Ein Lauf: starten, werten, genau einmal zählen", async () => {
   const { startRun, finishRun, getPlayer, isRunOpen } = await import("./service");
   const s = await startRun("a", want("oma", "needles"), GAME_VERSION);
   assert.ok(!("error" in s));
-  const { game, inputs } = playBot(s.seed, "needles", 14, { hero: "oma", unlocked: s.unlocked });
+  const { game, inputs } = playBot(s.seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest });
   assert.equal((await finishRun("a", s.runId, inputs, game.frame, GAME_VERSION) as { status?: number }).status, 422, "zu schnell fertig");
   age("a");
   const twice = await Promise.all([finishRun("a", s.runId, inputs, game.frame, GAME_VERSION), finishRun("a", s.runId, inputs, game.frame, GAME_VERSION)]);
@@ -67,9 +68,9 @@ test("Sieg zählt sofort, Endlos danach nur in der eigenen Rangliste", async () 
   const { startRun, finishRun, getPlayer } = await import("./service");
   const s = await startRun("d", want("oma", "yarn"), GAME_VERSION);
   assert.ok(!("error" in s));
-  let seed = 1, r = playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked }, true);
-  while (!r.game.endless) r = playBot(++seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked }, true);
-  Object.assign(rows.get("d")!, { runSeed: seed, runStartedAt: new Date(Date.now() - 7_200_000) });
+  let seed = 1, r = playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest }, true);
+  while (!r.game.endless) r = playBot(++seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest }, true);
+  Object.assign(rows.get("d")!, { runSeed: seed, runStartedAt: lastWeek() });
   const cut = r.inputs.findIndex((i) => i % 256 === Cmd.Endless), winFrame = Math.floor(r.inputs[cut] / 256);
   const sendWin = () => finishRun("d", s.runId, r.inputs.slice(0, cut), winFrame, GAME_VERSION);
 
@@ -95,8 +96,8 @@ test("Stufen: gesperrte weist der Server ab, ein Sieg schaltet genau die nächst
   assert.equal((await startRun("e", want("oma", "needles", 2), GAME_VERSION) as { status?: number }).status, 403);
   const s = await startRun("e", want("oma", "needles"), GAME_VERSION);
   assert.ok(!("error" in s));
-  let seed = 1, r = playBot(seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, danger: 1 });
-  while (!r.game.win) r = playBot(++seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, danger: 1 });
+  let seed = 1, r = playBot(seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest, danger: 1 });
+  while (!r.game.win) r = playBot(++seed, "needles", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest, danger: 1 });
   rows.get("e")!.runSeed = seed;
   age("e");
   const end = await finishRun("e", s.runId, r.inputs, r.game.frame, GAME_VERSION);
@@ -113,7 +114,7 @@ test("Wochenlauf: gleicher Lauf für alle, zählt nur in der Wochen-Rangliste", 
   const s = await startRun("f", want("quatsch", "quatsch", 5, true), GAME_VERSION);
   assert.ok(!("error" in s));
   assert.deepEqual([s.seed, s.hero, s.weapon, s.danger, s.weekly], [w.seed, w.hero, w.weapon, w.danger, true]);
-  const { game, inputs } = playBot(w.seed, w.weapon, 14, { hero: w.hero, unlocked: weeklyUnlocked(w.key), danger: w.danger });
+  const { game, inputs } = playBot(w.seed, w.weapon, 14, { hero: w.hero, unlocked: weeklyUnlocked(w.key), danger: w.danger, guest: w.guest });
   age("f");
   const end = await finishRun("f", s.runId, inputs, game.frame, GAME_VERSION);
   assert.ok(!("error" in end));

@@ -91,6 +91,14 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
     inputs.push(encodeInput(frame, cmd));
     return true;
   };
+  /** Nimmt jedes Angebot an, das ungefähr passt; den Kater lässt er liegen */
+  const visit = () => {
+    if (!g.visit || g.visit.id === "kater") return;
+    const slots = g.weapons.map((w, i) => ({ i, tier: w.tier }));
+    if (g.visit.id === "rudi") { if (slots.length === 6) send(Cmd.Guest + slots.sort((a, b) => a.tier - b.tier)[0].i); }
+    else if (g.visit.id === "mia") { for (const s of slots.sort((a, b) => b.tier - a.tier)) if (send(Cmd.Guest + s.i)) break; }
+    else for (let i = 0; i < Math.max(1, g.items.length); i++) if (send(Cmd.Guest + i)) break;
+  };
   for (;;) {
     if (g.phase === "lost" || (g.phase === "won" && (!endless || !send(Cmd.Endless)))) break;
     if (g.phase === "wave") {
@@ -109,6 +117,7 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
       send(Cmd.Upgrade + i);
     } else {
       coinsAtShop.push(g.coins);
+      visit();
       for (let round = 0; round < 4; round++) {
         for (let i = 0; i < 6; i++) if (g.weapons.length >= 5 && g.canMerge(i)) send(Cmd.Merge + i);
         const order = g.offers.map((o, i) => ({ o, i })).sort((a, b) => Number(b.o.type === "weapon") - Number(a.o.type === "weapon"));

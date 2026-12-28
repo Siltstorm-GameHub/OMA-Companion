@@ -8,14 +8,14 @@
 
 import { randomInt, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { GAME_VERSION, isScenario, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { GAME_VERSION, isScenario, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import { addRun, isDone, isScenarioOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
 import { isAllowedStart, verifyRun } from "./verify";
-import { weeklyUnlocked, weeklyRun } from "./weekly";
+import { guestOn, weeklyUnlocked, weeklyRun } from "./weekly";
 
 const USER = { select: { username: true, name: true, image: true } } as const;
 
-export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; weekly: boolean }
+export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; weekly: boolean; /** Gast des Tages, hängt nur am Startzeitpunkt */ guest: GuestId }
 export interface StartRequest { hero: string; weapon: string; danger: number; scenario: ScenarioId; /** Wochenlauf: alles andere gibt der Server vor */ weekly: boolean }
 /** Bestwert und Platz im Wochenlauf der laufenden Woche */
 export interface WeekStand { best: number; place: number | null }
@@ -63,7 +63,7 @@ export async function startRun(userId: string, want: StartRequest, version: numb
   if (!week && !isAllowedStart(hero, weapon, unlocked)) return { error: "Diese Figur oder Waffe hast du noch nicht freigeschaltet.", status: 403 };
   const run = { runId: randomUUID(), runSeed: week?.seed ?? randomInt(1, 2 ** 31 - 1), runHero: hero, runWeapon: weapon, runDanger: danger, runScenario: scenario, runWeek: week?.key ?? null, runStartedAt: new Date(), runUnlocked: unlocked, runWon: false };
   await prisma.omageddonPlayer.upsert({ where: { userId }, create: { userId, ...run }, update: run });
-  return { runId: run.runId, seed: run.runSeed, unlocked, hero: hero as HeroId, weapon: weapon as WeaponId, danger, scenario, weekly: !!week };
+  return { runId: run.runId, seed: run.runSeed, unlocked, hero: hero as HeroId, weapon: weapon as WeaponId, danger, scenario, weekly: !!week, guest: guestOn(run.runStartedAt, run.runWeek) };
 }
 
 /** Wartet der Server noch auf diesen Lauf? (nicht gewertet und nicht durch einen neuen ersetzt) */
@@ -89,7 +89,7 @@ export async function finishRun(userId: string, runId: string, inputs: number[],
 
   const now = new Date();
   const g = verifyRun({
-    seed: row.runSeed!, hero: row.runHero as HeroId, weapon: row.runWeapon as WeaponId, unlocked: row.runUnlocked, danger: row.runDanger, scenario,
+    seed: row.runSeed!, hero: row.runHero as HeroId, weapon: row.runWeapon as WeaponId, unlocked: row.runUnlocked, danger: row.runDanger, scenario, guest: guestOn(row.runStartedAt, row.runWeek),
     inputs, frames, elapsedMs: now.getTime() - row.runStartedAt.getTime(),
   });
   if (!g || (row.runWeek && g.endless)) return { error: "Dieser Lauf konnte nicht gewertet werden.", status: 422 };

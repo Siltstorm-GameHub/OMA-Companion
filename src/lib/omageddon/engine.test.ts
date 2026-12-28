@@ -53,8 +53,8 @@ test("Laden: kaufen, verschmelzen, verkaufen", () => {
   g.coins = 500;
   g.offers = [
     { type: "weapon", id: "needles", tier: 1, price: 16, sold: false, locked: false },
-    { type: "item", id: "suppe", price: 15, sold: false, locked: false },
-    { type: "item", id: "rente", price: 900, sold: false, locked: false },
+    { type: "item", id: "suppe", rarity: 1, price: 15, sold: false, locked: false },
+    { type: "item", id: "rente", rarity: 1, price: 900, sold: false, locked: false },
   ];
   assert.equal(g.canMerge(0), false);
   assert.equal(g.apply(Cmd.Buy), true);

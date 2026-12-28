@@ -105,10 +105,10 @@ test("Server: gesperrt abgewiesen, Bestwert nur im gespielten Szenario", async (
   assert.ok(!("error" in s) && s.scenario === OTHER);
 
   let seed = 1;
-  const play = () => playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, danger: 1, scenario: OTHER });
+  const play = () => playBot(seed, "yarn", 14, { hero: "oma", unlocked: s.unlocked, guest: s.guest, danger: 1, scenario: OTHER });
   let r = play();
   while (!r.game.win) { seed++; r = play(); }
-  Object.assign(players.get("a")!, { runSeed: seed, runStartedAt: new Date(Date.now() - 3_600_000) });
+  Object.assign(players.get("a")!, { runSeed: seed, runStartedAt: /* derselbe Wochentag, also derselbe Gast */ new Date(Date.now() - 7 * 86_400_000) });
   const twice = await Promise.all([1, 2].map(() => finishRun("a", s.runId, r.inputs, r.game.frame, GAME_VERSION)));
   const [end] = twice.filter((x) => !("error" in x)), again = await finishRun("a", s.runId, r.inputs, r.game.frame, GAME_VERSION);
   assert.equal(twice.filter((x) => "error" in x).length, 1);
@@ -117,7 +117,7 @@ test("Server: gesperrt abgewiesen, Bestwert nur im gespielten Szenario", async (
   const p = await getPlayer("a", ["haus", OTHER]);
   assert.deepEqual([p.stands.haus!.best, p.stands[OTHER]!.best, openDanger(p.progress), openDanger(p.progress, OTHER)], [77, r.game.score, 4, 2]);
   // Mit falschem Szenario nachgespielt passt der Lauf nicht
-  const c = { seed, hero: "oma" as const, weapon: "yarn" as const, unlocked: s.unlocked, danger: 1, inputs: r.inputs, frames: r.game.frame, elapsedMs: 1e9 };
+  const c = { seed, hero: "oma" as const, weapon: "yarn" as const, unlocked: s.unlocked, guest: s.guest, danger: 1, inputs: r.inputs, frames: r.game.frame, elapsedMs: 1e9 };
   assert.equal(verifyRun({ ...c, scenario: OTHER })?.score, r.game.score);
   assert.notEqual(verifyRun(c)?.score, r.game.score);
 });

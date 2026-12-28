@@ -181,10 +181,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 7, push: 0.3, group: 99 },
   guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
   barista: { name: "Der Vollautomat", radius: 80, hp: 1100, hpPerWave: 0, speed: 1.05, damage: 3, coins: 0, push: 0, group: 1, boss: true },
-  rabatto: { name: "RABATTO", radius: 74, hp: 13000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  rabatto: { name: "RABATTO", radius: 74, hp: 9100, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von RABATTO, übernimmt dessen restliches Leben */
   sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 6, coins: 0, push: 0, group: 1, boss: true },
-  helfi: { name: "HELFI", radius: 70, hp: 14000, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  helfi: { name: "HELFI", radius: 70, hp: 9800, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
 };
@@ -209,7 +209,7 @@ export const RABATTO = { every: 150, aim: 40, wheelBelow: 0.68, spin: 110, sello
 export const PRIZES = ["Rollkoffer!", "Heizdecken!", "Geschenke!", "Trostpreis!"] as const;
 
 /** Nach dem ersten Endgegner legen Gegner je Welle zusätzlich zu: Anteil Leben, Schaden */
-export const LATE = { from: 5, hp: 0.34, damage: 1 };
+export const LATE = { from: 5, hp: 0.12, damage: 0.85 };
 
 /** Saugroboter: Pause, Zielen, Raserei bis zum Aufprall, Benommenheit (Ticks) */
 export const VACUUM = { rest: 110, range: 430, aim: 42, rush: 7.4, maxRush: 110, stunned: 60 };
@@ -352,7 +352,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 8;
+export const GAME_VERSION = 9;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -539,6 +539,54 @@ export const ITEMS: ItemDef[] = [
   { id: "heizdecke", name: "Heizdecke", price: 24, stats: { maxHp: 3, speed: -2 }, effect: "Bleibst du kurz stehen, heilst du langsam und bremst Gegner um dich herum.", locked: true, from: "kaffeefahrt" },
 ];
 export const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
+
+/** Seltenheit eines Gegenstands. Freigeschaltet wird nur der Gegenstand, die Seltenheit entscheidet der Laden. */
+export type Rarity = 1 | 2 | 3;
+/** Vorteile mal `gain`, Nachteile und Wirkung bleiben gleich. Chance je Welle: `rise` ab Welle `from`, höchstens `max`. */
+export const RARITIES: Record<Rarity, { name: string; gain: number; price: number; from: number; rise: number; max: number }> = {
+  1: { name: "Alltagsstück", gain: 1, price: 1, from: 1, rise: 0, max: 1 },
+  2: { name: "Sonntagsstück", gain: 1.6, price: 1.7, from: 2, rise: 0.07, max: 0.4 },
+  3: { name: "Erbstück", gain: 2.4, price: 2.9, from: 5, rise: 0.04, max: 0.2 },
+};
+export function itemStats(id: string, rarity: Rarity): Partial<Stats> {
+  const out: Partial<Stats> = {};
+  for (const [k, v] of Object.entries(ITEM_BY_ID.get(id)!.stats) as [StatKey, number][]) out[k] = v > 0 ? Math.round(v * RARITIES[rarity].gain) : v;
+  return out;
+}
+
+/** Angebote im Laden (Wellen zählen ab der gerade geschafften) */
+export const SHOP = {
+  /** Aufschlag auf alle Preise je Welle. Ab Welle `lateFrom` kommt `late` dazu, damit man auch mit vollem Beutel wählen muss. Im Endlos-Modus gilt stattdessen der feste Aufschlag `endless`. */
+  inflation: 0.12, lateFrom: 5, late: 0.3, endless: 0.2, tierPrice: [1, 2.1, 4.2],
+  /** Anteil der Waffen, wenn nicht ohnehin eine kommt */
+  weapon: 0.18,
+  /** Freie Plätze: So oft kommt eine Waffe, die man schon hat */
+  own: 0.4,
+  /** Alle Plätze voll: So oft passt die Waffe zum Verschmelzen */
+  fit: 0.75,
+  tier2From: 3, tier2Rise: 0.12, tier3From: 7, tier3Rise: 0.05,
+  /** Münzen für einen besiegten Endgegner, dazu liegt sicher ein Sonntagsstück auf dem Tisch */
+  bossCoins: 30,
+};
+/** Gast des Tages (siehe guests.ts): sitzt nach jeder dritten Welle mit am Tisch, nicht im Endlos-Modus */
+export type GuestId = "guenther" | "weber" | "rudi" | "mia" | "krause" | "kater" | "helfi";
+export const GUEST = {
+  every: 3,
+  /** Günther: Grundpreis des Pakets, ab dieser Welle mit dieser Chance ein Erbstück */
+  parcel: 24, heirloomFrom: 5, heirloom: 0.25,
+  /** Dr. Weber */
+  hp: 8, damage: 8,
+  /** Rudi: Faktor auf den Verkaufspreis */
+  sell: 2,
+  /** Mia: Faktor auf den Preis einer zweiten gleichen Waffe */
+  tune: 1,
+  /** Der Kater: So viel vom Preis bleibt */
+  nap: 0.67,
+  /** HELFI: Münzen sofort (wachsen mit den Preisen), dafür in der nächsten Welle so viel mehr Gegner mit so viel mehr Leben */
+  coins: 10, crowd: 1.15, tough: 1.25,
+};
+/** Bringen nur nach weiteren Wellen etwas und fehlen deshalb vor der letzten */
+export const SAVING_ITEMS = ["rente", "sparschwein"];
 
 /** Erfahrung bis zum nächsten Level */
 export const xpNeeded = (level: number): number => (level + 3) * (level + 3) - 4;

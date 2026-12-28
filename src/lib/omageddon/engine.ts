@@ -6,9 +6,9 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, type DangerDef, ENDLESS, endlessWave, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, ITEM_BY_ID, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
-  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
+  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
 import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
@@ -41,6 +41,10 @@ export const Cmd = {
   Forfeit: 150,
   /** + Index 0–3: Angebot für den nächsten Laden festhalten (oder wieder freigeben) */
   Lock: 160,
+  /** + Index 0–3: Kauf zurücknehmen, solange nicht neu aufgetischt wurde */
+  Return: 170,
+  /** Angebot des Gastes annehmen. + Waffenplatz (Rudi, Mia) oder Gegenstand (Frau Krause), sonst 0. Reicht bis 249 */
+  Guest: 180,
 } as const;
 
 export interface Enemy {
@@ -103,9 +107,26 @@ export interface Mark { id: number; x: number; y: number; t: number; kind: Enemy
 export interface Decoy { id: number; x: number; y: number; life: number }
 export interface Puddle { id: number; x: number; y: number; life: number }
 
-export type Offer =
-  | { type: "weapon"; id: WeaponId; tier: number; price: number; sold: boolean; locked: boolean }
-  | { type: "item"; id: string; price: number; sold: boolean; locked: boolean };
+/** Was ein Kauf geändert hat, damit er sich zurücknehmen lässt */
+interface Receipt {
+  locked: boolean;
+  /** Tatsächliche Änderung am Leben (es fällt nie unter 1) */
+  maxHp: number;
+  /** Bei Waffen: welche dazukam oder verstärkt wurde, mit der Stufe nach dem Kauf */
+  uid: number; tier: number; merged: boolean;
+}
+/** Ein Gast sitzt mit am Tisch */
+export interface Visit {
+  id: GuestId;
+  /** Angebot angenommen (beim Kater: einmal gekrault) */
+  done: boolean;
+  /** Der Kater liegt auf diesem Angebot, -1 = er ist gegangen */
+  spot: number;
+  /** Was dabei herauskam */
+  item?: { id: string; rarity: Rarity }; gave?: string; weapon?: { id: WeaponId; tier: number }; coins?: number;
+}
+/** `full`: voller Preis, wenn der Kater darauf liegt */
+export type Offer = { price: number; full?: number; sold: boolean; locked: boolean; receipt?: Receipt } & ({ type: "weapon"; id: WeaponId; tier: number } | { type: "item"; id: string; rarity: Rarity });
 
 export type GameEvent =
   | { type: "hit"; x: number; y: number; damage: number; crit: boolean }
@@ -156,6 +177,8 @@ export interface RunSetup {
   danger?: number;
   /** Ohne Angabe das Haus */
   scenario?: ScenarioId;
+  /** Gast des Tages; ohne Angabe kommt niemand */
+  guest?: GuestId;
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
 export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle";
@@ -214,7 +237,7 @@ export class OmageddonEngine {
   coinsTotal = 0;
 
   weapons: Weapon[] = [];
-  items: { id: string; count: number }[] = [];
+  items: { id: string; rarity: Rarity; count: number }[] = [];
   enemies: Enemy[] = [];
   shots: Shot[] = [];
   lobs: Lob[] = [];
@@ -258,8 +281,12 @@ export class OmageddonEngine {
   upgrades: { stat: StatKey; value: number }[] = [];
   offers: Offer[] = [];
   rerolls = 0;
+  /** Gast am Tisch in diesem Laden */
+  visit: Visit | null = null;
+  /** HELFIs Hilfe: In der nächsten Welle kommen mehr und zähere Gegner */
+  helped = false;
   /** Beute der letzten Welle (Anzeige im Laden) */
-  waveReport = { pension: 0, leftover: 0, interest: 0 };
+  waveReport = { pension: 0, leftover: 0, interest: 0, boss: 0, flawless: false, hpLeft: 1 };
 
   events: GameEvent[] = [];
 
@@ -274,6 +301,7 @@ export class OmageddonEngine {
   private def: DangerDef;
   readonly scenarioId: ScenarioId;
   readonly scenario: ScenarioDef;
+  readonly guest: GuestId | null;
   private mixerEnemy: Enemy | null = null;
   private own: Record<string, number> = {};
   private sprint = 0;
@@ -306,6 +334,7 @@ export class OmageddonEngine {
     this.def = DANGERS[this.danger - 1];
     this.scenarioId = setup.scenario ?? "haus";
     this.scenario = SCENARIOS[this.scenarioId];
+    this.guest = setup.guest ?? null;
     // Reihenfolge kommt aus data.ts, nicht aus `unlocked`: sonst liefe derselbe Startwert verschieden
     this.weaponPool = WEAPON_IDS.filter((id) => !WEAPONS[id].locked || id === startWeapon || setup.unlocked.includes(id));
     this.itemPool = ITEMS.filter((i) => !i.locked || setup.unlocked.includes(i.id));
@@ -345,7 +374,7 @@ export class OmageddonEngine {
     return paid < 0 ? 0 : 2 + this.wave + paid * (1 + Math.floor(this.wave / 2));
   }
   sellPrice(w: Weapon): number {
-    return Math.floor(WEAPONS[w.id].price * TIER_PRICE[w.tier - 1] * 0.4);
+    return Math.floor(WEAPONS[w.id].price * SHOP.tierPrice[w.tier - 1] * 0.4);
   }
   /** Zweite gleiche Waffe derselben Stufe zum Verschmelzen vorhanden? */
   canMerge(slot: number): boolean {
@@ -356,6 +385,37 @@ export class OmageddonEngine {
     const o = this.offers[i];
     if (this.phase !== "shop" || !o || o.sold || o.price > this.coins) return false;
     return o.type === "item" || this.weapons.length < MAX_WEAPONS || (o.tier < MAX_TIER && this.weapons.some((w) => w.id === o.id && w.tier === o.tier));
+  }
+
+  /** Lässt sich dieser Kauf noch zurücknehmen? Waffen nur, solange sie nicht verkauft oder verschmolzen sind. */
+  canReturn(i: number): boolean {
+    const o = this.offers[i], r = o?.receipt;
+    if (this.phase !== "shop" || !o?.sold || !r) return false;
+    if (o.type === "item") return this.items.some((x) => x.id === o.id && x.rarity === o.rarity);
+    return (this.weapons.some((w) => w.uid === r.uid && w.tier === r.tier) && (r.merged || this.weapons.length > 1));
+  }
+
+  /** Was das Angebot des Gastes kostet (Mia: für diesen Waffenplatz) */
+  visitPrice(i = 0): number {
+    const w = this.weapons[i];
+    if (this.visit?.id === "guenther") return this.priceOf(GUEST.parcel);
+    return this.visit?.id === "mia" && w ? this.priceOf(WEAPONS[w.id].price * SHOP.tierPrice[w.tier - 1] * GUEST.tune) : 0;
+  }
+  /** Was der Gast dafür zahlt (Rudi: für diesen Waffenplatz) */
+  visitPays(i = 0): number {
+    const w = this.weapons[i];
+    if (this.visit?.id === "helfi") return this.priceOf(GUEST.coins);
+    return this.visit?.id === "rudi" && w ? this.sellPrice(w) * GUEST.sell : 0;
+  }
+  /** Kann man das Angebot des Gastes so annehmen? */
+  canVisit(i = 0): boolean {
+    const v = this.visit, w = this.weapons[i];
+    if (this.phase !== "shop" || !v || v.done || this.coins < this.visitPrice(i)) return false;
+    if (v.id === "rudi") return !!w && this.weapons.length > 1;
+    if (v.id === "mia") return !!w && w.tier < MAX_TIER;
+    if (v.id === "krause") return !!this.items[i] && this.items[i].rarity < 3;
+    if (v.id === "kater") return i === 0 && !!this.offers[v.spot] && !this.offers[v.spot].sold && this.catSpots().length > 0;
+    return i === 0;
   }
 
   /** Kaffee wirkt gerade? */
@@ -394,6 +454,8 @@ export class OmageddonEngine {
     }
     if (this.phase !== "shop") return false;
     if (cmd >= Cmd.Buy && cmd < Cmd.Buy + 4) return this.buy(cmd - Cmd.Buy);
+    if (cmd >= Cmd.Return && cmd < Cmd.Return + 4) return this.giveBack(cmd - Cmd.Return);
+    if (cmd >= Cmd.Guest && cmd < Cmd.Guest + 70) return this.takeVisit(cmd - Cmd.Guest);
     if (cmd >= Cmd.Lock && cmd < Cmd.Lock + 4) {
       const o = this.offers[cmd - Cmd.Lock];
       if (!o || o.sold) return false;
@@ -406,7 +468,9 @@ export class OmageddonEngine {
       if (this.coins < this.rerollPrice) return false;
       this.coins -= this.rerollPrice;
       this.rerolls++;
+      if (this.visit && this.offers[this.visit.spot]?.sold) this.visit.spot = -1;
       this.rollOffers();
+      this.nap();
       return true;
     }
     if (cmd === Cmd.NextWave) {
@@ -432,20 +496,115 @@ export class OmageddonEngine {
     const o = this.offers[i];
     this.coins -= o.price;
     o.sold = true;
+    const r: Receipt = (o.receipt = { locked: o.locked, maxHp: this.stats.maxHp, uid: 0, tier: 0, merged: false });
     o.locked = false;
     if (o.type === "item") {
-      this.addStats(ITEM_BY_ID.get(o.id)!.stats);
-      this.own[o.id] = (this.own[o.id] ?? 0) + 1;
-      const own = this.items.find((x) => x.id === o.id);
-      if (own) own.count++;
-      else this.items.push({ id: o.id, count: 1 });
+      this.addItem(o.id, o.rarity);
     } else if (this.weapons.length < MAX_WEAPONS) {
       this.addWeapon(o.id, o.tier);
+      Object.assign(r, { uid: this.weapons.at(-1)!.uid, tier: o.tier });
     } else {
       // Alle Plätze voll: direkt mit der gleichen Waffe verschmelzen
-      this.weapons.find((w) => w.id === o.id && w.tier === o.tier)!.tier++;
+      const w = this.weapons.find((x) => x.id === o.id && x.tier === o.tier)!;
+      w.tier++;
+      Object.assign(r, { uid: w.uid, tier: w.tier, merged: true });
     }
-    for (const w of this.weapons) this.topTier = Math.max(this.topTier, w.tier);
+    r.maxHp = this.stats.maxHp - r.maxHp;
+    return true;
+  }
+
+  private addItem(id: string, rarity: Rarity): void {
+    this.addStats(itemStats(id, rarity));
+    this.own[id] = (this.own[id] ?? 0) + 1;
+    const own = this.items.find((x) => x.id === id && x.rarity === rarity);
+    if (own) own.count++;
+    else this.items.push({ id, rarity, count: 1 });
+  }
+
+  private dropItem(id: string, rarity: Rarity): void {
+    this.own[id]--;
+    const at = this.items.findIndex((x) => x.id === id && x.rarity === rarity);
+    if (--this.items[at].count === 0) this.items.splice(at, 1);
+  }
+
+  /** Angebot des Gastes annehmen; das lässt sich nicht zurücknehmen */
+  private takeVisit(i: number): boolean {
+    if (!this.canVisit(i)) return false;
+    const v = this.visit!, w = this.weapons[i];
+    if (v.id === "guenther") {
+      const rarity: Rarity = this.wave >= GUEST.heirloomFrom && this.rng.next() < GUEST.heirloom ? 3 : 2;
+      this.coins -= this.visitPrice();
+      v.item = { id: this.giftItem(), rarity };
+      this.addItem(v.item.id, rarity);
+    } else if (v.id === "weber") {
+      this.addStats({ maxHp: GUEST.hp, damage: -GUEST.damage });
+    } else if (v.id === "rudi") {
+      v.coins = this.visitPays(i);
+      v.weapon = { id: w.id, tier: w.tier };
+      this.coins += v.coins;
+      this.weapons.splice(i, 1);
+    } else if (v.id === "mia") {
+      this.coins -= this.visitPrice(i);
+      w.tier++;
+      v.weapon = { id: w.id, tier: w.tier };
+    } else if (v.id === "krause") {
+      const old = this.items[i], lost = itemStats(old.id, old.rarity), rarity = (old.rarity + 1) as Rarity;
+      v.item = { id: this.giftItem(old.id), rarity };
+      v.gave = old.id;
+      for (const key of Object.keys(lost) as StatKey[]) this.stats[key] -= lost[key] ?? 0;
+      this.dropItem(old.id, old.rarity);
+      this.addItem(v.item.id, rarity);
+    } else if (v.id === "kater") {
+      const o = this.offers[v.spot], free = this.catSpots();
+      o.price = o.full!;
+      delete o.full;
+      v.spot = free[this.rng.int(free.length)];
+      this.nap();
+    } else {
+      v.coins = this.visitPays();
+      this.coins += v.coins;
+      this.helped = true;
+    }
+    v.done = true;
+    return true;
+  }
+
+  /** Zufälliger Gegenstand von einem Gast */
+  private giftItem(not?: string): string {
+    const pool = this.itemPool.filter((x) => x.id !== not && !(this.wave === this.scenario.waves.length - 1 && SAVING_ITEMS.includes(x.id)));
+    return pool[this.rng.int(pool.length)].id;
+  }
+
+  /** Dorthin kann der Kater umziehen */
+  private catSpots(): number[] {
+    return [0, 1, 2, 3].filter((i) => i !== this.visit?.spot && this.offers[i] && !this.offers[i].sold && !this.offers[i].full);
+  }
+
+  /** Der Kater legt sich hin: Das Angebot unter ihm wird billiger */
+  private nap(): void {
+    const o = this.visit && this.offers[this.visit.spot];
+    if (!o || o.full) return;
+    o.full = o.price;
+    o.price = Math.ceil(o.price * GUEST.nap);
+  }
+
+  /** Kauf zurücknehmen: Münzen, Werte und Waffen sind danach wie vorher */
+  private giveBack(i: number): boolean {
+    if (!this.canReturn(i)) return false;
+    const o = this.offers[i], r = o.receipt!;
+    if (o.type === "item") {
+      const stats = itemStats(o.id, o.rarity);
+      for (const key of Object.keys(stats) as StatKey[]) this.stats[key] -= key === "maxHp" ? r.maxHp : (stats[key] ?? 0);
+      this.dropItem(o.id, o.rarity);
+    } else {
+      const at = this.weapons.findIndex((w) => w.uid === r.uid);
+      if (r.merged) this.weapons[at].tier--;
+      else this.weapons.splice(at, 1);
+    }
+    this.coins += o.price;
+    o.sold = false;
+    o.locked = r.locked;
+    delete o.receipt;
     return true;
   }
 
@@ -482,6 +641,8 @@ export class OmageddonEngine {
   private startWave(): void {
     const def = this.waveDef(this.wave);
     this.phase = "wave";
+    // Erst hier zählen: Im Laden ließe sich ein Kauf noch zurücknehmen
+    for (const w of this.weapons) this.topTier = Math.max(this.topTier, w.tier);
     this.waveLength = this.waveTicks = def.seconds * FPS;
     const start = this.room.start;
     this.x = this.px = start?.x ?? ARENA_W / 2;
@@ -514,6 +675,7 @@ export class OmageddonEngine {
 
   private endWave(): void {
     this.bossBeaten = !!this.boss && this.boss.hp <= 0;
+    this.helped = false;
     // Wer beim Ende der Welle noch Beute trägt, lässt sie fallen
     for (const e of this.enemies) this.coins += e.loot;
     const leftover = Math.floor(this.drops.reduce((s, d) => s + d.value, 0) / 2);
@@ -521,7 +683,7 @@ export class OmageddonEngine {
     this.boss = this.mixerEnemy = null;
     if (!this.hurtThisWave) this.flawlessWaves++;
     const pigs = this.own.sparschwein ?? 0;
-    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)) };
+    this.waveReport = { pension: Math.max(0, this.stats.pension), leftover, interest: Math.min(ITEM_FX.interestMax * pigs, Math.floor(this.coins * ITEM_FX.interest * pigs)), boss: this.bossBeaten ? SHOP.bossCoins : 0, flawless: !this.hurtThisWave, hpLeft: this.hp / this.stats.maxHp };
     if (this.wave === this.scenario.waves.length) this.win = { score: 0, wave: this.wave, kills: this.kills, coinsTotal: this.coinsTotal, flawlessWaves: this.flawlessWaves };
     if (this.wave === this.scenario.waves.length || this.wave >= ENDLESS.maxWave) {
       this.phase = "won";
@@ -534,10 +696,10 @@ export class OmageddonEngine {
 
   /** Beute gutschreiben, dann Levelaufstieg oder Laden */
   private finishWave(): void {
-    const { pension, leftover, interest } = this.waveReport;
+    const { pension, leftover, interest, boss } = this.waveReport;
     if (leftover > 0) this.gain(leftover);
-    // Rente und Zinsen füllen nur den Geldbeutel: keine Erfahrung, keine Punkte
-    this.coins += pension + interest;
+    // Rente, Zinsen und die Prämie für Endgegner füllen nur den Geldbeutel: keine Erfahrung, keine Punkte
+    this.coins += pension + interest + boss;
     this.events.push({ type: "waveEnd" });
     if (this.pendingLevels > 0) {
       this.phase = "levelup";
@@ -555,6 +717,12 @@ export class OmageddonEngine {
     this.phase = "shop";
     this.rerolls = 0;
     this.rollOffers();
+    this.visit = this.guest && !this.endless && this.wave % GUEST.every === 0 ? { id: this.guest, done: false, spot: -1 } : null;
+    if (this.visit?.id === "kater") {
+      const free = this.catSpots();
+      if (free.length) this.visit.spot = free[this.rng.int(free.length)];
+      this.nap();
+    }
   }
 
   private rollUpgrades(): void {
@@ -564,28 +732,54 @@ export class OmageddonEngine {
   }
 
   private rollOffers(): void {
-    const inflation = 1 + (this.wave - 1) * 0.12;
     const old = this.offers;
-    const usedItems = new Set<string>(old.filter((o) => o.locked && o.type === "item").map((o) => o.id));
+    // Beim Neuauftischen kommt nichts, was gerade erst dalag
+    const used = new Set<string>(old.filter((o) => o.type === "item" && (o.locked || this.rerolls > 0)).map((o) => o.id));
+    if (!this.endless && this.wave === this.scenario.waves.length - 1) for (const id of SAVING_ITEMS) used.add(id);
+    let treat = this.waveReport.boss > 0 && this.rerolls === 0;
     this.offers = [];
     for (let i = 0; i < 4; i++) {
       // Festgehaltenes bleibt samt Preis an seinem Platz
       if (old[i]?.locked) { this.offers.push(old[i]); continue; }
       // Im ersten Laden sind zwei Waffen sicher, sonst rund ein Drittel
-      const weapon = i === 0 || (i === 1 && this.wave === 1) || this.rng.next() < 0.18;
-      if (weapon) {
-        // Vorhandene Waffen kommen öfter, damit Verschmelzen möglich wird
-        const own = this.weapons[this.rng.int(this.weapons.length)];
-        const id = this.rng.next() < 0.4 && own ? own.id : this.weaponPool[this.rng.int(this.weaponPool.length)];
-        const tier = this.wave >= 3 && this.rng.next() < 0.12 * (this.wave - 1) ? 2 : 1;
-        this.offers.push({ type: "weapon", id, tier, sold: false, locked: false, price: Math.round(WEAPONS[id].price * TIER_PRICE[tier - 1] * inflation) });
-      } else {
-        let item = this.itemPool[this.rng.int(this.itemPool.length)];
-        while (usedItems.has(item.id)) item = this.itemPool[this.rng.int(this.itemPool.length)];
-        usedItems.add(item.id);
-        this.offers.push({ type: "item", id: item.id, sold: false, locked: false, price: Math.round(item.price * inflation) });
-      }
+      const weapon = i === 0 || (i === 1 && this.wave === 1) || (!(treat && i === 3) && this.rng.next() < SHOP.weapon) ? this.rollWeapon() : null;
+      if (weapon) { this.offers.push(weapon); continue; }
+      let item = this.itemPool[this.rng.int(this.itemPool.length)];
+      while (used.has(item.id)) item = this.itemPool[this.rng.int(this.itemPool.length)];
+      used.add(item.id);
+      let rarity = this.rollRarity();
+      if (treat && rarity === 1) rarity = 2;
+      treat = false;
+      this.offers.push({ type: "item", id: item.id, rarity, sold: false, locked: false, price: this.priceOf(item.price * RARITIES[rarity].price) });
     }
+  }
+
+  private priceOf(base: number): number {
+    const late = this.endless ? SHOP.endless : Math.max(0, this.wave - SHOP.lateFrom + 1) * SHOP.late;
+    return Math.round(base * (1 + (this.wave - 1) * SHOP.inflation + late));
+  }
+
+  private rollRarity(): Rarity {
+    const luck = this.rng.next();
+    const chance = (r: Rarity) => clamp((this.wave - RARITIES[r].from + 1) * RARITIES[r].rise, 0, RARITIES[r].max);
+    return luck < chance(3) ? 3 : luck < chance(3) + chance(2) ? 2 : 1;
+  }
+
+  /** Waffe für den Laden. null = keine würde passen: alle Plätze sind voll und jede Waffe hat die höchste Stufe */
+  private rollWeapon(): Offer | null {
+    let id: WeaponId, tier: number;
+    const growing = this.weapons.filter((w) => w.tier < MAX_TIER);
+    if (this.weapons.length === MAX_WEAPONS && !growing.length) return null;
+    if (this.weapons.length === MAX_WEAPONS && this.rng.next() < SHOP.fit) {
+      ({ id, tier } = growing[this.rng.int(growing.length)]);
+    } else {
+      // Vorhandene Waffen kommen öfter, damit Verschmelzen möglich wird
+      const own = this.weapons[this.rng.int(this.weapons.length)], luck = this.rng.next();
+      id = this.rng.next() < SHOP.own && own ? own.id : this.weaponPool[this.rng.int(this.weaponPool.length)];
+      const top = Math.max(0, (this.wave - SHOP.tier3From + 1) * SHOP.tier3Rise);
+      tier = luck < top ? 3 : this.wave >= SHOP.tier2From && luck < top + SHOP.tier2Rise * (this.wave - 1) ? 2 : 1;
+    }
+    return { type: "weapon", id, tier, sold: false, locked: false, price: this.priceOf(WEAPONS[id].price * SHOP.tierPrice[tier - 1]) };
   }
 
   // ── Ein Tick ──
@@ -768,7 +962,7 @@ export class OmageddonEngine {
     const progress = 1 - this.waveTicks / this.waveLength;
     if (--this.spawnIn <= 0 && this.waveTicks > 2 * FPS) {
       this.spawnIn = Math.round(def.every[0] + (def.every[1] - def.every[0]) * progress);
-      const size = Math.round(def.size[0] + (def.size[1] - def.size[0]) * progress) * this.def.size;
+      const size = Math.round(def.size[0] + (def.size[1] - def.size[0]) * progress) * this.def.size * (this.helped ? GUEST.crowd : 1);
       let kind = this.pickKind(def.mix);
       if (kind === "suitcase") {
         if (this.frame - this.lastRow >= SUITCASE.pause) { this.suitcaseRow(); return this.updateMarks(); }
@@ -844,7 +1038,7 @@ export class OmageddonEngine {
     const helper = !!d.boss && !!this.boss;
     const elite = !d.boss && d.group < 9 && this.rng.next() < def.elite;
     const base = helper ? this.boss!.maxHp * HELPER_HP : (d.boss && extra ? ENDLESS.bossHp : d.hp + d.hpPerWave * (this.wave - 1)) * (1 + late * LATE.hp) * grow * this.ramp(d.boss ? def.boss : def.hp);
-    const hp = Math.max(1, Math.round(base * (elite ? ELITE.hp : 1)));
+    const hp = Math.max(1, Math.round(base * (elite ? ELITE.hp : 1) * (this.helped ? GUEST.tough : 1)));
     const e: Enemy = {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
       damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
@@ -1778,7 +1972,6 @@ export class OmageddonEngine {
 }
 
 /** Preisfaktor je Waffenstufe */
-const TIER_PRICE = [1, 2.1, 4.2];
 
 function cellOf(x: number, y: number): number {
   return Math.floor(y / CELL) * COLS + Math.floor(x / CELL);

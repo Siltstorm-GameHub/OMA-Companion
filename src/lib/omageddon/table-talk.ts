@@ -1,0 +1,63 @@
+// ============================================
+// OMAgeddon — was das Kaffeekränzchen am Küchentisch sagt
+// ============================================
+// Am Tisch sitzen immer die vier, mit denen man gerade nicht spielt. Eine Person kommentiert den Lauf: zuerst, was
+// gleich wichtig wird (Endgegner), dann, wie es lief, sonst ein Tipp zum nächsten Raum oder etwas Tratsch.
+
+import { ENEMIES, HERO_IDS, type HeroId, type RoomId } from "./data";
+import type { OmageddonEngine } from "./engine";
+
+type Line = [HeroId, string];
+export interface Talk { hero: HeroId; happy: boolean; text: string; aboutRoom: boolean }
+
+const BOSS: Line[] = [
+  ["heinz", "Gleich kommt {boss}. Dafür habe ich extra nachgeölt."], ["oma", "Gleich kommt {boss}. Pack ein, was du tragen kannst."],
+  ["hilde", "Gleich kommt {boss}. Mit leerem Magen gehst du mir da nicht hin!"], ["gerda", "Gleich kommt {boss}. Ich habe auf dich gesetzt."],
+];
+const CLOSE: Line[] = [
+  ["rosi", "Das war knapp. Setz dich, trink was, und dann lauf schneller!"], ["hilde", "Du bist ja ganz blass! Iss erst mal was."],
+  ["oma", "Das war aber knapp, Schätzchen. Nimm dir was zum Durchhalten mit."],
+];
+const FLAWLESS: Line[] = [
+  ["hilde", "Kein einziger Treffer! Dafür gibt es ein extra großes Stück."], ["rosi", "Keine Schramme im Lack! So fährt man ein Rennen."],
+  ["gerda", "Kein Treffer? Entweder du schummelst, oder ich habe dir was beigebracht."],
+];
+const HEIRLOOM: Line[] = [
+  ["oma", "Das Erbstück da hüte ich seit 1962. Aber für dich mache ich eine Ausnahme."], ["gerda", "Siehst du das Erbstück? Wenn du es nicht nimmst, nehme ich es."],
+  ["heinz", "So ein Erbstück wird heute gar nicht mehr gebaut. Greif zu!"],
+];
+const RICH: Line[] = [
+  ["gerda", "Ich wette, unter den nächsten vier ist was Gutes. Lass neu auftischen!"], ["heinz", "So viele Münzen! Kauf was Ordentliches, das hält ewig."],
+  ["hilde", "Vom Sparen wird niemand satt. Greif zu!"],
+];
+const ROOM: Record<RoomId, Line[]> = {
+  wohnzimmer: [["rosi", "Im Wohnzimmer ist Platz. Da kannst du richtig Gas geben."], ["hilde", "Ab ins Wohnzimmer. Aber Schuhe aus!"]],
+  kueche: [["hilde", "In meiner Küche ist der Boden nass. Pass auf den Pfützen auf!"], ["rosi", "In der Küche rutschst du auf den Pfützen. Nimm die Kurven weit!"]],
+  garten: [["oma", "Draußen im Garten halten meine Zwerge Schüsse auf."], ["hilde", "Lauf im Garten um die Beete herum, die halten Gegner auf."]],
+  keller: [["heinz", "Im Keller geben dir die Fernseher Deckung. Hab ich selbst angeschlossen."], ["gerda", "Im Keller sitzt es sich gut hinter den Fernsehern."]],
+  reisebus: [["rosi", "Im Bus rutscht in jeder Kurve alles zur Seite. Herrlich!"], ["oma", "Halt dich im Bus gut fest, wenn das Kurvenschild kommt."]],
+  raststaette: [["heinz", "In der Raststätte stehst du hinter den Stehtischen sicher vor Schüssen."], ["hilde", "Der Kaffee an der Raststätte taugt nur zum Ausrutschen."]],
+  kurpark: [["oma", "Im Kurpark drehst du am besten Runden um den Brunnen."], ["rosi", "Der Brunnen im Kurpark? Ein Kreisverkehr! Immer schön rundherum."]],
+  verkaufssaal: [["gerda", "Im Verkaufssaal unterschreibst du nichts! Und bleib hinter den Tischen."], ["heinz", "Die Verkaufstische sind stabil. Stell dich dahinter."]],
+};
+const CHAT: Line[] = [
+  ["hilde", "Nimm ruhig zwei Stück. Ihr seid doch alle viel zu dünn."], ["rosi", "Trink aus, ich habe den Motor laufen lassen."],
+  ["gerda", "Wer verliert, macht den Abwasch. Also gewinn lieber."], ["heinz", "Zwei gleiche Waffen? Gib her, ich schraube sie zusammen."],
+  ["oma", "Kaffee ist fertig. Und danach zeigen wir es denen."], ["rosi", "Wer steht, der rostet. Immer in Bewegung bleiben!"],
+  ["gerda", "Gefällt dir was, aber das Geld reicht nicht? Schloss dran und warten."], ["hilde", "Der Kater schläft seit Welle eins. Der hat es gut."],
+];
+
+export function tableTalk(g: OmageddonEngine): Talk {
+  const { flawless, hpLeft } = g.waveReport, now = g.waveDef(g.wave), next = g.waveDef(g.wave + 1);
+  const newRoom = next.room !== now.room;
+  const pool = next.boss ? BOSS : hpLeft < 0.25 ? CLOSE : g.offers.some((o) => o.type === "item" && o.rarity === 3) ? HEIRLOOM : newRoom ? ROOM[next.room] : flawless ? FLAWLESS : g.coins >= g.offers.reduce((sum, o) => sum + o.price, 0) ? RICH : CHAT;
+  const lines = pool.filter(([hero]) => hero !== g.hero);
+  const [hero, text] = lines[g.wave % lines.length];
+  return { hero, happy: pool === FLAWLESS || pool === RICH || pool === HEIRLOOM, text: text.replace("{boss}", next.boss ? inSentence(ENEMIES[next.boss].name) : ""), aboutRoom: pool === ROOM[next.room] };
+}
+
+/** Name mitten im Satz: „der Vollautomat“, „das Küchenwunder 3000“, aber „HELFI“ */
+const inSentence = (name: string): string => name.replace(/^Der /, "der ").replace(/^Küchenwunder/, "das Küchenwunder");
+
+/** Wer am Tisch sitzt */
+export const guests = (hero: HeroId): HeroId[] => HERO_IDS.filter((h) => h !== hero);

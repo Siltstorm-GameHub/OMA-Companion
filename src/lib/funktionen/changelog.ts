@@ -30,6 +30,26 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "In OMAgeddon kommt jetzt Besuch: Nach Welle 3, 6 und 9 sitzt der Gast des Tages mit am Küchentisch und macht dir ein Angebot. Jeder Wochentag hat seinen eigenen Gast.",
+    details: "- **Montag, Postbote Günther:** verkauft dir ein Überraschungspaket\n- **Dienstag, Dr. Weber:** gibt dir mehr Leben, dafür machst du weniger Schaden\n- **Mittwoch, Flohmarkt-Rudi:** kauft eine Waffe zum doppelten Verkaufspreis\n- **Donnerstag, Enkelin Mia:** verbessert eine Waffe um eine Stufe\n- **Freitag, Frau Krause:** tauscht einen Gegenstand gegen einen selteneren\n- **Samstag, der Kater:** Das Angebot, auf dem er liegt, kostet ein Drittel weniger\n- **Sonntag, HELFI:** gibt dir Münzen, dafür wird die nächste Welle härter\n- **Wochenlauf:** Dort sitzt die ganze Woche derselbe Gast am Tisch, damit alle dieselben Bedingungen haben",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon musst du am Küchentisch jetzt öfter überlegen: Nach Welle 5 steigen die Preise stärker, und deine Münzen reichen meist nur noch für zwei oder drei der vier Angebote.",
+    details: "- **Zum Ausgleich:** Gegner halten in den späten Wellen weniger aus und treffen etwas schwächer, und HELFI und RABATTO haben weniger Leben\n- **Schwierigkeit:** Alle fünf Stufen sollen sich ungefähr so schwer anfühlen wie vorher\n- **Endlos-Modus:** Dort steigen die Preise nur wenig",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "In OMAgeddon gibt es Gegenstände jetzt auch als Sonntagsstück und als Erbstück, mit größeren Vorteilen für mehr Münzen. Außerdem passen die Angebote am Küchentisch besser zu dir.",
+    details: "- **Sonntagsstück und Erbstück:** Du erkennst sie am feinen Teller. Nachteile und Wirkung sind wie beim Alltagsstück. Erbstücke gibt es ab Welle 5, und beide kommen mit jeder Welle öfter\n- **Passende Waffen:** Sind deine Plätze voll, bekommst du meistens Waffen, die du verschmelzen kannst. Ab Welle 7 liegt selten eine Waffe der Stufe 3 auf dem Tisch\n- **Endgegner:** Besiegst du einen, bekommst du 30 Münzen, und im nächsten Laden liegt ein Sonntagsstück oder etwas noch Besseres\n- **Neu auftischen:** Es kommen immer andere Gegenstände als gerade eben\n- **Vor der letzten Welle:** Rentenbescheid und Sparschwein werden nicht mehr angeboten, weil sie dann nichts mehr bringen",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Küchentisch in OMAgeddon ist jetzt wirklich einer: Zwischen den Wellen sitzt du mit dem Kaffeekränzchen in Omas Küche, und auf dem gedeckten Tisch stehen vier Angebote.",
+    details: "- **Kaffeekränzchen:** Am Tisch sitzen die vier Figuren, mit denen du gerade nicht spielst. Eine davon sagt etwas zu deinem Lauf oder gibt dir einen Tipp für den nächsten Raum\n- **Vorher und nachher:** Bei Gegenständen siehst du schon vor dem Kauf, wie sich deine Werte ändern\n- **Passende Waffen:** Ein grüner Rahmen zeigt, welche Waffe du mit einer von deinen verschmelzen kannst\n- **Zurücklegen:** Einen Kauf kannst du rückgängig machen, bis du neu auftischen lässt oder die nächste Welle startest. Waffen, die du schon verschmolzen oder verkauft hast, lassen sich nicht zurücklegen\n- **Neue Bilder:** Alle Gegenstände sind neu gezeichnet\n- **Gleich geblieben:** Ranglisten und Freischaltungen. Läufe, die du vor dem Update angefangen hast, lassen sich nicht mehr fortsetzen",
+  },
+  {
     date: "2026-12-27", feature: "omageddon", kind: "update",
     text: "Der Kurpark in OMAgeddon ist schöner geworden, mit blühenden Beeten, Hecken, Laternen, Tauben und Enten im Brunnen. Deine Waffen verdecken die Figur außerdem nicht mehr so stark, ihre Reichweite bleibt gleich.",
   },

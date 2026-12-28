@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { GAME_VERSION, HERO_IDS } from "./data";
+import { GUEST_IDS } from "./guests";
 import { isAllowedStart, MAX_FRAMES, MAX_INPUTS, verifyRun } from "./verify";
 
 const ALL = ["pan", "teeth", "spray", "hilde", "rosi", "gerda", "heinz"];
@@ -35,8 +36,8 @@ test("Nur Freigeschaltetes darf starten", () => {
 
 test("Spiel geändert? Dann GAME_VERSION erhöhen und den Fingerabdruck hier anpassen", () => {
   const print = (["needles", "cane", "yarn", "pan", "teeth", "spray"] as const).map((w, i) => {
-    const { game } = playBot(100 + i, w, 14, { hero: HERO_IDS[i % 5], unlocked: ALL, danger: 1 + (i % 5) });
+    const { game } = playBot(100 + i, w, 14, { hero: HERO_IDS[i % 5], unlocked: ALL, danger: 1 + (i % 5), guest: GUEST_IDS[i] });
     return `${game.score}/${game.frame}`;
   }).join(" ");
-  assert.deepEqual({ version: GAME_VERSION, print }, { version: 8, print: "19390/22463 34658/23211 42224/22224 59190/24246 13025/9374 21005/20956" });
+  assert.deepEqual({ version: GAME_VERSION, print }, { version: 9, print: "20260/19858 32949/21869 43544/25002 55110/24481 75525/22342 18410/21211" });
 });

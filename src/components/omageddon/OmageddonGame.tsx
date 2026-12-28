@@ -168,7 +168,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   useEffect(() => {
     const s = started.current;
     if (!playing || !host.current || !s) return;
-    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario }, sync, (x) => void submit(x), setStick, store, resume.current ?? undefined);
+    const r = new GameRunner(host.current, s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario, guest: s.guest }, sync, (x) => void submit(x), setStick, store, resume.current ?? undefined);
     setRun(r);
     if (process.env.NODE_ENV !== "production") (window as unknown as { omageddon?: GameRunner }).omageddon = r;
     // Neu laden, Tab schließen oder App wechseln: den genauen Stand sichern
@@ -189,7 +189,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
     if (!s.weekly) setDanger(level);
-    void run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario });
+    void run?.restart(s.seed, s.weapon, { hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario, guest: s.guest });
   };
 
   // Controller: in allen Menüs Fokus bewegen (A wählt, B zurück), im Spiel pausiert Start
