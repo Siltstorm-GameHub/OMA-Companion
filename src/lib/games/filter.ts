@@ -38,6 +38,8 @@ export interface GameListItem {
   /** Anzahl Mitglieder mit dem Spiel in "Zockt gerade" (Profil-Lieblingsspiele) */
   playingCount:  number;
   createdAt:     string;
+  /** Für Shop-Link und Hochformat-Bild ("Was zocken wir?") */
+  steamAppId?:   number | null;
   myRating:      number | null;
   myStatus:      SwipeStatus | null;
 }

@@ -31,6 +31,17 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "gameswipe", kind: "update",
+    text: "„Was zocken wir?“ ist neu: Tippe einfach die Gesichter deiner Runde an, und du bekommst einen klaren Favoriten samt Begründung und die weiteren passenden Spiele.",
+    details:
+      "- Wer gerade online ist, steht vorn, danach die Leute mit den meisten Matches. Dein Team oder die letzte Runde holst du mit einem Tipp dazu.\n" +
+      "- Bei jedem Spiel siehst du, wer es hat, wem es fehlt und wer es holen will. Fehlt es jemandem, stehen Preis und Rabatt gleich dabei.\n" +
+      "- Du kannst nach kurzen Runden, kostenlosen Spielen und Genre filtern.\n" +
+      "- „Zufall“ mischt die Karten und zieht ein Spiel. Über „Runde planen“ legst du direkt ein Event an.\n" +
+      "- Mit „Teilen“ schickst du einen Link, der genau diese Runde öffnet.\n" +
+      "- Mit „Nicht meins“ weggewischte Spiele können nach unten rutschen. Von wem das kommt, zeigen wir nicht.",
+  },
+  {
+    date: "2026-12-28", feature: "gameswipe", kind: "update",
     text: "GameSwipe sieht neu aus: Das Spielbild füllt die ganze Karte, und du siehst sofort, wer schon am Start ist. Die Knöpfe gibt es jetzt auch am Handy, und ein kurzer, schneller Wisch reicht.",
     details:
       "- Beim Ziehen färbt sich die ganze Karte, bis klar ist, was du wählst.\n" +

@@ -15,7 +15,7 @@ import {
 } from "./draft";
 import { igdbConfigured, searchIgdbGames } from "./igdb";
 import { fetchCombinedDraft } from "./sources";
-import type { GroupGameInfo } from "./group";
+import { mixedGames, type GroupGameInfo, type GroupInfo } from "./group";
 import { DAILY_FILL_LIMIT, FILLABLE_FIELDS, applicableFills, type FillableField } from "./edits";
 import type { GameListItem } from "./filter";
 import { playGenresOf } from "./play-genres";
@@ -147,7 +147,7 @@ export async function listApprovedGames(userId: string | undefined): Promise<Gam
       ratingSum: g.ratingSum, ratingCount: g.ratingCount, inCount: g.inCount, wishCount: g.wishCount,
       priceCents: g.priceCents, discountPercent: g.discountPercent, subscriptions: g.subscriptions,
       playingCount: holders.filter(h => h.games.some(f => favoriteMatchesGame(f, g))).length,
-      createdAt: g.createdAt.toISOString(),
+      createdAt: g.createdAt.toISOString(), steamAppId: g.steamAppId,
       myRating: my?.rating ?? null,
       myStatus: effectiveStatus(my),
     };
@@ -801,30 +801,63 @@ export async function getGameListInfo(name: string | null): Promise<GameListInfo
 
 export const GROUP_MAX_MEMBERS = 16;
 
-export interface GroupMember { id: string; name: string; image: string | null }
+export interface GroupMember { id: string; name: string; image: string | null; online: boolean }
+
+/** Online = Lebenszeichen in den letzten zwei Minuten (wie /api/presence) */
+const ONLINE_MS = 2 * 60_000;
 
 /** Mitglieder für die Auswahl im Gruppen-Finder (zuletzt aktive zuerst) */
 export async function listGroupCandidates(): Promise<GroupMember[]> {
   const users = await prisma.user.findMany({
     where: { deletedAt: null, leftServerAt: null },
-    select: { id: true, name: true, username: true, image: true },
+    select: { id: true, name: true, username: true, image: true, lastActiveAt: true },
     orderBy: [{ lastActiveAt: { sort: "desc", nulls: "last" } }, { name: "asc" }],
     take: 500,
   });
-  return users.map(u => ({ id: u.id, name: u.username ?? u.name ?? "Unbekannt", image: u.image }));
+  const since = Date.now() - ONLINE_MS;
+  return users.map(u => ({
+    id: u.id, name: u.username ?? u.name ?? "Unbekannt", image: u.image, online: (u.lastActiveAt?.getTime() ?? 0) > since,
+  }));
+}
+
+/** Mit wem man die meisten Spiele gemeinsam hat (beide "Am Start"), häufigste zuerst */
+export async function listTopMatches(userId: string, limit = 12): Promise<string[]> {
+  const mine = await prisma.gameReaction.findMany({ where: { userId, ...IN_WHERE, game: { status: "APPROVED" } }, select: { gameId: true } });
+  if (mine.length === 0) return [];
+  const rows = await prisma.gameReaction.groupBy({
+    by: ["userId"],
+    where: { gameId: { in: mine.map(m => m.gameId) }, ...IN_WHERE, userId: { not: userId }, user: { deletedAt: null, leftServerAt: null } },
+    _count: { gameId: true },
+    orderBy: { _count: { gameId: "desc" } },
+    take: limit,
+  });
+  return rows.map(r => r.userId);
+}
+
+/** Eigene Teams mit ihren Mitgliedern (Runde mit einem Tipp) */
+export async function listMyTeams(userId: string): Promise<{ id: string; name: string; memberIds: string[] }[]> {
+  const teams = await prisma.squad.findMany({
+    where: { hidden: false, memberships: { some: { userId } } },
+    select: { id: true, name: true, memberships: { select: { userId: true }, where: { user: { deletedAt: null } }, orderBy: { joinedAt: "asc" } } },
+    orderBy: { name: "asc" },
+  });
+  return teams.map(t => ({ id: t.id, name: t.name, memberIds: t.memberships.map(m => m.userId) })).filter(t => t.memberIds.length > 1);
 }
 
 /**
  * Wer aus der Gruppe hat welches Spiel ("Hab ich" oder als Lieblingsspiel im Profil) und wer würde
  * es zocken. Nur freigeschaltete Spiele, bei denen mindestens einer aus der Gruppe etwas markiert hat.
+ *
+ * "Nicht meins" ist privat: `mixed` nennt nur Spiele, die irgendwer aus der Runde abgelehnt hat, nie wen, und
+ * bleibt leer, solange sich das einer einzelnen Person zuordnen ließe (mixedGames in group.ts).
  */
-export async function groupOwnership(userIds: string[]): Promise<Record<string, GroupGameInfo>> {
+export async function groupOwnership(userIds: string[], viewerId: string): Promise<GroupInfo> {
   const ids = [...new Set(userIds)].slice(0, GROUP_MAX_MEMBERS);
-  if (ids.length === 0) return {};
+  if (ids.length === 0) return { games: {}, mixed: [] };
   const [games, reactions, users] = await Promise.all([
     prisma.game.findMany({ where: { status: "APPROVED" }, select: { id: true, steamAppId: true, nameKey: true, aliases: true } }),
     prisma.gameReaction.findMany({
-      where: { userId: { in: ids }, OR: [{ status: { in: ["in", "wish"] } }, { status: null, OR: [{ owns: true }, { wantPlay: true }] }] },
+      where: { userId: { in: ids }, OR: [{ status: { in: ["in", "wish", "out"] } }, { status: null, OR: [{ owns: true }, { wantPlay: true }] }] },
       select: { userId: true, gameId: true, status: true, owns: true, wantPlay: true },
     }),
     prisma.user.findMany({ where: { id: { in: ids }, favoriteGamesJson: { not: null } }, select: { id: true, favoriteGamesJson: true } }),
@@ -847,7 +880,8 @@ export async function groupOwnership(userIds: string[]): Promise<Record<string, 
       if (g && !entry(g.id).owners.includes(u.id)) entry(g.id).owners.push(u.id);
     }
   }
-  return out;
+  const decisions = reactions.map(r => ({ userId: r.userId, gameId: r.gameId, out: effectiveStatus(r) === "out" }));
+  return { games: out, mixed: mixedGames(decisions, viewerId).filter(id => approved.has(id)) };
 }
 
 // ── Ergänzungen durch Mitglieder ─────────────────────────────────────────────
