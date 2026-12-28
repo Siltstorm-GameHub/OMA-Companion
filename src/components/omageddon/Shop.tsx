@@ -7,7 +7,7 @@
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Coins, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
-import { ENEMIES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, STAT_INFO, WEAPONS, type Rarity, type StatKey } from "@/lib/omageddon/data";
+import { ENEMIES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
 import { GUESTS, guestTalk, visitResult } from "@/lib/omageddon/guests";
@@ -89,6 +89,23 @@ function Change({ k, from, to }: { k: StatKey; from: number; to: number }) {
   );
 }
 
+/** „+4 % Volltreffer“ */
+const bonusText = (s: SetDef): string => (Object.entries(s.bonus) as [StatKey, number][]).map(([k, v]) => `+${v}${STAT_INFO[k].unit.replace(" ", "\u00a0")} ${STAT_INFO[k].label}`).join(", ");
+/** Lohnt es sich, das Set zu zeigen? Ohne Freischaltungen gibt es von manchen nur ein Teil */
+const isPossible = (g: OmageddonEngine, s: SetDef): boolean => s.items.filter((id) => g.owns(id) || g.sells(id)).length > 1;
+
+/** Zu welchem Set ein Angebot gehört und was der Kauf dafür bringt */
+function SetLine({ g, id }: { g: OmageddonEngine; id: string }) {
+  const set = setOf(id);
+  if (!set || !isPossible(g, set)) return null;
+  const old = g.owns(id), n = g.setCount(set) + (old ? 0 : 1);
+  return (
+    <p className={`mt-1.5 rounded px-1.5 py-1 leading-snug ${!old && n > 1 ? "bg-[#ffe3a1]" : "bg-[#f1e5cf]"}`}>
+      <b>{set.name} <span className="whitespace-nowrap">{n} von 3</span></b>{!old && n > 1 && <>: {n === 3 ? set.effect : bonusText(set)}</>}
+    </p>
+  );
+}
+
 function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine; send: Send }) {
   const boughtAt = useRef(0);
   const item = o.type === "item" ? ITEM_BY_ID.get(o.id)! : null;
@@ -118,6 +135,7 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
             <>
               <ul>{(Object.entries(itemStats(o.id, rarity)) as [StatKey, number][]).map(([k, v]) => <Change key={k} k={k} from={g.stats[k]} to={k === "maxHp" ? Math.max(1, g.stats[k] + v) : g.stats[k] + v} />)}</ul>
               {item.effect && <p className="mt-1">{item.effect}</p>}
+              <SetLine g={g} id={o.id} />
             </>
           ) : o.type === "weapon" && (
             <>
@@ -246,6 +264,48 @@ function StatList({ g }: { g: OmageddonEngine }) {
   );
 }
 
+/** Angefangene Sets; antippen zeigt die Teile und was sie zusammen bringen */
+function Sets({ g }: { g: OmageddonEngine }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const started = SETS.filter((s) => g.setCount(s) > 0 && isPossible(g, s)).sort((a, b) => g.setCount(b) - g.setCount(a));
+  const set = started.find((s) => s.id === picked);
+  if (!started.length) return null;
+  const n = set ? g.setCount(set) : 0;
+  return (
+    <div className="mt-3">
+      <h3 className="mb-2 font-bold">Deine Sets</h3>
+      <div className="flex flex-wrap gap-2">
+        {started.map((s) => {
+          const have = g.setCount(s);
+          return (
+            <button key={s.id} type="button" aria-expanded={set === s} onClick={() => setPicked(set === s ? null : s.id)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-control border-2 px-3 text-sm font-bold ${have === 3 ? "border-coin text-coin" : have === 2 ? "border-primary" : "border-line-strong text-muted"} ${set === s ? "bg-surface-3" : ""}`}>
+              {s.name} <span className="whitespace-nowrap font-normal">{have} von 3</span>
+            </button>
+          );
+        })}
+      </div>
+      {set && (
+        <div className="mt-2 rounded-control bg-canvas p-3 text-sm" aria-live="polite">
+          <ul className="flex flex-wrap gap-x-4 gap-y-2">
+            {set.items.map((id) => {
+              const own = g.owns(id);
+              return (
+                <li key={id} className="flex items-center gap-2">
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full bg-[#fff8ea] ${own ? "" : "opacity-45 grayscale"}`}><Pic src={itemIcon(id)} className="size-7" /></span>
+                  <span className="leading-tight">{ITEM_BY_ID.get(id)!.name}<span className="block text-xs text-muted">{own ? "hast du" : g.sells(id) ? "fehlt noch" : "noch nicht freigeschaltet"}</span></span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={`mt-2 ${n > 1 ? "font-semibold" : "text-muted"}`}>Mit 2 Teilen: {bonusText(set)}{n > 1 && " (aktiv)"}</p>
+          <p className={n > 2 ? "font-semibold text-coin" : "text-muted"}>Mit 3 Teilen: {set.effect}{n > 2 && " (aktiv)"}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Weapons({ g, send }: { g: OmageddonEngine; send: Send }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [item, setItem] = useState<string | null>(null);
@@ -289,6 +349,7 @@ function Weapons({ g, send }: { g: OmageddonEngine; send: Send }) {
             ))}
           </div>
           {shown && <div className="mt-2 text-sm"><p className="font-bold">{ITEM_BY_ID.get(shown.id)!.name}{shown.rarity > 1 && ` (${RARITIES[shown.rarity].name})`}</p><StatLines stats={itemStats(shown.id, shown.rarity)} />{ITEM_BY_ID.get(shown.id)!.effect && <p className="font-semibold text-coin">{ITEM_BY_ID.get(shown.id)!.effect}</p>}</div>}
+          <Sets g={g} />
         </>
       )}
     </section>

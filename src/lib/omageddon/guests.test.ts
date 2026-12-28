@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { GUEST, itemStats, MAX_TIER, SAVING_ITEMS, type GuestId } from "./data";
+import { GUEST, itemStats, MAX_TIER, SAVING_ITEMS, SETS, type GuestId } from "./data";
 import { Cmd, encodeInput, OmageddonEngine, replay } from "./engine";
 import { GUEST_IDS, GUESTS, guestTalk, visitResult } from "./guests";
 import { guestOn, weeklyRun } from "./weekly";
@@ -70,7 +70,9 @@ test("Frau Krause tauscht samt Werten, aber keine Erbstücke", () => {
   const got = g.visit!.item!;
   assert.ok(got.rarity === 2 && got.id !== "rollator" && g.items.length === 2);
   const soup = itemStats("suppe", 3), gift = itemStats(got.id, 2);
-  for (const k of Object.keys(base) as (keyof typeof base)[]) assert.equal(g.stats[k], base[k] + (soup[k] ?? 0) + (gift[k] ?? 0), k);
+  // Ergibt der Tausch zufällig zwei Teile eines Sets, kommt dessen Bonus dazu
+  const bonus = SETS.find((s) => g.setCount(s) > 1)?.bonus ?? {};
+  for (const k of Object.keys(base) as (keyof typeof base)[]) assert.equal(g.stats[k], base[k] + (soup[k] ?? 0) + (gift[k] ?? 0) + (bonus[k] ?? 0), k);
 });
 
 test("Gekauftes, das Frau Krause mitgenommen hat, lässt sich nicht zurücklegen", () => {

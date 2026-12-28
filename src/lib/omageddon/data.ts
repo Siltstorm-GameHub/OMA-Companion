@@ -181,10 +181,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 7, push: 0.3, group: 99 },
   guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
   barista: { name: "Der Vollautomat", radius: 80, hp: 1100, hpPerWave: 0, speed: 1.05, damage: 3, coins: 0, push: 0, group: 1, boss: true },
-  rabatto: { name: "RABATTO", radius: 74, hp: 9100, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  rabatto: { name: "RABATTO", radius: 74, hp: 9900, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von RABATTO, übernimmt dessen restliches Leben */
   sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 6, coins: 0, push: 0, group: 1, boss: true },
-  helfi: { name: "HELFI", radius: 70, hp: 9800, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  helfi: { name: "HELFI", radius: 70, hp: 10600, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von HELFI, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
 };
@@ -209,7 +209,7 @@ export const RABATTO = { every: 150, aim: 40, wheelBelow: 0.68, spin: 110, sello
 export const PRIZES = ["Rollkoffer!", "Heizdecken!", "Geschenke!", "Trostpreis!"] as const;
 
 /** Nach dem ersten Endgegner legen Gegner je Welle zusätzlich zu: Anteil Leben, Schaden */
-export const LATE = { from: 5, hp: 0.12, damage: 0.85 };
+export const LATE = { from: 5, hp: 0.15, damage: 0.95 };
 
 /** Saugroboter: Pause, Zielen, Raserei bis zum Aufprall, Benommenheit (Ticks) */
 export const VACUUM = { rest: 110, range: 430, aim: 42, rush: 7.4, maxRush: 110, stunned: 60 };
@@ -244,9 +244,9 @@ export interface DangerDef {
 export const DANGERS: DangerDef[] = [
   { name: "Kaffeeklatsch", text: "Zum Reinkommen: weniger und schwächere Gegner.", hp: 0.72, damage: 0.55, size: 0.8, speed: 0.9, boss: 0.42, elite: 0, score: 1 },
   { name: "Hausputz", text: "Jetzt wird es ernst: mehr Gegner, die härter zuschlagen.", hp: 1, damage: 0.95, size: 0.95, speed: 1, boss: 0.75, elite: 0, score: 1.3 },
-  { name: "Großeinkauf", text: "Verstärkte Gegner mischen mit. Sie sind größer, zäher und lassen mehr Münzen fallen.", hp: 1.2, damage: 1.1, size: 1, speed: 1, boss: 1.1, elite: 0.05, score: 1.6 },
-  { name: "Schlussverkauf", text: "Alle haben es eilig: schnellere Gegner und mehr verstärkte.", hp: 1.4, damage: 1.25, size: 1.05, speed: 1.06, boss: 1.25, elite: 0.07, score: 2 },
-  { name: "OMAgeddon", text: "Alles auf einmal, und im Finale bekommt der Endgegner Hilfe.", hp: 1.6, damage: 1.4, size: 1.1, speed: 1.1, boss: 1.35, elite: 0.09, score: 2.5, helper: true },
+  { name: "Großeinkauf", text: "Verstärkte Gegner mischen mit. Sie sind größer, zäher und lassen mehr Münzen fallen.", hp: 1.2, damage: 1.1, size: 1, speed: 1, boss: 1.15, elite: 0.05, score: 1.6 },
+  { name: "Schlussverkauf", text: "Alle haben es eilig: schnellere Gegner und mehr verstärkte.", hp: 1.45, damage: 1.25, size: 1.05, speed: 1.06, boss: 1.35, elite: 0.07, score: 2 },
+  { name: "OMAgeddon", text: "Alles auf einmal, und im Finale bekommt der Endgegner Hilfe.", hp: 1.65, damage: 1.4, size: 1.1, speed: 1.1, boss: 1.45, elite: 0.09, score: 2.5, helper: true },
 ];
 export const MAX_DANGER = DANGERS.length;
 /** Verstärkte Gegner: Faktoren */
@@ -352,7 +352,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 9;
+export const GAME_VERSION = 10;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -466,7 +466,7 @@ export const FIRST_BOSS_WAVE = SCENARIOS.haus.waves.findIndex((w) => w.boss) + 1
 export const ENDLESS = {
   name: "Ein Stück geht noch", maxWave: 40, seconds: 45, bossSeconds: 70, bossEvery: 5,
   /** Leben der Gegner je Welle nach der letzten: mal so viel; Schaden: plus so viel; Tempo: plus dieser Anteil, höchstens speedMax */
-  growth: 1.33, damage: 3, speed: 0.025, speedMax: 0.5, bossHp: 11000,
+  growth: 1.38, damage: 4, speed: 0.025, speedMax: 0.5, bossHp: 11000,
 };
 
 /** Welle des Endlos-Modus: gemischt aus dem ganzen Szenario, für denselben Startwert immer gleich. */
@@ -554,12 +554,36 @@ export function itemStats(id: string, rarity: Rarity): Partial<Stats> {
   return out;
 }
 
+/** Zahlen zu den Wirkungen vollständiger Sets */
+export const SET_FX = { crit: 2.3, healEvery: 20, heal: 6, moving: 0.75 };
+
+export type SetId = "klatsch" | "lesen" | "praxis" | "spazieren" | "sparen" | "feierabend";
+export interface SetDef {
+  id: SetId; name: string; items: [string, string, string];
+  /** Mit zwei verschiedenen Teilen */
+  bonus: Partial<Stats>;
+  /** Mit allen dreien, umgesetzt in engine.ts */
+  effect: string;
+}
+/** Drei Gegenstände, die zusammengehören. Es zählt, ob man ein Teil hat; Anzahl und Seltenheit sind egal. */
+export const SETS: SetDef[] = [
+  { id: "klatsch", name: "Kaffeepause", items: ["kaffee", "eierlikoer", "suppe"], bonus: { attackSpeed: 4 }, effect: "Der Kaffee wirkt nach der Hälfte der Welle noch einmal." },
+  { id: "lesen", name: "Lesestunde", items: ["lesebrille", "kreuzwort", "lupe"], bonus: { crit: 4 }, effect: `Volltreffer machen ${SET_FX.crit.toLocaleString("de-DE")}-fachen statt doppelten Schaden.` },
+  { id: "praxis", name: "Sprechstunde", items: ["salbe", "hoergeraet", "haftcreme"], bonus: { regen: 2 }, effect: `Nach je ${SET_FX.healEvery} besiegten Gegnern heilst du ${SET_FX.heal} Leben.` },
+  { id: "spazieren", name: "Spaziergang", items: ["struempfe", "rollator", "strickjacke"], bonus: { speed: 4 }, effect: `Solange du läufst, tun Treffer ${Math.round((1 - SET_FX.moving) * 100)} % weniger weh.` },
+  { id: "sparen", name: "Sparstrumpf", items: ["rente", "sparschwein", "kittel"], bonus: { pension: 4 }, effect: "Einmal je Laden lässt du gratis neu auftischen." },
+  { id: "feierabend", name: "Feierabend", items: ["kissen", "heizdecke", "gartenzwerg"], bonus: { maxHp: 4 }, effect: "Das Sofakissen fängt in jeder Welle einen Treffer mehr ab." },
+];
+export const setOf = (item: string): SetDef | undefined => SETS.find((s) => s.items.includes(item));
+
 /** Angebote im Laden (Wellen zählen ab der gerade geschafften) */
 export const SHOP = {
   /** Aufschlag auf alle Preise je Welle. Ab Welle `lateFrom` kommt `late` dazu, damit man auch mit vollem Beutel wählen muss. Im Endlos-Modus gilt stattdessen der feste Aufschlag `endless`. */
   inflation: 0.12, lateFrom: 5, late: 0.3, endless: 0.2, tierPrice: [1, 2.1, 4.2],
   /** Anteil der Waffen, wenn nicht ohnehin eine kommt */
   weapon: 0.18,
+  /** So oft ist ein Gegenstand ein fehlendes Teil eines angefangenen Sets */
+  set: 0.2,
   /** Freie Plätze: So oft kommt eine Waffe, die man schon hat */
   own: 0.4,
   /** Alle Plätze voll: So oft passt die Waffe zum Verschmelzen */

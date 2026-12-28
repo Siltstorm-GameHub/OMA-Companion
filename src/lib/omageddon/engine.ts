@@ -6,9 +6,9 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CURVE, GIFT, GUIDE, SUITCASE, bossesOf, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, HELFI, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, TURRET,
-  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type StatKey, type Stats, type WaveDef,
+  SCENARIOS, UPGRADES, VACUUM, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
 } from "./data";
 import { clamp, DIR_X, DIR_Y, DIRS, Rng } from "./math";
@@ -281,6 +281,10 @@ export class OmageddonEngine {
   upgrades: { stat: StatKey; value: number }[] = [];
   offers: Offer[] = [];
   rerolls = 0;
+  /** Wie oft davon gratis */
+  private freeRerolls = 0;
+  /** Sets mit mindestens zwei Teilen: Ihr Bonus steckt schon in den Werten */
+  private setBonus: SetId[] = [];
   /** Gast am Tisch in diesem Laden */
   visit: Visit | null = null;
   /** HELFIs Hilfe: In der nächsten Welle kommen mehr und zähere Gegner */
@@ -370,8 +374,8 @@ export class OmageddonEngine {
     return xpNeeded(this.level);
   }
   get rerollPrice(): number {
-    const paid = this.hero === "gerda" ? this.rerolls - 1 : this.rerolls;
-    return paid < 0 ? 0 : 2 + this.wave + paid * (1 + Math.floor(this.wave / 2));
+    if (this.freeRerolls < (this.hero === "gerda" ? 1 : 0) + (this.fullSet("sparen") ? 1 : 0)) return 0;
+    return 2 + this.wave + (this.rerolls - this.freeRerolls) * (1 + Math.floor(this.wave / 2));
   }
   sellPrice(w: Weapon): number {
     return Math.floor(WEAPONS[w.id].price * SHOP.tierPrice[w.tier - 1] * 0.4);
@@ -418,9 +422,30 @@ export class OmageddonEngine {
     return i === 0;
   }
 
+  /** Hat die Figur diesen Gegenstand? */
+  owns(id: string): boolean {
+    return !!this.own[id];
+  }
+  /** Kann der Gegenstand in diesem Lauf im Laden liegen? */
+  sells(id: string): boolean {
+    return this.itemPool.some((i) => i.id === id);
+  }
+  /** So viele verschiedene Teile eines Sets sind da */
+  setCount(s: SetDef): number {
+    let n = 0;
+    for (const id of s.items) if (this.own[id]) n++;
+    return n;
+  }
+  private fullSet(id: SetId): boolean {
+    const s = SETS.find((x) => x.id === id);
+    return !!s && this.setCount(s) === 3;
+  }
+
   /** Kaffee wirkt gerade? */
   get wired(): boolean {
-    return !!this.own.kaffee && this.waveLength - this.waveTicks < ITEM_FX.coffee;
+    if (!this.own.kaffee) return false;
+    const past = this.waveLength - this.waveTicks, half = this.waveLength / 2;
+    return past < ITEM_FX.coffee || (past >= half && past < half + ITEM_FX.coffee && this.fullSet("klatsch"));
   }
   /** Heizdecke wärmt gerade? */
   get cosy(): boolean {
@@ -466,8 +491,10 @@ export class OmageddonEngine {
     if (cmd >= Cmd.Sell && cmd < Cmd.Sell + MAX_WEAPONS) return this.sell(cmd - Cmd.Sell);
     if (cmd === Cmd.Reroll) {
       if (this.coins < this.rerollPrice) return false;
-      this.coins -= this.rerollPrice;
+      const price = this.rerollPrice;
+      this.coins -= price;
       this.rerolls++;
+      if (price === 0) this.freeRerolls++;
       if (this.visit && this.offers[this.visit.spot]?.sold) this.visit.spot = -1;
       this.rollOffers();
       this.nap();
@@ -510,6 +537,7 @@ export class OmageddonEngine {
       Object.assign(r, { uid: w.uid, tier: w.tier, merged: true });
     }
     r.maxHp = this.stats.maxHp - r.maxHp;
+    this.syncSets();
     return true;
   }
 
@@ -525,6 +553,18 @@ export class OmageddonEngine {
     this.own[id]--;
     const at = this.items.findIndex((x) => x.id === id && x.rarity === rarity);
     if (--this.items[at].count === 0) this.items.splice(at, 1);
+  }
+
+  /** Set-Boni an die vorhandenen Teile anpassen, nach jeder Änderung an den Gegenständen */
+  private syncSets(): void {
+    for (const s of SETS) {
+      const on = this.setBonus.includes(s.id), due = this.setCount(s) >= 2;
+      if (on === due) continue;
+      const bonus = { ...s.bonus };
+      if (on) for (const key of Object.keys(bonus) as StatKey[]) bonus[key] = -bonus[key]!;
+      this.addStats(bonus);
+      this.setBonus = on ? this.setBonus.filter((id) => id !== s.id) : [...this.setBonus, s.id];
+    }
   }
 
   /** Angebot des Gastes annehmen; das lässt sich nicht zurücknehmen */
@@ -565,6 +605,7 @@ export class OmageddonEngine {
       this.coins += v.coins;
       this.helped = true;
     }
+    this.syncSets();
     v.done = true;
     return true;
   }
@@ -605,6 +646,7 @@ export class OmageddonEngine {
     o.sold = false;
     o.locked = r.locked;
     delete o.receipt;
+    this.syncSets();
     return true;
   }
 
@@ -657,7 +699,7 @@ export class OmageddonEngine {
     this.still = 0;
     this.slide = this.wrapped = 0;
     this.curveIn = CURVE.first;
-    this.shield = this.own.kissen ?? 0;
+    this.shield = (this.own.kissen ?? 0) + (this.fullSet("feierabend") ? 1 : 0);
     this.soups = this.own.suppe ?? 0;
     this.sprint = 0;
     this.zapIn = ITEM_FX.zapEvery;
@@ -715,7 +757,7 @@ export class OmageddonEngine {
 
   private openShop(): void {
     this.phase = "shop";
-    this.rerolls = 0;
+    this.rerolls = this.freeRerolls = 0;
     this.rollOffers();
     this.visit = this.guest && !this.endless && this.wave % GUEST.every === 0 ? { id: this.guest, done: false, spot: -1 } : null;
     if (this.visit?.id === "kater") {
@@ -744,7 +786,10 @@ export class OmageddonEngine {
       // Im ersten Laden sind zwei Waffen sicher, sonst rund ein Drittel
       const weapon = i === 0 || (i === 1 && this.wave === 1) || (!(treat && i === 3) && this.rng.next() < SHOP.weapon) ? this.rollWeapon() : null;
       if (weapon) { this.offers.push(weapon); continue; }
-      let item = this.itemPool[this.rng.int(this.itemPool.length)];
+      // Fehlende Teile angefangener Sets kommen etwas öfter
+      const wanted = this.itemPool.filter((x) => !used.has(x.id) && !this.own[x.id] && SETS.some((s) => s.items.includes(x.id) && this.setCount(s) > 0));
+      const from = wanted.length && this.rng.next() < SHOP.set ? wanted : this.itemPool;
+      let item = from[this.rng.int(from.length)];
       while (used.has(item.id)) item = this.itemPool[this.rng.int(this.itemPool.length)];
       used.add(item.id);
       let rarity = this.rollRarity();
@@ -1662,7 +1707,7 @@ export class OmageddonEngine {
     }
     this.hitBy = by;
     const armor = this.stats.armor;
-    const damage = Math.max(1, Math.round(armor >= 0 ? raw / (1 + armor / 12) : raw * (1 - armor / 12)));
+    const damage = Math.max(1, Math.round((armor >= 0 ? raw / (1 + armor / 12) : raw * (1 - armor / 12)) * (this.moveDir > 0 && this.fullSet("spazieren") ? SET_FX.moving : 1)));
     this.hp -= damage;
     this.hurtThisWave = true;
     this.hurtCd = HURT_COOLDOWN;
@@ -1693,7 +1738,7 @@ export class OmageddonEngine {
   // ── Waffen ──
 
   private updateWeapons(): void {
-    const n = this.weapons.length;
+    const n = this.weapons.length, critFactor = this.fullSet("lesen") ? SET_FX.crit : 2;
     for (let slot = 0; slot < n; slot++) {
       const w = this.weapons[slot];
       const def = WEAPONS[w.id];
@@ -1719,7 +1764,7 @@ export class OmageddonEngine {
       w.since = 0;
       const crit = this.rng.next() * 100 < this.stats.crit;
       const luck = this.hero === "gerda" ? this.rng.range(GAMBLE.low, GAMBLE.high) : 1;
-      const damage = Math.max(1, Math.round(def.damage[t] * luck * Math.max(0.1, 1 + this.stats.damage / 100) * (crit ? 2 : 1)));
+      const damage = Math.max(1, Math.round(def.damage[t] * luck * Math.max(0.1, 1 + this.stats.damage / 100) * (crit ? critFactor : 1)));
 
       if (w.id === "needles") {
         this.events.push({ type: "stab", slot, dx: w.dx, dy: w.dy, length: range });
@@ -1857,6 +1902,10 @@ export class OmageddonEngine {
     if (e.hp > 0) return;
     this.kills++;
     this.events.push({ type: "kill", x: e.x, y: e.y, kind: e.kind });
+    if (this.kills % SET_FX.healEvery === 0 && this.hp < this.stats.maxHp && this.fullSet("praxis")) {
+      this.hp = Math.min(this.stats.maxHp, this.hp + SET_FX.heal);
+      this.events.push({ type: "soup", x: this.x, y: this.y, heal: SET_FX.heal });
+    }
     swapRemove(this.enemies, this.enemies.indexOf(e));
     // Beute geht direkt zurück, sonst zählte sie als neu verdient
     if (e.loot > 0) {

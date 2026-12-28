@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "In OMAgeddon gibt es jetzt Sets: Je drei Gegenstände gehören zusammen. Mit zwei davon bekommst du einen Bonus, mit allen dreien eine besondere Wirkung.",
+    details: "- **Kaffeepause:** Filterkaffee, Eierlikör, Hühnersuppe\n- **Lesestunde:** Lesebrille, Kreuzworträtsel, Leselupe\n- **Sprechstunde:** Rheumasalbe, Hörgerät, Haftcreme\n- **Spaziergang:** Stützstrümpfe, Rollator, Dicke Strickjacke\n- **Sparstrumpf:** Rentenbescheid, Sparschwein, Kittelschürze\n- **Feierabend:** Sofakissen, Heizdecke, Gartenzwerg\n\nAm Küchentisch steht auf jeder Karte, zu welchem Set ein Gegenstand gehört. Hast du ein Set angefangen, kommen die fehlenden Teile etwas öfter. Zum Ausgleich halten die Gegner in späten Wellen und im Endlos-Modus etwas mehr aus und schlagen etwas härter zu.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "In OMAgeddon kommt jetzt Besuch: Nach Welle 3, 6 und 9 sitzt der Gast des Tages mit am Küchentisch und macht dir ein Angebot. Jeder Wochentag hat seinen eigenen Gast.",
     details: "- **Montag, Postbote Günther:** verkauft dir ein Überraschungspaket\n- **Dienstag, Dr. Weber:** gibt dir mehr Leben, dafür machst du weniger Schaden\n- **Mittwoch, Flohmarkt-Rudi:** kauft eine Waffe zum doppelten Verkaufspreis\n- **Donnerstag, Enkelin Mia:** verbessert eine Waffe um eine Stufe\n- **Freitag, Frau Krause:** tauscht einen Gegenstand gegen einen selteneren\n- **Samstag, der Kater:** Das Angebot, auf dem er liegt, kostet ein Drittel weniger\n- **Sonntag, HELFI:** gibt dir Münzen, dafür wird die nächste Welle härter\n- **Wochenlauf:** Dort sitzt die ganze Woche derselbe Gast am Tisch, damit alle dieselben Bedingungen haben",
   },

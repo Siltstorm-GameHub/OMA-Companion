@@ -4,8 +4,8 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, RABATTO, type WeaponId } from "./data";
-import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type RunSetup } from "./engine";
+import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, RABATTO, setOf, type WeaponId } from "./data";
+import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type Offer, type RunSetup } from "./engine";
 import { DIR_X, DIR_Y, DIRS, dist } from "./math";
 
 export interface BotRun { game: OmageddonEngine; inputs: number[]; hpAtWaveEnd: number[]; coinsAtShop: number[]; maxEnemies: number }
@@ -120,7 +120,9 @@ export function playBot(seed: number, startWeapon: WeaponId, reaction = 10, setu
       visit();
       for (let round = 0; round < 4; round++) {
         for (let i = 0; i < 6; i++) if (g.weapons.length >= 5 && g.canMerge(i)) send(Cmd.Merge + i);
-        const order = g.offers.map((o, i) => ({ o, i })).sort((a, b) => Number(b.o.type === "weapon") - Number(a.o.type === "weapon"));
+        // Waffen zuerst, dann neue Teile angefangener Sets
+        const rank = (o: Offer) => { const s = o.type === "item" && !g.owns(o.id) && setOf(o.id); return o.type === "weapon" ? 2 : s && g.setCount(s) > 0 ? 1 : 0; };
+        const order = g.offers.map((o, i) => ({ o, i })).sort((a, b) => rank(b.o) - rank(a.o));
         for (const { i } of order) if (g.canBuy(i)) send(Cmd.Buy + i);
         if (g.coins < g.rerollPrice + 18 || !send(Cmd.Reroll)) break;
       }
