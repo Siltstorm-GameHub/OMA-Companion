@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "blocks", kind: "update",
+    text: "Die Blocks-Seite ist aufgeräumt: Solo und Versus stehen oben nebeneinander, mit deinem Monatsstand und offenen Räumen. Die Rangliste hat ein Siegertreppchen. Belohnungen, Monatsziele, frühere Sieger und Steuerung klappst du darunter auf.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "OMAgeddon öffnet jetzt gleich den Startbildschirm, ohne Seite davor. Rangliste, Community-Ziel und die Geschichten aus der Community findest du dort unten neben dem Kodex. Über das Fragezeichen oben siehst du die Steuerung.",
   },

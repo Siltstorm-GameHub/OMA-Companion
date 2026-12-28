@@ -1,19 +1,21 @@
 "use client";
 
 // ============================================
-// OMA Blocks — Versus-Einstieg im Games-Hub mit Live-Raumliste
+// OMA Blocks — Versus-Karte der Blocks-Seite mit Live-Raumliste
 // ============================================
 // Verbindet sich als Zuschauer ("observe", siehe blocks-server) mit dem Versus-Server: Das zählt nicht als
 // Spieler-Verbindung, eine offene Versus-Runde in einem anderen Tab bleibt also bestehen. Zeigt, wie
 // viele gerade verbunden sind, und die offenen öffentlichen Räume mit „Beitreten“ (?raum=CODE tritt auf
 // der Versus-Seite direkt bei). Ist Versus nicht eingerichtet oder der Server nicht erreichbar, bleibt
-// nur die normale Kachel.
+// nur die normale Karte.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight, Plus, Swords, Trophy, Users } from "@/components/icons";
+import { goClasses, ModeCard } from "@/components/games/look";
+import { Plus, Swords, Users } from "@/components/icons";
 import type { ClientMessage, PublicRoomInfo, ServerMessage } from "@/lib/blocks/protocol";
 
+const PINK = "#f472b6";
 type Live = { rooms: PublicRoomInfo[]; online: number } | null;
 
 export default function VersusLobbyLive() {
@@ -54,66 +56,29 @@ export default function VersusLobbyLive() {
   const running = live ? live.rooms.length - open.length : 0;
 
   return (
-    <section aria-label="Versus" className="glass rounded-card p-4 sm:p-5 flex flex-col gap-3 h-full">
-      <div className="flex items-start gap-3">
-        <span className="w-10 h-10 rounded-control flex items-center justify-center shrink-0" style={{ background: "rgba(192,132,252,0.12)", border: "1px solid rgba(192,132,252,0.25)" }}>
-          <Swords className="w-5 h-5 text-violet-300" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-violet-300/90">Versus</p>
-          <p className="text-xs text-muted">Echtzeit gegen bis zu 7 Leute, volle Linien schicken Garbage rüber.</p>
-        </div>
-      </div>
-
-      {live ? (
-        <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-xs text-fg/85">
-            <span className={`w-2 h-2 rounded-full ${live.online > 0 ? "bg-emerald-400 animate-pulse" : "bg-gray-600"}`} />
-            {live.online === 0
-              ? "Gerade spielt niemand. Öffne einen Raum und teile den Link im Discord."
-              : `${live.online} online` + (running > 0 ? ` · ${running} ${running === 1 ? "Runde läuft" : "Runden laufen"}` : "")}
-          </p>
+    <>
+      <ModeCard icon={Swords} name="Versus" color={PINK} headline={open.length > 0 ? `${open.length} ${open.length === 1 ? "Raum" : "Räume"} offen` : live && live.online > 0 ? `${live.online} online` : "Gegen andere"}
+        text={live && running > 0 ? `${running} ${running === 1 ? "Runde läuft" : "Runden laufen"} gerade.` : live && live.online === 0 ? "Gerade spielt niemand. Öffne einen Raum und teile den Link." : "Bis zu 8 Leute, volle Linien ärgern die anderen."}>
+        <Link href="/games/blocks/versus" className={`${goClasses} w-full`} style={{ background: PINK }}><Plus className="size-4" /> Raum öffnen</Link>
+      </ModeCard>
+      {open.length > 0 && (
+        <ul className="col-span-2 space-y-2">
           {open.slice(0, 3).map((r) => (
-            <Link
-              key={r.code}
-              href={`/games/blocks/versus?raum=${r.code}`}
-              className="flex items-center gap-3 rounded-control bg-surface-2 hover:bg-surface-2 px-3 py-2 transition-colors"
-            >
-              <span className="flex -space-x-1.5 shrink-0">
-                {r.players.map((p, i) =>
-                  p.image ? (
+            <li key={r.code}>
+              <Link href={`/games/blocks/versus?raum=${r.code}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/20 bg-[#0a0a14cc] px-3 py-2 transition hover:border-white/50">
+                <span className="flex shrink-0 -space-x-1.5">
+                  {r.players.map((p, i) => p.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={i} src={p.image} alt="" className="w-6 h-6 rounded-full ring-2 ring-[#15151b] object-cover" />
-                  ) : (
-                    <span key={i} className="w-6 h-6 rounded-full ring-2 ring-[#15151b] bg-surface-3 flex items-center justify-center">
-                      <Users className="w-3 h-3 text-muted" />
-                    </span>
-                  )
-                )}
-              </span>
-              <span className="flex-1 min-w-0 text-xs text-fg/85 truncate">
-                Raum von <span className="text-fg font-semibold">{r.players[0]?.name ?? "?"}</span> · {r.playerCount}/8
-              </span>
-              <span className="text-xs font-semibold text-violet-300 shrink-0">Beitreten</span>
-            </Link>
+                    <img key={i} src={p.image} alt="" className="size-7 rounded-full object-cover ring-2 ring-[#15151b]" />
+                  ) : <span key={i} className="grid size-7 place-items-center rounded-full bg-surface-3 ring-2 ring-[#15151b]"><Users className="size-3 text-muted" /></span>)}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm">Raum von <b>{r.players[0]?.name ?? "?"}</b>, {r.playerCount} von 8</span>
+                <span className="shrink-0 text-sm font-bold" style={{ color: PINK }}>Beitreten</span>
+              </Link>
+            </li>
           ))}
-        </div>
-      ) : (
-        <p className="text-xs text-subtle">Öffne einen Raum oder tritt über einen geteilten Link bei.</p>
+        </ul>
       )}
-
-      <Link href="/games/blocks/versus"
-        className="mt-auto inline-flex items-center justify-center gap-2 rounded-control border border-violet-400/30 bg-violet-500/15 hover:bg-violet-500/25 text-violet-100 font-semibold text-sm px-5 py-2.5 transition-colors">
-        <Plus className="w-4 h-4" /> Raum öffnen
-      </Link>
-
-      {/* Eigenes Versus-Turnier als Event planen (Event-Assistent mit OMA Blocks vorausgewählt) */}
-      <Link href="/events/verwalten/neu?mode=event&blocks=1"
-        className="flex items-center gap-2 text-xs text-subtle hover:text-fg group">
-        <Trophy className="w-3.5 h-3.5 text-coin shrink-0" />
-        <span className="flex-1">Versus-Turnier planen, mit Gruppen, Finale und Anmeldung</span>
-        <ChevronRight className="w-3.5 h-3.5 text-subtle group-hover:text-fg shrink-0" />
-      </Link>
-    </section>
+    </>
   );
 }

@@ -5,10 +5,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import OmaWordmark, { OMA_PRODUCTS } from "@/components/OmaWordmark";
-import { ARENA_H, ARENA_W } from "@/lib/omageddon/data";
-import { groundSvg } from "@/components/omageddon/rooms";
-import { heroIcon } from "@/components/omageddon/sprites";
 
 export type GameArea = "gameSwipe" | "blocks" | "omageddon" | "shop" | "server";
 export const AREAS: Record<GameArea, { name: string; color: string; background: string }> = {
@@ -53,34 +51,37 @@ export function AreaHeader({ area, art, stats, children }: { area: GameArea; /**
   );
 }
 
+/** Aufklappbare Zeile für alles, was man selten braucht */
+export function Fold({ title, short, children }: { title: string; /** steht auch zugeklappt da */ short?: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group rounded-card border border-line bg-surface shadow-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-bold text-fg [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 grow">{title}{short && <span className="ml-1.5 font-normal text-muted">{short}</span>}</span>
+        <ChevronDown className="size-4 shrink-0 text-subtle transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** Karte für einen Spielmodus auf dem Seitenkopf */
+export function ModeCard({ icon: Icon, name, color, headline, text, children }: { icon: LucideIcon; name: string; color: string; headline: ReactNode; text?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={name} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-white/20 bg-[#0a0a14cc] p-3 sm:p-4">
+      <h2 className="flex items-center gap-2 font-extrabold"><Icon className="size-5 shrink-0" style={{ color }} />{name}</h2>
+      <p className="text-lg font-extrabold leading-tight tabular-nums sm:text-2xl">{headline}</p>
+      {text && <p className="text-xs leading-snug text-white/85 sm:text-sm">{text}</p>}
+      <div className="mt-auto space-y-2 pt-1">{children}</div>
+    </section>
+  );
+}
+
 const PATTERN = ["....w...", "....ww..", "ab.a.wbb", "aacc.dbb"].join("");
 const STONES: Record<string, string> = { a: "#7c3aed", b: "#a78bfa", c: "#f472b6", d: "#38bdf8", w: "#ede9fe" };
 export function BlocksArt({ size }: { size: number }) {
   return (
     <span className="grid grid-cols-8" style={{ gap: size / 8 }}>
       {[...PATTERN].map((k, i) => <span key={i} style={{ width: size, height: size, borderRadius: size / 5, ...(STONES[k] && { background: STONES[k], boxShadow: `inset 0 ${-size / 7}px 0 #0004, inset 0 ${size / 10}px 0 #fff5` }) }} />)}
-    </span>
-  );
-}
-
-export function HeroesArt({ className }: { className: string }) {
-  return (
-    <span className={`flex items-end justify-center ${className}`}>
-      {(["hilde", "oma", "rosi"] as const).map((h) => (
-        // eslint-disable-next-line @next/next/no-img-element -- SVG aus dem Code, kein Bild-Asset
-        <img key={h} src={heroIcon("normal", h)} alt="" className={`w-auto max-w-none ${h === "oma" ? "-mx-1 h-full" : "h-[66%]"}`} />
-      ))}
-    </span>
-  );
-}
-
-/** Wohnzimmer aus OMAgeddon als Hintergrund */
-export function RoomArt() {
-  return (
-    <span aria-hidden className="absolute inset-0">
-      {/* eslint-disable-next-line @next/next/no-img-element -- SVG aus dem Code */}
-      <img src={`data:image/svg+xml,${encodeURIComponent(groundSvg("wohnzimmer", ARENA_W, ARENA_H))}`} alt="" className="absolute inset-0 size-full object-cover opacity-50" />
-      <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_60%_40%,#ffb45a40,#0000_55%),linear-gradient(#0000_30%,#0b1519f0)]" />
     </span>
   );
 }

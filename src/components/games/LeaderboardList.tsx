@@ -1,7 +1,8 @@
 // Gemeinsame Ranglisten-Anzeige der Community-Spiele (OMA Blocks).
 import Link from "next/link";
 import RankedAvatar from "@/components/RankedAvatar";
-import { Info, Trophy } from "@/components/icons";
+import { Trophy } from "@/components/icons";
+import { Podium } from "@/components/ui/Podium";
 
 export interface LeaderboardEntry {
   userId: string;
@@ -13,52 +14,23 @@ export interface LeaderboardEntry {
   detail: string;
 }
 
-/** Eigene Rang-Plaketten statt Emoji-Medaillen (🥇🥈🥉 rendern je nach OS/
- *  Browser unterschiedlich und fallen aus dem sonst durchgehend selbstgebauten
- *  Icon-/Gradient-Stil heraus) — Gold/Silber/Bronze als radialer Verlauf,
- *  passend zur restlichen UI (z.B. Level-Rahmen der Karten). */
-const RANK_STYLE = [
-  { gradient: "radial-gradient(circle at 35% 28%, #fde68a, #d97706)", ring: "#fbbf24" },
-  { gradient: "radial-gradient(circle at 35% 28%, #e5e7eb, #6b7280)", ring: "#d1d5db" },
-  { gradient: "radial-gradient(circle at 35% 28%, #fdba8c, #9a5b2e)", ring: "#f0a868" },
-];
-
-function RankBadge({ place }: { place: number }) {
-  const style = RANK_STYLE[place - 1];
-  if (!style) {
-    return <span className="w-6 text-center text-sm font-bold text-subtle shrink-0">{place}</span>;
-  }
-  return (
-    <div
-      className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-      style={{ background: style.gradient, boxShadow: `0 0 0 1px ${style.ring}88, 0 2px 4px rgba(0,0,0,0.4)` }}
-      title={`Platz ${place}`}
-    >
-      <Trophy className="w-3 h-3" />
-    </div>
-  );
-}
-
 function Row({ row, place, isViewer }: { row: LeaderboardEntry; place: number; isViewer: boolean }) {
   return (
-    <Link
-      href={`/profile/${row.userId}`}
-      className={`glass rounded-card p-3 flex items-center gap-3 hover:bg-line transition-colors ${
-        isViewer ? "ring-1 ring-primary/40 bg-primary/[0.05]" : ""
-      }`}
-    >
-      <RankBadge place={place} />
-      <RankedAvatar userId={row.userId} src={row.image} alt={row.name} size={32} className="w-8 h-8 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm text-fg truncate font-semibold">{row.name}</p>
-        <p className="text-xs text-subtle truncate">{row.detail}</p>
-      </div>
-      <span className="text-xs font-semibold text-fg tabular-nums shrink-0 text-right">{row.value}</span>
-    </Link>
+    <li>
+      <Link href={`/profile/${row.userId}`} className={`flex min-h-12 items-center gap-3 rounded-control px-2.5 py-1.5 transition-colors ${isViewer ? "bg-primary-soft" : "hover:bg-surface-2"}`}>
+        <span className="w-6 shrink-0 text-center text-sm font-bold tabular-nums text-muted">{place}</span>
+        <RankedAvatar userId={row.userId} src={row.image} alt="" size={32} className="shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm font-semibold ${isViewer ? "text-primary-fg" : "text-fg"}`}>{row.name}{isViewer && " (du)"}</span>
+          <span className="block truncate text-xs text-muted">{row.detail}</span>
+        </span>
+        <span className="shrink-0 text-right text-sm font-bold tabular-nums text-fg">{row.value}</span>
+      </Link>
+    </li>
   );
 }
 
-/** Rangliste der Community-Spiele (OMA Blocks). Mit `limit` nur die ersten
+/** Rangliste der Community-Spiele (OMA Blocks): Treppchen und darunter die weiteren Plätze. Mit `limit` nur die ersten
  *  Plätze — der Betrachter wird dann zusätzlich unten angehängt, falls er außerhalb steht. */
 export default function LeaderboardList({
   rows,
@@ -71,7 +43,7 @@ export default function LeaderboardList({
   rows: LeaderboardEntry[];
   viewerId: string;
   limit?: number;
-  /** Kurze Erklärung der Sortierung über der Liste. */
+  /** Kurze Erklärung der Sortierung unter der Liste. */
   note: string;
   emptyText: string;
   /** Hinweis unter der Liste, wenn der Betrachter (noch) nicht drinsteht. */
@@ -79,35 +51,24 @@ export default function LeaderboardList({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="glass rounded-card p-6 flex flex-col items-center gap-2 text-center">
-        <Trophy className="w-6 h-6 opacity-50" />
-        <p className="text-sm text-subtle">{emptyText}</p>
+      <div className="flex flex-col items-center gap-2 p-5 text-center">
+        <Trophy className="size-6 text-subtle" />
+        <p className="text-sm text-muted">{emptyText}</p>
       </div>
     );
   }
 
   const viewerIndex = rows.findIndex((r) => r.userId === viewerId);
   const shown = limit ? rows.slice(0, limit) : rows;
-  const viewerOutside = viewerIndex >= shown.length;
 
   return (
-    <div className="space-y-2">
-      <p className="flex items-center gap-1.5 text-xs text-subtle px-0.5">
-        <Info className="w-3 h-3 shrink-0" />
-        {note}
-      </p>
-      {shown.map((row, i) => (
-        <Row key={row.userId} row={row} place={i + 1} isViewer={row.userId === viewerId} />
-      ))}
-      {viewerOutside && (
-        <>
-          <p className="text-center text-xs text-subtle">⋯</p>
-          <Row row={rows[viewerIndex]} place={viewerIndex + 1} isViewer />
-        </>
-      )}
-      {viewerIndex === -1 && (
-        <p className="text-xs text-subtle text-center pt-1">{absentText}</p>
-      )}
+    <div>
+      <Podium size="sm" className="mb-2 border-b border-line" entries={shown.slice(0, 3).map((r) => ({ id: r.userId, name: r.name, image: r.image, href: `/profile/${r.userId}`, isMe: r.userId === viewerId, value: r.value }))} />
+      <ul>
+        {shown.slice(3).map((row, i) => <Row key={row.userId} row={row} place={i + 4} isViewer={row.userId === viewerId} />)}
+        {viewerIndex >= shown.length && <><li aria-hidden className="text-center text-xs text-subtle">…</li><Row row={rows[viewerIndex]} place={viewerIndex + 1} isViewer /></>}
+      </ul>
+      <p className="px-2.5 pt-2 text-xs text-muted">{viewerIndex === -1 && `${absentText} `}{note}</p>
     </div>
   );
 }

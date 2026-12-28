@@ -29,7 +29,8 @@ import { seasonKey } from "@/lib/month-season";
 import { spinDateKey } from "@/lib/daily-spin";
 import GamesSectionTabs from "@/components/games/GamesSectionTabs";
 import PlayOmageddon from "@/components/games/PlayOmageddon";
-import { AreaName, AREAS, BlocksArt, goClasses, GoLink, HeroesArt, RoomArt, SideLink, Stat, WheelArt, type GameArea } from "@/components/games/look";
+import { AreaName, AREAS, BlocksArt, goClasses, GoLink, SideLink, Stat, WheelArt, type GameArea } from "@/components/games/look";
+import { HeroesArt, RoomArt } from "@/components/games/OmageddonArt";
 import GameCover from "@/components/GameCover";
 import { CalendarDays, ChevronRight, Dices, Flag, Heart, LayoutGrid, Play, Server, Target, Trophy } from "@/components/icons";
 

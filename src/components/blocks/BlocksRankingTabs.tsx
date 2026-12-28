@@ -13,16 +13,17 @@ export default function BlocksRankingTabs({ monthLabel, month, allTime, versus }
     { key: "versus", label: "Versus" },
   ];
   return (
-    <div className="space-y-3">
+    <section aria-label="Rangliste" className="space-y-4 rounded-card border border-line bg-surface p-3.5 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h2 className="font-display text-lg font-bold text-fg">Rangliste</h2>
-        <div className="flex rounded-lg bg-surface-2 p-0.5 text-xs font-semibold">
+        <div className="flex rounded-control bg-surface-2 p-1 text-xs font-semibold" role="group" aria-label="Rangliste wählen">
           {tabs.map((t) => (
             <button
               key={t.key}
               type="button"
+              aria-pressed={active === t.key}
               onClick={() => setActive(t.key)}
-              className={`px-3 py-1.5 rounded-md transition-colors ${active === t.key ? "bg-primary/20 text-primary-fg" : "text-muted hover:text-fg"}`}
+              className={`min-h-9 rounded-control px-3 transition-colors ${active === t.key ? "bg-surface-3 text-fg" : "text-muted hover:text-fg"}`}
             >
               {t.label}
             </button>
@@ -32,6 +33,6 @@ export default function BlocksRankingTabs({ monthLabel, month, allTime, versus }
       <div className={active === "month" ? "" : "hidden"}>{month}</div>
       <div className={active === "all" ? "" : "hidden"}>{allTime}</div>
       <div className={active === "versus" ? "" : "hidden"}>{versus}</div>
-    </div>
+    </section>
   );
 }
