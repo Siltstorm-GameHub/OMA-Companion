@@ -4,7 +4,7 @@
 // ============================================
 
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { BookUser, Coins, Play, RefreshCw } from "lucide-react";
+import { BookUser, ChevronDown, Coins, Play, RefreshCw } from "lucide-react";
 import { veil } from "@/lib/omageddon/ally-stage";
 import { codex } from "@/lib/omageddon/codex";
 import { DANGERS, dangerText, ENEMIES, heroSubject, ITEM_BY_ID, SCENARIOS, WEAPONS, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
@@ -37,20 +37,21 @@ const sourceName = (s: DamageSource): string =>
 
 /** Welche Waffe wie viel beigetragen hat */
 function DamageList({ g }: { g: OmageddonEngine }) {
+  const [open, setOpen] = useState(false);
   const rows = (Object.entries(g.dealt) as [DamageSource, number][]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return null;
   const total = rows.reduce((s, [, v]) => s + v, 0);
   return (
-    <section className="mb-5">
-      <h3 className="mb-2 font-bold">Dein Schaden</h3>
-      <ul className="space-y-1.5 text-sm">
+    <section className="mb-5 rounded-card border border-line-strong bg-surface-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left font-bold"><span>Dein Schaden <span className="font-normal text-muted">vor allem {sourceName(rows[0][0])}</span></span><ChevronDown size={18} className={`shrink-0 ${open ? "rotate-180" : ""}`} aria-hidden /></button>
+      {open && <ul className="space-y-1.5 px-3 pb-3 text-sm">
         {rows.slice(0, 6).map(([s, v]) => (
           <li key={s}>
             <div className="flex justify-between gap-2"><span>{sourceName(s)}</span><span className="tabular-nums text-muted">{v.toLocaleString("de-DE")} ({Math.round((v / total) * 100)} %)</span></div>
             <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${(v / rows[0][1]) * 100}%` }} /></div>
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
   );
 }
@@ -91,6 +92,14 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
           </div>
         )}
       </div>
+      {fresh.length > 0 && (
+        <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
+          <h3 className="mb-2 font-extrabold text-coin">Neu freigeschaltet!</h3>
+          <ul className="flex flex-wrap gap-4">
+            {fresh.map((u) => <li key={u.id} className="flex w-24 flex-col items-center gap-1 text-center text-sm font-bold"><UnlockPicture u={u} className="size-16" />{unlockName(u)}</li>)}
+          </ul>
+        </section>
+      )}
       {weekly && result && (
         <section className={`mb-5 rounded-card border-2 p-3 ${coins > 0 ? "border-coin bg-coin-soft" : "border-line bg-surface-2"}`}>
           <h3 className={`flex items-center gap-2 font-extrabold ${coins > 0 ? "text-coin" : ""}`}><Coins size={18} aria-hidden /> {coins > 0 ? `Wochenlauf gewonnen: +${coins} Münzen` : result.week?.won ? "Diese Woche schon gewonnen" : `${OMAGEDDON_WEEKLY_COINS} Münzen warten noch`}</h3>
@@ -128,14 +137,6 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
         {facts.map(([k, v]) => <div key={k} className="rounded-control bg-surface-2 p-3"><dt className="text-sm text-muted">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
       </dl>
       <DamageList g={g} />
-      {fresh.length > 0 && (
-        <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
-          <h3 className="mb-2 font-extrabold text-coin">Neu freigeschaltet!</h3>
-          <ul className="flex flex-wrap gap-4">
-            {fresh.map((u) => <li key={u.id} className="flex w-24 flex-col items-center gap-1 text-center text-sm font-bold"><UnlockPicture u={u} className="size-16" />{unlockName(u)}</li>)}
-          </ul>
-        </section>
-      )}
       {learned.length > 0 && (
         <section className="mb-5 rounded-card border border-line-strong bg-surface-2 p-3">
           <h3 className="mb-2 font-extrabold">Neu im Kodex</h3>

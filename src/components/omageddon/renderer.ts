@@ -5,6 +5,7 @@
 // interpoliert (`alpha`), damit es auch auf 120-Hz-Bildschirmen weich läuft. Eigene Effekte sind bewusst
 // blasser als Gegner und Schüsse, damit Gefahr im Getümmel erkennbar bleibt.
 
+import { showsNumber } from "./damage-numbers";
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
 import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH, ALLY, ITEM_FX, PRIZES, RABATTO, VACUUM, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
 import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
@@ -417,7 +418,7 @@ export class GameRenderer {
       switch (e.type) {
         case "hit": {
           const a = Math.atan2(e.y - g.y, e.x - g.x), y = e.y + 18;
-          this.number(e.x, e.y, String(e.damage), e.crit ? 0xffd04a : 0xffffff, e.crit, true);
+          if (showsNumber(e.crit)) this.number(e.x, e.y, String(e.damage), e.crit ? 0xffd04a : 0xffffff, e.crit, true);
           this.emit("streak", e.crit ? 7 : 3, { x: e.x, y, angle: a, spread: 1.8, speed: e.crit ? 11 : 8, size: e.crit ? 11 : 8, life: 13, tint: e.crit ? 0xffd04a : 0xe8f4ff });
           this.flare(e.x, y, e.crit ? 74 : 40, e.crit ? 0xffd04a : 0xffffff);
           break;

@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In der Pause von OMAgeddon siehst du jetzt deine Waffen, Gegenstände, Sets und Werte. Dort stellst du auch ein, ob alle Schadenszahlen erscheinen, nur Volltreffer oder gar keine.",
+    details: "- **Im Spiel:** Leben, Level und Münzen stehen auf einer dunklen Fläche und sind besser zu lesen\n- **Nach dem Lauf:** Neue Freischaltungen stehen direkt unter deinen Punkten, die Schadensliste klappst du bei Bedarf auf",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Der Startbildschirm von OMAgeddon ist übersichtlicher: Den Wochenlauf wählst du jetzt oben neben Kampagne und Endlos, und am PC passt alles ohne Scrollen ins Bild.",
     details: "- **Wochenlauf:** Du siehst vor dem Start, mit welcher Figur und Waffe diese Woche alle spielen\n- **Ton:** Geräusche und Musik stellst du über das Lautsprecher-Symbol schon vor dem Lauf ein\n- **Rangliste:** Bei „Endlos“ kommst du direkt zur Rangliste\n- **Geschichte, Kodex und Sammlung:** Stehen jetzt nebeneinander unter dem Startknopf",
   },

@@ -268,11 +268,11 @@ function Table({ g, send, makeRoom }: { g: OmageddonEngine; send: Send; makeRoom
 // ── Tasche ──
 
 /** Werteliste; antippen erklärt den Wert */
-function StatList({ g }: { g: OmageddonEngine }) {
+function StatList({ g, titled }: { g: OmageddonEngine; /** Überschrift auch auf schmalen Bildschirmen */ titled?: boolean }) {
   const [open, setOpen] = useState<StatKey | null>(null);
   return (
     <>
-      <h3 className="mb-1.5 low:mb-1 low:text-sm hidden font-bold lg:block">Deine Werte</h3>
+      <h3 className={`mb-1.5 low:mb-1 low:text-sm font-bold ${titled ? "" : "hidden lg:block"}`}>Deine Werte</h3>
       <div className="grid grid-cols-2 gap-x-4 text-sm side:gap-x-2 side:text-[0.8rem] short:grid-cols-1">
         {(Object.keys(STAT_INFO) as StatKey[]).map((k) => (
           <button key={k} type="button" aria-pressed={open === k} onClick={() => setOpen(open === k ? null : k)} className={`flex min-h-8 items-center justify-between gap-2 rounded px-1 text-left low:min-h-6.5 low:pointer-coarse:min-h-8 ${open === k ? "bg-primary-soft" : "hover:bg-surface-3"}`}>
@@ -415,12 +415,12 @@ function Weapons({ g, picked, setPicked, merge, sell, merged }: WeaponsProps) {
 }
 
 /** Eingepackte Gegenstände und ihre Sets */
-function Items({ g }: { g: OmageddonEngine }) {
+function Items({ g, titled }: { g: OmageddonEngine; titled?: boolean }) {
   const [item, setItem] = useState<string | null>(null);
   const shown = g.items.find((x) => x.id + x.rarity === item);
   return (
     <>
-      <h3 className="mb-1.5 low:mb-1 low:text-sm hidden font-bold lg:block">Deine Gegenstände</h3>
+      <h3 className={`mb-1.5 low:mb-1 low:text-sm font-bold ${titled ? "" : "hidden lg:block"}`}>Deine Gegenstände</h3>
       <div className="flex flex-wrap gap-2 lg:gap-1.5">
         {g.items.map(({ id, rarity, count }) => (
           <button key={id + rarity} type="button" aria-pressed={item === id + rarity} aria-label={`${ITEM_BY_ID.get(id)!.name}${rarity > 1 ? `, ${RARITIES[rarity].name}` : ""}${count > 1 ? `, ${count} Stück` : ""}`} title={ITEM_BY_ID.get(id)!.name} onClick={() => setItem(item === id + rarity ? null : id + rarity)} className={`relative grid size-11 place-items-center rounded-full low:size-8.5 low:pointer-coarse:size-11 border-2 bg-[#fff8ea] ${item === id + rarity ? "border-coin" : RARITY_BORDER[rarity]}`}>
@@ -432,6 +432,27 @@ function Items({ g }: { g: OmageddonEngine }) {
       {shown && <div className="mt-2 text-sm"><p className="font-bold">{ITEM_BY_ID.get(shown.id)!.name}{shown.rarity > 1 && ` (${RARITIES[shown.rarity].name})`}</p><StatLines stats={itemStats(shown.id, shown.rarity)} />{ITEM_BY_ID.get(shown.id)!.effect && <p className="font-semibold text-coin">{ITEM_BY_ID.get(shown.id)!.effect}</p>}</div>}
       <Sets g={g} />
     </>
+  );
+}
+
+/** Ausrüstung zum Nachsehen in der Pause: ohne Kaufen, Verkaufen und Verschmelzen */
+export function Loadout({ g }: { g: OmageddonEngine }) {
+  return (
+    <div className="space-y-3">
+      <section>
+        <h3 className="mb-1.5 low:mb-1 low:text-sm font-bold">Deine Waffen <span className="font-normal text-muted">{g.weapons.length} von {MAX_WEAPONS}</span></h3>
+        <ul className="grid grid-cols-2 gap-1.5 lg:grid-cols-3">
+          {g.weapons.map((w) => (
+            <li key={w.uid} className="flex min-w-0 items-center gap-2 rounded-control bg-surface-2 p-1.5 text-xs leading-tight">
+              <span className="grid h-10 w-11 shrink-0 place-items-center rounded-control bg-[#fff8ea] px-1"><WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-8 max-w-full" /></span>
+              <span className="min-w-0"><b className="block hyphens-auto [overflow-wrap:anywhere]">{WEAPONS[w.id].name}</b><span className="text-muted">Stufe {w.tier}, {WEAPONS[w.id].damage[w.tier - 1]} Schaden</span></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {g.items.length > 0 && <section><Items g={g} titled /></section>}
+      <section><StatList g={g} titled /></section>
+    </div>
   );
 }
 

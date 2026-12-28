@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
-import { ArrowDown, ArrowUp, BookUser, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Backpack, BookUser, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine, type RunSetup } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
@@ -30,7 +30,8 @@ import type { StickView } from "./input";
 import { gameMusic } from "./music";
 import { COUNTDOWN, FINALE, sceneOf } from "./songs";
 import { GameRunner } from "./runner";
-import { Shop } from "./Shop";
+import { NUMBER_MODES, numberMode, setNumberMode } from "./damage-numbers";
+import { Loadout, Shop } from "./Shop";
 import { StartScreen, type MenuMode } from "./StartScreen";
 import { chapterPlace, SceneView, type ScenePlace } from "./Story";
 import { AllyStageContext, HeroTextsContext, Button, Panel, SAFE_SIDES, signed, useAllyStage, waveTitle } from "./ui";
@@ -332,8 +333,8 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
             </div>
           )}
           {!over && run.paused && (
-            <Panel title="Pause" mood="normal" hero={g.hero}>
-              <PauseMenu codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
+            <Panel title="Pause" mood="normal" hero={g.hero} wide>
+              <PauseMenu g={g} codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
           {scene && <SceneView key={keyOf(runStory, g, scene.at)} place={placeOf(runStory, g, scene.at)} scene={scene} onDone={() => sceneDone(g, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
@@ -360,7 +361,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 p-3" style={{ ...SAFE_SIDES, paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
-        <div className="max-w-64 space-y-1.5">
+        <div className="-ml-1.5 -mt-1.5 max-w-68 space-y-1.5 rounded-card bg-canvas/70 p-1.5">
           <div className="relative h-7 overflow-hidden rounded-control border-2 border-canvas bg-surface" role="img" aria-label={`Leben ${hp} von ${g.stats.maxHp}`}>
             <div className={`h-full transition-[width] duration-150 ${low ? "bg-live" : "bg-danger"}`} style={{ width: `${(Math.max(0, g.hp) / g.stats.maxHp) * 100}%` }} />
             <span className="absolute inset-0 grid place-items-center text-sm font-extrabold [text-shadow:0_1px_3px_#000]">{hp} / {g.stats.maxHp}</span>
@@ -369,7 +370,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
             <div className="h-full bg-primary" style={{ width: `${(g.xp / g.xpNeeded) * 100}%` }} />
             <span className="absolute inset-0 grid place-items-center text-[0.65rem] font-extrabold leading-none [text-shadow:0_1px_3px_#000]">Level {g.level}</span>
           </div>
-          <p className="flex items-center gap-1.5 text-xl font-extrabold text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
+          <p className="flex items-center gap-1.5 px-1 text-xl font-extrabold leading-tight tabular-nums text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
         </div>
         <div className={`rounded-card px-3 py-1 text-center ${closing ? "bg-canvas/85 ring-2 ring-coin" : "bg-canvas/65"}`}>
           <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${g.scenario.waves.length}`}<span className={`block text-xs ${closing ? "font-extrabold text-coin" : "font-semibold"}`}>{closing ? "Gleich geschafft!" : g.endless ? g.room.name : `${g.room.name}, Stufe ${g.danger}`}</span></p>
@@ -459,12 +460,14 @@ function Stick({ s }: { s: StickView }) {
 }
 
 /** Aufgeben beendet den Lauf endgültig, deshalb erst nach einer Rückfrage */
-function PauseMenu({ codex, sound, toggleSound, onResume, onLeave, onForfeit }: { codex: (close: () => void) => ReactNode; sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
+function PauseMenu({ g, codex, sound, toggleSound, onResume, onLeave, onForfeit }: { g: OmageddonEngine; codex: (close: () => void) => ReactNode; sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
   const [asking, setAsking] = useState(false);
   const [reading, setReading] = useState(false);
+  /** Schmale Bildschirme: Ausrüstung statt Menü */
+  const [gear, setGear] = useState(false);
   if (asking) {
     return (
-      <div key="frage" className="flex flex-col gap-3">
+      <div key="frage" className="mx-auto flex max-w-xl flex-col gap-3">
         <p>Willst du den Lauf wirklich aufgeben? Er wird mit deinen bisherigen Punkten gewertet, weiterspielen kannst du ihn dann nicht mehr.</p>
         <Button onClick={() => setAsking(false)} primary padDefault padBack>Nicht aufgeben</Button>
         <Button onClick={onForfeit}>Ja, Lauf aufgeben</Button>
@@ -472,15 +475,38 @@ function PauseMenu({ codex, sound, toggleSound, onResume, onLeave, onForfeit }: 
     );
   }
   return (
-    <div key="pause" className="flex flex-col gap-3">
+    <div key="pause" className="lg:grid lg:grid-cols-[1fr_1.1fr] lg:gap-8">
+    <div className={`${gear ? "hidden lg:flex" : "flex"} flex-col gap-3`}>
       <VolumeSliders sound={sound} toggleSound={toggleSound} />
+      <DamageNumbers />
       <Button onClick={onResume} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
-      <div className="grid gap-3 short:grid-cols-3">
+      <div className="grid gap-3 short:grid-cols-2">
+        <Button onClick={() => setGear(true)} className="lg:hidden"><Backpack size={16} /> Deine Ausrüstung</Button>
         <Button onClick={() => setReading(true)}><BookUser size={16} /> Kodex</Button>
         <Button onClick={onLeave}><Save size={16} /> Später weiterspielen</Button>
         <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
       </div>
-      {reading && <div className="fixed inset-0 z-20">{codex(() => setReading(false))}</div>}
+    </div>
+    <div className={gear ? "" : "hidden lg:block"}>
+      <Button onClick={() => setGear(false)} padBack={gear} className="mb-3 w-full lg:hidden"><ArrowLeft size={16} /> Zurück zur Pause</Button>
+      <Loadout g={g} />
+    </div>
+    {reading && <div className="fixed inset-0 z-20">{codex(() => setReading(false))}</div>}
+    </div>
+  );
+}
+
+/** Wie viele Schadenszahlen über den Gegnern erscheinen */
+function DamageNumbers() {
+  const [mode, setMode] = useState(numberMode);
+  return (
+    <div role="group" aria-label="Schadenszahlen" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="font-semibold">Schadenszahlen</span>
+      <div className="flex grow gap-1 rounded-control border border-line bg-surface-2 p-1">
+        {NUMBER_MODES.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setNumberMode(id); setMode(id); }} className={`min-h-9 grow whitespace-nowrap rounded-control px-2 text-sm font-semibold pointer-coarse:min-h-11 ${mode === id ? "bg-primary-soft text-primary-fg" : "text-muted hover:text-fg"}`}>{label}</button>
+        ))}
+      </div>
     </div>
   );
 }
