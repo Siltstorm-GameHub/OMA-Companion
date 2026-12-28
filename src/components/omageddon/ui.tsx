@@ -36,9 +36,18 @@ export function UnlockPicture({ u, locked, className }: { u: Pick<Unlock, "id" |
   return <img src={u.kind === "item" ? itemIcon(u.id) : u.kind === "hero" ? heroIcon("normal", u.id as HeroId) : weaponIcon(u.id as WeaponId)} alt="" draggable={false} className={`object-contain ${dim} ${className}`} />;
 }
 
+export function UnlockProgress({ u, p }: { u: Unlock; p: Progress }) {
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <div className="h-2 grow overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${(Math.min(u.goal, u.value(p)) / u.goal) * 100}%` }} /></div>
+      <span className="text-xs tabular-nums text-muted">{unlockCount(u, p)}</span>
+    </div>
+  );
+}
+
 /** Eine Freischaltung mit Aufgabe und Fortschritt */
 export function UnlockRow({ u, p }: { u: Unlock; p: Progress }) {
-  const done = isDone(u, p), value = Math.min(u.goal, u.value(p));
+  const done = isDone(u, p);
   const item = u.kind === "item" ? ITEM_BY_ID.get(u.id)! : null;
   return (
     <li className={`flex items-center gap-3 rounded-card border p-3 ${done ? "border-primary/50 bg-primary-soft" : "border-line bg-surface-2"}`}>
@@ -46,12 +55,7 @@ export function UnlockRow({ u, p }: { u: Unlock; p: Progress }) {
       <div className="min-w-0 grow">
         <p className="flex items-center gap-1.5 font-bold">{done ? <BadgeCheck size={16} className="shrink-0 text-primary" /> : <Lock size={14} className="shrink-0 text-muted" />}{unlockName(u)}<span className="text-xs font-normal text-muted">{KIND_LABEL[u.kind]}</span></p>
         {done && item ? <p className="text-sm text-muted">{statText(item.stats)}{item.effect && <span className="block text-coin">{item.effect}</span>}</p> : <p className="text-sm text-muted">{u.task}</p>}
-        {!done && (
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-2 grow overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${(value / u.goal) * 100}%` }} /></div>
-            <span className="text-xs tabular-nums text-muted">{unlockCount(u, p)}</span>
-          </div>
-        )}
+        {!done && <UnlockProgress u={u} p={p} />}
       </div>
     </li>
   );

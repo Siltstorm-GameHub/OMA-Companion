@@ -16,7 +16,7 @@ import { storyKey } from "@/lib/omageddon/campaign";
 import { sceneKey, STORY } from "@/lib/omageddon/story";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import { dangerTask, isDone, MODES_TASK, modesOpen, nextUnlocks, openDanger, openStoryDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
-import { codex, loadRead } from "@/lib/omageddon/codex";
+import { codex, isUnread, loadRead } from "@/lib/omageddon/codex";
 import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { gameAudio } from "./audio";
@@ -58,7 +58,7 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
   const [codexOpen, setCodexOpen] = useState(false);
   const stage = useAllyStage(), texts = useHeroTexts(), entries = codex(progress, stage, texts), known = entries.filter((e) => e.known);
   const [read, setRead] = useState(() => loadRead(localStorage, userId));
-  const unread = read ? known.filter((e) => !read.includes(e.key)).length : 0;
+  const unread = known.filter((e) => isUnread(e, read)).length;
   const [volume, setVolume] = useState(false);
   const [picking, setPicking] = useState(false);
   // Die Auswahl erscheint erst, wenn es etwas auszuwählen gibt
@@ -241,7 +241,7 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
                   <ScrollText size={20} className="shrink-0 text-primary" aria-hidden />{linkText("Geschichte", `${told} von ${STORY[scenario].length}`)}
                 </button>
               )}
-              <button type="button" onClick={() => setCodexOpen(true)} aria-label={`Kodex öffnen: Gegner, Figuren und Spielwissen, ${known.length} von ${entries.length} entdeckt${unread > 0 ? `, ${unread} neu` : ""}`} className={LINK}>
+              <button type="button" onClick={() => setCodexOpen(true)} aria-label={`Kodex öffnen: Gegner, Figuren, Ausrüstung und Spielwissen, ${known.length} von ${entries.length} entdeckt${unread > 0 ? `, ${unread} neu` : ""}`} className={LINK}>
                 <BookUser size={20} className="shrink-0 text-primary" aria-hidden />{linkText("Kodex", `${known.length} von ${entries.length}`)}
                 {unread > 0 && <span className="absolute -right-1 -top-1.5 rounded-full bg-coin px-1.5 text-xs font-extrabold leading-[1.5] text-canvas">{unread} neu</span>}
               </button>

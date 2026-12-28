@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Kodex in OMAgeddon hat einen neuen Teil: Unter „Ausrüstung“ stehen alle Waffen, Gegenstände und Sets. Außerdem findest du jetzt alles in einer Bilderübersicht, statt durch lange Listen zu scrollen.",
+    details: "- **Steckbrief:** Bei Gegnern siehst du Leben, Tempo und Schaden im Vergleich und wo sie vorkommen\n- **Neues zuerst:** Neue Einträge stehen ganz oben\n- **Endgegner:** Sie haben eine eigene Gruppe",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Nach einem Lauf in OMAgeddon siehst du jetzt, woher deine Punkte kommen und wie viel bis zu deinem Bestwert fehlt. Siege werden mit Konfetti gefeiert.",
     details: "- **Übersichtlicher:** Am PC und im Querformat stehen Ergebnis und Auswertung nebeneinander\n- **Ausrüstung:** Waffen, Gegenstände, Sets und Werte des Laufs klappst du zum Nachsehen auf\n- **Rückmeldung:** Den Bogen öffnest du jetzt über „Wie war’s?“",
   },

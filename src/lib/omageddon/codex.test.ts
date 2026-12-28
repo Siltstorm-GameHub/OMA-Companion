@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allyStage, NO_NAME, veil } from "./ally-stage";
 import { playBot } from "./bot";
-import { codex, CODEX_INTRO, CODEX_PARTS, ENEMY_LORE, ENEMY_ORDER, FORMS, HERO_LORE, loadRead, newInCodex, saveRead, TOPICS } from "./codex";
-import { ENEMIES, HERO_IDS, SCENARIOS, type EnemyKind } from "./data";
+import { codex, CODEX_INTRO, CODEX_PARTS, ENEMY_LORE, ENEMY_ORDER, FORMS, HERO_LORE, isUnread, loadRead, newInCodex, profile, PROFILE_MAX, saveRead, TOPICS } from "./codex";
+import { ENEMIES, HERO_IDS, ITEMS, SCENARIOS, SETS, WEAPON_IDS, type EnemyKind } from "./data";
 import { guestName, GUEST_IDS, guestTalk } from "./guests";
 import { OmageddonEngine } from "./engine";
 import { addRun, EMPTY_PROGRESS, metUntil, parseProgress, type Progress } from "./unlocks";
 
 const STAGES = ["geheim", "alt", "echt"] as const;
 const kinds = Object.keys(ENEMIES) as EnemyKind[];
-const all: Progress = { ...EMPTY_PROGRESS, runs: 90, bestWave: 20, endlessWave: 20, wonDanger: 5, wonIn: { kaffeefahrt: 5 }, wins: 9, kills: 1e6, coins: 1e6, bestLevel: 99, topTier: 3, flawlessWaves: 99, winWeapons: ["needles"], met: Object.fromEntries(kinds.map((k) => [k, 2])) };
+const all: Progress = { ...EMPTY_PROGRESS, runs: 90, bestWave: 20, endlessWave: 20, wonDanger: 5, wonIn: { kaffeefahrt: 5 }, wins: 9, kills: 1e6, coins: 1e6, bestLevel: 99, topTier: 3, flawlessWaves: 99, winWeapons: [...WEAPON_IDS], met: Object.fromEntries(kinds.map((k) => [k, 2])) };
 
 test("Jeder Gegner und jede Figur steht im Kodex", () => {
   assert.deepEqual([...ENEMY_ORDER, ...Object.values(FORMS)].sort(), [...kinds].sort());
@@ -26,12 +26,37 @@ test("Jeder Gegner und jede Figur steht im Kodex", () => {
 
 test("Zu Beginn ist fast alles unbekannt, und Unbekanntes verrät keinen Namen", () => {
   const list = codex(EMPTY_PROGRESS, "geheim");
-  assert.deepEqual(list.filter((e) => e.known).map((e) => e.key), ["figuren/oma", "wissen/laufen", "wissen/muenzen"]);
+  assert.deepEqual(list.filter((e) => e.known && e.part !== "ausruestung").map((e) => e.key), ["figuren/oma", "wissen/laufen", "wissen/muenzen"]);
   assert.ok(codex({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }, "geheim").find((e) => e.key === "wissen/wochenlauf")!.known, "nach dem ersten Sieg");
-  for (const e of list.filter((x) => !x.known)) {
+  for (const e of list.filter((x) => !x.known && x.part !== "ausruestung")) {
     assert.equal(e.name, NO_NAME);
     assert.ok(e.text.length > 10);
     if (e.part === "gegner") assert.ok(!e.text.includes(ENEMIES[e.id as EnemyKind].name), e.key);
+  }
+});
+
+test("Ausrüstung: alles steht drin, Gesperrtes nennt nur die Aufgabe", () => {
+  const gear = (p: Progress) => codex(p, "geheim").filter((e) => e.part === "ausruestung");
+  assert.equal(gear(all).length, WEAPON_IDS.length + ITEMS.length + SETS.length);
+  const locked = gear(EMPTY_PROGRESS).filter((e) => !e.known);
+  assert.deepEqual(locked.map((e) => e.id).sort(), ["dauerwelle", "gartenzwerg", "heizdecke", "kissen", "kittel", "lupe", "pan", "sparschwein", "spray", "teeth"]);
+  assert.equal(locked.find((e) => e.id === "dauerwelle")!.text, "Spiele 10 Läufe.");
+  // Neue Ausrüstung meldet schon der Endbildschirm
+  assert.deepEqual(newInCodex(EMPTY_PROGRESS, { ...EMPTY_PROGRESS, coins: 7500 }, "geheim"), []);
+});
+
+test("Neu markiert wird nur, was nach dem ersten Öffnen dazukam", () => {
+  const [bug, needles] = ["gegner/bug", "ausruestung/waffe/needles"].map((k) => codex(all, "alt").find((e) => e.key === k)!);
+  assert.deepEqual([bug, needles].map((e) => isUnread(e, null)), [false, false]);
+  assert.deepEqual([bug, needles].map((e) => isUnread(e, ["wissen/laufen"])), [true, false], "Ausrüstung kam später dazu");
+  assert.deepEqual([bug, needles].map((e) => isUnread(e, ["gegner/bug", "ausruestung/waffe/cane"])), [false, true]);
+});
+
+test("Steckbrief: Werte zwischen 1 und 5, in jeder Gruppe erreicht jemand die 5", () => {
+  for (const boss of [false, true]) {
+    const list = ENEMY_ORDER.filter((k) => !!ENEMIES[k].boss === boss).map(profile);
+    for (const x of list.flat()) assert.ok(x.value >= 1 && x.value <= PROFILE_MAX);
+    for (const i of [0, 1, 2]) assert.ok(list.some((x) => x[i].value === PROFILE_MAX));
   }
 });
 

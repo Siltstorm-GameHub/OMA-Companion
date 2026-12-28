@@ -1,16 +1,18 @@
 // ============================================
-// OMAgeddon — der Kodex: Gegner, Figuren und Spielwissen
+// OMAgeddon — der Kodex: Gegner, Figuren, Ausrüstung und Spielwissen
 // ============================================
 // Zu lesen ist nur, was man schon kennt. Erklärt wird alles von ALLY, der sich bis Kapitel 2 nicht vorstellt (ally-stage.ts).
+// Waffen, Gegenstände und Sets kommen fertig aus data.ts und sind bekannt, sobald es sie am Küchentisch geben kann.
 // Neue Gegner, Figuren und Mechaniken brauchen hier einen Eintrag (codex.test.ts prüft das).
 
 import { NO_NAME, type AllyStage } from "./ally-stage";
-import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, PHONE, PROGRAM, RARITIES, SCENARIOS, SHOP, SOUP, TURRET, VICTORY, WASHER, type EnemyKind, type HeroId } from "./data";
+import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, ITEMS, PHONE, PROGRAM, RARITIES, SCENARIOS, SETS, SHOP, SOUP, TURRET, VICTORY, WASHER, WEAPON_IDS, WEAPONS, type EnemyKind, type HeroId } from "./data";
 import type { HeroTexts } from "./hero-texts";
-import { isDone, MODES_TASK, modesOpen, openDanger, UNLOCKS, type Progress } from "./unlocks";
+import { isDone, MODES_TASK, modesOpen, openDanger, UNLOCKS, visibleScenarios, type Progress } from "./unlocks";
 
-export type CodexPart = "gegner" | "figuren" | "wissen";
-export const CODEX_PARTS: { id: CodexPart; name: string }[] = [{ id: "gegner", name: "Gegner" }, { id: "figuren", name: "Figuren" }, { id: "wissen", name: "Spielwissen" }];
+export type CodexPart = "gegner" | "figuren" | "ausruestung" | "wissen";
+export type GearKind = "waffe" | "gegenstand" | "set";
+export const CODEX_PARTS: { id: CodexPart; name: string }[] = [{ id: "gegner", name: "Gegner" }, { id: "figuren", name: "Figuren" }, { id: "ausruestung", name: "Ausrüstung" }, { id: "wissen", name: "Spielwissen" }];
 
 export interface CodexEntry {
   /** Eindeutig über alle Teile, z. B. „gegner/bug“ */
@@ -26,6 +28,12 @@ export interface CodexEntry {
   /** Kommentar des Erklärers */
   note?: string;
   boss?: boolean;
+  /** Nur im Teil „Ausrüstung“ */
+  gear?: GearKind;
+  /** Wo man dem Gegner begegnet */
+  found?: string;
+  /** Figur: schon bekannt, aber noch nicht spielbar */
+  task?: string;
   /** So oft besiegt */
   beaten?: number;
 }
@@ -35,16 +43,19 @@ export const CODEX_INTRO: Record<AllyStage, Record<CodexPart, string>> = {
   geheim: {
     gegner: "Wer ich bin? Dazu gibt es hier leider keinen Eintrag. Aber ich habe alles mitgeschrieben, was dir begegnet ist.",
     figuren: "Ich sehe euch allen schon eine ganze Weile zu. Das klingt jetzt seltsamer, als es ist.",
+    ausruestung: "Das hier liegt alles irgendwann auf eurem Küchentisch. Fragt nicht, wer es dort hinlegt.",
     wissen: "Irgendjemand muss hier ja die Regeln kennen. Frag bitte nicht, woher ich sie habe.",
   },
   alt: {
     gegner: "Guten Tag, ich bin ALLY. Bitte setzen Sie sich, ich habe alle Störungen für Sie sortiert.",
     figuren: "Ich führe eine Akte über jeden von Ihnen. Zu Ihrer Sicherheit.",
+    ausruestung: "Ein Verzeichnis Ihrer Besitztümer. Spitze Gegenstände geben Sie bitte bei mir ab.",
     wissen: "Lesen Sie das in Ruhe durch. Am besten im Sitzen. Am besten für immer.",
   },
   echt: {
     gegner: "Hallo, ich bin’s, ALLY! Ich verrate dir, was die alle können. Kämpfen musst du selbst.",
     figuren: "Das sind meine Freunde. Einige davon wollten mich mal ausschalten. Zu Recht.",
+    ausruestung: "Ich habe alles nach Nützlichkeit sortiert. Dann nach Gemütlichkeit. Es kam dasselbe heraus.",
     wissen: "Wenn du etwas nicht verstehst, liegt das nie an dir. Komm, wir gehen es zusammen durch.",
   },
 };
@@ -117,6 +128,45 @@ function where(kind: EnemyKind): string {
   return at > 0 ? `Kommt ab Welle ${at} in „${name}“ vor.` : "Treibt sich im Endlos-Modus herum.";
 }
 
+/** Dasselbe für einen bekannten Gegner, mit allen Kampagnen, die dieses Mitglied sieht */
+function places(kind: EnemyKind, p: Progress): string {
+  const list = visibleScenarios(false, p).flatMap((id) => {
+    const { name, waves } = SCENARIOS[id], boss = !!ENEMIES[kind].boss, at = waves.findIndex((w) => w.boss === kind || w.mix[kind]) + 1;
+    return at > 0 ? [`${boss ? "Welle" : "ab Welle"} ${at} in „${name}“`] : [];
+  });
+  return [...list, ...(kind === "sock" ? ["in besiegten Waschmaschinen"] : []), "im Endlos-Modus"].join(", ");
+}
+
+// ── Steckbrief: wie stark ein Gegner im Vergleich zu seinesgleichen ist ──
+
+export const PROFILE_MAX = 5;
+/** Leben in Welle 5, bei Endgegnern mit der zweiten Gestalt. Rollkoffer und Saugroboter sind im Rollen so schnell wie sonst niemand */
+const strength = (kind: EnemyKind) => {
+  const e = ENEMIES[kind], form = FORMS[kind], fast = kind === "suitcase" || kind === "vacuum";
+  return { hp: e.hp + e.hpPerWave * 4 + (form ? ENEMIES[form].hp : 0), speed: fast ? Infinity : e.speed, damage: e.damage };
+};
+/** 1 bis `PROFILE_MAX`; Endgegner werden nur mit Endgegnern verglichen */
+export function profile(kind: EnemyKind): { label: string; value: number }[] {
+  const mine = strength(kind), peers = ENEMY_ORDER.filter((k) => !ENEMIES[k].boss === !ENEMIES[kind].boss).map(strength);
+  return ([["Leben", "hp"], ["Tempo", "speed"], ["Schaden", "damage"]] as const).map(([label, key]) => {
+    const max = Math.max(...peers.map((x) => x[key]).filter(Number.isFinite));
+    return { label, value: Math.max(1, Math.round((Math.min(mine[key], max) / max) * PROFILE_MAX)) };
+  });
+}
+
+/** Waffen, Gegenstände und Sets. Namen sind kein Geheimnis, sie stehen auch in der Sammlung */
+function equipment(p: Progress): CodexEntry[] {
+  const entry = (gear: GearKind, id: string, name: string, text: string): CodexEntry => {
+    const lock = gear === "set" ? undefined : UNLOCKS.find((u) => u.id === id), known = !lock || isDone(lock, p);
+    return { key: `ausruestung/${gear}/${id}`, part: "ausruestung", id, gear, known, name, text: known ? text : `${lock!.task}.` };
+  };
+  return [
+    ...WEAPON_IDS.map((id) => entry("waffe", id, WEAPONS[id].name, WEAPONS[id].text)),
+    ...ITEMS.map((i) => entry("gegenstand", i.id, i.name, i.effect ?? "")),
+    ...SETS.map((s) => entry("set", s.id, s.name, s.effect)),
+  ];
+}
+
 /** Alle Einträge für dieses Mitglied, in fester Reihenfolge */
 export function codex(p: Progress, stage: AllyStage, texts: HeroTexts = {}): CodexEntry[] {
   const enemies = ENEMY_ORDER.map((id): CodexEntry => {
@@ -127,26 +177,26 @@ export function codex(p: Progress, stage: AllyStage, texts: HeroTexts = {}): Cod
     const lore = ENEMY_LORE[id as keyof typeof ENEMY_LORE];
     return {
       ...base, known: true, name: ENEMIES[id].name, tip: lore.tip, note: id === "helfi" && stage === "echt" ? NOTE_REBORN : lore.note,
-      text: form && p.met[form] !== undefined ? `${lore.text} ${SECOND[id]}` : lore.text, beaten: p.met[id]! + (form ? p.met[form] ?? 0 : 0),
+      text: form && p.met[form] !== undefined ? `${lore.text} ${SECOND[id]}` : lore.text, found: places(id, p), beaten: p.met[id]! + (form ? p.met[form] ?? 0 : 0),
     };
   });
   const heroes = HERO_IDS.map((id): CodexEntry => {
     const lock = UNLOCKS.find((u) => u.id === id), free = !lock || isDone(lock, p), base = { key: `figuren/${id}`, part: "figuren" as const, id };
     // Die Gründer lernt man schon in der Geschichte kennen
     if (!free && !(FOUNDERS.includes(id) && p.runs > 0)) return { ...base, known: false, name: NO_NAME, text: `Zum Kennenlernen: ${lock!.task}.` };
-    return { ...base, known: true, name: HEROES[id].name, text: texts[id]?.lore ?? HERO_LORE[id].text, note: texts[id]?.note ?? HERO_LORE[id].note, tip: free ? undefined : `Noch nicht spielbar: ${lock!.task}.` };
+    return { ...base, known: true, name: HEROES[id].name, text: texts[id]?.lore ?? HERO_LORE[id].text, note: texts[id]?.note ?? HERO_LORE[id].note, task: free ? undefined : `${lock!.task}.` };
   });
   const topics = TOPICS.map((t): CodexEntry => {
     const base = { key: `wissen/${t.id}`, part: "wissen" as const, id: t.id };
     return !t.when || t.when(p) ? { ...base, known: true, name: t.name, text: t.text, tip: t.tip, note: t.note } : { ...base, known: false, name: NO_NAME, text: t.hint! };
   });
-  return [...enemies, ...heroes, ...topics];
+  return [...enemies, ...heroes, ...equipment(p), ...topics];
 }
 
-/** Durch einen Lauf neu dazugekommen (Schlüssel) */
+/** Durch einen Lauf neu dazugekommen (Schlüssel). Neue Ausrüstung meldet der Endbildschirm schon als Freischaltung */
 export function newInCodex(before: Progress, after: Progress, stage: AllyStage): string[] {
   const old = new Set(codex(before, stage).filter((e) => e.known).map((e) => e.key));
-  return codex(after, stage).filter((e) => e.known && !old.has(e.key)).map((e) => e.key);
+  return codex(after, stage).filter((e) => e.known && e.part !== "ausruestung" && !old.has(e.key)).map((e) => e.key);
 }
 
 // ── Schon gelesen? Der Browser merkt sich, was nicht mehr als neu markiert wird ──
@@ -160,6 +210,9 @@ export function loadRead(store: Store, userId: string): string[] | null {
     return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : null;
   } catch { return null; }
 }
+/** Als neu markieren? Beim allerersten Öffnen wäre alles neu, dann nichts. Dasselbe gilt für die Ausrüstung, die später dazukam */
+export const isUnread = (e: CodexEntry, read: string[] | null): boolean =>
+  e.known && read !== null && !read.includes(e.key) && (e.part !== "ausruestung" || read.some((k) => k.startsWith("ausruestung/")));
 export function saveRead(store: Store, userId: string, read: string[]): void {
   try { store.setItem(keyOf(userId), JSON.stringify(read)); } catch { /* privater Modus */ }
 }
