@@ -4,7 +4,7 @@
 // ============================================
 
 import { useEffect, useMemo, useState } from "react";
-import { ARENA_H, ARENA_W, bossesOf, SCENARIO_IDS, SCENARIOS, type HeroId, type ScenarioDef, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, bossesOf, SCENARIO_IDS, SCENARIOS, type HeroId, type RoomId, type ScenarioDef, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
 import { HIDDEN, useAllyStage } from "./ui";
@@ -13,14 +13,19 @@ const LINE_MS = 8000;
 
 interface Scene { /** Kampagne aus dem Workshop, geht vor `scenario` */ custom?: ScenarioDef; /** null: Endlos-Modus */ scenario: ScenarioId | null }
 
-/** Der Raum hinter dem ganzen Bildschirm, in der Mitte warm beleuchtet. Endlos: Omas Wohnzimmer */
+/** Der Boden eines Raums, hinter dem ganzen Bildschirm */
+export function RoomFloor({ room, className }: { room: RoomId; className: string }) {
+  const floor = useMemo(() => `data:image/svg+xml,${encodeURIComponent(groundSvg(room, ARENA_W, ARENA_H))}`, [room]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={floor} alt="" draggable={false} className={`absolute left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 ${className}`} />;
+}
+
+/** Titelbild: der erste Raum, in der Mitte warm beleuchtet. Endlos: Omas Wohnzimmer */
 export function Backdrop({ scenario, custom }: Scene) {
   const room = custom ? custom.waves[0].room : scenario ? SCENARIOS[scenario].waves[0].room : "wohnzimmer";
-  const floor = useMemo(() => `data:image/svg+xml,${encodeURIComponent(groundSvg(room, ARENA_W, ARENA_H))}`, [room]);
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#1c0f18]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={floor} alt="" draggable={false} className="absolute left-1/2 top-[30%] w-[1300px] max-w-none -translate-x-1/2 -translate-y-1/2 split:top-[47%] split:w-[max(1500px,138vw)] short:w-[max(1000px,130vw)]" />
+      <RoomFloor room={room} className="top-[30%] w-[1300px] split:top-[47%] split:w-[max(1500px,138vw)] short:w-[max(1000px,130vw)]" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_24%,#ffb45a59,#0000_40%),radial-gradient(ellipse_at_50%_24%,#1c0f1833_10%,#1c0f18eb_72%)] split:bg-[radial-gradient(ellipse_at_50%_42%,#ffb45a59,#0000_38%),radial-gradient(ellipse_at_50%_42%,#1c0f1826_12%,#1c0f18e6_75%)]" />
     </div>
   );

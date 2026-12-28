@@ -5,7 +5,7 @@
 // Antippen reicht, Schreiben ist nur ein Zusatz. Der Entwurf liegt in OmageddonGame und übersteht so ein „Nochmal“.
 
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { BadgeCheck, ChevronDown, Lightbulb, Send, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Lightbulb, Send, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
 import { EMPTY_DRAFT, FEEDBACK_TEXT_MAX, FEEDBACK_TOPICS, isEmptyDraft, type FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import { sendFeedback } from "./api";
 import { Button } from "./ui";
@@ -15,8 +15,6 @@ interface Props { runId: string; wave: number; won: boolean; /** Für diesen Lau
 export function FeedbackForm({ runId, wave, won, sent, onSent, draft, setDraft }: Props) {
   const [state, setState] = useState<"open" | "sending" | "sent">("open");
   const [error, setError] = useState<string | null>(null);
-  /** Ein angefangener Entwurf steht gleich offen da */
-  const [open, setOpen] = useState(() => !isEmptyDraft(draft));
 
   if (state === "sent" || sent) {
     return (
@@ -64,9 +62,7 @@ export function FeedbackForm({ runId, wave, won, sent, onSent, draft, setDraft }
   );
 
   return (
-    <section aria-labelledby="omageddon-feedback" className="rounded-card border border-line-strong bg-surface-2">
-      <h3 id="omageddon-feedback"><button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left font-bold leading-tight"><span>Wie war’s? <span className="font-normal text-muted">Hilf mit, OMAgeddon besser zu machen</span></span><ChevronDown size={18} className={`shrink-0 ${open ? "rotate-180" : ""}`} aria-hidden /></button></h3>
-      {open && <div className="space-y-4 px-3 pb-3">
+    <div className="space-y-4">
       <p className="text-sm text-muted">Antippen reicht. Freiwillig, und nur die Admins können es lesen.</p>
       {question(ThumbsUp, "Was hat dir gefallen?", "likedTopics", "liked", "border-success bg-success/15 text-success")}
       {question(ThumbsDown, "Was hat dir nicht gefallen?", "dislikedTopics", "disliked", "border-danger bg-danger/15 text-danger")}
@@ -76,7 +72,6 @@ export function FeedbackForm({ runId, wave, won, sent, onSent, draft, setDraft }
       </div>
       {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       <Button onClick={() => void send()} disabled={state === "sending" || isEmptyDraft(draft)} className="w-full"><Send size={16} /> {state === "sending" ? "Wird gesendet …" : "Rückmeldung senden"}</Button>
-      </div>}
-    </section>
+    </div>
   );
 }

@@ -28,17 +28,14 @@ export function RestartPicture({ className = "" }: { className?: string }) {
   );
 }
 
-/** Auf dem Endbildschirm, wenn die Szene nach dem Sieg schon bekannt ist */
-export function AllyRestart() {
+/** Was die beiden dazu sagen: auf dem Endbildschirm, wenn die Szene nach dem Sieg schon bekannt ist */
+export function RestartLines() {
   const first = STORY.haus.at(-1)!.lines[0], shadow = useAllyStage() !== "echt";
   return (
-    <section className="mb-5 flex flex-col items-center gap-3 rounded-card border border-line bg-surface-2 p-3 sm:flex-row sm:gap-5">
-      <RestartPicture className="h-36" />
-      <div className="space-y-2 text-sm">
-        <p>{shadow ? first.shadow : first.text}</p>
-        <p><b>Oma:</b> „Ein Verbündeter kämpft neben dir, nicht für dich.“</p>
-        <p><b>ALLY:</b> „Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?“</p>
-      </div>
-    </section>
+    <div className="space-y-1 rounded-2xl bg-black/50 px-3 py-2 text-left text-xs leading-snug lg:text-sm low:text-xs short:text-[0.65rem]">
+      <p>{shadow ? first.shadow : first.text}</p>
+      <p><b>Oma:</b> „Ein Verbündeter kämpft neben dir, nicht für dich.“</p>
+      <p><b>ALLY:</b> „Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?“</p>
+    </div>
   );
 }

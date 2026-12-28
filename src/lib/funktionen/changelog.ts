@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Endbildschirm von OMAgeddon hat ein neues Gesicht: Deine Punkte stehen auf Omas Kassenbon, und was du freigeschaltet hast, liegt als bunte Karten daneben.",
+    details: "- Dahinter siehst du den Raum, in dem dein Lauf zu Ende ging. Neben deiner Figur liegt der besiegte Endgegner, oder es steht der Gegner da, der den letzten Treffer hatte.\n- Ein Balken zeigt, wie nah du an deinem Bestwert warst. Bei einem neuen Bestwert gibt es einen Stempel.\n- Du siehst deinen Weg durch alle Wellen und wie viel der Lauf für dein nächstes Ziel gebracht hat.\n- Hast du eine neue Stufe oder Kampagne freigeschaltet, startest du sie direkt über den großen Knopf.\n- „Schaden“, „Ausrüstung“ und „Wie war’s?“ öffnest du unten über die Kacheln. Dadurch musst du viel weniger scrollen.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "OMAgeddon hat einen neuen Startbildschirm: Deine Figur steht groß im Licht, und einen angefangenen Lauf setzt du mit einem Tipp fort. Startest du neu, fragt dich das Spiel vorher, damit kein Lauf aus Versehen verloren geht.",
     details: "- **Goldene Haken:** Du siehst, mit welchen Startwaffen und auf welchen Stufen du schon gewonnen hast\n- **Nächstes Ziel:** Ein Balken zeigt, wie weit deine nächste Freischaltung ist\n- **Figuren:** Stärken und Schwächen stehen als Symbole unter dem Namen",
   },

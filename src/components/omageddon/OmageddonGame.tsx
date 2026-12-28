@@ -71,8 +71,8 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
   const [danger, setDanger] = useState(story ? (trial ? trial.danger : openStoryDanger(initialProgress, story.id)) : last.danger);
   const [saving, setSaving] = useState<Saving>({ state: "saving" });
   /** Bestwerte vor der Wertung, damit der Endbildschirm sagen kann, um wie viel der neue besser ist */
-  const bestsNow = useRef({ bests, endless, week });
-  useEffect(() => { bestsNow.current = { bests, endless, week }; });
+  const bestsNow = useRef({ bests, endless, week, progress });
+  useEffect(() => { bestsNow.current = { bests, endless, week, progress }; });
   /** Angefangene Rückmeldung: bleibt erhalten, wenn man vor dem Senden weiterspielt */
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [runId, setRunId] = useState("");
@@ -142,7 +142,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
     if (kind === "campaign" || kind === "workshop") setBests((old) => ({ ...old, [res.data.story ? storyKey(res.data.story) : played]: best }));
     if (res.data.endless) setEndless(res.data.endless);
     if (res.data.week) setWeek(res.data.week);
-    setSaving({ state: "done", result: res.data, before });
+    setSaving({ state: "done", result: res.data, before, was: old.progress });
     const news = res.data.fresh.length > 0 || !!res.data.newDanger || !!res.data.newScenario || res.data.newModes || !!res.data.week?.coins;
     if (news) gameAudio.play("unlock");
   }, [userId, trial]);
