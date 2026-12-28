@@ -34,7 +34,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     text: "„Alle Spiele“ ist jetzt eine Bilderwand: Auf jeder Karte siehst du, wer am Start ist, für wie viele das Spiel ist und was es kostet. Deine Wahl triffst du direkt auf der Karte.",
     details:
       "- Suche und Schnellfilter bleiben beim Scrollen stehen. Neu sind „Am Start“, „Wunschliste“ und „Noch offen“.\n" +
-      "- Filter und Sortierung bleiben erhalten, wenn du ein Spiel öffnest und über den Pfeil oben links zurückgehst. Du kannst den Link auch teilen.\n" +
+      "- Filter und Sortierung bleiben erhalten, wenn du ein Spiel öffnest und zurückgehst, auch mit der Zurück-Taste. Du kannst den Link auch teilen.\n" +
       "- Neue Sortierungen: „Meiste am Start“ und „Günstigste zuerst“.\n" +
       "- Spiele mit „Nicht meins“ sind ausgeblendet. Am Ende der Liste holst du sie zurück.\n" +
       "- „Zufall“ schlägt dir ein Spiel aus deinen Treffern vor.\n" +

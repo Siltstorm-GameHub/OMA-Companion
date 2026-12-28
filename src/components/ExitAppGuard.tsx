@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { returnToList } from "@/lib/games/list-return";
 
 const TRAP_STATE = { omaExitTrap: true };
 const DASHBOARD_PATH = "/dashboard";
 
 /**
  * Fängt den Hardware-/Browser-Zurück-Button ab: Ein Zurück-Tastendruck bringt
- * von jeder Seite zuerst zum Dashboard. Ist man bereits auf dem Dashboard,
+ * von jeder Seite zuerst zum Dashboard. Ausnahme: Ein Spiel, das aus „Alle Spiele“
+ * geöffnet wurde, führt zurück an dieselbe Stelle der Liste. Ist man bereits auf dem Dashboard,
  * lassen wir die normale (echte) Rückwärtsnavigation aus der App heraus zu —
  * kein Bestätigungsdialog mehr.
  *
@@ -49,6 +51,14 @@ export function ExitAppGuard() {
       }
       if (bypassRef.current) {
         bypassRef.current = false;
+        return;
+      }
+      const slug = /^\/spiele\/([^/]+)$/.exec(pathnameRef.current)?.[1];
+      const list = slug ? returnToList(decodeURIComponent(slug)) : null;
+      if (list) {
+        // Erst nach Next.js' eigenem popstate-Handler: Der stellt die Seite wieder her und verwirft dabei
+        // eine Navigation, die schon läuft.
+        setTimeout(() => router.replace(list, { scroll: false }), 0);
         return;
       }
       if (pathnameRef.current !== DASHBOARD_PATH) {
