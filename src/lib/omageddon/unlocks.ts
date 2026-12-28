@@ -63,12 +63,12 @@ export const UNLOCKS: Unlock[] = [
   { id: "gartenzwerg", kind: "item", task: "Gewinne auf Stufe 5", goal: 5, value: topDanger },
   { id: "sparschwein", kind: "item", task: "Sammle insgesamt 7.500 Münzen", goal: 7500, value: (p) => p.coins },
   { id: "dauerwelle", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
-  { id: "lupe", kind: "item", task: "Gewinne mit vier verschiedenen Startwaffen", goal: 4, value: (p) => p.winWeapons.length },
+  { id: "lupe", kind: "item", task: "Gewinne Kampagnen mit vier verschiedenen Startwaffen (Endlos zählt nicht)", goal: 4, value: (p) => p.winWeapons.length },
   { id: "siltstorm", kind: "hero", task: "Erreiche Welle 12 im Endlos-Modus", goal: 12, value: (p) => p.endlessWave },
   { id: "teeth", kind: "weapon", task: "Besiege insgesamt 12.000 Gegner", goal: 12_000, value: (p) => p.kills },
   { id: "rosi", kind: "hero", task: "Überstehe insgesamt 40 Wellen ohne Treffer", goal: 40, value: (p) => p.flawlessWaves },
   { id: "gerda", kind: "hero", task: "Sammle insgesamt 20.000 Münzen", goal: 20_000, value: (p) => p.coins },
-  { id: "kleinholz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
+  { id: "kleinholz", kind: "hero", task: "Gewinne Kampagnen mit allen sechs Startwaffen (Endlos zählt nicht)", goal: 6, value: (p) => p.winWeapons.length },
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */

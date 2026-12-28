@@ -31,6 +31,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Bei den Freischaltungen in OMAgeddon steht jetzt klarer, was als Sieg mit einer Startwaffe zählt: gewonnene Kampagnen, nicht der Endlos-Modus. An den Bedingungen selbst ändert sich nichts.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Am Küchentisch in OMAgeddon siehst du deine Münzen und „Neu auftischen“ jetzt immer, unten neben „Welle starten“. Am PC passt der ganze Tisch ohne Scrollen ins Bild, am Handy ist er deutlich kompakter.",
     details: "- **Am PC und im Querformat:** Waffen, Gegenstände, Sets und Werte liegen rechts neben dem Tisch\n- **Am Handy im Hochformat:** Deine Waffen stehen in einer Reihe, Gegenstände und Werte klappst du bei Bedarf auf\n- **Kleine Handys:** Für deine Waffen musst du manchmal noch ein Stück scrollen",
   },
