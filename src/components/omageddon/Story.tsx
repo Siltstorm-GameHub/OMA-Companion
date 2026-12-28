@@ -14,7 +14,7 @@ import { friendIcon } from "./friends";
 import { guestIcon } from "./guests";
 import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon } from "./sprites";
-import { Button, Panel, SAFE_SIDES } from "./ui";
+import { Button, Panel, SAFE_SIDES, SHADOW, useAllyStage } from "./ui";
 
 function portrait({ who, mood = "normal" }: StoryLine): string | null {
   switch (who) {
@@ -30,11 +30,12 @@ function portrait({ who, mood = "normal" }: StoryLine): string | null {
 const FOUNDER_IDS: FounderId[] = ["erle", "kleinholz", "siltstorm"];
 
 function Row({ pictures, sway = false, className = "" }: { pictures: string[]; sway?: boolean; className?: string }) {
+  const shadow = useAllyStage() !== "echt";
   return (
     <div className={`flex w-full items-end justify-center ${className}`}>
       {pictures.map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} src={src} alt="" draggable={false} className={`h-auto max-h-full min-w-0 flex-1 object-contain object-bottom drop-shadow-[0_8px_8px_#000c] ${sway ? "motion-safe:animate-[oma-wippen_2.2s_ease-in-out_infinite]" : ""}`} style={{ animationDelay: `${i * -0.37}s` }} />
+        <img key={i} src={src} alt="" draggable={false} className={`h-auto max-h-full min-w-0 flex-1 object-contain object-bottom ${shadow && src === ALLY_WAVES ? SHADOW : "drop-shadow-[0_8px_8px_#000c]"} ${sway ? "motion-safe:animate-[oma-wippen_2.2s_ease-in-out_infinite]" : ""}`} style={{ animationDelay: `${i * -0.37}s` }} />
       ))}
     </div>
   );
@@ -56,6 +57,7 @@ function Group({ picture, trip }: { picture: "freunde" | "alle" | "fastalle"; tr
 export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { scenario: ScenarioId; scene: StoryScene; onDone: () => void; last?: string }) {
   const [n, setN] = useState(0);
   const line = scene.lines[n], end = n === scene.lines.length - 1, picture = line.picture === "hirsch" ? DEER : portrait(line), room = sceneRoom(scenario, scene.at);
+  const shadow = useAllyStage() !== "echt";
   const next = useRef<HTMLDivElement>(null);
   // Leertaste und Eingabe blättern sofort weiter
   useEffect(() => { next.current?.querySelector<HTMLButtonElement>("[data-pad-default]")?.focus(); }, []);
@@ -72,12 +74,12 @@ export function SceneView({ scenario, scene, onDone, last = "Los geht’s" }: { 
         <div className="flex h-[34vh] items-end justify-center short:h-[30vh]" aria-hidden>
           {line.picture === "neustart" ? <RestartPicture className="h-full" /> : line.picture && line.picture !== "hirsch" ? <Group picture={line.picture} trip={scenario === "kaffeefahrt"} /> : picture && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={line.who} src={picture} alt="" draggable={false} className="h-full w-auto max-w-[70%] object-contain drop-shadow-[0_10px_10px_#000c] motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite]" />
+            <img key={line.who} src={picture} alt="" draggable={false} className={`h-full w-auto max-w-[70%] object-contain motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite] ${shadow && line.who === "ally" ? SHADOW : "drop-shadow-[0_10px_10px_#000c]"}`} />
           )}
         </div>
         <div className="min-h-36 rounded-card border-2 border-line-strong bg-surface p-4 shadow-card sm:p-5 short:min-h-0 short:p-3" aria-live="polite">
           {SPEAKER_NAMES[line.who] && <p className="mb-1 font-extrabold text-primary">{SPEAKER_NAMES[line.who]}</p>}
-          <p className={`text-lg leading-snug short:text-base ${line.who === "erzaehler" ? "italic text-muted" : ""}`}>{line.text}</p>
+          <p className={`text-lg leading-snug short:text-base ${line.who === "erzaehler" ? "italic text-muted" : ""}`}>{shadow && line.shadow ? line.shadow : line.text}</p>
         </div>
         <div ref={next} className="mt-3 flex items-center gap-3 short:mt-2">
           <Button padBack onClick={onDone}><SkipForward size={16} /> Überspringen</Button>

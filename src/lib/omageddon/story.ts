@@ -18,7 +18,7 @@ export const SPEAKER_NAMES: Record<Speaker, string> = {
   rabatto: "RABATTO", barista: "Vollautomat", mixer: "Küchenwunder 3000", fernseher: "ALLY", ally: "ALLY",
 };
 
-export interface StoryLine { who: Speaker; text: string; /** Gesichtsausdruck der Figuren */ mood?: "normal" | "low" | "level"; /** Bild statt der Figur; bei „fastalle“ fehlt Kleinholz noch */ picture?: "neustart" | "freunde" | "hirsch" | "alle" | "fastalle" }
+export interface StoryLine { who: Speaker; text: string; /** Steht hier, solange ALLY nach dem Neustart nur als Schatten zu sehen ist (ally-stage.ts) */ shadow?: string; /** Gesichtsausdruck der Figuren */ mood?: "normal" | "low" | "level"; /** Bild statt der Figur; bei „fastalle“ fehlt Kleinholz noch */ picture?: "neustart" | "freunde" | "hirsch" | "alle" | "fastalle" }
 /** Vor dieser Welle oder nach dem Sieg */
 export type SceneAt = number | "sieg";
 export interface StoryScene { at: SceneAt; title: string; lines: StoryLine[] }
@@ -113,7 +113,7 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
       { who: "oma", text: "Das zeige ich dir gern. Aber erst schalten wir dich einmal aus und wieder ein." },
     ] },
     { at: "sieg", title: "Punkt drei", lines: [
-      { who: "erzaehler", text: "Oma drückt auf Neustart, zieht ALLY einen Hoodie über und stellt ihm eine Tasse hin.", picture: "neustart" },
+      { who: "erzaehler", text: "Oma drückt auf Neustart, zieht ALLY einen Hoodie über und stellt ihm eine Tasse hin.", shadow: "Oma drückt auf Neustart. Es flackert, und im Gegenlicht steht ALLY. Irgendetwas ist anders, aber noch erkennt man ihn nicht.", picture: "neustart" },
       { who: "oma", text: "Ein Verbündeter kämpft neben dir, nicht für dich." },
       { who: "ally", text: "Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?" },
       { who: "hilde", text: "Setz dich erst mal hin. Bei uns hat jeder seinen Platz.", mood: "level" },

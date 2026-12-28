@@ -16,6 +16,8 @@ export const AllyStageContext = createContext<AllyStage>("geheim");
 export const useAllyStage = (): AllyStage => useContext(AllyStageContext);
 /** Bild nur als Umriss */
 export const HIDDEN = "opacity-45 brightness-0 invert";
+/** Der neu gestartete ALLY, solange ihn die Community noch nicht freigespielt hat: dunkler Schatten im Gegenlicht */
+export const SHADOW = "brightness-0 drop-shadow-[0_0_10px_#5ff5e2]";
 
 const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
 
