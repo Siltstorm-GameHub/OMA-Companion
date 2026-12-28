@@ -11,7 +11,8 @@ import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngin
 import { assemble, isBossKind, type BossKind } from "./bosses";
 import { FOOD_TINT } from "./house";
 import { FRIENDS } from "./friends";
-import { LAMP_X, POST_EVERY, POST_FROM, VIEW } from "./coach";
+import { Ambience, WALL_VIEW, type Mode, type ParticleOptions } from "./ambience";
+import { VIEW } from "./coach";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
 import { Quality, QUALITY } from "./quality";
 import { FLASH_SPRITES, MENU_ONLY, SPRITE_DEFS, TRIP_ONLY, type SpriteName } from "./sprites";
@@ -75,7 +76,7 @@ function loadGround(room: RoomId): Promise<Texture> {
   let t = grounds.get(room);
   if (!t) {
     const k = 1.35, w = ARENA_W + GROUND_MARGIN * 2, h = ARENA_H + GROUND_MARGIN * 2;
-    t = rasterize(groundSvg(room, ARENA_W, ARENA_H), w * k, h * k).then((c) => Texture.from(c));
+    t = rasterize(groundSvg(room, ARENA_W, ARENA_H, true), w * k, h * k).then((c) => Texture.from(c));
     grounds.set(room, t);
   }
   return t;
@@ -112,12 +113,8 @@ const EFFECT_LIMIT: Partial<Record<GameEvent["type"], number>> = {
 };
 const MAX_PARTICLES = 420, MAX_NUMBERS = 45, MAX_DECALS = 70;
 
-type Mode = "streak" | "shard" | "puff" | "ember" | "strand";
-interface ParticleOptions { x: number; y: number; angle?: number; spread?: number; speed: number; size: number; life: number; tint: number; alpha?: number }
 interface Particle { s: Sprite; mode: Mode; x: number; y: number; vx: number; vy: number; z: number; vz: number; life: number; max: number; size: number; spin: number; alpha: number }
 interface Fx { s: Sprite; life: number; max: number; update: (s: Sprite, t: number) => void }
-/** Kram auf dem Boden des Reisebusses, reine Zierde */
-interface Litter { x: number; y: number; vx: number; vy: number; turn: number; hop: number }
 interface Num { t: BitmapText; x: number; y: number; vx: number; life: number; big: boolean }
 
 export class GameRenderer {
@@ -126,8 +123,7 @@ export class GameRenderer {
   private ground = new Container();
   /** Landschaft vor den Busfenstern */
   private outside = new Container();
-  private litter: Litter[] = [];
-  private bump = 0;
+  private ambience!: Ambience;
   private decals = new Container();
   private actors = new Container();
   private air = new Container();
@@ -224,6 +220,17 @@ export class GameRenderer {
     this.room = room;
     this.setFloor(first);
     this.buildHero();
+    const layers = { ground: this.ground, outside: this.outside, decals: this.decals, actors: this.actors, air: this.air, light: this.light };
+    this.ambience = new Ambience({
+      keep: (key, layer, name, k) => this.keep(key, layers[layer], name, k),
+      frames: (name) => this.tex.frames[name]!,
+      emit: (mode, count, o) => this.emit(mode, count, o),
+      flash: (x, y, size, tint, alpha, max) => this.flashAt(x, y, size, tint, alpha, max),
+      shake: (n) => { this.shake = Math.max(this.shake, n); },
+      time: () => this.time,
+      calm: () => this.calm,
+      rich: () => this.effects === 1,
+    });
     // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen
     BitmapFontManager.getFont("0123456789+-!LEVELAbgefedert" + PRIZES.join(""), new TextStyle(this.numberStyle()));
     this.ready = true;
@@ -773,8 +780,7 @@ export class GameRenderer {
     this.used.clear();
     this.updateRoom(g);
     this.drawRoom(g);
-    if (this.room === "reisebus") this.drawCoach(g, px, py, dt);
-    else this.litter.length = 0;
+    if (this.room) this.ambience.draw(this.room, g, px, py, dt);
 
     for (const p of g.puddles) {
       const s = this.keep(`p${p.id}`, this.decals, "puddle");
@@ -883,12 +889,14 @@ export class GameRenderer {
     const f = 1 - Math.pow(0.86, dt);
     this.camX += (px - this.camX) * f;
     this.camY += (py - this.camY) * f;
-    const hw = w / 2 / this.zoom, hh = h / 2 / this.zoom, pad = this.room === "reisebus" ? 112 : 60;
-    const limit = (v: number, half: number, size: number) => (half * 2 >= size + pad * 2 ? size / 2 : Math.max(half - pad, Math.min(size + pad - half, v)));
+    const hw = w / 2 / this.zoom, hh = h / 2 / this.zoom, pad = 60;
+    // Wo in der Wand etwas zu sehen ist, fährt das Bild ein Stück weiter
+    const above = this.room && WALL_VIEW[this.room]?.above ? 112 : pad, below = this.room && WALL_VIEW[this.room]?.below ? 112 : pad;
+    const limit = (v: number, half: number, size: number, from = pad, to = pad) => (half * 2 >= size + from + to ? (size + to - from) / 2 : Math.max(half - from, Math.min(size + to - half, v)));
     this.shade.width = w;
     this.shade.height = h;
     this.shade.alpha = 0.8;
-    const cx = limit(this.camX, hw, ARENA_W), cy = limit(this.camY, hh, ARENA_H);
+    const cx = limit(this.camX, hw, ARENA_W), cy = limit(this.camY, hh, ARENA_H, above, below);
     const k = this.calm ? 0 : this.shake;
     this.shake = this.shake < 0.3 ? 0 : this.shake * Math.pow(0.87, dt);
     this.world.scale.set(this.zoom);
@@ -933,78 +941,6 @@ export class GameRenderer {
       // Steht die Figur oder ein Gegner dahinter, durchscheinen lassen
       const near = (o: { x: number; y: number }) => o.y < f.z && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 74;
       s.alpha += ((near(g) || g.enemies.some(near) ? 0.5 : 1) - s.alpha) * 0.15;
-    });
-  }
-
-  /** Reisebus: Draußen zieht die Nacht vorbei, drinnen wandert Licht über den Boden, und allerlei Kram rollt herum */
-  private drawCoach(g: OmageddonEngine, px: number, py: number, dt: number): void {
-    const time = this.calm ? 0 : this.time, top = -VIEW.gap - VIEW.height / 2, bottom = ARENA_H + VIEW.gap + VIEW.height / 2;
-    const strip = (key: string, name: SpriteName | ((n: number) => SpriteName), y: number, speed: number, seen?: (x: number) => void) => {
-      const way = time * speed, first = Math.floor(way / VIEW.tile);
-      for (let i = 0; i < 4; i++) {
-        // Jeder Streifen behält sein Bild, solange er unterwegs ist
-        const n = first + i, slot = n % 4, x = n * VIEW.tile - way - VIEW.tile * 0.5;
-        const s = this.keep(`${key}${slot}`, this.outside, typeof name === "string" ? name : name(slot));
-        s.position.set(x, y);
-        seen?.(x);
-      }
-    };
-    const lamps: number[] = [];
-    strip("vf", "viewFar", top, 0.7);
-    strip("vn", (n) => (n % 2 ? "viewNear1" : "viewNear0"), top, 8, (x) => lamps.push(x + LAMP_X));
-    strip("vr", "viewRoad", bottom, 8);
-    // Ein Auto überholt, eines fällt zurück
-    const lap = ARENA_W + 900;
-    const fast = this.keep("car0", this.outside, "car0"), slow = this.keep("car1", this.outside, "car1");
-    fast.position.set(((time * 2.4) % lap) - 450, bottom - 20);
-    slow.position.set(lap - 450 - ((time * 1.7 + 900) % lap), bottom + 16);
-    for (let x = POST_FROM, i = 0; x < ARENA_W + 40; x += POST_EVERY, i++) for (const y of [top, bottom]) this.keep(`bp${i}${y > 0}`, this.outside, "busPost").position.set(x, y);
-
-    if (!this.calm) {
-      lamps.forEach((x, i) => {
-        if (x < -500 || x > ARENA_W + 500) return;
-        const l = this.keep(`lamp${i}`, this.light, "glow");
-        l.position.set(x - 60, 150);
-        l.width = 460;
-        l.height = 760;
-        l.tint = 0xffd9a0;
-        l.alpha = 0.2;
-      });
-      // Lauflicht an den Einstiegsleuchten, spart sich bei schwachen Geräten ein
-      if (this.effects === 1) for (let i = 0; i < 9; i++) for (const y of [416, 684]) this.glowAt(`al${i}${y}`, 110 + i * 160, y, 90, 0xffd98a, 0.08 + 0.3 * Math.max(0, Math.sin(this.time * 0.05 - i * 0.8)));
-    }
-
-    if (this.litter.length === 0) this.litter = [[430, 520], [760, 610], [1080, 480], [160, 640], [1360, 590], [690, 250], [1040, 860], [420, 960]].map(([x, y], i) => ({ x, y, vx: 0, vy: 0, turn: i, hop: 0 }));
-    // Ab und zu ein Schlagloch
-    this.bump += this.calm ? 0 : dt;
-    const jolt = this.bump > 430 && g.phase === "wave";
-    if (jolt) { this.bump = 0; this.shake = Math.max(this.shake, 3); }
-    this.litter.forEach((o, i) => {
-      if (jolt) { o.hop = 1; o.vx += (Math.random() - 0.7) * 3; o.vy += (Math.random() - 0.5) * 3; }
-      // Wer dagegenläuft, kickt es weg
-      const kick = (x: number, y: number, r: number) => {
-        const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy);
-        if (d < r && d > 0.1) { o.vx += (dx / d) * dt * 0.9; o.vy += (dy / d) * dt * 0.9; }
-      };
-      if (dt > 0 && g.phase === "wave") {
-        kick(px, py + 40, 46);
-        for (const e of g.enemies) if (Math.abs(e.x - o.x) < 40) kick(e.x, e.y + 16, 34);
-        for (const b of g.room.blocks) if (Math.abs(b.x - o.x) < 62 && Math.abs(b.y - o.y) < (b.hy ?? 0) + 58) o.vx += Math.sign(o.x - b.x || 1) * dt * 0.5;
-      }
-      o.vy += g.slide * 0.05 * dt;
-      const drag = Math.pow(0.965, dt), v = Math.hypot(o.vx, o.vy), cap = v > 9 ? 9 / v : 1;
-      o.vx *= drag * cap;
-      o.vy *= drag * cap;
-      o.x += o.vx * dt;
-      o.y += o.vy * dt;
-      if (o.x < 30 || o.x > ARENA_W - 30) { o.vx *= -0.6; o.x = Math.max(30, Math.min(ARENA_W - 30, o.x)); }
-      if (o.y < 30 || o.y > ARENA_H - 30) { o.vy *= -0.6; o.y = Math.max(30, Math.min(ARENA_H - 30, o.y)); }
-      o.turn += (o.vx + o.vy) * 0.05 * dt;
-      o.hop = Math.max(0, o.hop - dt * 0.05);
-      const s = this.keep(`lt${i}`, this.decals, `litter${(i % 4) as 0 | 1 | 2 | 3}`);
-      s.position.set(o.x, o.y - Math.sin(o.hop * Math.PI) * 14);
-      s.rotation = i * 0.7 + o.turn;
-      s.alpha = 0.85;
     });
   }
 

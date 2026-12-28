@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon sind jetzt alle Orte lebendiger, nicht mehr nur der Reisebus.",
+    details: "- **Raststätte:** Autos fahren vorbei, die Neonreklame flackert und der Kaffee dampft\n- **Kurpark:** Tauben fliegen auf, wenn du kommst, dazu Blätter und Glühwürmchen\n- **Verkaufssaal:** Scheinwerfer, Lauflicht und rieselndes Konfetti\n- **Im Endlos-Modus:** Auch Wohnzimmer, Küche, Garten und Keller bewegen sich, vom Kaminfeuer bis zum wippenden Gras\n\nAuf schwächeren Geräten lässt das Spiel einen Teil davon weg. An den Regeln ändert sich nichts.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "In OMAgeddon gibt es den neuen Bereich „Geschichten“. Dort erscheinen nach und nach eigene Kampagnen aus unserer Community, mit neuen Gesprächen, Orten und Gegnern.",
     details: "- **Spielen:** Geschichten öffnen sich nach deinem ersten Sieg in „Old Masters Origins“\n- **Länge:** Kurze haben 5 Wellen, lange 10\n- **Wertung:** Jede Geschichte hat eigene Stufen und deinen eigenen Bestwert. Münzen, Rangliste, Community-Ziele und Freischaltungen gibt es dort nicht",
