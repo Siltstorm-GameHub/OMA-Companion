@@ -31,6 +31,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "gameswipe", kind: "update",
+    text: "Die Seite eines Spiels ist neu: großes Bild, deine Wahl gleich oben und darunter, wer mit dir spielen würde. Vieles, was früher weit unten stand, siehst du jetzt sofort.",
+    details:
+      "- Du kannst durch Bilder aus dem Spiel blättern und sie groß ansehen.\n" +
+      "- Tippe bei „Wer spielt mit?“ Gesichter an und finde mit ihnen ein Spiel. Zu den Profilen kommst du über „Alle“.\n" +
+      "- Bei Angeboten steht dabei, wie viel du sparst. Mit „Würde ich holen“ sagen wir dir beim nächsten Angebot Bescheid.\n" +
+      "- Am Ende findest du ähnliche Spiele, und oben kannst du das Spiel teilen.\n" +
+      "- Fehlende Angaben, Korrekturen, Empfehlungen und Event-Ideen stecken gesammelt unter „Mithelfen“.",
+  },
+  {
+    date: "2026-12-28", feature: "gameswipe", kind: "update",
     text: "„Was zocken wir?“ ist neu: Tippe einfach die Gesichter deiner Runde an, und du bekommst einen klaren Favoriten samt Begründung und die weiteren passenden Spiele.",
     details:
       "- Wer gerade online ist, steht vorn, danach die Leute mit den meisten Matches. Dein Team oder die letzte Runde holst du mit einem Tipp dazu.\n" +

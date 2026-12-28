@@ -12,9 +12,12 @@ import Link from "next/link";
 import { toast } from "sonner";
 import GameCover from "@/components/GameCover";
 import { AREAS } from "@/components/games/look";
-import { PersonAvatar, Poster, posterUrl } from "@/components/games/SwipeCard";
+import { PersonAvatar, Poster } from "@/components/games/SwipeCard";
+import { posterUrl } from "@/lib/games/poster-url";
+import PersonFace from "@/components/games/PersonFace";
+import { shareText } from "@/components/games/share-text";
 import RandomPick from "./RandomPick";
-import { CalendarPlus, Check, Dices, ExternalLink, Heart, History, Loader2, Pencil, Search, Send, Trophy, Users } from "@/components/icons";
+import { CalendarPlus, Dices, ExternalLink, Heart, History, Loader2, Pencil, Search, Send, Trophy, Users } from "@/components/icons";
 import type { GameListItem } from "@/lib/games/filter";
 import { matchReason, numberWord, rankForGroup, type GroupInfo, type GroupMatch } from "@/lib/games/group";
 import { SESSION_LENGTHS, formatPlayers, formatPrice, modeLabels } from "@/lib/games/options";
@@ -48,31 +51,9 @@ function readLastRound(): string {
   return lastRound;
 }
 
-async function shareText(text: string, url: string, copied: string) {
-  if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-    try { await navigator.share({ text, url }); } catch { /* abgebrochen */ }
-    return;
-  }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast.success(copied); }
-  catch { toast.error("Konnte nicht kopiert werden"); }
-}
-
 const sideButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface-3 px-3 text-sm font-bold text-fg transition-colors hover:border-primary/40";
 
-// ── Gesichter ──────────────────────────────────────────────────────────────────
-
-function Face({ member, me, on, onClick }: { member: Member; me: boolean; on: boolean; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-control py-1 text-xs font-bold text-fg">
-      <span className="relative">
-        <PersonAvatar name={member.name} image={member.image} className={`size-14 text-lg ring-[3px] transition ${on ? "ring-rose-400" : "ring-transparent opacity-80 group-hover:opacity-100 group-hover:ring-line-strong"}`} />
-        {member.online && <span className="absolute right-0 top-0 size-3.5 rounded-full bg-success ring-[3px] ring-surface" aria-hidden />}
-        {on && <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-rose-400 text-canvas" aria-hidden><Check className="size-3" /></span>}
-      </span>
-      <span className="w-full truncate text-center">{me ? "Du" : member.name}{member.online && <span className="sr-only"> (online)</span>}</span>
-    </button>
-  );
-}
+// ── Gesichter am Spiel ─────────────────────────────────────────────────────────
 
 /** Wer es hat (farbig), wem es fehlt (grau) und wer es holen will (Herz) */
 function GroupFaces({ match, group, meId, byId, size = "size-7 text-[0.65rem]" }: { match: GroupMatch; group: string[]; meId: string; byId: Map<string, Member>; size?: string }) {
@@ -292,7 +273,7 @@ export default function GroupFinderClient({ games, members, meId, topMatches, te
       {([["Gerade online", online], [hasMatches ? "Deine häufigsten Matches" : "Zuletzt aktiv", frequent], ["Auch dabei", others]] as const).map(([title, list]) => list.length > 0 && (
         <div key={title} className="space-y-1.5">
           <h3 className="text-sm font-bold text-fg">{title}</h3>
-          <div className="grid grid-cols-4 gap-x-1 gap-y-2 sm:max-lg:grid-cols-8">{list.map(m => <Face key={m.id} member={m} me={m.id === meId} on={selected.includes(m.id)} onClick={() => toggle(m.id)} />)}</div>
+          <div className="grid grid-cols-4 gap-x-1 gap-y-2 sm:max-lg:grid-cols-8">{list.map(m => <PersonFace key={m.id} person={m} label={m.id === meId ? "Du" : m.name} on={selected.includes(m.id)} onClick={() => toggle(m.id)} />)}</div>
         </div>
       ))}
 

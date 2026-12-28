@@ -5,7 +5,8 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Poster, posterUrl } from "@/components/games/SwipeCard";
+import { Poster } from "@/components/games/SwipeCard";
+import { posterUrl } from "@/lib/games/poster-url";
 import { CalendarPlus, Dices, X } from "@/components/icons";
 import type { GroupMatch } from "@/lib/games/group";
 import { planRoundUrl } from "@/lib/games/swipe";

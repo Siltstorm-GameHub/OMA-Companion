@@ -44,11 +44,11 @@ export default function MissingFieldsPanel({ slug, current, missing }: { slug: s
   }
 
   return (
-    <div className="surface rounded-card p-4 space-y-3">
+    <div className="space-y-3 py-3.5">
       <div className="flex items-center gap-3 flex-wrap">
         <Lightbulb className="w-4 h-4 text-warning shrink-0" />
         <p className="flex-1 min-w-0 text-xs text-fg/85">
-          <span className="text-subtle">Fehlt noch:</span> {labels.join(", ")} — weißt du&apos;s?
+          <span className="text-subtle">Fehlt noch:</span> {labels.join(", ")}. Weißt du es?
         </p>
         {!open && <Button size="sm" variant="accent" onClick={() => setOpen(true)}>Ergänzen</Button>}
       </div>

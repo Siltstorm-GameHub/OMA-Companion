@@ -40,7 +40,7 @@ export default function TipPanel({ slug, initial, isModerator }: {
   }
 
   return (
-    <div className="surface rounded-card p-4 space-y-3">
+    <div className="space-y-3 py-3.5">
       <div className="flex items-center gap-3 flex-wrap">
         <Flame className="w-4 h-4 text-orange-400 shrink-0" />
         <p className="flex-1 min-w-0 text-xs text-fg/85">

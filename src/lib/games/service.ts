@@ -19,6 +19,7 @@ import { mixedGames, type GroupGameInfo, type GroupInfo } from "./group";
 import { DAILY_FILL_LIMIT, FILLABLE_FIELDS, applicableFills, type FillableField } from "./edits";
 import type { GameListItem } from "./filter";
 import { playGenresOf } from "./play-genres";
+import { similarGames } from "./similar";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
 import { GAME_SUBSCRIPTIONS, pickKeys, type GameGenre, type GameMode, type GamePlatform, type GameStatus, type GameTag, type SessionLength } from "./options";
 import { gameNameKey, uniqueGameSlug } from "./slug";
@@ -28,6 +29,9 @@ import { PLAY_GENRES_EDIT_FIELD, revertPlayGenresEdit } from "./play-genres-serv
 
 /** Wie viele Spiele ein normales Mitglied pro 24 h hinzufügen darf */
 export const DAILY_ADD_LIMIT = 10;
+
+/** Online = Lebenszeichen in den letzten zwei Minuten (wie /api/presence) */
+const ONLINE_MS = 2 * 60_000;
 
 type Result<T> = ({ ok: true } & T) | { ok: false; status: number; error: string; slug?: string };
 
@@ -226,6 +230,26 @@ export async function getGameDetail(slug: string, userId: string | undefined) {
     },
     servers: servers.filter(s => matchesGameName(game, s.game, true)),
   };
+}
+
+/** Wer davon gerade online ist */
+export async function onlineAmong(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await prisma.user.findMany({ where: { id: { in: userIds }, lastActiveAt: { gt: new Date(Date.now() - ONLINE_MS) } }, select: { id: true } });
+  return new Set(rows.map(r => r.id));
+}
+
+/** Ähnliche Spiele für die Spieleseite (similar.ts); was man selbst mit "Nicht meins" abgelehnt hat, fehlt */
+export async function listSimilarGames(game: Game, userId: string | undefined, take = 4) {
+  const rows = await prisma.game.findMany({
+    where: { status: "APPROVED", id: { not: game.id }, ...(userId ? { reactions: { none: { userId, status: "out" } } } : {}) },
+    select: {
+      id: true, slug: true, name: true, coverUrl: true, steamAppId: true, genres: true, playGenresManual: true, modes: true,
+      minPlayers: true, maxPlayers: true, inCount: true, isFree: true,
+    },
+  });
+  const withGenres = <T extends { genres: string[]; playGenresManual: string[] }>(g: T) => ({ ...g, playGenres: playGenresOf(g) });
+  return similarGames(withGenres(game), rows.map(withGenres), take);
 }
 
 /** Für Links aus Profil/Events: Spiel zu Steam-ID oder Name finden (nur sichtbare). */
@@ -803,8 +827,6 @@ export const GROUP_MAX_MEMBERS = 16;
 
 export interface GroupMember { id: string; name: string; image: string | null; online: boolean }
 
-/** Online = Lebenszeichen in den letzten zwei Minuten (wie /api/presence) */
-const ONLINE_MS = 2 * 60_000;
 
 /** Mitglieder für die Auswahl im Gruppen-Finder (zuletzt aktive zuerst) */
 export async function listGroupCandidates(): Promise<GroupMember[]> {

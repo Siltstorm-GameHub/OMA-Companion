@@ -48,7 +48,7 @@ export default function ServerFitPanel({ slug, initial, isModerator }: { slug: s
 
   if (value === true) {
     return (
-      <section className="surface rounded-card p-4 space-y-3">
+      <section className={initial.hasServer ? "space-y-3 py-3.5" : "space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-card"}>
         <div className="flex items-start gap-2.5">
           <Server className="w-4 h-4 text-primary mt-0.5 shrink-0" />
           <div className="flex-1 min-w-0">
@@ -56,7 +56,7 @@ export default function ServerFitPanel({ slug, initial, isModerator }: { slug: s
             <p className="text-xs text-subtle">
               Server-tauglich{sourceNote}.{" "}
               {initial.hasServer
-                ? <>Es gibt schon einen Community-Server — <Link href="/servers" className="text-primary hover:text-primary-fg">zu den Gameservern →</Link></>
+                ? <>Es gibt schon einen Community-Server: <Link href="/servers" className="text-primary hover:text-primary-fg">zu den Gameservern →</Link></>
                 : <>Steht bei den <Link href="/servers#kandidaten" className="text-primary hover:text-primary-fg">Server-Kandidaten →</Link></>}
             </p>
           </div>
@@ -78,7 +78,7 @@ export default function ServerFitPanel({ slug, initial, isModerator }: { slug: s
 
   if (value === false) {
     return (
-      <div className="surface rounded-card p-4 flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 py-3.5">
         <Server className="w-4 h-4 text-subtle shrink-0" />
         <p className="flex-1 min-w-0 text-xs text-muted">Eignet sich nicht für einen eigenen OMA-Server{sourceNote}.</p>
         {canEdit && (
@@ -92,7 +92,7 @@ export default function ServerFitPanel({ slug, initial, isModerator }: { slug: s
 
   // Unbekannt
   return (
-    <div className={`rounded-card p-4 flex flex-wrap items-center gap-3 ${initial.mightBe ? "border border-primary/30 bg-primary/5" : "surface"}`}>
+    <div className="flex flex-wrap items-center gap-3 py-3.5">
       <Server className={`w-4 h-4 shrink-0 ${initial.mightBe ? "text-primary" : "text-subtle"}`} />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-fg">Könnte das auf einen OMA-Server?</p>

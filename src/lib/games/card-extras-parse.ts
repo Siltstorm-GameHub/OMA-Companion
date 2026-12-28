@@ -38,21 +38,24 @@ export interface CardExtras {
 
 export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null, players: null };
 
+/** So viele Bilder bekommt eine GameSwipe-Karte */
 export const MAX_SCREENSHOTS = 3;
+/** So viele zeigt die Spieleseite */
+export const PAGE_SCREENSHOTS = 8;
 
 const httpsUrl = (v: unknown): string | null => (typeof v === "string" && v.startsWith("https://") ? v : null);
 
 // ── Screenshots ──────────────────────────────────────────────────────────────
 
-/** Steam appdetails → Screenshots (die ersten MAX_SCREENSHOTS mit gültigen https-Adressen) */
-export function parseSteamScreenshots(raw: unknown): CardScreenshot[] {
+/** Steam appdetails → Screenshots (die ersten `max` mit gültigen https-Adressen) */
+export function parseSteamScreenshots(raw: unknown, max = MAX_SCREENSHOTS): CardScreenshot[] {
   if (!Array.isArray(raw)) return [];
   const out: CardScreenshot[] = [];
   for (const s of raw) {
     const thumb = httpsUrl((s as { path_thumbnail?: unknown })?.path_thumbnail);
     const full = httpsUrl((s as { path_full?: unknown })?.path_full);
     if (thumb || full) out.push({ thumb: thumb ?? full!, full: full ?? thumb! });
-    if (out.length >= MAX_SCREENSHOTS) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -61,12 +64,12 @@ const IGDB_IMG = "https://images.igdb.com/igdb/image/upload";
 const IMAGE_ID = /^[a-z0-9]+$/i;
 
 /** IGDB screenshots.image_id → Screenshots */
-export function parseIgdbScreenshots(raw: unknown): CardScreenshot[] {
+export function parseIgdbScreenshots(raw: unknown, max = MAX_SCREENSHOTS): CardScreenshot[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .map(s => (s as { image_id?: unknown })?.image_id)
     .filter((id): id is string => typeof id === "string" && IMAGE_ID.test(id))
-    .slice(0, MAX_SCREENSHOTS)
+    .slice(0, max)
     .map(id => ({ thumb: `${IGDB_IMG}/t_screenshot_med/${id}.jpg`, full: `${IGDB_IMG}/t_screenshot_big/${id}.jpg` }));
 }
 

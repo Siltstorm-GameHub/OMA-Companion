@@ -19,6 +19,7 @@ import { formatCount, formatTimeToBeat, type CardExtras, type CardScreenshot } f
 import type { DeckCard } from "@/lib/games/deck";
 import { GAME_PLATFORMS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, modeLabels, formatPrice, labelOf, subscriptionBadges } from "@/lib/games/options";
 import { MIN_RATINGS_FOR_AVERAGE, averageRating, formatRating } from "@/lib/games/rating";
+import { posterUrl } from "@/lib/games/poster-url";
 import { peopleLabel, type SwipeStatus } from "@/lib/games/swipe";
 
 const fmtDate = (iso: string) =>
@@ -103,13 +104,6 @@ export function wishDeal(c: DeckCard): string | null {
 }
 
 // ── Bilder und Gesichter ───────────────────────────────────────────────────────
-
-/** Hochformat-Bild eines Spiels, falls es eins gibt: IGDB-Cover sind hochkant, bei Steam das Bibliotheksbild
- *  (fehlt bei manchen neueren Spielen — dann bleibt das Querformat stehen). */
-export function posterUrl(c: { coverUrl: string | null; steamAppId?: number | null }): string | null {
-  if (c.coverUrl?.includes("images.igdb.com")) return c.coverUrl.replace("/t_cover_big/", "/t_cover_big_2x/");
-  return c.steamAppId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${c.steamAppId}/library_600x900.jpg` : null;
-}
 
 /** Titelbild über die ganze Fläche. Gibt es nur ein Querformat, steht es ganz im Bild, dahinter unscharf vergrößert. */
 export function Poster({ name, coverUrl, portrait, className = "" }: {

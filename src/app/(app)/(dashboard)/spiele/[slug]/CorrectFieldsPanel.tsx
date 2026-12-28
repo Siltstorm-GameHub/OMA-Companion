@@ -13,7 +13,7 @@ export default function CorrectFieldsPanel({ slug, current }: { slug: string; cu
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="surface rounded-card p-4 space-y-3">
+    <div className="space-y-3 py-3.5">
       <div className="flex items-center gap-3 flex-wrap">
         <Pencil className="w-4 h-4 text-subtle shrink-0" />
         <p className="flex-1 min-w-0 text-xs text-fg/85">
