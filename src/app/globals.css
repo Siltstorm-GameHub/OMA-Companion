@@ -36,6 +36,12 @@ html {
 @custom-variant split {
   @media (min-width: 1024px), (max-height: 500px) and (orientation: landscape) { @slot; }
 }
+/* OMAgeddon-Küchentisch: Platz für die Tasche neben dem Tisch */
+@custom-variant side {
+  @media (min-width: 1024px), (min-width: 740px) and (max-height: 500px) and (orientation: landscape) { @slot; }
+}
+/* Flacher Laptop-Bildschirm: gewinnt gegen lg: */
+@custom-variant low (@media (min-width: 1024px) and (min-height: 501px) and (max-height: 800px));
 /* Handy im Querformat: breit genug für Spalten, aber sehr flach. Gewinnt gegen sm: und lg: */
 @custom-variant short (@media (max-height: 500px) and (orientation: landscape));
 

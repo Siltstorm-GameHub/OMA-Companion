@@ -30,6 +30,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Am Küchentisch in OMAgeddon siehst du deine Münzen und „Neu auftischen“ jetzt immer, unten neben „Welle starten“. Am PC passt der ganze Tisch ohne Scrollen ins Bild, am Handy ist er deutlich kompakter.",
+    details: "- **Am PC und im Querformat:** Waffen, Gegenstände, Sets und Werte liegen rechts neben dem Tisch\n- **Am Handy im Hochformat:** Deine Waffen stehen in einer Reihe, Gegenstände und Werte klappst du bei Bedarf auf\n- **Kleine Handys:** Für deine Waffen musst du manchmal noch ein Stück scrollen",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "neu",
     text: "Geschichten in OMAgeddon können jetzt von einem unserer Events erzählen. Auf der Event-Seite steht dann „Diese Geschichte spielen“, und die Geschichte führt dich zurück zum Event.",
   },
