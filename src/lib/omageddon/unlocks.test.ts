@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { HERO_IDS, HEROES, ITEMS, WEAPON_IDS, WEAPONS } from "./data";
-import { addRun, EMPTY_PROGRESS, modesOpen, openDanger, parseProgress, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
+import { addRun, EMPTY_PROGRESS, loadGoal, modesOpen, nextUnlocks, openDanger, parseProgress, saveGoal, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
 
 test("Alles Gesperrte hat genau eine Freischaltung", () => {
   const locked = [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id), ...HERO_IDS.filter((h) => HEROES[h].locked)];
@@ -54,4 +54,19 @@ test("Endlos-Modus und Wochenlauf erst nach dem ersten Sieg; jede Stufe bringt e
 
 test("Kaputter Speicher wird abgefangen", () => {
   for (const raw of [null, "", "{", "null", "5", '{"kills":"x","wins":-3,"winWeapons":["quatsch",7]}']) assert.deepEqual(parseProgress(raw), EMPTY_PROGRESS);
+});
+
+test("Ein angeheftetes Ziel kommt zuerst, bis es geschafft ist", () => {
+  const p = { ...EMPTY_PROGRESS, runs: 9, kills: 2900 };
+  assert.deepEqual(nextUnlocks(p, 2, false).map((u) => u.id), ["kittel", "dauerwelle"]);
+  assert.deepEqual(nextUnlocks(p, 2, false, "gerda").map((u) => u.id), ["gerda", "kittel"]);
+  assert.ok(!nextUnlocks({ ...p, coins: 20_000 }, 20, false, "gerda").some((u) => u.id === "gerda"));
+  const data = new Map<string, string>(), store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  assert.equal(loadGoal(store, "a"), null);
+  saveGoal(store, "a", "gerda");
+  assert.deepEqual([loadGoal(store, "a"), loadGoal(store, "b")], ["gerda", null]);
+  saveGoal(store, "a", null);
+  assert.equal(loadGoal(store, "a"), null);
+  data.set("omageddon-ziel-a", "quatsch");
+  assert.equal(loadGoal(store, "a"), null);
 });

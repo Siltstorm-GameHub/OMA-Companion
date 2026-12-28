@@ -7,7 +7,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, BookUser, CalendarDays, Coins, Infinity as InfinityIcon, Lock, Play, ScrollText, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, BookOpen, BookUser, CalendarDays, Coins, Infinity as InfinityIcon, Lock, Play, ScrollText, Trophy, Volume2, VolumeX } from "lucide-react";
 import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioDef, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { Bests, EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
@@ -15,18 +15,19 @@ import { heroText } from "@/lib/omageddon/hero-texts";
 import { storyKey } from "@/lib/omageddon/campaign";
 import { sceneKey, STORY } from "@/lib/omageddon/story";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
-import { dangerTask, isDone, MODES_TASK, modesOpen, nextUnlocks, openDanger, openStoryDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
+import { dangerTask, isDone, MODES_TASK, loadGoal, modesOpen, nextUnlocks, openDanger, openStoryDanger, saveGoal, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { codex, isUnread, loadRead } from "@/lib/omageddon/codex";
 import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { gameAudio } from "./audio";
 import { BetaBadge } from "./BetaNotice";
 import { Codex } from "./Codex";
+import { Collection } from "./Collection";
 import { ScenarioPicker } from "./ScenarioPicker";
 import { Stage } from "./Stage";
 import { StoryBook } from "./Story";
 import { VolumeSliders } from "./VolumeSliders";
-import { Button, PAD, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, useAllyStage, useHeroTexts, weaponFacts } from "./ui";
+import { Button, PAD, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, useAllyStage, useHeroTexts, weaponFacts } from "./ui";
 
 /** Was oben ausgewählt ist */
 export type MenuMode = "campaign" | "endless" | "weekly";
@@ -55,7 +56,8 @@ const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb
 
 export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume, sound, toggleSound }: Props) {
   const [collection, setCollection] = useState(false);
-  const [codexOpen, setCodexOpen] = useState(false);
+  /** Text: mit diesem Eintrag geöffnet */
+  const [codexOpen, setCodexOpen] = useState<boolean | string>(false);
   const stage = useAllyStage(), texts = useHeroTexts(), entries = codex(progress, stage, texts), known = entries.filter((e) => e.known);
   const [read, setRead] = useState(() => loadRead(localStorage, userId));
   const unread = known.filter((e) => isUnread(e, read)).length;
@@ -80,7 +82,17 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
   const [today] = useState(() => guestOn(new Date()));
   const lockOf = (id: string) => UNLOCKS.find((u) => u.id === id && !isDone(u, progress));
   const unlocks = shownUnlocks(tester), done = unlocks.filter((u) => isDone(u, progress)).length;
-  const [next] = nextUnlocks(progress, 1, tester);
+  const [goal, setGoal] = useState(() => loadGoal(localStorage, userId));
+  const pinGoal = (id: string | null) => { setGoal(id); saveGoal(localStorage, userId, id); };
+  const [next] = nextUnlocks(progress, 1, tester, goal);
+  /** Freigeschaltetes in der Sammlung angetippt: gleich damit spielen oder nachlesen */
+  const pickUnlock = (u: Unlock) => {
+    if (u.kind === "item") { setCodexOpen(`ausruestung/gegenstand/${u.id}`); return; }
+    if (u.kind === "hero") setHero(u.id as HeroId); else setWeapon(u.id as WeaponId);
+    // Im Wochenlauf stehen Figur und Waffe fest
+    if (isWeekly) setMode("campaign");
+    setTab(u.kind); setHint(null); setCollection(false);
+  };
   const open = story ? (story.trial ? MAX_DANGER : openStoryDanger(progress, story.id)) : openDanger(progress, scenario), modes = modesOpen(progress);
 
   const tile = (kind: "hero" | "weapon", id: string, name: string, active: boolean, pick: () => void) => {
@@ -252,7 +264,7 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
           )}
           <p className="text-center text-xs text-muted short:text-[0.68rem] short:leading-tight">
             {!story && !modes && <>{MODES_TASK}, dann öffnen sich Endlos und Wochenlauf. </>}
-            {!story && next && <>Bald frei: <b className="text-fg">{unlockName(next)}</b> ({unlockCount(next, progress)}). </>}
+            {!story && next && <>{next.id === goal ? "Dein Ziel" : "Bald frei"}: <b className="text-fg">{unlockName(next)}</b> ({unlockCount(next, progress)}). </>}
             {!isEndless && !isWeekly && <>Heute zu Gast am Küchentisch: <b className="text-fg">{guestName(today, stage)}</b>. </>}
             {!isEndless && !isWeekly && best > 0 && <>Dein Bestwert: <b className="text-fg">{fmt(best)}</b>. </>}
             <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
@@ -279,16 +291,8 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
         </div>
       )}
       {reading && <div className="fixed inset-0 z-20"><StoryBook ids={scenarios} hero={hero} seen={seen} onClose={() => setReading(false)} /></div>}
-      {codexOpen && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={hero} onClose={() => { setRead(loadRead(localStorage, userId)); setCodexOpen(false); }} /></div>}
-      {collection && (
-        <div className="fixed inset-0 z-20">
-          <Panel title={`Sammlung: ${done} von ${unlocks.length}`} mood="level" hero={hero} wide>
-            <p className="mb-4 text-sm text-muted">Freischaltungen bringen Abwechslung, aber keine besseren Werte: Am Ende zählt, wie du spielst.</p>
-            <ul className="grid gap-3 md:grid-cols-2">{unlocks.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
-            <Button padDefault padBack onClick={() => setCollection(false)} className="sticky bottom-3 mt-5 w-full shadow-card"><X size={18} /> Schließen</Button>
-          </Panel>
-        </div>
-      )}
+      {collection && <div className="fixed inset-0 z-20"><Collection progress={progress} tester={tester} hero={hero} chosen={isWeekly ? [] : [hero, weapon]} goal={goal} setGoal={pinGoal} onPick={pickUnlock} onClose={() => setCollection(false)} /></div>}
+      {codexOpen && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={hero} start={codexOpen === true ? undefined : codexOpen} onClose={() => { setRead(loadRead(localStorage, userId)); setCodexOpen(false); }} /></div>}
     </div>
   );
 }

@@ -31,6 +31,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In der Sammlung von OMAgeddon heftest du jetzt an, was du als Nächstes freischalten willst. Dein Ziel siehst du dann auf dem Startbildschirm und nach jedem Lauf.",
+    details: "- **Übersichtlicher:** Was du fast geschafft hast, steht oben, Freigeschaltetes darunter als Bilder\n- **Gleich ausprobieren:** Tipp eine freigeschaltete Figur oder Waffe an, um damit zu spielen. Gegenstände öffnen den Kodex",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Der Kodex in OMAgeddon hat einen neuen Teil: Unter „Ausrüstung“ stehen alle Waffen, Gegenstände und Sets. Außerdem findest du jetzt alles in einer Bilderübersicht, statt durch lange Listen zu scrollen.",
     details: "- **Steckbrief:** Bei Gegnern siehst du Leben, Tempo und Schaden im Vergleich und wo sie vorkommen\n- **Neues zuerst:** Neue Einträge stehen ganz oben\n- **Endgegner:** Sie haben eine eigene Gruppe",
   },

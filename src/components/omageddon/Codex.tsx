@@ -167,13 +167,13 @@ const WIDE = "(min-width: 1024px), (max-height: 500px) and (orientation: landsca
 const useWide = () => useSyncExternalStore((on) => { const m = window.matchMedia(WIDE); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, () => window.matchMedia(WIDE).matches, () => false);
 
 /** `fromRun`: Einträge aus dem Lauf gerade eben, sie sind auf jeden Fall neu */
-export function Codex({ userId, progress, hero, fromRun = [], onClose }: { userId: string; progress: Progress; hero: HeroId; fromRun?: string[]; onClose: () => void }) {
+export function Codex({ userId, progress, hero, fromRun = [], start, onClose }: { /** Gleich diesen Eintrag zeigen */ start?: string; userId: string; progress: Progress; hero: HeroId; fromRun?: string[]; onClose: () => void }) {
   const stage = useAllyStage(), all = codex(progress, stage, useHeroTexts()), known = all.filter((e) => e.known), wide = useWide();
   const [read] = useState(() => loadRead(localStorage, userId));
   const isNew = (e: CodexEntry) => e.known && (fromRun.includes(e.key) || isUnread(e, read));
-  const [part, setPart] = useState<CodexPart>(() => all.find(isNew)?.part ?? "gegner");
+  const [part, setPart] = useState<CodexPart>(() => (all.find((e) => e.key === start) ?? all.find(isNew))?.part ?? "gegner");
   /** Auf breiten Bildschirmen steht ohne Wahl der erste Eintrag da, auf schmalen die Übersicht */
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(start ?? null);
   const list = useRef<HTMLDivElement>(null), detail = useRef<HTMLDivElement>(null), back = useRef<HTMLDivElement>(null);
   const close = () => { saveRead(localStorage, userId, [...new Set([...(read ?? []), ...known.map((e) => e.key)])]); onClose(); };
   const shown = groups(all.filter((e) => e.part === part), part, isNew), flat = shown.flatMap((g) => g.list);
@@ -183,6 +183,7 @@ export function Codex({ userId, progress, hero, fromRun = [], onClose }: { userI
     detail.current?.scrollTo(0, 0);
     if (alone && !detail.current?.parentElement?.contains(document.activeElement)) back.current?.querySelector("button")?.focus();
   }, [picked, alone]);
+  useEffect(() => { if (start) list.current?.querySelector(`[data-key="${start}"]`)?.scrollIntoView({ block: "center" }); }, [start]);
   /** Zurück zur Übersicht, dorthin, wo man war */
   const toList = () => {
     const key = picked;

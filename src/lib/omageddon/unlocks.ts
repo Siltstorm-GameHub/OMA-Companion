@@ -100,9 +100,20 @@ export const unlockedIds = (p: Progress): string[] => UNLOCKS.filter((u) => isDo
 /** Alles, was ein Mitglied in der Sammlung sieht */
 export const shownUnlocks = (tester: boolean): Unlock[] => UNLOCKS.filter((u) => !u.from || visibleScenarios(tester).includes(u.from));
 
-/** Die offenen Ziele, die am nächsten sind */
-export const nextUnlocks = (p: Progress, count: number, tester: boolean): Unlock[] =>
-  shownUnlocks(tester).filter((u) => !isDone(u, p)).sort((x, y) => y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
+/** Die offenen Ziele, die am nächsten sind. `goal`: das selbst angeheftete kommt zuerst */
+export const nextUnlocks = (p: Progress, count: number, tester: boolean, goal: string | null = null): Unlock[] =>
+  shownUnlocks(tester).filter((u) => !isDone(u, p)).sort((x, y) => Number(y.id === goal) - Number(x.id === goal) || y.value(p) / y.goal - x.value(p) / x.goal).slice(0, count);
+
+// ── Angeheftetes Ziel, nur in diesem Browser ──
+
+type Store = Pick<Storage, "getItem" | "setItem">;
+const goalKey = (userId: string) => `omageddon-ziel-${userId}`;
+export function loadGoal(store: Store, userId: string): string | null {
+  try { return UNLOCKS.find((u) => u.id === store.getItem(goalKey(userId)))?.id ?? null; } catch { return null; }
+}
+export function saveGoal(store: Store, userId: string, id: string | null): void {
+  try { store.setItem(goalKey(userId), id ?? ""); } catch { /* privater Modus */ }
+}
 
 /** „1.234 von 3.000“ */
 export const unlockCount = (u: Unlock, p: Progress): string => `${Math.min(u.goal, u.value(p)).toLocaleString("de-DE")} von ${u.goal.toLocaleString("de-DE")}`;

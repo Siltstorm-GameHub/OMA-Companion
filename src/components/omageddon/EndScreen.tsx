@@ -13,7 +13,7 @@ import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import type { DamageSource, OmageddonEngine, ScorePart } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
-import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
+import { loadGoal, nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { AllyRestart } from "./AllyRestart";
 import { Codex, CodexPicture } from "./Codex";
 import { FeedbackForm } from "./FeedbackForm";
@@ -121,7 +121,8 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
   const harder = result?.newDanger ?? null;
   const month = result?.endless?.month, coins = result?.week?.coins ?? 0;
   // Die beiden Ziele, die am nächsten sind
-  const next = g.custom ? [] : nextUnlocks(progress, 2, tester);
+  const [goal] = useState(() => loadGoal(localStorage, userId));
+  const next = g.custom ? [] : nextUnlocks(progress, 2, tester, goal);
   // Feiern: ein Sieg sofort, im Endlos-Modus ein neuer Rekord, sobald er gewertet ist
   const cheer = g.win || (g.endless && !!result?.newBest), cheered = useRef(false);
   useEffect(() => {
@@ -212,7 +213,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
       {result && next.length > 0 && (
         <section>
           <h3 className="mb-2 font-bold">Als Nächstes</h3>
-          <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} />)}</ul>
+          <ul className="grid gap-2">{next.map((u) => <UnlockRow key={u.id} u={u} p={progress} goal={u.id === goal} />)}</ul>
         </section>
       )}
       {saving.state !== "trial" && <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />}

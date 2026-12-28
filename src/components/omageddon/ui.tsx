@@ -3,13 +3,13 @@
 // ============================================
 
 import { createContext, useContext, type ReactNode } from "react";
-import { BadgeCheck, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
 import type { HeroTexts } from "@/lib/omageddon/hero-texts";
-import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
+import { DANGERS, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
-import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
+import { unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { itemIcon } from "./items";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
 
@@ -45,18 +45,17 @@ export function UnlockProgress({ u, p }: { u: Unlock; p: Progress }) {
   );
 }
 
-/** Eine Freischaltung mit Aufgabe und Fortschritt */
-export function UnlockRow({ u, p }: { u: Unlock; p: Progress }) {
-  const done = isDone(u, p);
-  const item = u.kind === "item" ? ITEM_BY_ID.get(u.id)! : null;
+/** Eine offene Freischaltung mit Aufgabe und Fortschritt. `goal`: als Ziel angeheftet */
+export function UnlockRow({ u, p, goal, action }: { u: Unlock; p: Progress; goal?: boolean; action?: ReactNode }) {
   return (
-    <li className={`flex items-center gap-3 rounded-card border p-3 ${done ? "border-primary/50 bg-primary-soft" : "border-line bg-surface-2"}`}>
-      <UnlockPicture u={u} locked={!done} className="size-14 shrink-0" />
+    <li className={`flex items-center gap-3 rounded-card border bg-surface-2 p-3 ${goal ? "border-coin" : "border-line"}`}>
+      <UnlockPicture u={u} locked className="size-14 shrink-0" />
       <div className="min-w-0 grow">
-        <p className="flex items-center gap-1.5 font-bold">{done ? <BadgeCheck size={16} className="shrink-0 text-primary" /> : <Lock size={14} className="shrink-0 text-muted" />}{unlockName(u)}<span className="text-xs font-normal text-muted">{KIND_LABEL[u.kind]}</span></p>
-        {done && item ? <p className="text-sm text-muted">{statText(item.stats)}{item.effect && <span className="block text-coin">{item.effect}</span>}</p> : <p className="text-sm text-muted">{u.task}</p>}
-        {!done && <UnlockProgress u={u} p={p} />}
+        <p className="flex flex-wrap items-center gap-x-1.5 font-bold"><Lock size={14} className="shrink-0 text-muted" />{unlockName(u)}<span className="text-xs font-normal text-muted">{KIND_LABEL[u.kind]}</span>{goal && <span className="rounded-full bg-coin px-2 text-xs font-extrabold leading-5 text-canvas">Dein Ziel</span>}</p>
+        <p className="text-sm text-muted">{u.task}</p>
+        <UnlockProgress u={u} p={p} />
       </div>
+      {action}
     </li>
   );
 }
