@@ -50,8 +50,13 @@ export interface HeroDef {
   locked?: boolean;
 }
 
+/** Name im Satz: Die Altmeisterin ist ein Titel und braucht einen Artikel, die anderen sind Vornamen */
+export const heroSubject = (id: HeroId): string => (id === "oma" ? "Die Altmeisterin" : HEROES[id].name);
+/** Nach „mit“: „mit der Altmeisterin“ */
+export const heroWith = (id: HeroId): string => (id === "oma" ? "der Altmeisterin" : HEROES[id].name);
+
 export const HEROES: Record<HeroId, HeroDef> = {
-  oma: { name: "Mini-Oma", text: "Ausgewogen, ohne Schwächen.", stats: {} },
+  oma: { name: "Altmeisterin", text: "Ausgewogen, ohne Schwächen.", stats: {} },
   hilde: {
     name: "Hilde", text: "Die Köchin hält viel aus, ist aber langsam.", trait: "Besiegte Gegner lassen manchmal Suppe fallen, die heilt.",
     stats: { maxHp: 5, armor: 1, speed: -8, attackSpeed: -8 }, locked: true,
@@ -194,12 +199,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // Kaffeefahrt („Old Masters Origins“)
   blanket: { name: "Heizdecke", radius: 28, hp: 14, hpPerWave: 7, speed: 1.35, damage: 3, coins: 2, push: 0.8, group: 3 },
   suitcase: { name: "Rollkoffer", radius: 27, hp: 10, hpPerWave: 6, speed: 1.4, damage: 3, coins: 1, push: 0.12, group: 99 },
-  gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 4, coins: 5, push: 0.3, group: 99 },
+  gift: { name: "Gratis-Geschenk", radius: 25, hp: 22, hpPerWave: 10, speed: 1, damage: 6, coins: 5, push: 0.3, group: 99 },
   guide: { name: "Reiseleiter", radius: 26, hp: 24, hpPerWave: 11, speed: 1, damage: 2, coins: 5, push: 0.4, group: 99 },
   barista: { name: "Der Vollautomat", radius: 80, hp: 2000, hpPerWave: 0, speed: 1.05, damage: 3, coins: 0, push: 0, group: 1, boss: true },
-  rabatto: { name: "RABATTO", radius: 74, hp: 18500, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
+  rabatto: { name: "RABATTO", radius: 74, hp: 18500, hpPerWave: 0, speed: 0.9, damage: 10, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von RABATTO, übernimmt dessen restliches Leben */
-  sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 6, coins: 0, push: 0, group: 1, boss: true },
+  sellout: { name: "RABATTO: Alles muss raus!", radius: 76, hp: 1500, hpPerWave: 0, speed: 1.15, damage: 13, coins: 0, push: 0, group: 1, boss: true },
   helfi: { name: "ALLY", radius: 70, hp: 19500, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von ALLY, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
@@ -211,9 +216,9 @@ export const BLANKET = { rest: 95, near: 150, range: 300, aim: 36, leap: 8.2, le
 export const SUITCASE = { lane: 76, gap: 2, aim: 50, roll: 4.4, pause: 300 };
 /**
  * Gratis-Geschenk: liegt da. Kommt jemand näher als `near` oder ist es besiegt, springt ein Teufel heraus und knallt nach
- * `fuse` Ticks, auch auf Gegner. Mit der Chance `treat` regnet es stattdessen Münzen.
+ * `fuse` Ticks, auch auf Gegner. Andere Geschenke im Umkreis gehen nach `chain` Ticks mit hoch. Mit der Chance `treat` regnet es stattdessen Münzen.
  */
-export const GIFT = { near: 105, fuse: 58, radius: 112, damage: 14, damagePerWave: 8, treat: 0.25, coins: 10, piles: 6 };
+export const GIFT = { near: 130, fuse: 58, chain: 16, radius: 150, damage: 24, damagePerWave: 14, treat: 0.25, coins: 10, piles: 6 };
 /** Glitch: flimmert, springt an eine Stelle rund um die Figur und schießt dort. `min`/`max`: Abstand zur Figur */
 export const GLITCH = { every: 270, range: 620, flicker: 34, min: 250, max: 340, aim: 44 };
 /** Waschmaschine: So viele Socken springen heraus. Socken wechseln alle `turn` Ticks die Richtung. */
@@ -225,9 +230,9 @@ export const BARISTA = { walk: 130, aim: 68, steam: 42, range: 370, open: 0.92, 
 
 /**
  * RABATTO: Preisschilder im Fächer, ab `wheelBelow` das Glücksrad, ab `selloutBelow` wandert das Kleingedruckte durch den Saal.
- * `slots`: So viele Wörter ist eine Zeile breit, `gap` davon fehlen.
+ * `slots`: So viele Wörter ist eine Zeile breit, `gap` davon fehlen. `printHurt`: So viel härter trifft die Zeile als RABATTO selbst.
  */
-export const RABATTO = { every: 150, aim: 40, wheelBelow: 0.68, spin: 110, selloutBelow: 0.36, printEvery: 230, printSpeed: 1.9, printHeight: 14, slots: 10, gap: 2 };
+export const RABATTO = { every: 150, aim: 40, wheelBelow: 0.68, spin: 110, selloutBelow: 0.36, printEvery: 230, printSpeed: 1.9, printHeight: 14, printHurt: 1.5, slots: 10, gap: 2 };
 /** Felder des Glücksrads */
 export const PRIZES = ["Rollkoffer!", "Heizdecken!", "Geschenke!", "Trostpreis!"] as const;
 
@@ -381,7 +386,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 14;
+export const GAME_VERSION = 15;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.

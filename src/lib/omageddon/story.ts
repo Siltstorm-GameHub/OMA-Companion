@@ -13,7 +13,7 @@ import { SCENARIOS, type HeroId, type RoomId, type ScenarioId } from "./data";
 export type FounderId = Extract<HeroId, "kleinholz" | "erle" | "siltstorm">;
 export type Speaker = HeroId | "erzaehler" | "mia" | "rabatto" | "barista" | "mixer" | "fernseher" | "ally";
 export const SPEAKER_NAMES: Record<Speaker, string> = {
-  oma: "Mini-Oma", hilde: "Hilde", rosi: "Rosi", gerda: "Gerda", erzaehler: "",
+  oma: "Oma", hilde: "Hilde", rosi: "Rosi", gerda: "Gerda", erzaehler: "",
   kleinholz: "Kleinholz", erle: "Erle", siltstorm: "Siltstorm", mia: "Enkelin Mia",
   rabatto: "RABATTO", barista: "Vollautomat", mixer: "Küchenwunder 3000", fernseher: "ALLY", ally: "ALLY",
 };
@@ -77,7 +77,9 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
       { who: "erle", text: "Old Masters, das bleibt: Wir zocken zusammen. Aber ab heute sind wir Verbündete.", mood: "level" },
       { who: "siltstorm", text: "Und KleinstormTV überträgt! Old Masters Allies, mit Geweih und Fernseher. Ich programmiere uns eine App dazu.", mood: "level" },
       { who: "oma", text: "Braucht die denn diesmal jemand? Und wo drücke ich da drauf?" },
-      { who: "erle", text: "Und nicht wieder „müssten wir mal“. Heute Abend um acht wird gezockt!", mood: "level" },
+      { who: "kleinholz", text: "Sag mal: Wir sind jetzt die Old Masters Allies. Und wer bist du eigentlich?" },
+      { who: "oma", text: "Ich war schon Altmeisterin, da habt ihr noch Module ausgepustet. Aber Oma reicht.", mood: "level" },
+      { who: "erle", text: "Abgemacht, Altmeisterin! Und nicht wieder „müssten wir mal“: Heute Abend um acht wird gezockt!", mood: "level" },
       { who: "erzaehler", text: "Um acht sind alle da. Nur Kleinholz kommt zehn Minuten später. Er macht den Klein.", picture: "fastalle" },
     ] },
   ],

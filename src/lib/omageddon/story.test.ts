@@ -9,7 +9,7 @@ test("Jede Kampagne erzählt an jedem neuen Ort, vor den Endgegnern und nach dem
     const want: SceneAt[] = waves.flatMap((w, i) => (i === 0 || w.boss || w.room !== waves[i - 1].room ? [i + 1] : []));
     assert.deepEqual(STORY[id].map((s) => s.at), [...want, "sieg"], id);
     for (const s of STORY[id]) {
-      assert.ok(s.title && s.lines.length >= 2 && s.lines.length <= 6 && sceneRoom(id, s.at));
+      assert.ok(s.title && s.lines.length >= 2 && s.lines.length <= (s.at === "sieg" ? 8 : 6) && sceneRoom(id, s.at));
       for (const l of s.lines) for (const text of [l.text, l.shadow ?? ""]) assert.ok(text.length <= 150, `zu lang für eine Sprechblase: ${text}`);
       // Wie ALLY nach dem Neustart aussieht, verrät erst das Community-Ziel
       for (const l of s.lines) assert.ok(!/Hoodie/.test(l.shadow ?? l.text), l.text);

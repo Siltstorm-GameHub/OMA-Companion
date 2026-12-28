@@ -5,10 +5,11 @@
 // Oben die Küche mit dem Kaffeekränzchen, das den Lauf kommentiert, darunter der gedeckte Tisch mit vier Angeboten und
 // die eigene Tasche. Drei Fassungen: Handy hoch (2 × 2 Angebote), Handy quer (flach, eine Reihe) und ab 1024 px mit Tafel.
 
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, Coins, Gift, Info, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
-import { ENEMIES, HEROES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronDown, Coins, Gift, Info, Lock, LockOpen, Play, RefreshCw, Sparkles, Undo2 } from "lucide-react";
+import { ENEMIES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
+import { SPEAKER_NAMES } from "@/lib/omageddon/story";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
 import { veil } from "@/lib/omageddon/ally-stage";
 import { guestName, GUESTS, guestTalk, visitResult } from "@/lib/omageddon/guests";
@@ -16,9 +17,8 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
-import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
+import { Button, PAD, SAFE_SIDES, useAllyStage, signed, StatLines, waveTitle, WeaponPicture } from "./ui";
 
-const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
 const DOUBLE_TAP_MS = 600;
 type Send = (cmd: number) => void;
@@ -64,7 +64,8 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
     </div>
   );
 }
-const HERO_NAME = (t: Talk): string => HEROES[t.hero].name;
+// Am Tisch sagen alle „Oma“ zur Altmeisterin
+const HERO_NAME = (t: Talk): string => SPEAKER_NAMES[t.hero];
 
 // ── Tisch ──
 
@@ -116,7 +117,7 @@ function SetLine({ g, id, open }: { g: OmageddonEngine; id: string; open: boolea
 /** Angriffsabstand: 36 Ticks werden zu „0,6 s“ */
 const seconds = (ticks: number): string => `${(ticks / 60).toFixed(1).replace(".", ",")}\u00a0s`;
 
-function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine; send: Send }) {
+function OfferCard({ o, i, g, send, makeRoom }: { o: Offer; i: number; g: OmageddonEngine; send: Send; makeRoom: () => void }) {
   const boughtAt = useRef(0);
   const [open, setOpen] = useState(false);
   const item = o.type === "item" ? ITEM_BY_ID.get(o.id)! : null;
@@ -161,20 +162,20 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
                 )}
               </ul>
               {match && <p className="mt-1.5 font-bold text-[#0b6b52]">Zu zweit wird sie Stufe {o.type === "weapon" && o.tier + 1}</p>}
-              {noRoom && <p className="mt-1.5 font-bold text-[#b3203a]">Kein Platz frei</p>}
+              {noRoom && <p className="mt-1.5 font-bold text-[#b3203a]">Kein Platz frei, kostet {o.price}</p>}
               {(!item || item.effect) && <p className="mt-1.5 flex items-start gap-1 border-t border-[#dccfb8] pt-1.5 text-[#4a383d]">
                 <Info size={14} className="mt-px shrink-0 text-[#8a5a00]" aria-hidden />
-                <span className="min-w-0">{item ? (open ? item.effect : item.brief) : o.type === "weapon" && (open ? <>{WEAPONS[o.id].text}{noRoom && " Verkauf erst eine Waffe, dann passt sie."}{match && full && " Sie verschmilzt beim Kauf sofort."}</> : "Mehr zur Waffe")}</span>
+                <span className="min-w-0">{item ? (open ? item.effect : item.brief) : o.type === "weapon" && (open ? <>{WEAPONS[o.id].text}{noRoom && " Verkaufe oder verschmelze erst eine Waffe, dann passt sie."}{match && full && " Sie verschmilzt beim Kauf sofort."}</> : "Mehr zur Waffe")}</span>
               </p>}
               {item && <SetLine g={g} id={o.id} open={open} />}
             </div>
           </div>
         )}
         <div className="flex gap-1.5">
-          <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={!o.sold} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
+          {noRoom ? <Button onClick={makeRoom} padDefault label={`Platz schaffen für ${name}`} className="min-w-0 grow border-2! border-[#b3203a]! bg-transparent! px-1! text-sm! leading-tight text-[#b3203a]!">Platz schaffen</Button> : <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={!o.sold} label={o.sold ? (back ? `${name} zurücklegen${o.gift ? "" : `, du bekommst ${o.price} Münzen zurück`}` : `${name} ist gekauft`) : o.gift ? `${name} als Geschenk nehmen` : `${name} kaufen für ${o.price} Münzen`}
             className={`min-w-0 grow px-2! ${o.sold ? "border-2! border-[#cbb9a3]! bg-transparent! text-sm text-[#2a1a1f]!" : "disabled:bg-[#dccfb8]! disabled:text-[#5f4d48]! disabled:opacity-100!"}`}>
             {o.sold ? (back ? <><Undo2 size={16} className="shrink-0" /> Zurücklegen</> : "Gekauft") : o.gift ? <><Gift size={16} className="shrink-0" /> Gratis</> : <><Coins size={16} /> {o.full && <s className="font-semibold opacity-75">{o.full}</s>}{o.price}</>}
-          </Button>
+          </Button>}
           {!o.sold && (
             <Button onClick={() => send(Cmd.Lock + i)} pressed={o.locked} label={`${name} für den nächsten Laden reservieren`} className={`w-11 shrink-0 border-2! px-0! ${o.locked ? "border-[#b87708]! bg-coin! text-[#2a1a00]!" : "border-[#cbb9a3]! bg-transparent! text-[#6d5a55]!"}`}>
               {o.locked ? <Lock size={16} /> : <LockOpen size={16} />}
@@ -242,7 +243,7 @@ function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
 const PROP = "absolute hidden min-[69rem]:block short:hidden";
 const SHADOW = "relative w-full drop-shadow-[0_7px_3px_#2a081277]";
 
-function Table({ g, send }: { g: OmageddonEngine; send: Send }) {
+function Table({ g, send, makeRoom }: { g: OmageddonEngine; send: Send; makeRoom: () => void }) {
   // Am Handy braucht der Kater über seiner Reihe Platz
   const spot = g.visit?.id === "kater" ? g.visit.spot : -1, catRow = spot >= 0 && !g.offers[spot].sold ? Math.floor(spot / 2) : -1;
   return (
@@ -256,7 +257,7 @@ function Table({ g, send }: { g: OmageddonEngine; send: Send }) {
       </div>
       {g.visit && <VisitBoard g={g} send={send} />}
       <div className={`grid grid-cols-2 gap-x-2.5 lg:grid-cols-4 lg:gap-3.5 lg:pt-0 short:grid-cols-4 short:gap-2 ${catRow === 1 ? "gap-y-17" : "gap-y-4"} ${catRow === 0 ? "pt-13" : ""} ${catRow >= 0 ? "short:pt-9" : ""}`}>
-        {g.offers.map((o, i) => <OfferCard key={`${g.wave}-${i}`} o={o} i={i} g={g} send={send} />)}
+        {g.offers.map((o, i) => <OfferCard key={`${g.wave}-${i}`} o={o} i={i} g={g} send={send} makeRoom={makeRoom} />)}
       </div>
     </div>
   );
@@ -330,41 +331,94 @@ function Sets({ g }: { g: OmageddonEngine }) {
   );
 }
 
-function Weapons({ g, send }: { g: OmageddonEngine; send: Send }) {
-  const [picked, setPicked] = useState<number | null>(null);
+/** Erstes Paar zum Verschmelzen, das stärkste zuerst */
+function mergePair(g: OmageddonEngine): number | null {
+  const slots = g.weapons.map((_, i) => i).filter((i) => g.canMerge(i));
+  return slots.length ? slots.reduce((best, i) => (g.weapons[i].tier > g.weapons[best].tier ? i : best)) : null;
+}
+const TIER_BADGE = ["bg-[#dccfb8] text-[#4a383d]", "bg-primary text-primary-ink", "bg-[#5f2bb0] text-[#ffe58a]"];
+const GOLD = "border-2! border-[#8a5a00]! bg-coin! text-[#2a1a00]! hover:brightness-110";
+
+/** Zuletzt verschmolzen: `n` startet das Aufblitzen auch beim zweiten Mal */
+interface Merged { uid: number; name: string; tier: number; n: number }
+
+/** Goldene Leiste neben „Welle starten“. Nach dem Verschmelzen bleibt ihr Platz belegt, damit kein zweiter Tipp die Welle startet. */
+function MergeBar({ g, merge, merged }: { g: OmageddonEngine; merge: (slot: number) => void; merged: Merged | null }) {
+  const slot = mergePair(g);
+  if (slot === null) {
+    return merged && (
+      <p role="status" className="flex min-h-14 items-center justify-center gap-2 rounded-control border-2 border-coin/50 bg-coin-soft px-3 text-center text-sm font-bold text-coin lg:flex-1 short:min-h-12 short:flex-1">
+        <Sparkles size={18} className="shrink-0" aria-hidden /> {merged.name}: jetzt Stufe {merged.tier}!
+      </p>
+    );
+  }
+  const w = g.weapons[slot], def = WEAPONS[w.id];
+  const pic = (tier: number, size: string) => <WeaponPicture id={w.id} tier={tier} className={`h-auto max-w-full ${size}`} />;
+  return (
+    <Button padKey={PAD.LB} onClick={() => merge(slot)} label={`Zwei ${def.name} zu Stufe ${w.tier + 1} verschmelzen`} className={`min-h-14 px-2! py-1! shadow-card lg:flex-1 short:min-h-12 short:flex-1 ${GOLD}`}>
+      <span className="flex shrink-0 items-center gap-1 rounded-control bg-[#fff8ea] px-1.5 py-1" aria-hidden>
+        <span className="grid h-8 w-9 place-items-center">{pic(w.tier, "max-h-7")}</span>+<span className="grid h-8 w-9 place-items-center">{pic(w.tier, "max-h-7")}</span>
+      </span>
+      <span className="min-w-0 text-left leading-tight">
+        <span className="block text-lg font-extrabold short:text-base">Verschmelzen</span>
+        <span className="block text-xs font-bold">zu Stufe {w.tier + 1}, Schaden {def.damage[w.tier - 1]} → {def.damage[w.tier]}</span>
+      </span>
+    </Button>
+  );
+}
+
+/** Angetippte Waffe: Werte, verschmelzen, verkaufen */
+function WeaponCard({ g, slot, merge, sell }: { g: OmageddonEngine; slot: number; merge: (slot: number) => void; sell: (slot: number) => void }) {
+  const w = g.weapons[slot], def = WEAPONS[w.id], last = g.weapons.length < 2, bar = g.weapons[mergePair(g) ?? slot];
+  return (
+    <div className="mt-3 rounded-card bg-[#fff8ea] p-3 text-[#2a1a1f] shadow-[0_4px_0_#0004]" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <span className="grid size-16 shrink-0 place-items-center rounded-full shadow-[0_3px_0_#0004]" style={PLATES[1]}><WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-9 max-w-10" /></span>
+        <div className="min-w-0 grow">
+          <p className="flex flex-wrap items-center gap-x-2 font-extrabold leading-tight">{def.name}<span className={`whitespace-nowrap rounded-full px-2 text-xs font-bold leading-[1.6] ${TIER_BADGE[w.tier - 1]}`}>Stufe {w.tier}</span></p>
+          <p className="mt-0.5 text-sm leading-snug">{def.text}</p>
+        </div>
+      </div>
+      <p className="mt-2 flex flex-wrap gap-x-5 text-sm"><span><b className="text-base font-extrabold">{def.damage[w.tier - 1]}</b> Schaden</span><span><b className="text-base font-extrabold">{seconds(def.cooldown[w.tier - 1])}</b> je Angriff</span></p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {/* Das Paar aus der goldenen Leiste nicht doppelt anbieten */}
+        {g.canMerge(slot) && (bar.id !== w.id || bar.tier !== w.tier) && <Button onClick={() => merge(slot)} className={`grow ${GOLD}`}><Sparkles size={16} className="shrink-0" /> Verschmelzen</Button>}
+        {last ? <p className="text-sm font-semibold text-[#6d5a55]">Deine letzte Waffe kannst du nicht verkaufen.</p> : (
+          <Button onClick={() => sell(slot)} className="grow border-2! border-[#cbb9a3]! bg-transparent! text-[#2a1a1f]!">Verkaufen für <Coins size={16} className="shrink-0" /> {g.sellPrice(w)}</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface WeaponsProps { g: OmageddonEngine; picked: number | null; setPicked: (uid: number | null) => void; merge: (slot: number) => void; sell: (slot: number) => void; merged: Merged | null }
+function Weapons({ g, picked, setPicked, merge, sell, merged }: WeaponsProps) {
   const [item, setItem] = useState<string | null>(null);
-  const pick = picked !== null && g.weapons[picked] ? picked : null;
+  const pick = g.weapons.findIndex((w) => w.uid === picked);
   const shown = g.items.find((x) => x.id + x.rarity === item);
   /** Liegt gerade die passende zweite auf dem Tisch? */
   const wanted = (i: number) => g.weapons[i].tier < MAX_TIER && g.offers.some((o) => o.type === "weapon" && !o.sold && o.id === g.weapons[i].id && o.tier === g.weapons[i].tier);
   return (
     <section className="min-w-0">
       <h3 className="mb-2 font-bold">Deine Waffen <span className="font-normal text-muted">{g.weapons.length} von {MAX_WEAPONS}</span></h3>
-      <div className="grid grid-cols-6 gap-2 max-lg:max-w-md">
+      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
         {Array.from({ length: MAX_WEAPONS }, (_, i) => {
           const w = g.weapons[i];
-          return w ? (
-            <button key={i} type="button" onClick={() => setPicked(pick === i ? null : i)} aria-pressed={pick === i} aria-label={`${WEAPONS[w.id].name}, Stufe ${w.tier}${g.canMerge(i) ? ", lässt sich verschmelzen" : ""}`}
-              className={`relative grid aspect-square place-items-center rounded-control border-2 ${TIER_STYLE[w.tier - 1]} ${pick === i ? "bg-primary-soft" : "bg-canvas"} ${wanted(i) ? "ring-3 ring-primary/40" : ""}`}>
-              <WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-10 max-w-full" />
-              <span className="absolute bottom-0 right-1 text-xs font-bold text-muted">{w.tier}</span>
-              {g.canMerge(i) && <span className="absolute -right-1 -top-1 size-3 rounded-full bg-primary" aria-hidden />}
+          if (!w) return <div key={`frei-${i}`} className="grid h-20 place-items-center rounded-card border-2 border-dashed border-line text-xs text-subtle">frei</div>;
+          const pair = g.canMerge(i), flash = merged?.uid === w.uid;
+          return (
+            <button key={flash ? `${w.uid}-${merged.n}` : w.uid} type="button" data-weapon={w.uid} onClick={() => setPicked(pick === i ? null : w.uid)} aria-expanded={pick === i} aria-label={`${WEAPONS[w.id].name}, Stufe ${w.tier}${pair ? ", lässt sich verschmelzen" : ""}`}
+              className={`relative grid h-20 place-items-center rounded-card bg-[#fff8ea] px-1.5 pb-5 pt-1.5 transition hover:brightness-105 ${pair ? "ring-4 ring-coin" : wanted(i) ? "ring-3 ring-primary" : ""} ${pick === i ? "outline-3 outline-offset-4 outline-fg" : ""} ${flash ? "omageddon-merged" : ""}`}>
+              <WeaponPicture id={w.id} tier={w.tier} className="h-auto max-h-11 max-w-full" />
+              <span className={`absolute inset-x-0 bottom-0 rounded-b-card text-center text-xs font-extrabold leading-[1.5] ${TIER_BADGE[w.tier - 1]}`}>Stufe {w.tier}</span>
             </button>
-          ) : <div key={i} className="aspect-square rounded-control border-2 border-dashed border-line" />;
+          );
         })}
       </div>
-      <div className="mt-2 flex min-h-12 flex-wrap items-center gap-2 text-sm text-muted">
-        {pick === null ? <>Waffe antippen, um sie zu verschmelzen oder zu verkaufen. Zwei gleiche ergeben eine stärkere.</> : (
-          <>
-            <span className="grow">{WEAPONS[g.weapons[pick].id].name}, Stufe {g.weapons[pick].tier}: {weaponFacts(g.weapons[pick].id, g.weapons[pick].tier)}</span>
-            <Button onClick={() => { send(Cmd.Merge + pick); setPicked(null); }} disabled={!g.canMerge(pick)}>Verschmelzen</Button>
-            <Button onClick={() => { send(Cmd.Sell + pick); setPicked(null); }} disabled={g.weapons.length < 2}>Verkaufen (+{g.sellPrice(g.weapons[pick])})</Button>
-          </>
-        )}
-      </div>
+      {pick >= 0 ? <WeaponCard g={g} slot={pick} merge={merge} sell={sell} /> : g.topTier < 2 && <p className="mt-2 text-sm text-muted">Zwei gleiche Waffen kannst du zu einer stärkeren verschmelzen.</p>}
       {g.items.length > 0 && (
         <>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {g.items.map(({ id, rarity, count }) => (
               <button key={id + rarity} type="button" aria-pressed={item === id + rarity} aria-label={`${ITEM_BY_ID.get(id)!.name}${rarity > 1 ? `, ${RARITIES[rarity].name}` : ""}${count > 1 ? `, ${count} Stück` : ""}`} title={ITEM_BY_ID.get(id)!.name} onClick={() => setItem(item === id + rarity ? null : id + rarity)} className={`relative grid size-11 place-items-center rounded-full border-2 bg-[#fff8ea] ${item === id + rarity ? "border-coin" : RARITY_BORDER[rarity]}`}>
                 <Pic src={itemIcon(id)} className="size-9" />
@@ -386,26 +440,54 @@ export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: 
   const { leftover, pension, interest, boss, escaped } = g.waveReport;
   const next = g.waveDef(g.wave + 1);
   const extras = [boss > 0 && `Prämie: +${boss} und ein Geschenk`, escaped && "Endgegner entwischt: keine Prämie", pension > 0 && `Rente: +${pension}`, leftover > 0 && `Liegen geblieben: +${leftover}`, interest > 0 && `Zinsen: +${interest}`].filter((s) => s !== false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [merged, setMerged] = useState<Merged | null>(null);
+  /** Zählt „Platz schaffen“ mit: Danach springt der Laden zu den Waffen */
+  const [room, setRoom] = useState(0);
+  const bag = useRef<HTMLDivElement>(null);
+  const merge = (slot: number) => {
+    const w = g.weapons[slot];
+    if (!w || !g.canMerge(slot)) return;
+    send(Cmd.Merge + slot);
+    setMerged({ uid: w.uid, name: WEAPONS[w.id].name, tier: w.tier, n: (merged?.n ?? 0) + 1 });
+    setPicked(null);
+  };
+  // Am liebsten verschmelzen, sonst die Waffe, die am wenigsten wert ist
+  const makeRoom = () => {
+    const slot = mergePair(g) ?? g.weapons.reduce((best, w, i) => (g.sellPrice(w) < g.sellPrice(g.weapons[best]) ? i : best), 0);
+    setPicked(g.weapons[slot].uid);
+    setRoom(room + 1);
+  };
+  useEffect(() => {
+    const tile = room > 0 && bag.current?.querySelector<HTMLElement>("[data-weapon][aria-expanded=true]");
+    if (!tile) return;
+    tile.focus({ preventScroll: true });
+    bag.current!.querySelector("section:nth-of-type(2)")?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [room]);
   return (
     <div role="dialog" aria-modal="true" aria-label={`Küchentisch nach Welle ${g.wave}`} className="absolute inset-0 scroll-pb-24 scroll-pt-6 overflow-y-auto bg-black/65 sm:p-4 short:p-0" style={SAFE_SIDES}>
       <div className="mx-auto flex min-h-full max-w-6xl items-center">
         <div className="@container w-full rounded-card border border-line-strong bg-surface-2 shadow-card">
           <div className="overflow-hidden rounded-t-card">
             <Kitchen g={g} talk={talk} extras={extras} menu={menu} />
-            <Table g={g} send={send} />
+            <Table g={g} send={send} makeRoom={makeRoom} />
           </div>
           <div className="border-t-6 border-[#5a3420] p-3 lg:px-6 lg:py-4">
-            <div className="grid gap-4 lg:grid-cols-[13rem_1fr_21rem] lg:gap-7">
+            <div ref={bag} className="grid gap-4 lg:grid-cols-[12rem_1fr_19rem] lg:gap-6">
               <section className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:flex-col lg:items-stretch lg:justify-start lg:gap-3">
                 <p className="flex items-center gap-2 text-2xl font-extrabold text-coin lg:text-3xl"><Pic src={TABLE.purse} className="w-10 lg:w-13" /><span className="sr-only">Münzen:</span>{g.coins}</p>
                 <Button padKey={PAD.Y} onClick={() => send(Cmd.Reroll)} disabled={g.coins < g.rerollPrice} className="text-sm"><RefreshCw size={16} /> Neu auftischen ({g.rerollPrice || "gratis"})</Button>
                 {extras.length > 0 && <p className="w-full text-xs text-muted lg:hidden short:block">{extras.join(", ")}</p>}
               </section>
-              <Weapons g={g} send={send} />
+              <Weapons g={g} picked={picked} setPicked={setPicked} merge={merge} sell={(slot) => { send(Cmd.Sell + slot); setPicked(null); }} merged={merged} />
               <StatList g={g} />
             </div>
             {next.room !== g.waveDef(g.wave).room && (g.visit || !talk.aboutRoom) && <p className="mt-3 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
-            <Button primary padDefault padKey={PAD.X} onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${veil(ENEMIES[next.boss].name, stage)})`}</Button>
+          </div>
+          {/* Bleibt immer im Bild: verschmelzen und weiter */}
+          <div className="sticky bottom-0 z-2 flex flex-col gap-2 border-t sm:-bottom-4 sm:rounded-b-card short:bottom-0 short:rounded-none border-line-strong bg-surface-2 p-2.5 lg:flex-row lg:px-6 short:flex-row short:p-1.5">
+            <MergeBar g={g} merge={merge} merged={merged} />
+            <Button primary padDefault padKey={PAD.X} onClick={() => send(Cmd.NextWave)} className="min-h-12 text-lg lg:flex-1 short:flex-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${veil(ENEMIES[next.boss].name, stage)})`}</Button>
           </div>
         </div>
       </div>

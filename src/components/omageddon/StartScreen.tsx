@@ -8,12 +8,12 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, BookUser, Coins, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
-import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
 import { sceneKey, STORY } from "@/lib/omageddon/story";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
-import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
+import { dangerTask, isDone, MODES_TASK, modesOpen, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
 import { codex, loadRead } from "@/lib/omageddon/codex";
 import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
@@ -67,7 +67,7 @@ export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setW
   const lockOf = (id: string) => UNLOCKS.find((u) => u.id === id && !isDone(u, progress));
   const unlocks = shownUnlocks(tester), done = unlocks.filter((u) => isDone(u, progress)).length;
   const [next] = nextUnlocks(progress, 1, tester);
-  const open = openDanger(progress, scenario);
+  const open = openDanger(progress, scenario), modes = modesOpen(progress);
 
   const tile = (kind: "hero" | "weapon", id: string, name: string, active: boolean, pick: () => void) => {
     const lock = lockOf(id);
@@ -124,9 +124,9 @@ export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setW
       <div className="flex min-h-[calc(58dvh-env(safe-area-inset-top))] flex-col gap-3 pt-3 split:min-h-0 split:overflow-y-auto split:border-l split:border-line short:gap-2 short:pt-2" style={SAFE_SIDES}>
         <div className="mx-auto flex w-full max-w-xl grow flex-col gap-3 split:my-auto split:grow-0 split:gap-4 split:px-4 split:pb-6 split:pt-3 short:my-0 short:grow short:gap-2 short:px-0 short:pb-0 short:pt-0">
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Spielmodus">
-            {([["campaign", "Kampagne", "Geschichte mit Ende", BookOpen], ["endless", "Endlos", "Für die Rangliste", InfinityIcon]] as const).map(([id, name, text, Icon]) => (
-              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
-                className={`flex min-h-14 items-center gap-2.5 rounded-card border-2 px-3 py-2 text-left transition short:min-h-11 short:py-1 ${mode === id ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong"}`}>
+            {([["campaign", "Kampagne", "Geschichte mit Ende", BookOpen], ["endless", "Endlos", modes ? "Für die Rangliste" : "Nach deinem ersten Sieg", modes ? InfinityIcon : Lock]] as const).map(([id, name, text, Icon]) => (
+              <button key={id} type="button" aria-pressed={mode === id} disabled={id === "endless" && !modes} onClick={() => setMode(id)}
+                className={`disabled:border-line disabled:text-muted flex min-h-14 items-center gap-2.5 rounded-card border-2 px-3 py-2 text-left transition short:min-h-11 short:py-1 ${mode === id ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong"}`}>
                 <Icon size={24} className={`shrink-0 ${mode === id ? "text-primary" : "text-muted"}`} aria-hidden />
                 <span className="min-w-0"><span className="block font-extrabold leading-tight">{name}</span><span className="block text-xs text-muted">{text}</span></span>
               </button>
@@ -211,16 +211,22 @@ export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setW
             <span className="min-w-0 grow"><span className="block font-extrabold leading-tight">Kodex</span><span className="block text-xs text-muted">Gegner, Figuren und Spielwissen: {known.length} von {entries.length} entdeckt</span></span>
             {unread > 0 && <span className="shrink-0 rounded-full bg-coin px-2 py-0.5 text-xs font-extrabold text-canvas">{unread} neu</span>}
           </button>
-          <section className={CARD}>
+          {modes ? <section className={CARD}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroIcon("normal", weekly.hero)} alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold leading-tight">Wochenlauf</h2>
-              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {guestName(weekly.guest, stage)}.</p>
+              <p className="text-xs text-muted">Alle mit {heroWith(weekly.hero)} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {guestName(weekly.guest, stage)}.</p>
               <p className={`mt-0.5 flex items-center gap-1 text-xs font-bold ${week.won ? "text-success" : "text-coin"}`}><Coins size={13} aria-hidden /> {week.won ? "Gewonnen, deine Münzen hast du bekommen" : `${OMAGEDDON_WEEKLY_COINS} Münzen, wenn du ihn gewinnst`}</p>
             </div>
             <Button onClick={() => onStart("weekly")} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
-          </section>
+          </section> : <section className={CARD}>
+            <Lock size={22} className="mx-2 shrink-0 text-muted" aria-hidden />
+            <div className="min-w-0 grow">
+              <h2 className="font-extrabold leading-tight">Endlos-Modus und Wochenlauf</h2>
+              <p className="text-xs text-muted">{MODES_TASK}, dann kämpfst du um die Rangliste und jede Woche um {OMAGEDDON_WEEKLY_COINS} Münzen.</p>
+            </div>
+          </section>}
           <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={`${CARD} transition hover:border-primary`}>
             {next ? <UnlockPicture u={next} locked className="h-10 w-10 shrink-0" /> : <Trophy size={26} className="mx-2 shrink-0 text-coin" />}
             <span className="min-w-0 grow">

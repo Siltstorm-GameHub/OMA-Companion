@@ -7,6 +7,8 @@ import { testDb } from "./test-db";
 
 const db = testDb();
 const want = (hero: string, weapon: string, danger = 1, mode: RunMode = "campaign", scenario: ScenarioId = "kaffeefahrt") => ({ hero, weapon, danger, mode, scenario });
+/** Endlos-Modus und Wochenlauf gibt es erst nach dem ersten Sieg */
+const veteran = (userId: string) => db.omageddonPlayer.create({ data: { userId, progressJson: '{"wonIn":{"kaffeefahrt":1}}' } });
 const player = (userId: string) => db.omageddonPlayer.rows.find((r) => r.userId === userId)!;
 /** Tut so, als wäre der Lauf vor genau einer Woche gestartet: lange genug her und derselbe Wochentag, an dem der Gast hängt */
 const age = (userId: string) => { player(userId).runStartedAt = new Date(Date.now() - 7 * 86_400_000); };
@@ -63,6 +65,7 @@ test("Sieg in der Kaffeefahrt: nächste Stufe ist frei; das Haus erst, wenn die 
   const { game, inputs } = play("e", s, true);
   const end = await finishRun("e", s.runId, inputs, game.frame, GAME_VERSION);
   assert.ok(!("error" in end));
+  assert.equal(end.newModes, true);
   assert.deepEqual([end.newDanger, end.newScenario, end.best, end.newBest, end.week, end.endless], [2, null, game.score, true, null, null]);
   assert.ok(!("error" in await startRun("e", want("oma", "needles", 2), GAME_VERSION)));
   const house = (tester = false) => startRun("e", want("oma", "needles", 1, "campaign", "haus"), GAME_VERSION, tester);
@@ -95,6 +98,8 @@ test("Endlos: für alle gleich schwer, zählt für Monat und All-Time, nur der b
     assert.ok(!("error" in r) && r.endless && !r.newDanger);
     return { r, score: game.score };
   };
+  await veteran("g");
+  await veteran("h");
   const one = await run("g", "yarn"), two = await run("g", "needles");
   const best = Math.max(one.score, two.score);
   assert.ok(one.r.newBest && one.r.endless!.newMonthBest);
@@ -112,6 +117,7 @@ test("Endlos: für alle gleich schwer, zählt für Monat und All-Time, nur der b
 test("Wochenlauf: gleicher Lauf für alle, 100 Münzen nur für den ersten Sieg der Woche", async () => {
   const { startRun, finishRun, getPlayer } = await import("./service");
   const { weeklyRun } = await import("./weekly");
+  await veteran("f");
   const w = weeklyRun(), coins = () => db.user.rows.find((u) => u.id === "f")?.points ?? 0;
   const run = async (won: boolean) => {
     const s = await startRun("f", want("quatsch", "quatsch", 5, "weekly"), GAME_VERSION);

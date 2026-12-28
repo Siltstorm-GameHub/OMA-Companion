@@ -52,6 +52,7 @@ export function testDb() {
     gameGoalReward: table({}, ["goalId", "userId", "step"]),
     blocksRun: { ...table(), groupBy: async () => [] as Row[] },
     pointTransaction: table(),
+    botConfig: table(),
     user: table({ points: 0, rankPoints: 0, deletedAt: null, leftServerAt: null }),
   };
   const full = Object.assign(db, { $transaction: async (f: (tx: unknown) => unknown) => f(db) });

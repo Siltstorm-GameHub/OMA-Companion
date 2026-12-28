@@ -2,7 +2,7 @@
 // OMAgeddon — Soundeffekte (im Browser erzeugt, keine Audiodateien)
 // ============================================
 
-export type Sfx = "bass" | "program" | "fizzle" | "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt" | "zap" | "horn" | "slide" | "steam" | "spin" | "prize" | "print";
+export type Sfx = "bass" | "program" | "fizzle" | "charge" | "splat" | "steal" | "call" | "suck" | "fence" | "stab" | "beam" | "throw" | "boom" | "hit" | "kill" | "coin" | "hurt" | "level" | "shot" | "buy" | "no" | "wave" | "boss" | "won" | "lost" | "spray" | "sweep" | "parry" | "unlock" | "soup" | "ram" | "build" | "bolt" | "zap" | "horn" | "slide" | "steam" | "spin" | "prize" | "print" | "merge";
 
 export interface Levels { sfx: number; music: number }
 const LEVELS_KEY = "omageddon-lautstaerke";
@@ -175,6 +175,8 @@ class GameAudio {
       case "spin": for (let i = 0; i < 17; i++) this.tone("square", 1500, 900, 0.025, 0.05, 0.02 + 1.75 * (i / 17) ** 1.6); break;
       case "prize": [784, 1047].forEach((f, i) => this.tone("triangle", f, f, 0.25, 0.2, i * 0.1)); break;
       case "print": for (const at of [0, 0.09, 0.18, 0.27]) this.tone("sawtooth", 240, 200, 0.06, 0.05, at); this.hiss(4200, 0.35, 0.12); break;
+      // Metall auf Metall, dann ein heller Dreiklang
+      case "merge": this.tone("square", 1180, 760, 0.07, 0.07); this.hiss(5200, 0.08, 0.14); [784, 988, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.34, 0.2, 0.1 + i * 0.07)); break;
       case "won": [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone("triangle", f, f, 0.4, 0.2, i * 0.12)); break;
       case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone("triangle", f, f * 0.97, 0.4, 0.2, i * 0.18)); break;
     }

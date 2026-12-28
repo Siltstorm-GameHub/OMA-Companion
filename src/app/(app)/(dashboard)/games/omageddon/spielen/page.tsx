@@ -5,6 +5,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import OmageddonLoader from "@/components/omageddon/OmageddonLoader";
+import { getResetMark } from "@/lib/omageddon/reset";
 import { getPlayer } from "@/lib/omageddon/service";
 import { hasMinRole } from "@/lib/roles";
 import { weeklyRun } from "@/lib/omageddon/weekly";
@@ -15,6 +16,6 @@ export default async function OmageddonPlayPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?notice=login_required&callbackUrl=/games/omageddon/spielen");
   const tester = hasMinRole(session.user.role, "admin");
-  const { progress, bests, week, endless } = await getPlayer(session.user.id);
-  return <OmageddonLoader userId={session.user.id} initialProgress={progress} initialBests={bests} tester={tester} weekly={weeklyRun()} initialWeek={week} initialEndless={endless} />;
+  const [{ progress, bests, week, endless }, resetMark] = await Promise.all([getPlayer(session.user.id), getResetMark()]);
+  return <OmageddonLoader userId={session.user.id} initialProgress={progress} initialBests={bests} tester={tester} weekly={weeklyRun()} initialWeek={week} initialEndless={endless} resetMark={resetMark} />;
 }

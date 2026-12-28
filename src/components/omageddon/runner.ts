@@ -126,7 +126,7 @@ export class GameRunner {
   /** Aktion in Laden/Levelauswahl. Liefert, ob sie erlaubt war. */
   send(cmd: number): boolean {
     const ok = this.apply(cmd);
-    if (cmd >= Cmd.Buy && cmd !== Cmd.NextWave && cmd !== Cmd.Forfeit) gameAudio.play(ok ? "buy" : "no");
+    if (cmd >= Cmd.Buy && cmd !== Cmd.NextWave && cmd !== Cmd.Forfeit) gameAudio.play(!ok ? "no" : cmd >= Cmd.Merge && cmd < Cmd.Sell ? "merge" : "buy");
     if (ok) { this.flush(); this.onSave(this); }
     this.report();
     this.onSync();

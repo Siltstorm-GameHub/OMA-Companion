@@ -1,7 +1,7 @@
 // ============================================
 // OMAgeddon — das Kaffeekränzchen: Hilde, Rosi und Gerda als Vektorgrafik
 // ============================================
-// Gleiche Maße wie Mini-Oma in sprites.ts (Kugelradius rund 200, 0/0 ist die Mitte). Die Augen nutzen den Verlauf
+// Gleiche Maße wie die Altmeisterin in sprites.ts (Kugelradius rund 200, 0/0 ist die Mitte). Die Augen nutzen den Verlauf
 // „lens“, den sprites.ts je Stimmung einfärbt.
 
 import type { Mood } from "./sprites";

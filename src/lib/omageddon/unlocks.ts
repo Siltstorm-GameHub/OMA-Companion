@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { DANGERS, ENEMIES, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type EnemyKind, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { DANGERS, ENEMIES, MAX_DANGER, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type EnemyKind, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -51,12 +51,14 @@ export interface Unlock {
  * Ein Lauf bringt rund 1000 besiegte Gegner und 1100 Münzen.
  */
 export const UNLOCKS: Unlock[] = [
-  { id: "pan", kind: "weapon", task: `Erreiche Welle ${FIRST_BOSS_WAVE}`, goal: FIRST_BOSS_WAVE, value: (p) => p.bestWave },
+  { id: "pan", kind: "weapon", task: "Besiege insgesamt 5.000 Gegner", goal: 5000, value: (p) => p.kills },
   { id: "erle", kind: "hero", task: `Gewinne „${SCENARIOS.kaffeefahrt.name}“`, goal: 1, value: (p) => p.wonIn.kaffeefahrt ?? 0, from: "kaffeefahrt" },
   { id: "hilde", kind: "hero", task: "Gewinne auf Stufe 2", goal: 2, value: topDanger },
   { id: "kittel", kind: "item", task: "Besiege insgesamt 3.000 Gegner", goal: 3000, value: (p) => p.kills },
   { id: "kissen", kind: "item", task: "Überstehe insgesamt 15 Wellen ohne Treffer", goal: 15, value: (p) => p.flawlessWaves },
   { id: "spray", kind: "weapon", task: "Gewinne auf Stufe 3", goal: 3, value: topDanger },
+  { id: "heizdecke", kind: "item", task: "Gewinne auf Stufe 4", goal: 4, value: topDanger },
+  { id: "gartenzwerg", kind: "item", task: "Gewinne auf Stufe 5", goal: 5, value: topDanger },
   { id: "sparschwein", kind: "item", task: "Sammle insgesamt 7.500 Münzen", goal: 7500, value: (p) => p.coins },
   { id: "dauerwelle", kind: "item", task: "Spiele 10 Läufe", goal: 10, value: (p) => p.runs },
   { id: "lupe", kind: "item", task: "Gewinne mit vier verschiedenen Startwaffen", goal: 4, value: (p) => p.winWeapons.length },
@@ -64,15 +66,17 @@ export const UNLOCKS: Unlock[] = [
   { id: "teeth", kind: "weapon", task: "Besiege insgesamt 12.000 Gegner", goal: 12_000, value: (p) => p.kills },
   { id: "rosi", kind: "hero", task: "Überstehe insgesamt 40 Wellen ohne Treffer", goal: 40, value: (p) => p.flawlessWaves },
   { id: "gerda", kind: "hero", task: "Sammle insgesamt 20.000 Münzen", goal: 20_000, value: (p) => p.coins },
-  { id: "gartenzwerg", kind: "item", task: "Spiele 25 Läufe", goal: 25, value: (p) => p.runs },
   { id: "kleinholz", kind: "hero", task: "Gewinne mit allen sechs Startwaffen", goal: 6, value: (p) => p.winWeapons.length },
-  { id: "heizdecke", kind: "item", task: `Gewinne „${SCENARIOS.kaffeefahrt.name}“`, goal: 1, value: (p) => p.wonIn.kaffeefahrt ?? 0, from: "kaffeefahrt" },
 ];
 
 /** Bis zu dieser Schwierigkeit darf gespielt werden: Ein Sieg schaltet die nächste frei. */
 export const openDanger = (p: Progress, scenario: ScenarioId): number => Math.min(MAX_DANGER, wonDangerIn(p, scenario) + 1);
 export const wonDangerIn = (p: Progress, scenario: ScenarioId): number => (scenario === "haus" ? p.wonDanger : p.wonIn[scenario] ?? 0);
 export const dangerTask = (danger: number): string => `Gewinne auf Stufe ${danger - 1} („${DANGERS[danger - 2].name}“)`;
+
+/** Endlos-Modus und Wochenlauf gibt es erst nach dem ersten Sieg in der ersten Kampagne: Alle lernen das Spiel mit ihr kennen */
+export const modesOpen = (p: Progress): boolean => wonDangerIn(p, SCENARIO_IDS[0]) > 0;
+export const MODES_TASK = `Gewinne „${SCENARIOS[SCENARIO_IDS[0]].name}“`;
 
 // ── Szenarien ──
 

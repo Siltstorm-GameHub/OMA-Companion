@@ -31,6 +31,25 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon ist im Reisebus mehr los, Geschenke explodieren heftiger, und RABATTO schlägt deutlich härter zu.",
+    details: "- **Reisebus:** Draußen ziehen Landschaft, Laternen und Autos vorbei, drinnen rollt allerlei über den Boden\n- **Geschenke:** Sie springen schon aus etwas größerer Entfernung auf, der Knall reicht weiter und zündet andere Geschenke in der Nähe\n- **RABATTO:** Seine Treffer kosten etwa doppelt so viel Leben, das Kleingedruckte noch mehr. Dort stehen jetzt neue Sprüche\n- **Bratpfanne:** Du schaltest sie jetzt mit insgesamt 5.000 besiegten Gegnern frei",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "OMAgeddon beginnt für alle von vorn: Ihr startet mit der Altmeisterin in „Old Masters Origins“ auf Stufe 1. Mit dem ersten Sieg öffnen sich Stufe 2, Erle, der Endlos-Modus und der Wochenlauf.",
+    details: "Dafür setzen wir Fortschritte, Freischaltungen und Bestwerte aller Mitglieder einmal zurück. Deine Münzen behältst du. Neu ist auch: Die Heizdecke gibt es für einen Sieg auf Stufe 4 und den Gartenzwerg für einen Sieg auf Stufe 5.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Waffen verschmelzen und verkaufen ist in OMAgeddon jetzt viel leichter: Hast du zwei gleiche, reicht ein Tipp auf den goldenen Knopf neben „Welle starten“.",
+    details: "Deine Waffen sind größer zu sehen. Tippst du eine an, zeigt eine Karte ihre Werte und was du beim Verkaufen bekommst. Sind alle Plätze belegt, führt dich „Platz schaffen“ direkt zu deinen Waffen.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Mini-Oma hat in OMAgeddon einen neuen Namen: Sie ist jetzt die Altmeisterin. Ihre Freunde sagen weiter Oma. Woher der Name kommt, erfährst du am Ende von „Old Masters Origins“.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Mit dem Controller geht OMAgeddon jetzt schneller: Nächste Welle, neu auftischen, Gespräche weiterschalten oder überspringen und noch mal spielen haben eigene Tasten.",
     details: "Ist ein Controller verbunden, steht die passende Taste direkt auf dem Knopf. Der ausgewählte Knopf ist besser zu erkennen, und mit dem rechten Stick scrollst du durch lange Seiten wie den Kodex.",
   },

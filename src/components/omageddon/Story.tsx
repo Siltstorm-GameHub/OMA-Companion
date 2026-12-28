@@ -41,7 +41,7 @@ function Row({ pictures, sway = false, className = "" }: { pictures: string[]; s
   );
 }
 
-/** Mehrere auf einem Bild: die Gründer allein am Handy, sonst alle zusammen mit den Gründern vorn. Auf der Kaffeefahrt gibt es nur Mini-Oma und die drei, im Haus ist auch ALLY dabei */
+/** Mehrere auf einem Bild: die Gründer allein am Handy, sonst alle zusammen mit den Gründern vorn. Auf der Kaffeefahrt gibt es nur Oma und die drei, im Haus ist auch ALLY dabei */
 function Group({ picture, trip }: { picture: "freunde" | "alle" | "fastalle"; trip: boolean }) {
   if (picture === "freunde") return <Row pictures={FOUNDER_IDS.map((id) => friendIcon(`${id}Phone`))} className="h-[75%] gap-[9%]" />;
   const others = HERO_IDS.filter((id) => (trip ? id === "oma" : !FOUNDER_IDS.some((f) => f === id))).map((id) => heroIcon("level", id));

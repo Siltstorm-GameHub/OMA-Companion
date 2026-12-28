@@ -1682,7 +1682,7 @@ export class OmageddonEngine {
       e.wait = RABATTO.printEvery;
       // Die Lücke bleibt so nah, dass sie auch auf dem Handy im Bild ist
       const dir = this.rng.next() < 0.5 ? 1 : -1, near = Math.floor(this.x / (W / RABATTO.slots)) - 1 + this.rng.int(5) - 2;
-      this.prints.push({ id: this.nextId++, y: dir > 0 ? -20 : H + 20, dir, gap: clamp(near, 0, RABATTO.slots - RABATTO.gap), damage: e.damage });
+      this.prints.push({ id: this.nextId++, y: dir > 0 ? -20 : H + 20, dir, gap: clamp(near, 0, RABATTO.slots - RABATTO.gap), damage: Math.round(e.damage * RABATTO.printHurt) });
       this.events.push({ type: "print" });
     }
     if (e.windup > 0) {
@@ -1849,8 +1849,13 @@ export class OmageddonEngine {
       // Kopie: getroffene Gegner können dabei aus der Liste fallen
       for (const e of [...this.enemies]) {
         const dx = e.x - j.x, dy = e.y - j.y, d = dist(dx, dy);
-        if (d < GIFT.radius + e.radius * 0.6) this.damageEnemy(e, GIFT.damage + GIFT.damagePerWave * this.wave, false, d > 1 ? dx / d : 0, d > 1 ? dy / d : 0, 9);
+        if (d >= GIFT.radius + e.radius * 0.6) continue;
+        const before = this.jacks.length, gift = e.kind === "gift";
+        this.damageEnemy(e, gift ? e.hp : GIFT.damage + GIFT.damagePerWave * this.wave, false, d > 1 ? dx / d : 0, d > 1 ? dy / d : 0, 9);
+        // Kettenreaktion: Das nächste Geschenk zögert nur kurz
+        if (gift && this.jacks.length > before) this.jacks[before].t = GIFT.chain;
       }
+      for (const o of this.jacks) if (o.t > GIFT.chain && dist(o.x - j.x, o.y - j.y) < GIFT.radius) o.t = GIFT.chain;
       if (dist(this.x - j.x, this.y - j.y) < GIFT.radius + PLAYER_RADIUS * 0.4) this.hurt(j.damage, "gift");
       if (this.phase !== "wave") return;
     }

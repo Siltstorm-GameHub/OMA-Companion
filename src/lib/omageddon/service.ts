@@ -18,7 +18,7 @@ import { ENDLESS, GAME_VERSION, isScenario, type GuestId, type HeroId, type Scen
 import { allyStage } from "./ally-stage";
 import { newInCodex } from "./codex";
 import { ALL_TIME, getEndlessStand, recordEndless, type EndlessStand } from "./ranking";
-import { addRun, isDone, isScenarioOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
+import { addRun, isDone, isScenarioOpen, modesOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
 import { isAllowedStart, verifyRun } from "./verify";
 import { guestOn, weeklyUnlocked, weeklyRun } from "./weekly";
 
@@ -48,6 +48,8 @@ export interface FinishedRun {
   newDanger: number | null;
   /** Durch diesen Sieg freigeschaltetes Szenario */
   newScenario: ScenarioId | null;
+  /** Durch diesen Sieg sind Endlos-Modus und Wochenlauf offen */
+  newModes: boolean;
   /** Nur nach einem Lauf im Endlos-Modus */
   endless: (EndlessStands & { newMonthBest: boolean }) | null;
   /** Nur nach einem Wochenlauf. coins: gerade gutgeschriebene Belohnung */
@@ -68,6 +70,7 @@ export async function startRun(userId: string, want: StartRequest, version: numb
   const week = mode === "weekly" ? weeklyRun() : null;
   const unlocked = week ? weeklyUnlocked(week.key) : unlockedIds(progress);
   const { hero, weapon, scenario } = week ?? want, danger = mode === "endless" ? ENDLESS.danger : (week ?? want).danger;
+  if (mode !== "campaign" && !modesOpen(progress)) return { error: "Endlos-Modus und Wochenlauf öffnen sich nach deinem ersten Sieg in der Kampagne.", status: 403 };
   if (mode === "campaign") {
     if (!isScenarioOpen(scenario, progress, tester)) return { error: "Diese Kampagne hast du noch nicht freigeschaltet.", status: 403 };
     if (!(danger >= 1 && danger <= openDanger(progress, scenario))) return { error: "Diese Stufe hast du noch nicht freigeschaltet.", status: 403 };
@@ -86,6 +89,7 @@ export async function isRunOpen(userId: string, runId: string): Promise<boolean>
 
 export async function finishRun(userId: string, runId: string, inputs: number[], frames: number, version: number): Promise<FinishedRun | Failure> {
   const row = await prisma.omageddonPlayer.findUnique({ where: { userId } });
+  if (row && !row.runId) return { error: "OMAgeddon wurde für alle zurückgesetzt. Dieser Lauf zählt deshalb nicht mehr.", status: 409 };
   if (!row || row.runId !== runId) return { error: "Du hast inzwischen einen anderen Lauf gestartet. Dieser hier zählt deshalb nicht.", status: 409 };
   const before = parseProgress(row.progressJson, await getCommunityUnlocks());
   const mode: RunMode = row.runWeek ? "weekly" : row.runScenario === ENDLESS_RUN ? "endless" : "campaign";
@@ -96,7 +100,7 @@ export async function finishRun(userId: string, runId: string, inputs: number[],
   // Schon gewertet, nur die Antwort kam nicht an: aktuellen Stand noch einmal liefern
   if (!row.runStartedAt) {
     const endless = mode === "endless" ? { ...await endlessStands(userId), newMonthBest: false } : null, week = mode === "weekly" ? { ...weekStand(row), coins: 0 } : null;
-    return { ...base, progress: before, best: endless?.all.best ?? week?.best ?? oldBest, newBest: false, fresh: [], codex: [], newDanger: null, newScenario: null, endless, week, goals: [] };
+    return { ...base, progress: before, best: endless?.all.best ?? week?.best ?? oldBest, newBest: false, fresh: [], codex: [], newDanger: null, newScenario: null, newModes: false, endless, week, goals: [] };
   }
   if (version !== GAME_VERSION) return OUTDATED;
 
@@ -141,6 +145,7 @@ export async function finishRun(userId: string, runId: string, inputs: number[],
     codex: newInCodex(before, progress, allyStage(progress.community)),
     newDanger: mode !== "endless" && openDanger(progress, scenario) > openDanger(before, scenario) ? openDanger(progress, scenario) : null,
     newScenario: visibleScenarios(false, progress).find((id) => isScenarioOpen(id, progress, false) && !isScenarioOpen(id, before, false)) ?? null,
+    newModes: modesOpen(progress) && !modesOpen(before),
     endless, week, goals,
   };
 }

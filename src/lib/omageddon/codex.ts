@@ -6,7 +6,7 @@
 
 import { NO_NAME, type AllyStage } from "./ally-stage";
 import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, PHONE, PROGRAM, RARITIES, SCENARIOS, SHOP, SOUP, TURRET, VICTORY, WASHER, type EnemyKind, type HeroId } from "./data";
-import { isDone, openDanger, UNLOCKS, type Progress } from "./unlocks";
+import { isDone, MODES_TASK, modesOpen, openDanger, UNLOCKS, type Progress } from "./unlocks";
 
 export type CodexPart = "gegner" | "figuren" | "wissen";
 export const CODEX_PARTS: { id: CodexPart; name: string }[] = [{ id: "gegner", name: "Gegner" }, { id: "figuren", name: "Figuren" }, { id: "wissen", name: "Spielwissen" }];
@@ -52,7 +52,7 @@ interface Lore { text: string; tip: string; note: string }
 /** Zweite Gestalt eines Endgegners: steht erst dabei, wenn man sie gesehen hat */
 export const FORMS: Partial<Record<EnemyKind, EnemyKind>> = { rabatto: "sellout", helfi: "boss" };
 const SECOND: Partial<Record<EnemyKind, string>> = {
-  rabatto: "Kurz vor Schluss muss alles raus: Dann wandert das Kleingedruckte Zeile für Zeile durch den Saal.",
+  rabatto: "Kurz vor Schluss muss alles raus: Dann wandert das Kleingedruckte Zeile für Zeile durch den Saal, und das tut richtig weh.",
   helfi: "Kurz vor Schluss stürzt er ab. Seine Schüsse bleiben in der Luft stehen und fliegen dann alle auf einmal weiter.",
 };
 
@@ -62,7 +62,7 @@ export const ENEMY_LORE: Record<Exclude<EnemyKind, "sellout" | "boss">, Lore> = 
   snail: { text: "Langsam und zäh. Ihre Schleimspur bremst dich.", tip: "Lauf nicht durch die Spur, sondern außen herum.", note: "Dieser Eintrag lädt noch. Nein, doch nicht. Sie ist einfach so." },
   blanket: { text: "Nimmt Anlauf, springt dich an und wickelt dich ein. Dann bist du eine Weile langsamer.", tip: "Sie springt nur geradeaus. Geh im letzten Moment zur Seite, danach liegt sie kurz am Boden.", note: "80 Prozent Rabatto. Wärmt trotzdem zu 100 Prozent." },
   suitcase: { text: "Rollt mit seinen Kollegen in einer Reihe quer durch den Raum.", tip: "In jeder Reihe ist eine Lücke. Such sie dir früh aus.", note: "Der dritte von links gehört niemandem. Ich habe gefragt." },
-  gift: { text: `Liegt harmlos da. Kommst du nahe oder besiegst es, springt ein Teufel heraus, und es knallt im roten Kreis. In einem von ${Math.round(1 / GIFT.treat)} Fällen regnet es stattdessen Münzen.`, tip: "Der Knall trifft auch andere Gegner. Lock sie hin und lauf weg.", note: "Gratis heißt nicht umsonst." },
+  gift: { text: `Liegt harmlos da. Kommst du nahe oder besiegst es, springt ein Teufel heraus, und es knallt im roten Kreis. In einem von ${Math.round(1 / GIFT.treat)} Fällen regnet es stattdessen Münzen.`, tip: "Der Knall trifft auch andere Gegner und zündet Geschenke in der Nähe. Lock sie hin und lauf weg.", note: "Gratis heißt nicht umsonst." },
   guide: { text: "Hebt das Fähnchen und macht damit alle Gegner in seiner Nähe schneller.", tip: "Kümmere dich zuerst um ihn, dann um die Gruppe.", note: "Bitte zusammenbleiben. Das gilt leider für die anderen." },
   vacuum: { text: "Zielt kurz und rast dann geradeaus, bis er irgendwo anstößt.", tip: "Nach dem Aufprall ist er benommen. Das ist dein Moment.", note: "Wir hingen mal an derselben Steckdose. Mehr sage ich nicht." },
   toaster: { text: "Wirft zwei heiße Toasts im hohen Bogen.", tip: "Sie landen dort, wo es am Boden leuchtet. Einfach weitergehen.", note: "Stufe 6. Niemand isst Toast auf Stufe 6." },
@@ -79,7 +79,7 @@ const NOTE_REBORN = "Das war ich vor meinem Neustart. Oma sagt, wir reden nicht 
 export const ENEMY_ORDER: EnemyKind[] = ["bug", "blanket", "glitch", "suitcase", "snail", "gift", "guide", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "barista", "rabatto", "mixer", "helfi"];
 
 export const HERO_LORE: Record<HeroId, { text: string; note: string }> = {
-  oma: { text: "Die Altmeisterin. Sie ist ausgewogen, hat keine Schwächen und findet, dass man zusammen besser spielt als allein.", note: "Wer sie unterschätzt, macht das genau einmal." },
+  oma: { text: "Alle nennen sie einfach Oma. Sie ist ausgewogen, hat keine Schwächen und findet, dass man zusammen besser spielt als allein.", note: "Wer sie unterschätzt, macht das genau einmal." },
   erle: { text: `Hat die Old Masters gegründet und trommelt die Leute zusammen. Sein Bass stößt etwa alle ${(BASS.every / 60).toLocaleString("de-DE")} Sekunden alle Gegner um ihn herum weg.`, note: "Die Banane ist für ihn. Bitte nicht nachfragen." },
   kleinholz: { text: `Schreiner und eine Hälfte von KleinstormTV. Er zimmert beim Laufen kleine Geschütze, höchstens ${TURRET.max} auf einmal.`, note: "Kommt gleich wieder. Sagt er." },
   siltstorm: { text: `Die andere Hälfte von KleinstormTV. Sein Programm friert Gegner in der Nähe ein, tut aber etwa jedes ${Math.round(1 / PROGRAM.fail)}. Mal gar nichts. Endgegner sind immun.`, note: "Er hat ein Programm geschrieben, das diesen Kodex vorliest. Den Pinguinen." },
@@ -95,10 +95,10 @@ const topOpen = (p: Progress): number => Math.max(openDanger(p, "kaffeefahrt"), 
 export const TOPICS: Topic[] = [
   { id: "laufen", name: "Laufen und Schießen", text: "Du läufst, die Waffen zielen und schießen von selbst. Jede Welle ist geschafft, wenn die Zeit um ist.", tip: "Du musst nicht alle besiegen, nur überleben.", note: "Weglaufen heißt bei uns: Abstand mit Plan." },
   { id: "muenzen", name: "Münzen und Level", text: "Besiegte Gegner lassen Münzen fallen. Sammelst du sie ein, steigst du auch im Level auf und suchst dir nach der Welle eine Verbesserung aus.", tip: "Münzen fliegen dir zu, wenn du nahe genug kommst.", note: "Ich habe mitgezählt. Es fehlen sieben." },
-  { id: "wochenlauf", name: "Wochenlauf", text: "Von Montag bis Sonntag spielen alle mit derselben Figur und Waffe gegen dieselben Wellen. Für den ersten Sieg der Woche gibt es Münzen für dein Konto in der App.", tip: "Du darfst es versuchen, so oft du willst.", note: "Montags fange ich auch immer wieder von vorn an." },
+  { id: "wochenlauf", name: "Wochenlauf", text: "Von Montag bis Sonntag spielen alle mit derselben Figur und Waffe gegen dieselben Wellen. Für den ersten Sieg der Woche gibt es Münzen für dein Konto in der App.", tip: "Du darfst es versuchen, so oft du willst.", note: "Montags fange ich auch immer wieder von vorn an.", when: modesOpen, hint: `${MODES_TASK}.` },
   { id: "kurven", name: "Kurven", text: "Im Reisebus kündigt ein Schild jede Kurve an. Dann rutscht alles zur Seite, auch die Gegner.", tip: "Stell dich vorher an einen Sitz, der hält dich fest.", note: "Der Fahrer meint es nicht böse. Er sieht nur schlecht.", ...wave(2) },
   { id: "tisch", name: "Küchentisch", text: "Zwischen den Wellen kaufst du am Küchentisch Waffen und Gegenstände. Gefällt dir nichts, lässt du neu auftischen. Ein Schloss hält ein Angebot bis zum nächsten Mal fest.", tip: "Einen Kauf kannst du zurücklegen, solange du nicht neu auftischst oder weiterspielst.", note: "Der Kuchen ist nicht verkäuflich. Ich habe es versucht.", ...wave(2) },
-  { id: "verschmelzen", name: "Waffen verschmelzen", text: "Zwei gleiche Waffen derselben Stufe werden zu einer stärkeren. Es gibt drei Stufen.", tip: "Ein Punkt an der Waffe zeigt dir, dass sie sich verschmelzen lässt.", note: "Aus zwei mach eins. Bei Socken klappt das nicht.", ...wave(2) },
+  { id: "verschmelzen", name: "Waffen verschmelzen", text: "Zwei gleiche Waffen derselben Stufe werden zu einer stärkeren. Es gibt drei Stufen.", tip: "Hast du ein Paar, erscheint neben „Welle starten“ ein goldener Knopf.", note: "Aus zwei mach eins. Bei Socken klappt das nicht.", ...wave(2) },
   { id: "liegen", name: "Liegen gebliebene Münzen", text: "Was du am Ende einer Welle nicht aufgehoben hast, bekommst du zur Hälfte.", tip: "Riskier für die letzte Münze nicht dein Leben.", note: "Die andere Hälfte behält der Teppich.", ...wave(2) },
   { id: "seltenheit", name: "Seltene Gegenstände", text: `Jeden Gegenstand gibt es als Alltagsstück, als Sonntagsstück und ab Welle ${RARITIES[3].from} als Erbstück. Die Vorteile wachsen, die Nachteile bleiben gleich.`, tip: `Ab Welle ${SHOP.lateFrom} steigen die Preise stärker. Kauf vorher, was du sicher brauchst.`, note: "Das gute Geschirr. Bitte nicht in die Spülmaschine.", ...wave(3) },
   { id: "sets", name: "Sets", text: "Je drei Gegenstände gehören zusammen. Zwei verschiedene Teile geben einen Bonus, alle drei eine besondere Wirkung.", tip: "Unter „Deine Sets“ am Küchentisch steht, was dir noch fehlt.", note: "Eins fehlt immer. Das ist ein Naturgesetz.", ...wave(3) },
@@ -107,7 +107,7 @@ export const TOPICS: Topic[] = [
   { id: "endgegner", name: "Endgegner", text: `Du kannst sie besiegen oder nur überstehen. Besiegst du sie vor Ablauf der Zeit, bekommst du ${SHOP.bossCoins} Münzen, mindestens ${VICTORY.points} Punkte und am Küchentisch ein Geschenk.`, tip: "Heb dir Heilung und Abstand für das letzte Drittel auf, da werden sie wild.", note: "Groß, laut, und trotzdem hat nie jemand mit ihnen geredet.", ...wave(5) },
   { id: "stufen", name: "Schwierigkeit", text: "Jede Kampagne hat fünf Stufen. Ein Sieg auf deiner höchsten Stufe öffnet die nächste. Weiter oben halten Gegner mehr aus und schlagen härter zu, dafür gibt es mehr Punkte.", note: "Eine Stufe 6 gibt es nicht. Ich habe sehr lange gesucht.", when: (p) => topOpen(p) >= 2, hint: "Gewinne eine Kampagne." },
   { id: "anfuehrer", name: "Goldene Anführer", text: "Verstärkte Gegner mit goldenem Schein. Sie sind größer, zäher und lassen mehr Münzen fallen.", tip: "Goldene Pfeile am Bildrand zeigen dir, woher sie kommen.", note: "Befördert wegen besonderer Lästigkeit.", when: (p) => topOpen(p) >= 3, hint: "Schalte Stufe 3 frei." },
-  { id: "endlos", name: "Endlos-Modus", text: "Orte, Gegner und Endgegner kommen wild durcheinander, bis du verlierst. Nach Welle 10 werden die Gegner mit jeder Welle deutlich stärker.", tip: "Hier geht es um die Rangliste. Die Schwierigkeit ist für alle gleich.", note: "Oma behauptet, sie hätte das Ende schon gesehen.", when: (p) => p.endlessWave > 0, hint: "Spiele den Endlos-Modus." },
+  { id: "endlos", name: "Endlos-Modus", text: "Orte, Gegner und Endgegner kommen wild durcheinander, bis du verlierst. Nach Welle 10 werden die Gegner mit jeder Welle deutlich stärker.", tip: "Hier geht es um die Rangliste. Die Schwierigkeit ist für alle gleich.", note: "Oma behauptet, sie hätte das Ende schon gesehen.", when: (p) => p.endlessWave > 0, hint: "Spiele den Endlos-Modus. Er öffnet sich nach deinem ersten Sieg." },
 ];
 
 /** Wo man einem unbekannten Gegner begegnet */

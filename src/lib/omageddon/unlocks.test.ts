@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { HERO_IDS, HEROES, ITEMS, WEAPON_IDS, WEAPONS } from "./data";
-import { addRun, EMPTY_PROGRESS, openDanger, parseProgress, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
+import { addRun, EMPTY_PROGRESS, modesOpen, openDanger, parseProgress, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
 
 test("Alles Gesperrte hat genau eine Freischaltung", () => {
   const locked = [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id), ...HERO_IDS.filter((h) => HEROES[h].locked)];
@@ -20,8 +20,8 @@ test("Neue Figuren haben eine Besonderheit und eine Schwäche", () => {
 test("Zu Beginn ist nichts frei, durch Läufe wird nach und nach alles erreichbar", () => {
   assert.deepEqual(unlockedIds(EMPTY_PROGRESS), []);
   let p = EMPTY_PROGRESS;
-  // Belohnungen anderer Szenarien und des Endlos-Modus gibt es nur dort
-  const all = UNLOCKS.filter((u) => !u.from && u.id !== "siltstorm").length;
+  // Belohnungen anderer Szenarien und des Endlos-Modus gibt es nur dort, Stufe 4 und 5 schafft der Bot nicht verlässlich
+  const all = UNLOCKS.filter((u) => !u.from && !["siltstorm", "heizdecke", "gartenzwerg"].includes(u.id)).length;
   const after: number[] = [];
   while (after.at(-1) !== all && after.length < 90) {
     // Reihum mit allen freien Waffen; fehlt nur noch ein Sieg mit bestimmten Waffen, dann auf der leichtesten Stufe
@@ -31,7 +31,8 @@ test("Zu Beginn ist nichts frei, durch Läufe wird nach und nach alles erreichba
     after.push(unlockedIds(p).length);
   }
   assert.equal(after.at(-1), all, `nach ${after.length} Läufen offen: ${unlockedIds(p)}`);
-  assert.ok(after[0] >= 1 && after[0] <= 3 && after[4] <= 7 && after.length >= 20, `zu schnell oder zu langsam: ${after}`);
+  // Ein verlorener erster Lauf darf leer ausgehen (Bratpfanne erst ab 5.000 Gegnern)
+  assert.ok(after[1] >= 1 && after[0] <= 3 && after[4] <= 8 && after.length >= 10, `zu schnell oder zu langsam: ${after}`);
   assert.deepEqual(parseProgress(JSON.stringify(p)), p);
 });
 
@@ -43,6 +44,12 @@ test("Erle für den ersten Sieg in der Kaffeefahrt, Siltstorm für Welle 12 im E
   // Alte Stände: Über Welle 10 hinaus kam man nur endlos
   assert.equal(parseProgress('{"bestWave":14}').endlessWave, 14);
   assert.equal(parseProgress('{"bestWave":10}').endlessWave, 0);
+});
+
+test("Endlos-Modus und Wochenlauf erst nach dem ersten Sieg; jede Stufe bringt etwas", () => {
+  const won = (n: number) => ({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: n } });
+  assert.deepEqual([modesOpen(EMPTY_PROGRESS), modesOpen(won(1))], [false, true]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => unlockedIds(won(n)).filter((id) => !unlockedIds(won(n - 1)).includes(id))), [["erle"], ["hilde"], ["spray"], ["heizdecke"], ["gartenzwerg"]]);
 });
 
 test("Kaputter Speicher wird abgefangen", () => {

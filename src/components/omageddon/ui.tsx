@@ -60,10 +60,10 @@ export const statText = (stats: Partial<Stats>): string => (Object.entries(stats
 export const scoreFactor = (danger: number): string => `×${DANGERS[danger - 1].score.toLocaleString("de-DE")}`;
 
 /** Controller-Tasten nach ihrer Lage: unten, rechts, links, oben */
-export const PAD = { A: 0, B: 1, X: 2, Y: 3, Start: 9 } as const;
+export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, Start: 9 } as const;
 const padLabels = (name: string): Record<number, string> => ({
-  ...(/dualsense|dualshock|playstation|054c/i.test(name) || /^wireless controller/i.test(name) ? { 0: "✕", 1: "○", 2: "□", 3: "△" }
-    : /nintendo|joy-?con|switch|057e/i.test(name) ? { 0: "B", 1: "A", 2: "Y", 3: "X" } : { 0: "A", 1: "B", 2: "X", 3: "Y" }),
+  ...(/dualsense|dualshock|playstation|054c/i.test(name) || /^wireless controller/i.test(name) ? { 0: "✕", 1: "○", 2: "□", 3: "△", 4: "L1" }
+    : /nintendo|joy-?con|switch|057e/i.test(name) ? { 0: "B", 1: "A", 2: "Y", 3: "X", 4: "L" } : { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB" }),
   9: "Start",
 });
 /** Taste auf dem Knopf, nur solange ein Controller verbunden ist */

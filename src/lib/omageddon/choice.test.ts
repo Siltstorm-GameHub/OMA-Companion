@@ -10,7 +10,7 @@ function memory() {
 }
 
 test("Letzte Auswahl: gemerkt je Mitglied, Gesperrtes und Unsinn fallen weg", () => {
-  const store = memory(), far = { ...EMPTY_PROGRESS, bestWave: 6, wonDanger: 2, community: ["scenario:haus"] };
+  const store = memory(), far = { ...EMPTY_PROGRESS, bestWave: 6, kills: 5000, wonDanger: 2, community: ["scenario:haus"] };
   const first = { mode: "campaign" as const, hero: "oma" as const, weapon: "needles" as const, danger: 1, scenario: "kaffeefahrt" as const };
   assert.deepEqual(loadChoice(store, "a", EMPTY_PROGRESS), first);
   saveChoice(store, "a", { mode: "campaign", hero: "hilde", weapon: "pan", danger: 2, scenario: "haus" });
@@ -22,7 +22,7 @@ test("Letzte Auswahl: gemerkt je Mitglied, Gesperrtes und Unsinn fallen weg", ()
   saveChoice(store, "a", { mode: "campaign", hero: "oma", weapon: "yarn", danger: 3, scenario: "haus" });
   assert.deepEqual([loadChoice(store, "a", EMPTY_PROGRESS).scenario, loadChoice(store, "a", far).scenario], ["kaffeefahrt", "haus"], "erst nach dem Sieg in der Kaffeefahrt");
   saveChoice(store, "a", { ...first, mode: "endless" });
-  assert.equal(loadChoice(store, "a", far).mode, "endless");
+  assert.deepEqual([loadChoice(store, "a", far).mode, loadChoice(store, "a", { ...far, wonIn: { kaffeefahrt: 1 } }).mode], ["campaign", "endless"], "erst nach dem ersten Sieg");
 });
 
 test("Wochenlauf: Tage bis Sonntagabend in deutscher Zeit", () => {

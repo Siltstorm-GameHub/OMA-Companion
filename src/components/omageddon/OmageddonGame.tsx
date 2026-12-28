@@ -12,6 +12,7 @@ import { ArrowDown, ArrowUp, BookUser, Coins, Menu, Pause, Play, Save, Volume2, 
 import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
+import { applyReset } from "@/lib/omageddon/fresh-start";
 import { allyStage, veil } from "@/lib/omageddon/ally-stage";
 import { addRun, openDanger, type Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
@@ -36,11 +37,12 @@ const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
 
 interface Shown { game: OmageddonEngine | null; keys: string[] }
-export interface GameProps { userId: string; initialProgress: Progress; initialBests: Partial<Record<ScenarioId, number>>; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands }
+export interface GameProps { userId: string; initialProgress: Progress; initialBests: Partial<Record<ScenarioId, number>>; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands; /** Zeitpunkt des letzten Neustarts für alle */ resetMark: string | null }
 
-export default function OmageddonGame({ userId, initialProgress, initialBests, tester, weekly, initialWeek, initialEndless }: GameProps) {
+export default function OmageddonGame({ userId, initialProgress, initialBests, tester, weekly, initialWeek, initialEndless, resetMark }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [last] = useState(() => loadChoice(localStorage, userId, initialProgress, tester));
+  // Vor allem anderen, was der Browser gespeichert hat
+  const [last] = useState(() => { applyReset(localStorage, userId, resetMark); return loadChoice(localStorage, userId, initialProgress, tester); });
   const [weapon, setWeapon] = useState<WeaponId>(last.weapon);
   const [hero, setHero] = useState<HeroId>(last.hero);
   const [progress, setProgress] = useState(initialProgress);
@@ -117,7 +119,7 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
     if (res.data.endless) setEndless(res.data.endless);
     if (res.data.week) setWeek(res.data.week);
     setSaving({ state: "done", result: res.data });
-    const news = res.data.fresh.length > 0 || !!res.data.newDanger || !!res.data.newScenario || !!res.data.week?.coins;
+    const news = res.data.fresh.length > 0 || !!res.data.newDanger || !!res.data.newScenario || res.data.newModes || !!res.data.week?.coins;
     if (news) gameAudio.play("unlock");
   }, [userId]);
 

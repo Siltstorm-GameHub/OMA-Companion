@@ -12,6 +12,7 @@ import { DEER_IN_PARK, FRIEND_SPRITES } from "./friends";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 import { HOUSE_SPRITES } from "./house";
 import { TRIP_SPRITES } from "./trip";
+import { COACH_SPRITES } from "./coach";
 import { circle, anim, blur, fill, GOLD, INK, ink, LENSES, line, linear, mirror, radial, range, RED, sprite, TEAL, type SpriteDef } from "./svg";
 
 export type Mood = keyof typeof LENSES;
@@ -52,7 +53,7 @@ function heroBody(mood: Mood): string {
     + fill("M-172 112C-110 160 110 160 172 112C184 136 180 158 160 172C90 214 -90 214 -160 172C-180 158 -184 136 -172 112Z", "url(#sc)", O)
     + line("M-158 150C-90 188 90 188 158 150", "#5c101c", 9) + line("M-164 126C-100 168 100 168 164 126", RED, 6);
 }
-/** Die anderen Figuren haben Zubehör, das weiter absteht als bei Mini-Oma */
+/** Die anderen Figuren haben Zubehör, das weiter absteht als bei der Altmeisterin */
 const hero = (mood: Mood, id: HeroId = "oma", still = false) => sprite(
   id === "oma" ? heroBody(mood) : id in FOUNDERS ? FOUNDERS[id as keyof typeof FOUNDERS](mood, still) : CREW[id as keyof typeof CREW](mood, still),
   id === "oma" ? [-245, -410, 490, 640] : id in FOUNDERS ? [-335, -370, 670, 680] : [-365, -430, 730, 670],
@@ -211,7 +212,7 @@ const SPRITES = {
   glitch: anim(range(4).map(glitchFrame), [-76, -58, 152, 116], 0.62, GLITCH_DEFS),
   snail: anim(range(8).map(snailFrame), [-76, -60, 152, 112], 0.72, SNAIL_DEFS),
   ...HOUSE_SPRITES,
-  ...TRIP_SPRITES, ...FRIEND_SPRITES, deer: DEER_IN_PARK, ...BOSS_SPRITES, ...BOSS_PARTS,
+  ...TRIP_SPRITES, ...COACH_SPRITES, ...FRIEND_SPRITES, deer: DEER_IN_PARK, ...BOSS_SPRITES, ...BOSS_PARTS,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
   shot: sprite(`<rect x="-22" y="-22" width="44" height="44" rx="9" fill="url(#o)" ${ink(7)}/><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#fff"/>`, [-34, -34, 68, 68], 0.46, radial("o", 'cx=".5" cy=".5" r=".7"', [[0, "#ffd0e4"], [0.5, "#ff3d86"], [1, "#a00a4c"]])),
@@ -248,7 +249,7 @@ export type SpriteName = keyof typeof SPRITES | keyof typeof BOSS_PARTS;
 export const SPRITE_DEFS = SPRITES as unknown as Record<SpriteName, SpriteDef>;
 export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${encodeURIComponent(SPRITE_DEFS[name].svg)}`;
 /** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
-export const TRIP_ONLY = new Set([...Object.keys(TRIP_SPRITES), ...Object.keys(FRIEND_SPRITES), "deer", ...Object.keys(BOSS_PARTS).filter((n) => TRIP_BOSS.test(n))]);
+export const TRIP_ONLY = new Set([...Object.keys(TRIP_SPRITES), ...Object.keys(COACH_SPRITES), ...Object.keys(FRIEND_SPRITES), "deer", ...Object.keys(BOSS_PARTS).filter((n) => TRIP_BOSS.test(n))]);
 /** Nur als Bild in den Menüs; im Spiel stehen die Endgegner aus ihren Einzelteilen da */
 export const MENU_ONLY = new Set(Object.keys(BOSS_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */

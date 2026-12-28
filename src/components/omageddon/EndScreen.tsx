@@ -7,7 +7,7 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { BookUser, Coins, Play, RefreshCw } from "lucide-react";
 import { veil } from "@/lib/omageddon/ally-stage";
 import { codex } from "@/lib/omageddon/codex";
-import { DANGERS, dangerText, ENEMIES, HEROES, ITEM_BY_ID, SCENARIOS, WEAPONS, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
+import { DANGERS, dangerText, ENEMIES, heroSubject, ITEM_BY_ID, SCENARIOS, WEAPONS, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
 import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
@@ -73,7 +73,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
     ...(g.bossesBeaten > 0 ? [["Besiegte Endgegner", `${g.bossesBeaten} (+${(g.bossesBeaten * g.bossPoints).toLocaleString("de-DE")} Punkte)`] as [string, string]] : []),
   ];
   return (
-    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
+    <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${heroSubject(g.hero)} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
       {g.endless && <p className="mb-3 text-muted">Dann war der Kuchen alle. Morgen erzählt Oma weiter.</p>}
       {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
       {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{veil(ENEMIES[g.hitBy].name, stage)}</b>.</p>}
@@ -114,6 +114,13 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
           <h3 className="font-extrabold text-coin">Neue Kampagne freigeschaltet: {SCENARIOS[result.newScenario].name}</h3>
           <p className="mb-3 text-sm text-muted">{SCENARIOS[result.newScenario].story}</p>
           <Button onClick={() => openScenario(result.newScenario!)} disabled={wait} className="w-full"><Play size={18} /> Geschichte weiterspielen</Button>
+        </section>
+      )}
+      {result?.newModes && (
+        <section className="mb-5 rounded-card border-2 border-coin bg-coin-soft p-3">
+          <h3 className="font-extrabold text-coin">Endlos-Modus und Wochenlauf freigeschaltet</h3>
+          <p className="mb-3 text-sm text-muted">Im Endlos-Modus kämpfst du um die Rangliste. Gewinnst du den Wochenlauf, bekommst du {OMAGEDDON_WEEKLY_COINS} Münzen, einmal pro Woche.</p>
+          <Button onClick={toMenu} disabled={wait} className="w-full"><Play size={18} /> Zur Auswahl</Button>
         </section>
       )}
       <dl className="mb-5 grid grid-cols-2 gap-3">

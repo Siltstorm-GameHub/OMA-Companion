@@ -11,10 +11,10 @@ import { Check, Coins, Gamepad2, Monitor, Play, Smartphone } from "@/components/
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import type { MonthView, SpecialView } from "@/lib/game-goals/service";
-import { HEROES, MAX_DANGER, SCENARIOS, WEAPONS, type ScenarioId } from "@/lib/omageddon/data";
+import { HEROES, heroWith, MAX_DANGER, SCENARIOS, WEAPONS, type ScenarioId } from "@/lib/omageddon/data";
 import { FIRST_PAID_SEASON, type EndlessStand, type RankingRow } from "@/lib/omageddon/ranking";
 import type { getPlayer } from "@/lib/omageddon/service";
-import { isDone, isScenarioOpen, scenarioTask, shownUnlocks, wonDangerIn } from "@/lib/omageddon/unlocks";
+import { isDone, isScenarioOpen, MODES_TASK, modesOpen, scenarioTask, shownUnlocks, wonDangerIn } from "@/lib/omageddon/unlocks";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { seasonDaysLeft, seasonLabel } from "@/lib/month-season";
 import { BLOCKS_MONTH_PARTICIPATION_COINS, BLOCKS_MONTH_PLACES, blocksMonthPlaceReward, OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
@@ -69,6 +69,7 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
   ];
   // Belohnungen eines Szenarios nur, wenn es selbst zu sehen ist
   const unlocks = shownUnlocks(true).filter((u) => !u.from || scenarios.includes(u.from));
+  const modes = modesOpen(progress);
   const place = (label: string, s: EndlessStand) => s.place && <p>{label}: <b className="font-semibold text-fg">Platz {s.place}</b> mit {fmt(s.best)} Punkten, Welle {s.wave}</p>;
   const ranking = (rows: RankingRow[], note: string) => (
     <LeaderboardList rows={list(rows)} viewerId={userId} limit={10} note={note} emptyText="Noch hat niemand den Endlos-Modus gespielt. Hol dir Platz 1!" absentText="Spiel den Endlos-Modus, um hier zu erscheinen." />
@@ -77,7 +78,7 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
     <div className="space-y-5">
       <PageHeader
         title={<OmaWordmark product="omageddon" size="lg" />}
-        description="Mini-Oma räumt auf: In der Kampagne erlebst du, wie die Old Masters Allies entstanden sind. Im Endlos-Modus kämpfst du um die Rangliste."
+        description="Die Altmeisterin räumt auf: In der Kampagne erlebst du, wie die Old Masters Allies entstanden sind. Im Endlos-Modus kämpfst du um die Rangliste."
         actions={<BetaBadge />}
       />
       <BetaNotice />
@@ -89,10 +90,10 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
         <section aria-label="Dein Stand" className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={heroIcon("normal")} alt="Mini-Oma" className="h-28 w-auto shrink-0" />
+            <img src={heroIcon("normal")} alt="Die Altmeisterin" className="h-28 w-auto shrink-0" />
             <div className="min-w-0 space-y-1 text-sm text-muted">
               <h2 className="text-lg font-bold text-fg">Endlos-Modus</h2>
-              {endless.all.place ? <>{place(seasonLabel(season), endless.month) || <p>Diesen Monat hast du noch keinen Lauf.</p>}{place("All-Time", endless.all)}</> : <p>Orte, Gegner und Endgegner kommen wild durcheinander, bis du verlierst. Wie weit kommst du?</p>}
+              {endless.all.place ? <>{place(seasonLabel(season), endless.month) || <p>Diesen Monat hast du noch keinen Lauf.</p>}{place("All-Time", endless.all)}</> : <p>{modes ? "Orte, Gegner und Endgegner kommen wild durcheinander, bis du verlierst. Wie weit kommst du?" : `Gesperrt: ${MODES_TASK}`}</p>}
               <p>{unlocks.filter((u) => isDone(u, progress)).length} von {unlocks.length} Belohnungen freigeschaltet</p>
             </div>
           </div>
@@ -110,11 +111,11 @@ export default function OmageddonHub({ userId, player, scenarios, tester, goal, 
               })}
             </ol>
           </div>
-          <div className={`flex items-start gap-3 rounded-control border p-3 text-sm ${week.won ? "border-line" : "border-coin/40 bg-coin-soft"}`}>
+          <div className={`flex items-start gap-3 rounded-control border p-3 text-sm ${week.won || !modes ? "border-line" : "border-coin/40 bg-coin-soft"}`}>
             {week.won ? <Check className="mt-0.5 size-4 shrink-0 text-success" /> : <Coins className="mt-0.5 size-4 shrink-0 text-coin" />}
             <div>
               <p className="font-semibold text-fg">{week.won ? "Wochenlauf gewonnen" : `Wochenlauf: ${OMAGEDDON_WEEKLY_COINS} Münzen fürs Gewinnen`}</p>
-              <p className="text-muted">{week.won ? "Deine Münzen hast du bekommen. Ab Montag gibt es einen neuen." : `Bis Sonntag spielen alle ${HEROES[weekly.hero].name} mit ${WEAPONS[weekly.weapon].name} in „${SCENARIOS[weekly.scenario].name}“. Du hast beliebig viele Versuche.`}</p>
+              <p className="text-muted">{week.won ? "Deine Münzen hast du bekommen. Ab Montag gibt es einen neuen." : !modes ? `Gesperrt: ${MODES_TASK}` : `Bis Sonntag spielen alle mit ${heroWith(weekly.hero)} und ${WEAPONS[weekly.weapon].name} in „${SCENARIOS[weekly.scenario].name}“. Du hast beliebig viele Versuche.`}</p>
             </div>
           </div>
           <Link href="/games/omageddon/spielen" className={`${buttonClasses("primary", "md")} w-full`}><Play className="size-4" /> Testversion spielen</Link>

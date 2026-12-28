@@ -26,7 +26,8 @@ test("Jeder Gegner und jede Figur steht im Kodex", () => {
 
 test("Zu Beginn ist fast alles unbekannt, und Unbekanntes verrät keinen Namen", () => {
   const list = codex(EMPTY_PROGRESS, "geheim");
-  assert.deepEqual(list.filter((e) => e.known).map((e) => e.key), ["figuren/oma", "wissen/laufen", "wissen/muenzen", "wissen/wochenlauf"]);
+  assert.deepEqual(list.filter((e) => e.known).map((e) => e.key), ["figuren/oma", "wissen/laufen", "wissen/muenzen"]);
+  assert.ok(codex({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }, "geheim").find((e) => e.key === "wissen/wochenlauf")!.known, "nach dem ersten Sieg");
   for (const e of list.filter((x) => !x.known)) {
     assert.equal(e.name, NO_NAME);
     assert.ok(e.text.length > 10);

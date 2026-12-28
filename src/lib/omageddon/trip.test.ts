@@ -132,6 +132,7 @@ test("Kein Gegner bleibt an Sitzen, Tischen, Brunnen oder Bänken hängen", () =
 
 test("RABATTO: Preisschilder, Glücksrad mit angekündigtem Ergebnis, dann Alles muss raus", () => {
   const g = at(10), boss = put(g, "rabatto", 750, 200);
+  g.hp = g.stats.maxHp = 1e6;
   run(g, 400, [boss], () => g.shots.length > 0);
   assert.ok(g.shots.length === 5 && g.shots.every((s) => s.by === "rabatto") && !g.wheel);
   boss.hp = boss.maxHp * (RABATTO.wheelBelow - 0.01);
@@ -183,10 +184,11 @@ test("Gegenstand Heizdecke heilt und bremst nur im Stehen", () => {
   assert.ok(!g.cosy && g.hp === hp);
 });
 
-test("Belohnung Heizdecke: ein Sieg genügt, für Mitglieder bis zur Freigabe verborgen, im Wochenlauf dabei wie die Kaffeefahrt", () => {
-  assert.ok(unlockedIds({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: 1 } }).includes("heizdecke"));
+test("Belohnung Heizdecke: Sieg auf Stufe 4, für alle zu sehen, im Wochenlauf dabei wie die Kaffeefahrt", () => {
+  const has = (danger: number) => unlockedIds({ ...EMPTY_PROGRESS, wonIn: { kaffeefahrt: danger } }).includes("heizdecke");
+  assert.deepEqual([has(3), has(4)], [false, true]);
   assert.equal(shownUnlocks(true).some((u) => u.id === "heizdecke"), true);
-  assert.equal(shownUnlocks(false).some((u) => u.id === "heizdecke"), SCENARIOS.kaffeefahrt.status === "offen");
+  assert.equal(shownUnlocks(false).some((u) => u.id === "heizdecke"), true);
   assert.ok(weeklyUnlocked("2026-12-28").includes("heizdecke"));
 });
 
@@ -197,6 +199,19 @@ test("Gratis-Geschenk bleibt liegen, bis jemand nahe kommt", () => {
   g.x = 400 + GIFT.near - 20;
   assert.ok(run(g, 3, [e], () => g.jacks.length > 0).some((x) => x.type === "jack"));
   assert.ok(!g.enemies.includes(e));
+});
+
+test("Geschenke zünden sich gegenseitig, aber nur im Umkreis", () => {
+  const g = at(4), next = put(g, "gift", 400 + GIFT.radius - 20, 550), third = put(g, "gift", 400 + GIFT.radius * 2 - 40, 550), far = put(g, "gift", 400, 1000);
+  g.x = 1300;
+  g.y = 200;
+  g.jacks.push({ id: 1, x: 400, y: 550, t: 2, damage: 3, treat: false }, { id: 2, x: 400, y: 550 - GIFT.radius + 20, t: 50, damage: 3, treat: false });
+  const count = (ticks: number) => run(g, ticks, [next, third, far]).filter((x) => x.type === "bang").length;
+  assert.equal(count(3), 1);
+  assert.ok(!g.enemies.includes(next) && g.enemies.includes(third) && g.enemies.includes(far));
+  assert.ok(g.jacks.length === 2 && g.jacks.every((j) => j.t <= GIFT.chain), "auch wartende Teufel haben es eilig");
+  count(GIFT.chain * 2 + 4);
+  assert.ok(!g.enemies.includes(third) && g.enemies.includes(far));
 });
 
 test("Springteufel: knallt auf Oma und Gegner oder wirft Münzen, ungefähr jedes vierte Mal", () => {

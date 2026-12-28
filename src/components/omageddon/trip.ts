@@ -93,8 +93,8 @@ const wheel = circle(0, 0, 100, "#7d4c08", ink(9)) + range(8).map((i) => {
 const pointer = fill("M-17 -122H17L0 -84Z", "#fff", ink(7)) + line("M-7 -115H7", "#ff3d4f", 5);
 
 /** Ein Stück Vertrag mit Kleingedrucktem, 150 breit */
-const PRINT_WORDS = ["Umtausch ausge-", "schlossen. Keine", "Rückfahrt ohne", "Kauf. Es gelten", "unsere Regeln."];
-const smallPrint = (i: number) => rect(-76, -19, 152, 38, 0, "#fff6e4") + line("M-76 -19H76M-76 19H76", "#ff2d55", 5) + `<text x="0" y="6" font-family="Georgia,serif" font-weight="700" font-size="17" text-anchor="middle" fill="#2a1420">${PRINT_WORDS[i]}</text>`;
+const PRINT_WORDS = ["Kein Umtausch.", "Keine Rückfahrt.", "Keine Widerrede.", "Kein Kassenbon.", "Kein Entkommen."];
+const smallPrint = (i: number) => rect(-76, -19, 152, 38, 0, "#fff6e4") + line("M-76 -19H76M-76 19H76", "#ff2d55", 5) + `<text x="0" y="5" font-family="Georgia,serif" font-weight="700" font-size="15" text-anchor="middle" fill="#2a1420">${PRINT_WORDS[i]}</text>`;
 
 // ── Einrichtung ──
 
