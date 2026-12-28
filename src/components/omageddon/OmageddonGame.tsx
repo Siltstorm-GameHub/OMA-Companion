@@ -33,6 +33,7 @@ import { GameRunner } from "./runner";
 import { LevelUp } from "./LevelUp";
 import { PauseMenu } from "./PauseMenu";
 import { Shop } from "./Shop";
+import type { HubData } from "./HubWindows";
 import { StartScreen, type MenuMode } from "./StartScreen";
 import { chapterPlace, SceneView, type ScenePlace } from "./Story";
 import { AllyStageContext, HeroTextsContext, SAFE_SIDES, useAllyStage } from "./ui";
@@ -51,9 +52,9 @@ const setupOf = (s: StartedRun): RunSetup => ({ hero: s.hero, unlocked: s.unlock
 
 const NO_TEXTS: HeroTexts = {};
 
-export interface GameProps { userId: string; /** Diese Seite spielt nur diese Workshop-Kampagne */ story?: Story; /** Probelauf aus dem Workshop: alles bleibt im Browser */ trial?: Trial; /** Angepasste Beschreibungen der User-Figuren */ heroTexts?: HeroTexts; initialProgress: Progress; initialBests: Bests; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands; /** Zeitpunkt des letzten Neustarts für alle */ resetMark: string | null }
+export interface GameProps { userId: string; /** Diese Seite spielt nur diese Workshop-Kampagne */ story?: Story; /** Probelauf aus dem Workshop: alles bleibt im Browser */ trial?: Trial; /** Angepasste Beschreibungen der User-Figuren */ heroTexts?: HeroTexts; initialProgress: Progress; initialBests: Bests; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands; /** Zeitpunkt des letzten Neustarts für alle */ resetMark: string | null; /** Rangliste und Community-Ziel auf dem Startbildschirm */ hub?: HubData }
 
-export default function OmageddonGame({ userId, story, trial, heroTexts, initialProgress: givenProgress, initialBests, tester, weekly, initialWeek, initialEndless, resetMark }: GameProps) {
+export default function OmageddonGame({ userId, story, trial, heroTexts, initialProgress: givenProgress, initialBests, tester, weekly, initialWeek, initialEndless, resetMark, hub }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
   // Im Probelauf ist alles frei
   const [initialProgress] = useState(() => (trial ? { ...givenProgress, community: [...givenProgress.community, ...UNLOCKS.map((u) => u.id)] } : givenProgress));
@@ -312,7 +313,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
     <AllyStageContext value={stage}><HeroTextsContext value={heroTexts ?? NO_TEXTS}>
     <div className="omageddon fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen userId={userId} story={story && custom && { id: story.id, custom, trial: !!trial }} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} sound={sound} toggleSound={toggleSound} />}
+      {!playing && <StartScreen userId={userId} story={story && custom && { id: story.id, custom, trial: !!trial }} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} sound={sound} toggleSound={toggleSound} hub={hub} />}
       {run && run.restoring !== null && (
         <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
           <div className="w-full max-w-xs">

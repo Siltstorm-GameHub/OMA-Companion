@@ -5,9 +5,10 @@
 // Am PC und am Handy im Querformat (`split`) liegt alles in einem Raster um die Figur, im Hochformat untereinander.
 // Die Startknöpfe bleiben im Hochformat unten stehen, auch wenn der Rest auf kleinen Handys scrollt.
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, BookUser, CalendarDays, Check, Coffee, Coins, Infinity as InfinityIcon, Lock, Play, RotateCcw, ScrollText, Trophy, Volume2, VolumeX } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, BookOpen, BookUser, CalendarDays, Check, CircleHelp, Coffee, Coins, Infinity as InfinityIcon, Lock, Play, RotateCcw, ScrollText, Package, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, heroWith, MAX_DANGER, SCENARIOS, STAT_INFO, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioDef, type ScenarioId, type StatKey, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { Bests, EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
@@ -23,6 +24,7 @@ import { gameAudio } from "./audio";
 import { BetaBadge } from "./BetaNotice";
 import { Codex } from "./Codex";
 import { Collection } from "./Collection";
+import { CommunityWindow, HelpWindow, RankingWindow, windowFromHash, type HubData, type HubWindow } from "./HubWindows";
 import { ScenarioPicker } from "./ScenarioPicker";
 import { Backdrop, Duo } from "./Stage";
 import { StoryBook } from "./Story";
@@ -46,6 +48,8 @@ interface Props {
   /** Unterbrochener Lauf, der sich fortsetzen lässt */
   saved: SavedRun | null; onResume: () => void;
   sound: boolean; toggleSound: () => void;
+  /** Rangliste und Community-Ziel; fehlt bei Kampagnen aus dem Workshop */
+  hub?: HubData;
 }
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
@@ -55,12 +59,13 @@ const card = (light: string, dark: string, edge: string, on: boolean): CSSProper
 const MODE_LOOK = { campaign: ["#1f8f81", "#0c3b38", "#9ff0e2"], endless: ["#8449ca", "#38196a", "#ffd75e"], weekly: ["#b06a24", "#4a270c", "#ffd9a0"] } as const;
 const BOX = "rounded-2xl bg-black/50 p-2.5 lg:p-3.5 low:p-3 short:p-2";
 const PILL = "relative inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-black/55 px-3 text-sm font-bold transition hover:border-primary tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs";
+const HUB_PILL = `${PILL} grow split:px-2 split:text-[0.8rem] xl:text-sm short:grow-0`;
 const LEGEND = "mb-1.5 flex w-full items-baseline justify-between text-sm font-extrabold short:mb-1 short:text-xs";
 const NOTE = "mt-1.5 min-h-8 text-xs leading-snug text-white/85 lg:min-h-10 lg:text-sm low:text-[0.8rem] short:mt-1 short:min-h-0 short:text-[0.68rem] short:leading-tight";
 /** Damit wurde schon gewonnen */
 const Won = () => <span aria-hidden className="absolute -right-1 -top-1 grid size-4.5 place-items-center rounded-full bg-coin text-[#2a1a00] shadow"><Check size={12} strokeWidth={4} /></span>;
 
-export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume, sound, toggleSound }: Props) {
+export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume, sound, toggleSound, hub }: Props) {
   const [collection, setCollection] = useState(false);
   /** Text: mit diesem Eintrag geöffnet */
   const [codexOpen, setCodexOpen] = useState<boolean | string>(false);
@@ -68,6 +73,19 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
   const [read, setRead] = useState(() => loadRead(localStorage, userId));
   const unread = known.filter((e) => isUnread(e, read)).length;
   const [volume, setVolume] = useState(false);
+  const [help, setHelp] = useState(false);
+  const router = useRouter();
+  const [hubWindow, setHubWindow] = useState<HubWindow | null>(null);
+  const [toStories, setToStories] = useState(false);
+  // Links wie #community-ziel öffnen gleich das Fenster. Erst nach dem Aufbau, vorher steht beim Klick in der App noch die alte Adresse da
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHubWindow(windowFromHash(location.hash));
+    setToStories(location.hash === "#geschichten");
+  }, []);
+  // Nach eigenen Läufen und längerem Spielen sind die Ranglisten von vorhin veraltet
+  const openHub = (w: HubWindow) => { router.refresh(); setHubWindow(w); };
+  const closeHub = () => { setHubWindow(null); setToStories(false); if (location.hash) router.replace(location.pathname, { scroll: false }); };
   const [picking, setPicking] = useState(false);
   // Die Auswahl erscheint erst, wenn es etwas auszuwählen gibt
   const scenarios = visibleScenarios(tester, progress), several = scenarios.length > 1;
@@ -131,8 +149,9 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
         {/* Hochformat: untereinander. Sonst Raster: Kopfzeile, Modus | Figur | Waffe und Stufe, unten Nachschlagen und Start */}
         <div className="relative mx-auto flex min-h-full max-w-xl flex-col gap-2 px-3 pt-2 lg:h-full lg:min-h-0 lg:max-w-[100rem] split:grid split:grid-cols-[clamp(13rem,21vw,20rem)_minmax(0,1fr)_clamp(15rem,24vw,23rem)] split:grid-rows-[auto_1fr_auto_auto] lg:gap-x-6 lg:gap-y-3 lg:px-6 lg:py-4 low:gap-y-2 low:py-3 short:min-h-full short:max-w-none short:grid-cols-[10.5rem_minmax(0,1fr)_15rem] short:gap-x-3 short:gap-y-1.5 short:px-3 short:py-1.5">
           <div className="flex items-center gap-2 self-start">
-            <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : "/games/omageddon"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span>Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zum Workshop" : "zur App"}</span></span></Link>
+            <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : story ? "/games/omageddon#geschichten" : "/games"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span>Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zum Workshop" : story ? "zu den Geschichten" : "zu Games"}</span></span></Link>
             <button type="button" onClick={() => { gameAudio.unlock(); setVolume(true); }} aria-label={sound ? "Ton einstellen" : "Ton einstellen, gerade stumm"} title="Ton einstellen" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9">{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
+            <button type="button" onClick={() => setHelp(true)} aria-label="Steuerung erklären" title="Steuerung" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9"><CircleHelp size={18} /></button>
             <BetaBadge className="lg:hidden short:hidden" />
           </div>
           <div className="text-center split:self-start short:self-center">
@@ -230,7 +249,6 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
                   <h2 className="font-extrabold">{ENDLESS.name}</h2>
                   <p className="text-white/85 tight:hidden short:hidden">{ENDLESS.story}</p>
                   <p className="mt-1 font-semibold">{endless.month.place ? `Diesen Monat: Platz ${endless.month.place} mit ${fmt(endless.month.best)} Punkten. ` : "Diesen Monat hast du noch keinen Lauf. "}{endless.all.best > 0 && `Dein Rekord: ${fmt(endless.all.best)} Punkte, Welle ${endless.all.wave}.`}</p>
-                  <Link href="/games/omageddon#omageddon-ranking" className={`${PILL} mt-2 w-full`}><Trophy size={16} className="text-coin" aria-hidden /> Rangliste</Link>
                 </section>
               )}
             </>}
@@ -253,8 +271,16 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
                   {unread > 0 && <span className="absolute -top-2 right-1 rounded-full bg-coin px-1.5 text-xs font-extrabold leading-[1.5] text-canvas">{unread} neu</span>}
                 </button>
                 <button type="button" onClick={() => setCollection(true)} aria-label={`Sammlung öffnen, ${done} von ${unlocks.length} freigeschaltet`} className={`${PILL} grow split:px-2 split:text-[0.8rem] xl:text-sm short:grow-0 short:text-xs`}>
-                  <Trophy size={16} className="shrink-0 text-coin" aria-hidden /> Sammlung <span className="font-semibold text-white/70">{done}/{unlocks.length}</span>
+                  <Package size={16} className="shrink-0 text-coin" aria-hidden /> Sammlung <span className="font-semibold text-white/70">{done}/{unlocks.length}</span>
                 </button>
+                {hub && <>
+                  <button type="button" onClick={() => openHub("rangliste")} aria-label={`Rangliste im Endlos-Modus öffnen${endless.month.place ? `, du bist auf Platz ${endless.month.place}` : ""}`} className={HUB_PILL}>
+                    <Trophy size={16} className="shrink-0 text-coin" aria-hidden /> <span className="short:hidden">Rangliste</span>{endless.month.place && <span className="font-semibold text-white/70 split:hidden">Platz {endless.month.place}</span>}
+                  </button>
+                  <button type="button" onClick={() => openHub("ziel")} aria-label={`Community-Ziel und Geschichten öffnen${hub.goalPercent !== null ? `, ${hub.goalPercent} % geschafft` : ""}`} className={HUB_PILL}>
+                    <Users size={16} className="shrink-0 text-coin" aria-hidden /> <span className="short:hidden">Community-Ziel</span>{hub.goalPercent !== null && <span className="font-semibold text-white/70 split:hidden">{hub.goalPercent} %</span>}
+                  </button>
+                </>}
               </nav>
             )}
             {!isEndless && !isWeekly && <p className="text-center text-xs font-semibold text-white/85 split:hidden"><Coffee size={13} className="mr-1 inline text-coin" aria-hidden />Heute zu Gast: {guestName(today, stage)}</p>}
@@ -315,6 +341,9 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
           </Panel>
         </div>
       )}
+      {help && <div className="fixed inset-0 z-20"><HelpWindow hero={hero} onClose={() => setHelp(false)} /></div>}
+      {hub && hubWindow === "rangliste" && <div className="fixed inset-0 z-20"><RankingWindow userId={userId} hero={hero} data={hub.ranking} endless={endless} onClose={closeHub} /></div>}
+      {hub && hubWindow === "ziel" && <div className="fixed inset-0 z-20"><CommunityWindow toStories={toStories} onClose={closeHub}>{hub.community}</CommunityWindow></div>}
       {picking && (
         <div className="fixed inset-0 z-20">
           <ScenarioPicker ids={scenarios} active={scenario} hero={hero} progress={progress} tester={tester} bests={bests}

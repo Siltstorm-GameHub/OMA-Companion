@@ -31,6 +31,14 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "OMAgeddon öffnet jetzt gleich den Startbildschirm, ohne Seite davor. Rangliste, Community-Ziel und die Geschichten aus der Community findest du dort unten neben dem Kodex. Über das Fragezeichen oben siehst du die Steuerung.",
+  },
+  {
+    date: "2026-12-28", feature: "allgemein", kind: "update",
+    text: "Die Games-Übersicht ist neu: Du siehst bei jedem Spiel deinen Stand und startest mit einem Tipp. Wartet ein angefangener OMAgeddon-Lauf, steht dort „Weiterspielen“. „Heute für dich“ zeigt, wo du noch Münzen holen kannst, und am Handy passen alle Reiter nebeneinander.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Der Endbildschirm von OMAgeddon hat ein neues Gesicht: Deine Punkte stehen auf Omas Kassenbon, und was du freigeschaltet hast, liegt als bunte Karten daneben.",
     details: "- Dahinter siehst du den Raum, in dem dein Lauf zu Ende ging. Neben deiner Figur liegt der besiegte Endgegner, oder es steht der Gegner da, der den letzten Treffer hatte.\n- Ein Balken zeigt, wie nah du an deinem Bestwert warst. Bei einem neuen Bestwert gibt es einen Stempel.\n- Du siehst deinen Weg durch alle Wellen und wie viel der Lauf für dein nächstes Ziel gebracht hat.\n- Hast du eine neue Stufe oder Kampagne freigeschaltet, startest du sie direkt über den großen Knopf.\n- „Schaden“, „Ausrüstung“ und „Wie war’s?“ öffnest du unten über die Kacheln. Dadurch musst du viel weniger scrollen.",
   },

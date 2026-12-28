@@ -67,7 +67,7 @@ export async function finalizeDueOmageddonSeasons(now: Date = new Date(), notify
       const title = `OMAgeddon: Platz ${i + 1} im ${label}`, reward = blocksMonthPlaceReward(i + 1);
       await payReward(row.userId, title, reward);
       const parts = [reward.coins > 0 && `${reward.coins} Münzen`, `${reward.rankPoints} Rang-Punkte`].filter(Boolean).join(" und ");
-      await notify([row.userId], "points", { title, body: `Mit ${row.score.toLocaleString("de-DE")} Punkten bist du im Endlos-Modus auf Platz ${i + 1} gelandet. Deine Belohnung: ${parts}.`, url: "/games/omageddon" });
+      await notify([row.userId], "points", { title, body: `Mit ${row.score.toLocaleString("de-DE")} Punkten bist du im Endlos-Modus auf Platz ${i + 1} gelandet. Deine Belohnung: ${parts}.`, url: "/games/omageddon#omageddon-ranking" });
     }
     // Teilnahme: alle mit mindestens einem gewerteten Endlos-Lauf im Monat
     for (const { userId } of await prisma.omageddonBest.findMany({ where: { season }, select: { userId: true } })) {
