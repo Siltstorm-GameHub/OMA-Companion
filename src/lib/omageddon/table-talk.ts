@@ -1,13 +1,17 @@
 // ============================================
 // OMAgeddon — was das Kaffeekränzchen am Küchentisch sagt
 // ============================================
-// Am Tisch sitzen immer vier von denen, mit denen man gerade nicht spielt. Eine Person kommentiert den Lauf: zuerst, was
+// Am Tisch sitzen bis zu vier von denen, mit denen man gerade nicht spielt. Eine Person kommentiert den Lauf: zuerst, was
 // gleich wichtig wird (Endgegner), dann, wie es lief, sonst ein Tipp zum nächsten Raum oder etwas Tratsch.
+// Auf der Kaffeefahrt gibt es nur Oma und die drei Gründer: Hilde, Rosi und Gerda kommen in dieser Geschichte noch nicht vor.
 
 import { ENEMIES, HERO_IDS, type HeroId, type RoomId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 type Line = [HeroId, string];
+const TRIP: HeroId[] = ["oma", "erle", "kleinholz", "siltstorm"];
+/** Wer bei diesem Lauf zum Kaffeekränzchen gehört, ohne die eigene Figur */
+const company = (g: OmageddonEngine): HeroId[] => (g.scenarioId === "kaffeefahrt" && !g.endless ? TRIP : HERO_IDS).filter((h) => h !== g.hero);
 export interface Talk { hero: HeroId; happy: boolean; text: string; aboutRoom: boolean }
 
 const BOSS: Line[] = [
@@ -18,29 +22,33 @@ const BOSS: Line[] = [
 const CLOSE: Line[] = [
   ["rosi", "Das war knapp. Setz dich, trink was, und dann lauf schneller!"], ["hilde", "Du bist ja ganz blass! Iss erst mal was."],
   ["oma", "Das war aber knapp, Schätzchen. Nimm dir was zum Durchhalten mit."], ["kleinholz", "Knapp daneben ist auch vorbei! Ich kenne das."],
+  ["erle", "Puh, das war knapp! Setz dich, durchatmen, was essen."], ["siltstorm", "Das war knapp. Mein Programm hat kurz weggesehen."],
 ];
 const FLAWLESS: Line[] = [
   ["hilde", "Kein einziger Treffer! Dafür gibt es ein extra großes Stück."], ["rosi", "Keine Schramme im Lack! So fährt man ein Rennen."],
   ["gerda", "Kein Treffer? Entweder du schummelst, oder ich habe dir was beigebracht."],
   ["erle", "Kein Treffer? Mir reicht ja Platz vier. Aber das war stark!"], ["siltstorm", "Null Treffer! Ich habe mitgezählt. Extra programmiert."],
+  ["oma", "Nicht ein Kratzer! Das hast du von mir."], ["kleinholz", "Kein Treffer! Und ich habe es verpasst. War kurz weg."],
 ];
 const HEIRLOOM: Line[] = [
   ["oma", "Das Erbstück da hüte ich seit 1962. Aber für dich mache ich eine Ausnahme."], ["gerda", "Siehst du das Erbstück? Wenn du es nicht nimmst, nehme ich es."],
   ["kleinholz", "Das Erbstück da ist noch echte Handarbeit. Greif zu!"],
+  ["erle", "Ein Erbstück! Wenn du das nicht nimmst, frage ich Oma, ob ich darf."], ["siltstorm", "So ein Erbstück kommt selten. Ich habe es ausgerechnet."],
 ];
 const RICH: Line[] = [
   ["gerda", "Ich wette, unter den nächsten vier ist was Gutes. Lass neu auftischen!"], ["kleinholz", "So viele Münzen! Kauf was Ordentliches, das hält ewig."],
   ["hilde", "Vom Sparen wird niemand satt. Greif zu!"],
+  ["erle", "So viele Münzen? Dann geht der Kuchen heute auf dich!"], ["siltstorm", "Dein Geldbeutel läuft über. Das ist kein Fehler, das darfst du ausgeben."], ["oma", "Das letzte Hemd hat keine Taschen. Gönn dir was, Schätzchen."],
 ];
 const ROOM: Record<RoomId, Line[]> = {
   wohnzimmer: [["rosi", "Im Wohnzimmer ist Platz. Da kannst du richtig Gas geben."], ["hilde", "Ab ins Wohnzimmer. Aber Schuhe aus!"]],
   kueche: [["hilde", "In meiner Küche ist der Boden nass. Pass auf den Pfützen auf!"], ["rosi", "In der Küche rutschst du auf den Pfützen. Nimm die Kurven weit!"]],
   garten: [["oma", "Draußen im Garten halten meine Zwerge Schüsse auf."], ["hilde", "Lauf im Garten um die Beete herum, die halten Gegner auf."]],
   keller: [["siltstorm", "Im Keller geben dir die Fernseher Deckung. Einer läuft sogar noch."], ["gerda", "Im Keller sitzt es sich gut hinter den Fernsehern."]],
-  reisebus: [["rosi", "Im Bus rutscht in jeder Kurve alles zur Seite. Herrlich!"], ["oma", "Halt dich im Bus gut fest, wenn das Kurvenschild kommt."]],
-  raststaette: [["kleinholz", "In der Raststätte stehst du hinter den Stehtischen sicher vor Schüssen."], ["hilde", "Der Kaffee an der Raststätte taugt nur zum Ausrutschen."]],
-  kurpark: [["oma", "Im Kurpark drehst du am besten Runden um den Brunnen."], ["rosi", "Der Brunnen im Kurpark? Ein Kreisverkehr! Immer schön rundherum."]],
-  verkaufssaal: [["gerda", "Im Verkaufssaal unterschreibst du nichts! Und bleib hinter den Tischen."], ["kleinholz", "Die Verkaufstische sind stabil. Stell dich dahinter."]],
+  reisebus: [["rosi", "Im Bus rutscht in jeder Kurve alles zur Seite. Herrlich!"], ["oma", "Halt dich im Bus gut fest, wenn das Kurvenschild kommt."], ["erle", "Gleich rutscht im Bus wieder alles. Ich zähle danach durch!"], ["kleinholz", "Die Sitze im Bus sind fest verschraubt. Ich habe nachgesehen."]],
+  raststaette: [["kleinholz", "In der Raststätte stehst du hinter den Stehtischen sicher vor Schüssen."], ["hilde", "Der Kaffee an der Raststätte taugt nur zum Ausrutschen."], ["oma", "Pass an der Raststätte auf den verschütteten Kaffee auf."], ["siltstorm", "An der Raststätte ist der Boden glatt. Der Kaffee übrigens auch."]],
+  kurpark: [["oma", "Im Kurpark drehst du am besten Runden um den Brunnen."], ["rosi", "Der Brunnen im Kurpark? Ein Kreisverkehr! Immer schön rundherum."], ["erle", "Der Hirsch im Kurpark? Der gehört quasi zu uns. Geh in Deckung!"], ["siltstorm", "Der Brunnen im Kurpark hält Schüsse auf. Einfach außen herum."]],
+  verkaufssaal: [["gerda", "Im Verkaufssaal unterschreibst du nichts! Und bleib hinter den Tischen."], ["kleinholz", "Die Verkaufstische sind stabil. Stell dich dahinter."], ["erle", "Letzter Halt: der Verkaufssaal. Da holen wir alle raus!"], ["oma", "Im Verkaufssaal kauft hier niemand was. Hinter die Tische!"]],
 };
 const CHAT: Line[] = [
   ["hilde", "Nimm ruhig zwei Stück. Ihr seid doch alle viel zu dünn."], ["rosi", "Trink aus, ich habe den Motor laufen lassen."],
@@ -55,7 +63,7 @@ export function tableTalk(g: OmageddonEngine): Talk {
   const { flawless, hpLeft } = g.waveReport, now = g.waveDef(g.wave), next = g.waveDef(g.wave + 1);
   const newRoom = next.room !== now.room;
   const pool = next.boss ? BOSS : hpLeft < 0.25 ? CLOSE : g.offers.some((o) => o.type === "item" && o.rarity === 3) ? HEIRLOOM : newRoom ? ROOM[next.room] : flawless ? FLAWLESS : g.coins >= g.offers.reduce((sum, o) => sum + o.price, 0) ? RICH : CHAT;
-  const lines = pool.filter(([hero]) => hero !== g.hero);
+  const there = company(g), lines = pool.filter(([hero]) => there.includes(hero));
   const [hero, text] = lines[g.wave % lines.length];
   return { hero, happy: pool === FLAWLESS || pool === RICH || pool === HEIRLOOM, text: text.replace("{boss}", next.boss ? inSentence(ENEMIES[next.boss].name) : ""), aboutRoom: pool === ROOM[next.room] };
 }
@@ -63,9 +71,9 @@ export function tableTalk(g: OmageddonEngine): Talk {
 /** Name mitten im Satz: „der Vollautomat“, „das Küchenwunder 3000“, aber „ALLY“ */
 const inSentence = (name: string): string => name.replace(/^Der /, "der ").replace(/^Küchenwunder/, "das Küchenwunder");
 
-/** Wer am Tisch sitzt: vier der anderen, jede Welle etwas anders gemischt, und immer die Person, die gerade spricht */
-export function guests(hero: HeroId, wave: number, speaker: HeroId): HeroId[] {
-  const others = HERO_IDS.filter((h) => h !== hero && h !== speaker);
-  const seated = [speaker, ...[0, 1, 2].map((i) => others[(wave + i) % others.length])];
+/** Wer am Tisch sitzt: bis zu vier der anderen, jede Welle etwas anders gemischt, und immer die Person, die gerade spricht */
+export function guests(g: OmageddonEngine, speaker: HeroId): HeroId[] {
+  const others = company(g).filter((h) => h !== speaker);
+  const seated = [speaker, ...[0, 1, 2].map((i) => others[(g.wave + i) % others.length])];
   return HERO_IDS.filter((h) => seated.includes(h));
 }

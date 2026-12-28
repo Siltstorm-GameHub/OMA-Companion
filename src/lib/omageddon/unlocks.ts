@@ -5,7 +5,7 @@
 // Gespeichert wird nur der Fortschritt (Zähler). Was offen ist, wird daraus berechnet — neue Einträge gelten
 // dadurch auch rückwirkend.
 
-import { DANGERS, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { DANGERS, ENEMIES, MAX_DANGER, FIRST_BOSS_WAVE, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type EnemyKind, type HeroId, type ScenarioId, type WeaponId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 export interface Progress {
@@ -25,10 +25,12 @@ export interface Progress {
   wonDanger: number;
   /** Dasselbe für die anderen Szenarien */
   wonIn: Partial<Record<ScenarioId, number>>;
+  /** Gegner, denen man begegnet ist, und wie oft man sie besiegt hat (0: nur gesehen). Für den Kodex */
+  met: Partial<Record<EnemyKind, number>>;
   /** Von der Community gemeinsam freigeschaltet (lib/game-goals). Kommt bei jedem Laden frisch dazu, wird nicht gespeichert */
   community: string[];
 }
-export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, endlessWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {}, community: [] };
+export const EMPTY_PROGRESS: Progress = { runs: 0, kills: 0, coins: 0, bestWave: 0, endlessWave: 0, bestLevel: 0, topTier: 1, flawlessWaves: 0, wins: 0, winWeapons: [], wonDanger: 0, wonIn: {}, met: {}, community: [] };
 
 /** Höchste gewonnene Schwierigkeit, egal in welchem Szenario */
 const topDanger = (p: Progress): number => Math.max(p.wonDanger, ...Object.values(p.wonIn));
@@ -104,6 +106,8 @@ export function unlockName(u: Unlock): string {
 
 /** Fortschritt nach einem beendeten Lauf */
 export function addRun(p: Progress, g: OmageddonEngine): Progress {
+  const met = { ...p.met };
+  for (const kind of g.met) met[kind] = (met[kind] ?? 0) + (g.defeated[kind] ?? 0);
   const won = g.win;
   const id = g.scenarioId, before = wonDangerIn(p, id);
   // Höchstens eine Stufe weiter: Der Wochenlauf überspringt nichts
@@ -122,8 +126,15 @@ export function addRun(p: Progress, g: OmageddonEngine): Progress {
     wins: p.wins + (won ? 1 : 0),
     winWeapons: won && !p.winWeapons.includes(g.startWeapon) ? [...p.winWeapons, g.startWeapon] : p.winWeapons,
     wonDanger: id === "haus" ? after : p.wonDanger,
+    met,
     wonIn: id === "haus" || after === before ? p.wonIn : { ...p.wonIn, [id]: after },
   };
+}
+
+/** Alle Gegner einer Kampagne bis zu dieser Welle */
+export function metUntil(id: ScenarioId, wave: number): EnemyKind[] {
+  const kinds = SCENARIOS[id].waves.slice(0, wave).flatMap((w) => [...(Object.keys(w.mix) as EnemyKind[]), ...(w.boss ? [w.boss] : [])]);
+  return [...new Set(kinds.includes("washer") ? [...kinds, "sock" as const] : kinds)];
 }
 
 /** Liest gespeicherten Fortschritt; Fehlendes oder Unsinn wird durch den Anfangswert ersetzt. */
@@ -141,10 +152,15 @@ export function parseProgress(raw: string | null, community: string[] = []): Pro
       } else if (k === "wonIn") {
         const won = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
         p.wonIn = Object.fromEntries(SCENARIO_IDS.filter((id) => id !== "haus" && Number.isInteger(won[id]) && (won[id] as number) > 0).map((id) => [id, Math.min(MAX_DANGER, won[id] as number)]));
+      } else if (k === "met") {
+        const met = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+        p.met = Object.fromEntries(Object.entries(met).filter(([kind, n]) => kind in ENEMIES && Number.isInteger(n) && (n as number) >= 0));
       } else if (typeof v === "number" && Number.isFinite(v) && v >= 0) p[k] = Math.floor(v);
     }
     // Früher nicht eigens gezählt: Über Welle 10 hinaus kam man nur endlos
     if (!("endlessWave" in o) && p.bestWave > 10) p.endlessWave = p.bestWave;
+    // Ältere Spielstände kennen nur die beste Welle: Bis dahin ist man allen begegnet
+    if (!("met" in o)) p.met = Object.fromEntries([...metUntil("kaffeefahrt", p.bestWave), ...(p.wonDanger > 0 ? metUntil("haus", p.bestWave) : [])].map((kind) => [kind, 0]));
     // Vor den Stufen war das Spiel ungefähr so schwer wie Stufe 2
     if (p.wins > 0 && !("wonDanger" in o)) p.wonDanger = 2;
     p.wonDanger = Math.min(MAX_DANGER, p.wonDanger);

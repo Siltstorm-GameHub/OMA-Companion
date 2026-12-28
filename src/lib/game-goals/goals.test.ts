@@ -74,6 +74,21 @@ test("Special-Ziel: sammelt Beiträge, schaltet einmal frei, meldet Start und Er
   assert.deepEqual([(await api.loadSpecials(later(6))).length, (await api.loadSpecials(later(8))).length], [1, 0]);
 });
 
+test("Special-Ziel: ALLYs Name bleibt verborgen, bis das Ziel Kapitel 2 öffnet", async () => {
+  await addUser("a");
+  await api.saveSpecialGoal(draft({ title: "Wer ist ALLY?", unlocks: ["scenario:haus"] }), true, null, NOW);
+  const views = async () => api.specialViews(await api.loadSpecials(NOW), null, NOW, await api.getCommunityUnlocks());
+  await api.announceSpecialGoals(NOW, notify);
+  const [before] = await views();
+  assert.ok(!/ALLY/.test(JSON.stringify([before.title, before.text, before.unit, before.labels, notes[0]])), JSON.stringify(before));
+  assert.deepEqual(before.labels, ["Kampagne „The Rise of ???“"]);
+  assert.deepEqual((await play("a", run({ boss: 3 })))[0].unlocks, ["Kampagne „The Rise of ALLY“"]);
+  await api.announceSpecialGoals(NOW, notify);
+  const [after] = await views();
+  assert.equal(after.title, "Wer ist ALLY?");
+  assert.match(notes[1].body!, /The Rise of ALLY/);
+});
+
 test("Special-Ziel: Entwurf, Zukunft und Ende zählen nicht; Ändern, Beenden, Löschen", async () => {
   await api.saveSpecialGoal(draft({ title: "Entwurf" }), false, null, NOW);
   await api.saveSpecialGoal(draft({ title: "Bald", startAt: later(2) }), true, null, NOW);

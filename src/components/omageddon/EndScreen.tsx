@@ -3,8 +3,10 @@
 // OMAgeddon — Endbildschirm: Wertung, Auswertung, Freischaltungen, wie es weitergeht
 // ============================================
 
-import type { Dispatch, SetStateAction } from "react";
-import { Coins, Play, RefreshCw } from "lucide-react";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { BookUser, Coins, Play, RefreshCw } from "lucide-react";
+import { veil } from "@/lib/omageddon/ally-stage";
+import { codex } from "@/lib/omageddon/codex";
 import { DANGERS, dangerText, ENEMIES, HEROES, ITEM_BY_ID, SCENARIOS, WEAPONS, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import type { DamageSource, OmageddonEngine } from "@/lib/omageddon/engine";
@@ -12,14 +14,15 @@ import type { FeedbackDraft } from "@/lib/omageddon/feedback-shared";
 import type { FinishedRun } from "@/lib/omageddon/service";
 import { nextUnlocks, unlockName, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { AllyRestart } from "./AllyRestart";
+import { Codex, CodexPicture } from "./Codex";
 import { FeedbackForm } from "./FeedbackForm";
-import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow } from "./ui";
+import { Button, Panel, scoreFactor, UnlockPicture, UnlockRow, useAllyStage } from "./ui";
 
 /** Stand der Wertung nach einem Lauf */
 export type Saving = { state: "saving" } | { state: "done"; result: FinishedRun } | { state: "failed"; error: string; retry: boolean };
 
 interface EndProps {
-  g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
+  userId: string; g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;
   /** Neuer Lauf, auf Wunsch auf einer anderen Stufe */
   again: (danger?: number) => void; toMenu: () => void;
   /** Zur Auswahl mit dieser Kampagne */
@@ -52,9 +55,11 @@ function DamageList({ g }: { g: OmageddonEngine }) {
   );
 }
 
-export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, openScenario, told, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
+export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, busy, error, again, toMenu, openScenario, told, feedbackSent, onFeedback, runId, draft, setDraft }: EndProps) {
   const result = saving.state === "done" ? saving.result : null;
   const fresh = UNLOCKS.filter((u) => result?.fresh.includes(u.id));
+  const stage = useAllyStage(), [reading, setReading] = useState(false);
+  const learned = result?.codex.length ? codex(progress, stage).filter((e) => result.codex.includes(e.key)) : [];
   const wait = busy || saving.state === "saving";
   const won = g.phase === "won";
   const { end } = g.scenario;
@@ -71,7 +76,7 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
     <Panel title={g.endless ? `Endlos bis Welle ${g.wave}!` : won ? (g.bossBeaten ? end.beaten : end.survived) : `${HEROES[g.hero].name} braucht eine Pause.`} mood={won || g.endless ? "level" : "low"} hero={g.hero}>
       {g.endless && <p className="mb-3 text-muted">Dann war der Kuchen alle. Morgen erzählt Oma weiter.</p>}
       {won && !g.endless && <p className="mb-3 text-muted">{end.won}</p>}
-      {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{ENEMIES[g.hitBy].name}</b>.</p>}
+      {!won && g.hitBy && <p className="mb-3 text-muted">Den letzten Treffer hatte: <b className="text-fg">{veil(ENEMIES[g.hitBy].name, stage)}</b>.</p>}
       {won && !g.endless && g.scenarioId === "haus" && !told && <AllyRestart />}
       <p className="text-5xl font-extrabold text-coin">{g.score.toLocaleString("de-DE")}</p>
       <div className="mb-4 min-h-6 text-muted" aria-live="polite">
@@ -123,6 +128,15 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
           </ul>
         </section>
       )}
+      {learned.length > 0 && (
+        <section className="mb-5 rounded-card border border-line-strong bg-surface-2 p-3">
+          <h3 className="mb-2 font-extrabold">Neu im Kodex</h3>
+          <ul className="flex flex-wrap gap-3">
+            {learned.slice(0, 5).map((e) => <li key={e.key} className="flex w-20 flex-col items-center gap-1 text-center text-xs font-bold [overflow-wrap:anywhere]"><CodexPicture e={e} className="size-12" />{e.name}</li>)}
+          </ul>
+          <Button onClick={() => setReading(true)} className="mt-3 w-full"><BookUser size={18} /> Im Kodex nachlesen{learned.length > 5 && ` (${learned.length} neue)`}</Button>
+        </section>
+      )}
       {result && next.length > 0 && (
         <section className="mb-5">
           <h3 className="mb-2 font-bold">Als Nächstes</h3>
@@ -130,6 +144,7 @@ export function EndScreen({ g, weekly, tester, progress, saving, retry, busy, er
         </section>
       )}
       <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />
+      {reading && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={g.hero} fromRun={result?.codex} onClose={() => setReading(false)} /></div>}
       {error && <p role="alert" className="mb-3 text-sm font-semibold text-danger">{error}</p>}
       {/* Bleibt unten stehen: Weiterspielen geht immer, auch ohne Rückmeldung */}
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 rounded-b-card border-t border-line bg-surface p-4 sm:-mx-6 sm:-mb-6 sm:px-6">

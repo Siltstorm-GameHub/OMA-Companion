@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight, Unlock, Users } from "@/components/icons";
 import { heroIcon, spriteIcon } from "@/components/omageddon/sprites";
-import { metricEnemy, unlockLabel } from "@/lib/game-goals/rules";
+import { metricEnemy } from "@/lib/game-goals/rules";
 import { getSpecialViews, type SpecialView } from "@/lib/game-goals/service";
 import { formatBerlinDate } from "@/lib/time";
 import { GoalBar } from "./GoalBar";
@@ -38,7 +38,7 @@ export function SpecialGoalCard({ goal, link }: { goal: SpecialView; link?: stri
       </div>
       <p className={`mt-3 flex items-start gap-2 rounded-control px-3 py-2 text-sm ${done ? "bg-success/10" : "bg-coin-soft"}`}>
         <Unlock className={`mt-0.5 size-4 shrink-0 ${done ? "text-success" : "text-coin"}`} />
-        <span className="text-fg"><b className="font-semibold">{done ? "Gemeinsam freigeschaltet:" : "Das schaltet ihr frei:"}</b> {goal.unlocks.map(unlockLabel).join(", ")}</span>
+        <span className="text-fg"><b className="font-semibold">{done ? "Gemeinsam freigeschaltet:" : "Das schaltet ihr frei:"}</b> {goal.labels.join(", ")}</span>
       </p>
     </>
   );

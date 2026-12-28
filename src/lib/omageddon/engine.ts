@@ -249,6 +249,8 @@ export class OmageddonEngine {
   kills = 0;
   /** Besiegte Gegner nach Art, für die Community-Ziele */
   defeated: Partial<Record<EnemyKind, number>> = {};
+  /** Diesen Gegnern ist man in diesem Lauf begegnet, für den Kodex */
+  met = new Set<EnemyKind>();
   coinsTotal = 0;
 
   weapons: Weapon[] = [];
@@ -1164,6 +1166,7 @@ export class OmageddonEngine {
   }
 
   private addEnemy(kind: EnemyKind, x: number, y: number): void {
+    this.met.add(kind);
     const d = ENEMIES[kind];
     const late = d.boss ? 0 : Math.max(0, this.wave - LATE.from);
     // Endlos: jede Welle mehr als die davor (Schleife statt Math.pow, damit überall dasselbe herauskommt)
@@ -1660,6 +1663,7 @@ export class OmageddonEngine {
     if (e.kind === "rabatto" && share < RABATTO.selloutBelow) {
       const def = ENEMIES.sellout;
       e.kind = "sellout";
+      this.met.add("sellout");
       e.radius = def.radius;
       e.speed *= def.speed / ENEMIES.rabatto.speed;
       e.damage += def.damage - ENEMIES.rabatto.damage;
@@ -1767,6 +1771,7 @@ export class OmageddonEngine {
   private crash(e: Enemy): void {
     const def = ENEMIES.boss;
     e.kind = "boss";
+    this.met.add("boss");
     e.radius = def.radius;
     e.speed = def.speed;
     e.damage += def.damage - ENEMIES.helfi.damage;

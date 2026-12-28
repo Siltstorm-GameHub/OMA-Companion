@@ -10,12 +10,13 @@ import { ChevronDown, Coins, Gift, Info, Lock, LockOpen, Play, RefreshCw, Undo2 
 import { ENEMIES, HEROES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
-import { GUESTS, guestTalk, visitResult } from "@/lib/omageddon/guests";
+import { veil } from "@/lib/omageddon/ally-stage";
+import { guestName, GUESTS, guestTalk, visitResult } from "@/lib/omageddon/guests";
 import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
-import { heroIcon, weaponIcon } from "./sprites";
-import { Button, SAFE_SIDES, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
+import { heroIcon, spriteIcon, weaponIcon } from "./sprites";
+import { Button, SAFE_SIDES, useAllyStage, signed, StatLines, weaponFacts, waveTitle, WeaponPicture } from "./ui";
 
 const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
@@ -32,10 +33,12 @@ const Pic = ({ src, className, alt = "" }: { src: string; className: string; alt
 function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; extras: string[]; menu: ReactNode }) {
   // Die Uhr rückt mit jeder Welle näher an drei, dann kommt das Kaffeekränzchen
   const minutes = Math.min(60, Math.round((g.wave / g.scenario.waves.length) * 60));
-  const guest = g.visit?.id;
+  const guest = g.visit?.id, stage = useAllyStage();
+  // Der Sonntagsgast zeigt sich erst nach seinem Neustart so, wie er jetzt ist
+  const early = guest === "helfi" && stage !== "echt";
   // Der Kater liegt auf einem Angebot, alle anderen sitzen groß vorn am Tisch
   const seated = guest && guest !== "kater";
-  const [wide, calm] = useMemo(() => [kitchen(true, minutes, guest), kitchen(false, minutes, guest)], [minutes, guest]);
+  const [wide, calm] = useMemo(() => [true, false].map((x) => kitchen(x, minutes, guest, stage === "echt")), [minutes, guest, stage]);
   const title = waveTitle(g);
   return (
     <div className="relative h-46 overflow-hidden bg-[#2a4441] lg:h-[clamp(16cqw,34vh,22.5cqw)] short:h-14">
@@ -44,18 +47,18 @@ function Kitchen({ g, talk, extras, menu }: { g: OmageddonEngine; talk: Talk; ex
         <Pic src={calm} className="absolute inset-0 size-full object-cover object-top" />
       </picture>
       <div className={`absolute inset-x-0 -bottom-2 flex lg:-bottom-3 short:left-40 short:right-auto short:-bottom-1 ${seated ? "pl-1 lg:-bottom-1 lg:pl-[25cqw] short:hidden" : "justify-center gap-1.5 lg:gap-[1.3cqw]"}`}>
-        {guests(g.hero, g.wave, talk.hero).map((h) => {
+        {guests(g, talk.hero).map((h) => {
           const speaks = !guest && h === talk.hero;
           return <Pic key={h} src={heroIcon(speaks && talk.happy ? "level" : "normal", h)} className={`${seated ? "-mr-2 h-14 lg:-mr-[0.3cqw] lg:h-[10.4cqw]" : "h-19 lg:h-[11.8cqw]"} w-auto drop-shadow-[0_6px_8px_#0b0d1699] short:h-14 ${speaks ? "-translate-y-2 short:translate-y-0" : "short:hidden"}`} />;
         })}
       </div>
-      {guest && <Pic src={guestIcon(guest)} className={`absolute drop-shadow-[0_8px_12px_#0b0d16bb] short:-bottom-1 short:left-40 short:right-auto short:h-14 ${seated ? "-bottom-0.5 right-0.5 h-27 lg:bottom-0 lg:right-[2.5cqw] lg:h-[86%]" : "hidden short:block"}`} />}
+      {guest && <Pic src={early ? spriteIcon("helfi") : guestIcon(guest)} className={`absolute ${early && stage === "geheim" ? "opacity-75 brightness-0" : ""} drop-shadow-[0_8px_12px_#0b0d16bb] short:-bottom-1 short:left-40 short:right-auto short:h-14 ${seated ? "-bottom-0.5 right-0.5 h-27 lg:bottom-0 lg:right-[2.5cqw] lg:h-[86%]" : "hidden short:block"}`} />}
       <h2 className="absolute inset-x-0 top-0 flex h-12 items-center border-b-4 border-[#a8662c] bg-[#22302f]/95 px-3 text-lg font-extrabold text-[#fdf8ea] lg:left-[4cqw] lg:right-auto lg:top-[3.7cqw] lg:block lg:h-auto lg:w-[19cqw] lg:-rotate-1 lg:border-0 lg:bg-transparent lg:p-0 lg:font-[Segoe_Print,Bradley_Hand,Chalkboard_SE,cursive] lg:text-[1.75cqw] lg:leading-tight short:left-0 short:top-0 short:h-14 short:w-40 short:rotate-0 short:border-0 short:px-3 short:font-sans short:text-base short:flex">
         {title}
       </h2>
       {extras.length > 0 && <p className="absolute left-[4cqw] top-[7.2cqw] hidden -rotate-1 font-[Segoe_Print,Bradley_Hand,Chalkboard_SE,cursive] text-[max(1.15cqw,12px)] leading-[1.45] text-[#ffe08a] lg:block short:hidden">{extras.map((e) => <span key={e} className="block">{e}</span>)}</p>}
       <p aria-live="polite" className={`absolute left-3 top-14 z-1 rounded-control bg-[#fff8ea] px-3 py-1.5 text-[0.8rem] font-semibold leading-snug text-[#2a1a1f] lg:left-auto lg:w-[20cqw] ${seated ? "right-33 lg:right-[26cqw] lg:top-[1.6cqw]" : "right-3 lg:bottom-2 lg:right-[4cqw] lg:top-auto"} lg:rounded-card lg:px-4 lg:py-2.5 lg:text-[max(1.2cqw,12.5px)] short:inset-y-1.5 short:left-56 short:right-16 short:w-auto short:flex short:items-center short:gap-1.5 short:rounded-control short:px-3 short:py-0 short:text-[0.8rem]`}>
-        <b className={`mr-1.5 text-[#a02c44] lg:mr-0 lg:block short:shrink-0 ${seated ? "block short:inline" : ""}`}>{guest ? GUESTS[guest].name : HERO_NAME(talk)}</b>{guest ? guestTalk(g) : talk.text}
+        <b className={`mr-1.5 text-[#a02c44] lg:mr-0 lg:block short:shrink-0 ${seated ? "block short:inline" : ""}`}>{guest ? guestName(guest, stage) : HERO_NAME(talk)}</b>{guest ? guestTalk(g, stage) : veil(talk.text, stage)}
       </p>
       <div className="absolute right-1.5 top-0.5 lg:right-3 lg:top-3 short:top-1.5">{menu}</div>
     </div>
@@ -186,7 +189,7 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
 /** Tafel mit dem Angebot des Gastes: annehmen, bei manchen vorher etwas aussuchen, danach steht hier das Ergebnis */
 function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
   const [picking, setPicking] = useState(false);
-  const v = g.visit!, def = GUESTS[v.id];
+  const v = g.visit!, def = GUESTS[v.id], stage = useAllyStage();
   const list = def.pick === "weapon" ? g.weapons : def.pick === "item" ? g.items : [];
   const can = def.pick ? list.some((_, i) => g.canVisit(i)) : g.canVisit();
   const price = def.pick ? 0 : g.visitPrice(), pays = def.pick ? 0 : g.visitPays();
@@ -194,7 +197,7 @@ function VisitBoard({ g, send }: { g: OmageddonEngine; send: Send }) {
   const hint = def.pick === "item" && !can ? "Du hast gerade nichts, was Frau Krause haben will." : v.id === "mia" && !can ? "Dafür reichen deine Münzen nicht." : def.rule;
   const open = picking && !v.done && can;
   return (
-    <section aria-label={`Angebot: ${def.name}`} className="relative mb-4 rounded-card border-4 border-[#a8662c] bg-[#22302f] p-2.5 text-[#fdf8ea] shadow-[0_5px_0_#0005] lg:mb-4.5 lg:py-3 lg:pl-5 lg:pr-3.5 short:mb-3 short:border-3 short:px-3 short:py-1.5">
+    <section aria-label={`Angebot: ${guestName(v.id, stage)}`} className="relative mb-4 rounded-card border-4 border-[#a8662c] bg-[#22302f] p-2.5 text-[#fdf8ea] shadow-[0_5px_0_#0005] lg:mb-4.5 lg:py-3 lg:pl-5 lg:pr-3.5 short:mb-3 short:border-3 short:px-3 short:py-1.5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex min-w-0 grow items-center gap-2.5" aria-live="polite">
           {v.done && v.item && <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#fff8ea]"><Pic src={itemIcon(v.item.id)} className="size-9" /></span>}
@@ -379,7 +382,7 @@ function Weapons({ g, send }: { g: OmageddonEngine; send: Send }) {
 
 export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: ReactNode }) {
   // Einmal beim Hinsetzen: Der Spruch soll nicht bei jedem Kauf wechseln
-  const [talk] = useState(() => tableTalk(g));
+  const [talk] = useState(() => tableTalk(g)), stage = useAllyStage();
   const { leftover, pension, interest, boss, escaped } = g.waveReport;
   const next = g.waveDef(g.wave + 1);
   const extras = [boss > 0 && `Prämie: +${boss} und ein Geschenk`, escaped && "Endgegner entwischt: keine Prämie", pension > 0 && `Rente: +${pension}`, leftover > 0 && `Liegen geblieben: +${leftover}`, interest > 0 && `Zinsen: +${interest}`].filter((s) => s !== false);
@@ -402,7 +405,7 @@ export function Shop({ g, send, menu }: { g: OmageddonEngine; send: Send; menu: 
               <StatList g={g} />
             </div>
             {next.room !== g.waveDef(g.wave).room && (g.visit || !talk.aboutRoom) && <p className="mt-3 text-center text-sm text-muted">Weiter geht es {ROOMS[next.room].where}. {ROOMS[next.room].hint}</p>}
-            <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${ENEMIES[next.boss].name})`}</Button>
+            <Button primary onClick={() => send(Cmd.NextWave)} className="sticky bottom-3 mt-3 w-full text-lg shadow-card short:bottom-1 short:text-base"><Play size={20} /> Welle {g.wave + 1} starten{next.boss && ` (${veil(ENEMIES[next.boss].name, stage)})`}</Button>
           </div>
         </div>
       </div>

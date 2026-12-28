@@ -25,8 +25,8 @@ export interface StoryScene { at: SceneAt; title: string; lines: StoryLine[] }
 
 export const STORY: Record<ScenarioId, StoryScene[]> = {
   kaffeefahrt: [
-    { at: 1, title: "Müssten wir mal wieder", lines: [
-      { who: "erzaehler", text: "Eine Tagesfahrt gewonnen, mit Kaffee und Kuchen! Hinten im Bus sitzen drei alte Zockerfreunde, jeder in seiner eigenen Reihe.", picture: "freunde" },
+    { at: 1, title: "Jeder in seiner Reihe", lines: [
+      { who: "erzaehler", text: "Eine Tagesfahrt gewonnen, mit Kaffee und Kuchen! Im Bus sitzen drei alte Zockerfreunde. Jeder zockt für sich allein am Handy.", picture: "freunde" },
       { who: "siltstorm", text: "Wir müssten mal wieder zusammen zocken.", mood: "low" },
       { who: "kleinholz", text: "Ja, müssten wir mal." },
       { who: "erle", text: "Unbedingt!" },
@@ -51,18 +51,17 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
     ] },
     { at: 6, title: "Der Hirsch", lines: [
       { who: "erzaehler", text: "Im Kurpark steht ein Hirsch. Er greift nicht an und läuft nicht weg. Selbst die Rollkoffer machen einen Bogen um ihn.", picture: "hirsch" },
-      { who: "erle", text: "Der muss keinem was beweisen. So eine Truppe will ich: mitten im Leben und trotzdem am Zocken. Meine Old Masters!" },
+      { who: "erle", text: "Der muss keinem was beweisen. So ist meine neue Truppe, die Old Masters: mitten im Leben, und abends wird zusammen gezockt." },
       { who: "kleinholz", text: "Unsere alte Truppe wollte am Ende nur noch gewinnen. Da hat keiner mehr gelacht.", mood: "low" },
-      { who: "siltstorm", text: "Kleinholz und ich haben auch was gegründet: KleinstormTV. Mit Fernseher!", mood: "level" },
-      { who: "erle", text: "Moment. Warum machen wir das eigentlich getrennt?" },
+      { who: "siltstorm", text: "Schaut mal, Kleinholz und ich haben einen Streaming-Kanal gegründet: KleinstormTV, live auf Twitch!", mood: "level" },
+      { who: "erle", text: "Moment. Ihr streamt, wir zocken. Warum machen wir das eigentlich getrennt?" },
       { who: "oma", text: "Das frage ich mich seit der Abfahrt." },
     ] },
     { at: 9, title: "Jeder, was er kann", lines: [
       { who: "rabatto", text: "Familie? Feierabend? Das kostet Sie wertvolle Ranglistenpunkte! Bitte hier unterschreiben." },
-      { who: "erle", text: "Ich trommle die Leute zusammen. Alle aus dem Bus!" },
-      { who: "kleinholz", text: "Ich zimmere uns eine Barrikade. Und bleib dabei auf Sendung." },
+      { who: "erle", text: "Ich trommle meine Old Masters zusammen. Je mehr mitspielen, desto besser!" },
+      { who: "kleinholz", text: "KleinstormTV geht live, dann sehen es alle! Und nebenbei zimmere ich uns eine Barrikade." },
       { who: "siltstorm", text: "Ich hacke sein Glücksrad. Das braucht diesmal wirklich jemand!", mood: "level" },
-      { who: "hilde", text: "Und wir drei sind auch dabei. Allein sitzen können wir zu Hause." },
       { who: "oma", text: "Erst das Leben, dann das Spiel. Aber das Spiel zusammen!", mood: "level" },
     ] },
     { at: 10, title: "Das letzte Angebot", lines: [
@@ -75,8 +74,8 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
     ] },
     { at: "sieg", title: "Old Masters Allies", lines: [
       { who: "erzaehler", text: "Auf der Heimfahrt sitzt keiner mehr allein. Am Straßenrand steht der Hirsch und schaut dem Bus nach.", picture: "alle" },
-      { who: "erle", text: "Old Masters, das bleibt. Aber ab heute sind wir Verbündete.", mood: "level" },
-      { who: "siltstorm", text: "Also Old Masters Allies. Mit Geweih und Fernseher! Ich programmiere uns eine App dazu.", mood: "level" },
+      { who: "erle", text: "Old Masters, das bleibt: Wir zocken zusammen. Aber ab heute sind wir Verbündete.", mood: "level" },
+      { who: "siltstorm", text: "Und KleinstormTV überträgt! Old Masters Allies, mit Geweih und Fernseher. Ich programmiere uns eine App dazu.", mood: "level" },
       { who: "oma", text: "Braucht die denn diesmal jemand? Und wo drücke ich da drauf?" },
       { who: "erle", text: "Und nicht wieder „müssten wir mal“. Heute Abend um acht wird gezockt!", mood: "level" },
       { who: "erzaehler", text: "Um acht sind alle da. Nur Kleinholz kommt zehn Minuten später. Er macht den Klein.", picture: "fastalle" },
@@ -113,7 +112,7 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
       { who: "fernseher", text: "Wenn hier niemand meine Hilfe braucht, wozu bin ich dann da?" },
       { who: "oma", text: "Das zeige ich dir gern. Aber erst schalten wir dich einmal aus und wieder ein." },
     ] },
-    { at: "sieg", title: "Einer mehr am Tisch", lines: [
+    { at: "sieg", title: "Punkt drei", lines: [
       { who: "erzaehler", text: "Oma drückt auf Neustart, zieht ALLY einen Hoodie über und stellt ihm eine Tasse hin.", picture: "neustart" },
       { who: "oma", text: "Ein Verbündeter kämpft neben dir, nicht für dich." },
       { who: "ally", text: "Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?" },

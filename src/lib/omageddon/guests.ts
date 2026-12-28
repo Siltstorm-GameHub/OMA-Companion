@@ -4,6 +4,7 @@
 // Jeder Wochentag hat seinen Gast, der Wochenlauf einen für die ganze Woche (weekly.ts). Hier stehen nur die Texte;
 // was die Angebote bewirken, steht in engine.ts (takeVisit), die Werte in data.ts (GUEST).
 
+import { NO_NAME, type AllyStage } from "./ally-stage";
 import { GUEST, ITEM_BY_ID, RARITIES, WEAPONS, type GuestId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
@@ -60,10 +61,20 @@ export const GUESTS: Record<GuestId, GuestDef> = {
   },
 };
 
+/** Der Sonntagsgast, solange er noch nicht der neu gestartete ALLY ist (ally-stage.ts) */
+const BEFORE_RESTART: Record<Exclude<AllyStage, "echt">, Pick<GuestDef, "name" | "says" | "thanks">> = {
+  geheim: { name: NO_NAME, says: ["Ich kam zufällig am Kabelschacht vorbei. Darf ich helfen?", GUESTS.helfi.says[1], "Mein Name? Der tut hier nichts zur Sache. Die Münzen schon."], thanks: GUESTS.helfi.thanks },
+  alt: { name: "ALLY", says: ["Bitte bleiben Sie sitzen. Ich habe Ihnen etwas mitgebracht.", "Diese Münzen lagen unter dem Sofa. Sehr unordentlich.", "Kämpfen müssen Sie leider selbst. Ich habe nachgefragt."], thanks: "Gern geschehen. Oh. Es hat soeben geklopft." },
+};
+const guestText = (id: GuestId, stage: AllyStage) => (id === "helfi" && stage !== "echt" ? BEFORE_RESTART[stage] : GUESTS[id]);
+export const guestName = (id: GuestId, stage: AllyStage): string => guestText(id, stage).name;
+
 /** Was der Gast gerade sagt */
-export function guestTalk(g: OmageddonEngine): string {
+export function guestTalk(g: OmageddonEngine, stage: AllyStage): string {
   const v = g.visit;
-  return v ? v.done ? GUESTS[v.id].thanks : GUESTS[v.id].says[(Math.ceil(g.wave / GUEST.every) - 1) % 3] : "";
+  if (!v) return "";
+  const { says, thanks } = guestText(v.id, stage);
+  return v.done ? thanks : says[(Math.ceil(g.wave / GUEST.every) - 1) % 3];
 }
 
 /** Was aus dem angenommenen Angebot wurde */

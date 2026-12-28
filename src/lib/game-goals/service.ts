@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { GAME_GOAL_STEPS } from "@/lib/reward-rules";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
 import { getBerlinDateParts } from "@/lib/time";
+import { allyStage, veil } from "@/lib/omageddon/ally-stage";
 import { checkDraft, GAME_GOALS_START, GOAL_GAMES, goalPercent, goalStatus, MONTH_METRICS, monthMetric, monthTarget, runAmount, SHOW_AFTER_DAYS, specialMetric, UNLOCKABLES, unlockLabel, type GoalDraft, type GoalGame, type GoalMetric, type GoalStatus } from "./rules";
 
 type Db = Prisma.TransactionClient;
@@ -125,6 +126,7 @@ export interface GoalProgress { id: string; title: string; unit: string; added: 
 /** Nach dem Verbuchen: Stand der Special-Ziele, zu denen der Lauf etwas beigetragen hat. Schließt geschaffte Ziele ab. */
 export async function goalsAfterRun(g: OmageddonEngine, now: Date): Promise<GoalProgress[]> {
   const goals = await prisma.gameGoal.findMany({ where: runningWhere(now), orderBy: [{ startAt: "asc" }] });
+  if (goals.length === 0) return [];
   const out: GoalProgress[] = [];
   for (const x of goals) {
     const added = runAmount(x.metric, g);
@@ -132,8 +134,13 @@ export async function goalsAfterRun(g: OmageddonEngine, now: Date): Promise<Goal
     const total = sum(await tally(x.id, x.metric)), reached = await closeIfReached(x, total, now);
     out.push({ id: x.id, title: x.title, unit: specialMetric(x.metric)?.unit ?? "", added, total, target: x.target, reached, unlocks: x.unlocks.map(unlockLabel) });
   }
-  return out;
+  // Erst jetzt: Vielleicht hat genau dieser Lauf Kapitel 2 geöffnet
+  const hide = await hideAlly();
+  return out.map((x) => ({ ...x, title: hide(x.title), unit: hide(x.unit), unlocks: x.unlocks.map(hide) }));
 }
+
+/** Verbirgt ALLYs Namen in allem, was Mitglieder lesen, solange Kapitel 2 nicht offen ist */
+const hideAlly = async () => { const stage = allyStage(await getCommunityUnlocks()); return (text: string) => veil(text, stage); };
 
 async function closeIfReached(x: GameGoal, total: number, now: Date): Promise<boolean> {
   if (total < x.target) return false;
@@ -149,7 +156,7 @@ export async function getCommunityUnlocks(db: Db = prisma): Promise<string[]> {
 /** Für App-Funktionen wie ALLY: Hat die Community sie schon freigespielt? */
 export const hasCommunityUnlock = async (key: string): Promise<boolean> => (await cachedInMemory("community-unlocks", 60_000, () => getCommunityUnlocks())).includes(key);
 
-export interface SpecialView { id: string; title: string; text: string; metric: string; unit: string; status: GoalStatus; startAt: Date; endAt: Date | null; reachedAt: Date | null; target: number; total: number; percent: number; contributors: number; mine: number; unlocks: string[] }
+export interface SpecialView { id: string; title: string; text: string; metric: string; unit: string; status: GoalStatus; startAt: Date; endAt: Date | null; reachedAt: Date | null; target: number; total: number; percent: number; contributors: number; mine: number; unlocks: string[]; /** Freischaltungen in Worten */ labels: string[] }
 
 interface Standing { x: GameGoal; by: Map<string, number> }
 const standing = async (x: GameGoal): Promise<Standing> => ({ x, by: await tally(x.id, x.metric) });
@@ -159,7 +166,7 @@ function toView({ x, by }: Standing, userId: string | null, now: Date): SpecialV
   return {
     id: x.id, title: x.title, text: x.text, metric: x.metric, unit: specialMetric(x.metric)?.unit ?? "", status: goalStatus(x, now), startAt: x.startAt, endAt: x.endAt, reachedAt: x.reachedAt,
     // Nach dem Abschluss bleibt es bei 100 %, auch wenn die Zielhöhe später anders wäre
-    target: x.target, total, percent: x.reachedAt ? 100 : goalPercent(total, x.target), contributors: by.size, mine: (userId && by.get(userId)) || 0, unlocks: x.unlocks,
+    target: x.target, total, percent: x.reachedAt ? 100 : goalPercent(total, x.target), contributors: by.size, mine: (userId && by.get(userId)) || 0, unlocks: x.unlocks, labels: x.unlocks.map(unlockLabel),
   };
 }
 
@@ -175,10 +182,14 @@ export async function loadSpecials(now: Date): Promise<Standing[]> {
 
 /** Für Übersicht, Events und Spielseite, höchstens eine Minute alt */
 export async function getSpecialViews(userId: string | null, now: Date = new Date()): Promise<SpecialView[]> {
-  return specialViews(await cachedInMemory("special-goals", 60_000, () => loadSpecials(now)), userId, now);
+  const goals = await cachedInMemory("special-goals", 60_000, () => loadSpecials(now));
+  if (goals.length === 0) return [];
+  return specialViews(goals, userId, now, await cachedInMemory("community-unlocks", 60_000, () => getCommunityUnlocks()));
 }
-export function specialViews(goals: Standing[], userId: string | null, now: Date): SpecialView[] {
-  const views = goals.map((s) => toView(s, userId, now));
+export function specialViews(goals: Standing[], userId: string | null, now: Date, community: string[] = []): SpecialView[] {
+  // Ein gerade geschafftes Ziel zählt schon, auch wenn der Zwischenspeicher der Freischaltungen noch älter ist
+  const stage = allyStage([...community, ...goals.flatMap(({ x }) => (x.reachedAt ? x.unlocks : []))]), hide = (text: string) => veil(text, stage);
+  const views = goals.map((s) => toView(s, userId, now)).map((v) => ({ ...v, title: hide(v.title), text: hide(v.text), unit: hide(v.unit), labels: v.labels.map(hide) }));
   const rank: GoalStatus[] = ["läuft", "geschafft", "bald", "beendet"];
   return views.sort((a, b) => rank.indexOf(a.status) - rank.indexOf(b.status));
 }
@@ -237,10 +248,11 @@ export async function announceSpecialGoals(now: Date = new Date(), notify: typeo
   if (started.length + reached.length === 0) return 0;
   const users = (await prisma.user.findMany({ where: { deletedAt: null, leftServerAt: null }, select: { id: true } })).map((u) => u.id);
   let sent = 0;
+  const hide = await hideAlly();
   for (const x of started) {
     const { count } = await prisma.gameGoal.updateMany({ where: { id: x.id, announcedAt: null }, data: { announcedAt: now } });
     if (count === 0) continue;
-    await notify(users, "quest", { title: `Neues Community-Ziel: ${x.title}`, body: `Gemeinsam in OMAgeddon: ${x.target.toLocaleString("de-DE")} ${specialMetric(x.metric)?.unit}. Das schaltet ihr frei: ${x.unlocks.map(unlockLabel).join(", ")}.`, url: GAME_URL.omageddon });
+    await notify(users, "quest", { title: hide(`Neues Community-Ziel: ${x.title}`), body: hide(`Gemeinsam in OMAgeddon: ${x.target.toLocaleString("de-DE")} ${specialMetric(x.metric)?.unit}. Das schaltet ihr frei: ${x.unlocks.map(unlockLabel).join(", ")}.`), url: GAME_URL.omageddon });
     sent++;
   }
   for (const x of reached) {
@@ -248,7 +260,7 @@ export async function announceSpecialGoals(now: Date = new Date(), notify: typeo
     const { count } = await prisma.gameGoal.updateMany({ where: { id: x.id, reachedNotifiedAt: null }, data: { reachedNotifiedAt: now, announcedAt: x.announcedAt ?? now } });
     if (count === 0) continue;
     const later = x.unlocks.some((k) => !UNLOCKABLES.find((u) => u.key === k)?.ready);
-    await notify(users, "quest", { title: `Gemeinsam geschafft: ${x.title}`, body: `Freigeschaltet: ${x.unlocks.map(unlockLabel).join(", ")}.${later ? " Was noch nicht in der App ist, bereiten wir jetzt vor." : ""}`, url: GAME_URL.omageddon });
+    await notify(users, "quest", { title: hide(`Gemeinsam geschafft: ${x.title}`), body: hide(`Freigeschaltet: ${x.unlocks.map(unlockLabel).join(", ")}.${later ? " Was noch nicht in der App ist, bereiten wir jetzt vor." : ""}`), url: GAME_URL.omageddon });
     sent++;
   }
   return sent;

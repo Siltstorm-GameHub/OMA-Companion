@@ -40,11 +40,11 @@ const board=`<g transform="translate(22 0)"><path d="M70 0 30 22M196 0 236 22" s
 const defs=`<defs>${lg('sky',['#7fc4e8','#c9ecf2','#ffeec4'])}${lg('wood',['#d99a4e','#a8662c','#8a4f20'])}${lg('roof',['#b3283c','#7a1526'])}${rg('copper',['#ffc08a','#d9793a','#8d3f16'])}${rg('copperIn',['#e98f4d','#b8571f','#7a3413'],'cx=".6" cy=".7" r=".8"')}${lg('iron',['#6d7389','#33374a'],'x2="1" y2="0"')}${lg('steel',['#f2f5fc','#a9afc4','#6d7389'],'x2="1" y2="0"')}${lg('cat',['#b9c0d6','#7c839c'])}${lg('beam',['#fff1b8','#fff1b800'],'x1="0" y1="0" x2="1" y2="1"')}${rg('vig',['#0b0d1600','#0b0d1600','#0b0d16b0'],'cx=".55" cy=".35" r=".75"')}</defs>`;
 const shelf=`<path d="M326 74H588" ${o(17)}/><path d="M326 73H588" stroke="#c98540" stroke-width="9" stroke-linecap="round"/><path d="M344 82v16h12M570 82v16h-12" fill="none" ${o(5)}/>`;
 const uri=(svg:string)=>`data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))}`;
-/** `away`: Kater oder ALLY sitzt gerade selbst am Tisch. `minutes`: Minuten nach zwei auf der Kuckucksuhr. Um drei kommt das Kaffeekränzchen. */
-export const kitchen=(wide:boolean,minutes:number,away?:string)=>uri(`<svg viewBox="${wide?'0 0 1200 270':'315 0 900 200'}" width="${wide?1200:900}" height="${wide?270:200}">${defs}<rect width="1200" height="290" fill="#2a4441"/>${tiles()}
+/** `away`: Kater oder ALLY sitzt gerade selbst am Tisch. `ally`: ALLY ist neu gestartet und gehört zur Küche. `minutes`: Minuten nach zwei auf der Kuckucksuhr. Um drei kommt das Kaffeekränzchen. */
+export const kitchen=(wide:boolean,minutes:number,away?:string,ally=true)=>uri(`<svg viewBox="${wide?'0 0 1200 270':'315 0 900 200'}" width="${wide?1200:900}" height="${wide?270:200}">${defs}<rect width="1200" height="290" fill="#2a4441"/>${tiles()}
 <g transform="translate(${wide?0:-60} 6)">${shelf}${jar(338,46,52,'#f7efe0','Mehl','#2f74e0')}${jar(394,44,42,'#f7efe0','Salz','#2f74e0')}${away==='kater'?'':`<g transform="translate(446 0)">${cat}</g>`}${jar(546,36,38,'#ffe1e6','Tee','#d6455c')}</g>
 ${windowArt(622,!wide)}${clock(wide?970:1048,56,minutes)}
-${wide?`${board}<g transform="translate(0 78)"><path d="M322 27H600" ${o(9)}/><path d="M322 27H600" stroke="#caa45a" stroke-width="4" stroke-linecap="round"/>${ladle(352,-3)}${pan(425,28,30,2)}${ladle(495,3)}${pan(560,24,26,-3)}</g>${away==='helfi'?'':helfi(1062,64)}`:''}
+${wide?`${board}<g transform="translate(0 78)"><path d="M322 27H600" ${o(9)}/><path d="M322 27H600" stroke="#caa45a" stroke-width="4" stroke-linecap="round"/>${ladle(352,-3)}${pan(425,28,30,2)}${ladle(495,3)}${pan(560,24,26,-3)}</g>${away==='helfi'||!ally?'':helfi(1062,64)}`:''}
 <path d="M650 20 880 20 660 290 330 290Z" fill="url(#beam)" opacity=".16"/><rect width="1200" height="290" fill="url(#vig)"/></svg>`);
 
 // ── Auf dem Tisch ──

@@ -2,13 +2,20 @@
 // OMAgeddon — gemeinsame Bausteine der Oberfläche
 // ============================================
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
+import type { AllyStage } from "@/lib/omageddon/ally-stage";
 import { DANGERS, ITEM_BY_ID, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
 import { isDone, unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { itemIcon } from "./items";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
+
+/** Was dieses Mitglied schon über ALLY wissen darf (lib/omageddon/ally-stage.ts) */
+export const AllyStageContext = createContext<AllyStage>("geheim");
+export const useAllyStage = (): AllyStage => useContext(AllyStageContext);
+/** Bild nur als Umriss */
+export const HIDDEN = "opacity-45 brightness-0 invert";
 
 const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
 
@@ -17,7 +24,7 @@ export const waveTitle = (g: OmageddonEngine): string => (g.waveReport.boss > 0 
 
 /** Bild von Waffe, Gegenstand oder Figur; gesperrt nur als Umriss */
 export function UnlockPicture({ u, locked, className }: { u: Pick<Unlock, "id" | "kind">; locked?: boolean; className: string }) {
-  const dim = locked ? "opacity-45 brightness-0 invert" : "";
+  const dim = locked ? HIDDEN : "";
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={u.kind === "item" ? itemIcon(u.id) : u.kind === "hero" ? heroIcon("normal", u.id as HeroId) : weaponIcon(u.id as WeaponId)} alt="" draggable={false} className={`object-contain ${dim} ${className}`} />;
 }

@@ -10,6 +10,7 @@ import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH
 import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
 import { assemble, isBossKind, type BossKind } from "./bosses";
 import { FOOD_TINT } from "./house";
+import { FRIENDS } from "./friends";
 import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
 import { Quality, QUALITY } from "./quality";
 import { FLASH_SPRITES, MENU_ONLY, SPRITE_DEFS, TRIP_ONLY, type SpriteName } from "./sprites";
@@ -886,11 +887,31 @@ export class GameRenderer {
     blocks.forEach((b, i) => {
       const s = this.keep(`bk${this.room}${i}`, this.actors, b.kind);
       s.position.set(b.x, b.y);
+      if (b.kind === "deer") s.position.y -= 46;
       s.zIndex = b.y + (b.kind === "bed" ? 20 : b.kind === "seat" ? 26 : 38);
       const pics = this.tex.frames[b.kind]!;
       if (pics.length > 1) s.texture = pics[Math.floor(this.time * 0.1) % pics.length];
     });
+    this.drawFriends(g);
     if (g.curve) this.drawCurve(g.curve);
+  }
+
+  /** Die drei Gründer sitzen und stehen dabei. Wer selbst gespielt wird, fehlt im Raum */
+  private drawFriends(g: OmageddonEngine): void {
+    const list = (this.room && FRIENDS[this.room]) || [];
+    list.forEach((f, i) => {
+      const pics = this.tex.frames[f.pose];
+      if (f.id === g.hero || !pics) return;
+      const s = this.keep(`fr${this.room}${f.id}`, this.actors, f.pose);
+      s.texture = pics[Math.floor(this.time / 34 + i * 0.6) % pics.length];
+      // Wippen im Takt, nach einem besiegten Endgegner hüpfen sie
+      const hop = this.calm ? 0 : g.victory > 0 ? Math.abs(Math.sin(this.time * 0.16 + i)) * 20 : Math.sin(this.time * 0.07 + i * 2) * 1.6;
+      s.position.set(f.x, f.y - hop);
+      s.zIndex = f.z;
+      // Steht die Figur oder ein Gegner dahinter, durchscheinen lassen
+      const near = (o: { x: number; y: number }) => o.y < f.z && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 74;
+      s.alpha += ((near(g) || g.enemies.some(near) ? 0.5 : 1) - s.alpha) * 0.15;
+    });
   }
 
   /** Pfeile am Boden zeigen, wohin gleich alles rutscht */

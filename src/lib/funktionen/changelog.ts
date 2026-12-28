@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "OMAgeddon hat jetzt einen Kodex: Er stellt dir Gegner, Figuren und die wichtigsten Regeln vor, sobald du sie kennengelernt hast. Wer ihn schreibt, ist noch ein Geheimnis.",
+    details: "- Du öffnest ihn auf dem Startbildschirm oder in der Pause\n- Bei jedem Gegner steht, was gegen ihn hilft und wie oft du ihn besiegt hast. Gezählt wird ab jetzt\n- Nach einem Lauf siehst du, was neu dazugekommen ist\n- In der Kampagne „Old Masters Origins“ sitzen am Küchentisch nur noch Oma, Erle, Kleinholz und Siltstorm",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Die Kampagne „Kaffeefahrt“ in OMAgeddon heißt jetzt „Old Masters Origins“ und dauert länger. Endgegner halten deutlich mehr aus, und schon Stufe 1 fordert dich mehr.",
+    details: "- Erle, Kleinholz und Siltstorm sitzen und stehen während der Wellen mit im Raum, passend zur Geschichte\n- Der Hirsch im Kurpark ist neu gezeichnet und steht jetzt in voller Größe auf der Wiese\n- Die Geschichte erzählt jetzt richtig, wie es war: Die Old Masters zocken zusammen, KleinstormTV streamt auf Twitch\n- Die Wellen und die Kämpfe gegen Endgegner dauern länger\n- Auf großen Bildschirmen ist der Hinweis zu Beginn einer Welle größer\n- Ein Lauf, den du vor diesem Update unterbrochen hast, lässt sich nicht mehr fortsetzen",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "Endgegner in OMAgeddon zu besiegen lohnt sich jetzt richtig: Du bekommst 30 Münzen, Extra-Punkte und am Küchentisch ein Geschenk. Und du hast kurz Zeit zum Feiern, bevor es weitergeht.",
     details: "- Ist der Endgegner besiegt, verschwinden alle anderen Gegner, und alle Münzen fliegen von selbst zu dir\n- Das Geschenk ist gratis und mindestens ein Sonntagsstück\n- Überstehst du nur die Zeit, geht es weiter wie bisher, aber ohne Belohnung\n- Ein Lauf, den du vor diesem Update unterbrochen hast, lässt sich nicht mehr fortsetzen",
@@ -51,7 +61,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
-    text: "„Das Haus spielt verrückt“ ist als Kampagne vorerst geschlossen. Gegner und Endgegner aus dem Haus triffst du weiter im Endlos-Modus, auch ALLY. Der Wochenlauf spielt jetzt auf der Kaffeefahrt.",
+    text: "„Das Haus spielt verrückt“ ist als Kampagne vorerst geschlossen. Gegner und Endgegner aus dem Haus triffst du weiter im Endlos-Modus. Der Wochenlauf spielt jetzt auf der Kaffeefahrt.",
   },
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
@@ -69,7 +79,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
-    text: "Aus HELFI wird ALLY: In OMAgeddon wartet jetzt ein alter Fernseher mit Geweih als Endgegner auf dich, mit neuer Geschichte. Besiegst du ihn, startet Oma ihn neu, und er steht endlich auf deiner Seite.",
+    text: "Neuer Endgegner in OMAgeddon: Statt HELFI wartet jetzt ein alter Fernseher mit Geweih auf dich, mit neuer Geschichte.",
   },
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",

@@ -7,23 +7,26 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Coins, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
+import { ArrowLeft, BookOpen, BookUser, Coins, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
 import { DANGERS, dangerText, ENDLESS, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import type { SavedRun } from "@/lib/omageddon/saved-run";
 import type { EndlessStands, RunMode, WeekStand } from "@/lib/omageddon/service";
 import { sceneKey, STORY } from "@/lib/omageddon/story";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
-import { GUESTS } from "@/lib/omageddon/guests";
+import { codex, loadRead } from "@/lib/omageddon/codex";
+import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { BetaBadge } from "./BetaNotice";
+import { Codex } from "./Codex";
 import { ScenarioPicker } from "./ScenarioPicker";
 import { heroIcon } from "./sprites";
 import { Stage } from "./Stage";
 import { StoryBook } from "./Story";
-import { Button, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, weaponFacts } from "./ui";
+import { Button, Panel, SAFE_SIDES, scoreFactor, statText, UnlockPicture, UnlockRow, useAllyStage, weaponFacts } from "./ui";
 
 interface Props {
+  userId: string;
   mode: "campaign" | "endless"; setMode: (m: "campaign" | "endless") => void;
   hero: HeroId; setHero: (h: HeroId) => void;
   weapon: WeaponId; setWeapon: (w: WeaponId) => void;
@@ -40,8 +43,12 @@ type Tab = "hero" | "weapon" | "danger";
 const CARD = "flex w-full items-center gap-3 rounded-card border border-line-strong bg-surface p-3 text-left short:p-2";
 const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb-1! short:text-sm";
 
-export function StartScreen({ mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume }: Props) {
+export function StartScreen({ userId, mode, setMode, hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, week, endless, seen, progress, bests, busy, error, onStart, saved, onResume }: Props) {
   const [collection, setCollection] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
+  const stage = useAllyStage(), entries = codex(progress, stage), known = entries.filter((e) => e.known);
+  const [read, setRead] = useState(() => loadRead(localStorage, userId));
+  const unread = read ? known.filter((e) => !read.includes(e.key)).length : 0;
   const [picking, setPicking] = useState(false);
   // Die Auswahl erscheint erst, wenn es etwas auszuwählen gibt
   const scenarios = visibleScenarios(tester, progress), several = scenarios.length > 1;
@@ -199,12 +206,17 @@ export function StartScreen({ mode, setMode, hero, setHero, weapon, setWeapon, d
               <span className="min-w-0 grow"><span className="block font-extrabold leading-tight">Die Geschichte nachlesen</span><span className="block text-xs text-muted">{told} von {STORY[scenario].length} Szenen aus „{SCENARIOS[scenario].name}“ erlebt</span></span>
             </button>
           )}
+          <button type="button" onClick={() => setCodexOpen(true)} className={`${CARD} transition hover:border-primary`}>
+            <BookUser size={26} className="mx-2 shrink-0 text-primary" />
+            <span className="min-w-0 grow"><span className="block font-extrabold leading-tight">Kodex</span><span className="block text-xs text-muted">Gegner, Figuren und Spielwissen: {known.length} von {entries.length} entdeckt</span></span>
+            {unread > 0 && <span className="shrink-0 rounded-full bg-coin px-2 py-0.5 text-xs font-extrabold text-canvas">{unread} neu</span>}
+          </button>
           <section className={CARD}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroIcon("normal", weekly.hero)} alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold leading-tight">Wochenlauf</h2>
-              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {GUESTS[weekly.guest].name}.</p>
+              <p className="text-xs text-muted">Alle mit {HEROES[weekly.hero].name} und {WEAPONS[weekly.weapon].name}{several && ` in „${SCENARIOS[weekly.scenario].name}“`}, {days <= 1 ? "endet heute" : `noch ${days} Tage`}. Zu Gast: {guestName(weekly.guest, stage)}.</p>
               <p className={`mt-0.5 flex items-center gap-1 text-xs font-bold ${week.won ? "text-success" : "text-coin"}`}><Coins size={13} aria-hidden /> {week.won ? "Gewonnen, deine Münzen hast du bekommen" : `${OMAGEDDON_WEEKLY_COINS} Münzen, wenn du ihn gewinnst`}</p>
             </div>
             <Button onClick={() => onStart("weekly")} disabled={busy} label="Wochenlauf spielen" className="shrink-0">Spielen</Button>
@@ -219,7 +231,7 @@ export function StartScreen({ mode, setMode, hero, setHero, weapon, setWeapon, d
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-muted"><Trophy size={16} /> {done}/{unlocks.length}</span>
           </button>
           <p className="text-center text-xs text-muted">
-            {!isEndless && <>Heute zu Gast am Küchentisch: <b className="text-fg">{GUESTS[today].name}</b>. </>}
+            {!isEndless && <>Heute zu Gast am Küchentisch: <b className="text-fg">{guestName(today, stage)}</b>. </>}
             {!isEndless && best > 0 && <>Dein Bestwert: <b className="text-fg">{fmt(best)}</b>. </>}
             <span className="pointer-coarse:hidden">Laufen mit WASD, Pfeiltasten oder Controller, Pause mit P. </span>
             <span className="hidden pointer-coarse:inline">Finger auflegen und ziehen, um zu laufen. </span>
@@ -234,6 +246,7 @@ export function StartScreen({ mode, setMode, hero, setHero, weapon, setWeapon, d
         </div>
       )}
       {reading && <div className="fixed inset-0 z-20"><StoryBook ids={scenarios} hero={hero} seen={seen} onClose={() => setReading(false)} /></div>}
+      {codexOpen && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={hero} onClose={() => { setRead(loadRead(localStorage, userId)); setCodexOpen(false); }} /></div>}
       {collection && (
         <div className="fixed inset-0 z-20">
           <Panel title={`Sammlung: ${done} von ${unlocks.length}`} mood="level" hero={hero} wide>

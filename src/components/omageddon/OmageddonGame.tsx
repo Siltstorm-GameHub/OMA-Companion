@@ -8,11 +8,12 @@ import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
 import { subscribePadButtons } from "@/components/blocks/gamepad";
 import { useGamepadMenu } from "@/components/blocks/gamepadMenu";
-import { ArrowDown, ArrowUp, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, BookUser, Coins, Menu, Pause, Play, Save, Volume2, VolumeX } from "lucide-react";
 import { ENEMIES, PRIZES, RABATTO, ROOMS, SHOP, STAT_INFO, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
 import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { loadChoice, saveChoice } from "@/lib/omageddon/choice";
-import { openDanger, type Progress } from "@/lib/omageddon/unlocks";
+import { allyStage, veil } from "@/lib/omageddon/ally-stage";
+import { addRun, openDanger, type Progress } from "@/lib/omageddon/unlocks";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
 import type { EndlessStands, RunMode, StartedRun, WeekStand } from "@/lib/omageddon/service";
 import { loadSeen, saveSeen, sceneAt, sceneKey, type SceneAt } from "@/lib/omageddon/story";
@@ -28,7 +29,8 @@ import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
 import { SceneView } from "./Story";
-import { Button, Panel, SAFE_SIDES, signed, waveTitle } from "./ui";
+import { AllyStageContext, Button, Panel, SAFE_SIDES, signed, useAllyStage, waveTitle } from "./ui";
+import { Codex } from "./Codex";
 
 const END_DELAY_MS = 1100;
 const VOLUME_KEY = "omageddon-ton";
@@ -258,10 +260,13 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
   const menu = (
     <button type="button" onClick={() => run?.setPaused(true)} aria-label="Menü" title="Menü" className="grid size-11 shrink-0 place-items-center rounded-control border border-line-strong bg-surface-3 text-fg hover:border-primary"><Menu size={20} /></button>
   );
+  // In Kapitel 2 selbst (Vorschau für Admins) wird nichts verborgen
+  const known = allyStage(progress.community), stage = known === "geheim" && g?.scenarioId === "haus" && !g.endless ? "alt" : known;
   return createPortal(
+    <AllyStageContext value={stage}>
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} />}
+      {!playing && <StartScreen userId={userId} hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} week={week} endless={endless} mode={mode} setMode={setMode} seen={seen} progress={progress} bests={bests} busy={busy} error={error} onStart={(kind) => void start(kind)} saved={saved} onResume={() => void goOnSaved()} />}
       {run && run.restoring !== null && (
         <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
           <div className="w-full max-w-xs">
@@ -286,14 +291,15 @@ export default function OmageddonGame({ userId, initialProgress, initialBests, t
           )}
           {!over && run.paused && (
             <Panel title="Pause" mood="normal" hero={g.hero}>
-              <PauseMenu sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
+              <PauseMenu codex={(close) => <Codex userId={userId} progress={addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
             </Panel>
           )}
           {scene && <SceneView key={sceneKey(g.scenarioId, scene.at)} scenario={g.scenarioId} scene={scene} onDone={() => sceneDone(g.scenarioId, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
-          {over && !scene && run.overFor > END_DELAY_MS && <EndScreen g={g} tester={tester} weekly={runMode === "weekly"} told={toldFor === runId} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
+          {over && !scene && run.overFor > END_DELAY_MS && <EndScreen userId={userId} g={g} tester={tester} weekly={runMode === "weekly"} told={toldFor === runId} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}
         </>
       )}
-    </div>,
+    </div>
+    </AllyStageContext>,
     document.body,
   );
 }
@@ -305,7 +311,7 @@ const isOver = (r: GameRunner) => r.game.phase === "won" || r.game.phase === "lo
 function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunner; sound: boolean; toggleSound: () => void }) {
   const hp = Math.max(0, Math.ceil(g.hp));
   const low = g.hp <= g.stats.maxHp * 0.35;
-  const boss = g.bossEnemy;
+  const boss = g.bossEnemy, stage = useAllyStage();
   const seconds = Math.ceil(g.waveTicks / 60);
   const closing = g.phase === "wave" && !g.victory && g.waveTicks <= FINALE;
   const icon = "grid size-11 place-items-center rounded-control border border-line-strong bg-surface/85 text-fg";
@@ -334,7 +340,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
       </div>
       {boss && g.phase === "wave" && !g.victory && (
         <div className="mx-auto mt-2 max-w-lg">
-          <p className="mb-1 text-center text-sm font-extrabold [text-shadow:0_1px_4px_#000]">{ENEMIES[boss.kind].name}</p>
+          <p className="mb-1 text-center text-sm font-extrabold [text-shadow:0_1px_4px_#000]">{veil(ENEMIES[boss.kind].name, stage)}</p>
           <div className="h-4 overflow-hidden rounded-control border-2 border-canvas bg-surface"><div className="h-full bg-[#5b8cf5] transition-[width] duration-150" style={{ width: `${Math.max(0, boss.hp / boss.maxHp) * 100}%` }} /></div>
         </div>
       )}
@@ -389,15 +395,15 @@ const INTRO_TICKS = 300;
 
 /** Neuer Raum und was der Gegenspieler dazu sagt */
 function Intro({ g }: { g: OmageddonEngine }) {
-  const { room, line, by, boss } = g.waveDef(g.wave);
+  const { room, line, by, boss } = g.waveDef(g.wave), stage = useAllyStage();
   const last = !g.endless && g.wave === g.scenario.waves.length;
   const isNew = g.wave === 1 || g.waveDef(g.wave - 1).room !== room;
   if (!isNew && !line && !boss) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-8 mx-auto w-fit max-w-md rounded-card border border-line-strong bg-surface/85 px-4 py-2 text-center shadow-card" role="status">
-      {isNew && <p className="font-extrabold">{ROOMS[room].name}<span className="block text-sm font-semibold text-muted">{ROOMS[room].hint}</span></p>}
-      {line && <p className="text-sm"><b className="text-primary">{by ?? g.scenario.villain}:</b> „{line}“</p>}
-      {boss && <p className="mt-1 text-sm font-bold text-coin">Endgegner! Besiegst du ihn vor Ablauf der Zeit, bekommst du {last ? `${g.bossPoints.toLocaleString("de-DE")} Punkte extra` : `${SHOP.bossCoins} Münzen und ein Geschenk`}.</p>}
+    <div className="pointer-events-none absolute inset-x-3 bottom-8 mx-auto w-fit max-w-md rounded-card border border-line-strong bg-surface/85 px-4 py-2 text-center text-sm shadow-card lg:bottom-12 lg:max-w-3xl lg:border-2 lg:border-primary/60 lg:bg-surface/95 lg:px-8 lg:py-5 lg:text-xl short:max-w-md short:border short:px-4 short:py-2 short:text-sm" role="status">
+      {isNew && <p className="text-base font-extrabold lg:text-3xl short:text-base">{ROOMS[room].name}<span className="block text-sm font-semibold text-muted lg:mt-1 lg:text-xl short:text-sm">{ROOMS[room].hint}</span></p>}
+      {line && <p className="lg:mt-2 short:mt-0"><b className="text-primary">{veil(by ?? g.scenario.villain, stage)}:</b> „{line}“</p>}
+      {boss && <p className="mt-1 font-bold text-coin lg:mt-2 short:mt-1">Endgegner! Besiegst du ihn vor Ablauf der Zeit, bekommst du {last ? `${g.bossPoints.toLocaleString("de-DE")} Punkte extra` : `${SHOP.bossCoins} Münzen und ein Geschenk`}.</p>}
     </div>
   );
 }
@@ -411,8 +417,9 @@ function Stick({ s }: { s: StickView }) {
 }
 
 /** Aufgeben beendet den Lauf endgültig, deshalb erst nach einer Rückfrage */
-function PauseMenu({ sound, toggleSound, onResume, onLeave, onForfeit }: { sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
+function PauseMenu({ codex, sound, toggleSound, onResume, onLeave, onForfeit }: { codex: (close: () => void) => ReactNode; sound: boolean; toggleSound: () => void; onResume: () => void; onLeave: () => void; onForfeit: () => void }) {
   const [asking, setAsking] = useState(false);
+  const [reading, setReading] = useState(false);
   if (asking) {
     return (
       <div key="frage" className="flex flex-col gap-3">
@@ -426,10 +433,12 @@ function PauseMenu({ sound, toggleSound, onResume, onLeave, onForfeit }: { sound
     <div key="pause" className="flex flex-col gap-3">
       <VolumeSliders sound={sound} toggleSound={toggleSound} />
       <Button onClick={onResume} primary padDefault padBack><Play size={18} /> Weiterspielen</Button>
-      <div className="grid gap-3 short:grid-cols-2">
+      <div className="grid gap-3 short:grid-cols-3">
+        <Button onClick={() => setReading(true)}><BookUser size={16} /> Kodex</Button>
         <Button onClick={onLeave}><Save size={16} /> Später weiterspielen</Button>
         <Button onClick={() => setAsking(true)}>Lauf aufgeben</Button>
       </div>
+      {reading && <div className="fixed inset-0 z-20">{codex(() => setReading(false))}</div>}
     </div>
   );
 }

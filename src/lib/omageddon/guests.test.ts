@@ -133,10 +133,10 @@ test("Läufe mit jedem Gast lassen sich genau nachspielen", () => {
 test("Jeder Gast hat für jeden Besuch einen Spruch und ein Ergebnis", () => {
   for (const id of GUEST_IDS) for (const wave of [3, 6, 9]) {
     const g = shop(id, wave, 5, (x) => { own("suppe", 1)(x); x.weapons.push({ ...x.weapons[0], uid: 99 }); });
-    assert.equal(guestTalk(g), GUESTS[id].says[wave / 3 - 1]);
-    assert.ok(guestTalk(g).length <= 70 && visitResult(g) === "");
+    assert.equal(guestTalk(g, "echt"), GUESTS[id].says[wave / 3 - 1]);
+    assert.ok(guestTalk(g, "echt").length <= 70 && visitResult(g) === "");
     assert.ok(g.apply(Cmd.Guest), id);
-    assert.equal(guestTalk(g), GUESTS[id].thanks);
+    assert.equal(guestTalk(g, "echt"), GUESTS[id].thanks);
     assert.ok(visitResult(g).length > 10 && !visitResult(g).includes("undefined"));
   }
 });

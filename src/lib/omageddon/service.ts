@@ -15,6 +15,8 @@ import { seasonKey } from "@/lib/month-season";
 import { prisma } from "@/lib/prisma";
 import { OMAGEDDON_WEEKLY_COINS } from "@/lib/reward-rules";
 import { ENDLESS, GAME_VERSION, isScenario, type GuestId, type HeroId, type ScenarioId, type WeaponId } from "./data";
+import { allyStage } from "./ally-stage";
+import { newInCodex } from "./codex";
 import { ALL_TIME, getEndlessStand, recordEndless, type EndlessStand } from "./ranking";
 import { addRun, isDone, isScenarioOpen, parseProgress, openDanger, unlockedIds, visibleScenarios, UNLOCKS, type Progress } from "./unlocks";
 import { isAllowedStart, verifyRun } from "./verify";
@@ -40,6 +42,8 @@ export interface FinishedRun {
   newBest: boolean;
   /** Kennungen der Freischaltungen aus dieser Wertung */
   fresh: string[];
+  /** Neue Einträge im Kodex (Schlüssel) */
+  codex: string[];
   /** Durch diesen Sieg freigeschaltete Schwierigkeit */
   newDanger: number | null;
   /** Durch diesen Sieg freigeschaltetes Szenario */
@@ -92,7 +96,7 @@ export async function finishRun(userId: string, runId: string, inputs: number[],
   // Schon gewertet, nur die Antwort kam nicht an: aktuellen Stand noch einmal liefern
   if (!row.runStartedAt) {
     const endless = mode === "endless" ? { ...await endlessStands(userId), newMonthBest: false } : null, week = mode === "weekly" ? { ...weekStand(row), coins: 0 } : null;
-    return { ...base, progress: before, best: endless?.all.best ?? week?.best ?? oldBest, newBest: false, fresh: [], newDanger: null, newScenario: null, endless, week, goals: [] };
+    return { ...base, progress: before, best: endless?.all.best ?? week?.best ?? oldBest, newBest: false, fresh: [], codex: [], newDanger: null, newScenario: null, endless, week, goals: [] };
   }
   if (version !== GAME_VERSION) return OUTDATED;
 
@@ -134,6 +138,7 @@ export async function finishRun(userId: string, runId: string, inputs: number[],
     best: endless?.all.best ?? week?.best ?? Math.max(score, oldBest),
     newBest: newBest || newWeek || saved.all,
     fresh: UNLOCKS.filter((u) => isDone(u, progress) && !isDone(u, before)).map((u) => u.id),
+    codex: newInCodex(before, progress, allyStage(progress.community)),
     newDanger: mode !== "endless" && openDanger(progress, scenario) > openDanger(before, scenario) ? openDanger(progress, scenario) : null,
     newScenario: visibleScenarios(false, progress).find((id) => isScenarioOpen(id, progress, false) && !isScenarioOpen(id, before, false)) ?? null,
     endless, week, goals,

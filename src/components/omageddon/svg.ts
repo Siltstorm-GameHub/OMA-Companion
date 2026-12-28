@@ -2,6 +2,13 @@
 // OMAgeddon — Bausteine zum Zeichnen der Vektorgrafiken
 // ============================================
 
+/** Brillengläser je Stimmung */
+export const LENSES = {
+  normal: [[0, "#d8fffa"], [0.5, "#5eead4"], [1, "#12998a"]],
+  low: [[0, "#ffe0e3"], [0.5, "#ff5c6c"], [1, "#a3101f"]],
+  level: [[0, "#fffbe0"], [0.5, "#fbbf24"], [1, "#b87708"]],
+} satisfies Record<string, [number, string][]>;
+
 export const INK = "#07070d", TEAL = "#2dd4bf", RED = "#ff5c6c", GOLD = "#fbbf24";
 export const fill = (d: string, f: string, x = "") => `<path d="${d}" fill="${f}" ${x}/>`;
 export const line = (d: string, c: string, w: number, x = "") =>

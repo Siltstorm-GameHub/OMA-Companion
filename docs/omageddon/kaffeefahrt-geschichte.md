@@ -1,9 +1,9 @@
-# Kaffeefahrt: Wie die Old Masters Allies entstanden sind
+# „Old Masters Origins“ (Kaffeefahrt): Wie die Old Masters Allies entstanden sind
 
 Seit 28.12.2026 im Spiel (`src/lib/omageddon/story.ts`, Figuren in `src/components/omageddon/founders.ts`). Noch offen: die Hilfen während der Wellen. Vorgaben: 2 bis 6 Zeilen je Szene, höchstens 150 Zeichen je Zeile.
 
-## 1. „Müssten wir mal wieder“ (Reisebus, Start)
-- **Erzähler:** Eine Tagesfahrt gewonnen, mit Kaffee und Kuchen! Hinten im Bus sitzen drei alte Zockerfreunde, jeder in seiner eigenen Reihe.
+## 1. „Jeder in seiner Reihe“ (Reisebus, Start)
+- **Erzähler:** Eine Tagesfahrt gewonnen, mit Kaffee und Kuchen! Im Bus sitzen drei alte Zockerfreunde. Jeder zockt für sich allein am Handy.
 - **Siltstorm:** Wir müssten mal wieder zusammen zocken.
 - **Kleinholz:** Ja, müssten wir mal.
 - **Erle:** Unbedingt!
@@ -28,18 +28,17 @@ Seit 28.12.2026 im Spiel (`src/lib/omageddon/story.ts`, Figuren in `src/componen
 
 ## 4. „Der Hirsch“ (Kurpark, Welle 6)
 - **Erzähler:** Im Kurpark steht ein Hirsch. Er greift nicht an und läuft nicht weg. Selbst die Rollkoffer machen einen Bogen um ihn.
-- **Erle:** Der muss keinem was beweisen. So eine Truppe will ich: mitten im Leben und trotzdem am Zocken. Meine Old Masters!
+- **Erle:** Der muss keinem was beweisen. So ist meine neue Truppe, die Old Masters: mitten im Leben, und abends wird zusammen gezockt.
 - **Kleinholz:** Unsere alte Truppe wollte am Ende nur noch gewinnen. Da hat keiner mehr gelacht.
-- **Siltstorm:** Kleinholz und ich haben auch was gegründet: KleinstormTV. Mit Fernseher!
-- **Erle:** Moment. Warum machen wir das eigentlich getrennt?
+- **Siltstorm:** Schaut mal, Kleinholz und ich haben einen Streaming-Kanal gegründet: KleinstormTV, live auf Twitch!
+- **Erle:** Moment. Ihr streamt, wir zocken. Warum machen wir das eigentlich getrennt?
 - **Mini-Oma:** Das frage ich mich seit der Abfahrt.
 
 ## 5. „Jeder, was er kann“ (Verkaufssaal, Welle 9)
 - **RABATTO:** Familie? Feierabend? Das kostet Sie wertvolle Ranglistenpunkte! Bitte hier unterschreiben.
-- **Erle:** Ich trommle die Leute zusammen. Alle aus dem Bus!
-- **Kleinholz:** Ich zimmere uns eine Barrikade. Und bleib dabei auf Sendung.
+- **Erle:** Ich trommle meine Old Masters zusammen. Je mehr mitspielen, desto besser!
+- **Kleinholz:** KleinstormTV geht live, dann sehen es alle! Und nebenbei zimmere ich uns eine Barrikade.
 - **Siltstorm:** Ich hacke sein Glücksrad. Das braucht diesmal wirklich jemand!
-- **Hilde:** Und wir drei sind auch dabei. Allein sitzen können wir zu Hause.
 - **Mini-Oma:** Erst das Leben, dann das Spiel. Aber das Spiel zusammen!
 
 ## 6. „Das letzte Angebot“ (RABATTO, Welle 10)
@@ -52,11 +51,20 @@ Seit 28.12.2026 im Spiel (`src/lib/omageddon/story.ts`, Figuren in `src/componen
 
 ## 7. „Old Masters Allies“ (Sieg, Heimfahrt)
 - **Erzähler:** Auf der Heimfahrt sitzt keiner mehr allein. Am Straßenrand steht der Hirsch und schaut dem Bus nach.
-- **Erle:** Old Masters, das bleibt. Aber ab heute sind wir Verbündete.
-- **Siltstorm:** Also Old Masters Allies. Mit Geweih und Fernseher! Ich programmiere uns eine App dazu.
+- **Erle:** Old Masters, das bleibt: Wir zocken zusammen. Aber ab heute sind wir Verbündete.
+- **Siltstorm:** Und KleinstormTV überträgt! Old Masters Allies, mit Geweih und Fernseher. Ich programmiere uns eine App dazu.
 - **Mini-Oma:** Braucht die denn diesmal jemand? Und wo drücke ich da drauf?
 - **Erle:** Und nicht wieder „müssten wir mal“. Heute Abend um acht wird gezockt!
 - **Erzähler:** Um acht sind alle da. Nur Kleinholz kommt zehn Minuten später. Er macht den Klein.
+
+## Wer dabei ist
+In den Szenen der Kaffeefahrt treten nur Mini-Oma und die drei Gründer auf. Hilde, Rosi und Gerda kommen erst im Haus dazu.
+
+Die drei sind auch während der Wellen im Raum zu sehen, ohne einzugreifen (`src/components/omageddon/friends.ts`):
+- **Reisebus:** jeder in einer eigenen Reihe, mit Kopfhörern am Handy.
+- **Raststätte:** jeder an seinem Tisch. Erle mit Banane, Siltstorm am Laptop, Kleinholz auf Sendung.
+- **Kurpark:** Erle mit Old-Masters-Fahne beim Hirsch, gegenüber Kleinholz und Siltstorm mit KleinstormTV auf einer Bank.
+- **Verkaufssaal:** alle drei zusammen hinter einem Tisch.
 
 ## Zurufe während der Wellen
 - **RABATTO:** Nur Platz zwei? Dafür habe ich ein Abo!
@@ -73,6 +81,6 @@ Seit 28.12.2026 im Spiel (`src/lib/omageddon/story.ts`, Figuren in `src/componen
 - **Vielleicht:** ein Riesenball an der Raststätte, den Mini-Oma in die Gegner schubst.
 
 ## Echt und erfunden
-- **Echt:** die drei Gründer und ihre Rollen, die frühere Community mit Fokus aufs Gewinnen, Old Masters (Erle, Hirsch) und KleinstormTV (Kleinholz und Siltstorm, Fernseher), der lose Kontakt, der Zusammenschluss, die drei Running Gags.
+- **Echt:** die drei Gründer und ihre Rollen, die frühere Community mit Fokus aufs Gewinnen, Old Masters (Erle, Hirsch; im Mittelpunkt steht das gemeinsame Zocken) und KleinstormTV (Kleinholz und Siltstorm, Fernseher; in erster Linie ein Twitch-Kanal, im Mittelpunkt steht das Streamen), der lose Kontakt, der Zusammenschluss, die drei Running Gags.
 - **Erfunden:** Busfahrt, RABATTO, der Obstkorb und alle Dialoge.
 - **Unbestätigt:** dass „Allies“ vom Zusammenschluss kommt.

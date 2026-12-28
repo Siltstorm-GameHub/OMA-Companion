@@ -10,6 +10,7 @@ import { sceneKey, sceneRoom, SPEAKER_NAMES, STORY, type FounderId, type StoryLi
 import { ALLY_WAVES } from "./ally";
 import { RestartPicture } from "./AllyRestart";
 import { DEER } from "./founders";
+import { friendIcon } from "./friends";
 import { guestIcon } from "./guests";
 import { groundSvg } from "./rooms";
 import { heroIcon, spriteIcon } from "./sprites";
@@ -39,10 +40,10 @@ function Row({ pictures, sway = false, className = "" }: { pictures: string[]; s
   );
 }
 
-/** Mehrere auf einem Bild: die Gründer allein, sonst alle zusammen mit den Gründern vorn. Im Haus ist ALLY dabei */
+/** Mehrere auf einem Bild: die Gründer allein am Handy, sonst alle zusammen mit den Gründern vorn. Auf der Kaffeefahrt gibt es nur Mini-Oma und die drei, im Haus ist auch ALLY dabei */
 function Group({ picture, trip }: { picture: "freunde" | "alle" | "fastalle"; trip: boolean }) {
-  if (picture === "freunde") return <Row pictures={FOUNDER_IDS.map((id) => heroIcon("normal", id))} className="h-[75%] gap-[9%]" />;
-  const others = HERO_IDS.filter((id) => !FOUNDER_IDS.some((f) => f === id)).map((id) => heroIcon("level", id));
+  if (picture === "freunde") return <Row pictures={FOUNDER_IDS.map((id) => friendIcon(`${id}Phone`))} className="h-[75%] gap-[9%]" />;
+  const others = HERO_IDS.filter((id) => (trip ? id === "oma" : !FOUNDER_IDS.some((f) => f === id))).map((id) => heroIcon("level", id));
   return (
     <div className="flex h-full w-full flex-col items-center justify-end">
       <Row pictures={trip ? others : [...others, ALLY_WAVES]} sway className="h-[44%]" />

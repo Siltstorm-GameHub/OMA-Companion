@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { HERO_IDS, itemStats, MAX_WEAPONS, SAVING_ITEMS, SCENARIO_IDS, SHOP, VICTORY, type HeroId, type Rarity } from "./data";
 import { playBot } from "./bot";
 import { Cmd, encodeInput, OmageddonEngine, replay, type Offer } from "./engine";
-import { tableTalk } from "./table-talk";
+import { guests, tableTalk } from "./table-talk";
 
 const shop = (hero: HeroId = "oma") => {
   const g = new OmageddonEngine(5, "needles", { hero, unlocked: [] });
@@ -63,6 +63,11 @@ test("In jeder Lage sagt jemand am Tisch etwas, nie die eigene Figur", () => {
       Object.assign(g, { wave, coins, waveReport: { ...g.waveReport, flawless, hpLeft } });
       const t = tableTalk(g);
       assert.notEqual(t.hero, hero);
+      const table = guests(g, t.hero);
+      assert.ok(table.includes(t.hero) && !table.includes(hero));
+      // In der Geschichte der Kaffeefahrt gibt es nur Oma und die Gründer
+      if (scenario === "kaffeefahrt" && !endless) assert.ok(table.length >= 3 && !table.some((h) => ["hilde", "rosi", "gerda"].includes(h)), String(table));
+      else assert.equal(table.length, 4);
       assert.ok(t.text.length > 10 && t.text.length <= 95, t.text);
     }
   }
