@@ -17,7 +17,7 @@ export default function GameCard({ game }: { game: GameListItem }) {
   return (
     <Link
       href={`/spiele/${game.slug}`}
-      className="group rounded-card border border-line bg-surface overflow-hidden flex flex-col hover:border-line-strong hover:bg-surface-2 transition-colors"
+      className="group rounded-card border border-line bg-surface overflow-hidden flex flex-col shadow-card hover:border-line-strong hover:bg-surface-2 transition-colors"
     >
       <div className="relative">
         <GameCover
@@ -70,8 +70,8 @@ export default function GameCard({ game }: { game: GameListItem }) {
             <span className="text-subtle">{game.ratingCount > 0 ? `${game.ratingCount} Bewertung${game.ratingCount === 1 ? "" : "en"}` : "Noch nicht bewertet"}</span>
           )}
           {game.playingCount > 0 && (
-            <span className="flex items-center gap-1 text-primary-fg/90 shrink-0" title="Mitglieder, die das gerade zocken">
-              <Users className="w-3 h-3" /> {game.playingCount}
+            <span className="flex items-center gap-1 font-bold text-success shrink-0" title="Mitglieder, die das gerade zocken">
+              <Users className="w-3 h-3" /> {game.playingCount}<span className="max-sm:sr-only"> am Start</span>
             </span>
           )}
         </div>

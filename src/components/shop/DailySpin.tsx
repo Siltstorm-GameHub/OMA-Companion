@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
-import CoinIcon from "@/components/CoinIcon";
+import { WheelArt } from "@/components/games/look";
 import type { WheelPrize } from "@/lib/shop-config";
 
 function useMidnightCountdown() {
@@ -17,7 +17,7 @@ function useMidnightCountdown() {
       const h = Math.floor(diff / 3_600_000);
       const m = Math.floor((diff % 3_600_000) / 60_000);
       const s = Math.floor((diff % 60_000) / 1_000);
-      setLabel(`${h}h ${m}m ${s}s`);
+      setLabel(h > 0 ? `${h} Std. ${m} Min.` : `${m} Min. ${s} Sek.`);
     }
     calc();
     const id = setInterval(calc, 1_000);
@@ -104,17 +104,20 @@ function playTick() {
 interface Props {
   alreadySpun:   boolean;
   lastResult:    { prizeLabel: string; prizeType: string } | null;
-  initialPoints: number;
   prizes: WheelPrize[];
+  /** Gewonnene Münzen, sobald das Rad steht */
+  onWin?: (coins: number) => void;
 }
 
-export default function DailySpin({ alreadySpun, lastResult, initialPoints, prizes }: Props) {
+export default function DailySpin({ alreadySpun, lastResult, prizes, onWin }: Props) {
   const countdown = useMidnightCountdown();
   const router = useRouter();
 
   const SEGMENTS = useMemo(() => buildSegments(prizes), [prizes]);
   const N = SEGMENTS.length;
   const SEG = 360 / N;
+
+  const best = Math.max(0, ...prizes.filter(p => p.type === "points").map(p => parseInt(p.value ?? "0", 10) || 0));
 
   // Anfangsdrehung: letztes Ergebnis zentrieren falls vorhanden
   const initialDeg = React.useMemo(() => {
@@ -127,7 +130,8 @@ export default function DailySpin({ alreadySpun, lastResult, initialPoints, priz
   const [spinning,  setSpinning]  = useState(false);
   const [done,      setDone]      = useState(alreadySpun);
   const [result,    setResult]    = useState(lastResult);
-  const [points,    setPoints]    = useState(initialPoints);
+  // Klein als Zeile, erst zum Drehen klappt das große Rad auf
+  const [open,      setOpen]      = useState(false);
   const [pointerDeg, setPointerDeg] = useState(0); // Zeiger-Ausschlag in Grad
 
   // Aktueller Rad-Winkel als Ref (live, kein Re-Render bei jedem Frame)
@@ -159,6 +163,7 @@ export default function DailySpin({ alreadySpun, lastResult, initialPoints, priz
 
   async function handleSpin() {
     if (done || spinning) return;
+    setOpen(true);
     setSpinning(true);
 
     try {
@@ -217,7 +222,7 @@ export default function DailySpin({ alreadySpun, lastResult, initialPoints, priz
 
           if (data.prize.type === "points") {
             const won = parseInt(data.prize.value ?? "0", 10);
-            if (won > 0) setPoints(p => p + won);
+            if (won > 0) onWin?.(won);
             toast.success(`🎰 ${data.prize.label} gewonnen!`);
             confetti({
               particleCount: 140,
@@ -262,34 +267,34 @@ export default function DailySpin({ alreadySpun, lastResult, initialPoints, priz
         }
       `}</style>
 
-      <div className="glass card-shine rounded-card border border-coin/15 overflow-hidden">
-        <div className="p-5 space-y-5">
-
-          {/* Header */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-control bg-coin-soft border border-coin/20 flex items-center justify-center shrink-0">
-              <span className="text-xl">🎡</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-fg">Täglicher Gratis-Spin</p>
-              <p className="text-xs text-subtle">Einmal täglich drehen — gewinne bis zu 200 Münzen!</p>
-            </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg shrink-0"
-              style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.15)" }}>
-              <CoinIcon size={18} />
-              <span className="text-sm font-bold text-coin tabular-nums">{points.toLocaleString("de-DE")}</span>
-            </div>
+      <div className="overflow-hidden rounded-card border border-coin/40 bg-coin-soft shadow-card">
+        <div className="flex items-center gap-3.5 p-3.5 sm:px-5">
+          <WheelArt className="size-14" />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-base font-extrabold text-fg">Glücksrad</h2>
+            <p className="text-xs text-muted sm:text-sm" aria-live="polite">
+              {spinning ? "Das Rad dreht sich …" : done
+                ? <>Heute: <b className="text-coin">{result?.prizeLabel ?? "schon gedreht"}</b>{countdown && <span className="block tabular-nums sm:inline sm:before:content-['·_']">nächster Dreh in {countdown}</span>}</>
+                : best > 0 ? `Heute noch frei: bis zu ${best.toLocaleString("de-DE")} Münzen` : "Heute noch frei"}
+            </p>
           </div>
+          {!done && (
+            <button type="button" onClick={handleSpin} disabled={spinning}
+              className="min-h-11 shrink-0 rounded-control bg-coin px-5 text-sm font-extrabold text-canvas transition hover:brightness-110 active:scale-[0.97] disabled:opacity-60">
+              {spinning ? "Dreht …" : "Drehen"}
+            </button>
+          )}
+        </div>
 
-          {/* Glücksrad */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative" style={{ width: 272 }}>
+        {open && (
+          <div className="result-pop flex justify-center pb-4">
+            <div className="relative" style={{ width: 272, clipPath: "inset(-60px -60px 0 -60px)" }}>
 
               {/* Glow-Ring außen */}
               <div
                 className={spinning ? "glow-pulse" : undefined}
                 style={{
-                  position: "absolute", inset: 4,
+                  position: "absolute", top: 4, left: 4, width: 264, height: 264,
                   borderRadius: "50%",
                   pointerEvents: "none",
                   boxShadow: spinning
@@ -437,33 +442,6 @@ export default function DailySpin({ alreadySpun, lastResult, initialPoints, priz
                 </svg>
               </div>
             </div>
-
-            {/* Drehen-Button */}
-            <button
-              onClick={handleSpin}
-              disabled={done || spinning}
-              className={`w-full max-w-[220px] py-3 rounded-control text-sm font-semibold transition-all ${
-                done
-                  ? "bg-line text-subtle border border-line cursor-not-allowed"
-                  : spinning
-                  ? "bg-amber-700/60 text-coin cursor-wait"
-                  : "bg-amber-500 hover:bg-amber-400 text-black active:scale-[0.97]"
-              }`}
-            >
-              {done ? "✓ Bereits gedreht" : spinning ? "🎡 Dreht…" : "🎡 Drehen!"}
-            </button>
-          </div>
-        </div>
-
-        {/* Ergebnis-Footer */}
-        {done && result && (
-          <div className="result-pop border-t border-line px-5 py-2.5 flex items-center justify-between gap-4">
-            <p className="text-xs text-subtle">
-              Ergebnis: <span className="text-coin font-medium">{result.prizeLabel}</span>
-            </p>
-            <p className="text-xs text-subtle shrink-0 tabular-nums">
-              {countdown ? `Nächster Spin in ${countdown}` : ""}
-            </p>
           </div>
         )}
       </div>

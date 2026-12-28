@@ -26,76 +26,62 @@ function CandidateCard({ c, rank, canInterest }: { c: ServerCandidate; rank: num
     .filter(Boolean) as string[];
 
   return (
-    <li className={`rounded-card glass p-4 space-y-3 border ${ready ? "border-primary/40" : "border-line"}`}>
+    <li className="space-y-2.5 py-3.5">
       <div className="flex items-start gap-3">
-        <span className="w-5 shrink-0 pt-2 text-xs font-bold text-subtle tabular-nums text-right">{rank}</span>
-        <GameCover game={c.name} coverUrl={c.coverUrl} className="w-16 h-10 shrink-0" rounded="rounded-lg" />
-        <div className="flex-1 min-w-0">
-          <Link href={`/spiele/${c.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-fg hover:text-primary-fg">
-            <span className="truncate">{c.name}</span> <ChevronRight className="w-3 h-3 shrink-0 text-subtle" />
+        <GameCover game={c.name} coverUrl={c.coverUrl} className="h-11 w-16 shrink-0" rounded="rounded-lg" fallbackVariant="plain" />
+        <div className="min-w-0 flex-1">
+          <Link href={`/spiele/${c.slug}`} className="flex w-fit max-w-full items-center gap-1 text-sm font-bold text-fg hover:text-primary-fg">
+            <span className="truncate">{rank}. {c.name}</span> <ChevronRight className="size-3 shrink-0 text-subtle" />
           </Link>
-          {facts.length > 0 && <p className="text-xs text-subtle truncate">{facts.join(" · ")}</p>}
-          <p className="text-xs text-muted mt-0.5">
-            {c.inCount} am Start · {c.wishCount} würden es holen · <span className="text-fg/90">{interest.regular + interest.casual} wären dabei</span>
-            {interest.regular > 0 && <> ({interest.regular} regelmäßig)</>}
-          </p>
+          {/* Stand bis zur Schwelle: das Wichtigste, deshalb direkt unter dem Namen */}
+          {ready
+            ? <p className="flex items-center gap-1 text-xs font-bold text-primary-fg"><Sparkles className="size-3" /> Genug Zusagen, das Team ist dran</p>
+            : <p className="text-xs text-muted"><b className="text-fg">{interest.regular + interest.casual} wären dabei</b>{missing && <>, es fehlen noch {missing.total > 0 ? missing.total : ""}{missing.total > 0 && missing.regular > 0 ? ", davon " : ""}{missing.regular > 0 ? `${missing.regular} regelmäßig` : ""}</>}</p>}
+          <p className="truncate text-xs text-subtle">{[...facts, `${c.inCount} am Start`, `${c.wishCount} würden es holen`].join(" · ")}</p>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="font-display text-xl font-extrabold text-fg leading-none tabular-nums" title="Score">{score}</p>
-          <p className="text-[11px] text-subtle">Punkte</p>
-        </div>
+        <span className="shrink-0 text-right text-xs tabular-nums text-subtle" title={c.source ? `Server-tauglich: ${SERVER_SOURCE_LABELS[c.source]}` : undefined}><b className="block text-base leading-none text-fg">{score}</b>Punkte</span>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
-        <div className="flex items-center gap-2 min-w-0">
-          {ready ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary-fg">
-              <Sparkles className="w-3 h-3" /> Bereit zum Einrichten
-            </span>
-          ) : missing && (
-            <span className="text-xs text-subtle">
-              Noch {missing.total > 0 ? `${missing.total} ${missing.total === 1 ? "Zusage" : "Zusagen"}` : ""}
-              {missing.total > 0 && missing.regular > 0 ? ", davon " : ""}
-              {missing.regular > 0 ? `${missing.regular} regelmäßig` : ""} bis zur Schwelle
-            </span>
-          )}
-          {c.people.length > 0 && (
-            <span className="flex -space-x-1.5" aria-label="Zugesagt haben">
-              {c.people.slice(0, 6).map(p => (
-                <span key={p.id} title={p.name} className="rounded-full ring-2 ring-[var(--bg-surface)]">
-                  <RankedAvatar userId={p.id} src={p.image} alt={p.name} size={22} />
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-        {canInterest && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-subtle">Ich wäre dabei:</span>
-            <ServerInterestButtons slug={c.slug} initial={interest} onChange={setInterest} size="sm" />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {canInterest && <ServerInterestButtons slug={c.slug} initial={interest} onChange={setInterest} />}
+        {c.people.length > 0 && (
+          <span className="flex -space-x-1.5" aria-label="Zugesagt haben">
+            {c.people.slice(0, 6).map(p => (
+              <span key={p.id} title={p.name} className="rounded-full ring-2 ring-[var(--bg-surface)]"><RankedAvatar userId={p.id} src={p.image} alt={p.name} size={24} /></span>
+            ))}
+          </span>
         )}
       </div>
-      {c.source && <p className="text-[11px] text-subtle -mt-1">Server-tauglich: {SERVER_SOURCE_LABELS[c.source]}</p>}
     </li>
   );
 }
 
+const FIRST = 5;
 /** Kandidaten für neue Community-Server (aus GameSwipe), mit offen erklärtem Score. */
 export default function ServerCandidates({ candidates, canInterest }: { candidates: ServerCandidate[]; canInterest: boolean }) {
   const w = SERVER_SCORE_WEIGHTS;
+  const [all, setAll] = useState(false);
   return (
-    <section id="kandidaten" className="space-y-3 scroll-mt-20">
+    <section id="kandidaten" className="scroll-mt-20 space-y-3 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
       <div>
-        <h2 className="text-base font-extrabold text-fg">Kandidaten für neue Server</h2>
-        <p className="text-xs text-muted mt-1">
-          Spiele aus GameSwipe, die sich für einen eigenen OMA-Server eignen und noch keinen haben. Sag „Ich wäre dabei“,
-          wenn du mitspielen würdest — geht der Server online, wird deine Bewerbung automatisch angelegt.
+        <h2 className="font-display text-lg font-extrabold text-fg">Welcher Server kommt als Nächstes?</h2>
+        <p className="mt-1 text-sm text-muted">
+          Sag, bei welchem Spiel du dabei wärst. Geht der Server online, wird deine Anfrage automatisch gestellt.
         </p>
       </div>
 
+      {candidates.length === 0 ? (
+        <p className="text-xs text-subtle">
+          Noch keine Kandidaten. Markiere in <Link href="/spiele" className="text-primary-fg hover:underline">GameSwipe</Link> Spiele
+          als server-tauglich, dann tauchen sie hier auf.
+        </p>
+      ) : (
+        <ol className="divide-y divide-line">
+          {(all ? candidates : candidates.slice(0, FIRST)).map((c, i) => <CandidateCard key={c.id} c={c} rank={i + 1} canInterest={canInterest} />)}
+        </ol>
+      )}
+      {!all && candidates.length > FIRST && <button type="button" onClick={() => setAll(true)} className="min-h-11 w-full rounded-control border border-line-strong text-sm font-bold text-fg hover:bg-surface-2">Alle {candidates.length} anzeigen</button>}
       <details className="rounded-control bg-surface-2 border border-line px-3 py-2 text-xs text-muted">
-        <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 text-fg/85">
+        <summary className="cursor-pointer select-none flex min-h-9 items-center gap-1.5 text-fg/85">
           <Info className="w-3.5 h-3.5" /> So entsteht die Reihenfolge
         </summary>
         <ul className="mt-2 space-y-0.5 list-disc pl-4">
@@ -107,17 +93,6 @@ export default function ServerCandidates({ candidates, canInterest }: { candidat
           <li>Fehlt ein Spiel? Auf der Spielseite unter „Mithelfen“ als server-tauglich markieren.</li>
         </ul>
       </details>
-
-      {candidates.length === 0 ? (
-        <p className="text-xs text-subtle">
-          Noch keine Kandidaten. Markiere in <Link href="/spiele" className="text-primary hover:text-primary-fg">GameSwipe</Link> Spiele
-          als server-tauglich, dann tauchen sie hier auf.
-        </p>
-      ) : (
-        <ol className="space-y-2">
-          {candidates.map((c, i) => <CandidateCard key={c.id} c={c} rank={i + 1} canInterest={canInterest} />)}
-        </ol>
-      )}
     </section>
   );
 }

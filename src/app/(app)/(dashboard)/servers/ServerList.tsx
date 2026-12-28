@@ -6,7 +6,7 @@ type Server = Parameters<typeof ServerCard>[0]["server"];
 // Reihenfolge kommt vom Server: online-Server zuerst, offline-Server danach (siehe getVisibleServers).
 export default function ServerList({ servers }: { servers: Server[] }) {
   return (
-    <div className="space-y-3">
+    <div className="grid items-start gap-3 md:grid-cols-2 lg:gap-4">
       {servers.map((server) => (
         <ServerCard key={server.id} server={server} />
       ))}

@@ -30,6 +30,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "gameserver", kind: "update",
+    text: "Die Gameserver haben große Karten mit Titelbild und freien Plätzen. Hast du Zugang, tippst du auf „Beitreten“ und siehst Adresse und Passwort. Sonst fragst du über „Zugang anfragen“ an. Darunter siehst du, wie viele Zusagen den nächsten Servern noch fehlen.",
+  },
+  {
+    date: "2026-12-28", feature: "shop", kind: "update",
+    text: "Im Shop stehen deine Münzen groß oben, direkt darunter das Glücksrad. Es klappt erst zum Drehen auf, und dein Gewinn ist sofort im Shop verfügbar. Am Handy schwebt die Vorschau unten im Bild, sobald du einen Artikel antippst.",
+  },
+  {
+    date: "2026-12-28", feature: "gameswipe", kind: "update",
+    text: "In der Spieleliste von GameSwipe liegen alle Filter hinter einem Knopf, und du siehst die Spiele viel früher. Gesetzte Filter stehen unter der Suche und verschwinden mit einem Tipp. „Wischen“ und „Was zocken wir?“ findest du jetzt oben.",
+  },
+  {
     date: "2026-12-28", feature: "blocks", kind: "update",
     text: "Die Blocks-Seite ist aufgeräumt: Solo und Versus stehen oben nebeneinander, mit deinem Monatsstand und offenen Räumen. Die Rangliste hat ein Siegertreppchen. Belohnungen, Monatsziele, frühere Sieger und Steuerung klappst du darunter auf.",
   },

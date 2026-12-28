@@ -1,23 +1,13 @@
 "use client";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { useState } from "react";
+import { buttonClasses } from "@/components/ui/button-styles";
 import GameCover from "@/components/GameCover";
 import ApplyButton from "./ApplyButton";
 import ServerCredentials from "./ServerCredentials";
 
 type Light = "green" | "yellow" | "red";
-
-const LIGHT_COLOR: Record<Light, string> = {
-  green: "#34d399",
-  yellow: "#fbbf24",
-  red: "#f87171",
-};
-
-const LIGHT_LABEL: Record<Light, string> = {
-  green: "Freie Plätze",
-  yellow: "Fast voll",
-  red: "Voll",
-};
+const LIGHT: Record<Light, string> = { green: "bg-[#60a5fa]", yellow: "bg-warning", red: "bg-danger" };
 
 type Server = {
   id: string;
@@ -38,109 +28,46 @@ type Server = {
   password?: string | null;
 };
 
-const PRESENCE_ONLINE = "#14b8a6"; // Marken-Teal, konsistent mit dem Presence-Dot-Konzept
-const PRESENCE_OFFLINE = "#52525b"; // neutrales Grau — "offline" ist kein Fehlerzustand, keine Warnfarbe
-
-// Presence-Dot auf dem Server-Cover (Discord/Slack-Muster): zeigt, ob der Server laut Admin-Schalter
-// online ist. Bewusst getrennt vom Kapazitätsbalken rechts, der die Plätze zeigt —
-// unterschiedliche Form (Dot auf Avatar vs. Balken im Textblock) und Bedeutung.
-function PresenceDot({ online }: { online: boolean }) {
-  return (
-    <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3" aria-hidden="true">
-      {online && (
-        <span
-          className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full opacity-60"
-          style={{ background: PRESENCE_ONLINE }}
-        />
-      )}
-      <span
-        className="relative inline-flex h-3 w-3 rounded-full border-2"
-        style={{
-          background: online ? PRESENCE_ONLINE : PRESENCE_OFFLINE,
-          borderColor: "var(--bg-surface)",
-        }}
-      />
-    </span>
-  );
-}
-
-// Kapazitätsbalken für freie Plätze — bewusst ein Balken statt eines Punkts,
-// damit er nicht mit dem Online/Offline-Presence-Dot verwechselt wird.
-// Ist der Server offline, ist die Belegungszahl nur noch ein historischer Wert
-// (niemand ist wirklich mehr drauf) — das wird optisch (grau) und per Text klargestellt.
-function CapacityBar({ occupied, maxSlots, light, isOffline }: { occupied: number; maxSlots: number; light: Light; isOffline: boolean }) {
-  const percent = maxSlots > 0 ? Math.min(100, (occupied / maxSlots) * 100) : 0;
-  return (
-    <div className="flex flex-col items-end gap-1 shrink-0 w-24" style={{ opacity: isOffline ? 0.5 : 1 }}>
-      <div className="flex items-baseline gap-1">
-        <span className="text-xs font-semibold text-white tabular-nums">{occupied}</span>
-        <span className="text-xs text-gray-500 tabular-nums">/ {maxSlots} Plätze</span>
-      </div>
-      <div className="w-full h-1.5 rounded-full bg-line overflow-hidden">
-        <div
-          className="h-full rounded-full transition-[width] duration-500 ease-out"
-          style={{ width: `${percent}%`, background: isOffline ? "#71717a" : LIGHT_COLOR[light] }}
-        />
-      </div>
-      <span className="text-xs font-medium" style={{ color: isOffline ? "#71717a" : LIGHT_COLOR[light] }}>
-        {isOffline ? "Zuletzt bekannt" : LIGHT_LABEL[light]}
-      </span>
-    </div>
-  );
-}
-
 export default function ServerCard({ server }: { server: Server }) {
-  const showCredentials = server.myStatus === "approved" && !!server.host;
-  const isOffline = !server.online;
+  const [open, setOpen] = useState(false);
+  const { online, occupied, maxSlots, available } = server;
+  const approved = server.myStatus === "approved" && !!server.host;
+  const used = maxSlots > 0 ? Math.min(100, (occupied / maxSlots) * 100) : 0;
 
   return (
-    <motion.div
-      layout
-      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-      className="rounded-card glass p-4 space-y-3 transition-[opacity,filter,box-shadow] duration-300 hover:shadow-[var(--shadow-card-hover)]"
-      style={{
-        border: "1px solid var(--color-line)",
-        opacity: isOffline ? 0.55 : 1,
-        filter: isOffline ? "grayscale(0.6)" : "none",
-      }}
-    >
-      <div className="flex items-start gap-3">
-        <div className="relative shrink-0">
-          <GameCover game={server.game} className="w-10 h-10" rounded="rounded-lg" />
-          <PresenceDot online={server.online} />
+    <article className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <div className="relative">
+        <GameCover game={server.game} className={`h-32 w-full ${online ? "" : "opacity-50 grayscale"}`} rounded="rounded-none" fallbackVariant="plain" />
+        <div className="absolute inset-0 bg-[linear-gradient(#0000_20%,#0a0a10e6)]" />
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white">
+          <span aria-hidden className={`size-2 rounded-full ${online ? "bg-success" : "bg-zinc-400"}`} />{online ? "Online" : "Offline"}
+        </span>
+        <div className="absolute inset-x-4 bottom-3">
+          <h2 className="truncate font-display text-lg font-extrabold leading-tight text-white">{server.name}</h2>
+          <Link href={`/spiele/finde?name=${encodeURIComponent(server.game)}`} className="block w-fit max-w-full truncate text-sm text-white/85 hover:underline" title="In der Spieleliste ansehen">{server.game}</Link>
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-white truncate">{server.name}</p>
-          <Link href={`/spiele/finde?name=${encodeURIComponent(server.game)}`} className="block w-fit text-xs text-gray-500 hover:text-primary-fg transition-colors" title="In der Spieleliste ansehen">
-            {server.game}
-          </Link>
-          {server.online ? (
-            <p className="text-xs mt-1" style={{ color: PRESENCE_ONLINE }}>Server online</p>
-          ) : (
-            <p className="text-xs text-gray-500 mt-1">Server offline</p>
-          )}
-          {server.description && <p className="text-xs text-gray-400 mt-1">{server.description}</p>}
-        </div>
+      </div>
+
+      <div className="space-y-3 p-4">
+        {server.description && <p className="text-sm text-muted">{server.description}</p>}
         {!server.openAccess && (
-          <CapacityBar occupied={server.occupied} maxSlots={server.maxSlots} light={server.light} isOffline={isOffline} />
+          <div className="flex items-center gap-3">
+            <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3"><div className={`h-full rounded-full ${online ? LIGHT[server.light] : "bg-zinc-500"}`} style={{ width: `${used}%` }} /></div>
+            <span className="shrink-0 text-xs font-bold tabular-nums text-fg">{available > 0 ? `${available} von ${maxSlots} Plätzen frei` : `Alle ${maxSlots} Plätze belegt`}</span>
+          </div>
+        )}
+
+        {approved ? (
+          <>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={buttonClasses("primary", "md", "min-h-11! w-full")}>
+              {open ? "Zugangsdaten ausblenden" : online ? "Beitreten" : "Zugangsdaten anzeigen"}
+            </button>
+            {open && <ServerCredentials serverId={server.id} joinInstructions={server.joinInstructions} host={server.host} port={server.port} password={server.password} />}
+          </>
+        ) : (
+          <ApplyButton serverId={server.id} status={server.myStatus} isFull={available <= 0} waitlistPosition={server.waitlistPosition} />
         )}
       </div>
-
-      <div className="flex items-center justify-end pt-1 border-t border-line">
-        {!showCredentials && (
-          <ApplyButton serverId={server.id} status={server.myStatus} isFull={server.available <= 0} waitlistPosition={server.waitlistPosition} />
-        )}
-      </div>
-
-      {showCredentials && (
-        <ServerCredentials
-          serverId={server.id}
-          joinInstructions={server.joinInstructions}
-          host={server.host}
-          port={server.port}
-          password={server.password}
-        />
-      )}
-    </motion.div>
+    </article>
   );
 }

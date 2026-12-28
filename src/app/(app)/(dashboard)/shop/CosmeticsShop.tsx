@@ -1,14 +1,14 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { buttonClasses } from "@/components/ui/button-styles";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { AreaHeader } from "@/components/games/look";
+import DailySpin from "@/components/shop/DailySpin";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import CoinIcon from "@/components/CoinIcon";
 import Shortfall from "@/components/shop/Shortfall";
 import { Tabs } from "@/components/admin/Tabs";
-import { Check, ChevronRight, Clock, Crown, Lock, Sparkles, Undo2 } from "@/components/icons";
+import { Check, ChevronRight, Clock, Coins, Crown, Lock, Sparkles, Undo2 } from "@/components/icons";
 import { CosmeticName, CosmeticTitle } from "@/components/cosmetics/CosmeticName";
 import LookPreview, { PreviewAvatar, lookOfSet } from "@/components/cosmetics/LookPreview";
 import { setCachedLook } from "@/components/cosmetics/useUserLook";
@@ -87,11 +87,13 @@ const GRID = "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3";
 
 type MainTab = "highlights" | "sets" | "all" | "owned";
 
-export default function CosmeticsShop({ userId, displayName, image, initial }: {
+export default function CosmeticsShop({ userId, displayName, image, initial, wheel }: {
   userId: string;
   displayName: string;
   image: string | null;
   initial: ShopState;
+  /** Tägliches Glücksrad; ein Gewinn zählt gleich zum Kontostand */
+  wheel: Omit<ComponentProps<typeof DailySpin>, "onWin">;
 }) {
   const router = useRouter();
   const [state, setState] = useState(initial);
@@ -198,6 +200,12 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
     }
   }
 
+  /** Handy: die Karte über die schwebende Vorschau holen, damit der Kaufknopf frei bleibt */
+  function keepInView(el: Element) {
+    const card = el.closest("[data-card]");
+    requestAnimationFrame(() => card?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+
   function showItem(id: string) {
     setPreviewSet(null);
     setPreview(p => (p === id ? null : id));
@@ -239,7 +247,7 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
       action = (
         <div className="flex gap-1.5">
           <button onClick={() => buy(item)} disabled={!!busy}
-            className="flex-1 min-h-10 rounded-control text-sm font-bold text-canvas bg-coin hover:bg-amber-300 transition-colors disabled:opacity-50">
+            className="flex-1 min-h-10 rounded-control text-sm font-bold text-canvas bg-success hover:brightness-110 transition disabled:opacity-50">
             {isBusy ? "…" : "Kaufen!"}
           </button>
           <button onClick={() => setConfirmBuy(null)} disabled={!!busy} aria-label="Abbrechen"
@@ -251,11 +259,11 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
     } else {
       action = (
         <button
-          onClick={() => { setConfirmBuy(item.id); setPreviewSet(null); setPreview(item.id); }}
+          onClick={e => { setConfirmBuy(item.id); setPreviewSet(null); setPreview(item.id); keepInView(e.currentTarget); }}
           disabled={!!busy}
-          className="w-full flex min-h-10 items-center justify-center gap-1.5 rounded-control text-sm font-bold transition-colors text-coin bg-coin-soft border border-coin/25 hover:bg-coin/20"
+          className="w-full flex min-h-10 items-center justify-center gap-1.5 rounded-control text-sm font-bold transition text-canvas bg-coin hover:brightness-110"
         >
-          <CoinIcon size={13} /> {fmt(a.price ?? 0)}
+          <Coins className="size-4" /> {fmt(a.price ?? 0)}
           {a.discountPct && a.basePrice !== null && <span className="text-xs line-through opacity-60">{fmt(a.basePrice)}</span>}
         </button>
       );
@@ -266,9 +274,10 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
         key={item.id}
         role="button"
         tabIndex={0}
-        onClick={() => showItem(item.id)}
+        data-card
+        onClick={e => { showItem(item.id); keepInView(e.currentTarget); }}
         onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showItem(item.id); } }}
-        className={`relative rounded-card bg-surface p-3 flex flex-col gap-2.5 cursor-pointer transition-colors border ${
+        className={`relative scroll-mt-20 rounded-card bg-surface p-3 max-lg:scroll-mb-64 flex flex-col gap-2.5 cursor-pointer transition-colors border ${
           isEquipped ? "border-primary/60" : isPreviewed ? "border-fg/40" : "border-line hover:border-line-strong"
         }`}
         title={isUnlockItem && !isOwned && requirement ? requirement : undefined}
@@ -297,9 +306,10 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
     return (
       <div key={s.id}
         role="button" tabIndex={0}
-        onClick={() => showSet(s.id)}
+        data-card
+        onClick={e => { showSet(s.id); keepInView(e.currentTarget); }}
         onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showSet(s.id); } }}
-        className={`glass rounded-card p-3 flex flex-col gap-3 cursor-pointer border transition-all ${isPreviewed ? "border-white/30" : "border-transparent hover:border-line-strong"}`}
+        className={`glass scroll-mt-20 rounded-card p-3 max-lg:scroll-mb-64 flex flex-col gap-3 cursor-pointer border transition-all ${isPreviewed ? "border-white/30" : "border-transparent hover:border-line-strong"}`}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -330,7 +340,7 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
           ) : confirmBuy === confirmKey ? (
             <div className="flex gap-1.5">
               <button onClick={() => buySet(s.id)} disabled={!!busy}
-                className="flex-1 min-h-10 rounded-control text-sm font-bold text-canvas bg-coin hover:bg-amber-300 transition-colors disabled:opacity-50">
+                className="flex-1 min-h-10 rounded-control text-sm font-bold text-canvas bg-success hover:brightness-110 transition disabled:opacity-50">
                 {busy === s.id ? "…" : `${s.missing.length} Artikel kaufen!`}
               </button>
               <button onClick={() => setConfirmBuy(null)} disabled={!!busy} aria-label="Abbrechen"
@@ -340,11 +350,11 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
             <Shortfall price={s.price} balance={state.balance} basePrice={s.price < s.fullPrice ? s.fullPrice : null} />
           ) : (
             <button
-              onClick={() => { setConfirmBuy(confirmKey); setPreview(null); setPreviewSet(s.id); }}
+              onClick={e => { setConfirmBuy(confirmKey); setPreview(null); setPreviewSet(s.id); keepInView(e.currentTarget); }}
               disabled={!!busy}
-              className="w-full flex min-h-10 items-center justify-center gap-1.5 rounded-control text-sm font-bold transition-colors text-coin bg-coin-soft border border-coin/25 hover:bg-coin/20"
+              className="w-full flex min-h-10 items-center justify-center gap-1.5 rounded-control text-sm font-bold transition text-canvas bg-coin hover:brightness-110"
             >
-              <CoinIcon size={13} /> {fmt(s.price)}
+              <Coins className="size-4" /> {fmt(s.price)}
               {s.price < s.fullPrice && <span className="text-xs line-through opacity-60">{fmt(s.fullPrice)}</span>}
               {s.missing.length < set.items.length && <span className="text-xs opacity-70">· {s.missing.length} fehlen</span>}
             </button>
@@ -363,36 +373,28 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
   ];
 
   return (
-    <div className="space-y-5">
-      {/* Kopf */}
-      <PageHeader
-        title="Shop"
-        description="Gib deine Münzen aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben."
-        actions={<>
-          <a href="#gluecksrad" className={buttonClasses("secondary", "md")}>Glücksrad</a>
-          <Link href="/points" title="Woher kommen Münzen?"
-            className="group inline-flex min-h-10 items-center gap-2 rounded-control border border-coin/30 bg-coin-soft px-3 transition-colors hover:border-coin/50">
-            <CoinIcon size={18} />
-            <span className="text-base font-extrabold text-coin tabular-nums">{fmt(state.balance)}</span>
-            <span className="flex items-center gap-0.5 border-l border-coin/30 pl-2 text-xs font-semibold text-coin/80 group-hover:text-coin">
-              Münzen verdienen <ChevronRight className="size-3.5" />
-            </span>
-          </Link>
-        </>}
-      />
+    <div className={`space-y-5 ${hasPreview ? "max-lg:pb-40" : ""}`}>
+      <AreaHeader area="shop" art={<span className="lg:hidden"><PreviewAvatar look={currentLook} image={image} name={displayName} size={72} /></span>}>
+        <p className="mt-2 flex items-center gap-2 text-2xl font-extrabold tabular-nums text-coin sm:text-3xl" aria-label={`${fmt(state.balance)} Münzen`}><CoinIcon size={28} /> {fmt(state.balance)}</p>
+        <Link href="/points" className="mt-1 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-white/90 underline-offset-4 hover:underline">Wie verdiene ich Münzen? <ChevronRight className="size-3.5" /></Link>
+      </AreaHeader>
+
+      <section id="gluecksrad" aria-label="Glücksrad" className="scroll-mt-24">
+        <DailySpin {...wheel} onWin={won => setState(s => ({ ...s, balance: s.balance + won }))} />
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[17rem_1fr] gap-5 items-start">
-        {/* ── Vorschau (Desktop: bleibt beim Scrollen stehen) ── */}
-        <aside className="lg:sticky lg:top-[5.5rem] space-y-3">
+        {/* ── Vorschau (Desktop: bleibt beim Scrollen stehen; Handy: schwebt über der Navigation, solange etwas angetippt ist) ── */}
+        <aside aria-label="Vorschau" className={`space-y-2 lg:sticky lg:top-[5.5rem] lg:space-y-3 ${hasPreview ? "max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:mx-auto max-lg:max-w-md max-lg:rounded-card max-lg:bg-surface max-lg:p-2 max-lg:shadow-pop" : "max-lg:hidden"}`}>
           <div className={`relative rounded-card border transition-colors ${hasPreview ? "border-coin/40" : "border-line-strong"}`}>
-            <LookPreview look={previewLook} image={image} name={displayName} size={72} className="!rounded-card !border-0 min-h-[7rem]" />
+            <LookPreview look={previewLook} image={image} name={displayName} size={64} className="!rounded-card !border-0 lg:min-h-[7rem]" />
             <span className={`absolute top-2 right-2 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${hasPreview ? "bg-amber-400 text-black" : "bg-line text-fg/85"}`}>
               {hasPreview ? "Vorschau" : "Aktuell"}
             </span>
           </div>
           {hasPreview ? (
             <button onClick={() => { setPreview(null); setPreviewSet(null); }}
-              className="w-full flex items-center justify-center gap-1 text-xs text-muted hover:text-fg py-1.5 rounded-lg bg-line transition-colors">
+              className="w-full flex items-center justify-center gap-1 text-xs text-muted hover:text-fg py-1.5 max-lg:min-h-10 rounded-lg bg-line transition-colors">
               <Undo2 className="w-3 h-3" /> Vorschau zurücksetzen
             </button>
           ) : (
@@ -429,6 +431,7 @@ export default function CosmeticsShop({ userId, displayName, image, initial }: {
             className="overflow-x-auto scrollbar-none whitespace-nowrap"
             tabs={tabs}
           />
+          <p className="text-xs text-subtle lg:hidden">Tippe auf einen Artikel, um ihn an deinem Profil zu sehen.</p>
 
           {tab === "highlights" && (
             <div className="space-y-6">

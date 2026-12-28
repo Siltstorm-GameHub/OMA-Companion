@@ -90,7 +90,7 @@ export const PREF_CATEGORIES: PrefCategoryInfo[] = [
   { key: "quest",        group: "belohnungen", icon: "star",    label: "Quests",          desc: "Neue Wochenquests, geschaffte Quests und das Monatsziel." },
   { key: "badge",        group: "belohnungen", icon: "award",   label: "Battle Cards",    desc: "Stufenaufstieg deiner Community-Karte." },
   { key: "game",         group: "belohnungen", icon: "gamepad", label: "GameSwipe & Spiele", desc: "Angebote, Drop der Woche, neue Karten und Spiele-Matches." },
-  { key: "server",       group: "belohnungen", icon: "server",  label: "Gameserver",      desc: "Bewerbungen auf OMA-Server: freigeschaltet, abgelehnt, neuer Server." },
+  { key: "server",       group: "belohnungen", icon: "server",  label: "Gameserver",      desc: "Anfragen für OMA-Server: freigeschaltet, abgelehnt, neuer Server." },
   { key: "clip",         group: "community", icon: "clip",      label: "Clips",           desc: "Abstimmung und Ergebnisse von Clip des Monats und Clip des Jahres." },
   { key: "board",        group: "community", icon: "briefcase", label: "Community-Board & Jobs", desc: "Ideen und Abstimmungen, Coaching, Interviews, Foto- und Werbeaufträge, Meldungen zu deinen Beiträgen." },
   { key: "community",    group: "community", icon: "sparkles",  label: "Community",       desc: "Geburtstage, Nachricht und Umfrage des Tages, Monats- und Jahresrückblick." },

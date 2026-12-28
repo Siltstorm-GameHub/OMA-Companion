@@ -231,7 +231,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "gameserver", kind: "feature", area: "games", title: "Gameserver", icon: "Server",
     summary: "Die Gameserver der Community — mit Status und Abstimmung über neue.",
     href: "/servers", routes: ["/servers"],
-    body: "Hier siehst du alle Gameserver der Community mit Adresse und Status. Neue Server werden als Kandidaten vorgeschlagen, die Community stimmt ab.",
+    body: "Hier siehst du alle Gameserver der Community mit Status und freien Plätzen. Über **„Zugang anfragen“** meldest du dich an. Sobald das Team zustimmt, zeigt dir **„Beitreten“** Adresse und Passwort. Darunter stehen die Spiele, die als Nächstes einen Server bekommen könnten. Sag dort, ob du gelegentlich oder regelmäßig dabei wärst.",
   },
 
   // ── Games ───────────────────────────────────────────────────────────────────
@@ -307,7 +307,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "shop", kind: "feature", area: "games", title: "Shop und Glücksrad", icon: "ShoppingBag",
     summary: "Münzen gegen Profilrahmen, Auren, Titel und mehr tauschen.",
     href: "/shop", routes: ["/shop"], membersOnly: true,
-    body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge oder dein Ansehen frei. Einmal am Tag drehst du das **Glücksrad**.",
+    body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge oder dein Ansehen frei. Einmal am Tag drehst du oben das **Glücksrad**. Tippst du einen Artikel an, siehst du ihn an deinem Profil, bevor du kaufst.",
   },
 
   // ── Streaming ───────────────────────────────────────────────────────────────
