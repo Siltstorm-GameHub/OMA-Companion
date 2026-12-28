@@ -22,6 +22,8 @@ export interface Campaign {
   /** Endbildschirm nach dem Sieg */
   won: string;
   length: CampaignLength;
+  /** Echtes Event, von dem die Geschichte erzählt. Fehlt es, gibt es keine Verknüpfung */
+  eventId?: string;
   /** Sitzen die Gründer in den Räumen aus Kapitel 1? */
   founders: boolean;
   /** Je Abschnitt (SECTIONS) */
@@ -80,10 +82,10 @@ const oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as
 
 /** Macht aus allem, was von außen kommt, eine gültige Kampagne: Unbekanntes fällt weg, zu Langes wird gekürzt */
 export function cleanCampaign(raw: unknown): Campaign {
-  const o = obj(raw), base = newCampaign(), waves = list(o.waves), rooms = list(o.rooms), scenes = list(o.scenes), bosses = list(o.bosses);
+  const o = obj(raw), base = newCampaign(), waves = list(o.waves), rooms = list(o.rooms), scenes = list(o.scenes), bosses = list(o.bosses), eventId = typeof o.eventId === "string" && /^[\w-]{1,40}$/.test(o.eventId) ? o.eventId : undefined;
   return {
     title: text(o.title, LIMITS.title), story: text(o.story, LIMITS.story), villain: text(o.villain, LIMITS.villain) || base.villain, won: text(o.won, LIMITS.won),
-    length: oneOf(o.length, ["kurz", "lang"] as const, "kurz"), founders: o.founders !== false,
+    length: oneOf(o.length, ["kurz", "lang"] as const, "kurz"), ...(eventId && { eventId }), founders: o.founders !== false,
     rooms: base.rooms.map((r, i) => oneOf(rooms[i], Object.keys(ROOMS) as RoomId[], r)),
     bosses: [oneOf(bosses[0], BOSS_CHOICE[0], base.bosses[0]), oneOf(bosses[1], BOSS_CHOICE[1], base.bosses[1])],
     waves: base.waves.map((_, i) => {

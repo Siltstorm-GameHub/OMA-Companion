@@ -25,6 +25,32 @@ export interface EventRecapDraft {
 const name = (u: { username: string | null; name: string | null }) => u.username ?? u.name ?? "Mitglied";
 const oneLine = (s: string) => plainExcerpt(s, 220).replace(/\s+/g, " ").trim();
 
+/** Meistgelikte Kommentare und Ergänzungen zu Beiträgen über das Event */
+async function topQuotes(reportIds: string[]) {
+  const [comments, contributions] = reportIds.length === 0 ? [[], []] : await Promise.all([
+    prisma.communityBoardComment.findMany({
+      where: { entityType: "report", entityId: { in: reportIds } },
+      select: { bodyMarkdown: true, author: { select: { username: true, name: true } }, _count: { select: { votes: true } } },
+      take: 100,
+    }),
+    prisma.jobReportContribution.findMany({
+      where: { reportId: { in: reportIds } },
+      select: { bodyMarkdown: true, author: { select: { username: true, name: true } }, _count: { select: { votes: true } } },
+      take: 100,
+    }),
+  ]);
+  return [...comments, ...contributions]
+    .filter(q => q.bodyMarkdown.trim().length >= 12)
+    .sort((a, b) => b._count.votes - a._count.votes)
+    .slice(0, QUOTE_LIMIT)
+    .map(q => ({ text: oneLine(q.bodyMarkdown), name: name(q.author) }));
+}
+
+/** Dieselben Zitate für den OMAgeddon-Workshop */
+export async function eventQuotes(eventId: string) {
+  return topQuotes((await prisma.jobReport.findMany({ where: { eventId, isDraft: false, hiddenByAdminAt: null }, select: { id: true } })).map(r => r.id));
+}
+
 export async function buildEventRecap(eventId: string, baseUrl: string): Promise<EventRecapDraft | null> {
   const facts = await getEventFacts(eventId);
   if (!facts) return null;
@@ -49,24 +75,7 @@ export async function buildEventRecap(eventId: string, baseUrl: string): Promise
     .sort((a, b) => b.score - a.score)
     .slice(0, IMAGE_LIMIT);
 
-  // Zitate: meistgelikte Kommentare und Ergänzungen zu Beiträgen über das Event
-  const reportIds = reports.map(r => r.id);
-  const [comments, contributions] = reportIds.length === 0 ? [[], []] : await Promise.all([
-    prisma.communityBoardComment.findMany({
-      where: { entityType: "report", entityId: { in: reportIds } },
-      select: { bodyMarkdown: true, author: { select: { username: true, name: true } }, _count: { select: { votes: true } } },
-      take: 100,
-    }),
-    prisma.jobReportContribution.findMany({
-      where: { reportId: { in: reportIds } },
-      select: { bodyMarkdown: true, author: { select: { username: true, name: true } }, _count: { select: { votes: true } } },
-      take: 100,
-    }),
-  ]);
-  const quotes = [...comments, ...contributions]
-    .filter(q => q.bodyMarkdown.trim().length >= 12)
-    .sort((a, b) => b._count.votes - a._count.votes)
-    .slice(0, QUOTE_LIMIT);
+  const quotes = await topQuotes(reports.map(r => r.id));
 
   const date = formatBerlinDate(facts.startAt, { day: "2-digit", month: "long", year: "numeric" });
   const lines: string[] = [];
@@ -87,7 +96,7 @@ export async function buildEventRecap(eventId: string, baseUrl: string): Promise
 
   if (quotes.length > 0) {
     lines.push("", "## Stimmen aus der Community");
-    for (const q of quotes) lines.push(`> „${oneLine(q.bodyMarkdown)}“ — ${name(q.author)}`, "");
+    for (const q of quotes) lines.push(`> „${q.text}“ — ${q.name}`, "");
     lines.pop();
   }
 

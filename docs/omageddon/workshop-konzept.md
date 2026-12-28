@@ -17,7 +17,7 @@ Machbar, und das Spiel ist gut darauf vorbereitet: Wellen, Räume und Szenen sin
 | Gegner | Je Welle bis zu 4 Arten aus den vorhandenen, dazu „ruhig“, „normal“ oder „voll“ | |
 | Endgegner | Kurz: Vollautomat oder Küchenwunder am Schluss. Lang: einer davon in Welle 5, RABATTO in Welle 10 | ALLY, sobald Kapitel 2 für alle offen ist |
 | Ansagen | Ein Satz vor jeder Welle, Sprecher frei benennbar | |
-| Verknüpfung | | Echtes Event der App |
+| Verknüpfung | Echtes Event der App (gebaut 28.12.2026) | |
 
 ## Was bewusst nicht geht
 
@@ -41,6 +41,12 @@ Mitglieder finden die Kampagnen in einem eigenen Bereich „Geschichten“ neben
 - Die Kampagne merkt sich ein Event. Auf dessen Seite erscheint „Diese Geschichte spielen“, in der Kampagne ein Link zurück zum Event. Unsichtbare Events lassen sich nicht verknüpfen.
 - Der Workshop zeigt beim Schreiben die Fakten daneben: Datum, Spiel, Platzierungen, MVP und beliebte Zitate. Für den Event-Rückblick gibt es das schon (`event-recap.ts`).
 - Den Text schreibt weiter ein Mensch. Eine automatische Geschichte würde nach Statistik klingen.
+
+**Gebaut am 28.12.2026** (`story-events.ts`): Die Kennung des Events steht in der Kampagne und wird mit ihr veröffentlicht. Verknüpfen lassen sich nur sichtbare Events, die schon gespielt sind. Wird ein Event später ausgeblendet, verschwindet der Link von selbst, die Geschichte bleibt spielbar.
+
+## Statistik
+
+**Gebaut am 28.12.2026** (`story-stats.ts`): Die Übersicht im Workshop zeigt je Kampagne, wie viele Mitglieder sie gespielt und geschafft haben, die höchste geschaffte Stufe und in welcher Welle ohne Sieg meist Schluss war. Grundlage sind die gespeicherten Bestwerte. Abgebrochene Läufe und Probeläufe fehlen, Läufe von Admins zählen mit, und wie oft jemand gespielt hat, wird nicht gespeichert.
 
 ## Echte Mitglieder
 
@@ -92,7 +98,7 @@ Lokal mit dem automatischen Testspieler, Altmeisterin mit Stricknadeln, 40 Läuf
 | Stufe | Inhalt | Aufwand | Nutzen | Risiko |
 |---|---|---|---|---|
 | 1 | Workshop für Admins: Grunddaten, Szenen, Wellen aus Vorlagen, Probespielen, Veröffentlichen, Bereich „Geschichten“ | groß | hoch | mittel: Umbau an der Prüfung der Läufe, durch Tests gut absicherbar |
-| 2 | Event verknüpfen, Mitglieder mit Zustimmung | mittel | hoch, hier liegt das eigentliche Ziel | mittel: Persönlichkeitsrechte |
+| 2 | Event verknüpfen (gebaut), Mitglieder mit Zustimmung | mittel | hoch, hier liegt das eigentliche Ziel | mittel: Persönlichkeitsrechte |
 | 3 | Workshop für alle öffnen, Freigabe durch die dargestellten User oder Admins | mittel | offen | hoch: Moderation und Pflege |
 | 4 | Neue Räume, Figuren und Endgegner als Bausteine | je Stück klein bis mittel | mittel | gering |
 

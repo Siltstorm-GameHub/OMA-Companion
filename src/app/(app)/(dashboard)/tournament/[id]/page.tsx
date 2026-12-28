@@ -57,6 +57,8 @@ import { loadSeriesContext } from "@/lib/series-context";
 import SeriesStrip from "./SeriesStrip";
 import EventCategoryBadge from "@/components/EventCategoryBadge";
 import EventSummarySection from "@/components/EventSummarySection";
+import { EventStoryCard } from "@/components/omageddon/EventStoryCard";
+import { cachedStories } from "@/lib/omageddon/stories-cache";
 import EventPostsSection from "@/components/EventPostsSection";
 import IdeaFromButton from "@/components/community-jobs/IdeaFromButton";
 import { getGameListInfo } from "@/lib/games/service";
@@ -1514,6 +1516,14 @@ export default async function TournamentDetailPage({
     <div className="mb-5"><EventSummarySection summary={event.summary} /></div>
   ) : null;
 
+  // Kampagnen aus dem OMAgeddon-Workshop, die von diesem Event erzählen (Liste ist zwischengespeichert)
+  const stories = (await cachedStories()).filter((s) => s.campaign.eventId === event.id);
+  const storyNode = stories.length > 0 ? (
+    <section aria-label="Geschichte zum Event" className="mb-5 space-y-3">
+      {stories.map((s) => <EventStoryCard key={s.id} story={s} />)}
+    </section>
+  ) : null;
+
   // Ein Bereich für alle Beiträge zum Event — Werbung, Fotos & Clips und Berichte sind ein Typ.
   const postsNode = (
     <div id="beitraege" className="scroll-mt-36">
@@ -1847,7 +1857,7 @@ export default async function TournamentDetailPage({
     myMatch: myMatchNode, myResult: myResultNode, howTo: howToNode, description: descriptionNode, rules: rulesNode,
     stream: streamNode, communityPolls: communityPollsNode, gameVote: gameVoteNode, blocks: blocksNode,
     tournament: <>{teamsNode}{tournamentNode}</>, comments: commentsNode, prediction: predictionNode, wanderpokal: wanderpokalNode, polls: pollsNode,
-    posts: postsNode, results: resultsNode, summary: summaryNode, clip: clipNode,
+    posts: postsNode, results: resultsNode, summary: summaryNode, story: storyNode, clip: clipNode,
   };
 
   // (4) Seitenspalte ab xl: Für dich, Streams, Teilnehmer — klebt beim Scrollen

@@ -29,7 +29,7 @@ export const isPrePhase = (p: PagePhase) => p === "before" || p === "drawn";
 export type SectionKey =
   | "myMatch" | "myResult" | "howTo" | "description" | "rules" | "stream" | "communityPolls" | "gameVote"
   | "blocks" | "tournament" | "comments" | "prediction" | "wanderpokal" | "polls" | "posts" | "results"
-  | "summary" | "clip";
+  | "summary" | "story" | "clip";
 
 export const SECTION_ORDER: Record<PagePhase, SectionKey[]> = {
   // Vor dem Start: Ablauf und Regeln direkt unter der Beschreibung
@@ -38,6 +38,6 @@ export const SECTION_ORDER: Record<PagePhase, SectionKey[]> = {
   drawn: ["myMatch", "howTo", "tournament", "wanderpokal", "comments", "stream", "description", "rules", "communityPolls", "blocks", "prediction", "polls", "posts"],
   // Live: dein Match → Turnier → Streams → Rest
   live: ["myMatch", "tournament", "stream", "results", "wanderpokal", "communityPolls", "blocks", "comments", "polls", "prediction", "description", "rules", "posts"],
-  voting: ["polls", "myResult", "communityPolls", "results", "stream", "myMatch", "tournament", "comments", "blocks", "posts", "prediction", "description", "rules", "wanderpokal"],
-  after: ["myResult", "results", "wanderpokal", "communityPolls", "summary", "clip", "posts", "comments", "polls", "tournament", "blocks", "prediction", "description", "rules"],
+  voting: ["polls", "myResult", "communityPolls", "results", "story", "stream", "myMatch", "tournament", "comments", "blocks", "posts", "prediction", "description", "rules", "wanderpokal"],
+  after: ["myResult", "results", "wanderpokal", "communityPolls", "summary", "story", "clip", "posts", "comments", "polls", "tournament", "blocks", "prediction", "description", "rules"],
 };

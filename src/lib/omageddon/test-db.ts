@@ -10,7 +10,7 @@ function match(r: Row, w: Where): boolean {
     // Zusammengesetzter Schlüssel (userId_season)
     if (!(k in r) && v && typeof v === "object" && k.includes("_")) return match(r, v as Where);
     if (v === null || typeof v !== "object" || v instanceof Date) return cmp(r[k], v) === 0;
-    return Object.entries(v).every(([op, x]) => (op === "not" ? r[k] !== x : op === "gt" ? cmp(r[k], x) > 0 : op === "gte" ? cmp(r[k], x) >= 0 : op === "lt" ? cmp(r[k], x) < 0 : op === "lte" ? cmp(r[k], x) <= 0 : op === "in" ? (x as unknown[]).includes(r[k]) : false));
+    return Object.entries(v).every(([op, x]) => (op === "not" ? r[k] !== x : op === "gt" ? cmp(r[k], x) > 0 : op === "gte" ? cmp(r[k], x) >= 0 : op === "lt" ? cmp(r[k], x) < 0 : op === "lte" ? cmp(r[k], x) <= 0 : op === "startsWith" ? String(r[k]).startsWith(x as string) : op === "contains" ? String(r[k]).includes(x as string) : op === "in" ? (x as unknown[]).includes(r[k]) : false));
   });
 }
 
@@ -47,6 +47,7 @@ export function testDb() {
     omageddonScenario: table({ bestScore: 0 }),
     omageddonCampaign: table({ status: "entwurf", version: 0, publishedAt: null, updatedAt: new Date(0) }, ["id"]),
     omageddonCampaignVersion: table({}, ["campaignId", "version"]),
+    event: table({ hidden: false, series: null, status: "finished" }, ["id"]),
     omageddonBest: table(),
     omageddonSeason: table({}, ["season"]),
     omageddonTally: table(),

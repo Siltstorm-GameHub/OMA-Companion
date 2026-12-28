@@ -77,3 +77,36 @@ test("Lauf in einer Geschichte: eigene Stufen und Bestwert, sonst zählt nichts"
   assert.ok(!("error" in again) && !again.newBest && again.best === r.game.score);
   assert.equal(status(await startRun("a", want(), GAME_VERSION)), 404, "zurückgezogen");
 });
+
+test("Event verknüpfen: nur sichtbare und gespielte, ohne Verknüpfung keine Abfrage", async () => {
+  const { createCampaign, getDraft, getOpenStory, saveCampaign } = await import("./campaigns");
+  const { getStoryEvents, listPlayedEvents } = await import("./story-events");
+  const startAt = new Date("2026-12-01T19:00:00Z");
+  for (const e of [{ id: "ev1", title: "Finale" }, { id: "ev2", title: "Geheim", hidden: true }, { id: "ev3", title: "Reihe geheim", series: { hidden: true } }, { id: "ev4", title: "Kommt noch", status: "open" }]) await db.event.create({ data: { startAt, ...e } });
+  assert.deepEqual((await listPlayedEvents()).map((e) => e.id), ["ev1"]);
+  assert.deepEqual(await getStoryEvents(["ev1", "ev2", "ev3", "ev4", "weg", undefined]), { ev1: { id: "ev1", title: "Finale", startAt } });
+  assert.deepEqual(await getStoryEvents([undefined]), {});
+  await createCampaign("admin", "Vom Event", "kurz");
+  const id = db.omageddonCampaign.rows.at(-1)!.id as string, d = (await getDraft(id))!;
+  assert.ok(!("eventId" in d.campaign));
+  for (const eventId of ["ev2", "ev3", "ev4", "weg"]) assert.equal(status(await saveCampaign(id, { ...fill(d.campaign), eventId }, d.stamp, true)), 400, eventId);
+  assert.ok(!("error" in await saveCampaign(id, { ...fill(d.campaign), eventId: "ev1" }, d.stamp, true)));
+  assert.equal((await getOpenStory(id))!.campaign.eventId, "ev1");
+  assert.equal((await getDraft(id))!.changed, false);
+});
+
+test("Statistik: gespielt, geschafft und wo ohne Sieg meist Schluss war", async () => {
+  const { getStoryStats, storyStatsText } = await import("./story-stats");
+  const play = async (userId: string, bestWave: number, stories: Record<string, number> = {}) => {
+    await db.omageddonScenario.create({ data: { userId, scenario: storyKey("st"), bestScore: 1, bestWave } });
+    await db.omageddonPlayer.create({ data: { userId, progressJson: JSON.stringify({ stories }) } });
+  };
+  await play("s1", 5, { st: 3 }); await play("s2", 5, { st: 1 }); await play("s3", 2); await play("s4", 4, { andere: 2 }); await play("s5", 4);
+  await db.omageddonScenario.create({ data: { userId: "s1", scenario: "kaffeefahrt", bestScore: 1, bestWave: 9 } });
+  const s = await getStoryStats();
+  assert.deepEqual(s.st, { players: 5, winners: 2, topDanger: 3, stuckAt: 4 });
+  assert.ok(!("kaffeefahrt" in s));
+  assert.equal(storyStatsText(s.st), "5 Mitglieder haben sie gespielt, 2 davon haben sie geschafft (höchste Stufe: 3). Ohne Sieg war meist in Welle 4 Schluss.");
+  assert.equal(storyStatsText({ players: 1, winners: 0, topDanger: 0, stuckAt: 2 }), "1 Mitglied hat sie gespielt, noch niemand hat sie geschafft. Ohne Sieg war meist in Welle 2 Schluss.");
+  assert.equal(storyStatsText(undefined), "Noch hat sie niemand gespielt.");
+});

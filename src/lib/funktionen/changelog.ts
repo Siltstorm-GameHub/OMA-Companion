@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "omageddon", kind: "neu",
+    text: "Geschichten in OMAgeddon können jetzt von einem unserer Events erzählen. Auf der Event-Seite steht dann „Diese Geschichte spielen“, und die Geschichte führt dich zurück zum Event.",
+  },
+  {
     date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "In OMAgeddon sind jetzt alle Orte lebendiger, nicht mehr nur der Reisebus.",
     details: "- **Raststätte:** Autos fahren vorbei, die Neonreklame flackert und der Kaffee dampft\n- **Kurpark:** Tauben fliegen auf, wenn du kommst, dazu Blätter und Glühwürmchen\n- **Verkaufssaal:** Scheinwerfer, Lauflicht und rieselndes Konfetti\n- **Im Endlos-Modus:** Auch Wohnzimmer, Küche, Garten und Keller bewegen sich, vom Kaminfeuer bis zum wippenden Gras\n\nAuf schwächeren Geräten lässt das Spiel einen Teil davon weg. An den Regeln ändert sich nichts.",

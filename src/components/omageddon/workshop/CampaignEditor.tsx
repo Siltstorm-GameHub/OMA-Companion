@@ -15,6 +15,7 @@ import { campaignProblems, cleanCampaign, LIMITS, type Campaign } from "@/lib/om
 import type { Draft, Saved } from "@/lib/omageddon/campaigns";
 import { send } from "./api";
 import { LengthChoice, StatusBadge } from "./CampaignList";
+import { EventSelect, FactsPanel, useStoryFacts, type EventOption } from "./EventLink";
 import { SceneEditor } from "./SceneEditor";
 import { TestPanel } from "./TestPanel";
 import { WaveEditor } from "./WaveEditor";
@@ -23,7 +24,7 @@ const TABS = [["daten", "Grunddaten"], ["geschichte", "Geschichte"], ["wellen", 
 type Tab = (typeof TABS)[number][0];
 export type Change = (part: Partial<Campaign>) => void;
 
-export default function CampaignEditor({ draft, secret }: { draft: Draft; /** Mitglieder kennen ALLY noch nicht */ secret: boolean }) {
+export default function CampaignEditor({ draft, secret, events }: { draft: Draft; /** Gespielte Events zur Auswahl */ events: EventOption[]; /** Mitglieder kennen ALLY noch nicht */ secret: boolean }) {
   const [c, setC] = useState(draft.campaign);
   const [stand, setStand] = useState<Saved>({ stamp: draft.stamp, version: draft.version, status: draft.status });
   const [changed, setChanged] = useState(draft.changed);
@@ -35,6 +36,7 @@ export default function CampaignEditor({ draft, secret }: { draft: Draft; /** Mi
   /** Zählt Änderungen: Wer während des Speicherns weiterschreibt, hat danach noch etwas Ungespeichertes */
   const edits = useRef(0);
   const change = useCallback<Change>((part) => { edits.current++; setC((old) => ({ ...old, ...part })); setDirty(true); }, []);
+  const facts = useStoryFacts(c.eventId);
   const problems = useMemo(() => campaignProblems(cleanCampaign(c), secret), [c, secret]);
 
   useEffect(() => {
@@ -96,6 +98,7 @@ export default function CampaignEditor({ draft, secret }: { draft: Draft; /** Mi
           <div className="space-y-4 rounded-card border border-line bg-surface p-4 sm:p-5">
             <Input label="Titel" value={c.title} onChange={(e) => change({ title: e.target.value })} maxLength={LIMITS.title} />
             <Textarea label="Beschreibung" hint="Ein, zwei Sätze: Worum geht es? Steht auf der Karte und vor dem Start." value={c.story} onChange={(e) => change({ story: e.target.value })} maxLength={LIMITS.story} rows={3} />
+            <EventSelect value={c.eventId} events={events} onChange={(eventId) => change({ eventId })} />
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold text-fg">Länge</legend>
               <LengthChoice value={c.length} onChange={(length) => change({ length })} />
@@ -109,7 +112,7 @@ export default function CampaignEditor({ draft, secret }: { draft: Draft; /** Mi
             </label>
           </div>
         )}
-        {tab === "geschichte" && <SceneEditor c={c} change={change} />}
+        {tab === "geschichte" && <div className="space-y-4">{c.eventId && <FactsPanel facts={facts} />}<SceneEditor c={c} change={change} /></div>}
         {tab === "wellen" && <WaveEditor c={c} change={change} />}
         {tab === "testen" && <TestPanel c={c} busy={busy} onTry={(from, danger) => void tryOut(from, danger)} />}
       </div>

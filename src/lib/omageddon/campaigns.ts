@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { allyStage } from "./ally-stage";
 import { campaignProblems, cleanCampaign, newCampaign, readCampaign, type Campaign, type CampaignLength, type Story } from "./campaign";
 import type { Failure } from "./service";
+import { getStoryEvents } from "./story-events";
 
 export type CampaignStatus = "entwurf" | "offen" | "zurueckgezogen";
 /** So viele Kampagnen gibt es höchstens, damit Listen und Datenbank klein bleiben */
@@ -75,6 +76,7 @@ export async function saveCampaign(id: string, raw: unknown, stamp: string, publ
   const c = cleanCampaign(raw), json = JSON.stringify(c), version = publish ? row.version + 1 : row.version, status = publish ? "offen" : (row.status as CampaignStatus);
   if (publish) {
     const problems = campaignProblems(c, allyStage(await getCommunityUnlocks()) === "geheim");
+    if (c.eventId && !(await getStoryEvents([c.eventId]))[c.eventId]) problems.push("Das verknüpfte Event ist für Mitglieder nicht zu sehen oder noch nicht gespielt. Wähl ein anderes oder keins.");
     if (problems.length) return { error: "Vor dem Veröffentlichen fehlt noch etwas.", status: 400, problems };
   }
   const done = await prisma.$transaction(async (tx) => {

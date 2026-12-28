@@ -20,11 +20,12 @@ test("Eingaben: Unsinn fällt weg, zu Langes wird gekürzt, Gegner nur in passen
   const c = cleanCampaign({
     title: "x".repeat(999), villain: "A\nB\u0000", length: "riesig", bosses: ["rabatto", "helfi"], rooms: ["mond", "garten"],
     waves: Array.from({ length: 50 }, () => ({ kinds: ["washer", "rabatto", "sock", "quatsch", "blanket", "blanket", "glitch", "gift", "toaster", "snail"], crowd: "irre", line: "y".repeat(999) })),
-    scenes: [{ title: "t", lines: Array.from({ length: 50 }, () => ({ who: "ally", text: "z".repeat(999), picture: "neustart", mood: "böse", shadow: "x" })) }],
+    eventId: "a b;", scenes: [{ title: "t", lines: Array.from({ length: 50 }, () => ({ who: "ally", text: "z".repeat(999), picture: "neustart", mood: "böse", shadow: "x" })) }],
   });
   assert.deepEqual([c.title.length, c.villain, c.length, c.bosses, c.rooms.slice(0, 2), c.waves.length], [LIMITS.title, "A B", "kurz", ["barista", "rabatto"], ["reisebus", "garten"], 10]);
   c.waves.forEach((w, i) => assert.ok(w.kinds.length <= maxKinds(i + 1) && w.kinds.every((k) => kindsFor(i + 1).includes(k)) && w.crowd === "normal"));
   assert.deepEqual(c.waves[0].kinds, ["blanket"]);
+  assert.ok(!("eventId" in c));
   assert.equal(c.scenes[0].lines.length, LIMITS.lines);
   assert.deepEqual(c.scenes[0].lines[0], { who: "erzaehler", text: "z".repeat(LIMITS.text) });
   assert.deepEqual(cleanCampaign(c), c, "zweimal lesen ändert nichts");

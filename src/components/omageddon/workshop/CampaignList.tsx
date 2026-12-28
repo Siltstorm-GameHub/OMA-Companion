@@ -15,7 +15,7 @@ import { LIMITS, type CampaignLength } from "@/lib/omageddon/campaign";
 import type { CampaignStatus } from "@/lib/omageddon/campaigns";
 import { send } from "./api";
 
-export interface ListRow { id: string; title: string; status: CampaignStatus; version: number; note: string }
+export interface ListRow { id: string; title: string; status: CampaignStatus; version: number; note: string; /** Wie oft gespielt und geschafft, nur wenn sie schon veröffentlicht war */ stats: string | null }
 const STATUS: Record<CampaignStatus, [string, string]> = {
   entwurf: ["Entwurf", "bg-surface-2 text-muted"], offen: ["Veröffentlicht", "bg-success/10 text-success"], zurueckgezogen: ["Zurückgezogen", "bg-surface-2 text-muted"],
 };
@@ -56,7 +56,7 @@ export default function CampaignList({ rows }: { rows: ListRow[] }) {
         {rows.map((r) => (
           <li key={r.id} className="rounded-card border border-line bg-surface p-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0"><h2 className="font-bold text-fg [overflow-wrap:anywhere]">{r.title}</h2><p className="text-xs text-muted">{r.note}</p></div>
+              <div className="min-w-0"><h2 className="font-bold text-fg [overflow-wrap:anywhere]">{r.title}</h2><p className="text-xs text-muted">{r.note}</p>{r.stats && <p className="mt-1.5 text-sm text-fg">{r.stats}</p>}</div>
               <StatusBadge status={r.status} />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">

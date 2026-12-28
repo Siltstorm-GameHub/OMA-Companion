@@ -15,6 +15,8 @@ import { ARENA_H, ARENA_W, ENEMIES, HEROES, heroWith, MAX_DANGER, SCENARIOS, WEA
 import { storyKey, waveCount, type Story } from "@/lib/omageddon/campaign";
 import { FIRST_PAID_SEASON, type EndlessStand, type RankingRow } from "@/lib/omageddon/ranking";
 import type { getPlayer } from "@/lib/omageddon/service";
+import type { StoryEvent } from "@/lib/omageddon/story-events";
+import { formatBerlinDate } from "@/lib/time";
 import { isDone, isScenarioOpen, MODES_TASK, modesOpen, scenarioTask, shownUnlocks, wonDangerIn } from "@/lib/omageddon/unlocks";
 import type { WeeklyRun } from "@/lib/omageddon/weekly";
 import { seasonDaysLeft, seasonLabel } from "@/lib/month-season";
@@ -33,6 +35,8 @@ interface Props {
   scenarios: ScenarioId[];
   /** Veröffentlichte Kampagnen aus dem Workshop */
   stories: Story[];
+  /** Verknüpfte Events, die Mitglieder sehen dürfen */
+  events: Record<string, StoryEvent>;
   tester: boolean;
   goal: MonthView | null;
   specials: SpecialView[];
@@ -64,7 +68,7 @@ function MonthRewards({ season }: { season: string }) {
 }
 
 /** Kampagnen aus dem Workshop. Admins sehen den Bereich auch leer, für den Weg in den Workshop */
-function Stories({ stories, tester, open, player: { progress, bests } }: { stories: Story[]; tester: boolean; open: boolean; player: Props["player"] }) {
+function Stories({ stories, events, tester, open, player: { progress, bests } }: { stories: Story[]; events: Props["events"]; tester: boolean; open: boolean; player: Props["player"] }) {
   if (!stories.length && !tester) return null;
   return (
     <section id="geschichten" aria-labelledby="omageddon-stories" className="scroll-mt-24 space-y-3">
@@ -78,7 +82,7 @@ function Stories({ stories, tester, open, player: { progress, bests } }: { stori
       {!stories.length && <p className="rounded-card border border-dashed border-line p-4 text-sm text-muted">Noch ist keine Geschichte veröffentlicht. Diesen Hinweis sehen nur Admins.</p>}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {stories.map(({ id, campaign: c }) => {
-          const waves = waveCount(c.length), boss = c.bosses[waves / 5 - 1], won = progress.stories[id] ?? 0, best = bests[storyKey(id)] ?? 0;
+          const waves = waveCount(c.length), boss = c.bosses[waves / 5 - 1], won = progress.stories[id] ?? 0, best = bests[storyKey(id)] ?? 0, event = c.eventId ? events[c.eventId] : undefined;
           return (
             <li key={id} className="flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
               <div className="relative h-28 overflow-hidden" aria-hidden>
@@ -90,6 +94,7 @@ function Stories({ stories, tester, open, player: { progress, bests } }: { stori
               <div className="flex grow flex-col gap-2 p-4">
                 <h3 className="font-bold text-fg [overflow-wrap:anywhere]">{c.title}</h3>
                 <p className="text-sm text-muted [overflow-wrap:anywhere]">{c.story}</p>
+                {event && <p className="text-sm text-muted">Erzählt von: <Link href={`/tournament/${event.id}`} className="font-semibold text-primary-fg hover:underline [overflow-wrap:anywhere]">{event.title}</Link>, {formatBerlinDate(event.startAt)}</p>}
                 <p className="mt-auto text-xs text-muted">{waves} Wellen, Endgegner: {ENEMIES[boss].name}. {won > 0 ? `Gewonnen bis Stufe ${won} von ${MAX_DANGER}` : "Noch nicht gewonnen"}{best > 0 && `. Dein Bestwert: ${fmt(best)}`}</p>
                 {open && <Link href={`/games/omageddon/geschichten/${id}`} aria-label={`„${c.title}“ spielen`} className={`${buttonClasses("primary", "sm")} w-full`}><Play className="size-4" /> Spielen</Link>}
               </div>
@@ -101,7 +106,7 @@ function Stories({ stories, tester, open, player: { progress, bests } }: { stori
   );
 }
 
-export default function OmageddonHub({ userId, player, scenarios, stories, tester, goal, specials, season, month, allTime, weekly }: Props) {
+export default function OmageddonHub({ userId, player, scenarios, stories, events, tester, goal, specials, season, month, allTime, weekly }: Props) {
   const { progress, bests, week, endless } = player;
   const list = (rows: RankingRow[]) => rows.map((r) => ({ userId: r.userId, name: r.name, image: r.image, value: fmt(r.score), detail: `Bis Welle ${r.wave}, ${HEROES[r.hero]?.name ?? ""}` }));
   const controls = [
@@ -128,7 +133,7 @@ export default function OmageddonHub({ userId, player, scenarios, stories, teste
         {specials.map((g) => <SpecialGoalCard key={g.id} goal={g} />)}
         <GameMonthGoal goal={goal} />
       </div>
-      <Stories stories={stories} tester={tester} open={modesOpen(progress) || tester} player={player} />
+      <Stories stories={stories} events={events} tester={tester} open={modesOpen(progress) || tester} player={player} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label="Dein Stand" className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex items-center gap-4">
