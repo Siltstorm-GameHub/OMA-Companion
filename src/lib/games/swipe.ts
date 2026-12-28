@@ -53,9 +53,17 @@ export function matchRecipients(inUsers: string[], alreadyNotified: Set<string>)
 export function othersLabel(match: { count: number; others: { name: string }[] }): string {
   const names = match.others.slice(0, 3).map(o => o.name);
   const rest = match.count - 1 - names.length;
-  if (rest > 0) return `${names.join(", ")} und ${rest} weitere`;
+  if (rest > 0) return `${names.join(", ")} und ${rest === 1 ? "1 weitere Person" : `${rest} weitere`}`;
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
+}
+
+/** Wer bei einem Spiel am Start ist, kurz für die Karte: "Anna", "Anna und Ben", "Anna, Ben und 3 weitere". */
+export function peopleLabel(people: { name: string }[], count: number): string {
+  const names = people.slice(0, 2).map(p => p.name);
+  const rest = Math.max(count, people.length) - names.length;
+  if (rest > 0) return `${names.join(", ")} und ${rest === 1 ? "1 weitere Person" : `${rest} weitere`}`;
+  return names.join(" und ");
 }
 
 /** Link "Runde planen": Event-Assistent mit dem Spiel vorbelegt. */

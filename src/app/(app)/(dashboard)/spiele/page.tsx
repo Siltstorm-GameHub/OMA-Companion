@@ -41,6 +41,7 @@ export default async function SpielePage({ searchParams }: { searchParams: Promi
       sales={sale && sale.games.length > 0 ? <GameSalesStrip sale={sale} /> : null}
       saleCounts={sale ? { total: sale.total, wish: sale.wishTotal } : null}
       swipe={swipe}
+      me={user ? { name: user.username ?? user.name ?? "Du", image: user.image } : null}
       initialView={listFirst ? "list" : "swipe"}
     />
   );

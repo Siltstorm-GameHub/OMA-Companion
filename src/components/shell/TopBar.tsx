@@ -24,7 +24,7 @@ export function TopBar() {
   const isStaff = user?.role === "admin" || user?.role === "moderator";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
+    <header data-top-bar className="sticky top-0 z-40 border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
       <div className="flex h-14 items-center gap-2 px-4 lg:h-[4.5rem] lg:px-7">
         <Link href="/dashboard" className="flex items-center gap-2 lg:hidden" aria-label="OMA – zur Übersicht">
           <Image src="/brand/logo-64.png" alt="" width={32} height={32} className="rounded-control" />

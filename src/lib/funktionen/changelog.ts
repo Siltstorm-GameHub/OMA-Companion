@@ -30,6 +30,20 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "gameswipe", kind: "update",
+    text: "GameSwipe sieht neu aus: Das Spielbild füllt die ganze Karte, und du siehst sofort, wer schon am Start ist. Die Knöpfe gibt es jetzt auch am Handy, und ein kurzer, schneller Wisch reicht.",
+    details:
+      "- Beim Ziehen färbt sich die ganze Karte, bis klar ist, was du wählst.\n" +
+      "- Auf der Rückseite stehen Beschreibung, große Bilder und nur die Angaben, die bekannt sind.\n" +
+      "- Themen und Angebote stecken zusammen unter „Stapel“. Ein Balken zeigt, wie viele Karten dir bis zu den 10 Münzen fehlen.\n" +
+      "- Am PC stehen links die Stapel und rechts deine Matches und die zuletzt gewischten Spiele.\n" +
+      "- Bei einem Match siehst du das Spielbild und eure Gesichter. Ist der Stapel leer, bekommst du eine kleine Bilanz.",
+  },
+  {
+    date: "2026-12-28", feature: "gameswipe", kind: "fix",
+    text: "Hältst du das Handy quer, überlappen sich bei GameSwipe keine Knöpfe mehr, und die Karte ist ganz zu sehen.",
+  },
+  {
     date: "2026-12-28", feature: "gameserver", kind: "update",
     text: "Die Gameserver haben große Karten mit Titelbild und freien Plätzen. Hast du Zugang, tippst du auf „Beitreten“ und siehst Adresse und Passwort. Sonst fragst du über „Zugang anfragen“ an. Darunter siehst du, wie viele Zusagen den nächsten Servern noch fehlen.",
   },

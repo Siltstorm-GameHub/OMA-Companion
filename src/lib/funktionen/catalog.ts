@@ -240,8 +240,9 @@ export const FEATURES: FeatureDef[] = [
     summary: "Spiele nach links oder rechts wischen — und herausfinden, was alle spielen wollen.",
     href: "/spiele", routes: ["/spiele"],
     body:
-      "Wische durch Spiele: rechts gefällt dir, links nicht. Aus allen Swipes entsteht, worauf die Community Lust hat. " +
-      "Unter **„Was zocken wir?“** findest du mit deiner Gruppe das Spiel, das allen gefällt. Tägliches Swipen und Serien bringen Münzen. " +
+      "Wische durch Spiele oder nimm die Knöpfe: rechts heißt **„Am Start“**, links **„Nicht meins“**, nach oben **„Will ich“** (kommt auf deine Wunschliste). Auf der Karte siehst du gleich, wer schon am Start ist. Tippst du sie an, dreht sie sich um und zeigt Beschreibung, Bilder und alle Angaben. Mit „Zurück“ holst du die letzte Karte wieder. " +
+      "Unter **„Stapel“** wählst du, was du durchwischst, zum Beispiel nur Angebote oder Koop-Spiele. Ist außer dir noch jemand bei einem Spiel am Start, habt ihr ein **Match** und könnt gleich eine Runde planen. Aus allen Swipes entsteht, worauf die Community Lust hat. " +
+      "Unter **„Was zocken wir?“** findest du mit deiner Gruppe das Spiel, das allen gefällt. Für 15 Karten an einem Tag gibt es 10 Münzen, der Balken über der Karte zeigt, wie viele noch fehlen. Auch wer mehrere Tage in Folge wischt, bekommt Münzen. " +
       "Jedes Spiel gehört zu einem oder mehreren **Spielgenres** (z. B. Shooter, Racing, RPG, Simulation/Strategie) — danach kannst du die Liste filtern. Passt eine Zuordnung nicht, ordnen Mods sie von Hand neu zu.",
   },
   {

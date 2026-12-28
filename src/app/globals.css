@@ -45,6 +45,8 @@ html {
 /* Handy im Querformat: breit genug für Spalten, aber sehr flach. Gewinnt gegen sm: und lg: */
 /* Handy im Hochformat, außer sehr hohen */
 @custom-variant tight (@media (max-height: 899px) and (max-width: 639px) and (orientation: portrait));
+/* GameSwipe: Platz für drei Spalten (Stapel, Karte, Matches) */
+@custom-variant trio (@media (min-width: 1280px) and (min-height: 501px));
 @custom-variant short (@media (max-height: 500px) and (orientation: landscape));
 
 @theme {
@@ -662,3 +664,16 @@ a.card-hover:active { transform: scale(0.985); }
 @keyframes oma-wippen {
   50% { transform: translateY(-4%); }
 }
+
+/* ── GameSwipe am Handy quer: ganzer Bildschirm (SwipeStage) ─────── */
+@media (max-height: 500px) and (orientation: landscape) {
+  body:has([data-swipe-stage]) :is([data-top-bar], [data-bottom-nav]) { display: none; }
+  /* Hinweise schmal in die Ecke, damit man die Karte weiter wischen kann */
+  body:has([data-swipe-stage]) [data-sonner-toaster][data-y-position="top"] { top: 0.5rem !important; left: 0.5rem !important; right: auto !important; width: 20rem !important; transform: none !important; }
+  body:has([data-swipe-stage]) [data-sonner-toaster][data-y-position="top"] [data-sonner-toast] { left: 0 !important; right: auto !important; width: 20rem !important; padding-block: 0.6rem !important; }
+}
+
+/* ── GameSwipe: Tagesziel erreicht ──────────────────────────────── */
+@keyframes swipe-coin { 0% { opacity: 0; transform: translate(0, 0) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+.swipe-coin { animation: swipe-coin 1.4s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .swipe-coin { display: none; } }

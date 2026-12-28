@@ -5,6 +5,8 @@
 // ============================================
 // Füllt den Platz vom eigenen oberen Rand bis über die untere Navigation (bzw. den Fensterrand am Desktop)
 // und sperrt solange das Scrollen der Seite — kein Runter-/Hochscrollen, kein Nachfedern beim Wischen.
+// Handy quer: die Bühne füllt den Bildschirm, Kopfzeile und Navigation sind ausgeblendet (globals.css) (dort bliebe sonst kaum Platz für die Karte);
+// hinaus geht es über den Pfeil in SwipeDeck.
 // Ist das Fenster zu niedrig (MIN_HEIGHT), bleibt die Seite scrollbar und die Bühne behält die Mindesthöhe.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -44,9 +46,10 @@ export default function SwipeStage({ children }: { children: ReactNode }) {
       const available = Math.floor(bottomLimit() + window.scrollY - top - GAP);
       const fits = available >= MIN_HEIGHT;
       setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, available)));
-      root.style.overflow = fits ? "hidden" : prev.overflow;
-      root.style.overscrollBehavior = fits ? "none" : prev.overscroll;
-      if (fits) window.scrollTo(0, 0);
+      const full = window.matchMedia("(max-height: 500px) and (orientation: landscape)").matches;
+      root.style.overflow = fits || full ? "hidden" : prev.overflow;
+      root.style.overscrollBehavior = fits || full ? "none" : prev.overscroll;
+      if (fits || full) window.scrollTo(0, 0);
     };
     measure();
     window.addEventListener("resize", measure);
@@ -68,7 +71,7 @@ export default function SwipeStage({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={ref} style={{ height: height ?? MIN_HEIGHT }} className="min-h-0">
+    <div ref={ref} data-swipe-stage style={{ height: height ?? MIN_HEIGHT }} className="min-h-0 short:fixed short:inset-0 short:z-50 short:!h-auto short:bg-canvas short:py-3 short:pr-[max(env(safe-area-inset-right),0.75rem)] short:pl-[max(env(safe-area-inset-left),0.75rem)]">
       {children}
     </div>
   );

@@ -39,6 +39,8 @@ export function streakRule(days: number): PointRule | null {
 
 /** So viele verschiedene Spiele muss man an einem (Berliner) Tag entscheiden für den Tagesbonus */
 export const DAILY_GOAL = 15;
+/** Münzen dafür (POINT_RULES.GAMESWIPE_DAILY — hier ohne Datenbank-Import, ein Test hält beide gleich) */
+export const DAILY_BONUS_COINS = 10;
 
 /**
  * Heute entschiedene Spiele fortschreiben: neuer Tag → von vorn; dasselbe Spiel zählt nur einmal;

@@ -32,7 +32,7 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 export default function GameListClient({
-  games, initialQuery, initialSort = "popular", openAdd, pendingCount, isModerator, tabs, sales, saleCounts, swipe, initialView = "list",
+  games, initialQuery, initialSort = "popular", openAdd, pendingCount, isModerator, tabs, sales, saleCounts, swipe, me, initialView = "list",
 }: {
   games: GameListItem[];
   initialQuery: string;
@@ -48,6 +48,8 @@ export default function GameListClient({
   saleCounts?: { total: number; wish: number } | null;
   /** Erster Swipe-Stapel (nur für angemeldete Mitglieder) */
   swipe?: SwipeDeckData | null;
+  /** Eigener Name und Bild (Match-Fenster) */
+  me?: { name: string; image: string | null } | null;
   /** Startansicht: Swipen (Standard für Mitglieder) oder Liste (Suche, Sortierung, ?ansicht=liste) */
   initialView?: "swipe" | "list";
 }) {
@@ -86,10 +88,10 @@ export default function GameListClient({
   // GameSwipe im Vollbild: nur die Bereichs-Reiter und der Stapel, die Seite scrollt nicht (SwipeStage)
   if (view === "swipe" && swipe) {
     return (
-      <div className="px-5 pt-0 sm:px-6 sm:pt-4 max-w-5xl mx-auto w-full min-w-0 space-y-3 animate-fade-in">
+      <div className="px-5 pt-0 sm:px-6 sm:pt-4 max-w-5xl trio:max-w-6xl mx-auto w-full min-w-0 space-y-3 animate-fade-in short:animate-none">
         {tabs}
         <SwipeStage>
-          <SwipeDeck initial={swipe} onShowList={() => setView("list")} sales={sales} saleCounts={saleCounts ?? null} />
+          <SwipeDeck initial={swipe} me={me ?? null} onShowList={() => setView("list")} sales={sales} saleCounts={saleCounts ?? null} />
         </SwipeStage>
       </div>
     );
