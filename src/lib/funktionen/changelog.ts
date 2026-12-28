@@ -31,6 +31,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Der Küchentisch in OMAgeddon ist wieder übersichtlich: Auf jeder Karte siehst du sofort, welcher Wert um wie viel steigt oder sinkt. Alles Weitere erscheint, wenn du die Beschreibung antippst.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "Gewonnene OMAgeddon-Läufe stehen im Menü nicht mehr als offener Lauf: Eine eigene Karte lädt dich in den Endlos-Modus ein, und ein Tipp bringt dich direkt weiter.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
+    text: "In OMAgeddon merkst du jetzt deutlich, wenn eine Welle fast geschafft ist: In den letzten 10 Sekunden tickt eine Uhr, ab 5 zählt eine Glocke mit großen Zahlen herunter.",
+  },
+  {
+    date: "2026-12-28", feature: "omageddon", kind: "update",
     text: "OMAgeddon hat neue Musik: Jeder Ort und jeder Gegenspieler klingt anders, und die Musik reagiert darauf, wie es bei dir läuft.",
     details: "- **Küchentisch:** ein gemütlicher Walzer\n- **Das Haus spielt verrückt:** Swing, in den sich HELFI immer mehr einmischt\n- **Kaffeefahrt:** eine Polka, die von Welle zu Welle schiefer wird\n- **Endgegner:** eigene Stücke für HELFI und RABATTO, die mit jeder Phase wilder werden\n- **In der Welle:** Nach und nach spielen mehr Instrumente mit, in den letzten 10 Sekunden zieht das Tempo an. Wird dein Leben knapp, klingt alles dumpf, und du hörst einen Herzschlag.\n\nIn der Pause läuft die Musik leise weiter. Ihre Lautstärke stellst du im Pausenmenü getrennt von den Geräuschen ein.",
   },

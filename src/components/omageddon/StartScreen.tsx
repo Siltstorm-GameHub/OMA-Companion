@@ -7,9 +7,9 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Lock, Play, Trophy, X } from "lucide-react";
+import { ArrowLeft, Infinity as InfinityIcon, Lock, Play, Trophy, X } from "lucide-react";
 import { DANGERS, dangerText, HERO_IDS, HEROES, MAX_DANGER, SCENARIOS, WEAPON_IDS, WEAPONS, type HeroId, type ScenarioId, type WeaponId } from "@/lib/omageddon/data";
-import type { SavedRun } from "@/lib/omageddon/saved-run";
+import { awaitsEndless, type SavedRun } from "@/lib/omageddon/saved-run";
 import type { Stand } from "@/lib/omageddon/service";
 import { dangerTask, isDone, nextUnlocks, openDanger, unlockCount, unlockName, shownUnlocks, UNLOCKS, visibleScenarios, type Progress } from "@/lib/omageddon/unlocks";
 import { GUESTS } from "@/lib/omageddon/guests";
@@ -28,12 +28,38 @@ interface Props {
   weekly: WeeklyRun; weekBest: number;
   progress: Progress; stands: Partial<Record<ScenarioId, Stand>>; busy: boolean; error: string | null; onStart: (weekly: boolean) => void;
   /** Unterbrochener Lauf, der sich fortsetzen lässt */
-  saved: SavedRun | null; onResume: () => void;
+  saved: SavedRun | null; onResume: (endless: boolean) => void;
 }
 
 type Tab = "hero" | "weapon" | "danger";
 const CARD = "flex w-full items-center gap-3 rounded-card border border-line-strong bg-surface p-3 text-left short:p-2";
 const LEGEND = "sr-only split:not-sr-only split:mb-1.5! split:font-bold short:mb-1! short:text-sm";
+
+/** Gewonnener Lauf: feiert den Sieg und führt direkt in den Endlos-Modus */
+function EndlessInvite({ saved, record, busy, onResume }: { saved: SavedRun; record: number; busy: boolean; onResume: (endless: boolean) => void }) {
+  const { hero, danger, scenario } = saved.run;
+  return (
+    <section className="relative overflow-hidden rounded-card border-2 border-coin bg-coin-soft p-3 short:p-2">
+      <InfinityIcon aria-hidden className="pointer-events-none absolute -right-5 -top-9 size-36 text-coin opacity-15" />
+      <div className="relative flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={heroIcon("level", hero)} alt="" className="size-14 shrink-0 object-contain short:size-10" />
+        <div className="min-w-0 grow">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-coin"><Trophy size={14} aria-hidden /> „{SCENARIOS[scenario].name}“ gewonnen, Stufe {danger}</p>
+          <h2 className="text-lg font-extrabold leading-tight short:text-base">{HEROES[hero].name} will Nachschlag!</h2>
+          <p className="text-sm leading-snug text-muted short:text-xs">Wie weit kommst du mit deiner Ausrüstung im Endlos-Modus?{record > saved.wave && <> Dein Rekord: <b className="text-fg">Welle {record}</b>.</>}</p>
+        </div>
+      </div>
+      <button type="button" data-pad-default="" onClick={() => onResume(true)} disabled={busy} className="relative mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-coin px-4 font-extrabold text-canvas transition hover:brightness-110 active:translate-y-px disabled:opacity-40 short:mt-1.5 short:min-h-11">
+        <InfinityIcon size={22} strokeWidth={2.75} aria-hidden /> Weiter mit Welle {saved.wave + 1}
+      </button>
+      <div className="relative -mb-2 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
+        <span>Geht nur, bis du einen neuen Lauf startest.</span>
+        <button type="button" onClick={() => onResume(false)} disabled={busy} className="min-h-11 font-semibold underline underline-offset-2 hover:text-fg">Ergebnis ansehen</button>
+      </div>
+    </section>
+  );
+}
 
 export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDanger, scenario, setScenario, tester, weekly, weekBest, progress, stands, busy, error, onStart, saved, onResume }: Props) {
   const [collection, setCollection] = useState(false);
@@ -107,13 +133,14 @@ export function StartScreen({ hero, setHero, weapon, setWeapon, danger, setDange
 
       <div className="flex min-h-[calc(58dvh-env(safe-area-inset-top))] flex-col gap-3 pt-3 split:min-h-0 split:overflow-y-auto split:border-l split:border-line short:gap-2 short:pt-2" style={SAFE_SIDES}>
         <div className="mx-auto flex w-full max-w-xl grow flex-col gap-3 split:my-auto split:grow-0 split:gap-4 split:px-4 split:pb-6 split:pt-3 short:my-0 short:grow short:gap-2 short:px-0 short:pb-0 short:pt-0">
-          {saved && (
+          {saved && awaitsEndless(saved) && <EndlessInvite saved={saved} record={stands[saved.run.scenario]?.endless.wave ?? 0} busy={busy} onResume={onResume} />}
+          {saved && !awaitsEndless(saved) && (
             <section className="flex items-center gap-3 rounded-card border-2 border-primary bg-primary-soft p-3 short:p-2">
               <div className="min-w-0 grow">
-                <h2 className="font-extrabold">{saved.phase === "lost" ? "Lauf noch nicht gewertet" : saved.phase === "won" ? "Gewonnener Lauf" : "Angefangener Lauf"}</h2>
+                <h2 className="font-extrabold">{saved.phase === "lost" || saved.phase === "won" ? "Lauf noch nicht gewertet" : saved.wave > SCENARIOS[saved.run.scenario].waves.length ? "Angefangener Endlos-Lauf" : "Angefangener Lauf"}</h2>
                 <p className="text-xs text-muted">{saved.run.weekly && "Wochenlauf, "}{several && `${SCENARIOS[saved.run.scenario].name}, `}{HEROES[saved.run.hero].name}, Stufe {saved.run.danger}, Welle {saved.wave}. Ein neuer Lauf ersetzt ihn.</p>
               </div>
-              <Button primary padDefault onClick={onResume} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Zum Ergebnis" : "Weiterspielen"}</Button>
+              <Button primary padDefault onClick={() => onResume(false)} disabled={busy} className="shrink-0">{saved.phase === "lost" || saved.phase === "won" ? "Jetzt werten" : "Weiterspielen"}</Button>
             </section>
           )}
 

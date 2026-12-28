@@ -22,7 +22,7 @@ import { gameAudio } from "./audio";
 import { EndScreen, type Saving } from "./EndScreen";
 import type { StickView } from "./input";
 import { gameMusic } from "./music";
-import { sceneOf } from "./songs";
+import { COUNTDOWN, FINALE, sceneOf } from "./songs";
 import { GameRunner } from "./runner";
 import { Shop } from "./Shop";
 import { StartScreen } from "./StartScreen";
@@ -60,6 +60,11 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   const resume = useRef<SavedRun | null>(null);
   /** Lauf, der fertig gewertet ist: nicht mehr sichern */
   const closed = useRef("");
+  /** Lauf, dessen Sieg der Server schon gewertet hat */
+  const scored = useRef("");
+  /** Vom Menü ohne Umweg in den Endlos-Modus: `straight` steuert den Ablauf, `opening` die Anzeige */
+  const straight = useRef(false);
+  const [opening, setOpening] = useState(false);
   const [run, setRun] = useState<GameRunner | null>(null);
   const [playing, setPlaying] = useState(false);
   const [stick, setStick] = useState<StickView | null>(null);
@@ -85,7 +90,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
     const s = started.current;
     // Halb nachgerechnet wäre der Stand unvollständig
     if (!s || s.runId === closed.current || r.restoring !== null) return;
-    saveRun(localStorage, userId, { run: s, inputs: r.inputs, frames: r.game.frame, wave: r.game.wave, phase: r.game.phase });
+    saveRun(localStorage, userId, { run: s, inputs: r.inputs, frames: r.game.frame, wave: r.game.wave, phase: r.game.phase, scored: scored.current === s.runId });
   }, [userId]);
 
   const submit = useCallback(async (r: GameRunner) => {
@@ -101,14 +106,21 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
       clearSavedRun(localStorage, userId, id);
     }
     if (started.current?.runId !== id) return;
+    const onward = straight.current;
+    straight.current = false;
+    setOpening(false);
+    if (res.ok && !done) { scored.current = id; store(r); }
     if (!res.ok) { setSaving({ state: "failed", error: res.error, retry: res.retry }); return; }
     setProgress(res.data.progress);
     const { scenario: played, best, place, endless: more } = res.data;
     setStands((old) => ({ ...old, [played]: { best, place, endless: more ?? old[played]?.endless ?? { best: 0, wave: 0, place: null } } }));
     if (res.data.week) setWeekBest(res.data.week.best);
     setSaving({ state: "done", result: res.data });
-    if (res.data.fresh.length || res.data.newDanger) gameAudio.play("unlock");
-  }, [userId]);
+    const news = res.data.fresh.length > 0 || !!res.data.newDanger || !!res.data.newScenario;
+    if (news) gameAudio.play("unlock");
+    // Neues zuerst zeigen, sonst sofort an den Küchentisch
+    if (onward && !done && !news) r.send(Cmd.Endless);
+  }, [userId, store]);
 
   /** Holt einen neuen Lauf vom Server. Vollbild und Ton gehen nur direkt nach dem Klick, deshalb zuerst. */
   const begin = async (isWeekly: boolean, level: number): Promise<StartedRun | null> => {
@@ -132,7 +144,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   const pickScenario = (id: ScenarioId) => { if (id !== scenario) { setScenario(id); setDanger(openDanger(progress, id)); } };
 
   /** Unterbrochenen Lauf fortsetzen, wenn der Server noch auf ihn wartet */
-  const goOnSaved = async () => {
+  const goOnSaved = async (endless: boolean) => {
     if (!saved) return;
     gameAudio.unlock();
     gameMusic.prepare();
@@ -150,6 +162,10 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
       return;
     }
     started.current = saved.run;
+    scored.current = saved.scored ? id : "";
+    straight.current = endless;
+    setOpening(endless);
+    setSaving({ state: "saving" });
     resume.current = saved;
     setRunId(id);
     setWeekRun(saved.run.weekly);
@@ -187,7 +203,7 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   const over = phase === "won" || phase === "lost";
 
   // Ein laufender Lauf bleibt gesichert und wartet auf dem Startbildschirm
-  const toMenu = () => { if (run) store(run); started.current = null; setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
+  const toMenu = () => { if (run) store(run); started.current = null; straight.current = false; setOpening(false); setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
   const again = async (level = danger) => {
     const s = await begin(started.current?.weekly ?? false, level);
     if (!s) return;
@@ -238,18 +254,19 @@ export default function OmageddonGame({ userId, initialProgress, initialStands, 
   return createPortal(
     <div className="fixed inset-0 z-[9999] select-none overflow-hidden bg-canvas font-sans text-fg" style={{ WebkitTouchCallout: "none" }}>
       <div ref={host} className="absolute inset-0" style={{ touchAction: "none" }} />
-      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} weekBest={weekBest} progress={progress} stands={stands} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={() => void goOnSaved()} />}
-      {run && run.restoring !== null && (
+      {!playing && <StartScreen hero={hero} setHero={setHero} weapon={weapon} setWeapon={setWeapon} danger={danger} setDanger={setDanger} scenario={scenario} setScenario={pickScenario} tester={tester} weekly={weekly} weekBest={weekBest} progress={progress} stands={stands} busy={busy} error={error} onStart={(w) => void start(w)} saved={saved} onResume={(endless) => void goOnSaved(endless)} />}
+      {run && (run.restoring !== null || opening) && (
         <div className="absolute inset-0 grid place-items-center bg-canvas p-6 text-center" role="status">
           <div className="w-full max-w-xs">
-            <p className="mb-3 text-lg font-extrabold">Dein Lauf wird wiederhergestellt …</p>
-            <div className="h-3 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-primary" style={{ width: `${run.restoring * 100}%` }} /></div>
+            <p className="mb-3 text-lg font-extrabold">{opening ? "Es geht endlos weiter …" : "Dein Lauf wird wiederhergestellt …"}</p>
+            <div className="h-3 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-primary" style={{ width: `${(run.restoring ?? 1) * 100}%` }} /></div>
           </div>
         </div>
       )}
-      {run && g && run.restoring === null && (
+      {run && g && run.restoring === null && !opening && (
         <>
           <Hud g={g} run={run} sound={sound} toggleSound={toggleSound} />
+          {phase === "wave" && !run.paused && g.waveTicks <= COUNTDOWN && <Countdown second={Math.ceil(g.waveTicks / 60)} />}
           <CurveSign g={g} />
           <WheelSign g={g} />
           {phase === "wave" && !run.paused && g.waveLength - g.waveTicks < INTRO_TICKS && <Intro g={g} />}
@@ -281,6 +298,7 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
   const low = g.hp <= g.stats.maxHp * 0.35;
   const boss = g.bossEnemy;
   const seconds = Math.ceil(g.waveTicks / 60);
+  const closing = g.phase === "wave" && g.waveTicks <= FINALE;
   const icon = "grid size-11 place-items-center rounded-control border border-line-strong bg-surface/85 text-fg";
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 p-3" style={{ ...SAFE_SIDES, paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
@@ -296,9 +314,9 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           </div>
           <p className="flex items-center gap-1.5 text-xl font-extrabold text-coin [text-shadow:0_2px_4px_#000]"><Coins size={20} /> {g.coins}</p>
         </div>
-        <div className="rounded-card bg-canvas/65 px-3 py-1 text-center">
-          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${g.scenario.waves.length}`}<span className="block text-xs font-semibold">{g.room.name}, Stufe {g.danger}</span></p>
-          <p className={`text-4xl font-extrabold tabular-nums ${g.phase === "wave" && seconds <= 5 ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
+        <div className={`rounded-card px-3 py-1 text-center ${closing ? "bg-canvas/85 ring-2 ring-coin" : "bg-canvas/65"}`}>
+          <p className="text-sm font-bold text-muted">{g.endless ? `Welle ${g.wave}, Endlos` : `Welle ${g.wave} von ${g.scenario.waves.length}`}<span className={`block text-xs ${closing ? "font-extrabold text-coin" : "font-semibold"}`}>{closing ? "Gleich geschafft!" : `${g.room.name}, Stufe ${g.danger}`}</span></p>
+          <p className={`text-4xl font-extrabold tabular-nums ${closing ? "text-coin" : ""}`}>{g.phase === "wave" ? seconds : ""}</p>
         </div>
         <div className="pointer-events-auto flex justify-end gap-2">
           <button type="button" className={icon} onClick={toggleSound} aria-label={sound ? "Ton ausschalten" : "Ton einschalten"}>{sound ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
@@ -311,6 +329,15 @@ function Hud({ g, run, sound, toggleSound }: { g: OmageddonEngine; run: GameRunn
           <div className="h-4 overflow-hidden rounded-control border-2 border-canvas bg-surface"><div className="h-full bg-[#5b8cf5] transition-[width] duration-150" style={{ width: `${Math.max(0, boss.hp / boss.maxHp) * 100}%` }} /></div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Die letzten fünf Sekunden groß über dem Spielfeld, nur als Umriss, damit Gegner sichtbar bleiben */
+function Countdown({ second }: { second: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
+      <p key={second} className="omageddon-count text-[min(85vh,95vw)] font-extrabold leading-none tabular-nums text-transparent [-webkit-text-stroke:0.035em_var(--color-coin)]">{second}</p>
     </div>
   );
 }

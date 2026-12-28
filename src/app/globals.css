@@ -371,6 +371,16 @@ select.input-glass option { background: var(--color-surface-2); }
 @keyframes gems-spin { to { transform: rotate(360deg); } }
 .gems-spin { transform-box: fill-box; transform-origin: center; animation: gems-spin 6s linear infinite; }
 
+/* OMAgeddon: letzte Sekunden der Welle */
+@keyframes omageddon-count {
+  0%   { opacity: 0; transform: scale(1.35); }
+  15%  { opacity: 0.6; transform: scale(1); }
+  60%  { opacity: 0.4; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.92); }
+}
+.omageddon-count { animation: omageddon-count 1s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .omageddon-count { animation: none; opacity: 0.4; } }
+
 /* Glimmender Bomben-Kern */
 @keyframes gems-ember {
   0%, 100% { opacity: 0.75; }

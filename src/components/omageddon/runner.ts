@@ -9,6 +9,7 @@ import { ENEMIES, type WeaponId } from "@/lib/omageddon/data";
 import { gameAudio, type Sfx } from "./audio";
 import { MoveInput, type StickView } from "./input";
 import { GameRenderer, loadTextures } from "./renderer";
+import { FINALE } from "./songs";
 
 const STEP_MS = 1000 / 60;
 /** Mehr Ticks je Bild werden nicht nachgeholt (z. B. nach einem Hänger) */
@@ -176,6 +177,7 @@ export class GameRunner {
       if (phase === "wave") {
         this.acc += dt;
         let steps = 0;
+        const before = Math.ceil(this.game.waveTicks / 60);
         while (this.acc >= 1 && steps++ < MAX_CATCHUP && this.game.phase === "wave") {
           const dir = this.input.dir();
           if (dir !== this.game.moveDir) this.apply(dir);
@@ -183,6 +185,12 @@ export class GameRunner {
           this.acc -= 1;
         }
         if (this.acc >= 1) this.acc = 0;
+        const second = Math.ceil(this.game.waveTicks / 60);
+        if (second < before && second > 0 && second * 60 <= FINALE && this.game.phase === "wave") {
+          gameAudio.countdown(second);
+          // Zahl und Glocke gleichzeitig
+          this.lastSync = 0;
+        }
         this.flush();
         this.report();
       }

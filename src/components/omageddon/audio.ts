@@ -109,6 +109,19 @@ class GameAudio {
     s.start(t, Math.random() * 0.5, dur + 0.02);
   }
 
+  /** Letzte Sekunden der Welle: erst tickt die Küchenuhr, ab 5 steigt eine Glocke an, ab 3 rasselt es immer dichter */
+  countdown(second: number): void {
+    if (!this.ctx || !this.on || this.levels.sfx <= 0 || this.ctx.state !== "running") return;
+    const tick = (at: number, vol: number) => this.tone("square", second % 2 ? 1500 : 1900, 1100, 0.035, vol, at);
+    if (second > 5) { tick(0, 0.07); return; }
+    // g a h d f: läuft auf das c im Tusch zu
+    const f = [1397, 1175, 988, 880, 784][second - 1];
+    this.tone("triangle", f, f, 0.5, 0.26);
+    this.tone("sine", f * 2.76, f * 2.76, 0.18, 0.07);
+    const parts = second > 3 ? 2 : 4;
+    for (let i = 1; i < parts; i++) tick(i / parts, 0.06 + (5 - second) * 0.012);
+  }
+
   play(s: Sfx): void {
     if (!this.ctx || !this.on || this.levels.sfx <= 0 || this.ctx.state !== "running") return;
     // Sieg und Niederlage übernimmt die Musik, wenn sie an ist

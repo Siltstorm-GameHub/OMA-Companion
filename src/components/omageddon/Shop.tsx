@@ -6,7 +6,7 @@
 // die eigene Tasche. Drei Fassungen: Handy hoch (2 × 2 Angebote), Handy quer (flach, eine Reihe) und ab 1024 px mit Tafel.
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, Coins, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
+import { ChevronDown, Coins, Info, Lock, LockOpen, Play, RefreshCw, Undo2 } from "lucide-react";
 import { ENEMIES, ITEM_BY_ID, itemStats, MAX_TIER, MAX_WEAPONS, RARITIES, ROOMS, setOf, SETS, STAT_INFO, WEAPONS, type Rarity, type SetDef, type StatKey } from "@/lib/omageddon/data";
 import { Cmd, type Offer, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { guests, tableTalk, type Talk } from "@/lib/omageddon/table-talk";
@@ -15,7 +15,7 @@ import { guestIcon } from "./guests";
 import { itemIcon } from "./items";
 import { kitchen, TABLE } from "./kitchen";
 import { heroIcon, weaponIcon } from "./sprites";
-import { Button, SAFE_SIDES, StatLines, weaponFacts, WeaponPicture } from "./ui";
+import { Button, SAFE_SIDES, signed, StatLines, weaponFacts, WeaponPicture } from "./ui";
 
 const TIER_STYLE = ["border-line-strong", "border-primary", "border-coin"];
 /** So lange nach dem Kauf legt ein zweiter Tipp nichts zurück (Doppeltipp) */
@@ -78,39 +78,49 @@ const RARITY_BADGE: Record<Rarity, string> = { 1: "", 2: "bg-[#1d4fa8] text-whit
 const RARITY_BORDER: Record<Rarity, string> = { 1: "border-transparent", 2: "border-[#6f9bf0]", 3: "border-[#b48cf0]" };
 const LACE: CSSProperties = { background: "radial-gradient(circle at 50% 0,#f3e6cf 0 12px,#0000 12.6px) 0 8px/26px 14px repeat-x, linear-gradient(#f3e6cf 0 0) 0 0/100% 9px no-repeat", filter: "drop-shadow(0 3px 0 #0003)" };
 
-/** Ein Wert vorher und nachher */
-function Change({ k, from, to }: { k: StatKey; from: number; to: number }) {
-  const { label, unit } = STAT_INFO[k];
+/** Eine Zeile der Karte: links groß die Zahl, rechts wofür. Ohne `good` neutral (Waffendaten). */
+function Fact({ value, label, good, more }: { value: string; label: string; good?: boolean; more?: ReactNode }) {
   return (
-    <li className="flex flex-wrap justify-between gap-x-2 font-semibold">
-      <span>{label}</span>
-      <span className="whitespace-nowrap">{from} <span className="text-[#77656a]" aria-hidden>→</span><span className="sr-only">wird</span> <b className={to >= from ? "text-[#0b6b52]" : "text-[#b3203a]"}>{to}{unit}</b></span>
+    <li className="contents">
+      <b className={`whitespace-nowrap text-right text-base font-extrabold leading-tight tabular-nums lg:text-xl short:text-sm ${good === undefined ? "" : good ? "text-[#0b6b52]" : "text-[#b3203a]"}`}>{value}</b>
+      <span className="min-w-0 self-center font-semibold leading-tight max-[350px]:text-[0.68rem]">{label}{more}</span>
     </li>
   );
 }
+const FACTS = "grid grid-cols-[auto_1fr] gap-x-1.5 gap-y-0.5 lg:gap-x-2";
 
 /** „+4 % Volltreffer“ */
 const bonusText = (s: SetDef): string => (Object.entries(s.bonus) as [StatKey, number][]).map(([k, v]) => `+${v}${STAT_INFO[k].unit.replace(" ", "\u00a0")} ${STAT_INFO[k].label}`).join(", ");
 /** Lohnt es sich, das Set zu zeigen? Ohne Freischaltungen gibt es von manchen nur ein Teil */
 const isPossible = (g: OmageddonEngine, s: SetDef): boolean => s.items.filter((id) => g.owns(id) || g.sells(id)).length > 1;
 
-/** Zu welchem Set ein Angebot gehört und was der Kauf dafür bringt */
-function SetLine({ g, id }: { g: OmageddonEngine; id: string }) {
+/** Zu welchem Set ein Angebot gehört: Punkte zeigen die Teile, ausgeklappt steht dabei, was der Kauf dafür bringt */
+function SetLine({ g, id, open }: { g: OmageddonEngine; id: string; open: boolean }) {
   const set = setOf(id);
   if (!set || !isPossible(g, set)) return null;
   const old = g.owns(id), n = g.setCount(set) + (old ? 0 : 1);
   return (
-    <p className={`mt-1.5 rounded px-1.5 py-1 leading-snug ${!old && n > 1 ? "bg-[#ffe3a1]" : "bg-[#f1e5cf]"}`}>
-      <b>{set.name} <span className="whitespace-nowrap">{n} von 3</span></b>{!old && n > 1 && <>: {n === 3 ? set.effect : bonusText(set)}</>}
-    </p>
+    <span className={`mt-1.5 block rounded px-1.5 py-1 leading-snug ${!old && n > 1 ? "bg-[#ffe3a1]" : "bg-[#f1e5cf]"}`}>
+      <span className="flex items-center justify-between gap-1.5 font-bold">
+        <span className="min-w-0 truncate">{set.name}</span>
+        <span className="flex shrink-0 gap-1" role="img" aria-label={`${n} von 3 Teilen`}>{[1, 2, 3].map((x) => <span key={x} className={`size-2 rounded-full border border-[#8a5a00] ${x <= n ? "bg-[#8a5a00]" : ""}`} />)}</span>
+      </span>
+      {open && <span className="mt-0.5 block">2 Teile: {bonusText(set)}<br />3 Teile: {set.effect}</span>}
+    </span>
   );
 }
 
+/** Angriffsabstand: 36 Ticks werden zu „0,6 s“ */
+const seconds = (ticks: number): string => `${(ticks / 60).toFixed(1).replace(".", ",")}\u00a0s`;
+
 function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine; send: Send }) {
   const boughtAt = useRef(0);
+  const [open, setOpen] = useState(false);
   const item = o.type === "item" ? ITEM_BY_ID.get(o.id)! : null;
   const name = o.type === "weapon" ? WEAPONS[o.id].name : item!.name;
   const rarity = o.type === "item" ? o.rarity : 1;
+  /** Vorteile zuerst */
+  const changes = o.type === "item" ? (Object.entries(itemStats(o.id, rarity)) as [StatKey, number][]).sort((a, b) => Number(b[1] > 0) - Number(a[1] > 0)) : [];
   const full = g.weapons.length >= MAX_WEAPONS;
   const match = o.type === "weapon" && !o.sold && o.tier < MAX_TIER && g.weapons.some((w) => w.id === o.id && w.tier === o.tier);
   const noRoom = o.type === "weapon" && !o.sold && full && !match;
@@ -129,23 +139,33 @@ function OfferCard({ o, i, g, send }: { o: Offer; i: number; g: OmageddonEngine;
       </div>
       {o.locked && !o.sold && <span className="absolute -top-2.5 right-1 z-2 -rotate-4 rounded bg-coin px-2 text-xs font-extrabold text-[#2a1a00] shadow-[0_3px_0_#0004] lg:right-3 lg:top-23 lg:py-0.5 lg:text-sm short:-top-2.5 short:right-1 short:py-0 short:text-xs">Reserviert</span>}
       <div className={`flex w-full grow flex-col rounded-card p-2 text-[#2a1a1f] shadow-[0_4px_0_#0004] lg:-mt-8 lg:p-3 lg:pt-9 short:mt-0 short:p-2 ${ring} ${o.sold ? "bg-[#e9dcc6]" : "bg-[#fff8ea]"}`}>
-        <h3 className="flex min-h-11 flex-col items-start justify-center gap-0.5 pl-14 text-sm font-extrabold max-[350px]:text-xs leading-tight [overflow-wrap:anywhere] hyphens-auto lg:min-h-0 lg:items-center lg:pl-0 lg:text-center lg:text-[1.05rem] short:min-h-9 short:items-start short:pl-12 short:text-left short:text-[0.8rem]">{name}{rarity > 1 && <span className={`whitespace-nowrap rounded-full px-2 text-[0.68rem] font-bold leading-[1.5] max-[350px]:-ml-1 max-[350px]:px-1.5 max-[350px]:text-[0.6rem] lg:text-xs lg:leading-[1.6] ${RARITY_BADGE[rarity]}`}>{RARITIES[rarity].name}</span>}</h3>
-        <div className="mb-2 grow pt-1.5 text-xs leading-snug lg:text-[0.84rem] short:pt-1 short:text-[0.7rem]">
-          {o.sold ? <p>Eingepackt für {o.price} Münzen.</p> : item ? (
-            <>
-              <ul>{(Object.entries(itemStats(o.id, rarity)) as [StatKey, number][]).map(([k, v]) => <Change key={k} k={k} from={g.stats[k]} to={k === "maxHp" ? Math.max(1, g.stats[k] + v) : g.stats[k] + v} />)}</ul>
-              {item.effect && <p className="mt-1">{item.effect}</p>}
-              <SetLine g={g} id={o.id} />
-            </>
-          ) : o.type === "weapon" && (
-            <>
-              {match && <p className="font-bold text-[#0b6b52]">{full ? `Verschmilzt sofort zu Stufe ${o.tier + 1}` : `Passt zu deiner: zusammen Stufe ${o.tier + 1}`}</p>}
-              {noRoom && <p className="font-bold text-[#b3203a]">Kein Platz frei. Verkauf erst eine Waffe.</p>}
-              <p>Stufe {o.tier}: {weaponFacts(o.id, o.tier)}</p>
-              <p className="mt-1 hidden lg:block short:hidden">{WEAPONS[o.id].text}</p>
-            </>
-          )}
-        </div>
+        <h3 className="flex min-h-11 flex-col items-start justify-center gap-0.5 pl-14 text-sm font-extrabold max-[350px]:text-xs leading-tight [overflow-wrap:anywhere] hyphens-auto lg:min-h-0 lg:items-center lg:pl-0 lg:text-center lg:text-[1.05rem] short:min-h-9 short:items-start short:pl-12 short:text-left short:text-[0.8rem]">{name}{rarity > 1 && <span className={`whitespace-nowrap rounded-full px-2 text-[0.68rem] font-bold leading-[1.5] max-[350px]:-ml-1 max-[350px]:px-1.5 max-[350px]:text-[0.6rem] lg:text-xs lg:leading-[1.6] ${RARITY_BADGE[rarity]}`}>{RARITIES[rarity].name}</span>}{o.type === "weapon" && !o.sold && <span className="whitespace-nowrap text-[0.7rem] font-bold text-[#6d5a55] lg:text-xs">Stufe {o.tier}</span>}</h3>
+        {o.sold ? <p className="mb-2 grow pt-1.5 text-xs">Eingepackt für {o.price} Münzen.</p> : (
+          <div className="relative mb-2 grow pt-1.5 text-xs leading-snug lg:text-sm short:pt-1 short:text-[0.7rem]">
+            {/* Die ganze Beschreibung ist antippbar */}
+            <button type="button" aria-expanded={open} aria-label={`${name}: ${open ? "weniger" : "mehr"} anzeigen`} onClick={() => setOpen(!open)} className="absolute -inset-x-1 inset-y-0 rounded-control hover:bg-[#2a1a1f0d]" />
+            <div className="pointer-events-none relative">
+              <ul className={FACTS}>
+                {item ? changes.map(([k, v]) => (
+                  <Fact key={k} value={signed(v, STAT_INFO[k].unit)} label={STAT_INFO[k].label} good={v > 0}
+                    more={open && <span className="block font-normal text-[#6d5a55]">{g.stats[k]} → {k === "maxHp" ? Math.max(1, g.stats[k] + v) : g.stats[k] + v}{STAT_INFO[k].unit}</span>} />
+                )) : o.type === "weapon" && (
+                  <>
+                    <Fact value={String(WEAPONS[o.id].damage[o.tier - 1])} label="Schaden" />
+                    <Fact value={seconds(WEAPONS[o.id].cooldown[o.tier - 1])} label="je Angriff" />
+                  </>
+                )}
+              </ul>
+              {match && <p className="mt-1.5 font-bold text-[#0b6b52]">Zu zweit wird sie Stufe {o.type === "weapon" && o.tier + 1}</p>}
+              {noRoom && <p className="mt-1.5 font-bold text-[#b3203a]">Kein Platz frei</p>}
+              {(!item || item.effect) && <p className="mt-1.5 flex items-start gap-1 border-t border-[#dccfb8] pt-1.5 text-[#4a383d]">
+                <Info size={14} className="mt-px shrink-0 text-[#8a5a00]" aria-hidden />
+                <span className="min-w-0">{item ? (open ? item.effect : item.brief) : o.type === "weapon" && (open ? <>{WEAPONS[o.id].text}{noRoom && " Verkauf erst eine Waffe, dann passt sie."}{match && full && " Sie verschmilzt beim Kauf sofort."}</> : "Mehr zur Waffe")}</span>
+              </p>}
+              {item && <SetLine g={g} id={o.id} open={open} />}
+            </div>
+          </div>
+        )}
         <div className="flex gap-1.5">
           <Button onClick={act} disabled={o.sold ? !back : !g.canBuy(i)} primary={!o.sold} padDefault={i === 0} label={o.sold ? (back ? `${name} zurücklegen, du bekommst ${o.price} Münzen zurück` : `${name} ist gekauft`) : `${name} kaufen für ${o.price} Münzen`}
             className={`min-w-0 grow px-2! ${o.sold ? "border-2! border-[#cbb9a3]! bg-transparent! text-sm text-[#2a1a1f]!" : "disabled:bg-[#dccfb8]! disabled:text-[#5f4d48]! disabled:opacity-100!"}`}>

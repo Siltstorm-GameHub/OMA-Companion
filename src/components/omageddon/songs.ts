@@ -42,6 +42,8 @@ export interface Scene {
   odd: number;
   /** Leben wird knapp */
   low: boolean;
+  /** Countdown läuft: Musik macht Platz für die Glocke */
+  close: boolean;
   /** Pause: leise und gedämpft */
   soft: boolean;
   lead?: MelodicId;
@@ -305,11 +307,11 @@ export const speedOf = (scene: Pick<Scene, "song" | "level" | "part">): number =
 
 // ── Lage im Spiel ──
 
-/** Die letzten 10 Sekunden einer Welle */
-const FINALE = 600;
+/** Die letzten 10 Sekunden einer Welle, davon die letzten 5 mit lautem Countdown (Ticks) */
+export const FINALE = 600, COUNTDOWN = 300;
 
 export function sceneOf(g: OmageddonEngine, paused: boolean): Scene {
-  const base: Scene = { song: "tisch", part: 1, level: 2, odd: 0, low: false, soft: paused, key: 0 };
+  const base: Scene = { song: "tisch", part: 1, level: 2, odd: 0, low: false, close: g.phase === "wave" && g.waveTicks <= COUNTDOWN, soft: paused, key: 0 };
   if (g.phase === "won" || g.phase === "lost") return { ...base, song: g.phase === "won" ? "sieg" : "ende" };
   if (g.phase !== "wave") return { ...base, level: g.phase === "levelup" ? 1 : g.visit ? 3 : 2 };
   const low = g.hp < g.stats.maxHp * 0.3, end = g.waveTicks <= FINALE, share = 1 - g.waveTicks / g.waveLength;

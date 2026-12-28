@@ -165,3 +165,10 @@ test("Läufe mit vollen Sets lassen sich genau nachspielen", () => {
   }
   assert.ok(full > 0);
 });
+
+test("Jede Wirkung hat eine Kurzfassung, die auf die Karte passt", () => {
+  for (const i of ITEMS) {
+    assert.equal(!!i.effect, !!i.brief, i.name);
+    assert.ok((i.brief ?? "").length <= 32, i.name);
+  }
+});

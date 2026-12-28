@@ -504,6 +504,8 @@ export interface ItemDef {
   stats: Partial<Stats>;
   /** Besondere Wirkung, umgesetzt in engine.ts mit den Zahlen aus ITEM_FX */
   effect?: string;
+  /** Wirkung in wenigen Worten, für die Karte im Laden */
+  brief?: string;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
   locked?: boolean;
   /** Belohnung aus diesem Szenario: bleibt verborgen, solange es das Szenario ist */
@@ -518,25 +520,25 @@ export const ITEM_FX = {
 };
 
 export const ITEMS: ItemDef[] = [
-  { id: "suppe", name: "Hühnersuppe", price: 15, stats: { maxHp: 4 }, effect: "Heilt einmal je Welle ein Drittel, wenn dein Leben knapp wird." },
-  { id: "strickjacke", name: "Dicke Strickjacke", price: 18, stats: { armor: 2, speed: -3 }, effect: "Kratzt: Wer dich berührt, nimmt Schaden." },
-  { id: "kaffee", name: "Filterkaffee", price: 18, stats: { attackSpeed: 7 }, effect: "In den ersten 10 Sekunden jeder Welle 25 % mehr Angriffstempo." },
-  { id: "eierlikoer", name: "Eierlikör", price: 20, stats: { damage: 8, armor: -1 }, effect: "Volltreffer explodieren." },
+  { id: "suppe", name: "Hühnersuppe", price: 15, stats: { maxHp: 4 }, brief: "Heilt dich einmal je Welle", effect: "Heilt einmal je Welle ein Drittel, wenn dein Leben knapp wird." },
+  { id: "strickjacke", name: "Dicke Strickjacke", price: 18, stats: { armor: 2, speed: -3 }, brief: "Wer dich berührt, nimmt Schaden", effect: "Kratzt: Wer dich berührt, nimmt Schaden." },
+  { id: "kaffee", name: "Filterkaffee", price: 18, stats: { attackSpeed: 7 }, brief: "Schneller Start in jede Welle", effect: "In den ersten 10 Sekunden jeder Welle 25 % mehr Angriffstempo." },
+  { id: "eierlikoer", name: "Eierlikör", price: 20, stats: { damage: 8, armor: -1 }, brief: "Volltreffer explodieren", effect: "Volltreffer explodieren." },
   { id: "lesebrille", name: "Lesebrille", price: 15, stats: { crit: 6, range: 15 } },
   { id: "salbe", name: "Rheumasalbe", price: 14, stats: { regen: 3 } },
-  { id: "struempfe", name: "Stützstrümpfe", price: 16, stats: { speed: 6 }, effect: "Nach einem Treffer rennst du 2 Sekunden lang viel schneller." },
-  { id: "hoergeraet", name: "Hörgerät", price: 12, stats: { pickup: 30, range: 10 }, effect: "Zieht alle 10 Sekunden alle Münzen an." },
+  { id: "struempfe", name: "Stützstrümpfe", price: 16, stats: { speed: 6 }, brief: "Schneller nach einem Treffer", effect: "Nach einem Treffer rennst du 2 Sekunden lang viel schneller." },
+  { id: "hoergeraet", name: "Hörgerät", price: 12, stats: { pickup: 30, range: 10 }, brief: "Zieht regelmäßig Münzen an", effect: "Zieht alle 10 Sekunden alle Münzen an." },
   { id: "rente", name: "Rentenbescheid", price: 17, stats: { pension: 6 } },
-  { id: "rollator", name: "Rollator", price: 22, stats: { maxHp: 7, armor: 1, speed: -5 }, effect: "Schubst Gegner weg, wenn du getroffen wirst." },
-  { id: "haftcreme", name: "Haftcreme", price: 22, stats: { damage: 6, crit: 3 }, effect: "Treffer kleben manchmal und bremsen Gegner." },
+  { id: "rollator", name: "Rollator", price: 22, stats: { maxHp: 7, armor: 1, speed: -5 }, brief: "Schubst Gegner weg", effect: "Schubst Gegner weg, wenn du getroffen wirst." },
+  { id: "haftcreme", name: "Haftcreme", price: 22, stats: { damage: 6, crit: 3 }, brief: "Treffer bremsen Gegner", effect: "Treffer kleben manchmal und bremsen Gegner." },
   { id: "kreuzwort", name: "Kreuzworträtsel", price: 20, stats: { crit: 10, attackSpeed: -3 } },
   { id: "kittel", name: "Kittelschürze", price: 19, stats: { armor: 1, pickup: 30, pension: 3 }, locked: true },
-  { id: "sparschwein", name: "Sparschwein", price: 24, stats: { pension: 6, speed: -2 }, effect: "10 % Zinsen auf gesparte Münzen nach jeder Welle, höchstens 15.", locked: true },
+  { id: "sparschwein", name: "Sparschwein", price: 24, stats: { pension: 6, speed: -2 }, brief: "Zinsen auf deine Münzen", effect: "10 % Zinsen auf gesparte Münzen nach jeder Welle, höchstens 15.", locked: true },
   { id: "lupe", name: "Leselupe", price: 20, stats: { range: 45, crit: 4, speed: -3 }, locked: true },
-  { id: "dauerwelle", name: "Frische Dauerwelle", price: 24, stats: { attackSpeed: 8, maxHp: -2 }, effect: "Knistert: Blitze treffen alle 3 Sekunden die drei nächsten Gegner.", locked: true },
-  { id: "kissen", name: "Sofakissen", price: 23, stats: { maxHp: 3, regen: 2, damage: -5 }, effect: "Fängt den ersten Treffer jeder Welle ab.", locked: true },
-  { id: "gartenzwerg", name: "Gartenzwerg", price: 26, stats: { damage: 12, maxHp: -3 }, effect: "Alle 12 Sekunden bleibt ein Zwerg stehen und lenkt Gegner ab.", locked: true },
-  { id: "heizdecke", name: "Heizdecke", price: 24, stats: { maxHp: 3, speed: -2 }, effect: "Bleibst du kurz stehen, heilst du langsam und bremst Gegner um dich herum.", locked: true, from: "kaffeefahrt" },
+  { id: "dauerwelle", name: "Frische Dauerwelle", price: 24, stats: { attackSpeed: 8, maxHp: -2 }, brief: "Blitze treffen Gegner", effect: "Knistert: Blitze treffen alle 3 Sekunden die drei nächsten Gegner.", locked: true },
+  { id: "kissen", name: "Sofakissen", price: 23, stats: { maxHp: 3, regen: 2, damage: -5 }, brief: "Fängt den ersten Treffer ab", effect: "Fängt den ersten Treffer jeder Welle ab.", locked: true },
+  { id: "gartenzwerg", name: "Gartenzwerg", price: 26, stats: { damage: 12, maxHp: -3 }, brief: "Zwerg lenkt Gegner ab", effect: "Alle 12 Sekunden bleibt ein Zwerg stehen und lenkt Gegner ab.", locked: true },
+  { id: "heizdecke", name: "Heizdecke", price: 24, stats: { maxHp: 3, speed: -2 }, brief: "Heilt dich im Stehen", effect: "Bleibst du kurz stehen, heilst du langsam und bremst Gegner um dich herum.", locked: true, from: "kaffeefahrt" },
 ];
 export const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 

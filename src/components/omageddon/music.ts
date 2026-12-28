@@ -142,7 +142,7 @@ class GameMusic {
   /** Wenig Leben: dumpf, dazu ein Herzschlag. Pause: leise im Hintergrund */
   private mood(s: Scene, ctx: AudioContext, now: number): void {
     this.filter!.frequency.setTargetAtTime(s.soft ? 500 : s.low ? 1100 : 18000, now, s.low || s.soft ? 0.12 : 0.4);
-    this.master!.gain.setTargetAtTime(s.soft ? MASTER * 0.45 : MASTER, now, 0.15);
+    this.master!.gain.setTargetAtTime(s.soft ? MASTER * 0.45 : s.close ? MASTER * 0.65 : MASTER, now, 0.15);
     if (!s.low || s.soft || now < this.heartAt - 0.15) return;
     const at = Math.max(now + 0.03, this.heartAt);
     this.heartAt = at + 0.85;

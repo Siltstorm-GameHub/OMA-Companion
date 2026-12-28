@@ -70,8 +70,12 @@ test("Die Musik folgt Raum, Zeit, Leben und Endgegner", () => {
   g.waveTicks = 500;
   g.hp = 1;
   assert.deepEqual([sceneOf(g, false).level, sceneOf(g, false).low], [4, true]);
+  // Countdown erst ab 5 Sekunden und nur in der Welle
+  assert.equal(sceneOf(g, false).close, false);
+  g.waveTicks = 300;
+  assert.equal(sceneOf(g, false).close, true);
   g.phase = "shop";
-  assert.deepEqual([sceneOf(g, false).song, sceneOf(g, false).low], ["tisch", false]);
+  assert.deepEqual([sceneOf(g, false).song, sceneOf(g, false).low, sceneOf(g, false).close], ["tisch", false, false]);
   g.phase = "lost";
   assert.equal(sceneOf(g, false).song, "ende");
   for (const scenario of SCENARIO_IDS) {
