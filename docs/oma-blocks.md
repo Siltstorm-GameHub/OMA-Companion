@@ -96,7 +96,7 @@ Lokal ohne Bot: `BLOCKS_MP_SECRET=dev APP_URL=http://localhost:3000 npm run bloc
 
 - Räume für 2–8 Spieler: „Schnelles Spiel“ (öffentlich) oder privater Raum mit Code/Einladungslink. Der Host startet.
 - Öffentliche Räume erscheinen für alle, die noch in keinem Raum sind, unter „Offene Räume“ (Server-Nachricht `rooms`)
-  und lassen sich direkt betreten. Läuft dort gerade eine Runde, schaut man zu und spielt ab der nächsten mit.
+  und lassen sich direkt betreten oder anschauen. Wer mitten in einer Runde beitritt, sieht sie und spielt ab der nächsten mit.
 - Alle bekommen pro Runde denselben Seed (gleiche Teile-Reihenfolge). Das Tempo steigt alle 30 Sekunden.
 - Angriffe: Double 1, Triple 2, Quad 4, T-Spin Single/Double/Triple 2/4/6, Back-to-Back +1, Combo-Bonus, Perfect Clear +10.
   Eigene Angriffe verrechnen zuerst wartende Garbage. Der Server prüft jeden Angriff gegen diese Tabelle und wählt ein
@@ -107,3 +107,12 @@ Lokal ohne Bot: `BLOCKS_MP_SECRET=dev APP_URL=http://localhost:3000 npm run bloc
 ## Bereit und Nochmal (Versus)
 
 In freien Räumen schickt der Client `ready`. Sind alle im Raum bereit (mindestens zwei), startet der Server die Runde. Der Host kann mit `start` weiterhin früher loslegen. App (Vercel) und Server (Render) werden getrennt ausgeliefert: Fehlt `ready` in `RoomPlayer`, läuft noch ein alter Server, und die App zeigt wie früher „Runde starten“ nur beim Host.
+
+## Zuschauen (Versus)
+
+- `watch {code}` / `twatch {ticket}`: Zuschauer stehen in `Room.watchers`, nicht in `members`. Sie belegen keinen Platz, zählen nicht für „Bereit“ und bekommen in `start` den Seed 0, damit niemand die Steinfolge vorhersagen kann. Höchstens 20 je Raum, dazu 10 Stream-Ansichten.
+- `play` / `spectate` wechseln die Rolle im selben Raum. In Turnier-Räumen geht das nicht.
+- Wer mitten in einer Runde dazukommt, bekommt `sync` mit allen Feldern, Platzierungen und der Laufzeit.
+- Turnier-Zuschauer holen sich ihr Ticket mit `{ watch: Gruppe }`. Es hat eine leere Teilnehmerliste, `tjoin` lehnt es also ab. Gibt es den Raum noch nicht, wartet der Server (`Client.wants`), bis der erste Spieler da ist.
+- Stream-Ansicht: `/overlay/blocks/[userId]?token=…` mit dem Overlay-Token des Nutzers. `GET /api/blocks/stream-link` tauscht ihn gegen ein kurzlebiges Token für `follow`. Die Ansicht folgt dem Nutzer in jeden Raum. „Link neu erzeugen“ in den Overlay-Einstellungen macht auch diesen Link ungültig.
+- Ältere Server: Fehlt `watch` in `welcome` (bzw. `watchers` in der Raumliste), blendet die App alles zum Zuschauen aus.

@@ -53,7 +53,9 @@ export default function VersusLobbyLive() {
   }, []);
 
   const open = live?.rooms.filter((r) => r.phase === "lobby") ?? [];
-  const running = live ? live.rooms.length - open.length : 0;
+  const runningRooms = live?.rooms.filter((r) => r.phase !== "lobby") ?? [], running = runningRooms.length;
+  // Laufende Runden zum Zuschauen, sofern der Server das schon kann
+  const list = [...open.slice(0, 3), ...runningRooms.filter((r) => r.watchers !== undefined).slice(0, 3)];
 
   return (
     <>
@@ -61,19 +63,19 @@ export default function VersusLobbyLive() {
         text={live && running > 0 ? `${running} ${running === 1 ? "Runde läuft" : "Runden laufen"} gerade.` : live && live.online === 0 ? "Gerade spielt niemand. Öffne einen Raum und teile den Link." : "Bis zu 8 Leute, volle Linien ärgern die anderen."}>
         <Link href="/games/blocks/versus" className={`${goClasses} w-full`} style={{ background: PINK }}><Plus className="size-4" /> Raum öffnen</Link>
       </ModeCard>
-      {open.length > 0 && (
+      {list.length > 0 && (
         <ul className="col-span-2 space-y-2">
-          {open.slice(0, 3).map((r) => (
+          {list.map((r) => (
             <li key={r.code}>
-              <Link href={`/games/blocks/versus?raum=${r.code}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/20 bg-[#0a0a14cc] px-3 py-2 transition hover:border-white/50">
+              <Link href={`/games/blocks/versus?raum=${r.code}${r.phase === "lobby" ? "" : "&zuschauen=1"}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/20 bg-[#0a0a14cc] px-3 py-2 transition hover:border-white/50">
                 <span className="flex shrink-0 -space-x-1.5">
                   {r.players.map((p, i) => p.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img key={i} src={p.image} alt="" className="size-7 rounded-full object-cover ring-2 ring-[#15151b]" />
                   ) : <span key={i} className="grid size-7 place-items-center rounded-full bg-surface-3 ring-2 ring-[#15151b]"><Users className="size-3 text-muted" /></span>)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm">Raum von <b>{r.players[0]?.name ?? "?"}</b>, {r.playerCount} von 8</span>
-                <span className="shrink-0 text-sm font-bold" style={{ color: PINK }}>Beitreten</span>
+                <span className="min-w-0 flex-1 truncate text-sm">Raum von <b>{r.players[0]?.name ?? "?"}</b>, {r.phase === "lobby" ? `${r.playerCount} von 8` : "Runde läuft"}</span>
+                <span className="shrink-0 text-sm font-bold" style={{ color: PINK }}>{r.phase === "lobby" ? "Beitreten" : "Zuschauen"}</span>
               </Link>
             </li>
           ))}

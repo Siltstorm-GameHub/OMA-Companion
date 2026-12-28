@@ -8,7 +8,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { signMpToken } from "@/lib/blocks/mp-token";
-import { BLOCKS_WS_PATH } from "@/lib/blocks/protocol";
+import { versusConfig } from "@/lib/blocks/mp-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,21 +17,9 @@ export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return Response.json({ error: "Nicht eingeloggt." }, { status: 401 });
 
-  const secret = process.env.BLOCKS_MP_SECRET;
-  const rawUrl = process.env.NEXT_PUBLIC_BLOCKS_MP_URL;
-  if (!secret || !rawUrl) {
-    return Response.json({ error: "Der Versus-Modus ist noch nicht eingerichtet." }, { status: 503 });
-  }
-
-  // Nur Host angegeben (wss://bot.onrender.com)? Dann den Standard-Pfad des Versus-Servers anhängen.
-  let url = rawUrl;
-  try {
-    const u = new URL(rawUrl);
-    if (u.pathname === "/" || u.pathname === "") u.pathname = BLOCKS_WS_PATH;
-    url = u.toString();
-  } catch {
-    /* ungültige URL — unverändert durchreichen, der Browser meldet den Fehler */
-  }
+  const versus = versusConfig();
+  if (!versus) return Response.json({ error: "Der Versus-Modus ist noch nicht eingerichtet." }, { status: 503 });
+  const { secret, url } = versus;
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },

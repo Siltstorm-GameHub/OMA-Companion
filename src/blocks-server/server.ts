@@ -19,10 +19,10 @@ import { randomInt } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { attackFor, isValidBoardString, MAX_ATTACK_PER_CLEAR, WIDTH } from "../lib/blocks/engine";
 import {
-  BLOCKS_WS_PATH, COUNTDOWN_MS, MAX_ROOM_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode,
-  type ClientMessage, type PublicRoomInfo, type RoomPhase, type RoomState, type ServerMessage,
+  BLOCKS_WS_PATH, COUNTDOWN_MS, MAX_ROOM_PLAYERS, MAX_ROOM_STREAMS, MAX_ROOM_WATCHERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode,
+  type BoardView, type ClientMessage, type PublicRoomInfo, type RoomPhase, type RoomState, type ServerMessage,
 } from "../lib/blocks/protocol";
-import { hmac, verifyMpToken, verifyTicket, SIGNATURE_HEADER, type MatchResultPayload, type TournamentStage } from "../lib/blocks/mp-token";
+import { hmac, verifyFollowToken, verifyMpToken, verifyTicket, SIGNATURE_HEADER, type MatchResultPayload, type TournamentStage } from "../lib/blocks/mp-token";
 
 const SECRET = process.env.BLOCKS_MP_SECRET ?? "";
 const APP_URL = (process.env.APP_URL ?? "").replace(/\/$/, "");
@@ -55,6 +55,10 @@ interface Client {
   attackCount: number;
   /** Nur Zuschauer der Raumliste (Games-Hub), kein Spieler — siehe "observe". */
   observer: boolean;
+  /** Raum, dem gerade zugeschaut wird (dann ist room null) */
+  watching: Room | null;
+  /** Schaut nicht einem festen Raum zu, sondern einer Turnier-Gruppe bzw. (OBS) dem Raum eines Spielers */
+  wants: { tour: string } | { follow: string } | null;
 }
 
 interface Member {
@@ -66,6 +70,8 @@ interface Member {
   wins: number;
   lastAttacker: string | null;
   ready: boolean;
+  /** Letztes Feld der laufenden Runde, für alle, die mittendrin dazukommen */
+  board: BoardView | null;
 }
 
 /** Live-Turnier (Event): Raum je Gruppe bzw. Finale, Runden starten automatisch, kein Host-Start. */
@@ -92,6 +98,7 @@ interface Room {
   roundStartedAt: Date | null;
   timer: ReturnType<typeof setTimeout> | null;
   tour: TourInfo | null;
+  watchers: Set<Client>;
 }
 
 const rooms = new Map<string, Room>();
@@ -101,6 +108,8 @@ const tourRooms = new Map<string, Room>();
 const clientsByUser = new Map<string, Client>();
 /** Zuschauer der Raumliste (Games-Hub) — beliebig viele je Nutzer, ohne Raum und ohne Spielrechte. */
 const observers = new Set<Client>();
+/** Zuschauer, deren Raum wechseln kann oder erst noch entsteht (Client.wants) */
+const seekers = new Set<Client>();
 
 // ── Hilfen ──
 
@@ -114,6 +123,12 @@ function broadcast(room: Room, msg: ServerMessage, exceptUserId?: string): void 
     if (uid === exceptUserId) continue;
     if (m.client.ws.readyState === WebSocket.OPEN) m.client.ws.send(data);
   }
+  for (const c of room.watchers) if (c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+}
+
+/** Zuschauer mit Namen (ohne OBS-Quellen) */
+function named(room: Room): Client[] {
+  return [...room.watchers].filter((c) => c.userId);
 }
 
 function roomState(room: Room): RoomState {
@@ -134,6 +149,7 @@ function roomState(room: Room): RoomState {
         startsAt: t.startsAt,
       },
     }),
+    watchers: named(room).map((c) => ({ id: c.userId!, name: c.name, image: c.image })),
     players: [...room.members.entries()].map(([id, m]) => ({
       id,
       name: m.client.name,
@@ -164,6 +180,7 @@ function publicRooms(): PublicRoomInfo[] {
         code: r.code,
         phase: r.phase,
         playerCount: r.members.size,
+        watchers: named(r).length,
         players: members.slice(0, 4).map((m) => ({ name: m.client.name, image: m.client.image })),
       };
     })
@@ -184,7 +201,7 @@ function scheduleRoomList(): void {
     roomListTimer = null;
     const data = JSON.stringify(roomList());
     for (const c of [...clientsByUser.values(), ...observers]) {
-      if (!c.room && c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+      if (!c.room && !c.watching && c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
     }
   }, ROOM_LIST_DEBOUNCE_MS);
 }
@@ -199,7 +216,7 @@ function newCode(): string {
 
 function createRoom(isPublic: boolean): Room {
   const room: Room = {
-    code: newCode(), isPublic, phase: "lobby", round: 0, members: new Map(), roundStartedAt: null, timer: null, tour: null,
+    code: newCode(), isPublic, phase: "lobby", round: 0, members: new Map(), roundStartedAt: null, timer: null, tour: null, watchers: new Set(),
   };
   rooms.set(room.code, room);
   return room;
@@ -208,16 +225,95 @@ function createRoom(isPublic: boolean): Room {
 function joinRoom(c: Client, room: Room): void {
   if (!c.userId) return;
   if (c.room === room) return pushRoom(room);
-  leaveRoom(c);
-  if (room.members.size >= MAX_ROOM_PLAYERS) return send(c, { t: "error", message: "Der Raum ist voll." });
+  if (room.members.size >= MAX_ROOM_PLAYERS) {
+    if (c.watching === room || room.tour) return send(c, { t: "error", message: "Der Raum ist voll." });
+    leaveRoom(c);
+    if (watchRoom(c, room)) send(c, { t: "error", message: "Der Raum ist voll. Du schaust erst mal zu." });
+    return;
+  }
+  leaveRoom(c, c.watching === room);
   room.members.set(c.userId, {
-    client: c, host: room.members.size === 0, inRound: false, alive: false, place: null, wins: 0, lastAttacker: null, ready: false,
+    client: c, host: room.members.size === 0, inRound: false, alive: false, place: null, wins: 0, lastAttacker: null, ready: false, board: null,
   });
   c.room = room;
   pushRoom(room);
+  if (room.phase !== "lobby") sendSync(c, room);
+  matchSeekers();
 }
 
-function leaveRoom(c: Client): void {
+// ── Zuschauen ──
+
+/** Laufende Runde nachliefern: Felder, wer schon raus ist, wie lange sie läuft */
+function sendSync(c: Client, room: Room): void {
+  if (!room.roundStartedAt || room.phase === "results") return;
+  const inRound = [...room.members.entries()].filter(([, m]) => m.inRound);
+  send(c, {
+    t: "sync",
+    round: room.round,
+    startsInMs: room.roundStartedAt.getTime() - Date.now(),
+    players: inRound.map(([id]) => id),
+    boards: Object.fromEntries(inRound.flatMap(([id, m]) => (m.board ? [[id, m.board]] : []))),
+    kos: Object.fromEntries(inRound.flatMap(([id, m]) => (m.place != null ? [[id, m.place]] : []))),
+  });
+}
+
+function watchRoom(c: Client, room: Room): boolean {
+  if (c.watching === room) return true;
+  const stream = !c.userId, same = [...room.watchers].filter((w) => !w.userId === stream).length;
+  if (same >= (stream ? MAX_ROOM_STREAMS : MAX_ROOM_WATCHERS)) {
+    send(c, { t: "error", message: "Hier schauen schon zu viele zu." });
+    return false;
+  }
+  c.watching = room;
+  room.watchers.add(c);
+  pushRoom(room);
+  sendSync(c, room);
+  return true;
+}
+
+function unwatch(c: Client, staying = false): void {
+  const room = c.watching;
+  if (!room) return;
+  c.watching = null;
+  room.watchers.delete(c);
+  if (staying) return;
+  send(c, { t: "left" });
+  if (rooms.get(room.code) === room && c.userId) pushRoom(room);
+}
+
+function stopSeeking(c: Client): void {
+  c.wants = null;
+  seekers.delete(c);
+}
+
+function wantedRoom(c: Client): Room | null {
+  if (!c.wants) return null;
+  if ("tour" in c.wants) return tourRooms.get(c.wants.tour) ?? null;
+  const target = clientsByUser.get(c.wants.follow);
+  return target?.room ?? target?.watching ?? null;
+}
+
+/** Turnier-Zuschauer und OBS-Quellen in den Raum bringen, den sie sehen wollen. Nach jedem Raumwechsel aufrufen. */
+function matchSeekers(): void {
+  // Zwei Durchgänge: Eine OBS-Quelle kann jemandem folgen, der selbst erst im ersten Durchgang einen Raum findet
+  for (let i = 0; i < 2; i++) {
+    for (const c of [...seekers]) {
+      const room = wantedRoom(c);
+      if (room === c.watching) continue;
+      unwatch(c);
+      if (room) watchRoom(c, room);
+    }
+  }
+}
+
+/** staying: wechselt nur zwischen Mitspielen und Zuschauen im selben Raum, der Client soll ihn nicht verlassen */
+function leaveRoom(c: Client, staying = false): void {
+  stopSeeking(c);
+  if (c.watching) {
+    unwatch(c, staying);
+    if (!staying) matchSeekers();
+    return;
+  }
   const room = c.room;
   if (!room || !c.userId) return;
   const member = room.members.get(c.userId);
@@ -227,7 +323,7 @@ function leaveRoom(c: Client): void {
     knockOut(room, c.userId);
   }
   room.members.delete(c.userId);
-  send(c, { t: "left" });
+  if (!staying) send(c, { t: "left" });
   if (room.members.size === 0) {
     if (room.timer) clearTimeout(room.timer);
     if (room.tour) {
@@ -235,6 +331,11 @@ function leaveRoom(c: Client): void {
       tourRooms.delete(room.tour.key);
     }
     rooms.delete(room.code);
+    for (const w of [...room.watchers]) {
+      unwatch(w);
+      if (!w.wants) send(w, { t: "error", message: "Alle Spieler sind gegangen, der Raum ist zu." });
+    }
+    matchSeekers();
     scheduleRoomList();
     return;
   }
@@ -246,6 +347,7 @@ function leaveRoom(c: Client): void {
   scheduleTourStart(room);
   pushRoom(room);
   startIfAllReady(room);
+  if (!staying) matchSeekers();
 }
 
 // ── Turnier-Räume ──
@@ -302,6 +404,16 @@ function joinTournament(c: Client, ticket: unknown): void {
   pushRoom(room);
 }
 
+/** Turnier-Raum zuschauen: Das Ticket sagt nur, welche Gruppe. Den Raum eröffnen weiterhin nur ihre Spieler. */
+function watchTournament(c: Client, ticket: unknown): void {
+  const tk = verifyTicket(SECRET, ticket);
+  if (!tk || tk.uid !== c.userId) return send(c, { t: "error", message: "Turnier-Ticket ungültig — bitte Seite neu laden." });
+  leaveRoom(c);
+  c.wants = { tour: tourKey(tk.ev, tk.st, tk.g) };
+  seekers.add(c);
+  matchSeekers();
+}
+
 // ── Runden ──
 
 function startRound(room: Room): void {
@@ -319,9 +431,13 @@ function startRound(room: Room): void {
     m.place = null;
     m.lastAttacker = null;
     m.ready = false;
+    m.board = null;
   }
   const seed = randomInt(1, 2 ** 31 - 1);
-  broadcast(room, { t: "start", seed, round: room.round, countdownMs: COUNTDOWN_MS, players });
+  const start = { t: "start", round: room.round, countdownMs: COUNTDOWN_MS, players } as const;
+  // Zuschauer bekommen den Seed nicht: Damit ließe sich vorhersagen, welche Steine kommen.
+  for (const m of room.members.values()) send(m.client, { ...start, seed });
+  for (const c of room.watchers) send(c, { ...start, seed: 0 });
   pushRoom(room);
   room.timer = setTimeout(() => {
     room.timer = null;
@@ -431,6 +547,8 @@ async function reportResult(room: Room, placements: { userId: string; place: num
 
 // ── Nachrichten ──
 
+const count = (v: unknown, max: number) => Math.max(0, Math.min(max, Number(v) | 0));
+
 function rateLimited(c: Client): boolean {
   const now = Date.now();
   if (now - c.msgWindowStart > 1000) {
@@ -461,7 +579,7 @@ function handle(c: Client, msg: ClientMessage): void {
     c.name = p.name;
     c.image = p.img;
     clientsByUser.set(p.uid, c);
-    send(c, { t: "welcome", userId: p.uid });
+    send(c, { t: "welcome", userId: p.uid, watch: true });
     scheduleRoomList(); // Spielerzahl für Zuschauer aktualisieren
     return send(c, roomList());
   }
@@ -475,6 +593,20 @@ function handle(c: Client, msg: ClientMessage): void {
     c.observer = true;
     observers.add(c);
     return send(c, roomList());
+  }
+
+  if (msg.t === "follow") {
+    if (c.userId || c.observer) return;
+    const uid = verifyFollowToken(SECRET, msg.token);
+    if (!uid) {
+      c.ws.close(4001, "auth");
+      return;
+    }
+    c.observer = true;
+    c.wants = { follow: uid };
+    seekers.add(c);
+    matchSeekers();
+    return;
   }
 
   if (!c.userId) return;
@@ -497,6 +629,31 @@ function handle(c: Client, msg: ClientMessage): void {
       joinRoom(c, target);
       return;
     }
+    case "watch": {
+      const code = typeof msg.code === "string" ? msg.code.toUpperCase() : "";
+      const target = isRoomCode(code) ? rooms.get(code) : undefined;
+      if (!target || target.tour) return send(c, { t: "error", message: "Raum nicht gefunden." });
+      if (c.watching === target) return;
+      leaveRoom(c);
+      if (rooms.get(code) === target) watchRoom(c, target);
+      matchSeekers();
+      return;
+    }
+    case "twatch":
+      watchTournament(c, msg.ticket);
+      return;
+    case "play":
+      if (c.watching && !c.watching.tour) joinRoom(c, c.watching);
+      return;
+    case "spectate":
+      if (!room || !me || room.tour) return;
+      if (room.members.size < 2) return send(c, { t: "error", message: "Du bist allein im Raum. Zuschauen geht, sobald jemand mitspielt." });
+      if (me.inRound && me.alive) return;
+      if (named(room).length >= MAX_ROOM_WATCHERS) return send(c, { t: "error", message: "Hier schauen schon zu viele zu." });
+      leaveRoom(c, true);
+      watchRoom(c, room);
+      matchSeekers();
+      return;
     case "tjoin":
       joinTournament(c, msg.ticket);
       return;
@@ -518,7 +675,8 @@ function handle(c: Client, msg: ClientMessage): void {
     case "board":
       if (!room || !me?.inRound || room.phase !== "playing") return;
       if (!isValidBoardString(msg.b)) return;
-      broadcast(room, { t: "board", id: c.userId, b: msg.b, g: Math.max(0, Math.min(99, Number(msg.g) | 0)) }, c.userId);
+      me.board = { b: msg.b, g: count(msg.g, 99), lv: count(msg.lv, 99), n: count(msg.n, 9999), s: count(msg.s, 9999) };
+      broadcast(room, { t: "board", id: c.userId, ...me.board }, c.userId);
       return;
     case "attack": {
       if (!room || !me?.inRound || !me.alive || room.phase !== "playing") return;
@@ -587,7 +745,7 @@ export function attachBlocksServer(server: http.Server): boolean {
   wss.on("connection", (ws) => {
     const c: Client = {
       ws, userId: null, name: "", image: null, room: null,
-      msgWindowStart: Date.now(), msgCount: 0, attackWindowStart: Date.now(), attackCount: 0, observer: false,
+      msgWindowStart: Date.now(), msgCount: 0, attackWindowStart: Date.now(), attackCount: 0, observer: false, watching: null, wants: null,
     };
     alive.set(ws, true);
     ws.on("pong", () => alive.set(ws, true));
@@ -618,6 +776,7 @@ export function attachBlocksServer(server: http.Server): boolean {
       observers.delete(c);
       if (c.userId && clientsByUser.get(c.userId) === c) {
         clientsByUser.delete(c.userId);
+        matchSeekers();
         scheduleRoomList(); // Spielerzahl für Zuschauer aktualisieren
       }
     });

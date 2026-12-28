@@ -14,21 +14,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { encodeVisibleBoard, type BlocksEngine, type EngineEvent } from "@/lib/blocks/engine";
-import type { ClientMessage, PublicRoomInfo, RoomPlayer, RoomState, ServerMessage } from "@/lib/blocks/protocol";
+import type { BoardView, ClientMessage, PublicRoomInfo, RoomPlayer, RoomState, ServerMessage } from "@/lib/blocks/protocol";
 import { MAX_ROOM_PLAYERS, ROOM_CODE_LENGTH } from "@/lib/blocks/protocol";
+import Arena from "./Arena";
 import BlocksPlayfield from "./BlocksPlayfield";
 import { blocksAudio } from "./audio";
 import BlocksSettingsModal from "./SettingsPanel";
 import { SideStats } from "./SoloHud";
-import { CARD, ROUND, TITLE } from "./ui";
-import { invite, Lobby, Podium, type EndInfo } from "./VersusScreens";
+import { GO, ROUND, TITLE } from "./ui";
+import { invite, Lobby, Podium, WatchCount, type EndInfo } from "./VersusScreens";
 import FullscreenShell, { requestBrowserFullscreen, useIsPhone } from "./FullscreenShell";
 import { drawMiniBoard } from "./render";
 import { useBlocksSettings } from "./settings";
 import { useGamepadMenu } from "./gamepadMenu";
 import type { BlocksRunner } from "./runner";
 import { Button } from "@/components/ui";
-import { ArrowLeft, Loader2, LogOut, Play, RefreshCw, Send, Settings, Skull, Users, Zap } from "@/components/icons";
+import { ArrowLeft, Eye, Loader2, LogOut, Monitor, Play, RefreshCw, Send, Settings, Skull, Users, Zap } from "@/components/icons";
 import { toast } from "sonner";
 import { groupLabel } from "@/lib/blocks/tournament-shared";
 import TournamentStandings, { PHASE_LABEL, useTournamentState } from "./TournamentStandings";
@@ -40,6 +41,9 @@ interface Game {
   round: number;
   players: string[];
 }
+
+/** So lange bleibt nach dem eigenen Aus das eigene Feld stehen */
+const OUT_MS = 1800;
 
 function clearTimers(list: ReturnType<typeof setTimeout>[]): void {
   list.forEach(clearTimeout);
@@ -91,8 +95,8 @@ function MiniBoard({
 }
 
 export default function BlocksVersusClient({
-  initialRoomCode, tournamentEventId = null,
-}: { initialRoomCode: string | null; tournamentEventId?: string | null }) {
+  initialRoomCode, initialWatch = false, tournamentEventId = null,
+}: { initialRoomCode: string | null; /** Dem Raum nur zuschauen */ initialWatch?: boolean; tournamentEventId?: string | null }) {
   const [settings, saveSettings] = useBlocksSettings();
   const [status, setStatus] = useState<ConnStatus>("connecting");
   const [statusText, setStatusText] = useState<string | null>(null);
@@ -102,11 +106,15 @@ export default function BlocksVersusClient({
   const [game, setGame] = useState<Game | null>(null);
   const [running, setRunning] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [boards, setBoards] = useState<Record<string, { b: string; g: number }>>({});
+  const [boards, setBoards] = useState<Record<string, BoardView>>({});
   const [kos, setKos] = useState<Record<string, number>>({});
   const [end, setEnd] = useState<EndInfo | null>(null);
   const [joinCode, setJoinCode] = useState(initialRoomCode ?? "");
   const [showSettings, setShowSettings] = useState(false);
+  /** Der Server kennt den Beobachtermodus */
+  const [canWatch, setCanWatch] = useState(false);
+  /** Selbst raus: nach einem Moment wechselt die Ansicht zu den Feldern der anderen */
+  const [out, setOut] = useState(false);
   const [connectNonce, setConnectNonce] = useState(0);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -116,12 +124,15 @@ export default function BlocksVersusClient({
   const lastBoardRef = useRef("");
   /** Für das Siegerpodest: wer mitgespielt hat (auch wer schon weg ist), wann die Runde begann, wer wann raus war */
   const peopleRef = useRef(new Map<string, RoomPlayer>());
-  const roundRef = useRef({ startedAt: 0, received: 0, out: new Map<string, number>() });
+  const [people, setPeople] = useState<Record<string, RoomPlayer>>({});
+  const roundRef = useRef({ startedAt: 0, received: 0, out: new Map<string, number>(), mine: null as EndInfo["mine"] });
   const [sideStats, setSideStats] = useState({ level: 1, lines: 0, sent: 0 });
   const pendingJoinRef = useRef<string | null>(initialRoomCode);
   const tourMode = !!tournamentEventId;
   const [tourState, reloadTour] = useTournamentState(tournamentEventId, 5000);
   const [tourError, setTourError] = useState<string | null>(null);
+  /** Turnier: Gruppe, der man zuschaut (Finale = 0), null = keiner */
+  const [tourWatch, setTourWatch] = useState<{ phase: string; group: number } | null>(null);
   const [tourJoining, setTourJoining] = useState(false);
   /** Für welche Phase/Gruppe schon automatisch beigetreten wurde (nach dem Verlassen nicht erneut hineinziehen) */
   const autoJoinRef = useRef<string | null>(null);
@@ -134,59 +145,73 @@ export default function BlocksVersusClient({
   }, []);
 
   const onMessage = useCallback((msg: ServerMessage) => {
+    /** Neue Runde bzw. mittendrin dazugekommen: alles zurücksetzen und bis zum Start herunterzählen */
+    const beginRound = (next: Game, startsInMs: number, boards: Record<string, BoardView>, kos: Record<string, number>) => {
+      clearTimers(countdownTimers.current);
+      deadSentRef.current = false;
+      lastBoardRef.current = "";
+      roundRef.current = { startedAt: Date.now() + startsInMs, received: 0, out: new Map(), mine: null };
+      setSideStats({ level: 1, lines: 0, sent: 0 });
+      setBoards(boards);
+      setKos(kos);
+      setEnd(null);
+      setOut(false);
+      setRunning(false);
+      setGame(next);
+      const steps = Math.max(0, Math.ceil(startsInMs / 1000)), iPlayThis = next.seed > 0 && !!myIdRef.current && next.players.includes(myIdRef.current);
+      setCountdown(steps || null);
+      if (iPlayThis) blocksAudio.count(steps);
+      for (let left = steps - 1; left >= 0; left--) {
+        countdownTimers.current.push(setTimeout(() => {
+          setCountdown(left || null);
+          if (!iPlayThis) return;
+          blocksAudio.count(left);
+          if (left === 0) setRunning(true);
+        }, startsInMs - left * 1000));
+      }
+    };
+    const myStats = (): EndInfo["mine"] => {
+      const s = runnerRef.current?.engine.stats;
+      return s ? { sent: s.attackSent, received: roundRef.current.received, quads: s.quads } : null;
+    };
     switch (msg.t) {
       case "welcome":
         myIdRef.current = msg.userId;
         setMyId(msg.userId);
         setStatus("ready");
+        setCanWatch(!!msg.watch);
+        setTourWatch(null);
         autoJoinRef.current = null;
         if (pendingJoinRef.current) {
-          send({ t: "join", code: pendingJoinRef.current });
+          send({ t: initialWatch && msg.watch ? "watch" : "join", code: pendingJoinRef.current });
           pendingJoinRef.current = null;
         }
         break;
       case "room":
         for (const p of msg.room.players) peopleRef.current.set(p.id, p);
+        setPeople(Object.fromEntries(peopleRef.current));
         setRoom(msg.room);
         break;
       case "rooms":
         setPublicRooms(msg.rooms);
         break;
       case "left":
+        clearTimers(countdownTimers.current);
+        setCountdown(null);
+        setOut(false);
         setRoom(null);
         setGame(null);
         setRunning(false);
         setEnd(null);
         break;
-      case "start": {
-        clearTimers(countdownTimers.current);
-        deadSentRef.current = false;
-        lastBoardRef.current = "";
-        roundRef.current = { startedAt: Date.now() + msg.countdownMs, received: 0, out: new Map() };
-        setSideStats({ level: 1, lines: 0, sent: 0 });
-        setBoards({});
-        setKos({});
-        setEnd(null);
-        setRunning(false);
-        setGame({ seed: msg.seed, round: msg.round, players: msg.players });
-        const steps = Math.ceil(msg.countdownMs / 1000);
-        const iPlayThis = !!myIdRef.current && msg.players.includes(myIdRef.current);
-        setCountdown(steps);
-        if (iPlayThis) blocksAudio.count(steps);
-        for (let i = 1; i <= steps; i++) {
-          countdownTimers.current.push(
-            setTimeout(() => {
-              const left = steps - i;
-              setCountdown(left > 0 ? left : null);
-              if (iPlayThis) blocksAudio.count(left);
-              if (left <= 0 && myIdRef.current && msg.players.includes(myIdRef.current)) setRunning(true);
-            }, (msg.countdownMs / steps) * i),
-          );
-        }
+      case "start":
+        beginRound({ seed: msg.seed, round: msg.round, players: msg.players }, msg.countdownMs, {}, {});
         break;
-      }
+      case "sync":
+        beginRound({ seed: 0, round: msg.round, players: msg.players }, msg.startsInMs, msg.boards, msg.kos);
+        break;
       case "board":
-        setBoards((prev) => ({ ...prev, [msg.id]: { b: msg.b, g: msg.g } }));
+        setBoards((prev) => ({ ...prev, [msg.id]: { b: msg.b, g: msg.g, lv: msg.lv, n: msg.n, s: msg.s } }));
         break;
       case "garbage":
         roundRef.current.received += msg.lines;
@@ -198,6 +223,8 @@ export default function BlocksVersusClient({
         if (msg.id === myIdRef.current) {
           deadSentRef.current = true;
           setRunning(false);
+          roundRef.current.mine = myStats();
+          countdownTimers.current.push(setTimeout(() => setOut(true), OUT_MS));
         }
         break;
       case "end":
@@ -205,8 +232,8 @@ export default function BlocksVersusClient({
         setCountdown(null);
         setRunning(false);
         {
-          const { startedAt, received, out } = roundRef.current, seconds = (at: number) => Math.max(0, Math.round((at - startedAt) / 1000));
-          const played = msg.placements.some((p) => p.id === myIdRef.current), stats = played ? runnerRef.current?.engine.stats : null;
+          const { startedAt, out } = roundRef.current, seconds = (at: number) => Math.max(0, Math.round((at - startedAt) / 1000));
+          const played = msg.placements.some((p) => p.id === myIdRef.current);
           setEnd({
             round: msg.round,
             seconds: startedAt ? seconds(Date.now()) : 0,
@@ -214,7 +241,7 @@ export default function BlocksVersusClient({
               const who = peopleRef.current.get(p.id), at = out.get(p.id);
               return { ...p, name: who?.name ?? "Spieler", image: who?.image ?? null, out: at ? seconds(at) : null };
             }),
-            mine: stats ? { sent: stats.attackSent, received, quads: stats.quads } : null,
+            mine: played ? roundRef.current.mine ?? myStats() : null,
           });
         }
         if (msg.winnerId && msg.winnerId === myIdRef.current) blocksAudio.win();
@@ -223,7 +250,7 @@ export default function BlocksVersusClient({
         toast.error(msg.message);
         break;
     }
-  }, [send]);
+  }, [send, initialWatch]);
 
   // Verbindung aufbauen
   useEffect(() => {
@@ -310,10 +337,10 @@ export default function BlocksVersusClient({
     const { level, lines, attackSent: sent } = engine.stats;
     setSideStats((o) => (o.level === level && o.lines === lines && o.sent === sent ? o : { level, lines, sent }));
     const b = encodeVisibleBoard(engine);
-    const key = b + engine.pendingGarbageTotal;
+    const key = `${b}${engine.pendingGarbageTotal},${level},${sent}`;
     if (key === lastBoardRef.current) return;
     lastBoardRef.current = key;
-    send({ t: "board", b, g: engine.pendingGarbageTotal });
+    send({ t: "board", b, g: engine.pendingGarbageTotal, lv: level, n: lines, s: sent });
   }, [send]);
 
   // ── Turnier: Ticket holen und Raum betreten ──
@@ -336,15 +363,36 @@ export default function BlocksVersusClient({
     }
   }, [tournamentEventId, send]);
 
+  const watchTournament = useCallback(async (phase: string, group: number) => {
+    if (!tournamentEventId) return;
+    setTourWatch({ phase, group });
+    try {
+      const res = await fetch(`/api/blocks/tournaments/${tournamentEventId}/ticket`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watch: group }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error);
+      setTourError(null);
+      send({ t: "twatch", ticket: data.ticket });
+    } catch (e) {
+      setTourWatch(null);
+      setTourError(e instanceof Error && !(e instanceof TypeError) && e.message ? e.message : "Turnier-Raum gerade nicht erreichbar.");
+    }
+  }, [tournamentEventId, send]);
+
+  // Wer bei den Gruppen zugeschaut hat und nicht im Finale spielt, schaut dort automatisch weiter zu
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (tourWatch?.phase === "groups" && tourState?.phase === "final" && !tourState.me.canPlay) void watchTournament("final", 0);
+  }, [tourWatch, tourState, watchTournament]);
+
   // Automatisch beitreten, sobald man spielen darf — auch nach der Vorrunde ins Finale wechseln.
   useEffect(() => {
     if (!tourMode || status !== "ready" || !tourState?.me.canPlay) return;
-    if (room && !room.tour?.done) return;
+    if (room && !room.tour?.done && room.players.some((p) => p.id === myId)) return;
     const key = `${tourState.phase}:${tourState.me.group ?? "f"}`;
     if (autoJoinRef.current === key) return;
     autoJoinRef.current = key;
     void joinTournament();
-  }, [tourMode, status, tourState, room, joinTournament]);
+  }, [tourMode, status, tourState, room, myId, joinTournament]);
 
   // Stand nach jeder Runde sofort neu laden
   useEffect(() => {
@@ -360,27 +408,44 @@ export default function BlocksVersusClient({
   }, [tourStartsAt]);
 
   const me = room?.players.find((p) => p.id === myId) ?? null;
-  const inGame = !!room && room.phase !== "lobby";
+  /** Im Raum, spielt aber nicht mit */
+  const watching = !!room && !me;
+  // Wer erst nach dem Ende dazukommt, wartet im Raum auf die nächste Runde
+  const inGame = !!room && room.phase !== "lobby" && !(room.phase === "results" && !end);
   const iPlay = !!game && !!myId && !!me?.inRound && game.players.includes(myId);
   /** Siegerpodest: im Turnier nur kurz, sonst bis man weitermacht oder in den Raum zurückgeht */
   const podium = !!end && !!room && (!room.tour || room.phase === "results");
   // Im Raum gehört der ganze Bildschirm dem Spiel. Nur der Turnier-Warteraum bleibt eine normale Seite (mit Tabelle).
-  const fullscreen = status === "ready" && !!room && !!me && (!room.tour || inGame);
+  const fullscreen = status === "ready" && !!room && (!room.tour || inGame);
   const playing = inGame && iPlay && !podium;
+  const leave = () => { setTourWatch(null); send({ t: "leave" }); };
   useBackGuard(fullscreen, () => {
     if (showSettings) setShowSettings(false);
-    else if (playing || room?.tour) return "Nochmal zurück verlässt die laufende Runde.";
+    else if (playing || (room?.tour && me)) return "Nochmal zurück verlässt die laufende Runde.";
     else if (podium) setEnd(null);
-    else send({ t: "leave" });
+    else leave();
     return true;
   });
   const compact = useIsPhone();
   // Controller in Lobby, Raumwahl und Einstellungen — nicht, solange man selbst in der Runde spielt
-  useGamepadMenu(settings.gamepad && (showSettings || !playing));
+  useGamepadMenu(settings.gamepad && (showSettings || !playing || out));
   const playerById = new Map((room?.players ?? []).map((p) => [p.id, p]));
 
   const onReady = (ready: boolean) => { requestBrowserFullscreen(); blocksAudio.unlock(); send({ t: "ready", ready }); };
   const onStart = () => { requestBrowserFullscreen(); send({ t: "start" }); };
+
+  const copyStreamLink = async () => {
+    try {
+      const res = await fetch("/api/blocks/stream-link", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error();
+      await navigator.clipboard.writeText(data.url);
+      toast.success("Stream-Link kopiert");
+    } catch {
+      toast.error("Der Link konnte nicht kopiert werden.");
+    }
+  };
+  const onPlay = () => { requestBrowserFullscreen(); blocksAudio.unlock(); send({ t: "play" }); };
 
   // ── Ansichten ──
 
@@ -394,8 +459,8 @@ export default function BlocksVersusClient({
       </Link>
       <div className="flex items-center gap-1">
         {room && !inGame && (
-          <Button variant="ghost" size="sm" onClick={() => send({ t: "leave" })} icon={<LogOut className="w-4 h-4" />}>
-            Raum verlassen
+          <Button variant="ghost" size="sm" onClick={leave} icon={<LogOut className="w-4 h-4" />}>
+            {watching ? "Nicht mehr zuschauen" : "Raum verlassen"}
           </Button>
         )}
         <Button variant="ghost" size="sm" onClick={() => setShowSettings(true)} icon={<Settings className="w-4 h-4" />}>
@@ -447,6 +512,15 @@ export default function BlocksVersusClient({
               Turnier-Raum betreten
             </Button>
           )}
+          {canWatch && tourState && !tourState.me.canPlay && (tourState.phase === "groups" || tourState.phase === "final") && (
+            tourWatch ? <p role="status" className="flex items-center justify-center gap-2 text-sm font-bold text-fg"><Loader2 className="w-4 h-4 animate-spin" /> Sobald {tourState.phase === "final" ? "im Finale" : `in ${groupLabel(tourWatch.group)}`} jemand da ist, schaust du zu.</p> : null
+          )}
+          {canWatch && tourState && !tourState.me.canPlay && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {tourState.phase === "final" && !tourWatch && <Button data-pad-default onClick={() => void watchTournament("final", 0)} icon={<Eye className="w-4 h-4" />}>Beim Finale zuschauen</Button>}
+              {tourState.phase === "groups" && tourState.groups.map((g, i) => i !== tourWatch?.group && <Button key={g.label} variant="outline" onClick={() => void watchTournament("groups", i)} icon={<Eye className="w-4 h-4" />}>{groupLabel(i)} zuschauen</Button>)}
+            </div>
+          )}
         </div>
         {tourState && tourState.phase !== "pending" && (
           <div className="glass rounded-card p-4"><TournamentStandings state={tourState} viewerId={myId} /></div>
@@ -492,6 +566,7 @@ export default function BlocksVersusClient({
               Beitreten
             </Button>
           </form>
+          {canWatch && <Button variant="ghost" className="w-full" disabled={joinCode.length !== ROOM_CODE_LENGTH} onClick={() => send({ t: "watch", code: joinCode })} icon={<Eye className="w-4 h-4" />}>Mit Code nur zuschauen</Button>}
         </div>
 
         <div className="glass rounded-card p-5 space-y-3 sm:col-span-2">
@@ -524,14 +599,16 @@ export default function BlocksVersusClient({
                         ) : (
                           <span className="text-coin">Runde läuft — du spielst ab der nächsten mit</span>
                         )}
+                        {!!r.watchers && <>, {r.watchers === 1 ? "1 schaut" : `${r.watchers} schauen`} zu</>}
                       </p>
                     </div>
+                    {r.watchers !== undefined && <button type="button" onClick={() => { requestBrowserFullscreen(); send({ t: "watch", code: r.code }); }} aria-label={`Raum von ${host} zuschauen`} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-fg hover:bg-surface-3"><Eye className="w-4 h-4" /> Zuschauen</button>}
                     <button
                       type="button"
                       onClick={() => invite(r.code)}
                       title="Einladen"
                       aria-label="Einladen"
-                      className="shrink-0 p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2"
+                      className="shrink-0 p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2 max-sm:hidden"
                     >
                       <Send className="w-4 h-4" />
                     </button>
@@ -544,6 +621,15 @@ export default function BlocksVersusClient({
             </ul>
           )}
         </div>
+        {canWatch && (
+          <div className="glass rounded-card p-5 flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+            <div className="min-w-0 flex-1 basis-60">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-fg"><Monitor className="w-5 h-5 text-violet-300" /> Für deinen Stream</h2>
+              <p className="text-xs text-muted">Füge den Link in OBS als Browser-Quelle ein. Sie zeigt alle Felder in dem Raum, in dem du gerade bist. Gib den Link nicht weiter.</p>
+            </div>
+            <Button variant="outline" onClick={() => void copyStreamLink()}>Link kopieren</Button>
+          </div>
+        )}
       </div>
     );
   } else if (!inGame && room.tour) {
@@ -597,10 +683,10 @@ export default function BlocksVersusClient({
         {tourState && <div className="glass rounded-card p-4"><TournamentStandings state={tourState} viewerId={myId} /></div>}
       </div>
     );
-  } else if (podium && me) {
-    body = <Podium end={end} room={room} me={me} onReady={onReady} onStart={onStart} onBack={() => setEnd(null)} />;
-  } else if (!inGame && me) {
-    body = <Lobby room={room} me={me} onReady={onReady} onStart={onStart} onLeave={() => send({ t: "leave" })} onSettings={() => setShowSettings(true)} />;
+  } else if (podium) {
+    body = <Podium end={end} room={room} me={me} onPlay={onPlay} onReady={onReady} onStart={onStart} onBack={() => setEnd(null)} />;
+  } else if (!inGame) {
+    body = <Lobby room={room} me={me} viewerId={myId} onPlay={onPlay} onReady={onReady} onStart={onStart} onWatch={() => send({ t: "spectate" })} onLeave={leave} onSettings={() => setShowSettings(true)} />;
   } else {
     // Laufende Runde
     const opponents = room.players.filter((p) => p.inRound && p.id !== myId).map((p) => p.id);
@@ -628,18 +714,35 @@ export default function BlocksVersusClient({
     const aliveCount = opponents.filter((id) => kos[id] == null && playerById.has(id)).length;
 
     const settingsButton = <button type="button" aria-label="Einstellungen" title="Einstellungen" className={ROUND} onClick={() => setShowSettings(true)}><Settings className="size-5" /></button>;
+    if (!iPlay || out) {
+      // Zuschauen: alle Felder groß. Wer ausgeschieden ist, sieht nur noch die anderen.
+      const shown = (game?.players ?? []).filter((id) => id !== myId);
+      const line = out ? `Platz ${myPlace ?? ""}, du schaust den anderen zu` : me ? "In der nächsten Runde bist du dabei" : "Du schaust zu";
+      body = (
+        <div className="flex h-full flex-col gap-2 px-3">
+          <div className="flex shrink-0 items-center gap-3">
+            {!iPlay && <button type="button" aria-label={watching ? "Nicht mehr zuschauen" : "Raum verlassen"} title={watching ? "Nicht mehr zuschauen" : "Raum verlassen"} className={ROUND} onClick={leave}><ArrowLeft className="size-5" /></button>}
+            <div className="min-w-0 flex-1"><p className="truncate leading-tight font-extrabold">{line}</p><WatchCount list={room.watchers} /></div>
+            {watching && !room.tour && room.players.length < MAX_ROOM_PLAYERS && <button type="button" className={`${GO} min-h-11! px-4! text-sm! shadow-none!`} onClick={onPlay}>Mitspielen</button>}
+            {settingsButton}
+          </div>
+          <div className="min-h-0 flex-1"><Arena countdown={countdown} players={shown.map((id) => ({ id, name: people[id]?.name ?? "Spieler", image: people[id]?.image ?? null, view: boards[id] ?? null, place: kos[id] ?? null, gone: !playerById.has(id) }))} /></div>
+          {shown.length > 1 && <p className="shrink-0 text-center text-xs font-semibold text-[#cbbff2] short:hidden">Tipp ein Feld an, um es groß zu sehen.</p>}
+        </div>
+      );
+    } else {
     body = (
       <div className={`mx-auto flex h-full flex-col gap-2 ${compact ? "" : "max-w-6xl px-4 py-2 lg:flex-row lg:gap-6"}`}>
         {/* Handy: Gegner als schmale Leiste über dem eigenen Feld */}
-        {compact && iPlay && (
+        {compact && (
           <div className="flex shrink-0 items-start gap-2.5 px-2.5 short:absolute short:inset-y-2 short:left-0 short:flex-col">
             <p className="shrink-0 pt-1 text-center text-lg font-extrabold leading-tight tabular-nums"><span className="block text-[11px] font-bold text-[#cbbff2]">Gegner</span>{aliveCount} von {opponents.length}</p>
             <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto short:hidden">{opponentBoards(true)}</div>
-            {settingsButton}
+            <div className="flex flex-col items-end gap-1 short:items-start">{settingsButton}<WatchCount list={room.watchers} /></div>
           </div>
         )}
         <div className="min-h-0 flex-1">
-          {iPlay && game ? (
+          {game && (
             <BlocksPlayfield
               key={`${game.round}-${game.seed}`}
               seed={game.seed}
@@ -661,18 +764,17 @@ export default function BlocksVersusClient({
               side={<SideStats items={[["Level", String(sideStats.level)], ["Linien", String(sideStats.lines)], ["Angriff", String(sideStats.sent)]]} />}
               overlay={overlay}
             />
-          ) : (
-            <div className="grid h-full place-items-center p-6 text-center"><p className={`${CARD} px-6 py-5 font-bold text-balance`}>Diese Runde läuft schon. In der nächsten bist du dabei.</p></div>
           )}
         </div>
-        {!(compact && iPlay) && (
+        {!compact && (
           <div className="w-full shrink-0 space-y-4 max-lg:p-3 lg:w-[340px]">
-            <div className="flex items-center justify-between gap-3"><p className="font-bold">Noch {aliveCount} {iPlay ? "Gegner" : "im Spiel"}</p>{settingsButton}</div>
+            <div className="flex items-center justify-between gap-3"><p className="font-bold">Noch {aliveCount} Gegner</p><div className="flex items-center gap-3"><WatchCount list={room.watchers} />{settingsButton}</div></div>
             <div className={`grid gap-3 ${opponents.length > 4 ? "grid-cols-3" : "grid-cols-2"} max-lg:grid-cols-4`}>{opponentBoards(false)}</div>
           </div>
         )}
       </div>
     );
+    }
   }
 
   const settingsModal = <BlocksSettingsModal open={showSettings} onClose={() => setShowSettings(false)} settings={settings} onChange={saveSettings} />;

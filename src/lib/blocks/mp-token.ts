@@ -102,6 +102,30 @@ export function verifyTicket(secret: string, token: unknown, now = Date.now()): 
   }
 }
 
+// ── Stream-Ansicht ──
+// OBS ist nicht eingeloggt. Der Stream-Link trägt den Overlay-Token des Streamers; die App tauscht ihn gegen
+// dieses kurzlebige Token. Es erlaubt nur das Zuschauen in dem Raum, in dem `uid` gerade ist.
+
+const FOLLOW_PREFIX = "follow.";
+
+export function signFollowToken(secret: string, uid: string, now = Date.now()): string {
+  const body = b64url(JSON.stringify({ uid, exp: Math.floor(now / 1000) + TOKEN_TTL_SECONDS }));
+  return `${body}.${hmac(secret, FOLLOW_PREFIX + body)}`;
+}
+
+/** Nutzer-ID, deren Raum gezeigt werden darf */
+export function verifyFollowToken(secret: string, token: unknown, now = Date.now()): string | null {
+  if (typeof token !== "string" || token.length > 2048) return null;
+  const [body, sig] = token.split(".");
+  if (!body || !sig || !safeEqual(sig, hmac(secret, FOLLOW_PREFIX + body))) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { uid?: unknown; exp?: unknown };
+    return typeof p.uid === "string" && typeof p.exp === "number" && p.exp * 1000 >= now ? p.uid : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Header-Name für signierte Server→App-Nachrichten (Signatur = hmac(secret, rawBody)). */
 export const SIGNATURE_HEADER = "x-blocks-signature";
 

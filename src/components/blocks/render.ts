@@ -203,6 +203,10 @@ export function drawMiniBoard(ctx: CanvasRenderingContext2D, board: string | nul
       if (!c) continue;
       const x = i % WIDTH;
       const y = Math.floor(i / WIDTH);
+      if (s >= 14) {
+        drawCell(ctx, ox + x * s, y * s, s, CELL_COLORS[c] ?? CELL_COLORS[GARBAGE_CELL], dead ? 0.35 : 1);
+        continue;
+      }
       ctx.globalAlpha = dead ? 0.35 : 1;
       ctx.fillStyle = CELL_COLORS[c] ?? CELL_COLORS[GARBAGE_CELL];
       ctx.fillRect(ox + x * s, y * s, s - 1, s - 1);

@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "blocks", kind: "neu",
+    text: "Bei OMA Blocks Versus kannst du jetzt zuschauen. Du siehst alle Felder groß nebeneinander und kannst jederzeit einsteigen, auch mitten in der Runde.",
+    details:
+      "- „Zuschauen“ findest du bei den offenen Räumen. In private Räume kommst du mit dem Code.\n" +
+      "- Tipp ein Feld an, um es groß zu sehen. Bist du selbst raus, siehst du automatisch die Felder der anderen.\n" +
+      "- Im Raum wechselst du mit „Mitspielen“ und „Nur zuschauen“. Alle sehen, wer zuschaut.\n" +
+      "- Bei Blocks-Turnieren kannst du den Gruppen und dem Finale zuschauen, auch wenn du nicht mitspielst.\n" +
+      "- Für Streams gibt es eine eigene Ansicht ohne Knöpfe. Den Link für OBS kopierst du auf der Versus-Seite.",
+  },
+  {
     date: "2026-12-28", feature: "blocks", kind: "update",
     text: "OMA Blocks sieht ganz neu aus und startet mit einem Tipp auf „Spielen“ direkt. Während der Runde siehst du, wen du als Nächstes überholst, und danach, wie weit es bis zum nächsten Platz ist.",
     details:

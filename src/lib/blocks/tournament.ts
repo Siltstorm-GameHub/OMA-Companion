@@ -319,6 +319,16 @@ export async function ticketFor(eventId: string, userId: string): Promise<Omit<T
   return { ev: eventId, st: "final" as TournamentStage, g: 0, n: t.finalRounds, done: fm.length, roster: finalists };
 }
 
+/** Ticket-Daten zum Zuschauen (Gruppe oder Finale), für alle, die dort nicht mitspielen */
+export async function watchTicketFor(eventId: string, group: number): Promise<Omit<TournamentTicket, "exp" | "uid"> | string> {
+  const t = (await loadTournament(eventId))?.blocksTournament;
+  if (!t) return "Kein OMA-Blocks-Turnier.";
+  if (t.stage === "final") return { ev: eventId, st: "final" as TournamentStage, g: 0, n: t.finalRounds, done: 0, roster: [] };
+  if (t.stage !== "groups") return t.stage === "done" ? "Das Turnier ist beendet." : "Das Turnier wurde noch nicht gestartet.";
+  if (!parseGroups(t.groupsJson)[group]) return "Diese Gruppe gibt es nicht.";
+  return { ev: eventId, st: "group" as TournamentStage, g: group, n: t.groupRounds, done: 0, roster: [] };
+}
+
 export interface TournamentTeaserInfo {
   eventId: string;
   title: string;

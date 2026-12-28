@@ -2,7 +2,7 @@
 // OMA Blocks Versus — Raum (Lobby) und Siegerpodest
 
 import { shareText } from "@/components/games/share-text";
-import { ArrowLeft, Check, Crown, Play, Plus, Send, Settings } from "@/components/icons";
+import { ArrowLeft, Check, Crown, Eye, Play, Plus, Send, Settings } from "@/components/icons";
 import { RotateCcw } from "lucide-react";
 import { MAX_ROOM_PLAYERS, type RoomPlayer, type RoomState } from "@/lib/blocks/protocol";
 import { CARD, Face, Facts, GO, ROUND, SEC, SOFT, TITLE } from "./ui";
@@ -35,16 +35,35 @@ function ReadyButton({ room, me, again = false, onReady, onStart }: { room: Room
   );
 }
 
-interface RoomProps { room: RoomState; me: RoomPlayer; onReady: (on: boolean) => void; onStart: () => void }
+type Watcher = NonNullable<RoomState["watchers"]>[number];
 
-export function Lobby({ room, me, onReady, onStart, onLeave, onSettings }: RoomProps & { onLeave: () => void; onSettings: () => void }) {
+/** „3 schauen zu“ für die Spieler während der Runde */
+export function WatchCount({ list }: { list: Watcher[] | undefined }) {
+  if (!list?.length) return null;
+  return <p title={names(list.map((w) => w.name))} className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold whitespace-nowrap text-[#cbbff2]"><Eye aria-hidden className="size-4" /> {list.length === 1 ? "1 schaut zu" : `${list.length} schauen zu`}</p>;
+}
+
+/** Zuschauer: jederzeit einsteigen, solange ein Platz frei ist */
+export function PlayButton({ room, onPlay }: { room: RoomState; onPlay: () => void }) {
+  const full = room.players.length >= MAX_ROOM_PLAYERS;
+  return (
+    <div className="space-y-2.5 text-center">
+      <button type="button" data-pad-default disabled={full} className={`${GO} w-full`} onClick={onPlay}><Play className="size-5" /> {full ? "Alle Plätze sind belegt" : "Mitspielen"}</button>
+      <p className="text-[13px] text-balance">Du schaust zu. Sobald die Runde startet, siehst du alle Felder.</p>
+    </div>
+  );
+}
+
+interface RoomProps { room: RoomState; /** null = schaut nur zu */ me: RoomPlayer | null; onPlay: () => void; onReady: (on: boolean) => void; onStart: () => void }
+
+export function Lobby({ room, me, onPlay, onReady, onStart, onWatch, viewerId, onLeave, onSettings }: RoomProps & { onWatch: () => void; viewerId: string | null; onLeave: () => void; onSettings: () => void }) {
   const host = room.players.find((p) => p.host), free = MAX_ROOM_PLAYERS - room.players.length;
   const winners = room.players.filter((p) => p.wins > 0).sort((a, b) => b.wins - a.wins);
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-3.5 px-4 py-1 lg:max-w-4xl short:max-w-3xl">
       <header className="flex items-center gap-3">
         <button type="button" aria-label="Raum verlassen" title="Raum verlassen" className={ROUND} onClick={onLeave}><ArrowLeft className="size-5" /></button>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-extrabold leading-tight">{host?.id === me.id ? "Dein Raum" : `Raum von ${host?.name ?? "Unbekannt"}`}</h1><p className={`text-[13px] ${SOFT}`}>{room.players.length} von {MAX_ROOM_PLAYERS} Plätzen, {room.isPublic ? "offen für alle" : "nur mit Einladung"}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-extrabold leading-tight">{me && host?.id === me.id ? "Dein Raum" : `Raum von ${host?.name ?? "Unbekannt"}`}</h1><p className={`text-[13px] ${SOFT}`}>{room.players.length} von {MAX_ROOM_PLAYERS} Plätzen, {room.isPublic ? "offen für alle" : "nur mit Einladung"}</p></div>
         <button type="button" aria-label="Einstellungen" title="Einstellungen" className={ROUND} onClick={onSettings}><Settings className="size-5" /></button>
       </header>
       <div className="grid flex-1 content-center gap-3.5 lg:grid-cols-[1.4fr_1fr] lg:items-start short:grid-cols-[1.4fr_1fr] short:items-start">
@@ -57,10 +76,10 @@ export function Lobby({ room, me, onReady, onStart, onLeave, onSettings }: RoomP
             <li key={p.id} className="min-w-0 text-center">
               <span className="relative inline-block">
                 {p.host && <Crown aria-label="Leitet den Raum" className="absolute -top-4 left-1/2 size-6 -translate-x-1/2 fill-coin text-coin" />}
-                <Face src={p.image} name={p.name} size={60} className={`border-2 border-white ${p.id === me.id ? "ring-3 ring-primary" : ""}`} />
+                <Face src={p.image} name={p.name} size={60} className={`border-2 border-white ${p.id === me?.id ? "ring-3 ring-primary" : ""}`} />
                 {p.ready && <span className="absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-primary text-primary-ink"><Check aria-label="Bereit" className="size-4" /></span>}
               </span>
-              <span className="mt-1 block truncate text-sm font-bold">{p.id === me.id ? "Du" : p.name}</span>
+              <span className="mt-1 block truncate text-sm font-bold">{p.id === me?.id ? "Du" : p.name}</span>
             </li>
           ))}
           {Array.from({ length: free }, (_, i) => (
@@ -70,9 +89,15 @@ export function Lobby({ room, me, onReady, onStart, onLeave, onSettings }: RoomP
         {winners.length > 0 && (
           <section className={`${CARD} p-4 lg:col-start-2 short:col-start-2`}><h2 className="font-bold">Siege</h2><ul className="mt-2 flex flex-wrap gap-x-6 gap-y-2">{winners.map((p) => <li key={p.id} className="flex items-center gap-2 text-lg font-extrabold"><Face src={p.image} name={p.name} size={28} className="border-2 border-white" /><span className="sr-only">{p.name}</span>{p.wins}</li>)}</ul></section>
         )}
-        <section className={`${CARD} p-4 lg:col-start-2 short:col-start-2`}><h2 className="font-bold">So geht’s</h2><p className={`mt-1 text-sm ${SOFT}`}>Volle Linien schicken den anderen graue Reihen. Wer zuletzt übrig ist, gewinnt.</p></section>
+        {!!room.watchers?.length && (
+          <section className={`${CARD} p-4 lg:col-start-2 short:col-start-2`}><h2 className="flex items-center gap-2 font-bold"><Eye aria-hidden className="size-4.5" /> Schauen zu</h2><p className={`mt-1 text-sm ${SOFT}`}>{names([...room.watchers].sort((a, b) => Number(b.id === viewerId) - Number(a.id === viewerId)).map((w) => (w.id === viewerId ? "Du" : w.name)))}</p></section>
+        )}
+        <section className={`${CARD} p-4 lg:col-start-2 short:col-start-2 ${room.watchers?.length || winners.length ? "short:hidden" : ""}`}><h2 className="font-bold">So geht’s</h2><p className={`mt-1 text-sm ${SOFT}`}>Volle Linien schicken den anderen graue Reihen. Wer zuletzt übrig ist, gewinnt.</p></section>
       </div>
-      <div className="mx-auto w-full max-w-md pb-2"><ReadyButton {...{ room, me, onReady, onStart }} /></div>
+      <div className="mx-auto w-full max-w-md pb-2 text-center">
+        {me ? <ReadyButton {...{ room, me, onReady, onStart }} /> : <PlayButton room={room} onPlay={onPlay} />}
+        {me && room.watchers && room.players.length > 1 && <button type="button" onClick={onWatch} className="inline-flex min-h-11 items-center gap-2 px-3 text-sm font-bold hover:underline"><Eye className="size-4" /> Nur zuschauen</button>}
+      </div>
     </div>
   );
 }
@@ -83,14 +108,14 @@ export interface EndInfo { round: number; seconds: number; placed: Placed[]; min
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const STEP = { 1: ["h-32 short:h-20 lg:h-44", "bg-coin", 74], 2: ["h-20 short:h-14 lg:h-28", "bg-[#cbd5e1]", 58], 3: ["h-14 short:h-10 lg:h-18", "bg-[#dd8a48]", 58] } as const;
 
-export function Podium({ end, room, me, onReady, onStart, onBack }: RoomProps & { end: EndInfo; onBack: () => void }) {
+export function Podium({ end, room, me, onPlay, onReady, onStart, onBack }: RoomProps & { end: EndInfo; onBack: () => void }) {
   const top = [2, 1, 3].flatMap((n) => end.placed.filter((p) => p.place === n)), rest = end.placed.filter((p) => p.place > 3);
-  const winner = end.placed.find((p) => p.place === 1), mine = end.placed.find((p) => p.id === me.id);
+  const winner = end.placed.find((p) => p.place === 1), mine = end.placed.find((p) => p.id === me?.id);
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-4 px-4 py-2 short:grid short:max-w-3xl short:grid-cols-2 short:content-center short:items-center">
       <div>
         <div className="mb-5 text-center short:mb-2">
-          <h1 className={`${TITLE} text-5xl text-balance short:text-2xl`}>{!winner ? "Runde vorbei" : winner.id === me.id ? "Du gewinnst!" : `${winner.name} gewinnt!`}</h1>
+          <h1 className={`${TITLE} text-5xl text-balance short:text-2xl`}>{!winner ? "Runde vorbei" : winner.id === me?.id ? "Du gewinnst!" : `${winner.name} gewinnt!`}</h1>
           <p className="mt-2.5 text-sm font-bold short:mt-1">{mine && mine.place > 1 ? `Du bist auf Platz ${mine.place}. ` : ""}Runde {end.round}, {clock(end.seconds)} Minuten</p>
         </div>
         <ol className="flex items-end justify-center gap-2">
@@ -100,18 +125,18 @@ export function Podium({ end, room, me, onReady, onStart, onBack }: RoomProps & 
               <li key={p.id} className="flex min-w-0 max-w-36 flex-1 flex-col items-center text-center">
                 {p.place === 1 && <Crown aria-hidden className="size-8 fill-coin text-coin short:size-5" />}
                 <Face src={p.image} name={p.name} size={size} className="border-2 border-white short:size-10! short:text-sm!" />
-                <span className="my-1.5 w-full truncate text-sm font-bold">{p.id === me.id ? "Du" : p.name}</span>
+                <span className="my-1.5 w-full truncate text-sm font-bold">{p.id === me?.id ? "Du" : p.name}</span>
                 <span className={`grid w-full origin-bottom place-items-start justify-center rounded-t-xl border-t-4 border-white/50 pt-1.5 text-4xl font-extrabold text-[#1c1230] short:text-2xl animate-[podium-rise_500ms_ease-out] ${height} ${color}`}><span className="sr-only">Platz </span>{p.place}</span>
               </li>
             );
           })}
         </ol>
-        {rest.length > 0 && <ol className={`${CARD} rounded-t-none px-4 py-2`}>{rest.map((p) => <li key={p.id} className="flex items-center gap-2.5 py-1 font-bold"><span className="w-5">{p.place}.</span><Face src={p.image} name={p.name} size={26} /><span className="min-w-0 flex-1 truncate">{p.id === me.id ? "Du" : p.name}</span>{p.out !== null && <span className={`text-xs ${SOFT}`}>raus nach {clock(p.out)}</span>}</li>)}</ol>}
+        {rest.length > 0 && <ol className={`${CARD} rounded-t-none px-4 py-2`}>{rest.map((p) => <li key={p.id} className="flex items-center gap-2.5 py-1 font-bold"><span className="w-5">{p.place}.</span><Face src={p.image} name={p.name} size={26} /><span className="min-w-0 flex-1 truncate">{p.id === me?.id ? "Du" : p.name}</span>{p.out !== null && <span className={`text-xs ${SOFT}`}>raus nach {clock(p.out)}</span>}</li>)}</ol>}
       </div>
       <div className="space-y-4">
-        {end.mine && <section className={`${CARD} px-2 py-3`}><Facts items={[{ value: end.mine.sent, label: "geschickt" }, { value: end.mine.received, label: "bekommen" }, { value: end.mine.quads, label: "Vierer" }, { value: me.wins, label: me.wins === 1 ? "Sieg" : "Siege" }]} /></section>}
+        {end.mine && me && <section className={`${CARD} px-2 py-3`}><Facts items={[{ value: end.mine.sent, label: "geschickt" }, { value: end.mine.received, label: "bekommen" }, { value: end.mine.quads, label: "Vierer" }, { value: me.wins, label: me.wins === 1 ? "Sieg" : "Siege" }]} /></section>}
         {room.tour ? <p role="status" className="text-center font-bold">Gleich geht es zurück in den Warteraum.</p> : <>
-          <ReadyButton again {...{ room, me, onReady, onStart }} />
+          {me ? <ReadyButton again {...{ room, me, onReady, onStart }} /> : <PlayButton room={room} onPlay={onPlay} />}
           <button type="button" onClick={onBack} className="mx-auto flex min-h-11 items-center px-4 text-sm font-bold hover:underline">Zurück in den Raum</button>
         </>}
       </div>

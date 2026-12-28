@@ -8,7 +8,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui";
-import { Play, Swords } from "@/components/icons";
+import { Eye, Play, Swords } from "@/components/icons";
 import { groupLabel } from "@/lib/blocks/tournament-shared";
 import TournamentStandings, { PHASE_LABEL, useTournamentState } from "./TournamentStandings";
 
@@ -66,6 +66,11 @@ export default function BlocksTournamentPanel({ eventId, viewerId, canLead }: { 
             {state.finalRounds === 1 ? "Runde" : "Runden"} · {state.eligibleCount} {state.checkInEnabled ? "eingecheckt" : "angemeldet"}
           </p>
         </div>
+        {!me.canPlay && (phase === "groups" || phase === "final") && (
+          <Link href={`/games/blocks/turnier/${eventId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong hover:bg-surface-2 text-fg font-bold text-sm px-4 py-2">
+            <Eye className="w-4 h-4" /> Zuschauen
+          </Link>
+        )}
         {me.canPlay && (
           <Link
             href={`/games/blocks/turnier/${eventId}`}
