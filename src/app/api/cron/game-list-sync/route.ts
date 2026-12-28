@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enrichPendingGames, importCommunityGames } from "@/lib/games/service";
 import { syncStores } from "@/lib/games/store-sync";
+import { refreshDiscoverCache } from "@/lib/games/discover-cache";
 import { applyServerAutoDetection } from "@/lib/games/server-candidates-server";
 import { refineListModes } from "@/lib/games/mode-refine";
 import { refineListGenres } from "@/lib/games/genre-refine";
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
   const imported = await importCommunityGames();
   const enriched = await enrichPendingGames(10);
   const stores = await syncStores();
+  refreshDiscoverCache("games-discover-feeds"); // neuer Game-Pass-Index
   const servers = await applyServerAutoDetection().catch(err => ({ error: String(err) }));
   // Bereinigung: unklarer Mehrspieler (kein Koop/PvP) oder keine Höchstzahl → bei IGDB nachschlagen
   const modes = await refineListModes().catch(err => ({ error: String(err) }));

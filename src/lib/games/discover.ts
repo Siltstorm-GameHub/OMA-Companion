@@ -23,6 +23,7 @@ import { gameNameKey } from "./slug";
 import { fetchCombinedDraft } from "./sources";
 import { fetchSteamGameDraft, fetchSteamPrices, searchSteamGames } from "./steam";
 import { getSteamTrends } from "./steam-trends";
+import { discoverCached } from "./discover-cache";
 import { getPoolItems } from "./discover-pool";
 
 const FEED_KEY = {
@@ -66,11 +67,13 @@ async function writeFeed(name: FeedName, items: DiscoverItem[]) {
   await writeJson(FEED_KEY[name], { updatedAt: new Date().toISOString(), items });
 }
 
-/** Alle Entdecken-Karten aller Quellen (inkl. Steam-Trends und Pool), Reihenfolge innerhalb einer Quelle = Priorität. */
-export async function getDiscoverItems(): Promise<DiscoverItem[]> {
-  const [free, upcoming, subscription, trends, pool] = await Promise.all([
+interface FeedData { items: DiscoverItem[]; index: SubscriptionIndex | null }
+
+/** Alles außer dem Pool: Feeds, Steam-Trends und der Game-Pass-Index. */
+async function loadFeeds(): Promise<FeedData> {
+  const [free, upcoming, subscription, trends, index] = await Promise.all([
     readFeed("free"), readFeed("upcoming"), readFeed("subscription"), getSteamTrends(),
-    getPoolItems().catch(err => { console.error("[games] Entdecken-Pool", err); return [] as DiscoverItem[]; }),
+    readJson<SubscriptionIndex>(SUB_INDEX_KEY).catch(() => null),
   ]);
   // Steam-Trends: IGDB-Abgleich anwenden; Karten, die ihn brauchen und noch nicht haben, warten (igdbReady)
   const checks = new Map((await prisma.igdbModeCheck.findMany({
@@ -87,9 +90,22 @@ export async function getDiscoverItems(): Promise<DiscoverItem[]> {
       addedAt: firstSeenAt ?? new Date(0).toISOString(),
     };
   });
+  return { items: [...free, ...subscription, ...upcoming, ...steam], index };
+}
+const cachedFeeds = discoverCached("games-discover-feeds", loadFeeds);
+
+/**
+ * Alle Entdecken-Karten aller Quellen (inkl. Steam-Trends und Pool), Reihenfolge innerhalb einer Quelle = Priorität.
+ * Gecacht (discover-cache.ts); `fresh` liest die Feeds direkt aus der Datenbank — für Abläufe, die sie gerade
+ * selbst neu aufgebaut haben. Pool-Karten kommen ohne Beschreibung (withPoolDescriptions).
+ */
+export async function getDiscoverItems(opts: { fresh?: boolean } = {}): Promise<DiscoverItem[]> {
+  const [{ items, index }, pool] = await Promise.all([
+    opts.fresh ? loadFeeds() : cachedFeeds(),
+    getPoolItems().catch(err => { console.error("[games] Entdecken-Pool", err); return [] as DiscoverItem[]; }),
+  ]);
   // Game Pass auch für Karten außerhalb der Spieleliste (Steam-Trends, Pool, Gratis …) — über den Namen
-  const index = await readJson<SubscriptionIndex>(SUB_INDEX_KEY).catch(() => null);
-  const all = [...free, ...subscription, ...upcoming, ...steam, ...pool];
+  const all = [...items, ...pool];
   if (!index) return all;
   return all.map(i => {
     const subs = subscriptionsForName(i.name, index);

@@ -13,7 +13,8 @@ import {
   discoverKey, planDeck, type DiscoverItem, type DiscoverSource, type GameReason, type PlanInput, type PlannedCard, type WeeklyDrop,
 } from "./deck-plan";
 import { getDiscoverItems } from "./discover";
-import { getWeeklyDrop } from "./drop";
+import { withPoolDescriptions } from "./discover-pool";
+import { PLAN_GAME_SELECT, getWeeklyDrop } from "./drop";
 import { matchesGameName } from "./match";
 import { IN_WHERE, createGame, gameFieldsOf, recomputeGameAggregates } from "./service";
 import { effectiveStatus, type SwipeStatus } from "./swipe";
@@ -122,17 +123,22 @@ export interface SwipeDeckData {
 
 // ── Laden ───────────────────────────────────────────────────────────────────────
 
-/** Was für alle Mitglieder gleich ist (einmal laden, z.B. für die Benachrichtigungen). */
-export async function loadDeckContext(now = new Date()) {
+/** Nur, was Planung, Geschmacksprofil und Themen brauchen — die ganzen Einträge lädt buildSwipeDeck für die gezeigten Karten. */
+const DECK_GAME_SELECT = {
+  ...PLAN_GAME_SELECT, name: true, genres: true, isFree: true, priceCents: true, serverCapable: true,
+} as const;
+
+/** Was für alle Mitglieder gleich ist (einmal laden, z.B. für die Benachrichtigungen). fresh: siehe getDiscoverItems. */
+export async function loadDeckContext(now = new Date(), opts: { fresh?: boolean } = {}) {
   const until = new Date(now.getTime() + EVENT_WINDOW_DAYS * 24 * 60 * 60_000);
   const [games, events, discover, drop] = await Promise.all([
-    prisma.game.findMany({ where: { status: "APPROVED" } }),
+    prisma.game.findMany({ where: { status: "APPROVED" }, select: DECK_GAME_SELECT }),
     prisma.event.findMany({
       where: { game: { not: null }, hidden: false, startAt: { gte: now, lte: until } },
       select: { id: true, title: true, game: true, startAt: true },
       orderBy: { startAt: "asc" },
     }),
-    getDiscoverItems(),
+    getDiscoverItems(opts),
     getWeeklyDrop(),
   ]);
   const eventOf = new Map<string, (typeof events)[number]>();
@@ -152,7 +158,10 @@ export interface DeckUserData {
 
 async function loadUserData(userId: string): Promise<DeckUserData & { ratings: Map<string, number | null> }> {
   const [reactions, steamSwipes, igdbSwipes] = await Promise.all([
-    prisma.gameReaction.findMany({ where: { userId } }),
+    prisma.gameReaction.findMany({
+      where: { userId },
+      select: { gameId: true, status: true, owns: true, wantPlay: true, decidedAt: true, rating: true },
+    }),
     prisma.steamSwipe.findMany({ where: { userId }, select: { steamAppId: true } }),
     prisma.igdbSwipe.findMany({ where: { userId }, select: { igdbId: true } }),
   ]);
@@ -235,6 +244,12 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
 
   // Wer ist bei den Spielen dieser Seite schon am Start?
   const pageGameIds = page.filter(c => c.kind === "game").map(c => (c as { gameId: string }).gameId);
+  const [pageGames, pageItems] = await Promise.all([
+    pageGameIds.length ? prisma.game.findMany({ where: { id: { in: pageGameIds } } }) : [],
+    withPoolDescriptions(page.flatMap(c => (c.kind === "discover" ? [c.item] : []))),
+  ]);
+  const fullGameById = new Map(pageGames.map(g => [g.id, g]));
+  const itemByKey = new Map(pageItems.map(i => [discoverKey(i), i]));
   const inRows = pageGameIds.length
     ? await prisma.gameReaction.findMany({
         where: { gameId: { in: pageGameIds }, ...IN_WHERE, userId: { not: userId }, user: { deletedAt: null } },
@@ -257,7 +272,7 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
   const cards: DeckCard[] = [];
   for (const c of page) {
     if (c.kind === "game") {
-      const g = gameById.get(c.gameId);
+      const g = fullGameById.get(c.gameId);
       if (!g) continue;
       const ev = ctx.eventOf.get(g.id);
       cards.push({
@@ -273,7 +288,7 @@ export async function buildSwipeDeck(userId: string, limit = 20, theme: SwipeThe
         priceCents: g.priceCents, priceInitialCents: g.priceInitialCents, discountPercent: g.discountPercent, priceCurrency: g.priceCurrency,
       });
     } else {
-      cards.push(discoverCard(c.item, c.drop, c.because ?? null));
+      cards.push(discoverCard(itemByKey.get(discoverKey(c.item)) ?? c.item, c.drop, c.because ?? null));
     }
   }
   const st = await prisma.gameSwipeState.findUnique({ where: { userId }, select: { streakDay: true, streakDays: true, dayKey: true, dayGames: true } });
@@ -332,7 +347,8 @@ async function findDiscoverItem(ids: { steamAppId: number | null; igdbId: number
   const key = discoverKey(ids);
   const [items, drop] = await Promise.all([getDiscoverItems(), getWeeklyDrop()]);
   const dropItems = (drop?.items ?? []).flatMap(d => (d.kind === "discover" ? [d.item] : []));
-  return [...items, ...dropItems].find(i => discoverKey(i) === key || (ids.igdbId && i.igdbId === ids.igdbId)) ?? null;
+  const item = [...items, ...dropItems].find(i => discoverKey(i) === key || (ids.igdbId && i.igdbId === ids.igdbId));
+  return item ? (await withPoolDescriptions([item]))[0] : null;
 }
 
 /**

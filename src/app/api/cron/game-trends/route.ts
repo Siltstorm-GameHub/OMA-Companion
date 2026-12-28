@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSteamTrends, refreshSteamTrends } from "@/lib/games/steam-trends";
 import { refineTrendModes } from "@/lib/games/mode-refine";
+import { refreshDiscoverCache } from "@/lib/games/discover-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest) {
   const modes = await getSteamTrends()
     .then(items => refineTrendModes(items, 20_000))
     .catch(err => ({ error: String(err) }));
+  refreshDiscoverCache("games-discover-feeds");
   const items = await getSteamTrends().catch(() => []);
   const result = { ...trends, modes, trendsTotal: items.length };
   console.log("[games] Cron game-trends", JSON.stringify(result));
