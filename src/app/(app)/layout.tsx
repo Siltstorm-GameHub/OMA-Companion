@@ -2,7 +2,7 @@ import "../globals.css";
 import { SessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemedToaster } from "@/components/ThemedToaster";
-import { ExitAppGuard } from "@/components/ExitAppGuard";
+import { BackGuardListener } from "@/lib/useBackGuard";
 import ShareVisitTracker from "@/components/share/ShareVisitTracker";
 
 /**
@@ -25,7 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <SessionProvider>{children}</SessionProvider>
         </div>
         <ThemedToaster />
-        <ExitAppGuard />
+        <BackGuardListener />
         <ShareVisitTracker />
       </ThemeProvider>
     </>

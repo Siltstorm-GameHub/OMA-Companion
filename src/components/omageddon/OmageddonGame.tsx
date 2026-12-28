@@ -3,6 +3,7 @@
 // OMAgeddon — Oberfläche: Start, Anzeige, Levelaufstieg, Laden, Ende
 // ============================================
 
+import { useBackGuard } from "@/lib/useBackGuard";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { requestBrowserFullscreen } from "@/components/blocks/FullscreenShell";
@@ -259,6 +260,12 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
 
   // Ein laufender Lauf bleibt gesichert und wartet auf dem Startbildschirm
   const toMenu = () => { if (run) store(run); started.current = null; setRunStory(undefined); if (!trial) setSaved(loadSavedRun(localStorage, userId)); setError(null); setPlaying(false); };
+  // Zurück-Taste: erst pausieren, aus der Pause (oder nach dem Ende) zum Startbildschirm. Der Lauf bleibt gesichert.
+  useBackGuard(playing, () => {
+    if (run && !over && !run.paused) run.setPaused(true);
+    else if (run) toMenu();
+    return true;
+  });
   const again = async (level = danger) => {
     const s = await begin(runMode, level);
     if (!s) return;

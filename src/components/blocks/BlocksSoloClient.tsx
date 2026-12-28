@@ -5,6 +5,7 @@
 // Ablauf: Start → Server vergibt Seed (/api/blocks/runs) → Countdown → Spiel → beim Game Over werden
 // Eingaben + Frames eingereicht (/api/blocks/runs/[id]); der Server spielt nach und wertet.
 
+import { useBackGuard } from "@/lib/useBackGuard";
 import { formatFixed } from "@/lib/format-number";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -112,6 +113,12 @@ export default function BlocksSoloClient({
     const t = setTimeout(() => setCountdown((c) => c - 1), 700);
     return () => clearTimeout(t);
   }, [phase, countdown]);
+
+  // Zurück-Taste: pausiert die Runde; aus der Pause geht erst ein zweites „Zurück“
+  useBackGuard(phase === "countdown" || phase === "playing" || phase === "paused" || phase === "submitting", () => {
+    if (phase === "playing") { setPhase("paused"); return true; }
+    return phase === "paused" ? "Nochmal zurück beendet die Runde ohne Wertung." : true;
+  });
 
   // Auto-Pause bei Tab-Wechsel
   useEffect(() => {

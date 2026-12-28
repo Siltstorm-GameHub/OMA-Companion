@@ -64,7 +64,7 @@ export default function GameListClient({ games: loaded, faces, openAdd, pendingC
   const query = view === "list" ? listQuery(filters, sort) : "";
   useEffect(() => {
     if (window.location.search === (query && `?${query}`)) return;
-    const t = setTimeout(() => window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`), 150);
+    const t = setTimeout(() => window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`), 150);
     return () => clearTimeout(t);
   }, [query]);
 

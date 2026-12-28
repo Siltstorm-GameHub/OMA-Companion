@@ -1,4 +1,5 @@
 "use client";
+import { useBackGuard } from "@/lib/useBackGuard";
 import { participationCoinsFor, parseSpecialRewards, rewardEventTypeOf, type SpecialRewards } from "@/lib/reward-rules";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 import { normalizeCategory } from "@/lib/event-category";
@@ -321,6 +322,7 @@ export function useEventEdit({ event, registeredUsers, squads = [], rewardLimits
   useEffect(() => { savedRef.current = JSON.parse(savedSnapshot); }, [savedSnapshot]);
 
   // Beim Verlassen der Seite mit ungespeicherten Änderungen warnen
+  useBackGuard(dirty, () => "Nochmal zurück verwirft deine Änderungen.");
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };

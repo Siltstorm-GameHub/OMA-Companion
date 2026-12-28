@@ -3,6 +3,7 @@
 // OMAgeddon-Workshop — eine Kampagne bearbeiten: Grunddaten, Geschichte, Wellen, Testen
 // ============================================
 
+import { useBackGuard } from "@/lib/useBackGuard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,6 +40,7 @@ export default function CampaignEditor({ draft, secret, events }: { draft: Draft
   const facts = useStoryFacts(c.eventId);
   const problems = useMemo(() => campaignProblems(cleanCampaign(c), secret), [c, secret]);
 
+  useBackGuard(dirty, () => "Nochmal zurück verwirft deine Änderungen.");
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

@@ -1,4 +1,5 @@
 "use client";
+import { useBackGuard } from "@/lib/useBackGuard";
 import { parseSeasonBonus, parseSpecialRewards, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useSettleRequests } from "@/components/events/useSettleRequests";
@@ -249,6 +250,7 @@ export function useSeriesDetail({
   const settingsSnapshot = JSON.stringify(settingsBody);
   const [savedSettings, setSavedSettings] = useState(settingsSnapshot);
   const settingsDirty = settingsSnapshot !== savedSettings || applyTermTemplate;
+  useBackGuard(settingsDirty, () => "Nochmal zurück verwirft deine Änderungen.");
   useEffect(() => {
     if (!settingsDirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };

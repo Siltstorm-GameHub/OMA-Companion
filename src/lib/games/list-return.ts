@@ -1,6 +1,6 @@
 /**
  * Von der Spieleseite zurück an dieselbe Stelle in „Alle Spiele“ (Filter, Sortierung, Scrollhöhe).
- * Für den Pfeil der Seite und die Zurück-Taste, die sonst von überall zur Übersicht führt (ExitAppGuard).
+ * Für den Pfeil der Seite; bei der Zurück-Taste macht das der Browser selbst.
  */
 const KEY = "oma-spiele-liste";
 interface Spot { slug: string; query: string; y: number; back?: boolean }
@@ -21,7 +21,7 @@ export function returnToList(slug: string): string | null {
   return `/spiele?${spot.query}`;
 }
 
-/** Scrollhöhe, falls man gerade von der Spieleseite zurückkommt (gilt einmal) */
+/** Scrollhöhe, falls man gerade über den Pfeil zurückkommt (gilt einmal) */
 export function takeScroll(): number | null {
   const spot = read();
   if (!spot?.back) return null;

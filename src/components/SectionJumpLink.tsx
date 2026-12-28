@@ -6,7 +6,7 @@ export const SECTION_JUMP_EVENT = "oma:section-jump";
 
 /**
  * Sprung zu einem Abschnitt derselben Seite — ohne neuen History-Eintrag. Ein normaler `#`-Link legt
- * einen an und löst `popstate` aus; das hält ExitAppGuard für "Zurück" und leitet weg.
+ * einen an, und "Zurück" ginge dann erst durch alle Sprünge statt zur vorigen Seite.
  * Ist das Ziel unsichtbar (mobil eingeklappt), wird eine sichtbare Alternative mit
  * `data-jump-target="<id>"` genommen und, falls es ein <details> ist, aufgeklappt.
  */

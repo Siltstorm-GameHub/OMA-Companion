@@ -30,6 +30,13 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-28", feature: "allgemein", kind: "fix",
+    text: "Die Zurück-Taste führt jetzt mit einem Druck zur vorigen Seite. Bisher passierte beim ersten Druck oft nichts.",
+    details:
+      "- In OMAgeddon und OMA Blocks (solo) pausiert „Zurück“ erst einmal das Spiel.\n" +
+      "- Hast du Änderungen an einem Event noch nicht gespeichert, kommt zuerst ein Hinweis.",
+  },
+  {
     date: "2026-12-28", feature: "gameswipe", kind: "update",
     text: "„Alle Spiele“ ist jetzt eine Bilderwand: Auf jeder Karte siehst du, wer am Start ist, für wie viele das Spiel ist und was es kostet. Deine Wahl triffst du direkt auf der Karte.",
     details:

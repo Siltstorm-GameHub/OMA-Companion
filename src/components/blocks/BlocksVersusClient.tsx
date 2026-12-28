@@ -8,6 +8,7 @@
 // Turnier-Modus (tournamentEventId, Seite /games/blocks/turnier/[eventId]): Statt Räume zu wählen, holt der
 // Client ein Ticket und betritt damit den Raum seiner Gruppe bzw. das Finale — Runden starten automatisch.
 
+import { useBackGuard } from "@/lib/useBackGuard";
 import OmaWordmark from "@/components/OmaWordmark";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -342,6 +343,7 @@ export default function BlocksVersusClient({
   const isHost = !!me?.host;
   const inGame = !!room && room.phase !== "lobby";
   const iPlay = !!game && !!myId && !!me?.inRound && game.players.includes(myId);
+  useBackGuard(inGame && iPlay, () => "Nochmal zurück verlässt die laufende Runde.");
   const isPhone = useIsPhone();
   // Eigene Runde im Vollbild (alle Geräte, ohne App-Navigation); Handys zusätzlich im kompakten Layout.
   const fullscreen = inGame && iPlay;
