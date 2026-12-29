@@ -41,9 +41,10 @@ import { getCommentCounts } from "@/lib/event-comments";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import FullStandingsToggle from "./FullStandingsToggle";
 import type { DeltaInfo, SeasonBonusInfo } from "./SeriesStandingsTable";
-import { computeEventPoints, computeStatStandings, EVENT_WINS_FIELD, latestStatFields, resolveWinnerTargetKeys, type StatConfig } from "@/lib/series-event-points";
+import { computeEventPoints, computeStatStandings, EVENT_WINS_FIELD, latestStatFields, type StatConfig } from "@/lib/series-event-points";
+import { winnerCounterFields, type TableScoringConfig } from "@/lib/table-scoring";
 import {
-  ALL_TIME_COLS, buildAllTimeStandings, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
+  ALL_TIME_COLS, buildAllTimeStandings, foldWinColumns, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
   resolveStatAlias, seasonPlacements, seasonStandings,
 } from "@/lib/series-seasons";
 import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
@@ -314,8 +315,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   // Dominion Bonus: ebenfalls nur in der Vollständigen Tabelle, aus demselben Platzgrund.
   const dominionFieldSet = new Set<string>(["Dominion Bonus", "Dominion Bonus Punkte"]);
   // Reihen mit eigenem Siegeszähler (🏆 = +1) zeigen den Sieg dort, sonst zählt die Spalte "Event-Siege"
-  const countsWinsItself = resolveWinnerTargetKeys(statCfg).length > 0;
-  const winnerStatKeySet = new Set([...(statCfg.winnerStatKeys ?? []), ...(statCfg.retiredWinnerStats ?? []), ...(countsWinsItself ? [EVENT_WINS_FIELD] : [])]);
+  const winColumns = winnerCounterFields(statCfg as TableScoringConfig, series.events);
+  const countsWinsItself = !statCfg.tableScoring && winColumns.some(f => configuredFields.has(f) || evStatFieldsSeen.has(f));
+  const winnerStatKeySet = new Set([...(statCfg.winnerStatKeys ?? []), ...(statCfg.tableScoring ? winColumns : statCfg.retiredWinnerStats ?? []), ...(countsWinsItself ? [EVENT_WINS_FIELD] : [])]);
   // Collect extra fields: from event-derived data only (excluding poll-related, winner stats, internal)
   const allExtraFields = new Set<string>();
   for (const f of evStatFieldsSeen) {
@@ -564,7 +566,8 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
 
   // ── All-Time Leaderboard (erst ab zwei Saisons — vorher wäre es die normale Tabelle) ──
   const showAllTime = groupSeasons.length >= 2;
-  const statAliases = parseStatAliases(series.statAliasesJson);
+  // Alte Siegeszähler aller Saisons stehen gesammelt unter "Event-Siege"
+  const { hidden: oldWinCounters, aliases: statAliases } = foldWinColumns(groupSeasons, parseStatAliases(series.statAliasesJson));
   let allTimeStandings: (typeof standings) = [];
   let allTimeUsers: typeof standingUsers = [];
   let allTimeHasSpectatorTracking = false;
@@ -574,14 +577,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     // Jede Saison mit ihrer EIGENEN Konfiguration (bzw. ihrer gespeicherten Endtabelle) — erst danach
     // zusammengezählt. Spalten: alle Stat-Felder, die in irgendeiner Saison konfiguriert waren
     // (umbenannte Felder über die Stat-Aliase der Reihe zusammengeführt).
-    // Hat die Reihe keinen eigenen Siegeszähler (mehr), stehen alte Zähler gesammelt unter "Event-Siege"
     const colsByField = new Map<string, { field: string; pointsPer: number }>();
-    const oldWinCounters = new Set<string>();
     for (const g of groupSeasons) {
       const cfg = g.id === id ? statCfg : parseStatConfig(g.seriesStatConfig);
-      if (!countsWinsItself) for (const f of [...resolveWinnerTargetKeys(cfg), ...(cfg.retiredWinnerStats ?? [])]) {
-        if (!statCfg.stats.some(st => st.field === f)) oldWinCounters.add(f);
-      }
       for (const st of cfg.stats) {
         if (oldWinCounters.has(st.field)) continue;
         const field = resolveStatAlias(st.field, statAliases);
@@ -595,12 +593,12 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     );
     allTimeStatCols = [...colsByField.values()];
     const statColFields = new Set(allTimeStatCols.map(c => c.field));
-    const hiddenAllTimeFields = new Set(["Dominion Bonus Punkte", ...winnerStatKeySet, ...oldWinCounters]);
+    const hiddenAllTimeFields = new Set(["Dominion Bonus Punkte", ...oldWinCounters]);
     const seenFields = [...new Set(allTimeStandings.flatMap(r => Object.keys(r.stats)))]
       .filter(fld => !ALL_TIME_COLS.includes(fld) && !statColFields.has(fld) && !reservedFields.has(fld)
         && !isInternalField(fld) && !hiddenAllTimeFields.has(fld)
         && allTimeStandings.some(r => (r.stats[fld] ?? 0) > 0))
-      .sort((x, y) => x.localeCompare(y, "de"));
+      .sort((x, y) => Number(y === EVENT_WINS_FIELD) - Number(x === EVENT_WINS_FIELD) || x.localeCompare(y, "de"));
     allTimeExtraCols = [...ALL_TIME_COLS, ...seenFields];
     allTimeHasSpectatorTracking = groupSeasons.some(g => g.events.some(e => e.spectatorMode));
     const allTimeIds = allTimeStandings.map(r => r.userId);

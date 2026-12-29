@@ -1,3 +1,4 @@
+import { winnerCounterFields, type TableScoringConfig } from "./table-scoring";
 import { PLACEMENT_STAT_KEY, readStatValue } from "./avg-stats";
 import { parseGoalState } from "./goal-state";
 import { multiplierFor, sanitizeScoreFactors, SCORE_FACTOR_FORMAT, type ScoreFactor } from "./score-factor";
@@ -631,12 +632,14 @@ export function computeStatStandings(
   const legPts: Record<string, number> = {};
   const legPart: Record<string, number> = {};
   const legStat: Record<string, Record<string, number>> = {};
+  // Reine Siegeszähler, auch früher beim Abschluss gewählte (table-scoring.ts)
+  const winColumns = legacy.length > 0 ? winnerCounterFields(cfg as TableScoringConfig, ordered) : [];
   for (const row of legacy) {
     legPts[row.userId] = (legPts[row.userId] ?? 0) + row.points;
     legPart[row.userId] = (legPart[row.userId] ?? 0) + row.participations;
     if (!legStat[row.userId]) legStat[row.userId] = {};
     // Altstand der (früheren) Siegeszähler gehört zu den Event-Siegen. Mehrere Zähler meinen dieselben Siege.
-    const legacyWins = Math.max(0, ...[...resolveWinnerTargetKeys(cfg), ...(cfg.retiredWinnerStats ?? [])].map(f => row.stats?.[f] ?? 0));
+    const legacyWins = Math.max(0, ...winColumns.map(f => row.stats?.[f] ?? 0));
     if (legacyWins > 0) legStat[row.userId][EVENT_WINS_FIELD] = (legStat[row.userId][EVENT_WINS_FIELD] ?? 0) + legacyWins;
     for (const [f, v] of Object.entries(row.stats ?? {})) {
       legStat[row.userId][f] = (legStat[row.userId][f] ?? 0) + v;

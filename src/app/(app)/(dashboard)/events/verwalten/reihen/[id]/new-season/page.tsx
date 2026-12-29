@@ -1,7 +1,7 @@
 import { normalizeCategory } from "@/lib/event-category";
 import { sanitizeScoreFactors } from "@/lib/score-factor";
 import { requireRole } from "@/lib/roles";
-import { toTableScoring } from "@/lib/table-scoring";
+import { toTableScoring, withWinnerColumns } from "@/lib/table-scoring";
 import { parsePollWinnerReward } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
@@ -87,7 +87,9 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
   // Terminplanung der neuen Saison: Regel der Vorsaison (alte Reihen: Vorschlag aus der alten Planung),
   // erster Termin = nächster regulärer Platz nach dem letzten Termin. Ablaufart ist hier änderbar.
   // Läuft die Saison noch und hat ein festes Ende, zählen auch ihre noch kommenden Termine mit.
-  const seasonEvents = await prisma.event.findMany({ where: { seriesId: id }, select: { startAt: true, endAt: true, slotIndex: true, status: true } });
+  const seasonEvents = await prisma.event.findMany({ where: { seriesId: id }, orderBy: { startAt: "asc" }, select: {
+    startAt: true, endAt: true, slotIndex: true, status: true, completionData: true, matches: { select: { entries: { select: { statsJson: true } } } },
+  } });
   const ownSchedule = parseSchedule(series.scheduleJson);
   const baseSchedule = ownSchedule
     ?? (seasonEvents.length > 0 ? suggestSchedule(series, seasonEvents) : null);
@@ -113,7 +115,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
   const statCfg: StatConfig = (() => {
     try {
       const cfg = series.seriesStatConfig ? JSON.parse(series.seriesStatConfig) : {};
-      return series.fixedGame ? toTableScoring(cfg) : cfg;
+      return series.fixedGame ? toTableScoring(withWinnerColumns(cfg, seasonEvents)) : cfg;
     } catch { return {}; }
   })();
   const polls = parsePollConfigs(series.pollsConfigJson ?? series.pollConfigJson);

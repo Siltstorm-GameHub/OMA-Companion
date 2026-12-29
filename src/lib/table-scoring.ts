@@ -19,6 +19,9 @@ export type TableScoringConfig = {
   tableScoring?: boolean;
   /** Frühere Siegeszähler (z.B. "Most Kills"): keine eigene Spalte mehr, ihre Werte stecken in "Event-Siege" */
   retiredWinnerStats?: string[];
+  /** Beim Abschluss gewählte Siegesspalten wurden schon übernommen (withWinnerColumns), nicht erneut suchen */
+  winnerColumnsAdopted?: boolean;
+  defaultWinnerTargetField?: string;
   stats?: StatRowJson[];
   eventStatFields?: string[];
   winnerStatKeys?: string[];
@@ -51,6 +54,7 @@ export function toTableScoring<T extends TableScoringConfig>(cfg: T): T {
   const out: TableScoringConfig = { ...cfg, tableScoring: true };
   delete out.winnerStatKeys;
   delete out.winnerSeriesStatKey;
+  delete out.defaultWinnerTargetField;
   out.stats = stats.filter(s => !retired.has(s.field)).map(s => {
     const row = { ...s };
     delete row.eventPointsPer;
@@ -95,4 +99,47 @@ export function freezeStatConfig(completionData: string | null, cfg: object): st
   const cd = JSON.parse(completionData) as { gamePhaseComplete?: boolean; frozenStatConfig?: object | null };
   if (!cd.gamePhaseComplete || cd.frozenStatConfig) return null;
   return JSON.stringify({ ...cd, frozenStatConfig: cfg });
+}
+
+type EventWithWinner = { completionData: string | null; matches?: { entries: { statsJson: string | null }[] }[] };
+
+/**
+ * Spalten, die in dieser Reihe reine Siegeszähler (+1 je Eventsieg) sind oder waren: mit 🏆 markierte, bereits
+ * abgelöste und die beim Abschluss gewählten ("Sieg in der Reihen-Tabelle zählen als"). Ausgenommen sind Stats
+ * mit weiterer Bedeutung: Match Win, MVP oder in den Matches erfasste Werte. Die zuletzt gewählte Spalte steht vorn.
+ */
+export function winnerCounterFields(cfg: TableScoringConfig, events: EventWithWinner[]): string[] {
+  const markedIn = (c: TableScoringConfig) => c.winnerStatKeys?.length ? c.winnerStatKeys : c.winnerSeriesStatKey ? [c.winnerSeriesStatKey] : [];
+  const chosen: string[] = [];
+  for (const ev of events) {
+    let cd: { gamePhaseComplete?: boolean; seriesWinnerTargetField?: string | null; frozenStatConfig?: TableScoringConfig | null } = {};
+    try { cd = ev.completionData ? JSON.parse(ev.completionData) : {}; } catch { continue; }
+    const used = cd.frozenStatConfig ?? cfg;
+    if (cd.gamePhaseComplete && cd.seriesWinnerTargetField && !used.tableScoring && markedIn(used).length === 0) chosen.unshift(cd.seriesWinnerTargetField);
+  }
+  if (!cfg.tableScoring && cfg.defaultWinnerTargetField && markedIn(cfg).length === 0) chosen.push(cfg.defaultWinnerTargetField);
+  const recorded = new Set<string>();
+  if (chosen.length > 0) for (const ev of events) for (const m of ev.matches ?? []) for (const e of m.entries) {
+    try {
+      for (const [f, v] of Object.entries(e.statsJson ? JSON.parse(e.statsJson) as Record<string, unknown> : {})) if (Number(v)) recorded.add(f);
+    } catch { /* kaputter Eintrag */ }
+  }
+  const marked = cfg.tableScoring ? [] : markedIn(cfg);
+  const hasOwnUse = (f: string) => (cfg.matchWinStatKeys ?? []).includes(f) || cfg.mvpStatField === f;
+  return [...new Set([...marked, ...(cfg.retiredWinnerStats ?? []), ...chosen.filter(f => !recorded.has(f))])].filter(f => !hasOwnUse(f));
+}
+
+/**
+ * Vor toTableScoring: beim Abschluss gewählte Siegesspalten wie mit 🏆 markierte eintragen, damit sie abgelöst werden.
+ * Wechselte die Spalte, zählen nur die Punkte der zuletzt gewählten für den 1. Platz. Unverändert, wenn es keine gibt.
+ * events nach Datum aufsteigend.
+ */
+export function withWinnerColumns<T extends TableScoringConfig>(cfg: T, events: EventWithWinner[]): T {
+  if (cfg.winnerColumnsAdopted || cfg.winnerStatKeys?.length || cfg.winnerSeriesStatKey) return cfg;
+  const found = winnerCounterFields(cfg, events).filter(f => (cfg.stats ?? []).some(s => s.field === f));
+  if (found.length === 0) return cfg;
+  return {
+    ...cfg, winnerColumnsAdopted: true, winnerStatKeys: found,
+    stats: cfg.stats!.map(s => found.indexOf(s.field) > 0 ? { ...s, pointsPer: 0 } : s),
+  };
 }

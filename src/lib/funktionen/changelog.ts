@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "eventreihen", kind: "fix",
+    text: "Die All-Time-Tabelle einer Eventreihe zählt gewonnene Termine jetzt in allen Saisons unter „Event-Siege“, auch wenn die Spalte früher anders hieß.",
+  },
+  {
     date: "2026-12-29", feature: "events-verwalten", kind: "update",
     text: "Beim Verwalten einer Eventreihe siehst du jetzt auch ihre abgeschlossenen Saisons mit Sieger und kannst sie direkt öffnen.",
   },

@@ -1,10 +1,10 @@
 /**
  * Stellt laufende Reihen mit festem Spiel auf reine Tabellenpunkte um (lib/table-scoring.ts). Läuft im Build,
- * nur im Production-Build oder mit DB_PUSH=1, und fasst jede Reihe höchstens einmal an. Abgeschlossene Termine
+ * nur im Production-Build oder mit DB_PUSH=1, und stellt jede Reihe höchstens einmal um. Abgeschlossene Termine
  * behalten ihre Wertung. Ein Fehler hält den Build nicht auf und lässt die betroffene Reihe unverändert.
  */
 import { prisma } from "@/lib/prisma";
-import { freezeStatConfig, renameStreakKeys, toTableScoring, type TableScoringConfig } from "@/lib/table-scoring";
+import { freezeStatConfig, renameStreakKeys, toTableScoring, withWinnerColumns, type TableScoringConfig } from "@/lib/table-scoring";
 
 async function main() {
   if (process.env.VERCEL_ENV !== "production" && process.env.DB_PUSH !== "1") {
@@ -21,13 +21,15 @@ async function main() {
       const done = await prisma.$transaction(async tx => {
         const s = await tx.eventSeries.findUnique({
           where: { id },
-          select: { fixedGame: true, seriesStatConfig: true, seriesStandingsJson: true, events: { select: { id: true, completionData: true } } },
+          select: { fixedGame: true, seriesStatConfig: true, seriesStandingsJson: true, events: { orderBy: { startAt: "asc" }, select: { id: true, completionData: true, matches: { select: { entries: { select: { statsJson: true } } } } } } },
         });
         if (!s?.fixedGame?.trim() || !s.seriesStatConfig) return false;
         const before = JSON.parse(s.seriesStatConfig) as TableScoringConfig;
-        if (before.tableScoring) return false;
-        const after = toTableScoring(before);
-        for (const ev of s.events) {
+        // Auch schon umgestellte Reihen: beim Abschluss gewählte Siegesspalten (ohne 🏆) einmalig nachholen
+        const prepared = withWinnerColumns(before, s.events);
+        if (before.tableScoring && prepared === before) return false;
+        const after = toTableScoring(prepared);
+        if (!before.tableScoring) for (const ev of s.events) {
           const frozen = freezeStatConfig(ev.completionData, before);
           if (frozen) await tx.event.update({ where: { id: ev.id }, data: { completionData: frozen } });
         }

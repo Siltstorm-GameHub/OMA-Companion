@@ -7,6 +7,7 @@ import {
   type LegacyStandingRow, type SeriesEventForStandings, type SeriesStandingRow, type StatConfig,
   EVENT_WINS_FIELD,
 } from "./series-event-points";
+import { winnerCounterFields, type TableScoringConfig } from "./table-scoring";
 import { parseGroupStageConfig, type GroupStageConfig } from "./tournaments/groupStage";
 import { sanitizeCheckInMinutes } from "./checkin";
 import { sanitizeCommunityGoal, type CommunityGoal } from "./community-goal";
@@ -207,6 +208,27 @@ export function buildAllTimeStandings(
     stats[ALL_TIME_AVG_PLACE_COL] = placeCount > 0 ? Math.round((placeSum / placeCount) * 10) / 10 : 0;
     return { ...row, stats };
   });
+}
+
+/**
+ * Alte Siegesspalten für die All-Time-Tabelle: Sie entfallen dort, weil "Event-Siege" alle Saisons zählt. Führt eine
+ * Saison den gleichen Namen als normale Statistik oder wurde die Spalte mit einer solchen zusammengeführt, bleibt sie.
+ */
+export function foldWinColumns(
+  seasons: Pick<SeasonInput, "seriesStatConfig" | "events">[], aliases: StatAliases,
+): { hidden: Set<string>; aliases: StatAliases } {
+  const counters = new Set<string>();
+  const otherUse = new Set<string>();
+  for (const s of seasons) {
+    const cfg = parseStatConfig(s.seriesStatConfig);
+    const own = new Set(winnerCounterFields(cfg as TableScoringConfig, s.events));
+    for (const f of own) counters.add(f);
+    for (const st of cfg.stats) if (!own.has(st.field)) otherUse.add(st.field);
+  }
+  const isCounter = (f: string) => f === EVENT_WINS_FIELD || (counters.has(f) && !otherUse.has(f));
+  // Untereinander oder mit "Event-Siege" zusammengeführte Zähler würden Siege doppelt zählen
+  const kept = Object.fromEntries(Object.entries(aliases).filter(([from]) => !(isCounter(from) && isCounter(resolveStatAlias(from, aliases)))));
+  return { hidden: new Set([...counters].filter(f => isCounter(f) && !(f in kept))), aliases: kept };
 }
 
 /** Badges für die Tabelle der neuen Saison: Platz 1–3 der direkten Vorsaison. */

@@ -231,6 +231,7 @@ export function useSeriesDetail({
         platform: platforms.length > 0 ? platforms.join(", ") : null,
         seriesStatConfig: JSON.stringify((tableScoring ? toTableScoring : (c: object) => c)({
           ...(retiredWinnerStats.length > 0 && { retiredWinnerStats }),
+          ...(initialStatCfg.winnerColumnsAdopted && { winnerColumnsAdopted: true }),
           participationPoints:          statParticipationPts,
           spectatorParticipationPoints: statSpectatorPts,
           ...(statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),

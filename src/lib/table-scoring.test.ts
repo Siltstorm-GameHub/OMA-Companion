@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { freezeStatConfig, renameStreakKeys, toTableScoring } from "./table-scoring";
+import { freezeStatConfig, renameStreakKeys, toTableScoring, winnerCounterFields, withWinnerColumns } from "./table-scoring";
+import { foldWinColumns } from "./series-seasons";
 import { computeEventPoints, computeStatStandings, EVENT_WINS_FIELD, tableConfigForEvent, type StatConfig } from "./series-event-points";
 
 const old = {
@@ -76,5 +77,69 @@ describe("Tabellenpunkte bei festem Spiel", () => {
     const own = JSON.stringify({ stats: [{ field: "Kills", pointsPer: 5 }] });
     assert.equal(tableConfigForEvent(cfg, own, "ffa").stats[0].pointsPer, 5);
     assert.equal(tableConfigForEvent({ ...cfg, tableScoring: undefined }, own, "ffa").stats[0].pointsPer, 2);
+  });
+});
+
+describe("Siegesspalten ohne 🏆 (beim Abschluss gewählt)", () => {
+  const cfg = { participationPoints: 0, stats: [{ field: "Siege", pointsPer: 3 }, { field: "Kills", pointsPer: 1 }], eventPlacementPoints: [{ place: 1, points: 2 }] };
+  const cd = { eventWinnerIds: ["a"], seriesWinnerTargetField: "Siege" };
+  const ev = event(cd, [{ entries: [entry("a", { Kills: 4 })] }]);
+
+  test("werden erkannt, erfasste Statistiken und Match Wins nicht", () => {
+    assert.deepEqual(winnerCounterFields(cfg, [ev]), ["Siege"]);
+    assert.deepEqual(winnerCounterFields(cfg, [event({ ...cd, seriesWinnerTargetField: "Kills" }, ev.matches as never)]), []);
+    assert.deepEqual(winnerCounterFields({ ...cfg, matchWinStatKeys: ["Siege"] }, [ev]), []);
+  });
+  test("mit 🏆 zählt die Auswahl beim Abschluss nicht", () => {
+    assert.deepEqual(winnerCounterFields({ ...cfg, winnerStatKeys: ["Kills"] }, [ev]), ["Kills"]);
+  });
+  test("Umstellung löst sie ab und nimmt die Punkte mit", () => {
+    const out = toTableScoring(withWinnerColumns(cfg, [ev]));
+    assert.deepEqual(out.stats.map(s => s.field), ["Kills"]);
+    assert.deepEqual(out.eventPlacementPoints, [{ place: 1, points: 5 }]);
+    assert.deepEqual((out as { retiredWinnerStats?: string[] }).retiredWinnerStats, ["Siege"]);
+  });
+  test("schon umgestellte Reihe wird genau einmal nachgeholt", () => {
+    const converted = toTableScoring(cfg);
+    const frozen = event({ ...cd, frozenStatConfig: cfg }, ev.matches as never);
+    const out = toTableScoring(withWinnerColumns(converted, [frozen]));
+    assert.deepEqual(out.eventPlacementPoints, [{ place: 1, points: 5 }]);
+    const readded = { ...out, stats: [...out.stats, { field: "Siege", pointsPer: 1 }] };
+    assert.equal(withWinnerColumns(readded, [frozen]), readded);
+  });
+  test("wechselte die Spalte, zählen nur die Punkte der letzten", () => {
+    const two = { ...cfg, stats: [...cfg.stats, { field: "Wochensieg", pointsPer: 4 }] };
+    const out = toTableScoring(withWinnerColumns(two, [ev, event({ ...cd, seriesWinnerTargetField: "Wochensieg" })]));
+    assert.deepEqual(out.eventPlacementPoints, [{ place: 1, points: 6 }]);
+    assert.deepEqual(out.stats.map(s => s.field), ["Kills"]);
+  });
+  test("Altstand zählt zu den Event-Siegen", () => {
+    const legacy = [{ userId: "a", points: 9, participations: 3, stats: { Siege: 3 } }];
+    const row = computeStatStandings([ev] as never, cfg as StatConfig, legacy as never).rows.find(r => r.userId === "a")!;
+    assert.equal(row.stats[EVENT_WINS_FIELD], 4);
+    assert.equal(row.stats.Siege, 4);
+  });
+});
+
+describe("All-Time: alte Siegesspalten gehen in Event-Siege auf", () => {
+  const season = (cfg: object, events: unknown[] = []) => ({ seriesStatConfig: JSON.stringify(cfg), events: events as never });
+  const plain = { participationPoints: 0, stats: [{ field: "Siege", pointsPer: 1 }] };
+  test("über alle Saisons, egal welche gerade offen ist", () => {
+    const viaClose = season(plain, [event({ eventWinnerIds: ["a"], seriesWinnerTargetField: "Siege" })]);
+    const { hidden } = foldWinColumns([season(old), season(toTableScoring(old)), viaClose], {});
+    assert.deepEqual([...hidden].sort(), ["Most Kills", "Siege"]);
+  });
+  test("bleibt, wenn eine Saison den Namen als normale Statistik führt", () => {
+    assert.equal(foldWinColumns([season(old), season({ ...plain, stats: [{ field: "Most Kills", pointsPer: 1 }] })], {}).hidden.size, 0);
+  });
+  test("mit Event-Siege zusammengeführte Zähler zählen nicht doppelt", () => {
+    const r = foldWinColumns([season(old)], { "Most Kills": EVENT_WINS_FIELD, Tode: "Deaths" });
+    assert.deepEqual(r.aliases, { Tode: "Deaths" });
+    assert.deepEqual([...r.hidden], ["Most Kills"]);
+  });
+  test("mit normaler Statistik zusammengeführt bleibt es dabei", () => {
+    const r = foldWinColumns([season(old)], { "Most Kills": "Kills" });
+    assert.deepEqual(r.aliases, { "Most Kills": "Kills" });
+    assert.equal(r.hidden.size, 0);
   });
 });
