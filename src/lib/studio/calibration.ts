@@ -220,7 +220,44 @@ export type StoredRow = {
   meta: Partial<Record<CalibrationKind, KindMeta>>;
   history: Partial<Record<CalibrationKind, HistoryEntry[]>>;
   hits: Partial<Record<CalibrationKind, { used: number; edited: number }>>;
+  /** Vom KI-Modell gelesene Scoreboards: welche Spalte zu welchem Wert gehört (je Satz Überschriften). */
+  columns?: ColumnLayout[];
 };
+/** fields: Wert -> Stelle der Spalte von rechts (0 = letzte Zahl), -1 = gibt es in dieser Tabelle nicht. */
+export type ColumnLayout = { headers: string[]; fields: Record<string, number>; at: string; by: string };
+const MAX_LAYOUTS = 12;
+const MAX_LAYOUT_FIELDS = 40;
+
+const layoutKey = (headers: string[]) => headers.map((h) => h.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")).join("|");
+
+/** Eingabe der App prüfen: { headers: ["E", "A", …], fields: { "Tode": 3 } }. Wirft eine verständliche Meldung. */
+export function parseColumns(input: unknown): Pick<ColumnLayout, "headers" | "fields"> {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const headers = (Array.isArray(o.headers) ? o.headers : []).map((h) => (typeof h === "string" ? h.replace(/[\u0000-\u001f<>]/g, "").trim() : ""));
+  if (headers.length < 2 || headers.length > 40 || headers.some((h) => !h || h.length > 24)) throw new Error("Die Spaltenüberschriften sind ungültig.");
+  const entries = o.fields && typeof o.fields === "object" && !Array.isArray(o.fields) ? Object.entries(o.fields as Record<string, unknown>) : [];
+  if (!entries.length || entries.length > 20) throw new Error("Bitte mindestens einen Wert zuordnen.");
+  const fields: Record<string, number> = {};
+  for (const [raw, back] of entries) {
+    const name = statName(raw);
+    if (!name || !statKey(name) || ["__proto__", "constructor", "prototype"].includes(name)) throw new Error("Ein Wert hat keinen gültigen Namen.");
+    if (typeof back !== "number" || !Number.isInteger(back) || back < -1 || back >= headers.length) throw new Error(`Die Spalte für „${name}“ ist ungültig.`);
+    fields[name] = back;
+  }
+  return { headers, fields };
+}
+
+/** Spalten übernehmen: gleiche Überschriften werden ergänzt bzw. überschrieben, neueste zuerst. */
+export function putColumns(row: StoredRow, input: Pick<ColumnLayout, "headers" | "fields">, by: string, now = new Date()): StoredRow {
+  const key = layoutKey(input.headers);
+  const list = row.columns ?? [];
+  const prev = list.find((l) => layoutKey(l.headers) === key);
+  // "Tode" und "tode" sind derselbe Wert: neue Fassung ersetzt die alte
+  const fresh = new Set(Object.keys(input.fields).map(statKey));
+  const kept = Object.entries(prev?.fields ?? {}).filter(([f]) => !fresh.has(statKey(f)));
+  const fields = Object.fromEntries([...Object.entries(input.fields), ...kept].slice(0, MAX_LAYOUT_FIELDS));
+  return { ...row, columns: [{ headers: input.headers, fields, at: now.toISOString(), by }, ...list.filter((l) => l !== prev)].slice(0, MAX_LAYOUTS) };
+}
 const MAX_HISTORY = 5;
 
 /** Gespeicherte Zeile lesen: neues Format { v: 2, byKind, … } oder eine einzelne ältere Kalibrierung. */
@@ -252,7 +289,23 @@ export function readRow(json: string, fallback: KindMeta): StoredRow {
     }
     if (entries.length) row.history[k as CalibrationKind] = entries;
   }
+  for (const l of Array.isArray(raw.columns) ? raw.columns.slice(0, MAX_LAYOUTS) : []) {
+    const o = obj(l);
+    try { (row.columns ??= []).push({ ...parseStoredColumns(o), at: String(o.at ?? ""), by: String(o.by ?? "") }); } catch { /* überspringen */ }
+  }
   return row;
+}
+/** Gespeichert dürfen es mehr Werte sein als in einer einzelnen Eingabe. */
+function parseStoredColumns(o: Record<string, unknown>) {
+  const all = Object.entries(o.fields && typeof o.fields === "object" ? o.fields : {}).slice(0, MAX_LAYOUT_FIELDS);
+  const fields: Record<string, number> = {};
+  let headers: string[] = [];
+  for (let i = 0; i === 0 || i < all.length; i += 20) {
+    const part = parseColumns({ headers: o.headers, fields: Object.fromEntries(all.slice(i, i + 20)) });
+    headers = part.headers;
+    Object.assign(fields, part.fields);
+  }
+  return { headers, fields };
 }
 
 export const writeRow = (row: StoredRow) => JSON.stringify({ v: 2, ...row });
@@ -260,7 +313,7 @@ export const writeRow = (row: StoredRow) => JSON.stringify({ v: 2, ...row });
 /** Eine Art ersetzen: die bisherige Fassung kommt in den Verlauf, die Trefferquote beginnt neu.
  *  Stat-Werte lösen die alte Platzierung/Punkte-Kalibrierung ab (die App rechnet sie um). */
 export function putKind(row: StoredRow, data: CalibrationData, by: string, now = new Date()): StoredRow {
-  const next: StoredRow = { byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
+  const next: StoredRow = { ...row, byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
   const prev = row.byKind[data.kind] ?? (data.kind === "stats" ? row.byKind.ffa : undefined);
   const prevMeta = row.meta[data.kind] ?? (data.kind === "stats" ? row.meta.ffa : undefined);
   if (prev && prevMeta) next.history[data.kind] = [{ data: prev, at: prevMeta.at, by: prevMeta.by }, ...(row.history[data.kind] ?? [])].slice(0, MAX_HISTORY);
@@ -273,7 +326,7 @@ export function putKind(row: StoredRow, data: CalibrationData, by: string, now =
 
 /** Eine Art entfernen (Verlauf bleibt erhalten, falls sie später wiederhergestellt wird). */
 export function removeKind(row: StoredRow, kind: CalibrationKind): StoredRow {
-  const next: StoredRow = { byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
+  const next: StoredRow = { ...row, byKind: { ...row.byKind }, meta: { ...row.meta }, history: { ...row.history }, hits: { ...row.hits } };
   delete next.byKind[kind];
   delete next.meta[kind];
   delete next.hits[kind];

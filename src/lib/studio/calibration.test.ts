@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { countUse, parseCalibration, putKind, readRow, removeKind, writeRow } from "./calibration";
+import { countUse, parseCalibration, parseColumns, putColumns, putKind, readRow, removeKind, writeRow } from "./calibration";
 
 const R = { x: 0.4, y: 0.3, w: 0.05, h: 0.08 };
 
@@ -91,5 +91,48 @@ describe("Studio: Ergebnis-Kalibrierung", () => {
     // gespeichert und wieder gelesen (inkl. Verlauf)
     const row = readRow(writeRow(putKind({ byKind: {}, meta: {}, history: {}, hits: {} }, d, "u1")), { at: "", by: "" });
     assert.equal(row.byKind.stats?.variants?.[0].name, "3v3");
+  });
+});
+
+describe("Studio: Spalten für das KI-Modell", () => {
+  const H = ["E", "A", "T", "S", "H", "RED"];
+  const empty = () => ({ byKind: {}, meta: {}, history: {}, hits: {} });
+
+  test("Eingabe wird geprüft", () => {
+    assert.deepEqual(parseColumns({ headers: H, fields: { Tode: 3, Ultimates: -1 } }), { headers: H, fields: { Tode: 3, Ultimates: -1 } });
+    assert.throws(() => parseColumns({ headers: H, fields: { Tode: 6 } }));
+    assert.throws(() => parseColumns({ headers: H, fields: { Tode: 1.5 } }));
+    assert.throws(() => parseColumns({ headers: ["E", ""], fields: { Tode: 0 } }));
+    assert.throws(() => parseColumns({ headers: H, fields: {} }));
+    assert.throws(() => parseColumns({ headers: H, fields: JSON.parse('{"__proto__": 1}') }));
+    assert.throws(() => parseColumns(null));
+  });
+
+  test("Gleiche Überschriften werden ergänzt, die neueste Korrektur gilt", () => {
+    let row = putColumns(empty(), parseColumns({ headers: H, fields: { Tode: 4, Schaden: 2 } }), "u1");
+    row = putColumns(row, parseColumns({ headers: ["e", "a", "t", "s", "h", "red"], fields: { tode: 3 } }), "u2");
+    row = putColumns(row, parseColumns({ headers: ["K", "D"], fields: { Kills: 1 } }), "u2");
+    assert.equal(row.columns?.length, 2);
+    assert.deepEqual(row.columns?.[1].fields, { tode: 3, Schaden: 2 });
+    assert.deepEqual(readRow(writeRow(row), { at: "", by: "" }).columns, row.columns);
+  });
+
+  test("Spalten überleben Kalibrieren, Zählen und Entfernen – und umgekehrt", () => {
+    const stats = parseCalibration({ kind: "stats", aspect: 16 / 9, layout: "fixed", fields: [{ name: "Kills", region: R }] });
+    let row = putColumns(empty(), parseColumns({ headers: H, fields: { Tode: 3 } }), "u1");
+    row = countUse(putKind(row, stats, "u1"), "stats", false);
+    assert.equal(row.columns?.[0].fields.Tode, 3);
+    row = putColumns(row, parseColumns({ headers: H, fields: { Schaden: 2 } }), "u1");
+    assert.ok(row.byKind.stats);
+    row = readRow(writeRow(removeKind(row, "stats")), { at: "", by: "" });
+    assert.deepEqual(row.columns?.[0].fields, { Schaden: 2, Tode: 3 });
+  });
+
+  test("Höchstens 12 Tabellen je Spiel, viele Werte bleiben lesbar", () => {
+    let row = empty() as ReturnType<typeof readRow>;
+    for (let i = 0; i < 15; i++) row = putColumns(row, parseColumns({ headers: ["K", `X${i}`], fields: { Kills: 1 } }), "u");
+    assert.equal(row.columns?.length, 12);
+    for (let i = 0; i < 30; i++) row = putColumns(row, parseColumns({ headers: H, fields: { [`Wert ${i}`]: 1 } }), "u");
+    assert.equal(Object.keys(readRow(writeRow(row), { at: "", by: "" }).columns![0].fields).length, 30);
   });
 });

@@ -70,7 +70,15 @@ export async function GET(req: NextRequest) {
         : {}),
     })),
   );
-  return NextResponse.json({ canCalibrate: allowed, calibrations }, { headers: NO_STORE });
+  // Spalten für das KI-Modell der App (siehe ./columns)
+  const columns = modern
+    ? parsed.filter(({ row }) => row.columns?.length).map(({ r, row }) => ({
+        game: r.gameName,
+        keys: keysFor(index, r.gameKey),
+        layouts: row.columns!.map((l) => ({ headers: l.headers, fields: l.fields })),
+      }))
+    : [];
+  return NextResponse.json({ canCalibrate: allowed, calibrations, columns }, { headers: NO_STORE });
 }
 
 /** PUT /api/studio/calibrations — { game, data } speichern (nur mit Berechtigung, siehe canCalibrate).
@@ -116,17 +124,17 @@ export async function DELETE(req: NextRequest) {
   if (!key) return NextResponse.json({ error: "Spiel fehlt." }, { status: 400, headers: NO_STORE });
   const known = (await gameIndex()).get(key);
   const keys = [...new Set([key, known?.key].filter((k): k is string => !!k))];
+  // Die Spalten für das KI-Modell bleiben erhalten – sie gehören nicht zur Kalibrierung
   const kindParam = req.nextUrl.searchParams.get("kind");
   const kind = CALIBRATION_KINDS.includes(kindParam as CalibrationKind) ? kindParam as CalibrationKind : null;
-  if (!kind) {
-    await prisma.studioResultCalibration.deleteMany({ where: { gameKey: { in: keys } } });
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
-  }
   const rows = await prisma.studioResultCalibration.findMany({ where: { gameKey: { in: keys } }, select: { id: true, data: true, updatedAt: true, updatedById: true } });
   for (const r of rows) {
     let row: StoredRow | null;
-    try { row = removeKind(readRow(r.data, { at: r.updatedAt.toISOString(), by: r.updatedById }), kind); } catch { row = null; }
-    if (row && Object.keys(row.byKind).length) {
+    try {
+      const stored = readRow(r.data, { at: r.updatedAt.toISOString(), by: r.updatedById });
+      row = kind ? removeKind(stored, kind) : { byKind: {}, meta: {}, history: {}, hits: {}, columns: stored.columns };
+    } catch { row = null; }
+    if (row && (Object.keys(row.byKind).length || row.columns?.length)) {
       await prisma.studioResultCalibration.update({ where: { id: r.id }, data: { data: writeRow(row) } });
     } else {
       await prisma.studioResultCalibration.delete({ where: { id: r.id } });
