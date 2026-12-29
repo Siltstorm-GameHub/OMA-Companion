@@ -11,7 +11,7 @@ import { HIDDEN, useAllyStage } from "./ui";
 
 const LINE_MS = 8000;
 
-interface Scene { /** Kampagne aus dem Workshop, geht vor `scenario` */ custom?: ScenarioDef; /** null: Endlos-Modus */ scenario: ScenarioId | null }
+interface Scene { /** Kampagne aus der Werkstatt, geht vor `scenario` */ custom?: ScenarioDef; /** null: Endlos-Modus */ scenario: ScenarioId | null }
 
 /** Der Boden eines Raums, hinter dem ganzen Bildschirm */
 export function RoomFloor({ room, className }: { room: RoomId; className: string }) {

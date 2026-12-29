@@ -25,7 +25,7 @@ import { RoomFloor } from "./Stage";
 import { Button, calm, HIDDEN, PAD, Panel, scoreFactor, SubView, UnlockPicture, useAllyStage, useHeroTexts } from "./ui";
 
 /** Stand der Wertung nach einem Lauf */
-export type Saving = { state: "saving" } | /** Probelauf aus dem Workshop: bleibt im Browser */ { state: "trial" } | { state: "done"; result: FinishedRun; /** Bestwert vor diesem Lauf */ before: number; /** Fortschritt vor diesem Lauf */ was: Progress } | { state: "failed"; error: string; retry: boolean };
+export type Saving = { state: "saving" } | /** Probelauf aus der Werkstatt: bleibt im Browser */ { state: "trial" } | { state: "done"; result: FinishedRun; /** Bestwert vor diesem Lauf */ before: number; /** Fortschritt vor diesem Lauf */ was: Progress } | { state: "failed"; error: string; retry: boolean };
 
 interface EndProps {
   userId: string; g: OmageddonEngine; weekly: boolean; tester: boolean; progress: Progress; saving: Saving; retry: () => void; busy: boolean; error: string | null;

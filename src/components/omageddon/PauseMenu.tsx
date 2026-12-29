@@ -18,7 +18,7 @@ const CARD = "border-2 border-white/20 bg-[#30263a]/90 transition hover:border-p
 
 interface Props {
   g: OmageddonEngine;
-  /** Probelauf aus dem Workshop: wird weder gespeichert noch gewertet */
+  /** Probelauf aus der Werkstatt: wird weder gespeichert noch gewertet */
   trial: boolean;
   codex: (close: () => void) => ReactNode;
   sound: boolean; toggleSound: () => void;

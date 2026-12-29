@@ -36,7 +36,7 @@ export type MenuMode = "campaign" | "endless" | "weekly";
 
 interface Props {
   userId: string;
-  /** Diese Seite spielt nur eine Kampagne aus dem Workshop. trial: Probelauf mit allen Stufen, zurück geht es zum Editor */
+  /** Diese Seite spielt nur eine Kampagne aus der Werkstatt. trial: Probelauf mit allen Stufen, zurück geht es zum Editor */
   story?: { id: string; custom: ScenarioDef; trial: boolean };
   mode: MenuMode; setMode: (m: MenuMode) => void;
   hero: HeroId; setHero: (h: HeroId) => void;
@@ -48,7 +48,7 @@ interface Props {
   /** Unterbrochener Lauf, der sich fortsetzen lässt */
   saved: SavedRun | null; onResume: () => void;
   sound: boolean; toggleSound: () => void;
-  /** Rangliste und Community-Ziel; fehlt bei Kampagnen aus dem Workshop */
+  /** Rangliste und Community-Ziel; fehlt bei Kampagnen aus der Werkstatt */
   hub?: HubData;
 }
 
@@ -150,7 +150,7 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
         {/* Hochformat: untereinander. Sonst Raster: Kopfzeile, Modus | Figur | Waffe und Stufe, unten Nachschlagen und Start */}
         <div className="relative mx-auto flex min-h-full max-w-xl flex-col gap-2 px-3 pt-2 lg:h-full lg:min-h-0 lg:max-w-[100rem] split:grid split:grid-cols-[clamp(13rem,21vw,20rem)_minmax(0,1fr)_clamp(15rem,24vw,23rem)] split:grid-rows-[auto_1fr_auto_auto] lg:gap-x-6 lg:gap-y-3 lg:px-6 lg:py-4 low:gap-y-2 low:py-3 short:min-h-full short:max-w-none short:grid-cols-[10.5rem_minmax(0,1fr)_15rem] short:gap-x-3 short:gap-y-1.5 short:px-3 short:py-1.5">
           <div className="flex items-center gap-2 self-start">
-            <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : story ? "/games/omageddon#geschichten" : "/games"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span>Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zum Workshop" : story ? "zu den Geschichten" : "zu Games"}</span></span></Link>
+            <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : story ? "/games/omageddon#geschichten" : "/games"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span className="whitespace-nowrap">Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zur Werkstatt" : story ? "zu den Geschichten" : "zu Games"}</span></span></Link>
             <button type="button" onClick={() => { gameAudio.unlock(); setVolume(true); }} aria-label={sound ? "Ton einstellen" : "Ton einstellen, gerade stumm"} title="Ton einstellen" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9">{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
             <button type="button" onClick={() => setHelp(true)} aria-label="Steuerung erklären" title="Steuerung" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9"><CircleHelp size={18} /></button>
             <BetaBadge className="lg:hidden short:hidden" />

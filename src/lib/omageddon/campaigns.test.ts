@@ -43,6 +43,23 @@ test("Entwurf: unsichtbar, bis er veröffentlicht ist; alte Fassungen bleiben, w
   assert.deepEqual([await getOpenStory(id), await listOpenStories()], [null, []]);
 });
 
+test("Kopieren: gleicher Inhalt als neuer Entwurf, ohne Event; Übersicht zeigt offene Änderungen", async () => {
+  const { copyCampaign, getDraft, listCampaigns, saveCampaign, withdrawCampaign } = await import("./campaigns");
+  assert.equal(status(await copyCampaign("admin", "gibtsnicht")), 404);
+  const id = await publish("V".repeat(50)), d = (await getDraft(id))!;
+  assert.equal(d.changed, false);
+  const row = async () => (await listCampaigns()).find((r) => r.id === id)!;
+  assert.equal((await row()).changed, false);
+  assert.ok(!("error" in await saveCampaign(id, { ...d.campaign, villain: "Tante Emma", eventId: "ev1" }, d.stamp, false)));
+  assert.equal((await row()).changed, true);
+  assert.ok(!("error" in await copyCampaign("admin", id)));
+  const copy = (await getDraft(db.omageddonCampaign.rows.at(-1)!.id as string))!;
+  assert.deepEqual([copy.status, copy.version, copy.campaign.title, copy.campaign.villain, copy.campaign.eventId, copy.livePrint], ["entwurf", 0, `${"V".repeat(42)} (Kopie)`, "Tante Emma", undefined, null]);
+  // Nach dem Zurückziehen geht das Bearbeiten ohne Neuladen weiter
+  const back = await withdrawCampaign(id);
+  assert.ok("ok" in back && !("error" in await saveCampaign(id, d.campaign, back.stamp, false)));
+});
+
 test("Lauf in einer Geschichte: eigene Stufen und Bestwert, sonst zählt nichts", async () => {
   const { startRun, finishRun, getPlayer } = await import("./service");
   const { saveCampaign, getDraft, withdrawCampaign } = await import("./campaigns");
@@ -96,7 +113,7 @@ test("Event verknüpfen: nur sichtbare und gespielte, ohne Verknüpfung keine Ab
 });
 
 test("Statistik: gespielt, geschafft und wo ohne Sieg meist Schluss war", async () => {
-  const { getStoryStats, storyStatsText } = await import("./story-stats");
+  const { getStoryStats, storyStatsShort } = await import("./story-stats");
   const play = async (userId: string, bestWave: number, stories: Record<string, number> = {}) => {
     await db.omageddonScenario.create({ data: { userId, scenario: storyKey("st"), bestScore: 1, bestWave } });
     await db.omageddonPlayer.create({ data: { userId, progressJson: JSON.stringify({ stories }) } });
@@ -106,7 +123,7 @@ test("Statistik: gespielt, geschafft und wo ohne Sieg meist Schluss war", async 
   const s = await getStoryStats();
   assert.deepEqual(s.st, { players: 5, winners: 2, topDanger: 3, stuckAt: 4 });
   assert.ok(!("kaffeefahrt" in s));
-  assert.equal(storyStatsText(s.st), "5 Mitglieder haben sie gespielt, 2 davon haben sie geschafft (höchste Stufe: 3). Ohne Sieg war meist in Welle 4 Schluss.");
-  assert.equal(storyStatsText({ players: 1, winners: 0, topDanger: 0, stuckAt: 2 }), "1 Mitglied hat sie gespielt, noch niemand hat sie geschafft. Ohne Sieg war meist in Welle 2 Schluss.");
-  assert.equal(storyStatsText(undefined), "Noch hat sie niemand gespielt.");
+  assert.equal(storyStatsShort(s.st), "5 gespielt, 2 geschafft. Sonst war meist in Welle 4 Schluss");
+  assert.equal(storyStatsShort({ players: 1, winners: 1, topDanger: 2, stuckAt: null }), "1 gespielt, 1 geschafft");
+  assert.equal(storyStatsShort(undefined), "Noch hat sie niemand gespielt");
 });

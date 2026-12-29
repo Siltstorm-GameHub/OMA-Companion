@@ -1,5 +1,5 @@
 // ============================================
-// OMAgeddon — Kampagnen aus dem Workshop
+// OMAgeddon — Kampagnen aus der Werkstatt
 // ============================================
 // Eine Workshop-Kampagne besteht nur aus Texten und einer Auswahl vorhandener Räume, Gegner und Endgegner. Dauer, Menge und
 // Werte kommen aus den Wellen von Kapitel 1: So bleibt jede Kampagne schaffbar und für den Server schnell nachzuspielen.
@@ -112,22 +112,48 @@ export function readCampaign(json: string): Campaign {
 
 const slotName = (at: SceneAt): string => (at === "sieg" ? "nach dem Sieg" : `vor Welle ${at}`);
 
+/** Stelle in der Werkstatt: Grunddaten, Testen, Szene, Welle oder Raum (Nummer aus SECTIONS) */
+export type Spot = "daten" | "test" | "ssieg" | `s${number}` | `w${number}` | `r${number}`;
+export const sceneSpot = (at: SceneAt): Spot => (at === "sieg" ? "ssieg" : `s${at}`);
+export function isSpot(v: unknown, length: CampaignLength): v is Spot {
+  return typeof v === "string" && (v === "daten" || v === "test" || usedSlots(length).some((at) => sceneSpot(at) === v) || usedSections(length).some((_, i) => v === `r${i}`) || Array.from({ length: waveCount(length) }, (_, i) => `w${i + 1}`).includes(v));
+}
+export interface Problem { text: string; /** Dort lässt es sich beheben */ spot: Spot; /** Eingabefeld (data-field) */ field?: string }
+
 /** Was vor dem Veröffentlichen noch fehlt. `secret`: Mitglieder kennen ALLY noch nicht */
-export function campaignProblems(c: Campaign, secret: boolean): string[] {
-  const out: string[] = [], slots = usedSlots(c.length);
-  if (c.title.length < 3) out.push("Gib der Kampagne einen Titel mit mindestens 3 Zeichen.");
-  if (!c.story) out.push("Schreib eine kurze Beschreibung.");
-  if (!c.won) out.push("Schreib den Text für den Endbildschirm nach dem Sieg.");
+export function findProblems(c: Campaign, secret: boolean): Problem[] {
+  const out: Problem[] = [], slots = usedSlots(c.length);
+  if (c.title.length < 3) out.push({ text: "Gib der Kampagne einen Titel mit mindestens 3 Zeichen.", spot: "daten", field: "title" });
+  if (!c.story) out.push({ text: "Schreib eine kurze Beschreibung.", spot: "daten", field: "story" });
   const scenes = c.scenes.map((s, i) => ({ ...s, at: SCENE_SLOTS[i] })).filter((s) => slots.includes(s.at));
-  if (!scenes.some((s) => s.lines.length > 0)) out.push("Erzähl mindestens eine Szene.");
+  if (!scenes.some((s) => s.lines.length > 0)) out.push({ text: "Erzähl mindestens eine Szene.", spot: "s1" });
   for (const s of scenes) {
     if (!s.lines.length) continue;
-    if (!s.title) out.push(`Der Szene ${slotName(s.at)} fehlt ein Titel.`);
-    if (s.lines.some((l) => !l.text)) out.push(`In der Szene ${slotName(s.at)} ist eine Zeile leer.`);
+    const spot = sceneSpot(s.at), empty = s.lines.findIndex((l) => !l.text);
+    if (!s.title) out.push({ text: `Der Szene ${slotName(s.at)} fehlt ein Titel.`, spot, field: "scene-title" });
+    if (empty >= 0) out.push({ text: `In der Szene ${slotName(s.at)} ist eine Zeile leer.`, spot, field: `line-${empty}` });
   }
-  if (secret && /\b(ALLY|HELFI)\b/.test(JSON.stringify(c))) out.push("ALLY ist für Mitglieder noch ein Geheimnis. Nimm den Namen heraus, bis Kapitel 2 für alle offen ist.");
+  if (!c.won) out.push({ text: "Schreib den Text für den Endbildschirm nach dem Sieg.", spot: "ssieg", field: "won" });
+  if (secret) {
+    const spoils = (v: unknown) => /\b(ALLY|HELFI)\b/.test(JSON.stringify(v)), wave = c.waves.findIndex(spoils), scene = c.scenes.findIndex(spoils);
+    if (spoils(c)) {
+      // Kann auch in gerade nicht benutzten Wellen oder Szenen stehen: Dann führt der Hinweis zu den Grunddaten, dort lässt sich die Länge umstellen
+      const at: Spot = spoils(c.won) ? "ssieg" : scene >= 0 && slots.includes(SCENE_SLOTS[scene]) ? sceneSpot(SCENE_SLOTS[scene]) : wave >= 0 && wave < waveCount(c.length) ? `w${wave + 1}` : "daten";
+      out.push({ text: "ALLY ist für Mitglieder noch ein Geheimnis. Nimm den Namen heraus, bis Kapitel 2 für alle offen ist.", spot: at });
+    }
+  }
   return out;
 }
+export const campaignProblems = (c: Campaign, secret: boolean): string[] => findProblems(c, secret).map((p) => p.text);
+
+/** Kurzer Fingerabdruck: Hat sich der Inhalt seit dem letzten Test oder der Veröffentlichung geändert? */
+export function campaignPrint(c: Campaign): string {
+  let h = 5381;
+  for (const ch of JSON.stringify(cleanCampaign(c))) h = (Math.imul(h, 33) ^ ch.codePointAt(0)!) >>> 0;
+  return h.toString(36);
+}
+/** Wie viele Szenen schon Text haben */
+export const scenesDone = (c: Campaign): [number, number] => { const all = usedSlots(c.length); return [all.filter((at) => c.scenes[SCENE_SLOTS.indexOf(at)].lines.some((l) => l.text)).length, all.length]; };
 
 // ── Fürs Spiel ──
 

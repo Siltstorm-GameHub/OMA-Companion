@@ -1,5 +1,5 @@
 // ============================================
-// /games/omageddon/geschichten/[id] — eine Kampagne aus dem Workshop spielen
+// /games/omageddon/geschichten/[id] — eine Kampagne aus der Werkstatt spielen
 // ============================================
 
 import { notFound, redirect } from "next/navigation";

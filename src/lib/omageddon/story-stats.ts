@@ -1,4 +1,4 @@
-// OMAgeddon-Workshop — wie viele Mitglieder eine Geschichte gespielt und geschafft haben
+// OMAgeddon-Werkstatt — wie viele Mitglieder eine Geschichte gespielt und geschafft haben
 // Kommt ganz aus den Bestwerten und dem Fortschritt, die ohnehin gespeichert werden. Abgebrochene Läufe und Probeläufe fehlen.
 
 import { prisma } from "@/lib/prisma";
@@ -25,9 +25,8 @@ export async function getStoryStats(): Promise<Record<string, StoryStats>> {
   return out;
 }
 
-export function storyStatsText(s: StoryStats | undefined): string {
-  if (!s) return "Noch hat sie niemand gespielt.";
-  const played = s.players === 1 ? "1 Mitglied hat sie gespielt" : `${s.players} Mitglieder haben sie gespielt`;
-  const done = s.winners === 0 ? "noch niemand hat sie geschafft" : `${s.winners} davon ${s.winners === 1 ? "hat" : "haben"} sie geschafft (höchste Stufe: ${s.topDanger})`;
-  return `${played}, ${done}.${s.stuckAt ? ` Ohne Sieg war meist in Welle ${s.stuckAt} Schluss.` : ""}`;
+/** Eine Zeile für die Karte in der Werkstatt */
+export function storyStatsShort(s: StoryStats | undefined): string {
+  if (!s) return "Noch hat sie niemand gespielt";
+  return `${s.players} gespielt, ${s.winners} geschafft${s.stuckAt ? `. Sonst war meist in Welle ${s.stuckAt} Schluss` : ""}`;
 }

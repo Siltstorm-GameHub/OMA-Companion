@@ -1,4 +1,4 @@
-// OMAgeddon-Workshop — Geschichten mit echten Events verknüpfen
+// OMAgeddon-Werkstatt — Geschichten mit echten Events verknüpfen
 // Die Kennung des Events steht in der Kampagne selbst. Ob es (noch) sichtbar ist, wird immer frisch geprüft.
 
 import { eventQuotes } from "@/lib/event-recap";
@@ -13,7 +13,7 @@ const select = { id: true, title: true, startAt: true, hidden: true, status: tru
 const visible = (e: { hidden: boolean; status: string; series: { hidden: boolean } | null }) => !isEventHidden(e) && PLAYED.includes(e.status);
 const slim = ({ id, title, startAt }: StoryEvent): StoryEvent => ({ id, title, startAt });
 
-/** Zur Auswahl im Workshop: die letzten gespielten Events */
+/** Zur Auswahl in der Werkstatt: die letzten gespielten Events */
 export async function listPlayedEvents(): Promise<StoryEvent[]> {
   return (await prisma.event.findMany({ where: { status: { in: PLAYED }, hidden: false }, orderBy: [{ startAt: "desc" }], take: 200, select })).filter(visible).map(slim);
 }

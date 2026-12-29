@@ -46,7 +46,7 @@ async function topQuotes(reportIds: string[]) {
     .map(q => ({ text: oneLine(q.bodyMarkdown), name: name(q.author) }));
 }
 
-/** Dieselben Zitate für den OMAgeddon-Workshop */
+/** Dieselben Zitate für die OMAgeddon-Werkstatt */
 export async function eventQuotes(eventId: string) {
   return topQuotes((await prisma.jobReport.findMany({ where: { eventId, isDraft: false, hiddenByAdminAt: null }, select: { id: true } })).map(r => r.id));
 }

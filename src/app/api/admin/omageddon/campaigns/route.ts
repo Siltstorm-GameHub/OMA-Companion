@@ -1,16 +1,16 @@
 // ============================================
 // /api/admin/omageddon/campaigns — Workshop für OMAgeddon (vorerst nur Admins)
 // ============================================
-// POST anlegen, PATCH speichern, veröffentlichen oder zurückziehen, DELETE Entwurf löschen
+// POST anlegen oder kopieren, PATCH speichern, veröffentlichen oder zurückziehen, DELETE Entwurf löschen
 
 import { z } from "zod";
 import { LIMITS } from "@/lib/omageddon/campaign";
-import { createCampaign, deleteCampaign, saveCampaign, withdrawCampaign } from "@/lib/omageddon/campaigns";
+import { copyCampaign, createCampaign, deleteCampaign, saveCampaign, withdrawCampaign } from "@/lib/omageddon/campaigns";
 import { refreshStories } from "@/lib/omageddon/stories-cache";
 import { requireRole } from "@/lib/roles";
 
 const id = z.string().min(1).max(40);
-const createSchema = z.object({ title: z.string().max(200), length: z.enum(["kurz", "lang"]) });
+const createSchema = z.union([z.object({ copy: id }), z.object({ title: z.string().max(200), length: z.enum(["kurz", "lang"]) })]);
 const patchSchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["save", "publish"]), id, stamp: z.string().max(40), campaign: z.unknown() }),
   z.object({ action: z.literal("withdraw"), id }),
@@ -27,7 +27,8 @@ async function read(req: Request): Promise<unknown> {
 
 export async function POST(req: Request) {
   const user = await requireRole("admin"), body = createSchema.safeParse(await read(req));
-  return body.success ? answer(await createCampaign(user.id, body.data.title, body.data.length)) : bad();
+  if (!body.success) return bad();
+  return answer("copy" in body.data ? await copyCampaign(user.id, body.data.copy) : await createCampaign(user.id, body.data.title, body.data.length));
 }
 
 export async function PATCH(req: Request) {

@@ -1516,7 +1516,7 @@ export default async function TournamentDetailPage({
     <div className="mb-5"><EventSummarySection summary={event.summary} /></div>
   ) : null;
 
-  // Kampagnen aus dem OMAgeddon-Workshop, die von diesem Event erzählen (Liste ist zwischengespeichert)
+  // Kampagnen aus der OMAgeddon-Werkstatt, die von diesem Event erzählen (Liste ist zwischengespeichert)
   const stories = (await cachedStories()).filter((s) => s.campaign.eventId === event.id);
   const storyNode = stories.length > 0 ? (
     <section aria-label="Geschichte zum Event" className="mb-5 space-y-3">

@@ -75,11 +75,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: `${JOBS}/ideas`, label: "Ideen" },
         ] },
       { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
-      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["testversion", "spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "kampagne", "geschichte"],
+      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["testversion", "spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
         children: [
           { href: "/admin/omageddon", label: "Feedback" },
           { href: "/admin/omageddon/ziele", label: "Special-Ziele" },
-          { href: "/games/omageddon/workshop", label: "Workshop" },
+          { href: "/games/omageddon/workshop", label: "Werkstatt" },
           { href: "/admin/omageddon/neustart", label: "Neustart" },
         ] },
       { key: "donations", href: "/admin/donations", label: "Spendenpool", icon: "Heart", minRole: "moderator", keywords: ["spende", "fixkosten"] },

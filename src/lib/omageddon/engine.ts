@@ -193,7 +193,7 @@ export interface RunSetup {
   danger?: number;
   /** Ohne Angabe das Haus. Im Endlos-Modus ohne Bedeutung */
   scenario?: ScenarioId;
-  /** Kampagne aus dem Workshop (campaign.ts), geht vor `scenario` */
+  /** Kampagne aus der Werkstatt (campaign.ts), geht vor `scenario` */
   custom?: ScenarioDef;
   /** Endlos-Modus: gemischte Wellen, bis man verliert */
   endless?: boolean;
@@ -338,7 +338,7 @@ export class OmageddonEngine {
   private def: DangerDef;
   readonly scenarioId: ScenarioId;
   readonly scenario: ScenarioDef;
-  /** Kampagne aus dem Workshop? `scenarioId` hat dann keine Bedeutung */
+  /** Kampagne aus der Werkstatt? `scenarioId` hat dann keine Bedeutung */
   readonly custom: boolean;
   readonly guest: GuestId | null;
   private mixerEnemy: Enemy | null = null;

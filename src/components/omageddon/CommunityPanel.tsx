@@ -8,16 +8,15 @@ import { SpecialGoalCard } from "@/components/goals/SpecialGoals";
 import { GoalBar } from "@/components/goals/GoalBar";
 import { GAME_GOALS_START } from "@/lib/game-goals/rules";
 import type { MonthView, SpecialView } from "@/lib/game-goals/service";
-import { ARENA_H, ARENA_W, ENEMIES, MAX_DANGER } from "@/lib/omageddon/data";
-import { storyKey, waveCount, type Story } from "@/lib/omageddon/campaign";
+import { MAX_DANGER } from "@/lib/omageddon/data";
+import { storyKey, type Story } from "@/lib/omageddon/campaign";
 import type { getPlayer } from "@/lib/omageddon/service";
 import type { StoryEvent } from "@/lib/omageddon/story-events";
 import { MODES_TASK, modesOpen } from "@/lib/omageddon/unlocks";
 import { seasonLabel } from "@/lib/month-season";
 import { GAME_GOAL_STEPS } from "@/lib/reward-rules";
 import { formatBerlinDate } from "@/lib/time";
-import { groundSvg } from "./rooms";
-import { spriteIcon } from "./sprites";
+import { PLAY, StoryCard } from "./StoryCard";
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 const PILL = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/35 bg-black/40 px-4 text-sm font-bold hover:border-primary";
@@ -40,7 +39,7 @@ function MonthGoal({ goal }: { goal: MonthView | null }) {
 }
 
 export function CommunityPanel({ goal, specials, stories, events, player: { progress, bests }, tester }: {
-  goal: MonthView | null; specials: SpecialView[]; /** Veröffentlichte Kampagnen aus dem Workshop */ stories: Story[];
+  goal: MonthView | null; specials: SpecialView[]; /** Veröffentlichte Kampagnen aus der Werkstatt */ stories: Story[];
   /** Verknüpfte Events, die Mitglieder sehen dürfen */ events: Record<string, StoryEvent>; player: Awaited<ReturnType<typeof getPlayer>>; tester: boolean;
 }) {
   const open = modesOpen(progress) || tester;
@@ -59,25 +58,18 @@ export function CommunityPanel({ goal, specials, stories, events, player: { prog
         <section id="geschichten" aria-labelledby="omageddon-stories" className="scroll-mt-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 id="omageddon-stories" className="flex items-center gap-2 text-lg font-extrabold"><ScrollText size={20} className="shrink-0 text-coin" aria-hidden /> Geschichten aus der Community</h3>
-            {tester && <Link href="/games/omageddon/workshop" className={PILL}><Pencil size={14} aria-hidden /> Zum Workshop</Link>}
+            {tester && <Link href="/games/omageddon/workshop" className={PILL}><Pencil size={14} aria-hidden /> Zur Werkstatt</Link>}
           </div>
           <p className="mb-3 text-sm text-white/85">{!open ? `Gesperrt: ${MODES_TASK}` : !stories.length ? "Noch ist keine Geschichte veröffentlicht. Diesen Hinweis sehen nur Admins." : "Hier zählt nur dein eigener Bestwert, ohne Münzen, Rangliste oder Freischaltungen."}</p>
           <ul className="grid gap-3">
             {stories.map(({ id, campaign: c }) => {
-              const waves = waveCount(c.length), boss = c.bosses[waves / 5 - 1], won = progress.stories[id] ?? 0, best = bests[storyKey(id)] ?? 0, event = c.eventId ? events[c.eventId] : undefined;
+              const won = progress.stories[id] ?? 0, best = bests[storyKey(id)] ?? 0, event = c.eventId ? events[c.eventId] : undefined;
               return (
-                <li key={id} className={`relative flex items-center gap-3 overflow-hidden rounded-2xl border-3 border-[#cfdaf0] p-3 ${open ? "" : "grayscale"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`data:image/svg+xml,${encodeURIComponent(groundSvg(c.rooms[0], ARENA_W, ARENA_H))}`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover brightness-[.32]" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={spriteIcon(boss)} alt="" className="relative h-18 w-16 shrink-0 object-contain" />
-                  <div className="relative min-w-0 grow text-sm [text-shadow:0_1px_3px_#000]">
-                    <h4 className="text-base font-extrabold leading-tight [overflow-wrap:anywhere]">{c.title}</h4>
-                    <p className="[overflow-wrap:anywhere]">{c.story}</p>
-                    <p className="mt-1 text-xs text-white/85">{waves} Wellen, Endgegner: {ENEMIES[boss].name}. {won > 0 ? `Gewonnen bis Stufe ${won} von ${MAX_DANGER}` : "Noch nicht gewonnen"}{best > 0 && `. Dein Bestwert: ${fmt(best)}`}</p>
-                    {event && <p className="mt-1 text-xs">Erzählt von: <Link href={`/tournament/${event.id}`} className="font-bold underline [overflow-wrap:anywhere]">{event.title}</Link>, {formatBerlinDate(event.startAt)}</p>}
-                  </div>
-                  {open && <Link href={`/games/omageddon/geschichten/${id}`} aria-label={`„${c.title}“ spielen`} title="Spielen" className="relative grid size-13 shrink-0 place-items-center rounded-full bg-primary text-primary-ink shadow-[0_4px_0_#0b6b5f] hover:bg-primary-hover"><Play size={22} fill="currentColor" aria-hidden /></Link>}
+                <li key={id}>
+                  <StoryCard campaign={c} locked={!open} event={event && <><Link href={`/tournament/${event.id}`} className="font-bold underline [overflow-wrap:anywhere]">{event.title}</Link>, {formatBerlinDate(event.startAt)}</>}
+                    note={`${won > 0 ? `Gewonnen bis Stufe ${won} von ${MAX_DANGER}` : "Noch nicht gewonnen"}${best > 0 ? `. Dein Bestwert: ${fmt(best)}` : ""}`}>
+                    {open && <Link href={`/games/omageddon/geschichten/${id}`} aria-label={`„${c.title}“ spielen`} title="Spielen" className={PLAY}><Play size={22} fill="currentColor" aria-hidden /></Link>}
+                  </StoryCard>
                 </li>
               );
             })}

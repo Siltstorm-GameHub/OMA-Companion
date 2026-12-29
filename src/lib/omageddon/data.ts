@@ -48,7 +48,7 @@ export interface HeroDef {
   stats: Partial<Stats>;
   /** Muss erst freigeschaltet werden (siehe unlocks.ts) */
   locked?: boolean;
-  /** Basiert auf einem echten User. Admins passen die Beschreibung im Workshop an (hero-texts.ts) */
+  /** Basiert auf einem echten User. Admins passen die Beschreibung in der Werkstatt an (hero-texts.ts) */
   user?: boolean;
 }
 

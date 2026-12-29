@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { campaignProblems, campaignScenes, cleanCampaign, compileCampaign, kindsFor, LIMITS, maxKinds, newCampaign, parseRunKey, readCampaign, runKey, SCENE_SLOTS, usedSlots, type Campaign } from "./campaign";
+import { campaignPrint, campaignProblems, campaignScenes, cleanCampaign, compileCampaign, findProblems, isSpot, kindsFor, LIMITS, maxKinds, newCampaign, parseRunKey, readCampaign, runKey, SCENE_SLOTS, scenesDone, usedSlots, type Campaign } from "./campaign";
 import { GAME_VERSION } from "./data";
 import { replay } from "./engine";
 
@@ -46,6 +46,26 @@ test("Veröffentlichen: sagt, was fehlt, und verrät ALLY nicht", () => {
   const spoiler = ready({ won: "ALLY winkt den Allies zu." });
   assert.deepEqual([campaignProblems(spoiler, true).length, campaignProblems(spoiler, false).length], [1, 0]);
   assert.equal(campaignProblems(ready({ won: "Alle Old Masters Allies feiern." }), true).length, 0);
+});
+
+test("Was fehlt, führt an die richtige Stelle", () => {
+  const c = ready({ won: "" });
+  c.scenes[1] = { title: "", lines: [{ who: "oma", text: "Da!" }, { who: "oma", text: "" }] };
+  assert.deepEqual(findProblems(c, true).map((p) => [p.spot, p.field]), [["s4", "scene-title"], ["s4", "line-1"], ["ssieg", "won"]]);
+  const at = (part: Partial<Campaign>) => findProblems(ready(part), true).map((p) => p.spot);
+  assert.deepEqual([at({ won: "ALLY!" }), at({ villain: "ALLY" })], [["ssieg"], ["daten"]]);
+  assert.deepEqual(at({ waves: newCampaign().waves.map((w, i) => ({ ...w, line: i === 2 ? "ALLY kommt" : "" })) }), ["w3"]);
+  assert.deepEqual(at({ waves: newCampaign().waves.map((w, i) => ({ ...w, line: i === 8 ? "ALLY kommt" : "" })) }), ["daten"], "kurze Kampagne: Welle 9 ist nicht zu sehen");
+  for (const c2 of [newCampaign(), c]) for (const p of findProblems(c2, true)) assert.ok(isSpot(p.spot, c2.length));
+  assert.deepEqual(["w5", "w6", "s6", "r1", "r2", "ssieg", "x", null].map((v) => isSpot(v, "kurz")), [true, false, false, true, false, true, false, false]);
+});
+
+test("Fingerabdruck und Zähler", () => {
+  const c = ready();
+  assert.equal(campaignPrint(c), campaignPrint(readCampaign(JSON.stringify(c))));
+  assert.equal(campaignPrint({ ...c, title: `${c.title} ` }), campaignPrint(c), "Leerzeichen am Rand zählen nicht");
+  assert.notEqual(campaignPrint({ ...c, title: "Anders" }), campaignPrint(c));
+  assert.deepEqual([scenesDone(c), scenesDone({ ...c, length: "lang" })], [[1, 4], [1, 7]]);
 });
 
 test("Kurz und lang: Wellen, Szenen und Endgegner an festen Plätzen", () => {

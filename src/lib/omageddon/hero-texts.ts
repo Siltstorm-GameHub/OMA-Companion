@@ -1,7 +1,7 @@
 // ============================================
 // OMAgeddon — Beschreibungen der Figuren, hinter denen echte User stehen
 // ============================================
-// Admins passen sie im Workshop an. Gespeichert wird nur, was vom Text im Spiel abweicht. Name, Besonderheit und Werte
+// Admins passen sie in der Werkstatt an. Gespeichert wird nur, was vom Text im Spiel abweicht. Name, Besonderheit und Werte
 // bleiben fest: Sie erklären, was die Figur wirklich kann.
 
 import { HERO_LORE } from "./codex";

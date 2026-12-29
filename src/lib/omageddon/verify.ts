@@ -28,7 +28,7 @@ export interface RunClaim {
   danger: number;
   /** Ohne Angabe das Haus */
   scenario?: ScenarioId;
-  /** Kampagne aus dem Workshop */
+  /** Kampagne aus der Werkstatt */
   custom?: ScenarioDef;
   endless?: boolean;
   guest?: GuestId;

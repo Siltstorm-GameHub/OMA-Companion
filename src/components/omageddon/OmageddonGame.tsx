@@ -18,7 +18,7 @@ import { allyStage, veil } from "@/lib/omageddon/ally-stage";
 import { addRun, openDanger, openStoryDanger, UNLOCKS, type Progress } from "@/lib/omageddon/unlocks";
 import { campaignScenes, compileCampaign, storyKey, type Story } from "@/lib/omageddon/campaign";
 import type { HeroTexts } from "@/lib/omageddon/hero-texts";
-import { trialRun, type Trial } from "./trial";
+import { markTested, trialRun, type Trial } from "./trial";
 import { EMPTY_DRAFT } from "@/lib/omageddon/feedback-shared";
 import type { Bests, EndlessStands, RunMode, StartedRun, WeekStand } from "@/lib/omageddon/service";
 import { loadSeen, saveSeen, sceneAt, sceneKey, type SceneAt, type StoryScene } from "@/lib/omageddon/story";
@@ -53,7 +53,7 @@ const setupOf = (s: StartedRun): RunSetup => ({ hero: s.hero, unlocked: s.unlock
 
 const NO_TEXTS: HeroTexts = {};
 
-export interface GameProps { userId: string; /** Diese Seite spielt nur diese Workshop-Kampagne */ story?: Story; /** Probelauf aus dem Workshop: alles bleibt im Browser */ trial?: Trial; /** Angepasste Beschreibungen der User-Figuren */ heroTexts?: HeroTexts; initialProgress: Progress; initialBests: Bests; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands; /** Zeitpunkt des letzten Neustarts für alle */ resetMark: string | null; /** Rangliste und Community-Ziel auf dem Startbildschirm */ hub?: HubData }
+export interface GameProps { userId: string; /** Diese Seite spielt nur diese Workshop-Kampagne */ story?: Story; /** Probelauf aus der Werkstatt: alles bleibt im Browser */ trial?: Trial; /** Angepasste Beschreibungen der User-Figuren */ heroTexts?: HeroTexts; initialProgress: Progress; initialBests: Bests; /** Admins sehen auch Szenarien in der Vorschau */ tester: boolean; weekly: WeeklyRun; initialWeek: WeekStand; initialEndless: EndlessStands; /** Zeitpunkt des letzten Neustarts für alle */ resetMark: string | null; /** Rangliste und Community-Ziel auf dem Startbildschirm */ hub?: HubData }
 
 export default function OmageddonGame({ userId, story, trial, heroTexts, initialProgress: givenProgress, initialBests, tester, weekly, initialWeek, initialEndless, resetMark, hub }: GameProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -161,6 +161,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
       const t = await trialRun(wanted, { hero, weapon, danger: level }, initialProgress, trial.from);
       setBusy(false);
       if (!t) { setError(`Der Testspieler kam mit dieser Auswahl nicht bis Welle ${trial.from}. Versuch es noch einmal oder auf einer leichteren Stufe.`); return null; }
+      markTested(localStorage, wanted.id, wanted.campaign);
       started.current = t.run;
       resume.current = t.resume;
       setRunId(t.run.runId);

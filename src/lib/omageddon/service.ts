@@ -6,7 +6,7 @@
 // kurze Anfragen: Start und Ende. Drei Arten von Läufen:
 // - Kampagne: ein Szenario mit festem Ende, schaltet Stufen und Szenarien frei. Keine Rangliste.
 // - Wochenlauf: für alle gleich. Wer ihn gewinnt, bekommt einmal je Woche Münzen. Keine Rangliste.
-// - Workshop: eine Kampagne aus dem Workshop (campaign.ts). Zählt nur für ihre eigenen Stufen und den eigenen Bestwert.
+// - Workshop: eine Kampagne aus der Werkstatt (campaign.ts). Zählt nur für ihre eigenen Stufen und den eigenen Bestwert.
 // - Endlos: Monats- und All-Time-Rangliste mit Belohnungen zum Monatsende (ranking.ts).
 
 import { randomInt, randomUUID } from "node:crypto";
@@ -29,7 +29,7 @@ export type RunMode = "campaign" | "endless" | "weekly" | "workshop";
 /** Steht statt des Szenarios in runScenario */
 export const ENDLESS_RUN = "endlos";
 
-export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; mode: RunMode; /** Gast des Tages, hängt nur am Startzeitpunkt */ guest: GuestId; /** Nur im Workshop-Lauf; `scenario` hat dann keine Bedeutung */ story?: Story }
+export interface StartedRun { runId: string; seed: number; unlocked: string[]; hero: HeroId; weapon: WeaponId; danger: number; scenario: ScenarioId; mode: RunMode; /** Gast des Tages, hängt nur am Startzeitpunkt */ guest: GuestId; /** Nur im Werkstatt-Lauf; `scenario` hat dann keine Bedeutung */ story?: Story }
 /** Beim Wochenlauf gibt der Server alles vor, im Endlos-Modus zählen nur Figur und Waffe */
 export interface StartRequest { hero: string; weapon: string; danger: number; scenario: ScenarioId; mode: RunMode; /** Kennung der Workshop-Kampagne */ story?: string }
 /** Wochenlauf der laufenden Woche: eigener Bestwert und ob er schon gewonnen (und belohnt) ist */

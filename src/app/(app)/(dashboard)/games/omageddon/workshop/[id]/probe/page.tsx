@@ -12,7 +12,7 @@ import { cachedHeroTexts } from "@/lib/omageddon/stories-cache";
 import { weeklyRun } from "@/lib/omageddon/weekly";
 import { requireRole } from "@/lib/roles";
 
-export const metadata = { title: "Probelauf | OMAgeddon-Workshop | OMA" };
+export const metadata = { title: "Probelauf | OMAgeddon-Werkstatt | OMA" };
 
 const within = (raw: string | string[] | undefined, max: number): number => { const n = Number(raw); return Number.isInteger(n) && n >= 1 && n <= max ? n : 1; };
 

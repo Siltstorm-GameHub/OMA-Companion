@@ -57,9 +57,18 @@ export interface ScenePlace { /** Name der Kampagne */ name: string; room: RoomI
 export const chapterPlace = (id: ScenarioId, at: SceneAt): ScenePlace => ({ name: SCENARIOS[id].name, room: sceneRoom(id, at), trip: id === "kaffeefahrt" });
 
 /** Ein Gespräch, Sprechblase für Sprechblase. `onDone` auch beim Überspringen */
+/** Wer gerade spricht, oder das Bild dazu. Füllt die Höhe des Rahmens */
+export function SceneFigure({ line, trip }: { line: StoryLine; trip: boolean }) {
+  const shadow = useAllyStage() !== "echt", picture = line.picture === "hirsch" ? DEER : portrait(line);
+  if (line.picture === "neustart") return <RestartPicture className="h-full" />;
+  if (line.picture && line.picture !== "hirsch") return <Group picture={line.picture} trip={trip} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return picture && <img key={line.who} src={picture} alt="" draggable={false} className={`h-full w-auto max-w-[70%] object-contain motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite] ${shadow && line.who === "ally" ? SHADOW : "drop-shadow-[0_10px_10px_#000c]"}`} />;
+}
+
 export function SceneView({ place, scene, onDone, last = "Los geht’s" }: { place: ScenePlace; scene: StoryScene; onDone: () => void; last?: string }) {
   const [n, setN] = useState(0);
-  const line = scene.lines[n], end = n === scene.lines.length - 1, picture = line.picture === "hirsch" ? DEER : portrait(line), { room } = place;
+  const line = scene.lines[n], end = n === scene.lines.length - 1, { room } = place;
   const shadow = useAllyStage() !== "echt";
   const next = useRef<HTMLDivElement>(null);
   // Leertaste und Eingabe blättern sofort weiter
@@ -75,10 +84,7 @@ export function SceneView({ place, scene, onDone, last = "Los geht’s" }: { pla
       </div>
       <div className="relative mx-auto flex w-full max-w-2xl flex-col pb-[max(1rem,env(safe-area-inset-bottom))] short:pb-2">
         <div className="flex h-[34vh] items-end justify-center short:h-[30vh]" aria-hidden>
-          {line.picture === "neustart" ? <RestartPicture className="h-full" /> : line.picture && line.picture !== "hirsch" ? <Group picture={line.picture} trip={place.trip} /> : picture && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={line.who} src={picture} alt="" draggable={false} className={`h-full w-auto max-w-[70%] object-contain motion-safe:animate-[oma-wippen_2.6s_ease-in-out_infinite] ${shadow && line.who === "ally" ? SHADOW : "drop-shadow-[0_10px_10px_#000c]"}`} />
-          )}
+          <SceneFigure line={line} trip={place.trip} />
         </div>
         <div className="min-h-36 rounded-card border-2 border-line-strong bg-surface p-4 shadow-card sm:p-5 short:min-h-0 short:p-3" aria-live="polite">
           {SPEAKER_NAMES[line.who] && <p className="mb-1 font-extrabold text-primary">{SPEAKER_NAMES[line.who]}</p>}
