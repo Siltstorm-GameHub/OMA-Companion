@@ -30,6 +30,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29",
+    feature: "omageddon",
+    kind: "update",
+    text: "Kodex und Sammlung in OMAgeddon sehen jetzt aus wie der Rest des Spiels. Gegner und Ausrüstung stehen groß im Scheinwerferlicht, und deine Freischaltungen stehen auf beleuchteten Regalen.",
+    details:
+      "- **Kodex:** Werte und Seltenheiten stehen auf leuchtenden Karten, Endgegner hängen als Fahndungsbild aus. Neues steht vorn. Am Handy blätterst du mit einem Wisch zur Seite.\n" +
+      "- **Sammlung:** Was dir fehlt, steht als Schatten an seinem Platz. Tipp ihn an, um die Aufgabe zu sehen und ihn als Ziel anzuheften. Dein nächstes Ziel steht groß daneben, und Neues bekommt einen eigenen Auftritt.\n" +
+      "- **Wechsel:** Vom Startbildschirm aus springst du oben direkt zwischen Kodex und Sammlung hin und her.",
+  },
+  {
     date: "2026-12-29", feature: "blocks", kind: "update",
     text: "Die Versus-Seite und die Turniere von OMA Blocks sehen jetzt aus wie das Spiel selbst. Du siehst sofort, wer auf dich wartet, und im Turnier, wie es für dich steht.",
     details:

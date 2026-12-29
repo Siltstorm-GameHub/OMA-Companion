@@ -10,19 +10,13 @@ import { Cmd, type OmageddonEngine } from "@/lib/omageddon/engine";
 import { upgradeHelp } from "@/lib/omageddon/upgrade-help";
 import { Loadout } from "./Shop";
 import { heroIcon } from "./sprites";
-import { Button, calm, PAD, Panel, SAFE_SIDES, signed, STAT_GROUPS, STAT_LOOK, SubView, waveTitle } from "./ui";
+import { Button, calm, GROUP_CARD, PAD, Panel, SAFE_SIDES, signed, STAT_GROUPS, STAT_LOOK, SubView, waveTitle } from "./ui";
 
 /** So lange nehmen neue Karten nichts an: Ein zweiter schneller Tipp soll nicht blind wählen */
 const GUARD_MS = 400;
 /** So lange leuchtet die gewählte Karte */
 const GLOW_MS = 260;
 
-/** Kartenfarben je Gruppe */
-const CARD: Record<keyof typeof STAT_GROUPS, { light: string; dark: string; edge: string }> = {
-  attack: { light: "#d95c26", dark: "#8a2d10", edge: "#ffc3a1" },
-  protect: { light: "#2b78cc", dark: "#143a74", edge: "#b4d9ff" },
-  use: { light: "#8449ca", dark: "#401f74", edge: "#e0c8ff" },
-};
 const RAYS: CSSProperties = { background: "repeating-conic-gradient(#ffd04a 0 7deg,#0000 7deg 20deg)", maskImage: "radial-gradient(closest-side,#000,#0000 48%)" };
 const PILL = "whitespace-nowrap rounded-full! max-sm:gap-1.5! max-sm:px-3! max-sm:text-sm max-[380px]:px-2.5! max-[380px]:text-[0.8rem] border-white/35! bg-black/60! disabled:opacity-40";
 
@@ -90,7 +84,7 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
             </div>
             <div ref={cards} className="grid w-full grid-cols-2 gap-3 split:grid-cols-4 lg:gap-4 short:gap-2">
               {g.upgrades.map((u, i) => {
-                const { Icon, group } = STAT_LOOK[u.stat], c = CARD[group], { label, unit } = STAT_INFO[u.stat], now = g.stats[u.stat];
+                const { Icon, group } = STAT_LOOK[u.stat], c = GROUP_CARD[group], { label, unit } = STAT_INFO[u.stat], now = g.stats[u.stat];
                 return (
                   <button key={i} type="button" data-pad-default={i === 0 ? "" : undefined} onClick={() => choose(i)} style={{ background: `radial-gradient(circle at 50% 22%,${c.light},${c.dark} 75%)`, ...(picked === i ? {} : { borderColor: c.edge }) }}
                     className={`relative flex flex-col items-center rounded-2xl border-4 px-2 pb-3 pt-2 text-center text-white transition duration-150 hover:-translate-y-1.5 hover:shadow-[0_12px_0_#0007,0_0_30px_#ffd04a88] focus-visible:-translate-y-1.5 lg:px-4 lg:pb-5 lg:pt-3 low:pb-3 low:pt-2 short:pb-2 short:pt-1 ${picked === i ? "-translate-y-2 scale-105 border-coin shadow-[0_12px_0_#0007,0_0_48px_#ffd04acc]" : `shadow-[0_7px_0_#0007] ${picked !== null ? "opacity-35" : ""}`}`}>

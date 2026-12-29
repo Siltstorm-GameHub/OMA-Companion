@@ -344,7 +344,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
             </div>
           )}
           {!over && run.paused && (
-            <PauseMenu g={g} trial={!!trial} codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} hero={g.hero} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
+            <PauseMenu g={g} trial={!!trial} codex={(close) => <Codex userId={userId} progress={g.custom ? progress : addRun(progress, g)} onClose={close} />} sound={sound} toggleSound={toggleSound} onResume={() => run.setPaused(false)} onLeave={toMenu} onForfeit={() => { run.setPaused(false); run.send(Cmd.Forfeit); }} />
           )}
           {scene && <SceneView key={keyOf(runStory, g, scene.at)} place={placeOf(runStory, g, scene.at)} scene={scene} onDone={() => sceneDone(g, scene.at)} last={scene.at === "sieg" ? "Zum Ergebnis" : undefined} />}
           {over && !scene && run.overFor > END_DELAY_MS && <EndScreen userId={userId} g={g} tester={tester} weekly={runMode === "weekly"} told={shown.game === g && shown.keys.includes(keyOf(runStory, g, "sieg"))} progress={progress} saving={saving} retry={() => void submit(run)} busy={busy} error={error} again={(d) => void again(d)} toMenu={toMenu} openScenario={(id) => { setMode("campaign"); pickScenario(id); toMenu(); }} feedbackSent={feedbackFor === runId} onFeedback={() => setFeedbackFor(runId)} runId={runId} draft={draft} setDraft={setDraft} />}

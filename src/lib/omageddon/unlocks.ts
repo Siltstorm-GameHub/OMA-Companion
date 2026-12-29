@@ -115,6 +115,17 @@ export function saveGoal(store: Store, userId: string, id: string | null): void 
   try { store.setItem(goalKey(userId), id ?? ""); } catch { /* privater Modus */ }
 }
 
+// ── Beim letzten Besuch der Sammlung schon da, nur in diesem Browser ──
+
+const shelfKey = (userId: string) => `omageddon-sammlung-${userId}`;
+/** null: Die Sammlung war hier noch nie offen */
+export function loadShelf(store: Store, userId: string): string[] | null {
+  try { return store.getItem(shelfKey(userId))?.split(",") ?? null; } catch { return null; }
+}
+export function saveShelf(store: Store, userId: string, ids: string[]): void {
+  try { store.setItem(shelfKey(userId), ids.join()); } catch { /* privater Modus */ }
+}
+
 /** „1.234 von 3.000“ */
 export const unlockCount = (u: Unlock, p: Progress): string => `${Math.min(u.goal, u.value(p)).toLocaleString("de-DE")} von ${u.goal.toLocaleString("de-DE")}`;
 

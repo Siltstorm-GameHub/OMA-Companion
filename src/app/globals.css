@@ -661,6 +661,11 @@ a.card-hover:active { transform: scale(0.985); }
 @keyframes oma-strahlen {
   to { rotate: 1turn; }
 }
+/* Neues Stück in der Sammlung: erst Schatten, dann geht das Licht an */
+@keyframes oma-auftritt {
+  0% { filter: brightness(0) invert(1); opacity: .35; }
+  45% { filter: brightness(2.4); opacity: 1; transform: scale(1.25) translateY(-8%); }
+}
 @keyframes oma-wippen {
   50% { transform: translateY(-4%); }
 }

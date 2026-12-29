@@ -2,14 +2,14 @@
 // OMAgeddon — gemeinsame Bausteine der Oberfläche
 // ============================================
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
-import { Crosshair, Footprints, Heart, HeartPulse, Lock, Magnet, PiggyBank, Shield, Swords, Target, Zap, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { Crosshair, Footprints, Heart, HeartPulse, Magnet, PiggyBank, Shield, Swords, Target, Zap, type LucideIcon } from "lucide-react";
 import { useGamepadName } from "@/components/blocks/gamepad";
 import type { AllyStage } from "@/lib/omageddon/ally-stage";
 import type { HeroTexts } from "@/lib/omageddon/hero-texts";
 import { DANGERS, STAT_INFO, WEAPONS, type HeroId, type StatKey, type Stats, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
-import { unlockCount, unlockName, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
+import { unlockCount, type Progress, type Unlock } from "@/lib/omageddon/unlocks";
 import { itemIcon } from "./items";
 import { heroIcon, weaponIcon, type Mood } from "./sprites";
 
@@ -24,7 +24,7 @@ export const HIDDEN = "opacity-45 brightness-0 invert";
 /** Der neu gestartete ALLY, solange ihn die Community noch nicht freigespielt hat: dunkler Schatten im Gegenlicht */
 export const SHADOW = "brightness-0 drop-shadow-[0_0_10px_#5ff5e2]";
 
-const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
+export const KIND_LABEL = { weapon: "Waffe", item: "Gegenstand", hero: "Figur" };
 
 /** Überschrift nach einer Welle */
 export const waveTitle = (g: OmageddonEngine): string => (g.waveReport.boss > 0 ? "Endgegner besiegt!" : `Welle ${g.wave} geschafft!`);
@@ -39,29 +39,18 @@ export function UnlockPicture({ u, locked, className }: { u: Pick<Unlock, "id" |
 export function UnlockProgress({ u, p }: { u: Unlock; p: Progress }) {
   return (
     <div className="mt-1.5 flex items-center gap-2">
-      <div className="h-2 grow overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${(Math.min(u.goal, u.value(p)) / u.goal) * 100}%` }} /></div>
-      <span className="text-xs tabular-nums text-muted">{unlockCount(u, p)}</span>
+      <div className="h-2 grow overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-coin" style={{ width: `${(Math.min(u.goal, u.value(p)) / u.goal) * 100}%` }} /></div>
+      <span className="whitespace-nowrap text-xs font-bold tabular-nums text-coin">{unlockCount(u, p)}</span>
     </div>
-  );
-}
-
-/** Eine offene Freischaltung mit Aufgabe und Fortschritt. `goal`: als Ziel angeheftet */
-export function UnlockRow({ u, p, goal, action }: { u: Unlock; p: Progress; goal?: boolean; action?: ReactNode }) {
-  return (
-    <li className={`flex items-center gap-3 rounded-card border bg-surface-2 p-3 ${goal ? "border-coin" : "border-line"}`}>
-      <UnlockPicture u={u} locked className="size-14 shrink-0" />
-      <div className="min-w-0 grow">
-        <p className="flex flex-wrap items-center gap-x-1.5 font-bold"><Lock size={14} className="shrink-0 text-muted" />{unlockName(u)}<span className="text-xs font-normal text-muted">{KIND_LABEL[u.kind]}</span>{goal && <span className="rounded-full bg-coin px-2 text-xs font-extrabold leading-5 text-canvas">Dein Ziel</span>}</p>
-        <p className="text-sm text-muted">{u.task}</p>
-        <UnlockProgress u={u} p={p} />
-      </div>
-      {action}
-    </li>
   );
 }
 
 /** „Weniger Bewegung“ eingestellt? */
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Wie die Variante `split` in globals.css */
+const WIDE = "(min-width: 1024px), (max-height: 500px) and (orientation: landscape)";
+export const useWide = (): boolean => useSyncExternalStore((on) => { const m = window.matchMedia(WIDE); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, () => window.matchMedia(WIDE).matches, () => false);
 
 /** Drei Farben, damit man einen Wert schon vor dem Lesen einordnet */
 export const STAT_GROUPS = {
@@ -69,6 +58,12 @@ export const STAT_GROUPS = {
   protect: { name: "Schutz", text: "text-[#8fc7ff]", tint: "bg-[#8fc7ff]/15" },
   use: { name: "Nutzen", text: "text-[#d3a6ff]", tint: "bg-[#d3a6ff]/15" },
 } as const;
+/** Dieselben drei als leuchtende Karten */
+export const GROUP_CARD: Record<keyof typeof STAT_GROUPS, { light: string; dark: string; edge: string }> = {
+  attack: { light: "#d95c26", dark: "#8a2d10", edge: "#ffc3a1" },
+  protect: { light: "#2b78cc", dark: "#143a74", edge: "#b4d9ff" },
+  use: { light: "#8449ca", dark: "#401f74", edge: "#e0c8ff" },
+};
 export const STAT_LOOK: Record<StatKey, { Icon: LucideIcon; group: keyof typeof STAT_GROUPS }> = {
   maxHp: { Icon: Heart, group: "protect" }, regen: { Icon: HeartPulse, group: "protect" }, armor: { Icon: Shield, group: "protect" },
   damage: { Icon: Swords, group: "attack" }, attackSpeed: { Icon: Zap, group: "attack" }, crit: { Icon: Target, group: "attack" }, range: { Icon: Crosshair, group: "attack" },

@@ -82,13 +82,13 @@ interface CardLook { light: string; dark: string; edge: string }
 const WEAPON_LOOK: CardLook = { light: "#1f8f81", dark: "#0c3b38", edge: "#9ff0e2" };
 const SOLD_LOOK: CardLook = { light: "#3b3440", dark: "#221c28", edge: "#ffffff33" };
 /** Je seltener der Gegenstand, desto kräftiger die Karte */
-const ITEM_LOOK: Record<Rarity, CardLook> = {
+export const ITEM_LOOK: Record<Rarity, CardLook> = {
   1: { light: "#596a8a", dark: "#252d40", edge: "#cfdaf0" },
   2: { light: "#2b6fd6", dark: "#123470", edge: "#a9cfff" },
   3: { light: "#8449ca", dark: "#38196a", edge: "#ffd75e" },
 };
 const RARITY_BORDER: Record<Rarity, string> = { 1: "border-transparent", 2: "border-[#6f9bf0]", 3: "border-[#b48cf0]" };
-const LACE: CSSProperties = { background: "radial-gradient(circle at 50% 0,#f3e6cf 0 12px,#0000 12.6px) 0 8px/26px 14px repeat-x, linear-gradient(#f3e6cf 0 0) 0 0/100% 9px no-repeat", filter: "drop-shadow(0 3px 0 #0003)" };
+export const LACE: CSSProperties = { background: "radial-gradient(circle at 50% 0,#f3e6cf 0 12px,#0000 12.6px) 0 8px/26px 14px repeat-x, linear-gradient(#f3e6cf 0 0) 0 0/100% 9px no-repeat", filter: "drop-shadow(0 3px 0 #0003)" };
 
 /** Eine Zeile der Karte: groß die Zahl, dahinter wofür. Ohne `good` neutral (Waffendaten). */
 function Fact({ value, label, good, more }: { value: string; label: string; good?: boolean; more?: ReactNode }) {

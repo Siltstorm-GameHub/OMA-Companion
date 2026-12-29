@@ -239,7 +239,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
     ...UNLOCKS.filter((u) => result?.fresh.includes(u.id)).map((u) => ({ key: u.id, look: u.kind, tag: KIND_TAG[u.kind], name: unlockName(u), picture: <UnlockPicture u={u} className="size-[72%]" /> })),
     ...(harder ? [{ key: "stufe", look: "gold", tag: "Neue Stufe", name: DANGERS[harder - 1].name, note: `Punkte ${scoreFactor(harder)}`, picture: <b className="text-2xl short:text-base">{harder}</b>, go: story && !weekly ? () => again(harder) : undefined } as const] : []),
     ...(result?.newModes ? [{ key: "modi", look: "weapon", tag: "Neue Modi", name: "Endlos und Wochenlauf", note: `Gewinnst du den Wochenlauf, gibt es ${OMAGEDDON_WEEKLY_COINS} Münzen`, picture: <InfinityIcon className={ICON} />, go: toMenu } as const] : []),
-    ...(learned.length > 0 ? [{ key: "kodex", look: "plain", tag: "Neu im Kodex", name: learned.length === 1 ? learned[0].name : `${learned.length} Einträge`, note: learned.length > 1 ? learned.slice(0, 3).map((e) => e.name).join(", ") : undefined, picture: <CodexPicture e={learned[0]} className="size-[72%]" />, go: () => setView("codex") } as const] : []),
+    ...(learned.length > 0 ? [{ key: "kodex", look: "plain", tag: "Neu im Kodex", name: learned.length === 1 ? learned[0].name : `${learned.length} Einträge`, note: learned.length > 1 ? learned.slice(0, 3).map((e) => e.name).join(", ") : undefined, picture: <CodexPicture e={learned[0]} className="size-[72%] text-[#0f766e]" />, go: () => setView("codex") } as const] : []),
   ];
   const notes = (weekly && result && coins === 0 ? 1 : 0) + (result?.goals.length ?? 0);
   const close = () => setView(null);
@@ -309,7 +309,7 @@ export function EndScreen({ userId, g, weekly, tester, progress, saving, retry, 
           </div>
         </div>
       </div>
-      {view === "codex" && <SubView><div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={g.hero} fromRun={result?.codex} onClose={close} /></div></SubView>}
+      {view === "codex" && <SubView><div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} fromRun={result?.codex} onClose={close} /></div></SubView>}
       {view && view !== "codex" && <SubView>
         <Panel title={view === "damage" ? "Dein Schaden" : view === "gear" ? "Deine Ausrüstung" : "Wie war’s?"} mood="normal" hero={g.hero} wide={view === "gear"} action={back}>
           {view === "damage" ? <DamageList g={g} /> : view === "gear" ? <Loadout g={g} /> : <FeedbackForm key={runId} runId={runId} wave={g.wave} won={g.win} sent={feedbackSent} onSent={onFeedback} draft={draft} setDraft={setDraft} />}

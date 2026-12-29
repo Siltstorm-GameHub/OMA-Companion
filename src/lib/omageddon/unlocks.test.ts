@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
 import { HERO_IDS, HEROES, ITEMS, WEAPON_IDS, WEAPONS } from "./data";
-import { addRun, EMPTY_PROGRESS, loadGoal, modesOpen, nextUnlocks, openDanger, parseProgress, saveGoal, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
+import { addRun, EMPTY_PROGRESS, loadGoal, loadShelf, modesOpen, nextUnlocks, openDanger, parseProgress, saveGoal, saveShelf, unlockedIds, unlockName, UNLOCKS } from "./unlocks";
 
 test("Alles Gesperrte hat genau eine Freischaltung", () => {
   const locked = [...WEAPON_IDS.filter((w) => WEAPONS[w].locked), ...ITEMS.filter((i) => i.locked).map((i) => i.id), ...HERO_IDS.filter((h) => HEROES[h].locked)];
@@ -69,4 +69,13 @@ test("Ein angeheftetes Ziel kommt zuerst, bis es geschafft ist", () => {
   assert.equal(loadGoal(store, "a"), null);
   data.set("omageddon-ziel-a", "quatsch");
   assert.equal(loadGoal(store, "a"), null);
+});
+
+test("Sammlung: merkt sich je Konto, was schon im Regal stand", () => {
+  const data = new Map<string, string>(), store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  assert.equal(loadShelf(store, "a"), null);
+  saveShelf(store, "a", ["erle", "pan"]);
+  assert.deepEqual([loadShelf(store, "a"), loadShelf(store, "b")], [["erle", "pan"], null]);
+  saveShelf(store, "b", []);
+  assert.equal(loadShelf(store, "b")?.includes("erle"), false);
 });

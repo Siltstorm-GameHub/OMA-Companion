@@ -72,6 +72,7 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
   const stage = useAllyStage(), texts = useHeroTexts(), entries = codex(progress, stage, texts), known = entries.filter((e) => e.known);
   const [read, setRead] = useState(() => loadRead(localStorage, userId));
   const unread = known.filter((e) => isUnread(e, read)).length;
+  const closeCodex = () => { setRead(loadRead(localStorage, userId)); setCodexOpen(false); };
   const [volume, setVolume] = useState(false);
   const [help, setHelp] = useState(false);
   const router = useRouter();
@@ -351,8 +352,8 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
         </div>
       )}
       {reading && <div className="fixed inset-0 z-20"><StoryBook ids={scenarios} hero={hero} seen={seen} onClose={() => setReading(false)} /></div>}
-      {collection && <div className="fixed inset-0 z-20"><Collection progress={progress} tester={tester} hero={hero} chosen={isWeekly ? [] : [hero, weapon]} goal={goal} setGoal={pinGoal} onPick={pickUnlock} onClose={() => setCollection(false)} /></div>}
-      {codexOpen && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} hero={hero} start={codexOpen === true ? undefined : codexOpen} onClose={() => { setRead(loadRead(localStorage, userId)); setCodexOpen(false); }} /></div>}
+      {collection && <div className="fixed inset-0 z-20"><Collection userId={userId} progress={progress} tester={tester} chosen={isWeekly ? [] : [hero, weapon]} goal={goal} setGoal={pinGoal} onPick={pickUnlock} codex={{ count: `${known.length}/${entries.length}`, open: () => { setCollection(false); setCodexOpen(true); } }} onClose={() => setCollection(false)} /></div>}
+      {codexOpen && <div className="fixed inset-0 z-20"><Codex userId={userId} progress={progress} start={codexOpen === true ? undefined : codexOpen} collection={{ count: `${done}/${unlocks.length}`, open: () => { closeCodex(); setCollection(true); } }} onClose={closeCodex} /></div>}
     </div>
   );
 }
