@@ -1,4 +1,5 @@
 "use client";
+import { EVENT_PLACEMENT_POINTS_FIELD, EVENT_WINS_FIELD } from "@/lib/series-event-points";
 import { RankCell as UiRankCell } from "@/components/ui/Table";
 import { useState } from "react";
 import Link from "next/link";
@@ -55,11 +56,6 @@ interface Props {
   /** Aktueller Dominion-Streak je User (öffentlich, nicht nur der eigene). */
   dominionStreaks?: Record<string, number>;
   dominionThreshold?: number;
-  /** Feldname eines Stats (z.B. "Wochensieg"), der in der Kompakt-Ansicht anstelle der reinen
-   *  Teilnahmezahl angezeigt wird, solange noch niemand Tabellenpunkte hat (showPoints === false) —
-   *  typischerweise der konfigurierte Gewinner-Stat der Reihe. Ohne Angabe bleibt der bisherige
-   *  Fallback auf "Events"/Teilnahmen bestehen. */
-  fallbackStatField?: string;
   /** Abzeichen je User neben dem Namen, z.B. "Titelverteidiger" (Platz 1–3 der Vorsaison) */
   badges?: Record<string, string>;
   /** Saisonbonus je User (Platz 1–3 der Endtabelle) — vor dem Abschluss die aktuell führenden */
@@ -175,7 +171,7 @@ function SeasonBonusChip({ info }: { info: SeasonBonusInfo }) {
 export default function SeriesStandingsTable({
   rows, users, statCols, extraCols, currentUserId, showPoints, lastEventDelta, lastEventTitle,
   participationPoints, mode = "auto", hasSpectatorTracking = false, dominionStreaks, dominionThreshold,
-  fallbackStatField, badges, seasonBonus,
+  badges, seasonBonus,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const userMap = new Map(users.map(u => [u.id, u]));
@@ -201,13 +197,14 @@ export default function SeriesStandingsTable({
     if (hasStreakCol && !streakInserted) extraEntries.push({ type: "streak" });
   }
 
-  const statColW = "4.5rem";
+  // Feste Mindestbreite, bei Platz wachsen alle Spalten mit — so bleiben die Überschriften lesbar
+  const statColW = "minmax(5rem, 1fr)";
   const fullGridCols = [
     "2.5rem",   // rank
     hasDelta ? "2.5rem" : "0px", // delta (hidden when no delta)
-    "1fr",      // player
-    "3.5rem",   // Mitspieler (bzw. "Events" kombiniert)
-    hasSpectatorTracking ? "3.5rem" : "0px", // Zuschauer
+    "minmax(11rem, 2.5fr)", // player
+    statColW,   // Mitspieler (bzw. "Events" kombiniert)
+    hasSpectatorTracking ? statColW : "0px", // Zuschauer
     ...statCols.map(() => statColW),
     ...extraEntries.map(() => statColW),
     ...(showPoints ? ["5rem"] : []),
@@ -234,9 +231,9 @@ export default function SeriesStandingsTable({
 
     return (
       <div style={{
-        minWidth: `${(deltaColPresent ? 320 : 280)
-          + (hasSpectatorTracking ? 56 : 0)
-          + (statCols.length + extraEntries.length) * 72 + (showPoints ? 80 : 0)}px`,
+        // Rand + Rang + ggf. Veränderung + Spieler + Zahlenspalten zu je 5rem
+        minWidth: `${35 + 40 + (deltaColPresent ? 40 : 0) + 176
+          + (1 + (hasSpectatorTracking ? 1 : 0) + statCols.length + extraEntries.length + (showPoints ? 1 : 0)) * 80}px`,
       }}>
         {/* Legend */}
         {hasDelta && lastEventTitle && (
@@ -251,8 +248,9 @@ export default function SeriesStandingsTable({
         <div className="grid items-center px-4 py-2.5 border-b border-line bg-surface-2"
           style={{ gridTemplateColumns: fullGridCols }}>
           {headers.map((col, i) => (
-            <span key={i} className={`text-xs font-bold text-subtle uppercase tracking-[0.06em] truncate ${col.cls}`}>
-              {col.label}
+            <span key={i} lang="de" title={col.label || undefined} className={`px-0.5 text-[11px] font-bold text-subtle uppercase leading-tight [overflow-wrap:anywhere] ${col.cls}`}>
+              {/* „Platzierungspunkte“ passt nicht in eine Spalte, der volle Name steht im Tooltip */}
+              {col.label === EVENT_PLACEMENT_POINTS_FIELD ? "Platz-Punkte" : col.label}
             </span>
           ))}
         </div>
@@ -280,8 +278,8 @@ export default function SeriesStandingsTable({
               )}
               <div className="flex items-center gap-2.5 min-w-0">
                 <Avatar u={u} size={7} />
-                <span className={`text-sm font-medium truncate flex items-center ${isMe ? "text-primary-fg" : "text-fg"}`}>
-                  {name}
+                <span className={`min-w-0 text-sm font-medium flex flex-wrap items-center ${isMe ? "text-primary-fg" : "text-fg"}`}>
+                  <span className="max-w-full truncate">{name}</span>
                   {isMe && <span className="text-xs text-primary ml-1.5 shrink-0">(du)</span>}
                   {badges?.[row.userId] && <SeasonBadge label={badges[row.userId]} />}
                   {seasonBonus?.[row.userId] && <SeasonBonusChip info={seasonBonus[row.userId]} />}
@@ -360,14 +358,12 @@ export default function SeriesStandingsTable({
     );
   }
 
-  /* ── Compact table (mobile) ── */
+  /* ── Compact table: immer genau Events, Siege und Punkte ── */
   function CompactTable() {
-    const compactCols = [
-      "2.5rem",
-      ...(deltaColPresent ? ["2rem"] : []),
-      "1fr",
-      showPoints ? "5rem" : "3.5rem",
-    ].join(" ");
+    const compactCols = deltaColPresent
+      ? "grid-cols-[1.75rem_1.5rem_minmax(0,1fr)_2.75rem_2.5rem_3.25rem] sm:grid-cols-[2.5rem_2rem_minmax(0,1fr)_4rem_4rem_5rem]"
+      : "grid-cols-[1.75rem_minmax(0,1fr)_2.75rem_2.5rem_3.25rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_5rem]";
+    const headCls = "text-[10px] sm:text-xs font-bold text-subtle uppercase sm:tracking-[0.06em]";
 
     return (
       <div>
@@ -379,14 +375,13 @@ export default function SeriesStandingsTable({
             </span>
           </div>
         )}
-        <div className="grid items-center px-4 py-2.5 border-b border-line bg-surface-2"
-          style={{ gridTemplateColumns: compactCols }}>
-          <span className="text-xs font-bold text-subtle uppercase tracking-[0.06em]">#</span>
+        <div className={`grid items-center px-4 py-2.5 border-b border-line bg-surface-2 ${compactCols}`}>
+          <span className={`text-center ${headCls}`}>#</span>
           {deltaColPresent && <span />}
-          <span className="text-xs font-bold text-subtle uppercase tracking-[0.06em]">Spieler</span>
-          <span className={`text-xs font-bold text-subtle uppercase tracking-[0.06em] ${showPoints ? "text-right" : "text-center"}`}>
-            {showPoints ? "Punkte" : (fallbackStatField ?? "Events")}
-          </span>
+          <span className={headCls}>Spieler</span>
+          <span className={`text-center ${headCls}`} title="Teilgenommene Events">Events</span>
+          <span className={`text-center ${headCls}`} title="Gewonnene Events">Siege</span>
+          <span className={`text-right ${headCls}`} title="Tabellenpunkte insgesamt">Punkte</span>
         </div>
         {rows.map((row, idx) => {
           const u = userMap.get(row.userId);
@@ -397,9 +392,8 @@ export default function SeriesStandingsTable({
           return (
             <Link key={row.userId}
               href={isMe ? "/profile" : `/profile/${row.userId}`}
-              className="grid min-h-14 items-center px-4 py-2.5 border-b border-line last:border-0 hover:bg-surface-2"
+              className={`grid min-h-14 items-center px-4 py-2.5 border-b border-line last:border-0 hover:bg-surface-2 ${compactCols}`}
               style={{
-                gridTemplateColumns: compactCols,
                 background: isMe ? "var(--color-primary-soft)" : "",
                 borderLeft: isMe ? "3px solid var(--color-primary)" : "3px solid transparent",
               }}>
@@ -411,8 +405,8 @@ export default function SeriesStandingsTable({
               )}
               <div className="flex items-center gap-2 min-w-0">
                 <Avatar u={u} size={6} />
-                <span className={`text-sm font-medium truncate flex items-center ${isMe ? "text-primary-fg" : "text-fg"}`}>
-                  {name}
+                <span className={`min-w-0 text-sm font-medium flex flex-wrap items-center ${isMe ? "text-primary-fg" : "text-fg"}`}>
+                  <span className="max-w-full truncate">{name}</span>
                   {isMe && <span className="text-xs text-primary ml-1.5 shrink-0">(du)</span>}
                   {badges?.[row.userId] && <SeasonBadge label={badges[row.userId]} />}
                   {seasonBonus?.[row.userId] && <SeasonBonusChip info={seasonBonus[row.userId]} />}
@@ -431,17 +425,11 @@ export default function SeriesStandingsTable({
                   )}
                 </span>
               </div>
-              {showPoints ? (
-                <div className="text-right">
-                  <PointsCell value={row.totalPoints} rank={rank} delta={delta?.pointsDelta} />
-                </div>
-              ) : (
-                <div className="text-center">
-                  <span className="text-sm text-muted tabular-nums">
-                    {fallbackStatField ? (row.stats[fallbackStatField] ?? 0) : row.participations}
-                  </span>
-                </div>
-              )}
+              <span className="text-center text-sm text-muted tabular-nums">{row.participations + row.spectatorParticipations}</span>
+              <span className="text-center text-sm text-muted tabular-nums">{row.stats[EVENT_WINS_FIELD] ?? 0}</span>
+              <div className="text-right">
+                <PointsCell value={row.totalPoints} rank={rank} delta={delta?.pointsDelta} />
+              </div>
             </Link>
           );
         })}

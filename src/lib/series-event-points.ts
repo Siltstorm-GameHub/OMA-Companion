@@ -8,6 +8,10 @@ import { multiplierFor, sanitizeScoreFactors, SCORE_FACTOR_FORMAT, type ScoreFac
 // genutzt, damit beide Ansichten exakt dieselben Zahlen zeigen.
 
 export type StatConfig = {
+  /** Reihe mit festem Spiel: Stat-Punkte sind immer Tabellenpunkte, siehe table-scoring.ts */
+  tableScoring?: boolean;
+  /** Frühere Siegeszähler (+1 je Eventsieg), heute in EVENT_WINS_FIELD enthalten, siehe table-scoring.ts */
+  retiredWinnerStats?: string[];
   participationPoints: number;
   /** Tabellenpunkte pro Event für anwesende (nicht ausgeschlossene) Zuschauer — unabhängig von
    *  participationPoints (das gilt nur für Mitspieler), siehe complete/route.ts. */
@@ -121,6 +125,42 @@ export const GOAL_BONUS_POINTS_FIELD = "Ziel-Bonus";
 /** Spalte der Reihentabelle für die Tabellenpunkte je Endplatzierung im Einzel-Event */
 export const EVENT_PLACEMENT_POINTS_FIELD = "Platzierungspunkte";
 
+/** Spalte der Reihentabelle: Anzahl gewonnener Termine, zählt automatisch */
+export const EVENT_WINS_FIELD = "Event-Siege";
+
+/** Konfiguration, nach der ein Termin Tabellenpunkte gibt. Bei tableScoring (festes Spiel) gehören die
+ *  Event-eigenen Einstellungen dazu, weil dieselbe Summe Platz und Tabellenpunkte bestimmt. Multiplikatoren
+ *  gibt es nur im Skill-Index-Modus. Sonst die reine Reihen-Konfiguration. */
+export function tableConfigForEvent<T extends Parameters<typeof applyEventStatOverride>[0] & { tableScoring?: boolean }>(
+  seriesCfg: T, statConfigJson: string | null | undefined, format: string | null | undefined,
+): T {
+  if (!seriesCfg.tableScoring) return seriesCfg;
+  const cfg = applyEventStatOverride(seriesCfg, statConfigJson);
+  return format === SCORE_FACTOR_FORMAT ? cfg : { ...cfg, scoreFactors: undefined };
+}
+
+/** tableScoring: Punkte eines Termins, die nicht direkt "Stat × Punkte" sind */
+function tableExtraItems(matches: EventForPoints["matches"], cfg: StatConfig): { label: string; byUser: Record<string, number> }[] {
+  if (!cfg.tableScoring) return [];
+  const flat = (part: Partial<StatConfig>) => computeTurnierpunkte(matches, { stats: [], matchWinStatKeys: cfg.matchWinStatKeys, ...part });
+  // "Neuester Wert"-Stats zählen in der Tabelle nur einmal, daher ohne Multiplikator
+  const stats = cfg.stats.filter(s => !s.latest);
+  const statPart = { stats, matchWinStatKeys: cfg.matchWinStatKeys };
+  const plain = cfg.scoreFactors?.length ? computeTurnierpunkte(matches, statPart) : {};
+  const multiplied = cfg.scoreFactors?.length
+    ? computeTurnierpunkte(matches, { ...statPart, scoreFactors: cfg.scoreFactors }, SCORE_FACTOR_FORMAT) : {};
+  const bonus: Record<string, number> = {};
+  for (const uid of new Set([...Object.keys(plain), ...Object.keys(multiplied)])) {
+    bonus[uid] = Math.round(((multiplied[uid] ?? 0) - (plain[uid] ?? 0)) * 100) / 100;
+  }
+  return [
+    { label: "Gespielte Matches", byUser: flat({ matchParticipationPoints: cfg.matchParticipationPoints }) },
+    { label: "Match Wins", byUser: flat({ matchWinPoints: cfg.matchWinPoints }) },
+    { label: "Plätze in den Matches", byUser: flat({ placementPoints: cfg.placementPoints }) },
+    { label: "Multiplikator", byUser: bonus },
+  ];
+}
+
 /** Rechnet die in einem Match-Entry unter PLACEMENT_STAT_KEY erfasste rohe Platzierung (1 = Erster)
  *  über die Punkte-je-Platz-Tabelle (StatConfig.placementPoints) in Punkte um — undefined, wenn keine
  *  Platzierung erfasst wurde oder für diesen Platz keine Punkte konfiguriert sind. */
@@ -204,9 +244,11 @@ export const TURNIERPUNKTE_STAT = "Turnierpunkte";
 /** Angezeigter Name für TURNIERPUNKTE_STAT. Der gespeicherte Wert bleibt "Turnierpunkte" (steht so in
  *  completionData.winnerStatField und Reihen-Konfigurationen), in der UI heißt er "Eventpunkte". */
 export const EVENTPUNKTE_LABEL = "Eventpunkte";
+/** Name der Summe aus Stats × Punkten: bei festem Spiel sind es Tabellenpunkte, daher neutral "Stat-Punkte" */
+export const sumLabel = (tableScoring: boolean | undefined) => (tableScoring ? "Stat-Punkte" : EVENTPUNKTE_LABEL);
 /** Anzeigename eines Stat-Felds (übersetzt nur den berechneten Eventpunkte-Schlüssel). */
-export function statDisplayName(field: string): string {
-  return field === TURNIERPUNKTE_STAT ? EVENTPUNKTE_LABEL : field;
+export function statDisplayName(field: string, tableScoring = false): string {
+  return field === TURNIERPUNKTE_STAT ? sumLabel(tableScoring) : field;
 }
 
 /** Berechnet die "Eventpunkte" eines Events je User — Stats × Punkte-pro-Stat + Platzierungspunkte
@@ -308,6 +350,7 @@ export function computeTurnierpunkte(
 }
 
 export function resolveWinnerTargetKeys(cfg: StatConfig, seriesWinnerTargetField?: string): string[] {
+  if (cfg.tableScoring) return []; // Eventsiege zählt die Tabelle selbst (EVENT_WINS_FIELD)
   if (cfg.winnerStatKeys?.length) return cfg.winnerStatKeys;
   if (cfg.winnerSeriesStatKey) return [cfg.winnerSeriesStatKey];
   if (seriesWinnerTargetField) return [seriesWinnerTargetField];
@@ -397,10 +440,13 @@ export function computeLiveLigaPunkte(
   // Aktuell führender Spieler (nach den — mit der Event-eigenen Konfiguration berechneten —
   // Eventpunkten) — Grundlage für den projizierten Sieger-Bonus.
   const winnerTargetKeys = resolveWinnerTargetKeys(cfg);
+  // Festes Spiel: der Sieger bekommt die Tabellenpunkte für den 1. Platz
+  const firstPlacePoints = cfg.tableScoring ? cfg.eventPlacementPoints?.find(p => p.place === 1)?.points ?? 0 : 0;
+  const hasWinnerBonus = winnerTargetKeys.length > 0 || firstPlacePoints > 0;
   let projectedWinnerIds: string[] = [];
-  if (winnerTargetKeys.length > 0 && leaderIds) {
+  if (hasWinnerBonus && leaderIds) {
     projectedWinnerIds = [...leaderIds];
-  } else if (winnerTargetKeys.length > 0) {
+  } else if (hasWinnerBonus) {
     let best = 0;
     for (const [uid, pts] of Object.entries(turnierpunkteByUser)) {
       if (pts <= 0) continue;
@@ -409,7 +455,8 @@ export function computeLiveLigaPunkte(
     }
   }
 
-  const allUids = new Set([...Object.keys(evPart), ...Object.keys(evSpectatorPart), ...Object.keys(evStats)]);
+  const extras = tableExtraItems(ev.matches, cfg);
+  const allUids = new Set([...Object.keys(evPart), ...Object.keys(evSpectatorPart), ...Object.keys(evStats), ...extras.flatMap(x => Object.keys(x.byUser))]);
   const pointsByUser: Record<string, number> = {};
   for (const uid of allUids) {
     const part = evPart[uid] ?? 0;
@@ -419,11 +466,12 @@ export function computeLiveLigaPunkte(
     for (const { field, pointsPer } of cfg.stats) {
       pts += (es[field] ?? 0) * pointsPer;
     }
+    for (const x of extras) pts += x.byUser[uid] ?? 0;
     pointsByUser[uid] = pts;
   }
 
   const winnerBonusPerHit = winnerTargetKeys.reduce(
-    (sum, key) => sum + (cfg.stats.find(s => s.field === key)?.pointsPer ?? 0), 0,
+    (sum, key) => sum + (cfg.stats.find(s => s.field === key)?.pointsPer ?? 0), firstPlacePoints,
   );
   const projectedWinnerBonusByUser: Record<string, number> = {};
   if (winnerBonusPerHit > 0) {
@@ -587,6 +635,9 @@ export function computeStatStandings(
     legPts[row.userId] = (legPts[row.userId] ?? 0) + row.points;
     legPart[row.userId] = (legPart[row.userId] ?? 0) + row.participations;
     if (!legStat[row.userId]) legStat[row.userId] = {};
+    // Altstand der (früheren) Siegeszähler gehört zu den Event-Siegen. Mehrere Zähler meinen dieselben Siege.
+    const legacyWins = Math.max(0, ...[...resolveWinnerTargetKeys(cfg), ...(cfg.retiredWinnerStats ?? [])].map(f => row.stats?.[f] ?? 0));
+    if (legacyWins > 0) legStat[row.userId][EVENT_WINS_FIELD] = (legStat[row.userId][EVENT_WINS_FIELD] ?? 0) + legacyWins;
     for (const [f, v] of Object.entries(row.stats ?? {})) {
       legStat[row.userId][f] = (legStat[row.userId][f] ?? 0) + v;
     }
@@ -650,7 +701,8 @@ export function mergeStandingRows(seasons: SeriesStandingRow[][], latestFields: 
 
 export function computeEventPoints(ev: EventForPoints, cfg: StatConfig): EventPointsResult {
   if (!ev.completionData) return EMPTY_RESULT;
-  // Event-eigene statConfigJson (Reiter "Turnier" bei coop_stats) fließt bewusst NICHT hier ein: die
+  // Event-eigene statConfigJson fließt bewusst NICHT hier ein (Ausnahme festes Spiel: dort steckt sie schon
+  // in frozenStatConfig, siehe tableConfigForEvent): die
   // echten Tabellenpunkte der Reihe hängen ausschließlich an den Eventreihen-Einstellungen (Teilnahme,
   // Sieger-Ziel-Feld, Dominion, …). Die Event-eigene Stat-Konfiguration bestimmt nur die
   // Eventpunkte (siehe computeTurnierpunkte) — sonst würden rotierende Spiele mit ihren eigenen
@@ -748,6 +800,7 @@ export function computeEventPoints(ev: EventForPoints, cfg: StatConfig): EventPo
     addEv(cd.mvpUserId, effectiveCfg.mvpStatField, 1);
   }
   const winnerIds = (cd.eventWinnerIds ?? (cd.eventWinnerId ? [cd.eventWinnerId] : [])).filter(uid => !excludedSet.has(uid));
+  for (const uid of winnerIds) addEv(uid, EVENT_WINS_FIELD, 1);
   const winnerTargetKeys = resolveWinnerTargetKeys(effectiveCfg, cd.seriesWinnerTargetField);
   if (winnerIds.length > 0 && winnerTargetKeys.length > 0) {
     for (const uid of winnerIds) {
@@ -841,8 +894,10 @@ export function computeEventPoints(ev: EventForPoints, cfg: StatConfig): EventPo
     goalPts[uid] = (goalPts[uid] ?? 0) + pts;
   }
 
+  const extras = tableExtraItems(ev.matches, effectiveCfg);
   const allUids = new Set([
     ...Object.keys(evPart), ...Object.keys(evSpectatorPart), ...Object.keys(evStats), ...Object.keys(pollBonusPts),
+    ...extras.flatMap(x => Object.keys(x.byUser)),
   ]);
   const pointsByUser: Record<string, number> = {};
   const breakdownByUser: Record<string, { label: string; points: number }[]> = {};
@@ -862,6 +917,7 @@ export function computeEventPoints(ev: EventForPoints, cfg: StatConfig): EventPo
     for (const { field, pointsPer } of effectiveCfg.stats) {
       items.push({ label: field, points: (es[field] ?? 0) * pointsPer });
     }
+    for (const x of extras) items.push({ label: x.label, points: x.byUser[uid] ?? 0 });
     const nonZero = items.filter(i => i.points !== 0);
     pointsByUser[uid] = nonZero.reduce((sum, i) => sum + i.points, 0);
     if (nonZero.length > 0) breakdownByUser[uid] = nonZero;

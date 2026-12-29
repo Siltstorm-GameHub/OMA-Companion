@@ -41,7 +41,7 @@ import { getCommentCounts } from "@/lib/event-comments";
 import { loadEventViewerContext } from "@/lib/event-viewer";
 import FullStandingsToggle from "./FullStandingsToggle";
 import type { DeltaInfo, SeasonBonusInfo } from "./SeriesStandingsTable";
-import { computeEventPoints, computeStatStandings, latestStatFields, resolveWinnerTargetKeys, type StatConfig } from "@/lib/series-event-points";
+import { computeEventPoints, computeStatStandings, EVENT_WINS_FIELD, latestStatFields, resolveWinnerTargetKeys, type StatConfig } from "@/lib/series-event-points";
 import {
   ALL_TIME_COLS, buildAllTimeStandings, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
   resolveStatAlias, seasonPlacements, seasonStandings,
@@ -313,7 +313,9 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   }
   // Dominion Bonus: ebenfalls nur in der Vollständigen Tabelle, aus demselben Platzgrund.
   const dominionFieldSet = new Set<string>(["Dominion Bonus", "Dominion Bonus Punkte"]);
-  const winnerStatKeySet = new Set(statCfg.winnerStatKeys ?? []);
+  // Reihen mit eigenem Siegeszähler (🏆 = +1) zeigen den Sieg dort, sonst zählt die Spalte "Event-Siege"
+  const countsWinsItself = resolveWinnerTargetKeys(statCfg).length > 0;
+  const winnerStatKeySet = new Set([...(statCfg.winnerStatKeys ?? []), ...(statCfg.retiredWinnerStats ?? []), ...(countsWinsItself ? [EVENT_WINS_FIELD] : [])]);
   // Collect extra fields: from event-derived data only (excluding poll-related, winner stats, internal)
   const allExtraFields = new Set<string>();
   for (const f of evStatFieldsSeen) {
@@ -323,14 +325,11 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   }
   // Special fields first, then poll/dominion fields
   const extraCols = [
+    ...(allExtraFields.has(EVENT_WINS_FIELD) ? [EVENT_WINS_FIELD] : []),
     ...[...specialFields].filter(f => allExtraFields.has(f)),
-    ...[...allExtraFields].filter(f => !specialFields.has(f)).sort(),
+    ...[...allExtraFields].filter(f => !specialFields.has(f) && f !== EVENT_WINS_FIELD).sort(),
   ].filter(f => standings.some(row => (row.stats[f] ?? 0) > 0));
   const showPoints = standings.some(r => r.totalPoints > 0);
-  // Solange noch niemand Tabellenpunkte hat, zeigt die Kompakt-Tabelle statt der leeren Punkte-Spalte
-  // ersatzweise den konfigurierten Gewinner-Stat der Reihe (z.B. "Wochensieg") — aussagekräftiger
-  // als die reine Teilnahmezahl, ohne dafür ein eigenes Punktesystem konfigurieren zu müssen.
-  const fallbackStatField = showPoints ? undefined : resolveWinnerTargetKeys(statCfg)[0];
 
   // ── Vollständige Tabelle: zusätzliche Spalten ───────────────────────────────
   // Umfrage-Siege (eine Spalte je konfigurierter Umfrage, Label = Umfragename) + Dominion Bonus
@@ -494,6 +493,12 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   for (const s of statCfg.stats) {
     punkteItems.push({ emoji: "📊", label: s.field, pts: `×${s.pointsPer}`, who: "Pro Einheit" });
   }
+  if (statCfg.tableScoring && statCfg.matchParticipationPoints) {
+    punkteItems.push({ emoji: "🎮", label: "Gespieltes Match", pts: `+${statCfg.matchParticipationPoints}`, who: "Alle Spieler im Match" });
+  }
+  for (const { place, points } of [...(statCfg.eventPlacementPoints ?? [])].sort((a, b) => a.place - b.place)) {
+    if (points > 0) punkteItems.push({ emoji: "🏆", label: `${place}. Platz im Termin`, pts: `+${points}`, who: "Beim Abschluss des Termins" });
+  }
   if (statCfg.mvpStatField) {
     punkteItems.push({ emoji: "⭐", label: "MVP", pts: "+1", who: `→ ${statCfg.mvpStatField}` });
   }
@@ -569,10 +574,16 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     // Jede Saison mit ihrer EIGENEN Konfiguration (bzw. ihrer gespeicherten Endtabelle) — erst danach
     // zusammengezählt. Spalten: alle Stat-Felder, die in irgendeiner Saison konfiguriert waren
     // (umbenannte Felder über die Stat-Aliase der Reihe zusammengeführt).
+    // Hat die Reihe keinen eigenen Siegeszähler (mehr), stehen alte Zähler gesammelt unter "Event-Siege"
     const colsByField = new Map<string, { field: string; pointsPer: number }>();
+    const oldWinCounters = new Set<string>();
     for (const g of groupSeasons) {
       const cfg = g.id === id ? statCfg : parseStatConfig(g.seriesStatConfig);
+      if (!countsWinsItself) for (const f of [...resolveWinnerTargetKeys(cfg), ...(cfg.retiredWinnerStats ?? [])]) {
+        if (!statCfg.stats.some(st => st.field === f)) oldWinCounters.add(f);
+      }
       for (const st of cfg.stats) {
+        if (oldWinCounters.has(st.field)) continue;
         const field = resolveStatAlias(st.field, statAliases);
         if (!colsByField.has(field) || g.id === id) colsByField.set(field, { field, pointsPer: st.pointsPer });
       }
@@ -584,7 +595,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     );
     allTimeStatCols = [...colsByField.values()];
     const statColFields = new Set(allTimeStatCols.map(c => c.field));
-    const hiddenAllTimeFields = new Set(["Dominion Bonus Punkte", ...(statCfg.winnerStatKeys ?? [])]);
+    const hiddenAllTimeFields = new Set(["Dominion Bonus Punkte", ...winnerStatKeySet, ...oldWinCounters]);
     const seenFields = [...new Set(allTimeStandings.flatMap(r => Object.keys(r.stats)))]
       .filter(fld => !ALL_TIME_COLS.includes(fld) && !statColFields.has(fld) && !reservedFields.has(fld)
         && !isInternalField(fld) && !hiddenAllTimeFields.has(fld)
@@ -745,7 +756,6 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         participationPoints={statCfg.participationPoints}
         dominionStreaks={dominionStreaks}
         dominionThreshold={statCfg.dominionBonus?.threshold}
-        fallbackStatField={fallbackStatField}
         badges={isArchived ? undefined : standingBadges}
         seasonBonus={seasonBonusByUser}
         mode="compact"
@@ -1056,12 +1066,13 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
 
       {/* ── Tabelle (Reiter) | Dein Stand + Termine ───────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-        <section id="tabelle" aria-label="Tabelle" className="lg:col-span-3 space-y-3 min-w-0 scroll-mt-36">
+        {/* Ist die Vollständige Tabelle offen, geht der Abschnitt über die ganze Breite, der Rest rutscht darunter */}
+        <section id="tabelle" aria-label="Tabelle" className="peer lg:col-span-3 lg:has-[[role=tabpanel]:not([hidden])_[data-full-table]]:col-span-5 lg:has-[>div>[data-full-table]]:col-span-5 space-y-3 min-w-0 scroll-mt-36">
           <StandingsHeader info={scoringInfo} />
           <SectionTabs ariaLabel="Tabelle" tabs={tableTabs} />
         </section>
 
-        <div className="lg:col-span-2 space-y-5 min-w-0">
+        <div className="lg:col-span-2 lg:peer-has-[[role=tabpanel]:not([hidden])_[data-full-table]]:col-span-5 lg:peer-has-[>div>[data-full-table]]:col-span-5 space-y-5 min-w-0">
           <div className="hidden lg:block">
             <MyStandingCard me={myStanding} loggedIn={!!userId} pointsLabel={showPoints ? "Punkte" : "Teilnahmen"} />
           </div>

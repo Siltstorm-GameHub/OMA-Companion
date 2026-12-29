@@ -122,7 +122,7 @@ export function nowForDatetimeLocal(): string {
 // ─── Main Manager (tournament exists) ────────────────────────────────────────
 export default function TournamentManager({
   event, tournament: initial, allUsers, winnerStatKeys = [], matchWinStatKeys = [], placementPoints, standaloneEvent = false,
-  pendingSubmissions = [], pendingCount = 0, pointsCfg = null, goal = null, avgDirection = "high", avgPlacement = false, notReadyNames = null,
+  pendingSubmissions = [], pendingCount = 0, pointsCfg = null, tableCfg = null, goal = null, avgDirection = "high", avgPlacement = false, notReadyNames = null,
   singleMatch = false, rankStatField = null,
 }: {
   /** Ohne Eventpunkte: Stat, der laut Sieger-Ermittlung entscheidet — die Live-Tabelle sortiert danach */
@@ -135,6 +135,8 @@ export default function TournamentManager({
   pendingSubmissions?: InlineSubmission[];
   pendingCount?: number;
   /** Eventpunkte-Konfiguration (wie beim Abschluss) — für die Live-Tabelle der Stat-Formate */
+  /** Festes Spiel: Einstellungen, die auch dann Punkte für die Reihentabelle geben, wenn ein Stat den Platz entscheidet */
+  tableCfg?: { scoreFactors?: ScoreFactor[]; matchWinPoints?: number } | null;
   pointsCfg?: { stats: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[]; matchParticipationPoints?: number; matchWinPoints?: number; scoreFactors?: ScoreFactor[] } | null;
   /** Community-Ziel (Punktewertung) — Fortschrittsbalken über der Tabelle */
   goal?: CommunityGoal | null;
@@ -302,8 +304,8 @@ export default function TournamentManager({
   // erfassbar; die Turnierseite zeigt es erst, sobald eine Runde gewonnen wurde.
   // Event-eigene Punkte je Match Win (Reiter "Spielplan") schalten die Erfassung ebenfalls ein.
   // Multiplikator-Regeln, zu denen je Spieler und Runde eine Angabe nötig ist (Rolle, Wellen, …)
-  const scoreFactors = tournament.format === SCORE_FACTOR_FORMAT ? (pointsCfg?.scoreFactors ?? []).filter(needsInput) : [];
-  const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent || !!pointsCfg?.matchWinPoints);
+  const scoreFactors = tournament.format === SCORE_FACTOR_FORMAT ? (pointsCfg?.scoreFactors ?? tableCfg?.scoreFactors ?? []).filter(needsInput) : [];
+  const trackMatchWin = supportsMatchWin(tournament.format) && (matchWinStatKeys.length > 0 || standaloneEvent || !!pointsCfg?.matchWinPoints || !!tableCfg?.matchWinPoints);
   // Platzierungs-Spalte pro Runde nur anzeigen, wenn für dieses Event Punkte je Platz konfiguriert
   // sind (Reiter "Turnier" → Format Kooperativ (Stats), siehe EventEditClient) — sonst unnötig.
   // Durchschnittswerte: ohne Punkte je Platz, die Plätze fließen in den Ø Platz ein (avgPlacement).
@@ -1999,7 +2001,7 @@ export default function TournamentManager({
             ))}
             <span className="ml-auto text-xs text-subtle">
               {statView === "table"
-                ? (tournament.format !== "avg_stats" && hasEventPoints ? "Wertung nach Eventpunkten, wie beim Abschluss" : tournament.format === "avg_stats" ? (avgPlacement ? "Wertung nach Ø Platz · niedrigster gewinnt" : `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt`) : `Wertung nach ${standingFields[0] ?? "erstem Stat"}`)
+                ? (tournament.format !== "avg_stats" && hasEventPoints ? "Wertung nach Punkten, wie beim Abschluss" : tournament.format === "avg_stats" ? (avgPlacement ? "Wertung nach Ø Platz · niedrigster gewinnt" : `Wertung nach Ø pro Match · ${avgDirection === "low" ? "niedrigster" : "höchster"} gewinnt`) : `Wertung nach ${standingFields[0] ?? "erstem Stat"}`)
                 : "Match aufklappen zum Korrigieren"}
             </span>
           </div>

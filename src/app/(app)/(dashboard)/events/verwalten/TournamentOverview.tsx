@@ -205,7 +205,7 @@ export function StatStandingsTable({ rows, fields, isAvg, hasPoints, nameOf, max
             <th className="py-1.5 px-2 text-right font-medium">Runden</th>
             {isAvg && <th className="py-1.5 pl-2 text-right font-medium">Ø gesamt</th>}
             {showPlace && <th className="py-1.5 pl-2 text-right font-medium" title="Leere Plätze zählen als nächster Platz nach dem letzten eingetragenen">Ø Platz</th>}
-            {hasPoints && <th className="py-1.5 pl-2 text-right font-medium">Eventpunkte</th>}
+            {hasPoints && <th className="py-1.5 pl-2 text-right font-medium">Punkte</th>}
           </tr>
         </thead>
         <tbody>

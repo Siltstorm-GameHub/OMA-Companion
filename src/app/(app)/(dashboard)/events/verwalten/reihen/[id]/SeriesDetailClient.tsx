@@ -13,6 +13,7 @@ import { isNotHeld } from "@/lib/event-completion";
 import { inputCls, SETTINGS_TABS, NOT_ACTIVE_STATUSES, needsAttention, eventDot, STATUS_CONFIG, EventHiddenToggle, type SeriesEvent, type SeriesDetailProps } from "./series-shared";
 import { Podium } from "@/components/ui/Podium";
 import { useSeriesDetail } from "./useSeriesDetail";
+import PastSeasons from "./PastSeasons";
 import SeriesTabGeneral from "./SeriesTabGeneral";
 import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 import SeriesTabSchedule from "./SeriesTabSchedule";
@@ -369,6 +370,7 @@ export default function SeriesDetailClient(props: SeriesDetailProps) {
           </div>
         )}
       </div>
+      <PastSeasons seasons={props.pastSeasons ?? []} />
       </>)}
 
       {settingsOpen && (<>

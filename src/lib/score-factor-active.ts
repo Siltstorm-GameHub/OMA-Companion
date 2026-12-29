@@ -1,6 +1,6 @@
 /**
  * Welche Multiplikator-Regeln gelten in diesem Event tatsächlich? Nur im Skill-Index-Modus und nur, wenn
- * Eventpunkte über die Platzierung entscheiden — sonst hätte die Auswahl keine Wirkung, und die
+ * Eventpunkte über die Platzierung entscheiden oder die Punkte in die Reihentabelle zählen (tableScoring) — sonst hätte die Auswahl keine Wirkung, und die
  * Spieler werden auch nicht danach gefragt.
  */
 import { applyEventStatOverride, eventPointsActive, type StatConfig } from "@/lib/series-event-points";
@@ -22,6 +22,8 @@ export function activeScoreFactors(ev: {
   const cfg = applyEventStatOverride({ ...(raw ?? {}), stats: raw?.stats ?? [] }, ev.statConfigJson);
   const factors = sanitizeScoreFactors(cfg.scoreFactors);
   if (factors.length === 0) return [];
+  // Festes Spiel: Die Punkte zählen in die Reihentabelle, auch wenn ein einzelner Stat den Platz entscheidet
+  if (raw?.tableScoring) return factors;
   return eventPointsActive(cfg, {
     statFields, seriesEventConfigJson: ev.seriesEventConfigJson, seriesCfg: raw, completionData: ev.completionData,
   }) ? factors : [];

@@ -397,7 +397,7 @@ function buildFfaRanking(
       let secondary = "";
 
       if (byEventPoints) {
-        primary = `${formatDecimal(eventPointsByUser[p.userId] ?? 0, 2)} Eventpunkte`;
+        primary = `${formatDecimal(eventPointsByUser[p.userId] ?? 0, 2)} Punkte`;
         if (placementOnly) secondary = placeLabel(t);
         else statLines.push(...nonCoopStatFields.map(f => `${formatDecimal(t.stats[f] ?? 0, 2)} ${f}`));
       } else if (placementOnly) {

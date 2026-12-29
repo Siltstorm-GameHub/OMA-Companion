@@ -51,6 +51,7 @@ export default function FfaView({
   isLigaPunkteLive = false,
   projectedWinnerIds = [],
   projectedWinnerBonusByUser = {},
+  pointsLabel = "Eventpunkte",
   dominionResultByUser = {},
   dominionThreshold,
   userId,
@@ -110,6 +111,8 @@ export default function FfaView({
    *  jetzt mit dieser Platzierung enden würde — bewusst NICHT in ligaPunkteByUser eingerechnet,
    *  siehe computeLiveLigaPunkte. */
   projectedWinnerBonusByUser?: Record<string, number>;
+  /** Name der Punktesumme: "Eventpunkte", bei Reihen mit festem Spiel "Stat-Punkte" */
+  pointsLabel?: string;
   /** Dominion-Bonus-Ergebnis DIESES Events je User (nur wer hier +1 bekommen bzw. den Bonus ausgelöst hat) */
   dominionResultByUser?: Record<string, { streakAfter: number; bonusAwarded: boolean }>;
   dominionThreshold?: number;
@@ -318,7 +321,7 @@ export default function FfaView({
   );
   // Hauptwert je Spieler für die Karten am Handy
   const mainValue = (r: (typeof ranked)[number]): { label: string; value: string } => {
-    if (hasTurnierpunkte) return { label: "Eventpunkte", value: fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0) };
+    if (hasTurnierpunkte) return { label: pointsLabel, value: fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0) };
     if (avgRanking.placement) { const p = avgTotals.get(r.userId)?.placement; return { label: "Ø Platz", value: p != null ? formatFixed(p, 2) : "–" }; }
     if (isAvg) { const c = avgTotals.get(r.userId)?.combined; return { label: "Ø Gesamt", value: c != null ? formatFixed(c, 2) : "–" }; }
     const f = statFields[0];
@@ -356,7 +359,7 @@ export default function FfaView({
                 : isAvg
                 ? <>Es zählt der Durchschnitt über alle eingetragenen Matches ({avgWinnerDirection === "low" ? "niedriger ist besser" : "höher ist besser"}). Nicht eingetragene Werte zählen nicht als 0.</>
                 : hasTurnierpunkte || (scoringSummary && (scoringSummary.eventStats.length > 0 || scoringSummary.roundPlacement.length > 0))
-                  ? <>Die meisten <b>Eventpunkte</b> gewinnen.</>
+                  ? <>Die meisten <b>{pointsLabel}</b> gewinnen.</>
                   : <>Sortiert nach <b>{sortFields[0]}</b>{sortFields.length > 1 && <>, bei Gleichstand nach {sortFields.slice(1).join(", ")}</>}.</>}
             </p>
             {scoringSummary && <ScoringSummaryList summary={scoringSummary} avg={isAvg} />}
@@ -405,7 +408,7 @@ export default function FfaView({
                         );
                       })}
                       {trackMatchWin && <div className="min-w-0"><dt className="truncate text-subtle">Match Wins</dt><dd className="text-sm font-bold tabular-nums text-success">{r.stats["Match Win"] ?? 0}</dd></div>}
-                      {hasTurnierpunkte && main.label !== "Eventpunkte" && <div className="min-w-0"><dt className="truncate text-subtle">Eventpunkte</dt><dd className="text-sm font-bold tabular-nums text-coin">{fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0)}</dd></div>}
+                      {hasTurnierpunkte && main.label !== pointsLabel && <div className="min-w-0"><dt className="truncate text-subtle">{pointsLabel}</dt><dd className="text-sm font-bold tabular-nums text-coin">{fmtUpTo2(turnierpunkteByUser[r.userId] ?? 0)}</dd></div>}
                     </dl>
                   </div>
                 </li>
@@ -432,7 +435,7 @@ export default function FfaView({
                       <th className={`text-center px-3 py-2.5 font-medium ${avgRanking.placement ? "text-amber-400" : ""}`}>Ø Platzierung</th>
                     )}
                     {trackMatchWin && sortTh("__mw", "Match Wins", "text-success")}
-                    {hasTurnierpunkte && sortTh("__event", "Eventpunkte", "text-coin")}
+                    {hasTurnierpunkte && sortTh("__event", pointsLabel, "text-coin")}
                     {sortTh("__table", "Tabellenpunkte", "text-primary-fg")}
                     {sortTh("__rounds", "Matches")}
                   </tr>
@@ -470,7 +473,7 @@ export default function FfaView({
                             {isLigaPunkteLive && projectedWinnerIds.includes(r.userId) && (
                               <span
                                 className="inline-flex items-center gap-1 text-xs font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full shrink-0"
-                                title="Führt aktuell nach Eventpunkten — würde bei Abschluss jetzt den Sieger-Bonus in Tabellenpunkten bekommen"
+                                title="Führt aktuell — würde bei Abschluss jetzt den Sieger-Bonus in Tabellenpunkten bekommen"
                               >
                                 <Trophy className="w-2.5 h-2.5" /> aktuell vorn
                               </span>
@@ -613,7 +616,7 @@ export default function FfaView({
               : isAvg
               ? <>Sortiert nach kombiniertem Durchschnitt aller Felder ({avgWinnerDirection === "low" ? "niedrigster" : "höchster"} Ø gewinnt) · nicht eingetragene Werte zählen nicht als 0</>
               : hasTurnierpunkte
-                ? <>Sortiert nach Eventpunkte</>
+                ? <>Sortiert nach {pointsLabel}</>
                 : <>Sortiert nach: <span className="text-subtle">{sortFields[0]}</span>
                     {sortFields.length > 1 && <> · Tiebreaker: {sortFields.slice(1).join(", ")}</>}</>}
           </p>
@@ -865,13 +868,13 @@ function ScoringRows({ title, note, rows, unit }: { title: string; note?: string
 
 /** Konkrete Werte der Wertung: Eventpunkte, Tabellenpunkte der Reihe, Belohnungen */
 function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; avg: boolean }) {
-  const { eventStats, roundPlacement, table, rewards } = summary;
+  const { eventStats, roundPlacement, table, rewards, tableScoring } = summary;
   return (
     <div className="space-y-2.5 pt-1">
-      <ScoringRows title="Eventpunkte je Wert" note={avg ? "auf den Durchschnitt" : "entscheiden die Platzierung"} rows={eventStats} unit="Pkt." />
+      <ScoringRows title={tableScoring ? "Punkte je Wert" : "Eventpunkte je Wert"} note={avg ? "auf den Durchschnitt" : "entscheiden die Platzierung"} rows={eventStats} unit="Pkt." />
       {summary.factors.map(f => (
         <div key={f.id}>
-          <p className="text-xs font-bold text-fg">{f.name}<span className="font-normal text-muted"> · multipliziert {f.fields?.length ? f.fields.join(", ") : "die Eventpunkte je Wert"}</span></p>
+          <p className="text-xs font-bold text-fg">{f.name}<span className="font-normal text-muted"> · multipliziert {f.fields?.length ? f.fields.join(", ") : "die Punkte je Wert"}</span></p>
           <ul className="mt-0.5 grid grid-cols-[1fr_auto] gap-x-4 text-xs">
             {describeRule(f).map(r => (
               <li key={r.label} className="contents">
@@ -883,7 +886,7 @@ function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; av
         </div>
       ))}
       {totalCap(summary.factors) !== null && <p className="text-xs text-muted">Alle Multiplikatoren zusammen höchstens {formatFactor(totalCap(summary.factors)!)}</p>}
-      <ScoringRows title="Eventpunkte je Platz in einer Runde" rows={roundPlacement} unit="Pkt." />
+      <ScoringRows title={tableScoring ? "Punkte je Platz in einem Match" : "Eventpunkte je Platz in einer Runde"} rows={roundPlacement} unit="Pkt." />
       {table && <ScoringRows title="Tabellenpunkte" note="für die Tabelle der Eventreihe" rows={table} unit="TP" />}
       {rewards.length > 0 && (
         <div>

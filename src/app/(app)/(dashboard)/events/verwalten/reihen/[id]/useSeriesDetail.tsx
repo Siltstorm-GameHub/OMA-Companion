@@ -10,7 +10,8 @@ import { Lock } from "@/components/icons";
 import { type StatRow } from "@/components/admin/StatRowsEditor";
 import { sanitizeScoreFactors, type ScoreFactor } from "@/lib/score-factor";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
-import { TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { EVENT_WINS_FIELD, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { toTableScoring } from "@/lib/table-scoring";
 import { parseSchedule, addWallMinutes } from "@/lib/series-schedule";
 import { parseTermTemplate, templateFromEvent, type TermTemplate } from "@/lib/series-term-template";
 import { resolveSeriesColor } from "@/lib/series-icons";
@@ -117,6 +118,9 @@ export function useSeriesDetail({
   // Event-level stat settings (abgeleitet aus den Statistiken, siehe lib/series-stat-fields.ts)
   const eventStatFields = deriveEventStatFields(statRows);
   const [winnerStatField, setWinnerStatField] = useState<string>(initialStatCfg.winnerStatField ?? "");
+  // Festes Spiel: nur Tabellenpunkte, 🏆 markiert den entscheidenden Stat (lib/table-scoring.ts)
+  const tableScoring = !!fixedGame.trim();
+  const retiredWinnerStats: string[] = initialStatCfg.retiredWinnerStats ?? [];
   // Dominion Bonus
   const initialDom = initialStatCfg.dominionBonus ?? {};
   const [dominionEnabled, setDominionEnabled]           = useState<boolean>(initialDom.enabled ?? false);
@@ -173,7 +177,10 @@ export function useSeriesDetail({
     const dominionPts = (dominionEnabled && dominionSeriesPoints > 0)
       ? (stats["Dominion Bonus"] ?? 0) * dominionSeriesPoints
       : 0;
-    return participations * statParticipationPts + statPts + pollPts + dominionPts;
+    // Festes Spiel: Event-Siege im Altstand zählen wie der 1. Platz
+    const wins = (stats[EVENT_WINS_FIELD] ?? 0) + Math.max(0, ...retiredWinnerStats.map(f => stats[f] ?? 0));
+    const winPts = tableScoring ? wins * (eventPlacementPoints.find(p => p.place === 1)?.points ?? 0) : 0;
+    return participations * statParticipationPts + winPts + statPts + pollPts + dominionPts;
   }
 
   // Community-Ziel: Termine erben das Ziel der Reihe automatisch (lib/event-goal.ts). Dieser Knopf
@@ -222,7 +229,8 @@ export function useSeriesDetail({
         termTemplateJson:     JSON.stringify(termTemplate),
         genre:    genre.trim() || null,
         platform: platforms.length > 0 ? platforms.join(", ") : null,
-        seriesStatConfig: JSON.stringify({
+        seriesStatConfig: JSON.stringify((tableScoring ? toTableScoring : (c: object) => c)({
+          ...(retiredWinnerStats.length > 0 && { retiredWinnerStats }),
           participationPoints:          statParticipationPts,
           spectatorParticipationPoints: statSpectatorPts,
           ...(statMatchParticipationPts ? { matchParticipationPoints: statMatchParticipationPts } : {}),
@@ -241,7 +249,7 @@ export function useSeriesDetail({
             },
           }),
           eventPlacementPoints,
-        }),
+        })),
         legacyStandings:     JSON.stringify(legacyRows),
         ...(category === "special" && { specialRewards: { ...specialRewards, seasonBonus } }),
         // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins) und Umfragesieger (Mods)
@@ -478,7 +486,7 @@ export function useSeriesDetail({
     }
   }
 
-  return { settleElement, settingsOpen, setSettingsOpen, series, payouts, gameVote, rewardLimits, specialRewards, setSpecialRewards, seasonBonus, setSeasonBonus, pollWinner, setPollWinner, settingsDirty, discardSettings, goalLimits, confirm, ConfirmDialogElement, allUsers, squads, hasActiveSibling, isModerator, isAdmin, canUndoCompletion, seasonCount, groupStatFields, router, isArchived, isTournamentSeries, tournamentTemplate, setTournamentTemplate, statAliases, setStatAliases, undoConfirm, setUndoConfirm, undoing, setUndoing, saving, setSaving, activeSettingsTab, setActiveSettingsTab, generatingNext, setGeneratingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, setDeleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, setName, description, setDescription, rules, setRules, icon, setIcon, coverImageUrl, setCoverImageUrl, seriesColor, category, setCategory, fixedGame, setFixedGame, fixedFormat, setFixedFormat, genre, setGenre, platforms, setPlatforms, discordChannelId, setDiscordChannelId, scheduleMode, schedule, termTemplate, setTermTemplate, applyTermTemplate, setApplyTermTemplate, hidden, setHidden, hiddenBusy, setHiddenBusy, registrationLocked, setRegistrationLocked, registrationLockedBusy, setRegistrationLockedBusy, omaOriginal, setOmaOriginal, squadId, setSquadId, squadIdBusy, setSquadIdBusy, initialStatCfg, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, statRows, setStatRows, eventPlacementPoints, setEventPlacementPoints, eventStatFields, winnerStatField, setWinnerStatField, initialDom, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, legacyRows, setLegacyRows, legacySearch, setLegacySearch, initialRewards, placementRewards, setPlacementRewards, polls, setPolls, expandedPoll, setExpandedPoll, sortedSeriesEvents, latestEvent, latestStartAt, updatePlacementReward, updateEventPlacementPoints, calcLegacyPoints, upcomingTermineCount, applyingGoal, setApplyingGoal, applyGoalNow, saveSettings, toggleHidden, toggleRegistrationLocked, saveOmaOriginal, saveSquadId, openGenerateModal, generateNextEvent, undoCompletion, lockedNotice, aliasSection, deleteSeries };
+  return { tableScoring, retiredWinnerStats, settleElement, settingsOpen, setSettingsOpen, series, payouts, gameVote, rewardLimits, specialRewards, setSpecialRewards, seasonBonus, setSeasonBonus, pollWinner, setPollWinner, settingsDirty, discardSettings, goalLimits, confirm, ConfirmDialogElement, allUsers, squads, hasActiveSibling, isModerator, isAdmin, canUndoCompletion, seasonCount, groupStatFields, router, isArchived, isTournamentSeries, tournamentTemplate, setTournamentTemplate, statAliases, setStatAliases, undoConfirm, setUndoConfirm, undoing, setUndoing, saving, setSaving, activeSettingsTab, setActiveSettingsTab, generatingNext, setGeneratingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, setDeleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, setName, description, setDescription, rules, setRules, icon, setIcon, coverImageUrl, setCoverImageUrl, seriesColor, category, setCategory, fixedGame, setFixedGame, fixedFormat, setFixedFormat, genre, setGenre, platforms, setPlatforms, discordChannelId, setDiscordChannelId, scheduleMode, schedule, termTemplate, setTermTemplate, applyTermTemplate, setApplyTermTemplate, hidden, setHidden, hiddenBusy, setHiddenBusy, registrationLocked, setRegistrationLocked, registrationLockedBusy, setRegistrationLockedBusy, omaOriginal, setOmaOriginal, squadId, setSquadId, squadIdBusy, setSquadIdBusy, initialStatCfg, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, statRows, setStatRows, eventPlacementPoints, setEventPlacementPoints, eventStatFields, winnerStatField, setWinnerStatField, initialDom, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, legacyRows, setLegacyRows, legacySearch, setLegacySearch, initialRewards, placementRewards, setPlacementRewards, polls, setPolls, expandedPoll, setExpandedPoll, sortedSeriesEvents, latestEvent, latestStartAt, updatePlacementReward, updateEventPlacementPoints, calcLegacyPoints, upcomingTermineCount, applyingGoal, setApplyingGoal, applyGoalNow, saveSettings, toggleHidden, toggleRegistrationLocked, saveOmaOriginal, saveSquadId, openGenerateModal, generateNextEvent, undoCompletion, lockedNotice, aliasSection, deleteSeries };
 }
 
 export type SeriesDetail = ReturnType<typeof useSeriesDetail>;

@@ -37,6 +37,11 @@ export function nextStatRoundNumber(matches: { position: number }[]): number {
   return matches.reduce((max, m) => Math.max(max, m.position), 0) + 1;
 }
 
+/** Formate, in denen eine Statistik (oder die Summe der Stat-Punkte) den Platz entscheidet. Ohne festes Format: möglich. */
+export function canPickDecidingStat(format: string | null | undefined): boolean {
+  return !format || format === "ffa" || format === "coop_stats";
+}
+
 /** Formate, in denen pro Runde ein "Match Win" (alle zusammen oder Team A/B) erfasst werden kann:
  *  Punktewertung (coop_stats) und Durchschnittswerte (avg_stats — dort ergibt sich im Ø die Siegquote). */
 export const MATCH_WIN_FORMATS = ["coop_stats", "avg_stats"] as const;

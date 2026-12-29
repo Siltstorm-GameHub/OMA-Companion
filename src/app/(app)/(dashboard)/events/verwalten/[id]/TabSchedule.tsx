@@ -19,7 +19,7 @@ import type { EventEdit } from "./useEventEdit";
 
 /** Reiter "Spielplan" (Einzel-Event): Check-in, Format, Wertung und Turnierbaum. */
 export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
-  const { event, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmRankStatField, tmAvgDirection, tmtLoading, hasTournament, hasStat, isRoundRobinFamily, saveTmtSettings, startTournament, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
+  const { event, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, seriesStatRows, seriesStatFieldSet, tmtStatFields, setTmtStatFields, tmtExtraStatFields, tmtStatConfig, setTmtStatConfig, resolvedGoal, tmPointsCfg, tmTableCfg, tmRankStatField, tmAvgDirection, tmtLoading, hasTournament, hasStat, isRoundRobinFamily, saveTmtSettings, startTournament, bracketWinnerStatKeys, bracketMatchWinStatKeys, bracketPlacementPoints, bracketTournament, bracketRegisteredUsers } = ctx;
   // Standardwert der Reihe für Eventpunkte je gespieltem Match (null = Reihe gibt keinen vor)
   const seriesMatchParticipationPoints: number | null = (() => {
     try {
@@ -36,7 +36,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
     try { cfg = event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : null; } catch { cfg = null; }
     try { own = event.seriesEventConfigJson ? (JSON.parse(event.seriesEventConfigJson) as { winnerStatField?: string }).winnerStatField : null; } catch { own = null; }
     const winner = [own, cfg?.winnerStatField, cfg?.defaultWinnerStatField].find(f => !!f && (f === TURNIERPUNKTE_STAT || tmtStatFields.includes(f)));
-    if (winner && winner !== TURNIERPUNKTE_STAT) {
+    if (winner && winner !== TURNIERPUNKTE_STAT && !tmTableCfg) {
       return `Den Sieger entscheidet gerade „${resolveRankStatField(tmtStatFields, event.seriesEventConfigJson, cfg) ?? winner}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.`;
     }
     const anyPoints = seriesStatRows.some(r => r.points) || tmtStatFields.some(f => tmtStatConfig.pointsByField[f]);
@@ -90,7 +90,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                       ))}
                     </div>
                     <p className="text-xs text-subtle mt-1">
-                      Werden in jedem Event der Reihe erfasst und zählen für die Eventpunkte und die Reihentabelle.
+                      {tmTableCfg ? "Werden in jedem Event der Reihe erfasst und zählen als Tabellenpunkte." : "Werden in jedem Event der Reihe erfasst und zählen für die Eventpunkte und die Reihentabelle."}
                       Ändern kannst du sie in den Einstellungen der Eventreihe.
                     </p>
                   </div>
@@ -102,7 +102,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                       isAvg={tmtFormat === "avg_stats"}
                     />
                     <p className="text-xs text-subtle mt-1">
-                      Zählen nur für die Eventpunkte dieses Events, nicht für die Reihentabelle.
+                      {tmTableCfg ? "Ihre Punkte zählen in diesem Event und in der Reihentabelle." : "Zählen nur für die Eventpunkte dieses Events, nicht für die Reihentabelle."}
                     </p>
                   </div>
                 </div>
@@ -141,7 +141,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                     ? "Durchschnittswerte: Gewertet wird der Ø der eingetragenen Werte (höchster oder niedrigster gewinnt), Punkte je Einheit gibt es nicht."
                     : seriesStatRows.length > 0
                     ? "Punkte für die Zusatz-Stats dieses Events. Die Statistiken der Reihe bringen ihre Punkte aus der Reihe mit."
-                    : "Wie viele Punkte gibt jede Einheit einer Statistik in diesem Event (Eventpunkte)?"}
+                    : "Wie viele Punkte gibt jede Einheit einer Statistik in diesem Event?"}
                 </p>
               </div>
 
@@ -181,7 +181,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                     </label>
                   )}
                   {(seriesFactors.length === 0 || factorMode === "own") && (
-                    <ScoreFactorEditor value={tmtStatConfig.scoreFactors ?? []} statFields={tmtStatFields} warning={factorWarning}
+                    <ScoreFactorEditor value={tmtStatConfig.scoreFactors ?? []} statFields={tmtStatFields} warning={factorWarning} tableScoring={!!tmTableCfg}
                       onChange={v => setTmtStatConfig(c => ({ ...c, scoreFactors: v }))} />
                   )}
                 </div>
@@ -255,9 +255,9 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 </label>
                 <p className="text-xs text-subtle -mt-2">
                   Im Reiter „Spielplan“ kann dann jedem Spieler pro Runde ein Platz zugewiesen werden. Die
-                  hier hinterlegten Punkte pro Platz ergeben zusammen mit den Stat-Punkten die
-                  Eventpunkte dieses Events — sie bestimmen nur die Endplatzierung/den Sieger dieses
-                  Events, nicht die Tabellenpunkte der Reihe.
+                  {tmTableCfg
+                    ? "hier hinterlegten Punkte pro Platz kommen zu den Stat-Punkten dazu und zählen auch in der Reihentabelle."
+                    : "hier hinterlegten Punkte pro Platz ergeben zusammen mit den Stat-Punkten die Eventpunkte dieses Events — sie bestimmen nur die Endplatzierung/den Sieger dieses Events, nicht die Tabellenpunkte der Reihe."}
                 </p>
 
                 {tmtStatConfig.placementEnabled && (
@@ -342,7 +342,7 @@ export default function TabSchedule({ ctx }: { ctx: EventEdit }) {
                 standaloneEvent={!event.series}
                 singleMatch={event.series?.scheduleMode === "runden"}
                 placementPoints={bracketPlacementPoints}
-                pointsCfg={tmPointsCfg}
+                pointsCfg={tmPointsCfg} tableCfg={tmTableCfg}
                 rankStatField={tmRankStatField}
                 goal={resolvedGoal.goal}
                 avgDirection={tmAvgDirection}

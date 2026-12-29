@@ -9,6 +9,8 @@ import { CATEGORIES, FORMATS } from "../shared";
 import type { EventWizard } from "../useEventWizard";
 import { gateSummary } from "@/lib/registration-gate";
 import { seasonChanges } from "../seasonDiff";
+import { statDisplayName, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { canPickDecidingStat } from "@/lib/tournaments/stat-rounds";
 
 // ── Step 4 (Series): Zusammenfassung ──────────────────────────────────────────
 export default function StepSeriesSummary({ w }: { w: EventWizard }) {
@@ -81,13 +83,16 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
         {polls.length > 0 && <p>📊 {polls.map((poll, i) => poll.label || `Umfrage ${i + 1}`).join(", ")}</p>}
         {isSeriesMode && statRows.some(r => r.field.trim()) && (
           <p>📋 Statistiken: {statRows.filter(r => r.field.trim()).map(r =>
-            typeof r.eventPointsPer === "number"
+            variousGames && typeof r.eventPointsPer === "number"
               ? `${r.field} (Event ${r.eventPointsPer} · Reihentabelle ${r.pointsPer} Pkt/Einheit)`
               : `${r.field} (${r.pointsPer} Pkt/Einheit)`,
           ).join(", ")}</p>
         )}
-{winnerStatField && (
-          <p>🏆 Sieger via: {winnerStatField}{statRows.filter(r => r.isWinnerStat && r.field).length > 0 ? ` → Reihenstat(s) „${statRows.filter(r => r.isWinnerStat && r.field).map(r => r.field).join(", ")}" +1` : ""}</p>
+{!variousGames && isSeriesMode && w.eventType === "tournament" && canPickDecidingStat(w.seriesFormat) && (
+          <p>🏆 Den Platz entscheidet: {winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT ? winnerStatField : "Summe der Stat-Punkte"}</p>
+        )}
+        {variousGames && winnerStatField && (
+          <p>🏆 Sieger via: {statDisplayName(winnerStatField)}{statRows.filter(r => r.isWinnerStat && r.field).length > 0 ? ` → Reihenstat(s) „${statRows.filter(r => r.isWinnerStat && r.field).map(r => r.field).join(", ")}" +1` : ""}</p>
         )}
       </div>
     </div>

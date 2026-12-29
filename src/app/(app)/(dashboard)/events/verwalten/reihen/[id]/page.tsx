@@ -62,9 +62,22 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
   const groupSeasons = series.groupId
     ? await prisma.eventSeries.findMany({
         where: { groupId: series.groupId },
-        select: { id: true, name: true, status: true, seasonNumber: true, seriesStatConfig: true, seriesCompletionData: true },
+        select: { id: true, name: true, status: true, seasonNumber: true, seriesStatConfig: true, seriesCompletionData: true, archivedAt: true, createdById: true, _count: { select: { events: true } } },
       })
     : [];
+  // Vergangene Saisons, neueste zuerst. Verwalten kann sie nur, wer auch dort Rechte hat; sonst öffnet sich die öffentliche Seite
+  const pastSeasonRows = groupSeasons.filter(g => g.id !== series.id && g.status === "archived")
+    .sort((a, b) => (b.seasonNumber ?? 1) - (a.seasonNumber ?? 1))
+    .map(g => ({ g, winnerIds: parseSeriesCompletion(g.seriesCompletionData).overallWinnerIds ?? [] }));
+  const pastWinnerIds = [...new Set(pastSeasonRows.flatMap(p => p.winnerIds))];
+  const pastWinners = pastWinnerIds.length
+    ? await prisma.user.findMany({ where: { id: { in: pastWinnerIds } }, select: { id: true, name: true, username: true } })
+    : [];
+  const pastSeasons = pastSeasonRows.map(({ g, winnerIds }) => ({
+    id: g.id, name: g.name, seasonNumber: g.seasonNumber, eventCount: g._count.events, archivedAt: g.archivedAt?.toISOString() ?? null,
+    winners: winnerIds.flatMap(w => { const u = pastWinners.find(x => x.id === w); return u ? [u.username ?? u.name ?? "?"] : []; }),
+    canManage: isModerator || g.createdById === user.id,
+  }));
   // Saisonwechsel: vorbereitete Folgesaison bzw. die laufende Saison, mit deren Abschluss sie startet
   const pick = (status: string) => {
     const g = groupSeasons.find(x => x.id !== series.id && x.status === status);
@@ -180,7 +193,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
         isAdmin={user.role === "admin"} canUndoCompletion={canUndoCompletion}
         seasonCount={groupSeasons.length} groupStatFields={groupStatFields}
         goalLimits={goalLimits} rewardLimits={rewardLimits} top3={top3}
-        initialTab={initialTab}
+        initialTab={initialTab} pastSeasons={pastSeasons}
         seasonLink={seasonLink} seasonEndsAt={seasonEndsAt}
         gameVote={isModerator && series.status !== "archived" ? {
           initial: parseGameVoteConfig(series.gameVoteJson),

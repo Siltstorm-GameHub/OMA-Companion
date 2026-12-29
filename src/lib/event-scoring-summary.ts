@@ -9,6 +9,8 @@ import { resolveWinnerTargetKeys, type StatConfig } from "./series-event-points"
 export type ScoringRow = { label: string; value: number };
 
 export interface EventScoringSummary {
+  /** Reihe mit festem Spiel: alle Punkte sind Tabellenpunkte (table-scoring.ts) */
+  tableScoring: boolean;
   /** Eventpunkte je Einheit eines Stats (entscheiden die Platzierung in diesem Event) */
   eventStats: ScoringRow[];
   /** Multiplikator-Regeln (z.B. Rolle, Wellen), die die Eventpunkte multiplizieren */
@@ -78,6 +80,10 @@ export function buildEventScoringSummary(
             : `je ${s.field}`;
       table.push({ label, value: s.pointsPer });
     }
+    if (seriesCfg.tableScoring) {
+      if (seriesCfg.matchParticipationPoints) table.push({ label: "je gespieltes Match", value: seriesCfg.matchParticipationPoints });
+      if (seriesCfg.matchWinPoints && sMatchWin.size === 0) table.push({ label: "je gewonnenes Match", value: seriesCfg.matchWinPoints });
+    }
     const dom = seriesCfg.dominionBonus;
     if (dom?.enabled && dom.seriesPoints > 0 && dom.threshold > 0) {
       table.push({ label: `Serie: ${dom.threshold}× in Folge`, value: dom.seriesPoints });
@@ -92,5 +98,5 @@ export function buildEventScoringSummary(
     ...payout.placements.map(p => ({ label: placeLabel(p.place), coins: p.coins, rankPoints: p.rankPoints })),
   ];
 
-  return { eventStats, factors, roundPlacement, table, rewards, bonusFactor: payout.bonusFactor ?? 1 };
+  return { tableScoring: !!eventCfg.tableScoring, eventStats, factors, roundPlacement, table, rewards, bonusFactor: payout.bonusFactor ?? 1 };
 }

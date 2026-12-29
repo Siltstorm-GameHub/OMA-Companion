@@ -27,6 +27,7 @@ import { RESULT_SCORE_FIELD, isResultGoalFormat, supportsCommunityGoal } from "@
 import { parseTournamentTemplate, type TournamentTemplate } from "@/lib/series-seasons";
 import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { toTableScoring } from "@/lib/table-scoring";
 import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type StatRow, type SeasonPrefill } from "./shared";
@@ -716,7 +717,7 @@ export function useEventWizard({
     const matchWinAllowed = eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat));
     const matchWinStatKeys = matchWinAllowed ? statRows.filter(r => r.isMatchWinStat).map(r => r.field) : [];
     const seriesStatConfig = (hasStandingsConfig || hasEventConfig || hasParticipationConfig || hasSpectatorConfig || dominionEnabled)
-      ? JSON.stringify({
+      ? JSON.stringify((variousGames ? (c: object) => c : toTableScoring)({
           participationPoints: statParticipationPts,
           spectatorParticipationPoints: spectatorMode ? statSpectatorParticipationPts : 0,
           ...(placementPointsSet && { eventPlacementPoints }),
@@ -735,7 +736,7 @@ export function useEventWizard({
               seriesPoints: dominionSeriesPoints,
             },
           }),
-        })
+        }))
       : null;
 
     const res = await fetch("/api/events/series", {

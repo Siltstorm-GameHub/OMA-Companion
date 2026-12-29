@@ -10,6 +10,7 @@ import type { InlineSubmission } from "../../TournamentOverview";
 import { applyEventStatOverride, eventPointsActive, resolveRankStatField } from "@/lib/series-event-points";
 import { resolveEventGoal } from "@/lib/event-goal";
 import { resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
+import type { ScoreFactor } from "@/lib/score-factor";
 import { loadReviewData } from "@/lib/tournaments/review-data";
 
 export default async function AdminEventBracketPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,7 +88,7 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
   // Live-Tabelle der Stat-Formate, damit beide immer dieselbe Wertung zeigen
   const rawSeriesCfg = (() => {
     try { return event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : null; } catch { return null; }
-  })() as { stats?: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[] } | null;
+  })() as { tableScoring?: boolean; scoreFactors?: ScoreFactor[]; matchWinPoints?: number; stats?: { field: string; pointsPer: number }[]; placementPoints?: Record<string, number>; winnerStatKeys?: string[]; matchWinStatKeys?: string[] } | null;
   const eventPointsCfg = applyEventStatOverride({ ...(rawSeriesCfg ?? {}), stats: rawSeriesCfg?.stats ?? [] }, event.statConfigJson);
   // Entscheidet laut Sieger-Ermittlung ein anderer Stat, keine Eventpunkte (eventPointsActive)
   const pointsCfg = eventPointsActive(eventPointsCfg, {
@@ -149,7 +150,7 @@ export default async function AdminEventBracketPage({ params }: { params: Promis
         placementPoints={placementPoints}
         pendingSubmissions={pendingSubmissions}
         pendingCount={pendingCount}
-        pointsCfg={pointsCfg}
+        pointsCfg={pointsCfg} tableCfg={eventPointsCfg.tableScoring ? eventPointsCfg : null}
         rankStatField={rankStatField}
         goal={goal}
         avgDirection={avgDirection}

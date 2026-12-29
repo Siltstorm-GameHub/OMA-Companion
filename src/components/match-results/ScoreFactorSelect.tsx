@@ -96,7 +96,7 @@ export function FactorPreview({ factors, cfg, stats, choices }: {
         {cap !== null && <li className="flex justify-between gap-3"><span>Alle zusammen höchstens</span><span className="tabular-nums">{formatFactor(cap)}</span></li>}
       </ul>
       <p className="flex justify-between gap-3 border-t border-line pt-1.5 text-sm font-extrabold text-primary-fg">
-        <span>Ergibt</span><span className="tabular-nums">{formatDecimal(total, 2)} Eventpunkte</span>
+        <span>Ergibt</span><span className="tabular-nums">{formatDecimal(total, 2)} Punkte</span>
       </p>
     </div>
   );

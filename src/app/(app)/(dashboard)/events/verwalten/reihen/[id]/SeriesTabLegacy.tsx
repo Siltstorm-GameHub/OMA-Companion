@@ -1,6 +1,7 @@
 "use client";
 import { X, Flame } from "@/components/icons";
 import { NumberInput } from "@/components/ui/NumberInput";
+import { EVENT_WINS_FIELD } from "@/lib/series-event-points";
 import { inputCls, Section } from "./series-shared";
 import type { SeriesDetail } from "./useSeriesDetail";
 
@@ -51,6 +52,19 @@ export default function SeriesTabLegacy({ ctx }: { ctx: SeriesDetail }) {
                               className="w-16 rounded px-1.5 py-0.5 text-xs text-fg bg-gray-800 border border-gray-700" />
                           </label>
                         ))}
+                        {ctx.tableScoring && (
+                          <label className="flex items-center gap-1.5 text-xs text-muted">
+                            {EVENT_WINS_FIELD}
+                            <NumberInput min={0} value={(row.stats[EVENT_WINS_FIELD] ?? 0) + Math.max(0, ...ctx.retiredWinnerStats.map(f => row.stats[f] ?? 0))}
+                              onChange={e => setLegacyRows(prev => prev.map((r, j) => {
+                                if (j !== i) return r;
+                                const newStats: Record<string, number> = { ...r.stats, [EVENT_WINS_FIELD]: Number(e.target.value) };
+                                for (const f of ctx.retiredWinnerStats) delete newStats[f];
+                                return { ...r, stats: newStats, points: calcLegacyPoints(r.participations, newStats) };
+                              }))}
+                              className="w-16 rounded px-1.5 py-0.5 text-xs text-fg bg-gray-800 border border-gray-700" />
+                          </label>
+                        )}
                         <span className="flex items-center gap-1.5 text-xs text-primary">
                           Punkte (auto)
                           <span className="w-16 rounded px-1.5 py-0.5 text-xs text-primary-fg bg-primary-soft border border-primary/30 tabular-nums">

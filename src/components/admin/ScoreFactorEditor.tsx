@@ -219,7 +219,7 @@ function RuleCard({ f, onChange, onRemove, statFields }: { f: ScoreFactor; onCha
  * Multiplikator-Regeln einrichten (lib/score-factor.ts). Genutzt beim Anlegen und Bearbeiten von Events
  * und Reihen. Beliebig viele Regeln, je Regel frei wählbar, wovon sie abhängt und wofür sie gilt.
  */
-export default function ScoreFactorEditor({ value, onChange, statFields, warning, hint }: {
+export default function ScoreFactorEditor({ value, onChange, statFields, warning, hint, tableScoring = false }: {
   value: ScoreFactor[];
   onChange: (v: ScoreFactor[]) => void;
   /** Stats, die ein Multiplikator betreffen kann */
@@ -227,6 +227,8 @@ export default function ScoreFactorEditor({ value, onChange, statFields, warning
   /** Warum die Multiplikatoren gerade nichts bewirken würden (z.B. ein Stat entscheidet den Sieg) */
   warning?: string | null;
   hint?: string;
+  /** Festes Spiel: Multiplikatoren wirken auf die Tabellenpunkte */
+  tableScoring?: boolean;
 }) {
   const cap = totalCap(value);
   const update = (next: ScoreFactor[], nextCap = cap) => onChange(withTotalCap(next, nextCap));
@@ -235,8 +237,8 @@ export default function ScoreFactorEditor({ value, onChange, statFields, warning
       <div>
         <p className="text-sm text-fg">Multiplikatoren</p>
         <p className="text-xs text-subtle">
-          Multiplizieren die Eventpunkte eines Spielers, je nachdem, was er gespielt oder erreicht hat. Du legst selbst fest, wovon das abhängt.
-          Die Reihentabelle rechnet ohne sie.{hint && <> {hint}</>}
+          Multiplizieren die {tableScoring ? "Tabellenpunkte" : "Eventpunkte"} eines Spielers, je nachdem, was er gespielt oder erreicht hat. Du legst selbst fest, wovon das abhängt.
+          {" "}{tableScoring ? "Sie zählen auch in der Reihentabelle." : "Die Reihentabelle rechnet ohne sie."}{hint && <> {hint}</>}
         </p>
       </div>
 

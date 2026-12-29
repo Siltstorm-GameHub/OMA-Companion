@@ -281,7 +281,7 @@ export function buildMyStatus(
     const where = order.group != null ? `${groupLabel(order.group)} · ` : "";
     // Legen Eventpunkte die Platzierung fest, gehören die eigenen Punkte direkt zum Platz.
     const points = state.format !== "avg_stats" ? state.eventPointsByUser?.[userId] : undefined;
-    const pointsText = points !== undefined ? `${formatDecimal(points, 2)} Eventpunkte` : null;
+    const pointsText = points !== undefined ? `${formatDecimal(points, 2)} Punkte` : null;
     return {
       headline: `${where}Platz ${order.position} von ${order.of}`,
       detail: [pointsText, detail ?? (pointsText ? "alle Spiele gespielt" : "Alle Spiele gespielt")].filter(Boolean).join(" · "),

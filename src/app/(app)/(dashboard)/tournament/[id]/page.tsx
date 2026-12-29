@@ -110,7 +110,7 @@ import { parseScreenshotUrls, isParticipantEditLocked, submissionSubject } from 
 import { getWanderpocalHoldersMap } from "@/lib/get-wanderpocal-holders";
 import { getMinigamesConfig } from "@/lib/minigames-config";
 import { PREDICTION_MIN_WAGER } from "@/lib/predictions";
-import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, eventPointsActive, resolveRankStatField, type StatConfig } from "@/lib/series-event-points";
+import { computeEventPoints, computeTurnierpunkte, computeLiveLigaPunkte, applyEventStatOverride, eventPointsActive, resolveRankStatField, sumLabel, tableConfigForEvent, type StatConfig } from "@/lib/series-event-points";
 import { bestAvgTotalsIds, computeAvgTotals, parseEntryStats, readStatValue, resolveAvgRanking } from "@/lib/avg-stats";
 import { statRoundLabel, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
@@ -764,7 +764,14 @@ export default async function TournamentDetailPage({
   // Mit der Event-eigenen statConfigJson zusammengeführte Konfiguration — ausschließlich für die
   // Eventpunkte-Berechnung (Sieger-Ermittlung dieses einzelnen Events) und die Punkte-Anzeige je
   // Stat-Spalte, die sich direkt auf die Eventpunkte bezieht.
-  const turnierpunkteCfg: StatConfig = applyEventStatOverride(rawSeriesStatCfg, event.statConfigJson);
+  const frozenSeriesCfg = (() => {
+    try { return event.completionData ? (JSON.parse(event.completionData as string) as { frozenStatConfig?: StatConfig | null }).frozenStatConfig ?? null : null; }
+    catch { return null; }
+  })();
+  // Vor der Umstellung auf tableScoring abgeschlossen: weiter nach der damaligen Wertung anzeigen
+  const seriesCfgForEvent = rawSeriesStatCfg.tableScoring && frozenSeriesCfg && !frozenSeriesCfg.tableScoring ? frozenSeriesCfg : rawSeriesStatCfg;
+  const turnierpunkteCfg: StatConfig = applyEventStatOverride(seriesCfgForEvent, event.statConfigJson);
+  const pointsLabel = sumLabel(seriesCfgForEvent.tableScoring);
   const statPointsPer: Record<string, number> = (() => {
     const map: Record<string, number> = {};
     for (const s of turnierpunkteCfg.stats ?? []) if (s.field) map[s.field] = s.pointsPer;
@@ -783,18 +790,16 @@ export default async function TournamentDetailPage({
     seriesCfg: rawSeriesStatCfg as { winnerStatField?: string; defaultWinnerStatField?: string }, completionData: event.completionData,
   });
   // Multiplikator-Regeln (z.B. Rolle, Wellen): Auswahl beim Melden, multipliziert die Eventpunkte
-  const scoreFactors = usesEventPoints && format === SCORE_FACTOR_FORMAT ? turnierpunkteCfg.scoreFactors ?? [] : [];
+  const scoreFactors = (usesEventPoints || seriesCfgForEvent.tableScoring) && format === SCORE_FACTOR_FORMAT ? turnierpunkteCfg.scoreFactors ?? [] : [];
   const turnierpunkteByUser: Record<string, number> = usesEventPoints
     ? computeTurnierpunkte(event.matches, turnierpunkteCfg, format)
     : {};
+  // Tabellenpunkte dieses Termins (bei festem Spiel inkl. Event-eigener Einstellungen)
+  const tableCfg = tableConfigForEvent(rawSeriesStatCfg, event.statConfigJson, format);
   // Tatsächliche Wertung für "Wie wird gewertet?" — abgeschlossene Events mit der beim Abschluss
   // eingefrorenen Reihen-Konfiguration, wie computeEventPoints
-  const frozenSeriesCfg = (() => {
-    try { return event.completionData ? (JSON.parse(event.completionData as string) as { frozenStatConfig?: StatConfig | null }).frozenStatConfig ?? null : null; }
-    catch { return null; }
-  })();
   const scoringSummary = buildEventScoringSummary(
-    turnierpunkteCfg, event.series ? (frozenSeriesCfg ?? rawSeriesStatCfg) : null, payout, usesEventPoints, scoreFactors,
+    turnierpunkteCfg, event.series ? (frozenSeriesCfg ?? tableCfg) : null, payout, usesEventPoints, scoreFactors,
   );
   const rankStatField = usesEventPoints
     ? undefined
@@ -848,7 +853,7 @@ export default async function TournamentDetailPage({
   const liveLigaPunkte = event.series && isLigaPunkteLive
     ? computeLiveLigaPunkte(
         { registrations: event.registrations, matches: event.matches },
-        rawSeriesStatCfg,
+        tableCfg,
         leaderScoreByUser,
         avgLeaderIds,
       )
@@ -1709,6 +1714,7 @@ export default async function TournamentDetailPage({
             scoreFactors={scoreFactors}
             isLigaPunkteLive={isLigaPunkteLive}
             projectedWinnerIds={liveLigaPunkte?.projectedWinnerIds ?? []}
+            pointsLabel={pointsLabel}
             projectedWinnerBonusByUser={liveLigaPunkte?.projectedWinnerBonusByUser ?? {}}
             dominionResultByUser={dominionResultByUser}
             dominionThreshold={rawSeriesStatCfg.dominionBonus?.threshold}

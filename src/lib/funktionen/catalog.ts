@@ -132,7 +132,7 @@ export const FEATURES: FeatureDef[] = [
       "Belohnungen und Beiträge zum Event auf derselben Seite. Gibt es zu einem Event eine Geschichte in OMAgeddon, startest du sie dort.\n\n" +
       "In den Absprachen klärst du alles rund ums Event mit den anderen. Die Event-Leitung kann dort Umfragen starten, zum Beispiel zur ersten Map. " +
       "Abstimmen können alle Angemeldeten, und jeder sieht, wer wofür gestimmt hat.\n\n" +
-      "Bei manchen Skill-Index-Events gibt es Multiplikatoren auf deine Eventpunkte, zum Beispiel für deine Rolle, den Schwierigkeitsgrad oder die erreichte Welle. " +
+      "Bei manchen Skill-Index-Events gibt es Multiplikatoren auf deine Punkte, zum Beispiel für deine Rolle, den Schwierigkeitsgrad oder die erreichte Welle. " +
       "Du gibst sie beim Melden mit an, gerechnet wird automatisch — trag deine Werte also so ein, wie sie im Spiel stehen.",
     steps: ["Event öffnen", "Rechtzeitig einchecken", "Nach jedem Match das Ergebnis melden", "Am Ende Platzierung und Belohnung ansehen"],
   },
@@ -142,7 +142,9 @@ export const FEATURES: FeatureDef[] = [
     href: "/events", routes: ["/events/series"],
     body:
       "Eine Eventreihe fasst mehrere Termine zusammen, zum Beispiel einen wöchentlichen Spieleabend oder eine Turnier-Saison. " +
-      "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus.\n\n" +
+      "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus. " +
+      "Die Tabelle zeigt, an wie vielen Events du teilgenommen, wie viele du gewonnen und wie viele Tabellenpunkte du gesammelt hast. Alle weiteren Statistiken stehen in der „Vollständigen Tabelle“ darunter.\n\n" +
+      "Spielt eine Reihe immer dasselbe Spiel, sind alle Punkte Tabellenpunkte. Den Termin gewinnt, wer die meisten Stat-Punkte holt, oder wer bei der Statistik vorn liegt, die die Event-Leitung mit 🏆 markiert hat. Bei wechselnden Spielen bestimmen eigene Eventpunkte den Sieger eines Termins.\n\n" +
       "Bei manchen Reihen stimmt ihr über das Spiel jedes Termins ab. Auf der Eventseite hakst du alle Spiele an, die du spielen würdest, " +
       "und kannst selbst Spiele vorschlagen — sie stehen sofort zur Wahl. Legt die Reihe für einen Termin Genres fest, kommen nur Spiele " +
       "aus diesen Genres infrage; andere siehst du in der Liste ausgegraut. Auch OMA Blocks kann gewinnen, außer bei Terminen mit Teams: Dann spielt ihr ein Blocks-Turnier. Für welchen Wanderpokal der Termin zählt, steht dabei.",
@@ -165,8 +167,9 @@ export const FEATURES: FeatureDef[] = [
       "Bei Reihen gilt eine Bestätigung für die ganze Saison oder nur für den einzelnen Termin. " +
       "Das **Genre** legt fest, für welchen Wanderpokal das Event zählt: Es ist aus den Spielgenres vorausgewählt, wenn es eindeutig passt, sonst wählst du es selbst. " +
       "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +
-      "Im Skill-Index-Modus kannst du **Multiplikatoren** für die Eventpunkte einrichten. Wovon sie abhängen, legst du frei fest: eine Auswahl (Rolle, Schwierigkeitsgrad, Charakter), eine erreichte Zahl (Wellen, Level) oder Ja/Nein. " +
+      "Im Skill-Index-Modus kannst du **Multiplikatoren** für die Punkte einrichten. Bei Reihen mit festem Spiel zählen sie auch in der Reihentabelle. Wovon sie abhängen, legst du frei fest: eine Auswahl (Rolle, Schwierigkeitsgrad, Charakter), eine erreichte Zahl (Wellen, Level) oder Ja/Nein. " +
       "Mehrere Regeln werden miteinander multipliziert, und bei Auswahlen kann der Faktor je Statistik verschieden sein. " +
+      "Auf der Verwaltungsseite einer Reihe stehen unter den Terminen auch ihre **vergangenen Saisons**. " +
       "In den Absprachen auf der Eventseite startest du über den Knopf neben dem Nachrichtenfeld eine **Umfrage** für alle Angemeldeten. " +
       "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],

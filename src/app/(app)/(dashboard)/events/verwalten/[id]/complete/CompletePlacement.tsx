@@ -8,7 +8,7 @@ import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import { GripVertical } from "@/components/icons";
 import { Ban } from "@/components/icons";
 import { Trophy, AlertTriangle, AlertCircle, RotateCcw, Equal, Lock, Flame } from "@/components/icons";
-import { statDisplayName } from "@/lib/series-event-points";
+import { statDisplayName as statName } from "@/lib/series-event-points";
 import { inputCls, MEDALS, userName, Avatar } from "./complete-shared";
 import type { EventComplete } from "./useEventComplete";
 
@@ -36,6 +36,8 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
   // Sieger-Wertung kommt aus Format und Einstellungen von Event/Reihe — hier nur prüfen.
   // "Korrigieren" öffnet die Auswahl; ohne Vorgabe (kein Gewinner-Stat) muss gewählt werden.
   const [winnerEditing, setWinnerEditing] = useState(false);
+  const tableScoring = !!ctx.seriesStatConfig?.tableScoring;
+  const statDisplayName = (f: string) => statName(f, tableScoring);
   const hasWinnerPreset = isAvgFormat || !!winnerStatField;
   const showWinnerInputs = !winnerLocked && (winnerEditing || !hasWinnerPreset);
   return (
@@ -73,6 +75,7 @@ export default function CompletePlacement({ ctx }: { ctx: EventComplete }) {
                       : <>Gewinnt: {avgDirection === "high" ? "höchster" : "niedrigster"} Durchschnitt pro Runde</>
                     : <>Gewinnt: wer am meisten „{statDisplayName(winnerStatField)}“ hat</>}
                 </p>
+                {tableScoring && <p className="text-xs text-subtle">Die Reihentabelle zählt den Sieg automatisch unter „Event-Siege“.</p>}
                 {seriesStatFields.length > 0 && (
                   <p className="text-xs text-subtle">
                     Reihen-Tabelle: {seriesWinnerTargetField ? <>Sieg zählt als „{seriesWinnerTargetField}“</> : "Sieg wird nicht gezählt"}

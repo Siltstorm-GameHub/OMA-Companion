@@ -13,6 +13,7 @@ type RewardsConfig = { participationCoins: number; participationRankPts?: number
 type PollConfig = { enabled: boolean; question: string; coins: number; rankPoints: number };
 type MultiPollConfig = { label: string; question: string; coins: number; rankPoints: number; type: "player" | "spectator" };
 type SeriesStatConfig = {
+  tableScoring?: boolean;
   participationPoints: number;
   participationCoins?: number;
   spectatorParticipationCoins?: number;

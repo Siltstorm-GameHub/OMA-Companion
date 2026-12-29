@@ -50,7 +50,7 @@ export default function CompleteExtras({ ctx }: { ctx: EventComplete }) {
                       <span className="text-sm text-fg flex-1 truncate">{userName(u)}</span>
                       {winnerStatField && userStats[u.id]?.[winnerStatField] != null && (
                         <span className="text-xs text-subtle tabular-nums shrink-0">
-                          {formatDecimal(userStats[u.id][winnerStatField] ?? 0)} {statDisplayName(winnerStatField)}
+                          {formatDecimal(userStats[u.id][winnerStatField] ?? 0)} {statDisplayName(winnerStatField, seriesStatConfig?.tableScoring)}
                         </span>
                       )}
                     </label>

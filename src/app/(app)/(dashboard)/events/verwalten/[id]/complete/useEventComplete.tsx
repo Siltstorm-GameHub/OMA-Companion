@@ -183,7 +183,8 @@ export function useEventComplete({
   const [loading, setLoading] = useState(false);
 
   /* ── Derived ── */
-  const seriesStatFields = (seriesStatConfig?.stats ?? []).map(s => s.field);
+  // Festes Spiel: Event-Siege zählt die Reihentabelle selbst, es gibt nichts auszuwählen
+  const seriesStatFields = seriesStatConfig?.tableScoring ? [] : (seriesStatConfig?.stats ?? []).map(s => s.field);
 
   /* ── Dominion Bonus ── */
   const dominionCfg = seriesStatConfig?.dominionBonus;

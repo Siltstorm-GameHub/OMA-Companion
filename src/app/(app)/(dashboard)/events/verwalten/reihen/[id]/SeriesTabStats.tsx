@@ -11,15 +11,17 @@ import { deriveEventStatFields } from "@/lib/series-stat-fields";
 import { EVENTPUNKTE_LABEL, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { inputCls, Section } from "./series-shared";
 import type { SeriesDetail } from "./useSeriesDetail";
-import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
+import { canPickDecidingStat, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 /** Teil des Reiters "Wertung" (SeriesTabScoring): Statistiken, Sieger-Ermittlung, Dominion Bonus. */
 export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
-  const { fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
+  const { tableScoring, fixedFormat, isTournamentSeries, isArchived, statRows, setStatRows, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, eventStatFields, winnerStatField, setWinnerStatField, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, polls, termTemplate, aliasSection } = ctx;
   const ruleCat = ruleCategory(ctx.category, !!ctx.squadId);
   // Eventpunkte wirken nur, wenn die Summe der Eventpunkte (oder niemand) den Sieger bestimmt —
   // entscheidet ein Stat (z. B. Kills), sind die Punkte am Stat reine Tabellenpunkte (lib/series-event-points.ts → eventPointsActive)
   const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
+  // 🏆 wirkt nur, wo die Statistiken den Platz bestimmen (nicht bei Turnierbaum, Liga und Durchschnitt)
+  const deciderAvailable = isTournamentSeries && canPickDecidingStat(fixedFormat);
   return (
     <>
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
@@ -27,7 +29,13 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               Event und (gleich oder mit ⇄ abweichend) für die Reihentabelle */}
           <Section title="Statistiken">
             <p className="text-xs text-subtle mb-2">
-              {eventPointsUsed
+              {tableScoring
+                ? <>Werden in jedem Event der Reihe erfasst. Die Punkte sind <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle. {deciderAvailable
+                    ? winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT
+                      ? <>Den Platz im Termin entscheidet „{winnerStatField}“ (🏆).</>
+                      : <>Den Platz im Termin entscheidet die Summe der Stat-Punkte. Mit 🏆 entscheidet stattdessen ein einzelner Stat.</>
+                    : <>Den Platz im Termin entscheidet das Format.</>} Den Sieg zählt die Tabelle automatisch unter „Event-Siege“, Punkte dafür legst du beim 1. Platz fest.</>
+                : eventPointsUsed
                 ? <>Werden in jedem Event der Reihe erfasst. Die Punkte sind <strong className="text-muted">Eventpunkte</strong> (ihre Summe entscheidet den Platz im Termin) und zählen gleichzeitig als <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle — mit ⇄ legst du eigene Tabellenpunkte fest.</>
                 : <>Werden in jedem Event der Reihe erfasst. Den Platz im Termin entscheidet „{winnerStatField}“ (Sieger-Ermittlung), daher sind die Punkte hier reine <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle.</>}
               {" "}Zusatz-Stats nur für ein einzelnes Event ergänzt du dort im Reiter „Spielplan“.
@@ -41,20 +49,25 @@ export default function SeriesTabStats({ ctx }: { ctx: SeriesDetail }) {
               showLeagueOverride
               eventPointsUsed={eventPointsUsed}
               showLatestToggle
+              tableScoring={tableScoring}
+              decidingField={winnerStatField}
+              onDecidingFieldChange={setWinnerStatField}
+              showWinnerToggle={!tableScoring || deciderAvailable}
               // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (ohne festes Format: je Termin möglich)
               showMatchWinToggle={isTournamentSeries && (!fixedFormat || supportsMatchWin(fixedFormat))}
             />
-            <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts} className={inputCls} />
+            <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts} tableScoring={tableScoring} className={inputCls} />
             {isTournamentSeries && (!fixedFormat || fixedFormat === SCORE_FACTOR_FORMAT) && (
               <div className="mt-3 pt-3 border-t border-line">
-                <ScoreFactorEditor value={scoreFactors} onChange={setScoreFactors} statFields={eventStatFields}
-                  warning={!eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
+                <ScoreFactorEditor value={scoreFactors} onChange={setScoreFactors} statFields={eventStatFields} tableScoring={tableScoring}
+                  warning={!tableScoring && !eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
                   hint={fixedFormat ? "Einzelne Termine können abweichen (Reiter „Spielplan“)." : "Gilt für Termine im Skill-Index-Modus, einzelne können abweichen (Reiter „Spielplan“)."} />
               </div>
             )}
           </Section>
 
-          {eventStatFields.length > 0 && (
+          {/* Nur ohne festes Spiel — sonst entscheidet das 🏆 an der Statistik */}
+          {!tableScoring && eventStatFields.length > 0 && (
             <Section title="Sieger-Ermittlung">
               <p className="text-xs text-subtle mb-2">
                 Welcher Stat bestimmt den Sieger eines Events? Der Spieler mit dem höchsten Wert gewinnt.

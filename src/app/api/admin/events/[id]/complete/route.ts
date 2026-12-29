@@ -20,10 +20,11 @@ import { expandTeamRanking } from "@/lib/teams-shared";
 import { creditEventQuests } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
 import { pinScoreFactors } from "@/lib/score-factor-active";
-import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
+import { applyEventStatOverride, computeTurnierpunkte, hasEventPoints, tableConfigForEvent, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
 import { bestAvgTotalsIds, computeAvgTotals, parseAvgDirection, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
 
 type SeriesStatConfig = {
+  tableScoring?: boolean;           // Reihe mit festem Spiel, siehe lib/table-scoring.ts
   participationPoints: number;
   spectatorParticipationPoints?: number;
   participationCoins?: number;
@@ -350,19 +351,26 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // bestimmt nur die Eventpunkte (Sieger-Ermittlung dieses Events), nicht die echten Tabellenpunkte der
   // Reihe. Sonst würden rotierende Spiele mit ihren eigenen Punktewerten die seriesweite Reihentabelle
   // verzerren, siehe computeTurnierpunkte.
+  const isReEdit = !!event.completionData;
+  const oldCompletion: Record<string, unknown> = isReEdit
+    ? (() => { try { return JSON.parse(event.completionData as string); } catch { return {}; } })()
+    : {};
+
+  // Ausnahme festes Spiel (tableScoring): Dort bestimmt dieselbe Summe Platz und Tabellenpunkte, die
+  // Event-eigenen Einstellungen gehören also dazu (tableConfigForEvent).
+  const oldFrozenCfg = (oldCompletion.frozenStatConfig ?? null) as SeriesStatConfig | null;
   const statCfg: SeriesStatConfig = (() => {
     try {
-      const cfg = event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : {};
+      const raw = event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : {};
+      // Gespielt nach alter Wertung, nur die Umfrage läuft noch: nach den alten Regeln zu Ende bringen
+      const pollPhaseOnly = oldCompletion.gamePhaseComplete === true && oldCompletion.pollPhaseComplete === false;
+      const cfg = pollPhaseOnly && raw.tableScoring && oldFrozenCfg && !oldFrozenCfg.tableScoring
+        ? oldFrozenCfg : tableConfigForEvent(raw, event.statConfigJson, event.format);
       // Team-Reihe: nichts in die globale Rangliste übertragen (Altbestand; neue Abschlüsse übertragen nie)
       return isTeamEvent ? { ...cfg, transferToGlobalRanking: false } : cfg;
     }
     catch { return {} as SeriesStatConfig; }
   })();
-
-  const isReEdit = !!event.completionData;
-  const oldCompletion: Record<string, unknown> = isReEdit
-    ? (() => { try { return JSON.parse(event.completionData as string); } catch { return {}; } })()
-    : {};
 
   // Ob überhaupt eine Legacy-Einzel-Umfrage konfiguriert ist. Nötig, um zu wissen, ob ein fehlender
   // Poll-Sieger "noch offen" oder schlicht "nicht vorhanden" bedeutet.
@@ -697,6 +705,12 @@ async function completeEvent(req: NextRequest, eventId: string) {
     } else {
       (body.finalRanking ?? []).filter(id => registeredSet.has(id)).forEach((userId, i) => placed.push({ userId, place: i + 1 }));
     }
+    // Festes Spiel: Die Siegprämie steckt im 1. Platz, also muss jeder Sieger ihn haben (z.B. Turnierbaum
+    // oder Team-Lineup ohne mitgeschickte Rangliste)
+    if (statCfg.tableScoring) {
+      const ranked = new Set(placed.map(p => p.userId));
+      for (const userId of eventWinnerIds) if (!ranked.has(userId)) placed.push({ userId, place: 1 });
+    }
     for (const { userId, place } of placed) {
       if (excludedSet.has(userId)) continue;
       const pts = table.find(p => p.place === place)?.points ?? 0;
@@ -911,7 +925,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
     }
 
     // Determine which series stat fields get +1 for event winners (hoisted for use in dominion check)
-    const winnerTargetKeys: string[] = statCfg.winnerStatKeys
+    // Festes Spiel: keine — Eventsiege zählt die Reihentabelle selbst (EVENT_WINS_FIELD)
+    const winnerTargetKeys: string[] = statCfg.tableScoring ? [] : statCfg.winnerStatKeys
       ?? (statCfg.winnerSeriesStatKey
         ? [statCfg.winnerSeriesStatKey]
         : (body.seriesWinnerTargetField ? [body.seriesWinnerTargetField] : []));
@@ -1064,9 +1079,11 @@ async function completeEvent(req: NextRequest, eventId: string) {
     {
       const oldWinnerIds: string[] = (oldCompletion.eventWinnerIds as string[] | undefined) ??
         (oldCompletion.eventWinnerId ? [oldCompletion.eventWinnerId as string] : []);
-      const keysToRollback = winnerTargetKeys.length > 0
-        ? winnerTargetKeys
-        : (oldWinnerTargetField ? [oldWinnerTargetField] : []);
+      // Nach der Umstellung auf tableScoring: mit den Siegeszählern der damaligen Wertung zurückbuchen
+      const oldKeys = statCfg.tableScoring ? oldFrozenCfg?.winnerStatKeys ?? [] : winnerTargetKeys;
+      const keysToRollback = oldKeys.length > 0
+        ? oldKeys
+        : (oldWinnerTargetField && !oldFrozenCfg?.tableScoring ? [oldWinnerTargetField] : []);
       for (const uid of oldWinnerIds) {
         for (const key of keysToRollback) addToUser(uid, key, -1);
       }

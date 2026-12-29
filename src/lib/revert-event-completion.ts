@@ -416,7 +416,9 @@ export async function revertEventCompletion(eventId: string, opts: RevertOptions
           sub(cd.mvpUserId, statCfg.mvpStatField, 1);
         }
 
-        const winnerTargetKeys: string[] = statCfg.winnerStatKeys
+        // Siegeszähler der Wertung, mit der abgeschlossen wurde (nach Umstellung auf tableScoring fehlen sie in der Reihe)
+        const frozen = (cd as { frozenStatConfig?: { tableScoring?: boolean; winnerStatKeys?: string[] } | null }).frozenStatConfig;
+        const winnerTargetKeys: string[] = frozen?.tableScoring ? [] : frozen?.winnerStatKeys ?? statCfg.winnerStatKeys
           ?? (statCfg.winnerSeriesStatKey ? [statCfg.winnerSeriesStatKey] : (cd.seriesWinnerTargetField ? [cd.seriesWinnerTargetField] : []));
         const eventWinnerIds = cd.eventWinnerIds ?? (cd.eventWinnerId ? [cd.eventWinnerId] : []);
         for (const uid of eventWinnerIds) {

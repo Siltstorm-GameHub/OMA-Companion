@@ -14,7 +14,7 @@ type TpSource = { label: string; value: string; note?: string; tab?: SettingsTab
 /** Alle Quellen für Tabellenpunkte auf einen Blick — eingestellt wird jeweils am verlinkten Ort. */
 function TablePointsOverview({ ctx }: { ctx: SeriesDetail }) {
   const { statRows, statParticipationPts, statSpectatorPts, eventPlacementPoints, polls, dominionEnabled, dominionThreshold,
-    dominionSeriesPoints, initialStatCfg, winnerStatField, setActiveSettingsTab } = ctx;
+    dominionSeriesPoints, statMatchParticipationPts, tableScoring, initialStatCfg, winnerStatField, setActiveSettingsTab } = ctx;
   const rows = statRows.filter(r => r.field.trim());
   const sources: TpSource[] = [];
   if (statParticipationPts > 0) sources.push({ label: "Teilnahme", value: `+${statParticipationPts}`, tab: "scoring" });
@@ -26,6 +26,7 @@ function TablePointsOverview({ ctx }: { ctx: SeriesDetail }) {
     const label = r.isWinnerStat ? `Event-Sieg (auf „${r.field}“)` : r.isMatchWinStat ? `Match Win (auf „${r.field}“)` : `je ${r.field}`;
     sources.push({ label, value: `+${r.pointsPer}`, note: r.latest ? "neuester Wert statt Summe" : undefined, tab: "scoring" });
   }
+  if (tableScoring && statMatchParticipationPts) sources.push({ label: "je gespieltes Match", value: `+${statMatchParticipationPts}`, tab: "scoring" });
   const mvp = (initialStatCfg as { mvpStatField?: string }).mvpStatField;
   const mvpRow = mvp ? rows.find(r => r.field === mvp) : undefined;
   if (mvpRow && mvpRow.pointsPer) sources.push({ label: `MVP (auf „${mvp}“)`, value: `+${mvpRow.pointsPer}`, note: "wird beim Abschluss gewählt" });
@@ -41,7 +42,7 @@ function TablePointsOverview({ ctx }: { ctx: SeriesDetail }) {
     <div className="space-y-2">
       <p className="text-xs text-subtle">
         Alles, was in die Gesamttabelle der Reihe zählt. Münzen und Rang-Punkte gibt es getrennt davon je Termin.
-        {winnerStatField && <> Den Platz im Termin entscheidet „{winnerStatField === "Turnierpunkte" ? "Summe der Eventpunkte" : winnerStatField}“.</>}
+        {winnerStatField && <> Den Platz im Termin entscheidet „{winnerStatField === "Turnierpunkte" ? (tableScoring ? "Summe der Stat-Punkte" : "Summe der Eventpunkte") : winnerStatField}“.</>}
       </p>
       {sources.length === 0 ? (
         <p className="text-sm text-muted">Noch keine Tabellenpunkte eingestellt.</p>

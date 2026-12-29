@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/db-push.mjs && prisma generate && npx tsx scripts/seed-notification-rules.ts && npx tsx scripts/seed-own-games.ts && next build",
+    "build": "node scripts/db-push.mjs && prisma generate && npx tsx scripts/seed-notification-rules.ts && npx tsx scripts/seed-own-games.ts && npx tsx scripts/convert-table-scoring.ts && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",

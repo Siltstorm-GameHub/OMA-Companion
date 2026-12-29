@@ -12,6 +12,7 @@ import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 import { applyEventStatOverride, eventPointsActive } from "@/lib/series-event-points";
 
 type SeriesCfg = {
+  tableScoring?: boolean;
   stats?: { field: string; pointsPer: number; eventPointsPer?: number }[];
   placementPoints?: Record<string, number>;
   matchWinStatKeys?: string[];
@@ -40,7 +41,7 @@ export function tracksMatchWin(ev: {
   let statFields: string[] = [];
   try { statFields = ev.statFields ? JSON.parse(ev.statFields) : []; } catch { statFields = []; }
   const cfg = applyEventStatOverride({ ...(raw ?? {}), stats: raw?.stats ?? [] }, ev.statConfigJson);
-  const pointsActive = eventPointsActive(cfg, {
+  const pointsActive = raw?.tableScoring || eventPointsActive(cfg, {
     statFields,
     seriesEventConfigJson: ev.seriesEventConfigJson,
     seriesCfg: raw,

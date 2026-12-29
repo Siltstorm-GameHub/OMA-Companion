@@ -10,7 +10,7 @@ import type { EventWizard } from "../useEventWizard";
 import { dominionTriggerOptions } from "@/lib/dominion-triggers";
 import ScoreFactorEditor from "@/components/admin/ScoreFactorEditor";
 import { SCORE_FACTOR_FORMAT } from "@/lib/score-factor";
-import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
+import { canPickDecidingStat, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
 // ── Step 3 (Series): Statistiken & Events ────────────────────────────────────
 // EINE Statistik-Liste für die ganze Reihe: Was hier steht, wird in jedem Event erfasst, zählt mit
@@ -22,6 +22,9 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
   const matchWinStatKeys = statRows.filter(r => r.isMatchWinStat).map(r => r.field);
   // Eventpunkte wirken nur, wenn ihre Summe (oder niemand) den Sieger bestimmt — sonst sind die Punkte reine Tabellenpunkte
   const eventPointsUsed = !winnerStatField || winnerStatField === TURNIERPUNKTE_STAT;
+  // Festes Spiel: nur Tabellenpunkte, 🏆 markiert den entscheidenden Stat (lib/table-scoring.ts)
+  const tableScoring = !variousGames;
+  const deciderAvailable = eventType === "tournament" && canPickDecidingStat(seriesFormat);
   return (
     <div className="space-y-6">
       <div>
@@ -37,8 +40,14 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
       <div className="rounded-control p-4 border border-warning/30 bg-amber-500/5 space-y-2">
         <p className="text-sm font-medium text-amber-300">Statistiken</p>
         <p className="text-xs text-subtle">
-          Diese Werte trägst du <strong className="text-muted">in jedem Event</strong> ein.{" "}
-          {eventPointsUsed
+          {!tableScoring && <>Diese Werte trägst du <strong className="text-muted">in jedem Event</strong> ein.{" "}</>}
+          {tableScoring
+            ? <>Werden in jedem Event der Reihe erfasst. Die Punkte sind <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle. {deciderAvailable
+                ? winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT
+                  ? <>Den Platz im Termin entscheidet „{winnerStatField}“ (🏆).</>
+                  : <>Den Platz im Termin entscheidet die Summe der Stat-Punkte. Mit 🏆 entscheidet stattdessen ein einzelner Stat.</>
+                : <>Den Platz im Termin entscheidet das Format.</>} Den Sieg zählt die Tabelle automatisch unter „Event-Siege“, Punkte dafür legst du beim 1. Platz fest.</>
+            : eventPointsUsed
             ? <>Die Punkte pro Einheit sind <strong className="text-muted">Eventpunkte</strong> (ihre Summe entscheidet den Platz im Termin) und zählen gleichzeitig als <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle — mit ⇄ legst du eigene Tabellenpunkte fest.</>
             : <>Den Platz im Termin entscheidet „{winnerStatField}“ (Sieger-Ermittlung unten), daher sind die Punkte pro Einheit reine <strong className="text-muted">Tabellenpunkte</strong> für die Reihentabelle.</>}
           {" "}„Teilnahme“ wird automatisch gezählt.
@@ -55,7 +64,10 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
             setStatRows(rows);
             if (winnerStatField && winnerStatField !== TURNIERPUNKTE_STAT && !rows.some(r => r.field === winnerStatField && !r.isWinnerStat && !r.isMatchWinStat)) setWinnerStatField("");
           }}
-          showWinnerToggle={eventType === "tournament"}
+          showWinnerToggle={eventType === "tournament" && (!tableScoring || deciderAvailable)}
+          tableScoring={tableScoring}
+          decidingField={winnerStatField}
+          onDecidingFieldChange={setWinnerStatField}
           // Match Wins gibt es nur bei Punktewertung/Durchschnittswerten (bzw. wechselnden Spielen/Formaten)
           showMatchWinToggle={eventType === "tournament" && (variousGames || supportsMatchWin(seriesFormat))}
           showLeagueOverride
@@ -72,19 +84,19 @@ export default function StepSeriesEventSettings({ w }: { w: EventWizard }) {
           </p>
         )}
         {eventType === "tournament" && (
-          <MatchParticipationField value={statMatchParticipationPts} onChange={setStatMatchParticipationPts}
+          <MatchParticipationField tableScoring={tableScoring} value={statMatchParticipationPts} onChange={setStatMatchParticipationPts}
             className={inputCls} style={inputStyle} />
         )}
         {eventType === "tournament" && (variousGames || seriesFormat === SCORE_FACTOR_FORMAT) && (
           <div className="mt-3 pt-3 border-t border-line">
-            <ScoreFactorEditor value={w.scoreFactors} onChange={w.setScoreFactors} statFields={eventStatFields}
-              warning={!eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
+            <ScoreFactorEditor tableScoring={tableScoring} value={w.scoreFactors} onChange={w.setScoreFactors} statFields={eventStatFields}
+              warning={!tableScoring && !eventPointsUsed ? `Den Platz im Termin entscheidet „${winnerStatField}“, nicht die Eventpunkte. Multiplikatoren wirken erst, wenn du die Sieger-Ermittlung auf Eventpunkte stellst.` : null}
               hint={variousGames ? "Gilt für Termine im Skill-Index-Modus, einzelne können abweichen." : "Einzelne Termine können abweichen."} />
           </div>
         )}
       </div>
 
-      {eventStatFields.length > 0 && (
+      {!tableScoring && eventStatFields.length > 0 && (
         <div className="rounded-control p-4 border border-primary/20 bg-primary/5 space-y-3">
           <p className="text-sm font-medium text-primary-fg">🏆 Sieger-Ermittlung</p>
           <p className="text-xs text-subtle">

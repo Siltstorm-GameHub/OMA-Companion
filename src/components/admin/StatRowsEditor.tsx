@@ -23,6 +23,9 @@ export default function StatRowsEditor({
   showLeagueOverride = false,
   showLatestToggle = false,
   eventPointsUsed = true,
+  tableScoring = false,
+  decidingField = "",
+  onDecidingFieldChange,
   accentClassName = "text-primary hover:text-primary-fg",
   inputClassName = "rounded-lg px-3 py-2 text-sm text-white outline-none bg-gray-800 border border-gray-700 focus:border-primary/50 transition-colors",
   inputStyle,
@@ -38,13 +41,20 @@ export default function StatRowsEditor({
   /** false = ein Sieger-Stat entscheidet den Platz, Eventpunkte wirken nicht: die Punkte sind dann reine
    *  Tabellenpunkte, ⇄ entfällt (bestehende abweichende Werte bleiben sichtbar) */
   eventPointsUsed?: boolean;
+  /** Reihe mit festem Spiel (lib/table-scoring.ts): nur Tabellenpunkte, 🏆 = dieser Stat entscheidet den
+   *  Platz im Termin (höchstens einer, decidingField) */
+  tableScoring?: boolean;
+  decidingField?: string;
+  onDecidingFieldChange?: (field: string) => void;
   accentClassName?: string;
   inputClassName?: string;
   /** Für Hosts mit eigenem inline-Style statt reiner Tailwind-Klassen (z.B. der Erstellungs-Wizard). */
   inputStyle?: React.CSSProperties;
 }) {
   function update(i: number, patch: Partial<StatRow>) {
+    const renamesDecider = tableScoring && !!decidingField && rows[i].field === decidingField && patch.field !== undefined;
     onChange(rows.map((r, ri) => (ri === i ? { ...r, ...patch } : r)));
+    if (renamesDecider) onDecidingFieldChange?.(patch.field!);
   }
   function remove(i: number) {
     onChange(rows.filter((_, ri) => ri !== i));
@@ -55,10 +65,10 @@ export default function StatRowsEditor({
 
   const isDivergent = (r: StatRow) => typeof r.eventPointsPer === "number";
   /** Punkte, die im Event gelten (Hauptfeld) */
-  const eventPoints = (r: StatRow) => (isDivergent(r) ? r.eventPointsPer! : r.pointsPer);
+  const eventPoints = (r: StatRow) => (isDivergent(r) && !tableScoring ? r.eventPointsPer! : r.pointsPer);
   function setEventPoints(i: number, v: number) {
     const r = rows[i];
-    update(i, isDivergent(r) ? { eventPointsPer: v } : { pointsPer: v });
+    update(i, isDivergent(r) && !tableScoring ? { eventPointsPer: v } : { pointsPer: v });
   }
   function toggleDivergent(i: number) {
     const r = rows[i];
@@ -72,7 +82,7 @@ export default function StatRowsEditor({
   }
 
   // ⇄ nur, wenn Eventpunkte überhaupt wirken — oder eine Zeile schon abweicht (nicht still verwerfen)
-  const overrideAvailable = (r: StatRow) => showLeagueOverride && (eventPointsUsed || isDivergent(r));
+  const overrideAvailable = (r: StatRow) => !tableScoring && showLeagueOverride && (eventPointsUsed || isDivergent(r));
   const anyOverride = rows.some(overrideAvailable);
 
   const toggleCls = (on: boolean) => `shrink-0 text-base transition-opacity ${on ? "opacity-100" : "opacity-30 hover:opacity-60"}`;
@@ -81,8 +91,8 @@ export default function StatRowsEditor({
     <div className="space-y-1.5">
       {rows.length > 0 && (
         <p className="text-xs text-gray-500">
-          {showLeagueOverride && !eventPointsUsed ? "Feldname → Tabellenpunkte pro Einheit" : showLeagueOverride ? "Feldname → Eventpunkte pro Einheit (gelten auch als Tabellenpunkte)" : "Feldname → Punkte pro Einheit"}
-          {showWinnerToggle && " — 🏆 = +1 bei Event-Sieg"}
+          {tableScoring || (showLeagueOverride && !eventPointsUsed) ? "Feldname → Tabellenpunkte pro Einheit" : showLeagueOverride ? "Feldname → Eventpunkte pro Einheit (gelten auch als Tabellenpunkte)" : "Feldname → Punkte pro Einheit"}
+          {showWinnerToggle && (tableScoring ? " — 🏆 = entscheidet den Platz im Termin" : " — 🏆 = +1 bei Event-Sieg")}
           {showMatchWinToggle && " — ⚔️ = +1 pro Match Win aus einzelnen Runden"}
           {anyOverride && " — ⇄ = eigene Tabellenpunkte für die Reihentabelle"}
           {showLatestToggle && " — ⟳ = in der Reihentabelle der neueste Wert statt Summe"}
@@ -110,12 +120,22 @@ export default function StatRowsEditor({
                 onChange={e => setEventPoints(i, Number(e.target.value))}
                 placeholder="Pkt./Einheit"
                 aria-label="Punkte pro Einheit"
-                title={isDivergent(row) ? "Eventpunkte (nur im Event)" : showLeagueOverride && !eventPointsUsed ? "Tabellenpunkte (Reihentabelle)" : "Eventpunkte im Event und Tabellenpunkte in der Reihentabelle"}
+                title={tableScoring ? "Tabellenpunkte (Reihentabelle)" : isDivergent(row) ? "Eventpunkte (nur im Event)" : showLeagueOverride && !eventPointsUsed ? "Tabellenpunkte (Reihentabelle)" : "Eventpunkte im Event und Tabellenpunkte in der Reihentabelle"}
                 className={`${inputClassName} w-full text-center`}
                 style={inputStyle}
               />
             </div>
-            {showWinnerToggle && (
+            {showWinnerToggle && tableScoring && !row.isWinnerStat && !row.isMatchWinStat && (
+              <button type="button"
+                title={row.field === decidingField ? "Entscheidet den Platz im Termin. Klicken, damit die Summe der Stat-Punkte entscheidet" : "Dieser Stat soll den Platz im Termin entscheiden"}
+                aria-pressed={!!row.field && row.field === decidingField}
+                disabled={!row.field.trim()}
+                onClick={() => onDecidingFieldChange?.(row.field === decidingField ? "" : row.field)}
+                className={toggleCls(!!row.field && row.field === decidingField)}>
+                🏆
+              </button>
+            )}
+            {showWinnerToggle && !tableScoring && (
               <button type="button"
                 title="Dieser Stat bekommt +1, wenn ein Spieler ein Event in dieser Reihe gewinnt"
                 onClick={() => update(i, { isWinnerStat: !row.isWinnerStat })}
@@ -156,13 +176,19 @@ export default function StatRowsEditor({
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
+          {tableScoring && row.isWinnerStat && (
+            <p className="pl-3 text-xs text-amber-300/80">
+              Dieser Stat zählt bisher Event-Siege. Das macht die Reihentabelle jetzt selbst: Beim Speichern entfällt er,
+              und seine Punkte wandern auf den 1. Platz.
+            </p>
+          )}
           {showLatestToggle && row.latest && (
             <p className="pl-3 text-xs text-amber-300/80">
               ⟳ Reihentabelle: neuester Wert statt Summe — es zählt der Wert aus dem jüngsten Event (im Event der höchste
               gemeldete), Tabellenpunkte nur einmal darauf.
             </p>
           )}
-          {showLeagueOverride && isDivergent(row) && (
+          {!tableScoring && showLeagueOverride && isDivergent(row) && (
             <div className="flex items-center gap-2 pl-3">
               <span className="flex-1 text-xs text-indigo-300/80 text-right">
                 Tabellenpunkte (Reihentabelle)

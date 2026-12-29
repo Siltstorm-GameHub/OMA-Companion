@@ -5,6 +5,7 @@
 import {
   computeStatStandings, mergeStandingRows,
   type LegacyStandingRow, type SeriesEventForStandings, type SeriesStandingRow, type StatConfig,
+  EVENT_WINS_FIELD,
 } from "./series-event-points";
 import { parseGroupStageConfig, type GroupStageConfig } from "./tournaments/groupStage";
 import { sanitizeCheckInMinutes } from "./checkin";
@@ -100,11 +101,17 @@ type SeasonInput = {
  *  (aktive Saison oder Abschluss vor Einführung der Endtabelle) live berechnet — jeweils mit der
  *  Konfiguration und dem Altstand DIESER Saison. */
 export function seasonStandings(season: SeasonInput): SeriesStandingRow[] {
+  const live = () => computeStatStandings(season.events, parseStatConfig(season.seriesStatConfig), parseLegacyStandings(season.legacyStandings)).rows;
   if (season.status === "archived") {
     const snap = parseSeriesCompletion(season.seriesCompletionData).finalStandings;
-    if (snap?.rows) return snap.rows;
+    if (snap?.rows) {
+      // Ältere Endtabellen kennen die Spalte "Event-Siege" noch nicht — nur diese Zahl nachtragen
+      if (snap.rows.some(r => r.stats[EVENT_WINS_FIELD])) return snap.rows;
+      const wins = new Map(live().map(r => [r.userId, r.stats[EVENT_WINS_FIELD] ?? 0]));
+      return snap.rows.map(r => wins.get(r.userId) ? { ...r, stats: { ...r.stats, [EVENT_WINS_FIELD]: wins.get(r.userId)! } } : r);
+    }
   }
-  return computeStatStandings(season.events, parseStatConfig(season.seriesStatConfig), parseLegacyStandings(season.legacyStandings)).rows;
+  return live();
 }
 
 /** Endplatzierung je User aus dem Saison-Abschluss (Gleichstand = gleicher Platz). */

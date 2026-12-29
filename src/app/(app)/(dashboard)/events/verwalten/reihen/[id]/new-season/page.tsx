@@ -1,6 +1,7 @@
 import { normalizeCategory } from "@/lib/event-category";
 import { sanitizeScoreFactors } from "@/lib/score-factor";
 import { requireRole } from "@/lib/roles";
+import { toTableScoring } from "@/lib/table-scoring";
 import { parsePollWinnerReward } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
@@ -110,7 +111,10 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
   });
 
   const statCfg: StatConfig = (() => {
-    try { return series.seriesStatConfig ? JSON.parse(series.seriesStatConfig) : {}; } catch { return {}; }
+    try {
+      const cfg = series.seriesStatConfig ? JSON.parse(series.seriesStatConfig) : {};
+      return series.fixedGame ? toTableScoring(cfg) : cfg;
+    } catch { return {}; }
   })();
   const polls = parsePollConfigs(series.pollsConfigJson ?? series.pollConfigJson);
 

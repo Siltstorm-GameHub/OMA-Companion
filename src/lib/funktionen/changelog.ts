@@ -30,6 +30,19 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "events-verwalten", kind: "update",
+    text: "Beim Verwalten einer Eventreihe siehst du jetzt auch ihre abgeschlossenen Saisons mit Sieger und kannst sie direkt öffnen.",
+  },
+  {
+    date: "2026-12-29", feature: "eventreihen", kind: "update",
+    text: "Bei Reihen mit festem Spiel gibt es nur noch eine Punktart: Tabellenpunkte. Gewonnene Termine stehen in der neuen Spalte „Event-Siege“.",
+    details: "- Den Termin gewinnt, wer die meisten Stat-Punkte holt. Ist eine Statistik mit 🏆 markiert, entscheidet stattdessen sie.\n- Punkte für den Sieg gibt es über den 1. Platz.\n- Punkte je gespieltem Match und Multiplikatoren zählen jetzt auch in der Reihentabelle.\n- Abgeschlossene Termine behalten Sieger und Punkte.\n- Bei Reihen mit wechselnden Spielen bleibt alles, wie es war.",
+  },
+  {
+    date: "2026-12-29", feature: "eventreihen", kind: "update",
+    text: "Die Tabelle einer Eventreihe zeigt jetzt auf einen Blick Teilnahmen, Event-Siege und Tabellenpunkte. Die Vollständige Tabelle nutzt am PC die ganze Seitenbreite, damit du alle Statistiken gut lesen kannst.",
+  },
+  {
     date: "2026-12-29", feature: "omageddon", kind: "neu",
     text: "Geschichten in OMAgeddon können jetzt an drei neuen Orten spielen: im LAN-Keller, auf dem Bolzplatz und in Kleinholz’ Schreinerei. Dazu kommen vier neue Gegner.",
     details: "- **LAN-Keller:** Ab und zu fällt der Strom aus. Dann siehst du nur noch, was direkt um dich herum ist.\n- **Bolzplatz:** Schubs den riesigen Ball an, er überrollt Gegner. Für Tore gibt es im Lauf ein paar Münzen.\n- **Schreinerei:** Förderbänder schieben dich und die Gegner zur Seite.\n- **Kabelsalat:** Zwei Stecker mit einem Kabel dazwischen, das unter Strom steht.\n- **Offenes Mikro:** Bellt laut. Lauf durch die Lücke im Schallring.\n- **Camper:** Nur zu treffen, wenn er aus seinem Zelt schaut.\n- **Update:** Besiege es, bevor der Balken voll ist, sonst werden die Gegner in seiner Nähe stärker.\n\nIm Endlos-Modus und im Wochenlauf kommen sie nicht vor.",

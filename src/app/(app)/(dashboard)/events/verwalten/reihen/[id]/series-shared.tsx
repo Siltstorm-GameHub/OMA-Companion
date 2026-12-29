@@ -213,6 +213,10 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
   );
 }
 
+export type PastSeason = {
+  id: string; name: string; seasonNumber: number | null; eventCount: number; archivedAt: string | null; winners: string[]; canManage: boolean;
+};
+
 export type SeriesDetailProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   series: any; allUsers: User[]; squads?: SquadOption[]; hasActiveSibling?: boolean; isModerator?: boolean;
@@ -241,6 +245,8 @@ export type SeriesDetailProps = {
   /** Saisonwechsel (lib/series-planned-season.ts): laufende Saison → schon vorbereitete Folgesaison,
    *  vorbereitete Saison → die laufende, mit deren Abschluss sie startet */
   seasonLink?: { planned: { id: string; name: string } | null; running: { id: string; name: string } | null };
+  /** Archivierte Saisons derselben Reihe (ohne diese), neueste zuerst */
+  pastSeasons?: PastSeason[];
   /** Laufende Saison: letzter (geplanter) Termin, ISO — null = offenes Ende */
   seasonEndsAt?: string | null;
 };
