@@ -112,6 +112,14 @@ export default function DatenschutzPage() {
         Ergebnisse samt Screenshot übermitteln (wie unter „Nutzung der App“ beschrieben).
       </p>
       <p>
+        <strong>Twitch-Stream-Schlüssel:</strong> Klickst du in der App auf „Von Twitch holen“, bestätigst du bei Twitch,
+        dass wir deinen Stream-Schlüssel lesen dürfen. Unser Server ruft ihn dann nur auf Anforderung deiner App ab und
+        reicht ihn direkt an sie weiter; den Schlüssel selbst speichern wir nicht. Das Zugangs-Token für deinen
+        Twitch-Kanal speichern wir verschlüsselt, bis du die Twitch-Anmeldung im Profil trennst. Rechtsgrundlage:
+        Art. 6 Abs. 1 lit. a DSGVO (Einwilligung); du kannst sie jederzeit durch Trennen im Profil oder bei Twitch
+        widerrufen.
+      </p>
+      <p>
         <strong>Ergebniserkennung:</strong> Auf Wunsch liest die App Spielstand oder Werte (z. B. Kills, Platzierung)
         aus deinem Screenshot — mit der in Windows eingebauten Texterkennung, <strong>lokal auf deinem PC</strong>, ohne
         KI und ohne dass das Bild dafür an uns oder Dritte geht. Zur Meldung speichern wir nur, ob die Werte erkannt

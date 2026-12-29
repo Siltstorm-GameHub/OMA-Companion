@@ -1,4 +1,5 @@
 import type { ModAction } from "@/lib/studio/chat";
+import { STREAM_KEY_SCOPE, hasStreamKeyScope, streamKeyFromTwitch, type StreamKeyResult } from "@/lib/studio/stream-key";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +15,9 @@ import { appBaseUrl } from "@/lib/brand";
  *
  * Ereignisse kommen per EventSub-Webhook (/api/twitch/eventsub) in Echtzeit; ohne öffentliche URL
  * (lokal) oder falls Twitch die Abos widerruft, fragt lib/twitch-events.ts die Follower ab.
+ * Den Stream-Schlüssel darf die Webseite nur lesen, wenn der Streamer das in OMA Hub Studio selbst anstößt
+ * (lib/studio/stream-key.ts) – das Recht gehört deshalb nicht zu BROADCASTER_SCOPES.
+ *
  * Tokens liegen AES-256-GCM-verschlüsselt in TwitchBroadcaster (Schlüssel aus AUTH_SECRET).
  */
 
@@ -66,9 +70,10 @@ export function broadcasterRedirectUri(req: NextRequest): string {
   return `${req.nextUrl.origin}/api/twitch/broadcaster/callback`;
 }
 
-export function broadcasterAuthorizeUrl(redirect: string, state: string): string {
+export function broadcasterAuthorizeUrl(redirect: string, state: string, { streamKey = false } = {}): string {
+  const scopes = streamKey ? [...BROADCASTER_SCOPES, STREAM_KEY_SCOPE] : BROADCASTER_SCOPES;
   const q = new URLSearchParams({
-    client_id: CLIENT_ID, redirect_uri: redirect, response_type: "code", scope: BROADCASTER_SCOPES.join(" "), state,
+    client_id: CLIENT_ID, redirect_uri: redirect, response_type: "code", scope: scopes.join(" "), state,
     force_verify: "true", // Konto bei Twitch bewusst bestätigen (nicht still das zuletzt angemeldete nehmen)
   });
   return `https://id.twitch.tv/oauth2/authorize?${q}`;
@@ -184,6 +189,19 @@ export async function updateChannelInfo(userId: string, patch: { title?: string;
   if (res?.status === 204 || res?.ok) return { ok: true };
   const msg = res ? (((await res.json().catch(() => ({}))) as { message?: string }).message ?? `Twitch: Fehler ${res.status}`) : "Twitch nicht erreichbar";
   return { error: msg, status: res?.status === 400 ? 400 : 502 };
+}
+
+/** Stream-Schlüssel des eigenen Kanals lesen (Helix "Get Stream Key") – nur durchreichen, nicht speichern. */
+export async function fetchStreamKey(userId: string): Promise<StreamKeyResult> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { login: true, scopes: true } });
+  if (!row || !hasStreamKeyScope(row.scopes)) return { need: "login" };
+  const auth = await broadcasterToken(userId);
+  if (!auth) return { need: "login" };
+  const res = await fetch(`https://api.twitch.tv/helix/streams/key?broadcaster_id=${auth.twitchUserId}`, {
+    headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}` }, cache: "no-store",
+  }).catch(() => null);
+  if (!res) return { error: "Twitch nicht erreichbar", status: 502 };
+  return streamKeyFromTwitch(res.status, await res.json().catch(() => null), row.login);
 }
 
 /** Nachricht im eigenen Twitch-Chat senden (Helix "Send Chat Message", braucht user:write:chat). */
