@@ -47,7 +47,7 @@ interface Shown { game: OmageddonEngine | null; keys: string[] }
 /** Szene einer Workshop-Kampagne; alle anderen stehen in story.ts */
 const madeScene = (story: Story, at: SceneAt): StoryScene | undefined => campaignScenes(story.campaign).find((s) => s.at === at);
 const placeOf = (story: Story | undefined, game: OmageddonEngine, at: SceneAt): ScenePlace =>
-  story ? { name: story.campaign.title, room: game.scenario.waves[at === "sieg" ? 0 : at - 1].room, trip: true } : chapterPlace(game.scenarioId, at);
+  story ? { name: story.campaign.title, room: game.scenario.waves[at === "sieg" ? 0 : at - 1].room, withAlly: false } : chapterPlace(game.scenarioId, at);
 const keyOf = (story: Story | undefined, game: OmageddonEngine, at: SceneAt): string => (story ? `${storyKey(story.id)}/${at}` : sceneKey(game.scenarioId, at));
 const setupOf = (s: StartedRun): RunSetup => ({ hero: s.hero, unlocked: s.unlocked, danger: s.danger, scenario: s.scenario, custom: s.story && compileCampaign(s.story.campaign), endless: s.mode === "endless", guest: s.guest });
 

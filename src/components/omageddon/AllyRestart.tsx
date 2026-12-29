@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { ALLY_WAVES } from "./ally";
 import { BOSS_SPRITES } from "./bosses";
-import { STORY } from "@/lib/omageddon/story";
+import { SPEAKER_NAMES, STORY } from "@/lib/omageddon/story";
 import { heroIcon } from "./sprites";
 import { SHADOW, useAllyStage } from "./ui";
 
@@ -30,12 +30,11 @@ export function RestartPicture({ className = "" }: { className?: string }) {
 
 /** Was die beiden dazu sagen: auf dem Endbildschirm, wenn die Szene nach dem Sieg schon bekannt ist */
 export function RestartLines() {
-  const first = STORY.haus.at(-1)!.lines[0], shadow = useAllyStage() !== "echt";
+  const [first, ...rest] = STORY.haus.at(-1)!.lines, shadow = useAllyStage() !== "echt";
   return (
     <div className="space-y-1 rounded-2xl bg-black/50 px-3 py-2 text-left text-xs leading-snug lg:text-sm low:text-xs short:text-[0.65rem]">
       <p>{shadow ? first.shadow : first.text}</p>
-      <p><b>Oma:</b> „Ein Verbündeter kämpft neben dir, nicht für dich.“</p>
-      <p><b>ALLY:</b> „Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?“</p>
+      {rest.slice(0, 2).map((l) => <p key={l.who}><b>{SPEAKER_NAMES[l.who]}:</b> „{l.text}“</p>)}
     </div>
   );
 }

@@ -3,15 +3,16 @@
 // ============================================
 // Am Tisch sitzen bis zu vier von denen, mit denen man gerade nicht spielt. Eine Person kommentiert den Lauf: zuerst, was
 // gleich wichtig wird (Endgegner), dann, wie es lief, sonst ein Tipp zum nächsten Raum oder etwas Tratsch.
-// Auf der Kaffeefahrt gibt es nur Oma und die drei Gründer: Hilde, Rosi und Gerda kommen in dieser Geschichte noch nicht vor.
+// In den Kapiteln gibt es nur Oma und die drei Gründer: Hilde, Rosi und Gerda kommen in der Geschichte nicht vor. Jeder Raum
+// eines Kapitels braucht deshalb Sprüche von mindestens zweien der vier.
 
 import { ENEMIES, HERO_IDS, type HeroId, type RoomId } from "./data";
 import type { OmageddonEngine } from "./engine";
 
 type Line = [HeroId, string];
-const TRIP: HeroId[] = ["oma", "erle", "kleinholz", "siltstorm"];
+const CHAPTER_CREW: HeroId[] = ["oma", "erle", "kleinholz", "siltstorm"];
 /** Wer bei diesem Lauf zum Kaffeekränzchen gehört, ohne die eigene Figur */
-const company = (g: OmageddonEngine): HeroId[] => (g.scenarioId === "kaffeefahrt" && !g.endless && !g.custom ? TRIP : HERO_IDS).filter((h) => h !== g.hero);
+const company = (g: OmageddonEngine): HeroId[] => (g.endless || g.custom ? HERO_IDS : CHAPTER_CREW).filter((h) => h !== g.hero);
 export interface Talk { hero: HeroId; happy: boolean; text: string; aboutRoom: boolean }
 
 const BOSS: Line[] = [
@@ -41,10 +42,10 @@ const RICH: Line[] = [
   ["erle", "So viele Münzen? Dann geht der Kuchen heute auf dich!"], ["siltstorm", "Dein Geldbeutel läuft über. Das ist kein Fehler, das darfst du ausgeben."], ["oma", "Das letzte Hemd hat keine Taschen. Gönn dir was, Schätzchen."],
 ];
 const ROOM: Record<RoomId, Line[]> = {
-  wohnzimmer: [["rosi", "Im Wohnzimmer ist Platz. Da kannst du richtig Gas geben."], ["hilde", "Ab ins Wohnzimmer. Aber Schuhe aus!"]],
-  kueche: [["hilde", "In meiner Küche ist der Boden nass. Pass auf den Pfützen auf!"], ["rosi", "In der Küche rutschst du auf den Pfützen. Nimm die Kurven weit!"]],
-  garten: [["oma", "Draußen im Garten halten meine Zwerge Schüsse auf."], ["hilde", "Lauf im Garten um die Beete herum, die halten Gegner auf."]],
-  keller: [["siltstorm", "Im Keller geben dir die Fernseher Deckung. Einer läuft sogar noch."], ["gerda", "Im Keller sitzt es sich gut hinter den Fernsehern."]],
+  wohnzimmer: [["rosi", "Im Wohnzimmer ist Platz. Da kannst du richtig Gas geben."], ["hilde", "Ab ins Wohnzimmer. Aber Schuhe aus!"], ["oma", "Im Wohnzimmer hast du Platz. Nur den Teppich lass mir heil!"], ["kleinholz", "Im Wohnzimmer steht wenig im Weg. Außer mir vielleicht."]],
+  kueche: [["hilde", "In meiner Küche ist der Boden nass. Pass auf den Pfützen auf!"], ["rosi", "In der Küche rutschst du auf den Pfützen. Nimm die Kurven weit!"], ["erle", "In der Küche liegen Pfützen. Da rutscht selbst ein Profi aus!"], ["kleinholz", "In der Küche ist es glatt. Frag nicht, woher ich das weiß."]],
+  garten: [["oma", "Draußen im Garten halten meine Zwerge Schüsse auf."], ["hilde", "Lauf im Garten um die Beete herum, die halten Gegner auf."], ["erle", "Im Garten laufen wir immer außen um die Beete. Die halten Gegner auf!"]],
+  keller: [["siltstorm", "Im Keller geben dir die Fernseher Deckung. Einer läuft sogar noch."], ["gerda", "Im Keller sitzt es sich gut hinter den Fernsehern."], ["kleinholz", "Stell dich im Keller hinter die Fernseher. Die sind noch solide gebaut."]],
   reisebus: [["rosi", "Im Bus rutscht in jeder Kurve alles zur Seite. Herrlich!"], ["oma", "Halt dich im Bus gut fest, wenn das Kurvenschild kommt."], ["erle", "Gleich rutscht im Bus wieder alles. Ich zähle danach durch!"], ["kleinholz", "Die Sitze im Bus sind fest verschraubt. Ich habe nachgesehen."]],
   raststaette: [["kleinholz", "In der Raststätte stehst du hinter den Stehtischen sicher vor Schüssen."], ["hilde", "Der Kaffee an der Raststätte taugt nur zum Ausrutschen."], ["oma", "Pass an der Raststätte auf den verschütteten Kaffee auf."], ["siltstorm", "An der Raststätte ist der Boden glatt. Der Kaffee übrigens auch."]],
   kurpark: [["oma", "Im Kurpark drehst du am besten Runden um den Brunnen."], ["rosi", "Der Brunnen im Kurpark? Ein Kreisverkehr! Immer schön rundherum."], ["erle", "Der Hirsch im Kurpark? Der gehört quasi zu uns. Geh in Deckung!"], ["siltstorm", "Der Brunnen im Kurpark hält Schüsse auf. Einfach außen herum."]],
@@ -60,6 +61,7 @@ const CHAT: Line[] = [
   ["gerda", "Gefällt dir was, aber das Geld reicht nicht? Schloss dran und warten."], ["hilde", "Der Kater schläft seit Welle eins. Der hat es gut."],
   ["erle", "Iss was. Und Finger weg von der Banane, die ist meine!"], ["siltstorm", "Ich programmiere gerade einen Kuchenzähler. Den braucht keiner, ich weiß."],
   ["erle", "Heute Abend um acht wird gezockt. Ich habe dich schon eingetragen."], ["kleinholz", "Bin wieder da! Hab ich was verpasst?"],
+  ["kleinholz", "Gut, dass die Waffen selbst zielen. Ich hätte ja Kartoffel-Aim."],
 ];
 
 export function tableTalk(g: OmageddonEngine): Talk {

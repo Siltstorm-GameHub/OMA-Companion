@@ -106,7 +106,7 @@ export default function CampaignEditor({ draft, secret, events }: EditorProps) {
   const nr = Number(spot.slice(1)), room = at !== null ? roomAt(c, at) : spot[0] === "w" ? c.rooms[SECTIONS.findIndex(([, to]) => nr <= to)] : spot[0] === "r" ? c.rooms[nr] : c.rooms[0];
   const event = events.find((e) => e.id === c.eventId);
   const overlay = playing !== null ? (
-    <SubView><div className="absolute inset-0 z-10 bg-canvas"><SceneView place={{ name: c.title || "Ohne Titel", room: roomAt(c, playing), trip: true }} scene={{ at: playing, ...clean.scenes[SCENE_SLOTS.indexOf(playing)] }} onDone={() => setPlaying(null)} last="Fertig" /></div></SubView>
+    <SubView><div className="absolute inset-0 z-10 bg-canvas"><SceneView place={{ name: c.title || "Ohne Titel", room: roomAt(c, playing), withAlly: false }} scene={{ at: playing, ...clean.scenes[SCENE_SLOTS.indexOf(playing)] }} onDone={() => setPlaying(null)} last="Fertig" /></div></SubView>
   ) : asking ? <Ask q={asking} onClose={() => setAsking(null)} /> : publishing ? <PublishWindow id={id} c={clean} print={print} event={event} again={live} busy={busy} onClose={() => setPublishing(false)} onYes={() => void publish()} /> : null;
 
   const state = error ? <span className="inline-flex items-center gap-1 text-[#ff9c8f]"><TriangleAlert size={14} aria-hidden /> Nicht gespeichert</span>

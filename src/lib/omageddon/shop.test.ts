@@ -65,8 +65,8 @@ test("In jeder Lage sagt jemand am Tisch etwas, nie die eigene Figur", () => {
       assert.notEqual(t.hero, hero);
       const table = guests(g, t.hero);
       assert.ok(table.includes(t.hero) && !table.includes(hero));
-      // In der Geschichte der Kaffeefahrt gibt es nur Oma und die Gründer
-      if (scenario === "kaffeefahrt" && !endless) assert.ok(table.length >= 3 && !table.some((h) => ["hilde", "rosi", "gerda"].includes(h)), String(table));
+      // In den Kapiteln gibt es nur Oma und die Gründer
+      if (!endless) assert.ok(table.length >= 3 && !table.some((h) => ["hilde", "rosi", "gerda"].includes(h)), String(table));
       else assert.equal(table.length, 4);
       assert.ok(t.text.length > 10 && t.text.length <= 95, t.text);
     }

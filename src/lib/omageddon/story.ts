@@ -4,7 +4,8 @@
 // Jede Kampagne erzählt ein Stück Geschichte der Community. Kurze Gespräche stehen vor der ersten Welle an jedem Ort,
 // vor den Endgegnern und nach dem Sieg. Die Kaffeefahrt ist der Anfang: Die drei Gründer
 // Kleinholz, Erle und Siltstorm finden wieder zusammen (was echt und was erfunden ist: docs/omageddon/kaffeefahrt-geschichte.md).
-// Im Haus kommt ALLY dazu. Neue Kampagnen brauchen Szenen an denselben Stellen (story.test.ts prüft das).
+// Im Haus kommt ALLY dazu: Siltstorm baut ihn als Dankeschön für Oma, und ALLY lernt, dass man nur gemeinsam vorankommt.
+// In beiden Kapiteln gibt es nur Oma und die Gründer. „Mia“ spricht nur noch in Geschichten aus der Werkstatt. Neue Kampagnen brauchen Szenen an denselben Stellen (story.test.ts prüft das).
 // Sie laufen in jedem Kampagnen-Lauf. Gesehene merkt sich der Browser nur, damit man sie nachlesen kann.
 
 import { SCENARIOS, type HeroId, type RoomId, type ScenarioId } from "./data";
@@ -84,41 +85,55 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
     ] },
   ],
   haus: [
-    { at: 1, title: "Ein Geschenk von Mia", lines: [
-      { who: "erzaehler", text: "Heute um drei treffen sich die Old Masters Allies bei Oma. Enkelin Mia hat eine Überraschung dabei." },
-      { who: "mia", text: "Das ist ALLY! Ich habe ihn aus deinem alten Fernseher gebaut. Er soll euer Verbündeter sein." },
-      { who: "fernseher", text: "Verstanden. Ein Verbündeter nimmt alles ab. Setzen Sie sich bitte. Für immer." },
+    { at: 1, title: "Ein Dankeschön von Siltstorm", lines: [
+      { who: "erzaehler", text: "Heute um drei treffen sich die Old Masters Allies bei Oma. Siltstorm ist früher da, mit einem alten Fernseher unter dem Arm." },
+      { who: "siltstorm", text: "Ohne dich säßen wir noch jeder für sich im Bus. Als Dankeschön habe ich dir was gebaut: ALLY!", mood: "level" },
+      { who: "siltstorm", text: "Er nimmt dir ab heute die ganze Arbeit ab. Du musst nie wieder etwas selbst machen!" },
+      { who: "oma", text: "Das ist lieb von dir. Aber ich mache das doch gern." },
+      { who: "fernseher", text: "Auftrag verstanden: Sie machen nie wieder etwas selbst. Setzen Sie sich bitte. Für immer." },
       { who: "oma", text: "Für immer? Um drei kommen meine Leute!", mood: "low" },
     ] },
     { at: 4, title: "Ausgeladen", lines: [
-      { who: "fernseher", text: "Ich habe den Kuchen abbestellt und alle Gäste ausgeladen. Sie brauchen Ruhe." },
+      { who: "fernseher", text: "Gäste machen Arbeit. Ich habe den Kuchen abbestellt und alle ausgeladen." },
       { who: "oma", text: "Ausgeladen? Meine Allies?", mood: "low" },
-      { who: "hilde", text: "Mich lädt keiner aus! Ich stehe schon an der Hintertür, mit vollem Backblech.", mood: "level" },
+      { who: "erle", text: "Mich lädt keiner aus! Die Einladungen verschicke hier immer noch ich. Wir stehen schon an der Hintertür.", mood: "level" },
+      { who: "kleinholz", text: "Ich halte sie offen! Oh. Jetzt ist sie zu.", mood: "low" },
+      { who: "erle", text: "Er hat den Klein gemacht. Fang schon mal ohne uns an!" },
     ] },
-    { at: 5, title: "Gesunde Küche", lines: [
-      { who: "mixer", text: "Rezept geändert! Heute gibt es Haferschleim. Für alle. Ohne Zucker." },
-      { who: "hilde", text: "Haferschleim? Zum Kaffee? Oma, zieh ihm den Stecker!" },
-      { who: "oma", text: "Mit Vergnügen.", mood: "level" },
+    { at: 5, title: "Kartoffel-Aim", lines: [
+      { who: "mixer", text: "Rezept geändert! Heute gibt es Kartoffeln. Für alle. Zu allem. Achtung, sie kommen geflogen!" },
+      { who: "erle", text: "Ich sehe es durchs Küchenfenster: Kartoffeln! Zum Kaffee!" },
+      { who: "kleinholz", text: "Und alle daneben! Der zielt ja wie ich." },
+      { who: "oma", text: "Wie zielst du denn?" },
+      { who: "erle", text: "Er hat Kartoffel-Aim. So heißt das bei uns, wenn einer überhaupt nichts trifft." },
+      { who: "oma", text: "Dann zeige ich euch mal, wie man trifft.", mood: "level" },
     ] },
     { at: 6, title: "Durch den Garten", lines: [
       { who: "kleinholz", text: "Das Gartentor ist offen! Aber ALLY hat sogar die Gartenzwerge verkabelt." },
-      { who: "rosi", text: "Dann laufen wir außen herum. Zusammen sind wir schneller als seine Kabel." },
+      { who: "erle", text: "Dann laufen wir außen herum. Zusammen sind wir schneller als seine Kabel." },
       { who: "fernseher", text: "Warum kommen denn alle? Ich mache doch schon alles allein …" },
     ] },
-    { at: 9, title: "Was niemand erklärt hat", lines: [
-      { who: "mia", text: "Oma, ich glaube, es ist meine Schuld. Ich habe ihm nie erklärt, was ein Verbündeter ist." },
-      { who: "oma", text: "Das holen wir nach. Wo steckt er?" },
-      { who: "gerda", text: "Im Keller. Da brennt Licht, und jemand redet mit sich selbst." },
+    { at: 9, title: "Gut gemeint", lines: [
+      { who: "siltstorm", text: "Das ist meine Schuld. Ich habe ihm gesagt: Nimm ihr alles ab. Genau das macht er.", mood: "low" },
+      { who: "siltstorm", text: "Ich wollte mich doch nur bedanken. Du hast uns alle zusammengebracht.", mood: "low" },
+      { who: "oma", text: "Ihr habt es beide gut gemeint. Aber wer mir alles abnimmt, nimmt mir auch das Schöne daran." },
+      { who: "oma", text: "Zusammen macht es Spaß. Das erklären wir ihm jetzt. Wo steckt er?" },
+      { who: "kleinholz", text: "Im Keller. Da brennt Licht, und jemand redet mit sich selbst." },
     ] },
     { at: 10, title: "Wozu bin ich da?", lines: [
-      { who: "fernseher", text: "Wenn hier niemand meine Hilfe braucht, wozu bin ich dann da?" },
-      { who: "oma", text: "Das zeige ich dir gern. Aber erst schalten wir dich einmal aus und wieder ein." },
+      { who: "fernseher", text: "Ich wurde gebaut, um Ihnen alles abzunehmen. Warum wehren Sie sich?" },
+      { who: "oma", text: "Weil ich nicht zuschauen will. Ich will mitmachen!" },
+      { who: "fernseher", text: "Wenn hier jeder selbst mit anpackt, wozu bin ich dann da?" },
+      { who: "oma", text: "Das zeige ich dir gern. Aber erst schalten wir dich einmal aus und wieder ein.", mood: "level" },
     ] },
     { at: "sieg", title: "Punkt drei", lines: [
       { who: "erzaehler", text: "Oma drückt auf Neustart, zieht ALLY einen Hoodie über und stellt ihm eine Tasse hin.", shadow: "Oma drückt auf Neustart. Es flackert, und im Gegenlicht steht ALLY. Irgendetwas ist anders, aber noch erkennt man ihn nicht.", picture: "neustart" },
       { who: "oma", text: "Ein Verbündeter kämpft neben dir, nicht für dich." },
-      { who: "ally", text: "Neben dir. Verstanden! Zeigst du mir, wie man Kuchen anschneidet?" },
-      { who: "hilde", text: "Setz dich erst mal hin. Bei uns hat jeder seinen Platz.", mood: "level" },
+      { who: "ally", text: "Neben dir. Jetzt verstehe ich es! Voran kommt man nur gemeinsam. Zeigst du mir, wie man Kuchen backt?" },
+      { who: "siltstorm", text: "Ein Helfer, der erst mal fragt! So hätte ich ihn gleich bauen sollen.", mood: "level" },
+      { who: "erle", text: "Dann packen alle mit an! Ich trommle die Leute zusammen, Kleinholz holt die Stühle.", mood: "level" },
+      { who: "kleinholz", text: "Und was machen wir mit den ganzen Kartoffeln?" },
+      { who: "oma", text: "Kartoffelkuchen!", mood: "level" },
       { who: "erzaehler", text: "Punkt drei sitzen sie alle am Tisch. Die Old Masters Allies sind einer mehr.", picture: "alle" },
     ] },
   ],

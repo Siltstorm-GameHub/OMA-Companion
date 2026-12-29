@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "omageddon", kind: "update",
+    text: "Das Küchenwunder 3000 hat das Rezept geändert: Im Endlos-Modus von OMAgeddon wirft es jetzt mit Kartoffeln und Pommes. Kartoffel-Aim gibt es also ab sofort auch als Gegner.",
+  },
+  {
     date: "2026-12-29", feature: "uebersicht", kind: "update",
     text: "Die Übersicht ist am Computer aufgeräumter: Events und Clips stehen links, Rangliste, Teams, Reihen, Quests und Gameserver rechts. Die großen leeren Flächen dazwischen sind weg.",
   },

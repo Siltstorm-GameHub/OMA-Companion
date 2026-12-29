@@ -72,7 +72,7 @@ export function SceneEditor({ c, at, change, undo, startLine, facts, onPlay }: P
             <button type="button" className={GO} onClick={add}><Plus size={17} aria-hidden /> Szene schreiben</button>
           </div>
         ) : <>
-          <div aria-hidden className="mx-auto flex h-[min(24dvh,13rem)] w-full max-w-xl items-end justify-center lg:h-[30dvh] short:h-[24dvh]"><SceneFigure line={line} trip /></div>
+          <div aria-hidden className="mx-auto flex h-[min(24dvh,13rem)] w-full max-w-xl items-end justify-center lg:h-[30dvh] short:h-[24dvh]"><SceneFigure line={line} withAlly={false} /></div>
           <div className="mx-auto w-full max-w-2xl">
             <p className="mb-1 text-center text-sm font-extrabold text-coin [text-shadow:0_1px_4px_#000] short:text-xs">{nameOf(line.who)}</p>
             <textarea ref={box} data-field={`line-${n}`} aria-label={`Zeile ${n + 1}, ${nameOf(line.who)}`} value={line.text} maxLength={LIMITS.text} rows={2} enterKeyHint="next" placeholder={`Was sagt ${line.who === "erzaehler" ? "der Erzähler" : nameOf(line.who)}?`}

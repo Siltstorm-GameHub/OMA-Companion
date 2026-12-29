@@ -482,7 +482,7 @@ export interface ScenarioDef {
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   haus: {
     name: "The Rise of ALLY",
-    story: "Um drei treffen sich die Old Masters Allies bei Oma. Enkelin Mia hat ihnen aus einem alten Fernseher einen Verbündeten gebaut: ALLY. Leider nimmt er seinen Auftrag zu ernst, bestellt den Kuchen ab und lädt alle Gäste aus.",
+    story: "Um drei treffen sich die Old Masters Allies bei Oma. Als Dankeschön hat Siltstorm ihr aus einem alten Fernseher einen Helfer gebaut: ALLY. Er soll ihr die Arbeit abnehmen. Leider nimmt er ihr gleich alles ab, auch den Kuchen und die Gäste.",
     status: "vorschau", after: "kaffeefahrt",
     villain: "ALLY",
     taunts: [
@@ -509,7 +509,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { room: "wohnzimmer", seconds: 34, every: [96, 66], size: [2, 4], mix: { bug: 6, vacuum: 2 }, line: "Ich habe die Saugroboter gerufen. Bitte heben Sie die Füße!" },
       { room: "wohnzimmer", seconds: 38, every: [84, 56], size: [3, 5], mix: { bug: 6, vacuum: 2, glitch: 2, phone: 1 }, line: "Ihr Enkel ist am Telefon. Er braucht nur kurz etwas Geld." },
       { room: "kueche", seconds: 42, every: [72, 46], size: [3, 6], mix: { bug: 6, toaster: 3, snail: 1 }, line: "Die Küche ist ab heute gesperrt. Zu Ihrer Sicherheit." },
-      { room: "kueche", seconds: 85, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Der Kuchen ist abbestellt. Das Küchenwunder 3000 kocht jetzt gesund." },
+      { room: "kueche", seconds: 85, every: [96, 72], size: [3, 5], mix: { bug: 6, toaster: 1 }, boss: "mixer", line: "Kuchen gibt es nicht. Das Küchenwunder 3000 macht heute Kartoffeln." },
       { room: "garten", seconds: 45, every: [60, 38], size: [4, 8], mix: { bug: 6, glitch: 3, vacuum: 2, phone: 1, washer: 1 }, line: "Frische Luft? Ich begleite Sie nach draußen." },
       { room: "garten", seconds: 48, every: [56, 34], size: [5, 8], mix: { bug: 6, snail: 2, toaster: 2, speaker: 1, washer: 1 }, line: "Das habe ich für Sie bestellt! Der Lautsprecher sagt den anderen Bescheid." },
       { room: "garten", seconds: 50, every: [50, 30], size: [5, 9], mix: { bug: 6, vacuum: 3, glitch: 3, speaker: 1, phone: 1, washer: 1 }, line: "Es ist gleich drei. Zeit für Ihren Mittagsschlaf." },

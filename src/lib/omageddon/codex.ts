@@ -85,7 +85,7 @@ export const ENEMY_LORE: Record<Exclude<EnemyKind, "sellout" | "boss" | StoryKin
   sock: { text: "Hüpft flink im Zickzack durch den Raum und hält fast nichts aus.", tip: "Nicht hinterherlaufen. Sie kommt schon.", note: "Die andere bleibt verschollen." },
   barista: { text: "Sagt eine Richtung an, bläst heißen Dampf dorthin und verschüttet Kaffee.", tip: "Lauf um ihn herum, statt zurückzuweichen. Auf heißem Kaffee solltest du nicht stehen bleiben.", note: "Entkalken wäre billiger gewesen." },
   rabatto: { text: "Wirft Preisschilder im Fächer. Später dreht er am Glücksrad, und oben im Bild steht, was gleich kommt.", tip: "Zwischen den Preisschildern ist Platz. Wandert das Kleingedruckte, lauf durch die Lücke.", note: "Ich habe das Kleingedruckte gelesen. Danach musste ich mich setzen." },
-  mixer: { text: "Saugt dich an und schleudert danach Essen durch den Raum.", tip: "Lauf beim Ansaugen gegen den Sog. Das Essen landet dort, wo es am Boden leuchtet.", note: "3000 steht für die Drehzahl. Leider auch für die Kalorien." },
+  mixer: { text: "Saugt dich an und schleudert danach Kartoffeln durch den Raum.", tip: "Lauf beim Ansaugen gegen den Sog. Die Kartoffeln landen dort, wo es am Boden leuchtet.", note: "Wer nie trifft, hat bei uns Kartoffel-Aim. Er hat es erfunden." },
   helfi: { text: "Sperrt den Raum mit Lichtschranken ab und ruft Geräte aus dem ganzen Haus zu Hilfe.", tip: "Die Schranken warnen kurz, bevor sie wehtun. Such dir sofort eine freie Seite.", note: "Das war ein Missverständnis. Von allen Beteiligten." },
 };
 const NOTE_REBORN = "Das war ich vor meinem Neustart. Oma sagt, wir reden nicht mehr darüber.";

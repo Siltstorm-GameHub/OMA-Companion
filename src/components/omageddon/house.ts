@@ -107,16 +107,18 @@ const tv = ellipse(0, 46, 66, 16, "#04050c", 'opacity=".6" filter="url(#g)"') + 
   + line("M-30 14L-22 9L-14 14L-6 9L2 14L10 9", "#5ff5e2", 3.5) + circle(42, -18, 8, "url(#steel)", ink(4)) + circle(42, 4, 8, "url(#steel)", ink(4)) + line("M35 22H49M35 30H49", INK, 4);
 
 const FOOD = [
-  // Toast, Tomate, Ei, Karotte
+  // Toast, dann das neue Rezept des Küchenwunders: Kartoffel, halb geschälte Kartoffel, Pommes
   fill("M-26 30V2C-44 -8 -30 -34 0 -30C30 -34 44 -8 26 2V30Z", "#8f5320", E) + fill("M-18 22V-2C-32 -8 -20 -24 0 -22C20 -24 32 -8 18 -2V22Z", "#eebd74") + line("M-10 -12Q0 -17 10 -12", "#fff0cf", 4),
-  circle(0, 3, 30, "url(#tom)", E) + fill("M0 -22L-18 -32L-8 -20L-20 -10L-2 -16L18 -8L8 -20L20 -30Z", "#43b05c", ink(4)) + ellipse(-11, -3, 8, 5, "#fff", 'opacity=".7"'),
-  fill("M0 -34C22 -34 30 0 28 10C26 28 12 34 0 34C-12 34 -26 28 -28 10C-30 0 -22 -34 0 -34Z", "url(#egg)", E) + ellipse(-9, -12, 6, 10, "#fff"),
-  fill("M-30 -14Q-22 -30 -6 -20L34 26Q38 34 28 32L-24 2Q-34 -4 -30 -14Z", "#ff8a1f", E) + line("M-10 -4L-2 -12M6 8L12 2", "#b34a05", 4) + fill("M-22 -18L-40 -30L-28 -32L-30 -44L-16 -30Z", "#43b05c", ink(5)),
+  fill("M-30 14C-42 -6 -24 -30 -2 -28C18 -36 40 -20 36 4C36 26 14 34 -4 28C-16 32 -26 26 -30 14Z", "url(#pot)", E) + line("M-18 -10Q-10 -18 0 -18", "#ffe6ad", 5) + [[8, -6], [-10, 8], [16, 12], [22, -12]].map(([x, y]) => ellipse(x, y, 4, 2.6, "#7d4a1c")).join(""),
+  // Halb geschält, die Schale hängt noch dran
+  fill("M-30 14C-42 -6 -24 -30 -2 -28C18 -36 40 -20 36 4C36 26 14 34 -4 28C-16 32 -26 26 -30 14Z", "url(#pot)", E) + fill("M-24 10C-34 -6 -20 -23 -2 -22C8 -27 18 -22 14 -8C8 6 -2 8 -4 22C-14 25 -21 20 -24 10Z", "#ffe9a6") + line("M16 -14Q6 4 2 24Q0 38 14 40Q24 40 20 32", INK, 12) + line("M16 -14Q6 4 2 24Q0 38 14 40Q24 40 20 32", "#c07f38", 6) + ellipse(24, 2, 4, 2.6, "#7d4a1c"),
+  // Pommes in der Tüte
+  [[-18, -34, -10], [-7, -42, -3], [5, -38, 4], [16, -32, 11]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} 0)">${rect(x - 5, y, 11, 46, 2, "#ffcf4a", ink(5))}</g>`).join("") + fill("M-28 -8Q0 6 28 -8L20 36H-20Z", "#e8303c", E) + line("M-15 6L-11 28M0 9V29M15 6L11 28", "#fff", 5, 'opacity=".85"'),
 ];
-const FOOD_DEFS = radial("tom", 'cx=".35" cy=".3" r=".8"', [[0, "#ff8a7a"], [0.5, "#e8303c"], [1, "#8a0f1f"]]) + radial("egg", 'cx=".35" cy=".3" r=".8"', [[0, "#fff"], [0.6, "#f6e3c8"], [1, "#c49a6c"]]);
+const FOOD_DEFS = radial("pot", 'cx=".35" cy=".3" r=".8"', [[0, "#f0c987"], [0.55, "#cf9446"], [1, "#7d4a1c"]]);
 const food = (i: number) => sprite(FOOD[i], [-48, -50, 96, 96], 0.5, FOOD_DEFS);
 /** Farbe des Kleckses je Essen, zuletzt der Kaffeebecher der Kaffeefahrt */
-export const FOOD_TINT = [0xe0a04a, 0xe8303c, 0xffd36a, 0xff8a1f, 0x7a4320];
+export const FOOD_TINT = [0xe0a04a, 0xd9a55a, 0xffe08a, 0xffc53d, 0x7a4320];
 
 export const HOUSE_SPRITES = {
   vacuum: anim(range(4).map(vacuum), [-72, -54, 144, 114], 0.68, VACUUM_DEFS),
