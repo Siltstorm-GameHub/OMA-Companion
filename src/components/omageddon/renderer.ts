@@ -7,11 +7,13 @@
 
 import { showsNumber } from "./damage-numbers";
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
-import { ARENA_H, ARENA_W, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, UPDATE, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH, ALLY, ITEM_FX, PRIZES, RABATTO, VACUUM, type Belt, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, UPDATE, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH, ALLY, SERVER, WORM, ITEM_FX, PRIZES, RABATTO, VACUUM, type Belt, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
 import { DIR_X, DIR_Y } from "@/lib/omageddon/math";
-import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
+import { isHidden, slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
 import { assemble, isBossKind, type BossKind } from "./bosses";
-import { FOOD_TINT } from "./house";
+import { furnitureName } from "./furniture";
+import { FOOD_TINT, PUDDLES } from "./house";
+import { COFFEES } from "./trip";
 import { FRIENDS } from "./friends";
 import { Ambience, WALL_VIEW, type Mode, type ParticleOptions } from "./ambience";
 import { VIEW } from "./coach";
@@ -117,8 +119,8 @@ export async function loadTextures(scenario: Cast): Promise<Textures> {
   return textures;
 }
 
-const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0xc98a4a, washer: 0xd3daea, sock: 0x36b8a6, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0xcdd5ea, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428, rabatto: 0x8a5ad6, sellout: 0xe0a92e, plug: 0xe8661e, headset: 0x8b5cf6, camper: 0x7a9a4a, update: 0x8ea6d8 };
-const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a, rabatto: 0xffc04a, sellout: 0xff5a3c };
+const KIND_TINT: Record<EnemyKind, number> = { server: 0xd9cfae, worm: 0xe8c9a0, wormpart: 0xe8c9a0, bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0xc98a4a, washer: 0xd3daea, sock: 0x36b8a6, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0xcdd5ea, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428, rabatto: 0x8a5ad6, sellout: 0xe0a92e, plug: 0xe8661e, headset: 0x8b5cf6, camper: 0x7a9a4a, update: 0x8ea6d8 };
+const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a, rabatto: 0xffc04a, sellout: 0xff5a3c, server: 0x5fd0ff, worm: 0xffc27a, wormpart: 0xffc27a };
 /** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
 const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
 
@@ -152,6 +154,8 @@ export class GameRenderer {
   private wires = new Graphics();
   /** Schallringe und Ladebalken, auch im Dunkeln zu sehen */
   private waves = new Graphics();
+  /** Ausgefallene Felder des Bodens (alter Server) */
+  private tiles = new Graphics();
   /** Stromausfall: Lichtkreis um die Figur, rundherum schwarz */
   private night = new Sprite();
   private nightRest = new Graphics();
@@ -237,7 +241,7 @@ export class GameRenderer {
     for (const y of [-VIEW.gap - VIEW.height, ARENA_H + VIEW.gap]) panes.rect(-34, y, ARENA_W + 68, VIEW.height);
     panes.fill(0xffffff);
     this.outside.mask = panes;
-    this.world.addChild(this.ground, this.outside, panes, this.decals, this.wires, this.actors, this.over, this.air, this.nightRest, this.night, this.waves, this.light, this.numbers);
+    this.world.addChild(this.ground, this.outside, panes, this.tiles, this.decals, this.wires, this.actors, this.over, this.air, this.nightRest, this.night, this.waves, this.light, this.numbers);
     this.night.anchor.set(0.5);
     this.shade = new Sprite(tex.shade);
     this.vignette = new Sprite(tex.danger);
@@ -261,7 +265,7 @@ export class GameRenderer {
       rich: () => this.effects === 1,
     });
     // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen
-    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedertTORUpdate" + PRIZES.join(""), new TextStyle(this.numberStyle()));
+    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedertTORUpdateZwei" + PRIZES.join(""), new TextStyle(this.numberStyle()));
     this.ready = true;
   }
 
@@ -606,6 +610,27 @@ export class GameRenderer {
           this.shake = Math.max(this.shake, 6);
           break;
         case "dark": this.shake = Math.max(this.shake, 3); break;
+        case "dig": case "burst": case "split": {
+          const big = e.type === "burst", r = big ? e.radius : 70;
+          if (e.type !== "split") this.decal("hole", e.x, e.y + 14, 150, 88, 0xffffff, 0.9, 260);
+          this.emit("shard", big ? 16 : 8, { x: e.x, y: e.y, speed: big ? 10 : 5, size: 20, life: 46, tint: 0xd9a060 });
+          this.emit("puff", big ? 9 : 5, { x: e.x, y: e.y, speed: r / 22, size: 90, life: 40, tint: 0xe8c898, alpha: 0.5 });
+          if (big) this.ring(e.x, e.y, r, 0xffc27a, 20);
+          if (e.type === "split") { this.number(e.x, e.y - 70, "Zwei!", 0xffd04a, true); this.flashAt(e.x, e.y, 420, 0xffc27a, 0.7, 20); }
+          this.shake = Math.max(this.shake, e.type === "dig" ? 4 : 10);
+          break;
+        }
+        case "echo": for (const [r, m] of [[60, 18], [110, 28]]) this.ring(e.x, e.y, r, 0x5fd0ff, m); break;
+        case "lag": this.ring(e.x, e.y, 120, 0xb48cff, 26); break;
+        case "snapback":
+          this.flashAt(e.x, e.y, 200, 0xb48cff, 0.6, 14);
+          this.flashAt(e.tx, e.ty, 300, 0xb48cff, 0.75, 18);
+          this.ring(e.tx, e.ty, 90, 0xd8c4ff, 20);
+          this.number(e.tx, e.ty - 70, "Lag!", 0xd8c4ff, true);
+          for (let i = 1; i < 7; i++) this.emit("ember", 2, { x: lerp(e.x, e.tx, i / 7), y: lerp(e.y, e.ty, i / 7), speed: 1.2, size: 30, life: 24, tint: 0xb48cff });
+          this.shake = Math.max(this.shake, 7);
+          break;
+        case "offline": this.shake = Math.max(this.shake, 8); break;
         case "slide":
           this.shake = Math.max(this.shake, 6);
           this.emit("puff", 6, { x: g.x, y: g.y + 40, speed: 4, size: 36, life: 26, tint: 0xd8cfe8, alpha: 0.4 });
@@ -649,7 +674,7 @@ export class GameRenderer {
 
   /** Greift ein Endgegner an, geht ein Ruck durch ihn */
   private stirBoss(e: GameEvent, g: OmageddonEngine): void {
-    if (e.type !== "enemyShot" && e.type !== "toss" && e.type !== "fence" && e.type !== "print" && e.type !== "call" && e.type !== "steam" && e.type !== "phase" && e.type !== "prize") return;
+    if (e.type !== "enemyShot" && e.type !== "burst" && e.type !== "dig" && e.type !== "split" && e.type !== "lag" && e.type !== "glitching" && e.type !== "toss" && e.type !== "fence" && e.type !== "print" && e.type !== "call" && e.type !== "steam" && e.type !== "phase" && e.type !== "prize") return;
     for (const b of g.enemies) {
       const s = this.bosses.get(b.id);
       if (s && ("x" in e ? Math.hypot(e.x - b.x, e.y - b.y) < 90 : b === g.bossEnemy)) s.kick = 1;
@@ -868,6 +893,7 @@ export class GameRenderer {
     }
     this.drawEnemies(g, px, py, alpha, dt);
     this.drawLan(g, px, py, alpha, dt);
+    this.drawServer(g, px, py, alpha);
     for (const t of g.turrets) {
       const s = this.keep(`t${t.id}`, this.actors, "turret");
       const age = Math.min(1, (this.time - (this.born.get(`t${t.id}`) ?? 0)) / 12), f = Math.abs(s.scale.y) || 1;
@@ -911,9 +937,9 @@ export class GameRenderer {
     }
     for (const b of g.shots) {
       const tag = b.by === "rabatto" || b.by === "sellout";
-      const s = this.keep(`b${b.id}`, this.air, tag ? "priceTag" : "shot");
+      const s = this.keep(`b${b.id}`, this.air, tag ? "priceTag" : b.by === "worm" ? "splinter" : "shot");
       s.position.set(lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
-      s.rotation = tag ? Math.sin(this.time * 0.25 + b.id) * 0.5 : this.time * 0.14 + b.id;
+      s.rotation = tag ? Math.sin(this.time * 0.25 + b.id) * 0.5 : b.by === "worm" ? Math.atan2(b.vy, b.vx) : this.time * 0.14 + b.id;
       const l = this.keep(`bl${b.id}`, this.light, "glow");
       l.position.copyFrom(s.position);
       // Eingefroren: steht still, wird eisblau und blinkt kurz vor dem Weiterflug
@@ -963,17 +989,17 @@ export class GameRenderer {
   private drawRoom(g: OmageddonEngine): void {
     const { slick, blocks } = g.room;
     slick.forEach((p, i) => {
-      const s = this.keep(`sl${this.room}${i}`, this.ground, this.room === "raststaette" ? "coffee" : "slick", p.r / 97);
-      if (this.room === "raststaette") s.alpha = 0.75;
+      const s = this.keep(`sl${this.room}${i}`, this.ground, (this.room === "raststaette" ? COFFEES : PUDDLES)[i % 4], p.r / 97);
+      if (this.room === "raststaette") s.alpha = 0.85;
       s.position.set(p.x, p.y);
       s.scale.y = s.scale.x * 1.15;
     });
     blocks.forEach((b, i) => {
-      const s = this.keep(`bk${this.room}${i}`, this.actors, b.kind);
+      const name = furnitureName(b.kind, i), s = this.keep(`bk${this.room}${i}`, this.actors, name);
       s.position.set(b.x, b.y);
       if (b.kind === "deer") s.position.y -= 46;
       s.zIndex = b.y + (b.kind === "bed" ? 20 : b.kind === "seat" ? 26 : 38);
-      const pics = this.tex.frames[b.kind]!;
+      const pics = this.tex.frames[name]!;
       if (pics.length > 1) s.texture = pics[Math.floor(this.time * 0.1) % pics.length];
     });
     this.drawFriends(g);
@@ -1126,7 +1152,7 @@ export class GameRenderer {
     }
     for (const p of g.spills) {
       const hot = Math.max(0, Math.min(1, (p.life - BARISTA.cool) / 40)), size = BARISTA.radius / 97;
-      const s = this.keep(`pf${p.id}`, this.decals, "coffee", size);
+      const s = this.keep(`pf${p.id}`, this.decals, COFFEES[p.id % 4], size);
       s.position.set(p.x, p.y);
       s.scale.y = s.scale.x;
       s.alpha = hot > 0 ? 1 : Math.min(0.55, p.life / 60);
@@ -1214,6 +1240,8 @@ export class GameRenderer {
   private drawEnemies(g: OmageddonEngine, heroX: number, heroY: number, alpha: number, dt: number): void {
     for (const e of g.enemies) {
       const x = lerp(e.px, e.x, alpha), y = lerp(e.py, e.y, alpha);
+      if (e.kind === "worm" && isHidden(e)) { this.drawMound(e, x, y, dt); continue; }
+      if (e.kind === "wormpart") { this.drawWormPart(g, e, x, y); continue; }
       if (isBossKind(e.kind)) { this.drawBoss(g, e, e.kind, x, y, heroX, heroY, alpha, dt); continue; }
       const rush = e.kind === "vacuum" && e.mode === 2, dizzy = e.kind === "vacuum" && e.mode === 3, blinks = e.kind === "glitch" && e.mode === 1;
       const name: SpriteName = e.kind === "guide" && e.windup > 0 ? "guideCall" : e.kind === "headset" && (e.windup > 0 || e.t < 16) ? "headsetBark" : e.kind === "camper" && e.mode > 0 ? "camperOut" : e.kind;
@@ -1328,6 +1356,83 @@ export class GameRenderer {
     }
   }
 
+  /** Holzwurm unter dem Boden: ein wandernder Hügel, vor dem Hervorbrechen bebt es im ganzen Umkreis */
+  private drawMound(e: Enemy, x: number, y: number, dt: number): void {
+    const soon = e.mode === 3, s = this.keep(`wm${e.id}`, this.decals, "mound", 0.75);
+    s.position.set(x + (soon && !this.calm ? Math.sin(this.time * 2.2) * 3 : 0), y + 8);
+    if (dt > 0 && Math.random() < dt * (soon ? 0.7 : 0.4)) this.emit("puff", 1, { x, y: y + 6, speed: 2, size: 44, life: 28, tint: 0xe8c898, alpha: 0.5 });
+    if (dt > 0 && Math.random() < dt * 0.3) this.emit("shard", 1, { x, y, speed: 3.5, size: 12, life: 30, tint: 0xd9a060 });
+    if (!soon) return;
+    const t = 1 - e.windup / WORM.rise, m = this.keep(`wr${e.id}`, this.decals, "mark", WORM.radius / 36);
+    m.position.set(x, y);
+    m.alpha = 0.5 + 0.5 * t;
+    this.glowAt(`wg${e.id}`, x, y, WORM.radius * 2.6 * t, 0xff2d55, 0.6);
+  }
+
+  private drawWormPart(g: OmageddonEngine, e: Enemy, x: number, y: number): void {
+    if (isHidden(e)) return;
+    const flash = g.phase === "wave" && e.flash < 4, s = this.keep(`wp${e.id}`, this.actors, "wormpart"), tex = (flash ? this.tex.flash : this.tex.frames).wormpart![0];
+    if (s.texture !== tex) s.texture = tex;
+    const def = SPRITE_DEFS.wormpart, beat = this.calm ? 0 : Math.sin(this.time * 0.17 - (e.place ?? 0) * 1.1), k = ((def.box[2] * def.scale) / tex.width) * (e.radius / 38);
+    s.scale.set(k * (1 + beat * 0.05), k * (1 - beat * 0.06));
+    s.position.set(x, y - 3 - Math.max(0, beat) * 4);
+    s.zIndex = y + e.radius;
+    const sh = this.keep(`es${e.id}`, this.decals, "shadow", e.radius / 34);
+    sh.position.set(x, y + e.radius * 0.95);
+  }
+
+  /** Alter Server: Echos mit ihrem Weg, Rücksprung, ausgefallener Boden */
+  private drawServer(g: OmageddonEngine, px: number, py: number, alpha: number): void {
+    const { tiles, waves } = this;
+    tiles.clear();
+    if (g.phase !== "wave" || !g.path.length) return;
+    const slow = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 0.3);
+    for (const o of g.echoes) {
+      const a = g.echoAt(o, 1), b = g.echoAt(o), x = lerp(a.x, b.x, alpha), y = lerp(a.y, b.y, alpha), warn = o.t <= SERVER.echoWarn, show = Math.min(1, (SERVER.echoLife - o.t) / 25);
+      // Punkte zeigen, wo es als Nächstes langläuft
+      for (let back = 12 - (o.t % 12); back < Math.min(o.delay, 90); back += 12) {
+        const at = g.echoAt({ ...o, delay: o.delay - back }), d = this.keep(`ec${o.id}-${Math.floor((o.t + back) / 12)}`, this.decals, "dot");
+        d.position.set(at.x, at.y + 30);
+        d.width = d.height = 16;
+        d.tint = 0x5fd0ff;
+        d.alpha = 0.75 * show * (1 - back / 100);
+      }
+      const s = this.keep(`eo${o.id}`, this.actors, `${g.hero}Normal`);
+      s.position.set(x + (this.calm ? 0 : Math.sin(this.time * 1.3 + o.id) * 2), y);
+      s.zIndex = y + 47;
+      s.tint = 0x7fdcff;
+      s.alpha = show * (warn ? 0.2 + 0.25 * slow : 0.72);
+      this.glowAt(`eog${o.id}`, x, y + 8, warn ? 110 : 170, 0x3fb8ff, (warn ? 0.25 : 0.55) * show);
+    }
+    if (g.lag) {
+      const { x, y, warn } = g.lag, t = 1 - warn / SERVER.lagWarn, d = Math.hypot(x - px, y - py) || 1;
+      for (let i = 0; i < d; i += 26) waves.moveTo(lerp(px, x, i / d), lerp(py, y, i / d) + 20).lineTo(lerp(px, x, Math.min(1, (i + 13) / d)), lerp(py, y, Math.min(1, (i + 13) / d)) + 20);
+      waves.stroke({ width: 5, color: 0xb48cff, alpha: 0.35 + 0.5 * t, cap: "round" });
+      waves.ellipse(x, y + 30, 44 + 60 * (1 - t), (44 + 60 * (1 - t)) * 0.6).stroke({ width: 6, color: 0xd8c4ff, alpha: 0.9 });
+      const s = this.keep("lag", this.actors, `${g.hero}Normal`);
+      s.position.set(x, y);
+      s.zIndex = y + 46;
+      s.tint = 0xc8b0ff;
+      s.alpha = 0.25 + 0.4 * t;
+    }
+    if (!g.outs) return;
+    const { warn, hold } = g.outs, w = ARENA_W / SERVER.cols, h = ARENA_H / SERVER.rows, bars = [0xf4f4f4, 0xf2d24a, 0x4ad0e0, 0x5bd06a, 0xd060c8, 0xe0504a, 0x4a60e0];
+    g.outs.tiles.forEach((off, i) => {
+      if (!off) return;
+      const x = (i % SERVER.cols) * w, y = Math.floor(i / SERVER.cols) * h;
+      if (warn > 0) {
+        tiles.rect(x + 5, y + 5, w - 10, h - 10).fill({ color: 0xff2d55, alpha: 0.12 + 0.2 * slow }).stroke({ width: 6, color: 0xff5c7a, alpha: 0.55 + 0.4 * slow });
+        return;
+      }
+      const show = Math.min(1, hold / 12, (SERVER.dropHold - hold + 2) / 6);
+      tiles.rect(x + 2, y + 2, w - 4, h - 4).fill({ color: 0x03040a, alpha: 0.94 * show }).stroke({ width: 7, color: 0xff2d55, alpha: 0.9 * show });
+      // Schmales Testbild oben im Loch
+      bars.forEach((color, k) => tiles.rect(x + 14 + (k * (w - 28)) / 7, y + 14, (w - 28) / 7, 20).fill({ color, alpha: 0.8 * show }));
+      const scan = this.calm ? 0.5 : (this.time * 0.012 + i * 0.37) % 1;
+      tiles.rect(x + 14, y + 44 + scan * (h - 70), w - 28, 5).fill({ color: 0x8fb0ff, alpha: 0.35 * show });
+    });
+  }
+
   /** Endgegner: aus Einzelteilen, die sich je nach Lage bewegen */
   private drawBoss(g: OmageddonEngine, e: Enemy, kind: BossKind, x: number, y: number, heroX: number, heroY: number, alpha: number, dt: number): void {
     let s = this.bosses.get(e.id);
@@ -1338,14 +1443,14 @@ export class GameRenderer {
     s.kick *= Math.pow(0.88, dt);
     s.wind += ((e.windup > 0 ? 1 : 0) - s.wind) * Math.min(1, dt * (e.windup > 0 ? 0.07 : 0.3));
     // Kommt von oben herein und landet
-    const fall = Math.min(1, age / 26), high = this.calm ? 0 : 460 * (1 - fall * fall);
+    const fall = Math.min(1, age / 26), high = this.calm || kind === "worm" ? 0 : 460 * (1 - fall * fall);
     if (fall >= 1 && !s.landed) {
       s.landed = true;
-      if (!this.calm) { s.kick = 1; this.shake = Math.max(this.shake, 14); this.emit("puff", 10, { x, y: y + e.radius, speed: 7, size: 80, life: 34, tint: 0xc8cde0, alpha: 0.45 }); }
+      if (!this.calm && kind !== "worm") { s.kick = 1; this.shake = Math.max(this.shake, 14); this.emit("puff", 10, { x, y: y + e.radius, speed: 7, size: 80, life: 34, tint: 0xc8cde0, alpha: 0.45 }); }
     }
-    const mad = kind === "boss" ? e.hp < e.maxHp * ALLY.angryBelow : kind === "helfi" ? e.mode === 1 : kind === "barista" && e.hp < e.maxHp / 2;
+    const mad = kind === "boss" ? e.hp < e.maxHp * ALLY.angryBelow : kind === "server" ? e.mode === 2 : kind === "worm" ? e.twin || !!e.host : kind === "helfi" ? e.mode === 1 : kind === "barista" && e.hp < e.maxHp / 2;
     const floats = kind === "helfi", beat = Math.abs(Math.sin(this.time * 0.17)) * s.walk, breath = Math.sin(this.time * 0.09) * 0.018;
-    const lift = high + (floats ? 14 + 9 * Math.sin(this.time * 0.08) + 14 * s.wind : beat * (kind === "sellout" ? 15 : 10));
+    const lift = high + (floats ? 14 + 9 * Math.sin(this.time * 0.08) + 14 * s.wind : beat * (kind === "sellout" ? 15 : kind === "server" || kind === "worm" ? 3 : 10));
     const squash = 0.11 * s.wind - 0.13 * s.kick + (floats ? 0 : 0.05 * s.walk * (1 - beat)) - breath;
     const d = Math.hypot(heroX - x, heroY - y) || 1, flash = g.phase === "wave" && e.flash < 4;
     const sh = this.keep(`eb${e.id}`, this.decals, "shadow", e.radius / 34);
@@ -1573,6 +1678,8 @@ export class GameRenderer {
     // Oben Platz für die Anzeige lassen, mit Endgegner auch für dessen Lebensleiste
     const side = 20, top = g.bossEnemy ? 150 : Math.min(104, h * 0.24), slots = new Map<string, { x: number; y: number; a: number; near: number; rank: number; tint: number }>();
     for (const e of g.enemies) {
+      // Beim Holzwurm reicht der Pfeil zum Kopf
+      if (e.kind === "wormpart") continue;
       const x = lerp(e.px, e.x, alpha) * z + ox, y = lerp(e.py, e.y, alpha) * z + oy, r = e.radius * z * 0.5;
       if (x > -r && y > -r && x < w + r && y < h + r) continue;
       const boss = !!ENEMIES[e.kind].boss, special = boss || e.elite || e.loot > 0;

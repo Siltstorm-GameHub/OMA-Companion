@@ -15,7 +15,7 @@ Machbar, und das Spiel ist gut darauf vorbereitet: Wellen, Räume und Szenen sin
 | Geschichte | Bis zu 7 Szenen, Figur und Gesichtsausdruck je Zeile, höchstens 150 Zeichen | Mitglieder als Figuren |
 | Ort | Je Abschnitt einer der 11 Räume, drei davon nur in Geschichten | |
 | Gegner | Je Welle bis zu 4 Arten aus den vorhandenen, dazu „ruhig“, „normal“ oder „voll“ | |
-| Endgegner | Kurz: Vollautomat oder Küchenwunder am Schluss. Lang: einer davon in Welle 5, RABATTO in Welle 10 | ALLY, sobald Kapitel 2 für alle offen ist |
+| Endgegner | Kurz: Vollautomat, Küchenwunder oder Holzwurm am Schluss. Lang: einer davon in Welle 5, RABATTO oder der alte Server in Welle 10 | ALLY, sobald Kapitel 2 für alle offen ist |
 | Ansagen | Ein Satz vor jeder Welle, Sprecher frei benennbar | |
 | Verknüpfung | Echtes Event der App (gebaut 28.12.2026) | |
 
@@ -68,6 +68,15 @@ Mitglieder finden die Kampagnen in einem eigenen Bereich „Geschichten“ neben
 Sie bleiben aus Endlos-Modus und Wochenlauf heraus, sonst ändert sich die laufende Rangliste. Wenn sie dort mitspielen sollen, dann zu einem Monatswechsel. Im Kodex fehlen sie, weil Geschichten dort nichts freischalten; die Werkstatt erklärt sie beim Auswählen.
 
 Gemessen mit dem Testspieler: Räume 77 bis 84 % Siege (Wohnzimmer 72 %, Garten 80 %), neue Gegner 69 bis 72 % (vorhandene 69 bis 74 %). Das Offene Mikro trifft ihn am häufigsten, die Lücke wurde danach verbreitert.
+
+**Endgegner, gebaut am 29.12.2026** (vom User aus vier Ideen gewählt; Zeichnungen in `bosses.ts`, Tests in `story-bosses.test.ts`):
+
+| Endgegner | Welle | Ablauf |
+|---|---|---|
+| Der Holzwurm | 5 | Taucht ab, ein Hügel aus Sägespänen verrät ihn, dann bricht er hervor. Kopf voller Schaden, Körper 30 %. Unter 45 % Leben zwei Würmer mit gemeinsamem Leben |
+| Der alte Server | 10 | Echo läuft den Weg der Figur nach. Unter 68 % Rücksprung an eine frühere Stelle, unter 36 % fallen Bodenfelder nach Warnung aus |
+
+Gemessen mit dem Testspieler, besiegt auf Stufe 1 und 4: Holzwurm 89 und 65 % (Vollautomat 92 und 65 %, Küchenwunder 85 und 65 %), alter Server 93 und 69 % (RABATTO 92 und 74 %). Nicht gebaut: Rasenmäher und Kuckucksuhr.
 
 ## Echte Mitglieder
 

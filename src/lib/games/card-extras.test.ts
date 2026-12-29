@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MAX_SCREENSHOTS, formatTimeToBeat, parseIgdbScreenshots, parseSteamReviews, parseSteamScreenshots, parseTimeToBeat,
+  MAX_SCREENSHOTS, formatTimeToBeat, parseIgdbScreenshots, parseSteamRelease, parseSteamReviews, parseSteamScreenshots, parseTimeToBeat,
 } from "./card-extras-parse";
 
 describe("GameSwipe-Karten: Zusatzinfos", () => {
@@ -24,6 +24,18 @@ describe("GameSwipe-Karten: Zusatzinfos", () => {
       full: "https://images.igdb.com/igdb/image/upload/t_screenshot_big/sc6abc.jpg",
     }]);
     assert.deepEqual(parseIgdbScreenshots(null), []);
+  });
+
+  test("Erscheinungsdatum: nur solange das Spiel noch nicht erschienen ist", () => {
+    const soon = (date: unknown) => parseSteamRelease({ coming_soon: true, date });
+    assert.equal(soon("14. Feb. 2027"), "Erscheint am 14. Feb. 2027");
+    assert.equal(soon("Februar 2027"), "Erscheint im Februar 2027");
+    assert.equal(soon("Q1 2027"), "Erscheint Q1 2027");
+    assert.equal(soon("2027"), "Erscheint 2027");
+    assert.equal(soon("Demnächst verfügbar"), "Erscheint demnächst");
+    assert.equal(soon(undefined), "Erscheint demnächst");
+    assert.equal(parseSteamRelease({ coming_soon: false, date: "14. Feb. 2020" }), null);
+    assert.equal(parseSteamRelease(null), null);
   });
 
   test("Steam-Bewertung: deutsche Stufe, Anteil positiv, Mindestanzahl", () => {

@@ -41,6 +41,7 @@ function BossChoice({ c, n, change }: { c: Campaign; n: number; change: Change }
       <div className="flex flex-wrap gap-3 p-0.5">
         {choice.map((id) => <button key={id} type="button" aria-pressed={c.bosses[slot] === id} onClick={() => change({ bosses: c.bosses.map((b, k) => (k === slot ? id : b)) as Campaign["bosses"] })} className={`${tile(c.bosses[slot] === id)} ${c.bosses[slot] === id ? "" : "ring-3 ring-coin"} h-28 w-36 gap-1 text-xs short:h-20 short:w-28`}><Sprite k={id} className="h-[68%] w-4/5" />{ENEMIES[id].name}</button>)}
       </div>
+      {isStoryKind(c.bosses[slot]) && <p className="mt-2 text-sm text-white/85"><b>{ENEMIES[c.bosses[slot]].name}:</b> {STORY_KINDS[c.bosses[slot]].text}</p>}
     </Group>
   );
 }

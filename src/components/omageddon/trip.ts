@@ -3,7 +3,9 @@
 // ============================================
 // Gegner sind rund 100 breit, 0/0 ist die Mitte. Rote Preisschilder = von RABATTO losgeschickt.
 
-import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite } from "./svg";
+import { puddle } from "./floors";
+import { COACH_TOUR } from "./furniture";
+import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, type SpriteDef } from "./svg";
 
 const E = ink(8), T = ink(5);
 const wave = (f: number, n = 4) => Math.sin((f / n) * Math.PI * 2);
@@ -98,12 +100,6 @@ const smallPrint = (i: number) => rect(-76, -19, 152, 38, 0, "#fff6e4") + line("
 
 // ── Einrichtung ──
 
-/** Bussitz von oben schräg, Lehne links (Fahrtrichtung rechts) */
-const oneSeat = ellipse(4, 34, 56, 24, "#05060e", 'opacity=".5" filter="url(#g)"') + rect(-40, -38, 88, 74, 16, "url(#plush)", E)
-  + `<g opacity=".75">${line("M-14 -22L-4 -10L-14 2M12 -26L22 -14L12 -2M-8 16L2 26M22 14L34 24", "#ffb13d", 5)}${line("M2 -28L-4 -20M28 4L20 12M-2 6L10 8", "#5ff0dc", 5)}</g>`
-  + rect(-52, -46, 30, 90, 13, "url(#back)", E) + rect(-49, -28, 13, 54, 6, "#f4ead6", ink(4)) + line("M-30 -34V32", "#ff9db0", 4, 'opacity=".5"') + rect(-18, -46, 60, 11, 5, "#2a2f45", T) + rect(-18, 33, 60, 11, 5, "#2a2f45", T);
-/** Doppelsitz: ein Hindernis ohne Lücke, in der etwas hängen bliebe */
-const seat = [-52, 53].map((y) => `<g transform="translate(0 ${y})">${oneSeat}</g>`).join("");
 /** Parkbank aus Latten, von schräg oben */
 const bench = ellipse(0, 26, 92, 14, "#05060e", 'opacity=".5" filter="url(#g)"') + [-62, 62].map((x) => line(`M${x} 6V30`, INK, 16) + line(`M${x} 6V30`, "#4a5270", 8)).join("")
   + rect(-86, -34, 172, 15, 6, "url(#wood)", ink(7)) + rect(-86, -17, 172, 13, 6, "url(#wood)", ink(7)) + rect(-90, 0, 180, 20, 7, "url(#wood)", ink(7)) + line("M-78 5H70", "#ffd9a0", 3, 'opacity=".7"') + line("M-76 -29H40", "#ffd9a0", 3, 'opacity=".6"')
@@ -119,16 +115,10 @@ const fountain = (f: number) => {
     + both(line(`M-6 -88Q-34 -${96 - f} -38 -52`, "#c8f4ff", 6) + line(`M-40 -44Q-62 -${40 - f} -64 ${2 + f}`, "#c8f4ff", 6, 'opacity=".85"')) + line("M0 -52V-90", "#e8fbff", 8) + circle(0, -94 - f, 7, "#fff") + circle(-18, -80 + f * 3, 4, "#fff") + circle(20, -76 + f * 2, 4, "#fff")
     + duck(-68, 24 + wave(f) * 1.5, 1) + duck(56, 44 + wave(f + 1) * 1.5, -1) + duck(-14, 58 + wave(f + 2) * 1.5, 1);
 };
-/** Verkaufstisch mit Heizdecken, Töpfen und Preisschild */
-const stall = ellipse(0, 40, 118, 18, "#05060e", 'opacity=".55" filter="url(#g)"') + rect(-108, -34, 216, 56, 10, "#fff4e4", E) + fill("M-110 8H110V40Q92 32 74 40T37 40T0 40T-37 40T-74 40T-110 40Z", "url(#cloth)", E)
-  + `<g transform="translate(-66 -36)">${rect(-28, 10, 56, 15, 6, "#e0463c", ink(5))}${rect(-26, -3, 52, 15, 6, "#ffb13d", ink(5))}${rect(-27, -16, 54, 15, 6, "#e0463c", ink(5))}${line("M-18 -9H16M-18 17H16", "#ffe3a0", 3)}</g>`
-  + `<g transform="translate(8 -30)">${rect(-24, -16, 48, 32, 8, "url(#chrome)", ink(6))}${ellipse(0, -17, 26, 8, "#dfe6ff", ink(5))}${circle(0, -27, 5, "#2a2f45", T)}${line("M-32 -6H-25M25 -6H32", INK, 8)}</g>`
-  + `<g transform="translate(74 -30)">${rect(-20, -22, 40, 40, 5, "#7b3fd6", ink(6))}${line("M0 -22V18M-20 -2H20", "#ffc02e", 6)}</g>` + `<g transform="translate(-6 24) scale(1.5)">${tag(0, 0, -6)}</g>`;
-/** Stehtisch mit Tischdecke, Tasse und Serviettenhalter */
-const table = ellipse(0, 40, 48, 15, "#05060e", 'opacity=".55" filter="url(#g)"') + ellipse(0, 38, 26, 9, "url(#chrome)", T) + line("M0 36V0", INK, 18) + line("M0 36V0", "#9aa3bd", 8)
-  + fill("M-50 -14Q-46 12 -36 8Q-26 18 -14 13Q0 22 14 13Q26 18 36 8Q46 12 50 -14Z", "url(#cloth)", E) + ellipse(0, -16, 50, 27, "#fff4e4", E) + `<clipPath id="tp"><ellipse cx="0" cy="-16" rx="46" ry="24"/></clipPath><g clip-path="url(#tp)" opacity=".55">${range(6).map((i) => line(`M${-60 + i * 22} -44V14`, "#e0463c", 8) + line(`M-54 ${-42 + i * 13}H54`, "#e0463c", 5)).join("")}</g>`
-  + ellipse(-15, -14, 17, 8, "#fff", ink(4)) + fill("M-26 -28H-4L-7 -15Q-15 -10 -23 -15Z", "#fff", ink(4)) + ellipse(-15, -28, 11, 4, "#5a2f16", ink(3)) + rect(12, -38, 18, 22, 4, "url(#chrome)", ink(4)) + rect(15, -43, 12, 9, 1, "#fff", ink(3));
-const PUDDLE = "M-96 6C-100 -40 -52 -66 -8 -60C30 -72 96 -52 97 -4C102 40 50 66 8 60C-36 72 -94 48 -96 6Z";
+/** Verschütteter Kaffee in vier Formen */
+export const COFFEES = ["coffee", "coffee1", "coffee2", "coffee3"] as const;
+const BREW = { deep: "#1c0b04", mid: "#6b3a1acc", rim: "#d8a06a", shine: "#ffe9cf", wet: "#120805" };
+const BREW_POOL = radial("pool", 'cx=".42" cy=".38" r=".72"', [[0, "#8a4f22d0"], [0.65, "#5a2e13d8"], [1, "#34180bea"]]);
 
 const cup = fill("M-22 -26H22L15 28Q0 34 -15 28Z", "#fff", E) + fill("M-20 -8H20L17 14H-17Z", "#e0463c") + rect(-27, -34, 54, 12, 5, "#3a2418", ink(6)) + line("M-14 -4L-11 10", "#ffb3a0", 4) + line("M-8 -42Q-14 -50 -8 -58M8 -42Q2 -50 8 -58", "#fff", 4, 'opacity=".7"');
 
@@ -139,10 +129,9 @@ export const TRIP_SPRITES = {
   jack: anim(range(4).map(jack), [-90, -132, 180, 176], 0.72, GIFT_DEFS),
   guide: anim(range(4).map((f) => guide(f, false)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
   guideCall: anim(range(4).map((f) => guide(f, true)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
-  seat: sprite(seat, [-70, -112, 140, 234], 1, BLUR + linear("plush", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#7a4fc0"], [1, "#2c1a66"]]) + linear("back", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#4a2f92"], [1, "#8a5ad6"]])),
+  ...COACH_TOUR,
   bench: sprite(bench, [-106, -50, 212, 98], 1, BLUR + linear("wood", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c98544"], [1, "#6e3d1a"]])),
   fountain: anim(range(4).map(fountain), [-150, -118, 300, 262], 1, BLUR + radial("water", 'cx=".5" cy=".4" r=".7"', [[0, "#5fc8ea"], [0.6, "#2377a8"], [1, "#123f70"]]) + linear("stone", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c8d0e4"], [1, "#76809f"]]) + linear("stone2", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#76809f"], [1, "#353c58"]])),
-  stall: sprite(stall, [-128, -78, 256, 144], 1, BLUR + CHROME + linear("cloth", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#8a5ad6"], [1, "#3a1780"]])),
   wheel: sprite(wheel, [-108, -108, 216, 216], 0.9),
   pointer: sprite(pointer, [-24, -130, 48, 54], 0.9),
   priceTag: sprite(`<g transform="scale(2)">${tag(0, 0, 0)}</g>`, [-38, -26, 82, 52], 0.62),
@@ -151,8 +140,6 @@ export const TRIP_SPRITES = {
   print2: sprite(smallPrint(2), [-76, -23, 152, 46], 1),
   print3: sprite(smallPrint(3), [-76, -23, 152, 46], 1),
   print4: sprite(smallPrint(4), [-76, -23, 152, 46], 1),
-  table: sprite(table, [-64, -60, 128, 124], 1, BLUR + CHROME + linear("cloth", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e8745c"], [1, "#8a2430"]])),
-  coffee: sprite(fill(PUDDLE, "url(#c)", 'stroke="#e8b27a" stroke-opacity=".5" stroke-width="3"') + line("M-66 -24Q-44 -46 -12 -44", "#ffe3c0", 5, 'opacity=".6"') + line("M20 42Q52 40 68 18", "#ffe3c0", 4, 'opacity=".4"') + circle(-30, 20, 7, "none", 'stroke="#ffd9ae" stroke-width="2.5" opacity=".6"') + circle(44, -22, 5, "none", 'stroke="#ffd9ae" stroke-width="2" opacity=".6"'),
-    [-110, -80, 220, 160], 1, radial("c", 'cx=".45" cy=".4" r=".65"', [[0, "#a0602acc"], [0.7, "#6b3a1acc"], [1, "#3a1c0edd"]])),
+  ...Object.fromEntries(COFFEES.map((name, i) => [name, sprite(puddle(i + 11, BREW), [-122, -90, 244, 180], 1, BREW_POOL)])) as Record<(typeof COFFEES)[number], SpriteDef>,
   food4: sprite(cup, [-48, -64, 96, 106], 0.55, ""),
 };

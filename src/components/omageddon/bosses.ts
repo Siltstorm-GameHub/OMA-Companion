@@ -6,9 +6,9 @@
 
 import type { EnemyKind } from "@/lib/omageddon/data";
 import { ALLY_DEFS, antler, CASE, GLASS, GLINT, glow, HAND, KNOBS, LIGHT, LOWER_KNOB, onHead, TEAL, WINE } from "./ally";
-import { blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, range, rect, RED, sprite, type SpriteDef } from "./svg";
+import { radial, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, range, rect, RED, sprite, type SpriteDef } from "./svg";
 
-export type BossKind = Extract<EnemyKind, "mixer" | "helfi" | "boss" | "barista" | "rabatto" | "sellout">;
+export type BossKind = Extract<EnemyKind, "mixer" | "helfi" | "boss" | "barista" | "rabatto" | "sellout" | "server" | "worm">;
 type PartName = `boss_${string}`;
 
 /** Was der Endgegner gerade tut */
@@ -294,7 +294,82 @@ const sellout = rig("sellout", 0.86, 130, RABATTO_BOX, RABATTO_DEFS, {
   };
 });
 
-export const RIGS: Record<BossKind, Rig> = { mixer, helfi, boss: crash, barista, rabatto, sellout };
+// ── Der alte Server: ein vergilbter Turm-Rechner voller Aufkleber, der seit der ersten LAN-Party läuft ──
+
+const SERVER_DEFS = G + linear("beige", 'x1="0" y1="0" x2=".6" y2="1"', [[0, "#fff6dc"], [0.45, "#dccda2"], [1, "#8d7b52"]]) + linear("side", 'x1="0" y1="0" x2="1" y2="0"', [[0, "#a8956a"], [1, "#6d5d3c"]]) + linear("tube", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#12263a"], [1, "#071019"]]);
+/** Netzwerkkabel als Arm, am Ende der Stecker */
+const cableArm = (k: number) => { const d = `M${70 * k} 4C${112 * k} -8 ${128 * k} 30 ${120 * k} 54`; return tube(d, 9, k < 0 ? "#2f9fe0" : "#f0a32e") + `<g transform="translate(${120 * k} 66) rotate(${-8 * k})">${rect(-15, -12, 30, 30, 5, "#e8f1f7", ink(6))}${range(4).map((i) => line(`M${-8 + i * 5.4} 6V16`, GOLD, 3)).join("")}${rect(-7, -20, 14, 11, 3, "#b9c8d4", ink(4))}</g>`; };
+const caster = (x: number) => rect(x - 9, 94, 18, 16, 4, "#6d7796", ink(5)) + ellipse(x, 116, 17, 12, "#20253f", ink(6)) + circle(x, 116, 4, "#8e98b8");
+const banana = `<g transform="translate(-50 34) rotate(-16)">${fill("M-17 -8Q-4 12 18 2Q22 -2 19 -6Q2 0 -9 -13Z", "#ffd84a", ink(4))}</g>`;
+const hair = "M-46 -122C-60 -160 -20 -166 -18 -136S14 -172 26 -140S66 -158 50 -122";
+const pixelEye = (x: number, c: string) => rect(x - 13, -94, 26, 24, 3, c);
+const server = rig("server", 0.84, 122, [-158, -176, 316, 312], SERVER_DEFS, {
+  hair: { art: line(hair, INK, 16) + line(hair, "#3a4470", 8) + line("M-30 -122C-40 -150 -2 -156 2 -126M10 -124C22 -156 44 -150 40 -122", INK, 13) + line("M-30 -122C-40 -150 -2 -156 2 -126M10 -124C22 -156 44 -150 40 -122", "#c8353f", 5.5), box: [-70, -178, 140, 70], at: [0, -120], on: "body" },
+  wheelL: { art: caster(-50), box: [-78, 86, 56, 50], at: [-50, 98] }, wheelR: { art: caster(50), box: [22, 86, 56, 50], at: [50, 98] },
+  armL: { art: cableArm(-1), box: [-156, -18, 100, 116], at: [-72, 4] }, armR: { art: cableArm(1), box: [56, -18, 100, 116], at: [72, 4] },
+  body: {
+    art: fill("M70 -122L92 -106V90L70 104Z", "url(#side)", ink(9)) + rect(-80, -126, 156, 230, 13, "url(#beige)", ink(11)) + line("M-66 -112V84", "#fff", 6, 'opacity=".75"')
+      + rect(-62, -106, 120, 50, 8, "url(#tube)", ink(6)) + rect(-60, -46, 116, 17, 4, "#b3a274", ink(5))
+      // Lüftungsschlitze, Netzschalter, Aufkleber und Klebeband
+      + range(4).map((i) => line(`M-8 ${66 + i * 8}H54`, "#7d6c44", 4)).join("") + circle(46, -14, 8, "#dccda2", ink(4)) + circle(46, -14, 3.4, "#5be08a") + banana
+      + `<g transform="translate(-34 0) rotate(-7)">${rect(-28, -11, 56, 23, 4, WINE, ink(4))}<text y="6" font-family="Arial Black,Arial" font-weight="900" font-size="14" text-anchor="middle" fill="#fff">LAN 1</text></g>`
+      + `<g transform="translate(-42 74) rotate(9)">${fill("M0 -15L5 -5L16 -4L8 4L10 15L0 9L-10 15L-8 4L-16 -4L-5 -5Z", TEAL, ink(4))}</g>` + `<g transform="translate(52 -124) rotate(24)">${rect(-22, -7, 44, 14, 2, "#c9ced8", 'opacity=".95" stroke="#8e96a8" stroke-width="2"')}</g>`,
+    box: [-92, -146, 196, 264], at: [0, 104],
+  },
+  eyes: { art: ["#4affc0"].map((c) => `<g opacity=".8" filter="url(#g)">${pixelEye(-28, c)}${pixelEye(24, c)}</g>` + pixelEye(-28, c) + pixelEye(24, c)).join("") + rect(-34, -90, 8, 8, 1, "#fff") + rect(18, -90, 8, 8, 1, "#fff"), box: [-60, -106, 116, 50], at: [-2, -82], on: "body" },
+  // Bluescreen
+  eyesMad: { art: rect(-60, -104, 116, 46, 7, "#1f56e8") + line("M-40 -94L-16 -72M-16 -94L-40 -72M12 -94L36 -72M36 -94L12 -72", "#fff", 7), box: [-62, -106, 120, 50], at: [-2, -81], on: "body", alt: true },
+  // Das Laufwerk ist der Mund, die Scheibe die Zunge
+  tray: { art: ellipse(-2, -26, 40, 14, "#cfd8ea", ink(5)) + ellipse(-2, -26, 9, 4, "#5a6480") + line("M-30 -28Q-22 -36 -8 -37", "#ff9ad8", 4) + rect(-54, -45, 104, 13, 3, "#dccda2", ink(5)), box: [-62, -54, 120, 48], at: [-2, -44], on: "body" },
+  fan: { art: range(5).map((i) => `<g transform="translate(22 34) rotate(${i * 72})">${fill("M0 -4Q14 -14 8 -25Q-6 -26 0 -4Z", "#59638c", ink(3))}</g>`).join("") + circle(22, 34, 6, "#20253f"), box: [-8, 4, 60, 60], at: [22, 34], on: "fanBox" },
+  fanBox: { art: circle(22, 34, 28, "none", 'stroke="#6d5d3c" stroke-width="5"') + line("M22 7V61M-5 34H49", "#6d5d3c", 3), box: [-10, 2, 64, 64], at: [22, 34], on: "body" },
+}, (s) => {
+  const hum = jitter(s.t, 1) * (s.mad ? 2.4 : 0.8), a = sin(s.t * 0.11), out = max(s.kick, s.wind * 0.55);
+  return {
+    root: { r: 0.035 * sin(s.t * 0.17) * s.walk + (s.mad ? 0.03 * jitter(s.t, 3) : 0), x: hum }, wheelL: { r: 0.25 * sin(s.t * 0.3) * s.walk }, wheelR: { r: -0.25 * sin(s.t * 0.3) * s.walk },
+    armL: { r: 0.16 * a + 0.5 * s.wind - 0.7 * s.kick }, armR: { r: -0.16 * a - 0.5 * s.wind + 0.7 * s.kick }, body: { r: 0.02 * a - 0.06 * s.wind + 0.08 * s.kick },
+    eyes: { x: s.lx * 9, y: s.ly * 5, sy: blink(s.t), hide: s.mad }, eyesMad: { hide: !s.mad || sin(s.t * 0.11) > 0.93 }, tray: { y: 13 * out, sy: 1 + 0.35 * out }, fan: { r: s.t * (0.12 + 0.3 * s.wind + (s.mad ? 0.35 : 0)) },
+    hair: { r: 0.05 * sin(s.t * 0.19), sy: 1 + 0.12 * s.kick },
+  };
+});
+
+// ── Der Holzwurm: nur der Kopf, der Körper läuft als eigene Stücke hinterher (wormpart) ──
+
+const WORM_DEFS = G + radial("larva", 'cx=".38" cy=".28" r=".85"', [[0, "#fff6df"], [0.5, "#f0cf9c"], [1, "#a8703c"]]) + radial("cap", 'cx=".4" cy=".25" r=".9"', [[0, "#d98a4a"], [0.6, "#8e4a20"], [1, "#4a2410"]]) + linear("goggle", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e8fbff"], [1, "#6fc4e0"]]);
+const jaw = fill("M-18 20Q-46 26 -44 50Q-38 70 -12 66Q-24 58 -25 49L-17 52L-18 43L-10 43Q-14 34 -12 28Z", "#8e4a20", ink(6)) + line("M-34 34Q-38 48 -28 57", "#e0a070", 4);
+const worm = rig("worm", 0.74, 62, [-86, -92, 172, 178], WORM_DEFS, {
+  head: {
+    art: circle(0, 0, 58, "url(#larva)", ink(10)) + fill("M-57 -6Q-54 -58 0 -58Q54 -58 57 -6Q30 -24 0 -22Q-30 -24 -57 -6Z", "url(#cap)", ink(6)) + line("M-38 -34Q-22 -49 2 -49", "#ffd0a0", 6, 'opacity=".8"') + both(circle(-41, 20, 9, "#f2907a", 'opacity=".65"')),
+    box: [-68, -68, 136, 136], at: [0, 40],
+  },
+  // Kariertes Mundtuch: Für ihn ist die Werkstatt ein Buffet
+  napkin: { art: fill("M-42 42Q0 58 42 42L26 74Q0 84 -26 74Z", "#fff", ink(6)) + line("M-24 50L-17 74M0 53V79M24 50L17 74M-34 60Q0 72 34 60", "#e0463c", 4.5), box: [-52, 32, 104, 56], at: [0, 46], on: "head" },
+  mouth: { art: ellipse(0, 32, 19, 11, "#4a1410", ink(5)) + rect(-9, 22, 8, 9, 2, "#fff") + rect(1, 22, 8, 9, 2, "#fff"), box: [-26, 16, 52, 34], at: [0, 28], on: "head" },
+  jawL: { art: jaw, box: [-48, 14, 52, 66], at: [-20, 26], on: "head" }, jawR: { art: mirror(jaw), box: [-4, 14, 52, 66], at: [20, 26], on: "head" },
+  strap: { art: line("M-58 -6H58", INK, 17) + line("M-57 -6H57", "#e0a92e", 8), box: [-70, -18, 140, 24], at: [0, -6], on: "head" },
+  goggles: { art: both(circle(-24, -4, 23, "#ffd04a", ink(6)) + circle(-24, -4, 16, "url(#goggle)", ink(4))) + line("M-4 -6H4", INK, 9), box: [-54, -34, 108, 60], at: [0, -4], on: "head" },
+  pupils: { art: both(circle(-24, -4, 7.5, INK) + circle(-27, -7, 2.6, "#fff")), box: [-36, -16, 72, 24], at: [0, -4], on: "head" },
+  brows: { art: both(line("M-42 -32L-12 -22", INK, 8)), box: [-50, -40, 100, 26], at: [0, -28], on: "head", alt: true },
+  dust: { art: [[-30, -52], [8, -62], [36, -48]].map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${i * 50})">${rect(-7, -3, 14, 6, 2, "#ffe0a8", ink(3))}</g>`).join(""), box: [-44, -74, 94, 36], at: [0, -54], on: "head" },
+}, (s) => {
+  const chew = abs(sin(s.t * 0.16)) * 0.22 + 0.5 * s.wind + 0.4 * s.kick;
+  return {
+    root: { r: s.lx * 0.12 }, head: { r: 0.05 * sin(s.t * 0.14), sx: 1 + 0.03 * sin(s.t * 0.17), sy: 1 - 0.03 * sin(s.t * 0.17) }, jawL: { r: chew }, jawR: { r: -chew }, mouth: { sy: 0.7 + chew },
+    pupils: { x: s.lx * 6, y: s.ly * 6 }, goggles: { y: -5 * s.kick }, brows: { hide: !s.mad }, dust: { y: -14 * s.kick, r: 0.1 * s.kick }, napkin: { r: 0.06 * sin(s.t * 0.17) },
+  };
+});
+
+export const RIGS: Record<BossKind, Rig> = { mixer, helfi, boss: crash, barista, rabatto, sellout, server, worm };
+/** Weitere Bilder zu diesen beiden */
+export const STORY_BOSS_SPRITES = {
+  wormpart: sprite(both(line("M-34 28L-46 44", INK, 14) + line("M-34 28L-46 44", "#c98a4a", 6)) + circle(0, 0, 47, "url(#larva)", ink(9)) + line("M-40 -14Q0 -34 40 -14M-44 8Q0 -10 44 8M-36 27Q0 12 36 27", "#b87a42", 5, 'opacity=".75"') + line("M-28 -27Q-14 -38 4 -38", "#fff", 6, 'opacity=".8"'), [-62, -58, 124, 118], 0.82, WORM_DEFS),
+  /** Aufgeworfener Boden über dem grabenden Wurm */
+  mound: sprite(ellipse(0, 6, 60, 26, "#05060e", 'opacity=".5" filter="url(#g)"') + fill("M-56 8Q-46 -16 -26 -12Q-18 -34 4 -28Q24 -34 32 -12Q52 -12 56 8Q30 24 0 22Q-34 24 -56 8Z", "#c98f50", ink(6)) + line("M-34 2Q-20 -8 -8 0M10 -12Q22 -16 28 -4M-8 -18L2 -22", "#ffe0a8", 5) + fill("M-22 -14L-14 -36L-6 -14ZM16 -10L30 -28L30 -6Z", "#8a5a30", ink(5)), [-70, -46, 140, 82], 1, G),
+  /** Loch mit zersplittertem Rand */
+  hole: sprite(fill("M-62 0L-50 -10L-54 -22L-34 -20L-22 -34L-8 -24L12 -36L22 -22L46 -26L46 -10L64 0L48 8L50 20L30 20L18 32L2 24L-16 32L-26 20L-48 22L-46 8Z", "#a8703c", ink(5)) + ellipse(0, -1, 42, 19, "#0a0608", ink(4)), [-72, -44, 144, 84], 1, G),
+  splinter: sprite(fill("M-30 -4L-8 -9L30 0L-6 9L-26 5Z", "#e8b878", ink(6)) + line("M-18 -1H12", "#8a5a30", 3), [-38, -18, 76, 36], 0.8, G),
+};
+export const STORY_BOSS = /^boss_(server|worm)_/;
 export const isBossKind = (k: EnemyKind): k is BossKind => k in RIGS;
 /** Teile, die nur die Kaffeefahrt braucht */
 export const TRIP_BOSS = /^boss_(barista|rabatto|sellout)_/;

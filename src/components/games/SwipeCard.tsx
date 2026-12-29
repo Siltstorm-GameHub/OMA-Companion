@@ -106,12 +106,15 @@ export function wishDeal(c: DeckCard): string | null {
 // ── Bilder und Gesichter ───────────────────────────────────────────────────────
 
 /** Titelbild über die ganze Fläche. Gibt es nur ein Querformat, steht es ganz im Bild, dahinter unscharf vergrößert. */
-export function Poster({ name, coverUrl, portrait, className = "" }: {
+export function Poster({ name, coverUrl, portrait, className = "", onPortrait }: {
   name: string; coverUrl: string | null; portrait: string | null;
   /** Lage des Querformat-Bildes in der Fläche */
   className?: string;
+  /** Meldet, ob es das Hochformat gibt (geladen) oder nicht (Fehler) */
+  onPortrait?: (ok: boolean) => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const ready = () => { setLoaded(true); onPortrait?.(true); };
   return (
     <div className="absolute inset-0 overflow-hidden bg-surface-2" aria-hidden>
       {!loaded && (
@@ -126,8 +129,8 @@ export function Poster({ name, coverUrl, portrait, className = "" }: {
       )}
       {portrait && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={portrait} alt="" draggable={false} onLoad={() => setLoaded(true)}
-          ref={el => { if (el?.complete && el.naturalWidth > 0) setLoaded(true); }}
+        <img src={portrait} alt="" draggable={false} onLoad={ready} onError={() => onPortrait?.(false)}
+          ref={el => { if (!el?.complete || loaded) return; if (el.naturalWidth > 0) ready(); else onPortrait?.(false); }}
           className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-top ${loaded ? "" : "opacity-0"}`} />
       )}
     </div>
@@ -180,6 +183,15 @@ export const CHOICE: Record<SwipeStatus, { icon: typeof Check; label: string; te
   in: { icon: Check, label: "Am Start", text: "text-success", tint: "bg-emerald-600", button: "border-success/80 text-success hover:bg-success-soft", active: "border-success bg-success text-canvas scale-110" },
 };
 
+/** Wann es erscheint bzw. erschienen ist. null = unbekannt oder steht schon oben auf der Karte. */
+function releaseFact(card: DeckCard, extras: CardExtras | null): { text: string; soon: boolean } | null {
+  if (card.kind === "discover" && card.source === "upcoming" && card.releaseDate) return null;
+  if (extras?.release) return { text: extras.release, soon: true };
+  if (!card.releaseYear) return null;
+  if (card.kind === "discover" && card.source === "steam_soon") return { text: `Erscheint ${card.releaseYear}`, soon: true };
+  return { text: `Erschienen ${card.releaseYear}`, soon: false };
+}
+
 /** Farbe der Steam-Bewertung: positiv grün, ausgeglichen gelb, negativ rot */
 const reviewTone = (score: number) => (score >= 7 ? "text-success" : score >= 5 ? "text-amber-300" : "text-rose-300");
 
@@ -216,6 +228,12 @@ export function CardFront({ card, hint, extras }: {
 }) {
   const deal = wishDeal(card);
   const f = card.fields;
+  // Ohne Hochformat-Bild bliebe die Karte halb leer: dann Titelbild quer, Screenshots und mehr Beschreibung
+  const portrait = posterUrl(card);
+  const [portraitOk, setPortraitOk] = useState<boolean | null>(portrait ? null : false);
+  const wide = portraitOk === false;
+  const shots = wide ? (extras?.screenshots ?? []).slice(0, 2) : [];
+  const release = releaseFact(card, extras);
   const modes = modeLabels(f);
   const players = playersOf(f, extras);
   const avg = card.kind === "game" && card.ratingCount >= MIN_RATINGS_FOR_AVERAGE ? averageRating(card.ratingSum, card.ratingCount) : null;
@@ -227,21 +245,24 @@ export function CardFront({ card, hint, extras }: {
   const facts: { icon?: ReactNode; text: string; cls?: string }[] = [];
   const who = [modes[0], players].filter(Boolean).join(", ");
   if (who) facts.push({ icon: <Users className="size-3.5" />, text: who });
+  const releaseChip = release && { icon: <Calendar className="size-3.5" />, text: release.text };
+  if (releaseChip && release.soon) facts.push({ ...releaseChip, cls: "text-warning" });
   if (session) facts.push({ icon: <Clock className="size-3.5" />, text: session });
   if (reviews) facts.push({ icon: <ThumbsUp className="size-3.5" />, text: `${reviews.positivePercent} % positiv`, cls: reviewTone(reviews.score) });
   if (event) facts.push({ icon: <CalendarPlus className="size-3.5" />, text: `Event am ${fmtDate(event.startAt)}`, cls: "text-warning" });
   for (const b of subscriptionBadges(card.subscriptions)) facts.push({ icon: <Check className="size-3.5" />, text: b, cls: "text-success" });
   for (const g of card.playGenres.slice(0, 2)) facts.push({ text: PLAY_GENRES[g] });
+  if (releaseChip && !release.soon) facts.push(releaseChip);
 
   const H = hint ? CHOICE[hint.status] : null;
   return (
-    <div className="relative h-full short:grid short:grid-cols-[1.1fr_1fr] short:bg-surface">
+    <div className="relative h-full [container-type:size] short:grid short:grid-cols-[1.1fr_1fr] short:bg-surface">
       <div className="absolute inset-0 short:relative short:inset-auto">
-        <Poster name={card.name} coverUrl={card.coverUrl} portrait={posterUrl(card)} />
+        <Poster name={card.name} coverUrl={card.coverUrl} portrait={portrait} onPortrait={setPortraitOk} className={wide ? "top-[14%] hidden short:block" : ""} />
         <div className="absolute inset-0 bg-[linear-gradient(transparent_35%,rgb(8_8_15/.88)_66%,#08080f)] short:bg-[linear-gradient(90deg,transparent_60%,var(--color-surface))]" />
       </div>
 
-      <div className="absolute left-3 right-3 top-3 flex flex-wrap items-start gap-1.5 short:right-1/2">
+      <div className="absolute left-3 right-3 top-3 z-10 flex flex-wrap items-start gap-1.5 short:right-1/2">
         {card.drop && (
           <span className="flex items-center gap-1 rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white"><Flame className="size-3.5" /> Drop der Woche</span>
         )}
@@ -250,11 +271,30 @@ export function CardFront({ card, hint, extras }: {
         </span>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-4 short:static short:min-h-0 short:justify-center short:overflow-hidden short:pl-1">
+      <div className="absolute inset-0 flex flex-col short:contents">
+      {/* Bildfläche über dem Text: nimmt nur den freien Platz, die Screenshots schrumpfen zuerst.
+          Auf niedrigen Karten (Handy) beginnt das Bild ganz oben unter dem Etikett, damit die Screenshots noch passen */}
+      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden short:hidden [@container(min-height:34rem)]:pt-12" aria-hidden>
+        {wide && (
+          <>
+            <GameCover game={card.name} coverUrl={card.coverUrl} className="aspect-[460/215] w-full shrink-0 shadow-2xl" rounded="rounded-none" fallbackVariant="plain" />
+            {shots.length > 0 && (
+              <div className="mt-1 flex min-h-0 gap-1">
+                {shots.map(s => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={s.thumb} src={s.thumb} alt="" draggable={false} className="pointer-events-none aspect-video min-h-0 min-w-0 flex-1 bg-line object-cover" />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col gap-2.5 p-4 short:static short:min-h-0 short:justify-center short:overflow-hidden short:pl-1">
         <div className="flex items-end gap-3 short:flex-col short:items-start short:gap-1.5">
           <h2 className={`min-w-0 flex-1 font-display font-extrabold leading-[1.05] tracking-tight text-fg line-clamp-3 short:flex-none short:line-clamp-2 ${card.name.length > 22 ? "text-2xl" : "text-3xl"} short:text-2xl`}>{card.name}</h2>
           <span className="shrink-0"><Price card={card} /></span>
         </div>
+        {f.description && <p className={`text-sm leading-snug text-fg/85 ${wide ? "line-clamp-2 [@container(min-height:34rem)]:line-clamp-3" : "line-clamp-1"} short:line-clamp-2`}>{f.description}</p>}
         <People card={card} />
         {card.kind === "game" && card.tip && (
           <p className="line-clamp-2 text-xs text-orange-100">
@@ -267,6 +307,7 @@ export function CardFront({ card, hint, extras }: {
           ))}
           {avg !== null && <li className="flex items-center gap-1 rounded-full border border-fg/25 bg-black/50 px-2.5 py-1 text-xs font-semibold text-fg"><StarDisplay value={avg} className="size-3" /> {formatRating(avg)}</li>}
         </ul>
+      </div>
       </div>
 
       {/* Beim Ziehen färbt sich die ganze Karte */}
@@ -337,7 +378,7 @@ export function CardBack({ card, extras, onClose, onRated, onGallery }: {
     { icon: <Clock className="size-4" />, label: "Rundenlänge", text: labelOf(SESSION_LENGTHS, fields.sessionLength) },
     { icon: <Monitor className="size-4" />, label: "Plattformen", text: platforms ? `${platforms}${fields.crossplay ? " (Crossplay)" : ""}` : null },
     { icon: <Timer className="size-4" />, label: "Spieldauer", text: formatTimeToBeat(extras?.timeToBeat ?? null) },
-    { icon: <Calendar className="size-4" />, label: "Erschienen", text: card.kind === "discover" && card.releaseDate ? `Erscheint am ${fmtDay(card.releaseDate)}` : card.releaseYear ? `Release ${card.releaseYear}` : null },
+    { icon: <Calendar className="size-4" />, label: "Erschienen", text: card.kind === "discover" && card.releaseDate ? `Erscheint am ${fmtDay(card.releaseDate)}` : extras?.release ? extras.release : card.releaseYear ? `Release ${card.releaseYear}` : null },
     { icon: <ThumbsUp className="size-4" />, label: "Steam-Bewertung", text: reviews ? `${reviews.label} (${reviews.positivePercent} % von ${formatCount(reviews.total)})` : null },
   ];
   const chips = [...card.playGenres.map(g => PLAY_GENRES[g]), ...fields.tags.map(t => GAME_TAGS[t]), ...subscriptionBadges(card.subscriptions)];

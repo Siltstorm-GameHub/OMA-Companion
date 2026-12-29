@@ -20,6 +20,9 @@ export const circle = (x: number, y: number, r: number, f: string, a = "") => `<
 export const ellipse = (x: number, y: number, rx: number, ry: number, f: string, a = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${a}/>`;
 export const rect = (x: number, y: number, w: number, h: number, rx: number, f: string, a = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${a}/>`;
 
+/** Farbe #rrggbb heller (über 1) oder dunkler (unter 1) */
+export const shade = (hex: string, f: number) => "#" + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, "0")).join("");
+
 export const linear = (id: string, attrs: string, stops: [number, string][]) =>
   `<linearGradient id="${id}" ${attrs}>${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
 export const radial = (id: string, attrs: string, stops: [number, string][]) => linear(id, attrs, stops).replaceAll("linearGradient", "radialGradient");

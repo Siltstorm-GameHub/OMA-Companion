@@ -3,7 +3,9 @@
 // ============================================
 // Gegner sind rund 100 breit, 0/0 ist die Mitte. Türkises Licht = ALLY hat das Gerät übernommen.
 
-import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite } from "./svg";
+import { puddle } from "./floors";
+import { GARDEN } from "./furniture";
+import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, type SpriteDef } from "./svg";
 
 const E = ink(8), T = ink(5);
 const wave = (f: number, n = 4) => Math.sin((f / n) * Math.PI * 2);
@@ -92,16 +94,6 @@ const SOCK_DEFS = linear("knit", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#8ff0de"],
 
 // ── Einrichtung und Essen ──
 
-const flower = (x: number, y: number, c: string, r = 9) => range(5).map((i) => circle(+(x + Math.cos(i * 1.2566) * r).toFixed(1), +(y + Math.sin(i * 1.2566) * r).toFixed(1), r * 0.72, c, ink(3))).join("") + circle(x, y, r * 0.55, GOLD);
-const bed = ellipse(0, 16, 78, 58, "#05080c", 'opacity=".5" filter="url(#g)"')
-  + range(14).map((i) => { const a = (i / 14) * Math.PI * 2; return ellipse(+(Math.cos(a) * 66).toFixed(1), +(Math.sin(a) * 52 + 8).toFixed(1), 17, 13, "url(#stone)", ink(6)); }).join("")
-  + ellipse(0, 0, 60, 46, "url(#soil)", ink(6))
-  + [[-34, -8], [-8, -26], [24, -20], [38, 6], [4, 6], [-20, 18], [18, 24]].map(([x, y]) => fill(`M${x} ${y + 14}Q${x - 22} ${y + 6} ${x - 16} ${y - 6}Q${x - 2} ${y} ${x} ${y + 14}Q${x + 2} ${y} ${x + 16} ${y - 6}Q${x + 22} ${y + 6} ${x} ${y + 14}Z`, "#3fa35c", ink(3))).join("")
-  + flower(-34, -14, "#ff8fc6") + flower(-8, -34, "#ffffff", 10) + flower(24, -26, "#ff6f7d") + flower(38, 0, "#c9a4ff") + flower(4, 0, "#ffb347", 11) + flower(-20, 12, "#ffffff", 8) + flower(18, 18, "#ff8fc6");
-const gnome = ellipse(0, 40, 36, 11, "#05080c", 'opacity=".5" filter="url(#g)"') + both(fill("M-4 26H-24Q-32 40 -24 42H-4Z", "#5a3420", T))
-  + fill("M-26 30Q-32 -4 0 -6Q32 -4 26 30Z", "#2f74e0", E) + rect(-26, 14, 52, 9, 2, "#5a3420", T) + rect(-7, 11, 14, 14, 3, GOLD, ink(4))
-  + circle(0, -14, 20, "#f0bd9f", E) + fill("M-22 -14Q-24 18 0 24Q24 18 22 -14Q0 2 -22 -14Z", "#f4f6fc", T) + circle(0, -10, 6, "#e8907c", ink(3)) + both(circle(-9, -18, 3, INK))
-  + fill("M-26 -20Q-16 -34 2 -82Q18 -36 26 -20Q0 -32 -26 -20Z", "url(#hat)", E) + line("M-6 -38Q-1 -50 1 -60", "#ffb3bb", 4);
 const tv = ellipse(0, 46, 66, 16, "#04050c", 'opacity=".6" filter="url(#g)"') + both(line("M-24 40L-34 54", INK, 14) + line("M-24 40L-34 54", "#6b4226", 6)) + both(line("M-4 -44L-28 -78", INK, 11) + line("M-4 -44L-28 -78", "#aab4cf", 4) + circle(-28, -79, 6, "#aab4cf", ink(4)))
   + rect(-58, -44, 116, 88, 13, "url(#woodtv)", E) + rect(-48, -33, 74, 64, 15, "#0a0d1d", T) + rect(-43, -28, 64, 54, 12, "url(#snow)") + led("M-34 -8L-18 0L-20 6L-33 2Z") + `<g transform="translate(-22 0)">${mirror(led("M-34 -8L-18 0L-20 6L-33 2Z"))}</g>`
   + line("M-30 14L-22 9L-14 14L-6 9L2 14L10 9", "#5ff5e2", 3.5) + circle(42, -18, 8, "url(#steel)", ink(4)) + circle(42, 4, 8, "url(#steel)", ink(4)) + line("M35 22H49M35 30H49", INK, 4);
@@ -120,6 +112,11 @@ const food = (i: number) => sprite(FOOD[i], [-48, -50, 96, 96], 0.5, FOOD_DEFS);
 /** Farbe des Kleckses je Essen, zuletzt der Kaffeebecher der Kaffeefahrt */
 export const FOOD_TINT = [0xe0a04a, 0xd9a55a, 0xffe08a, 0xffc53d, 0x7a4320];
 
+/** Vier Formen, damit keine zwei Pfützen in der Küche gleich aussehen */
+export const PUDDLES = ["slick", "slick1", "slick2", "slick3"] as const;
+const WATER = { deep: "#123d5c", mid: "#4f9cc099", rim: "#a5dcf0", shine: "#eafaff", wet: "#06121c" };
+const POOL = radial("pool", 'cx=".42" cy=".38" r=".72"', [[0, "#8fd0ea70"], [0.6, "#3f8fb880"], [1, "#235f8ca0"]]);
+
 export const HOUSE_SPRITES = {
   vacuum: anim(range(4).map(vacuum), [-72, -54, 144, 114], 0.68, VACUUM_DEFS),
   toaster: anim(range(4).map(toaster), [-72, -86, 164, 146], 0.62, TOASTER_DEFS),
@@ -127,13 +124,9 @@ export const HOUSE_SPRITES = {
   speaker: anim(range(4).map(speaker), [-100, -70, 200, 128], 0.62, SPEAKER_DEFS),
   washer: anim(range(4).map(washer), [-76, -106, 152, 174], 0.74, WASHER_DEFS),
   sock: anim(range(4).map(sock), [-46, -74, 92, 132], 0.5, SOCK_DEFS),
-  bed: sprite(bed, [-100, -70, 200, 160], 1, BLUR + radial("soil", 'cx=".4" cy=".3" r=".9"', [[0, "#6d4630"], [1, "#2a170f"]]) + linear("stone", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#aab2c4"], [1, "#565e74"]])),
-  gnome: sprite(gnome, [-48, -92, 96, 156], 0.86, BLUR + linear("hat", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#ff7a88"], [0.5, "#e32c40"], [1, "#7d1020"]])),
+  ...GARDEN,
   tv: sprite(tv, [-80, -92, 160, 170], 0.92, BLUR + STEEL + linear("woodtv", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#a8683c"], [1, "#4a2814"]]) + radial("snow", 'cx=".45" cy=".4" r=".8"', [[0, "#2c5a72"], [1, "#0a1424"]])),
-  slick: sprite(
-    fill("M-96 6C-100 -40 -52 -66 -8 -60C30 -72 96 -52 97 -4C102 40 50 66 8 60C-36 72 -94 48 -96 6Z", "url(#w)", 'stroke="#c8f4ff" stroke-opacity=".55" stroke-width="3"')
-      + line("M-66 -24Q-44 -46 -12 -44", "#fff", 5, 'opacity=".7"') + line("M20 42Q52 40 68 18", "#fff", 4, 'opacity=".45"') + circle(-30, 20, 7, "none", 'stroke="#e6fbff" stroke-width="2.5" opacity=".7"') + circle(-12, 30, 4, "none", 'stroke="#e6fbff" stroke-width="2" opacity=".7"') + circle(44, -22, 5, "none", 'stroke="#e6fbff" stroke-width="2" opacity=".7"'),
-    [-110, -80, 220, 160], 1, radial("w", 'cx=".45" cy=".4" r=".65"', [[0, "#9fe6ff66"], [0.7, "#4fb4e066"], [1, "#2a7fc088"]])),
+  ...Object.fromEntries(PUDDLES.map((name, i) => [name, sprite(puddle(i + 1, WATER), [-122, -90, 244, 180], 1, POOL)])) as Record<(typeof PUDDLES)[number], SpriteDef>,
   loot: sprite(fill("M-22 -14Q-40 26 0 30Q40 26 22 -14Q8 -8 -22 -14Z", "#c98f4a", E) + fill("M-20 -18L-26 -32L-8 -26L2 -34L10 -26L26 -32L20 -16Z", "#e2b271", ink(6)) + line("M-20 -15Q0 -9 20 -15", "#7a1020", 6) + circle(0, 9, 11, GOLD, ink(4)), [-44, -44, 88, 84], 0.42, ""),
   food0: food(0), food1: food(1), food2: food(2), food3: food(3),
 };

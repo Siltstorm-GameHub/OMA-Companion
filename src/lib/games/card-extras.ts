@@ -9,7 +9,7 @@
 
 import { unstable_cache } from "next/cache";
 import {
-  EMPTY_EXTRAS, MAX_SCREENSHOTS, PAGE_SCREENSHOTS, parseIgdbScreenshots, parseSteamScreenshots, parseTimeToBeat,
+  EMPTY_EXTRAS, MAX_SCREENSHOTS, PAGE_SCREENSHOTS, parseIgdbScreenshots, parseSteamRelease, parseSteamScreenshots, parseTimeToBeat,
   type CardExtras, type CardReviews, type CardScreenshot, type CardTimeToBeat,
 } from "./card-extras-parse";
 import { fetchIgdbCardRaw, findIgdbIdBySteamId, igdbConfigured } from "./igdb";
@@ -17,11 +17,15 @@ import { fetchSteamJson as steamJson, fetchSteamReviews, storeSteamReviews, stor
 
 const DAY = 86_400;
 
-const steamScreenshots = unstable_cache(async (appId: number): Promise<CardScreenshot[]> => {
+interface SteamDetails { screenshots: CardScreenshot[]; release: string | null }
+const NO_DETAILS: SteamDetails = { screenshots: [], release: null };
+
+const steamDetails = unstable_cache(async (appId: number): Promise<SteamDetails> => {
   const json = await steamJson(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=german&cc=DE`) as
-    Record<string, { success?: boolean; data?: { screenshots?: unknown } }>;
-  return parseSteamScreenshots(json?.[String(appId)]?.data?.screenshots, PAGE_SCREENSHOTS);
-}, ["games-card-extras-steam-screenshots-v2"], { revalidate: DAY });
+    Record<string, { success?: boolean; data?: { screenshots?: unknown; release_date?: unknown } }>;
+  const data = json?.[String(appId)]?.data;
+  return { screenshots: parseSteamScreenshots(data?.screenshots, PAGE_SCREENSHOTS), release: parseSteamRelease(data?.release_date) };
+}, ["games-card-extras-steam-details-v1"], { revalidate: DAY });
 
 // Erfolgreiche Abfragen landen zusätzlich im Vorrat (steam-reviews.ts) — für Zeiten, in denen Steam ablehnt
 const steamReviews = unstable_cache(async (appId: number): Promise<CardReviews | null> => {
@@ -68,14 +72,14 @@ const igdbIdFor = (ids: { steamAppId: number | null; igdbId: number | null }): P
 
 /** Bilder aus dem Spiel für die Spieleseite: von Steam, sonst von IGDB (derselbe Tages-Cache wie die Karten) */
 export async function getPageScreenshots(ids: { steamAppId: number | null; igdbId: number | null }): Promise<CardScreenshot[]> {
-  const steam = ids.steamAppId ? await safe("Screenshots", steamScreenshots(ids.steamAppId), []) : [];
+  const steam = ids.steamAppId ? (await safe("Screenshots", steamDetails(ids.steamAppId), NO_DETAILS)).screenshots : [];
   if (steam.length > 0) return steam;
   const igdbId = await igdbIdFor(ids);
   return igdbId ? (await safe("IGDB", igdbExtras(igdbId), null))?.screenshots ?? [] : [];
 }
 
 /**
- * Zusatzinfos zu einer Karte. Steam liefert Screenshots und Bewertung, IGDB die Spieldauer
+ * Zusatzinfos zu einer Karte. Steam liefert Screenshots, Erscheinungsdatum und Bewertung, IGDB die Spieldauer
  * (und Screenshots, wenn es das Spiel nicht auf Steam gibt).
  */
 export async function getCardExtras(ids: { steamAppId: number | null; igdbId: number | null }): Promise<CardExtras> {
@@ -84,16 +88,17 @@ export async function getCardExtras(ids: { steamAppId: number | null; igdbId: nu
 
   const igdbP = igdbIdFor(ids).then(id => (id ? safe("IGDB", igdbExtras(id), null) : null));
 
-  const [screens, reviews, igdb] = await Promise.all([
-    steamAppId ? safe("Screenshots", steamScreenshots(steamAppId), []) : Promise.resolve([] as CardScreenshot[]),
+  const [steam, reviews, igdb] = await Promise.all([
+    steamAppId ? safe("Screenshots", steamDetails(steamAppId), NO_DETAILS) : Promise.resolve(NO_DETAILS),
     steamAppId ? reviewsOf(steamAppId) : Promise.resolve(null),
     igdbP,
   ]);
 
   return {
-    screenshots: (screens.length > 0 ? screens : igdb?.screenshots ?? []).slice(0, MAX_SCREENSHOTS),
+    screenshots: (steam.screenshots.length > 0 ? steam.screenshots : igdb?.screenshots ?? []).slice(0, MAX_SCREENSHOTS),
     reviews,
     timeToBeat: igdb?.timeToBeat ?? null,
     players: igdb?.players ?? null,
+    release: steam.release,
   };
 }

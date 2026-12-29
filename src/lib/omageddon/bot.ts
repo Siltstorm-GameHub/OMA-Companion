@@ -4,7 +4,7 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, BARISTA, HEADSET, ENEMIES, GIFT, RABATTO, setOf, type WeaponId } from "./data";
+import { ARENA_H, ARENA_W, BARISTA, HEADSET, ENEMIES, GIFT, RABATTO, SERVER, setOf, WORM, type WeaponId } from "./data";
 import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, isHidden, OmageddonEngine, type Offer, type RunSetup } from "./engine";
 import { clamp, DIR_X, DIR_Y, DIRS, dist } from "./math";
 
@@ -24,6 +24,11 @@ function steer(g: OmageddonEngine): number {
     const y = g.y + (dir ? DIR_Y[dir - 1] * reach : 0);
     let s = lane === null ? 0 : -Math.abs(y - lane) * 0.6;
     for (const e of g.enemies) {
+      // Hier bricht gleich der Holzwurm hervor
+      if (e.kind === "worm" && e.mode > 1) {
+        const d = dist(e.x - x, e.y - y), near = e.mode === 3 ? WORM.radius + 50 : 90;
+        if (d < near) s -= (near - d) * 0.9;
+      }
       // Ein geschlossenes Zelt ist harmlos
       if (isHidden(e)) continue;
       // Aus der Schusslinie des Campers
@@ -32,7 +37,7 @@ function steer(g: OmageddonEngine): number {
         if (ox * e.ax + oy * e.ay > 0 && side < 60) s -= (60 - side) * 0.9;
       }
       const d = dist(e.x - x, e.y - y) - e.radius;
-      if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
+      if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (e.kind === "wormpart" ? 0.8 : ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
       if (e.kind === "gift" && d < GIFT.near + 15) s -= (GIFT.near + 15 - d) * 0.6;
       // Aus dem Weg der springenden Heizdecke
       if (e.kind === "blanket" && (e.mode === 1 || e.mode === 2)) {
@@ -79,6 +84,19 @@ function steer(g: OmageddonEngine): number {
       // Rechtzeitig vor die Lücke, bevor die Zeile da ist
       const ahead = (g.y - p.y) * p.dir, word = ARENA_W / RABATTO.slots, mid = (p.gap + RABATTO.gap / 2) * word;
       if (ahead > -50 && ahead < 560) s -= Math.max(0, Math.abs(x - mid) - 70) * (ahead < 330 ? 0.9 : 0.25);
+    }
+    for (const o of g.echoes) {
+      const at = g.echoAt(o), d = dist(at.x - x, at.y - y);
+      if (d < 110) s -= (110 - d) * 0.9;
+    }
+    if (g.outs && (g.outs.warn < 60 || !g.outs.warn)) {
+      if (g.outs.tiles[g.outsTile(x, y + 20)]) s -= 60;
+      // Zum Rand des Feldes ist es höchstens eine halbe Feldbreite
+      const tw = ARENA_W / SERVER.cols, th = ARENA_H / SERVER.rows;
+      if (g.outs.tiles[g.outsTile(g.x, g.y + 20)]) {
+        const fx = (g.x / tw) % 1, fy = ((g.y + 20) / th) % 1, side = Math.min(fx, 1 - fx) * tw < Math.min(fy, 1 - fy) * th;
+        s += side ? (x - g.x) * (fx < 0.5 ? -0.8 : 0.8) : (y - g.y) * (fy < 0.5 ? -0.8 : 0.8);
+      }
     }
     for (const f of g.fences) {
       // Weder hineinlaufen noch hindurch

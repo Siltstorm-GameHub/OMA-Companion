@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { HERO_IDS, ITEMS, UPGRADES, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS, PROGRAM, type HeroId } from "./data";
+import { HERO_IDS, ITEMS, UPGRADES, MAX_WEAPONS, WEAPON_IDS, WEAPONS, SCENARIOS, PROGRAM, SOUP, type HeroId } from "./data";
 import { Cmd, DEFAULT_SETUP, OmageddonEngine, replay } from "./engine";
 import { DIR_X, DIR_Y, DIRS } from "./math";
 import { upgradeHelp } from "./upgrade-help";
@@ -226,6 +226,24 @@ test("Hildes Suppe heilt, bleibt bei vollem Leben aber liegen", () => {
   for (let i = 0; i < 20; i++) g.tick();
   assert.equal(g.drops.length, 0);
   assert.equal(g.hp, 8);
+});
+
+test("Hildes Suppe: nach jeder drei Sekunden Pause, höchstens drei liegen herum", () => {
+  const g = inWave("hilde"), found: number[] = [];
+  const hit = (g as unknown as { damageEnemy(...a: unknown[]): void }).damageEnemy.bind(g);
+  g.weapons.length = 0;
+  for (let i = 0; i < 1000; i++) {
+    g.enemies.length = g.marks.length = 0;
+    const before = g.drops.filter((d) => d.soup).length;
+    // In der Ecke, damit sie nichts aufhebt
+    for (let k = 0; k < 10; k++) hit(dummy(g, 60, 60, 1), 5, false, 0, 0, 0);
+    const now = g.drops.filter((d) => d.soup).length;
+    assert.ok(now - before <= 1);
+    if (now > before) found.push(g.frame);
+    g.tick();
+  }
+  assert.equal(found.length, 3);
+  assert.ok(found.every((t, i) => i === 0 || t - found[i - 1] >= SOUP.pause), String(found));
 });
 
 test("Gerda mischt je Laden einmal gratis", () => {

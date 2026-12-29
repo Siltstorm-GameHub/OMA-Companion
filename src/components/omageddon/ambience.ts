@@ -105,9 +105,9 @@ export class Ambience {
     const pics = this.p.frames(name);
     s.texture = pics[Math.floor(n) % pics.length];
   }
-  private wallpaper(tint: number): void {
+  private wallpaper(tint: number, name: SpriteName = "wallpaper"): void {
     for (let i = 0; i < 2; i++) {
-      const s = this.p.keep(`wp${this.room}${i}`, "outside", "wallpaper");
+      const s = this.p.keep(`wp${this.room}${i}`, "outside", name);
       s.position.set(i * VIEW.tile - 40, -VIEW.gap - VIEW.height / 2);
       s.tint = tint;
     }
@@ -254,7 +254,7 @@ export class Ambience {
 
   /** Herd und tropfender Hahn, die Pfützen schimmern */
   private kitchen(g: OmageddonEngine, t: number, step: number, busy: boolean): void {
-    this.wallpaper(0x6a98a8);
+    this.wallpaper(0x7ab0c0, "wallTiles");
     this.wall("herd", "stove", 430, t / 11);
     // Der Tropfen hängt lange, fällt dann schnell
     const drip = t % 95;
@@ -299,7 +299,7 @@ export class Ambience {
 
   /** Lampen schwanken, Licht läuft durch die Kabel, ab und zu sprüht ein Funke */
   private cellar(t: number, step: number, busy: boolean): void {
-    this.wallpaper(0x4a5488);
+    this.wallpaper(0x5a66a0, "wallBricks");
     this.wall("schrankA", "rack", 330, t / 17);
     this.wall("schrankB", "rack", 1170, t / 17 + 2);
     [[400, 560], [1100, 560], [750, 900]].forEach(([x, y], i) => this.glow(`lm${i}`, x + Math.sin(t * 0.024 + i * 1.8) * 60, y + Math.cos(t * 0.048 + i * 1.8) * 12, 480, 330, 0x9ab8ff, 0.24));
@@ -323,7 +323,7 @@ export class Ambience {
   /** Bildschirme leuchten bunt; fällt der Strom aus, sprüht nur noch der Sicherungskasten */
   private lanParty(g: OmageddonEngine, t: number, step: number, busy: boolean): void {
     const dark = g.outage !== null && g.outage.warn <= 0;
-    this.wallpaper(0x4a4a90);
+    this.wallpaper(0x5a5aa8, "wallBricks");
     this.wall("schrank", "rack", 330, dark ? 0 : t / 17);
     this.wall("kasten", "fuses", 1080, g.outage ? 1 : 0);
     if (dark) {
@@ -335,7 +335,7 @@ export class Ambience {
 
   /** Sägemehl schwebt im warmen Licht */
   private workshop(t: number, step: number, busy: boolean): void {
-    this.wallpaper(0xb08050);
+    this.wallpaper(0xb88a60, "wallBricks");
     this.wall("werkzeugA", "toolWall", 330);
     this.wall("werkzeugB", "toolWall", 1170);
     this.glow("lampe", ARENA_W / 2 + Math.sin(t * 0.02) * 30, 540, 720, 460, 0xffd090, 0.24);

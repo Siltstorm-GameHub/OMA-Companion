@@ -46,7 +46,7 @@ export const usedSections = (length: CampaignLength): [number, number][] => SECT
 export const isBossWave = (wave: number): boolean => wave % 5 === 0;
 
 /** Endgegner haben feste Plätze: Ihr Leben ist auf Welle 5 bzw. 10 abgestimmt. ALLY kommt dazu, sobald Kapitel 2 für alle offen ist */
-export const BOSS_CHOICE: [EnemyKind[], EnemyKind[]] = [["barista", "mixer"], ["rabatto"]];
+export const BOSS_CHOICE: [EnemyKind[], EnemyKind[]] = [["barista", "mixer", "worm"], ["rabatto", "server"]];
 const KINDS = (Object.keys(ENEMIES) as EnemyKind[]).filter((k) => !ENEMIES[k].boss && k !== "bug" && k !== "sock");
 /** Diese Gegner darf es in der Welle geben: wie im Endlos-Modus höchstens eine Welle früher als in den Kapiteln */
 export const kindsFor = (wave: number): EnemyKind[] => KINDS.filter((k) => firstWave(k) <= wave + 1);
@@ -55,7 +55,7 @@ export const maxKinds = (wave: number): number => (isBossWave(wave) ? LIMITS.bos
 const CROWD: Record<Crowd, number> = { ruhig: 0.8, normal: 1, voll: 1.2 };
 export const CROWDS = Object.keys(CROWD) as Crowd[];
 /** ALLY fehlt, solange Mitglieder ihn noch nicht kennen */
-export const SPEAKERS: Speaker[] = ["erzaehler", ...HERO_IDS, "mia", "rabatto", "barista", "mixer"];
+export const SPEAKERS: Speaker[] = ["erzaehler", ...HERO_IDS, "mia", "rabatto", "barista", "mixer", "worm", "server"];
 export const MOODS = ["normal", "level", "low"] as const;
 export const PICTURES = ["freunde", "alle", "hirsch"] as const;
 

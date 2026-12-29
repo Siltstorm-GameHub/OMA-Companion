@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, AT_ONCE, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, PLUG, UPDATE, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, SERVER, WORM, AT_ONCE, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, PLUG, UPDATE, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, BASS, PROGRAM, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -84,7 +84,19 @@ export interface Enemy {
   pair: number;
   /** Vom Update auf Dauer verstärkt */
   patched: boolean;
+  /** Holzwurm: Treffer gehen an diesen Kopf */
+  host?: Enemy;
+  /** Diesem Kopf kriecht das Stück hinterher, als wievieltes */
+  lead?: Enemy; place?: number;
+  /** Weg des Kopfs, das Neueste am Ende */
+  trail?: { x: number; y: number; under: boolean }[];
 }
+/** Echo des alten Servers: läuft den Weg der Figur `delay` Ticks später nach */
+export interface Echo { id: number; delay: number; t: number }
+/** Hierhin springt die Figur nach `warn` Ticks zurück */
+export interface Lag { x: number; y: number; warn: number }
+/** Ausgefallene Felder des Bodens (Zeile für Zeile): erst flackern sie, dann tun sie weh */
+export interface Outs { tiles: boolean[]; warn: number; hold: number }
 /** Kabel zwischen zwei Steckern; tut nur weh, solange `live` */
 export interface Cable { id: number; a: Enemy; b: Enemy; live: boolean }
 /** Schallring des Offenen Mikros: wächst, die Lücke liegt in Richtung `gap` (0–63) */
@@ -198,6 +210,13 @@ export type GameEvent =
   | { type: "flicker" | "dark" | "lit" }
   | { type: "kick" | "goal" | "unplug" | "bark" | "tent"; x: number; y: number }
   | { type: "patch"; x: number; y: number; radius: number }
+  /** Holzwurm taucht ab, bricht hervor, zerfällt in zwei */
+  | { type: "dig" | "split"; x: number; y: number }
+  | { type: "burst"; x: number; y: number; radius: number }
+  /** Alter Server: Echo erscheint, Rücksprung angekündigt, Rücksprung, Boden flackert, Boden fällt aus */
+  | { type: "echo" | "lag"; x: number; y: number }
+  | { type: "snapback"; x: number; y: number; tx: number; ty: number }
+  | { type: "glitching" | "offline" }
   | { type: "waveStart" | "waveEnd" | "won" | "lost" };
 
 /** Womit ein Lauf beginnt. Gehört zur Aufzeichnung: ohne dieselben Angaben lässt er sich nicht nachspielen. */
@@ -234,8 +253,8 @@ const CELL = 80;
 const COLS = Math.ceil(ARENA_W / CELL) + 1;
 const ROWS = Math.ceil(ARENA_H / CELL) + 1;
 
-/** Camper im geschlossenen Zelt: nicht zu treffen, die Waffen lassen ihn in Ruhe */
-export const isHidden = (e: Enemy): boolean => e.kind === "camper" && e.mode === 0;
+/** Camper im geschlossenen Zelt, Holzwurm unter dem Boden: nicht zu treffen, die Waffen lassen sie in Ruhe */
+export const isHidden = (e: Enemy): boolean => e.kind === "camper" ? e.mode === 0 : e.kind === "worm" ? e.mode > 1 : e.kind === "wormpart" && e.mode === 2;
 
 /** Abstand eines Punkts vom Rand eines Hindernisses, innen negativ */
 export function blockGap(b: Block, x: number, y: number): number {
@@ -299,6 +318,14 @@ export class OmageddonEngine {
   rings: Ring[] = [];
   cables: Cable[] = [];
   outage: Outage | null = null;
+  echoes: Echo[] = [];
+  lag: Lag | null = null;
+  outs: Outs | null = null;
+  /** Weg der Figur, solange der alte Server da ist, das Neueste am Ende */
+  path: { x: number; y: number }[] = [];
+  private lagIn = 0;
+  private outsIn = 0;
+  private outsTurn = 0;
   ball: Ball | null = null;
   private outageIn = 0;
   private ballStill = 0;
@@ -373,6 +400,8 @@ export class OmageddonEngine {
   private own: Record<string, number> = {};
   private sprint = 0;
   private soups = 0;
+  /** Ab diesem Tick kann Hilde wieder Suppe fallen lassen */
+  private soupFrom = 0;
   private zapIn = 0;
   private earIn = 0;
   private gnomeIn = 0;
@@ -847,7 +876,8 @@ export class OmageddonEngine {
 
   /** Alles vom Spielfeld nehmen, was Schaden macht oder herumsteht. Münzen bleiben liegen. */
   private clearField(): void {
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = this.rings.length = this.cables.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = this.rings.length = this.cables.length = this.echoes.length = this.path.length = 0;
+    this.lag = this.outs = null;
   }
 
   private endWave(): void {
@@ -990,6 +1020,8 @@ export class OmageddonEngine {
     if (this.cables.length || this.enemies.some((e) => e.pair)) this.updateCables();
     if (this.phase !== "wave") return;
     if (this.rings.length) this.updateRings();
+    if (this.phase !== "wave") return;
+    if (this.path.length) this.updateServer();
     if (this.phase !== "wave") return;
     this.updateWeapons();
     if (this.hero === "kleinholz") this.updateTurrets();
@@ -1391,6 +1423,22 @@ export class OmageddonEngine {
       e.t = 0;
       this.events.push({ type: "bossSpawn" });
     }
+    if (kind === "worm") {
+      // Kommt aus dem Boden, der Körper folgt aus demselben Loch
+      e.mode = 3;
+      e.windup = WORM.rise;
+      e.speed = d.speed * def.speed;
+      e.trail = [{ x, y, under: true }];
+      for (let i = 1; i <= WORM.parts; i++) {
+        this.addEnemy("wormpart", x, y);
+        const p = this.enemies[this.enemies.length - 1];
+        p.host = p.lead = e;
+        p.place = i;
+        p.mode = 2;
+        p.damage = e.damage;
+        p.radius -= i * 2;
+      }
+    }
   }
 
   /** Aufschlag der Schwierigkeit: beginnt klein, damit auch hohe Stufen einen Aufbau zulassen */
@@ -1629,6 +1677,22 @@ export class OmageddonEngine {
         if (this.phase !== "wave") return;
       } else if (e.kind === "rabatto" || e.kind === "sellout") {
         go = this.rabatto(e, dx, dy, d);
+      } else if (e.kind === "server") {
+        go = this.server(e, dx, dy, d);
+      } else if (e.kind === "worm") {
+        go = this.worm(e, dx, dy, d);
+        if (this.phase !== "wave") return;
+        if (e.mode === 0) {
+          const sway = DIR_Y[(e.t >> 1) % DIRS] * WORM.sway;
+          dx = e.ax - e.ay * sway;
+          dy = e.ay + e.ax * sway;
+        }
+      } else if (e.kind === "wormpart") {
+        go = 0;
+        const trail = e.lead!.trail!, at = trail[Math.max(0, trail.length - 1 - e.place! * WORM.gap)];
+        e.x = at.x;
+        e.y = at.y;
+        e.mode = at.under ? 2 : 0;
       } else if (e.kind === "boss") {
         go = e.windup > 0 ? 0 : 1;
         if (e.windup > 0) {
@@ -1700,14 +1764,14 @@ export class OmageddonEngine {
       e.ky *= 0.82;
 
       // Das Zelt selbst tut niemandem etwas
-      if (e.hp > 0 && e.kind !== "camper" && d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) {
+      if (e.hp > 0 && e.kind !== "camper" && !isHidden(e) && d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) {
         if (this.rushing && !isBoss) {
           this.rush -= RUSH.cost;
           this.hurtCd = Math.max(this.hurtCd, 14);
           e.rammed = this.frame;
           rammed.push(e);
         } else if (e.kind === "phone" && (e.loot > 0 || this.coins > 0)) this.steal(e);
-        else if (this.frame - e.rammed > 30 && this.hurt(e.damage, e.kind, e) && leaps) this.wrapped = BLANKET.wrap;
+        else if (this.frame - e.rammed > 30 && this.hurt(e.damage, e.kind === "wormpart" ? "worm" : e.kind, e) && leaps) this.wrapped = BLANKET.wrap;
       }
       if (this.phase !== "wave") return;
     }
@@ -1853,6 +1917,161 @@ export class OmageddonEngine {
       o.damage = Math.round(o.damage * UPDATE.damage);
       o.radius = Math.round(o.radius * UPDATE.radius);
     }
+  }
+
+  /** Holzwurm: 0 kriecht, 1 bohrt sich ein, 2 verfolgt die Figur unter dem Boden, 3 der Boden bebt, dann bricht er hervor. Gibt das Tempo zurück */
+  private worm(e: Enemy, dx: number, dy: number, d: number): number {
+    const trail = e.trail!;
+    if (e.mode !== 1) trail.push({ x: e.x, y: e.y, under: e.mode > 1 });
+    if (trail.length > 600) trail.splice(0, 300);
+    if (!e.host && !e.twin && e.hp < e.maxHp * WORM.splitBelow) this.split(e);
+    if (e.mode === 0) {
+      const ax = e.ax + dx * WORM.turn, ay = e.ay + dy * WORM.turn, l = dist(ax, ay) || 1;
+      e.ax = ax / l;
+      e.ay = ay / l;
+      if (e.t < WORM.crawl) return 1;
+      e.mode = 1;
+      e.windup = WORM.dig;
+    } else if (e.mode === 1) {
+      if (--e.windup > 0) return 0;
+      e.mode = 2;
+      e.wait = WORM.hunt;
+      this.events.push({ type: "dig", x: e.x, y: e.y });
+    } else if (e.mode === 2) {
+      if (--e.wait > 0 && (d > 40 || e.wait > WORM.hunt - 50)) return d > 12 ? WORM.chase / e.speed : 0;
+      e.mode = 3;
+      e.windup = WORM.rise;
+    } else if (--e.windup <= 0) {
+      e.mode = 0;
+      e.t = 0;
+      e.ax = dx;
+      e.ay = dy;
+      this.events.push({ type: "burst", x: e.x, y: e.y, radius: WORM.radius });
+      if (e.host || e.twin) {
+        const off = this.rng.int(DIRS);
+        for (let i = 0; i < WORM.splinters; i++) {
+          const k = (off + Math.floor((i * DIRS) / WORM.splinters)) % DIRS;
+          this.shoot(e, DIR_X[k], DIR_Y[k], e.damage - 1);
+        }
+      }
+      if (d < WORM.radius + PLAYER_RADIUS * 0.4) this.hurt(e.damage + 1, "worm");
+    }
+    return 0;
+  }
+
+  /** Der Holzwurm zerfällt: Das mittlere Stück wird ein zweiter Kopf. Beide teilen sich ein Leben. */
+  private split(e: Enemy): void {
+    e.twin = true;
+    const at = Math.ceil(WORM.parts / 2), parts = this.enemies.filter((o) => o.lead === e), head = parts.find((o) => o.place === at)!, trail = e.trail!;
+    head.kind = "worm";
+    head.lead = undefined;
+    head.trail = trail.slice(0, Math.max(1, trail.length - at * WORM.gap));
+    head.radius = e.radius = Math.round(e.radius * 0.88);
+    head.speed = e.speed;
+    head.damage = e.damage;
+    head.ax = -e.ax;
+    head.ay = -e.ay;
+    // Sie tauchen abwechselnd ab. Steckt das Stück gerade im Boden, gräbt es von dort weiter
+    head.t = Math.floor(WORM.crawl / 2);
+    head.wait = WORM.hunt;
+    for (const p of parts) if (p !== head && p.place! > at) { p.lead = head; p.place! -= at; }
+    this.events.push({ type: "split", x: head.x, y: head.y });
+  }
+
+  /** Der alte Server: Datenpakete und Echos, dann Rücksprünge, zuletzt fällt der Boden aus. Gibt das Lauftempo zurück. */
+  private server(e: Enemy, dx: number, dy: number, d: number): number {
+    const share = e.hp / e.maxHp;
+    this.path.push({ x: this.x, y: this.y });
+    if (this.path.length > 800) this.path.splice(0, 400);
+    if (e.mode === 0 && share < SERVER.lagBelow) {
+      e.mode = 1;
+      this.lagIn = 90;
+      this.events.push({ type: "phase", x: e.x, y: e.y, phase: 2 });
+      if (this.def.helper) this.marks.push({ id: this.nextId++, x: this.x < W / 2 ? W - 330 : 330, y: 610, t: 100, kind: this.helperKind });
+    } else if (e.mode === 1 && share < SERVER.dropBelow) {
+      e.mode = 2;
+      this.lag = null;
+      this.outsIn = 60;
+      this.events.push({ type: "phase", x: e.x, y: e.y, phase: 3 });
+    }
+    if (e.mode === 1 && !this.lag && --this.lagIn <= 0) {
+      const at = this.path[Math.max(0, this.path.length - SERVER.lagBack)];
+      // Nie direkt vor seine Füße
+      if (dist(at.x - e.x, at.y - e.y) < e.radius + 110) this.lagIn = 40;
+      else {
+        this.lagIn = SERVER.lagEvery;
+        this.lag = { x: at.x, y: at.y, warn: SERVER.lagWarn };
+        this.events.push({ type: "lag", x: at.x, y: at.y });
+      }
+    }
+    // Nicht auch noch im Dunkeln (LAN-Keller)
+    if (e.mode === 2 && !this.outs && !this.outage && --this.outsIn <= 0) {
+      this.outsIn = SERVER.dropEvery;
+      const odd = this.outsTurn++ % 2;
+      this.outs = { tiles: Array.from({ length: SERVER.cols * SERVER.rows }, (_, i) => (i % SERVER.cols + Math.floor(i / SERVER.cols)) % 2 === odd && this.rng.next() >= SERVER.spare), warn: SERVER.dropWarn, hold: SERVER.dropHold };
+      this.events.push({ type: "glitching" });
+    }
+    if (e.windup > 0) {
+      if (--e.windup === 0) this.packets(e, dx, dy);
+      return 0;
+    }
+    if (e.t >= SERVER.every) {
+      e.t = 0;
+      e.ax = e.ax > 0 ? -1 : 1;
+      if (e.ax < 0) {
+        for (const delay of SERVER.delays.slice(0, e.mode === 0 ? 1 : 2)) {
+          const o = { id: this.nextId++, delay, t: 0 }, at = this.echoAt(o);
+          this.echoes.push(o);
+          this.events.push({ type: "echo", x: at.x, y: at.y });
+        }
+      } else e.windup = SERVER.aim;
+    }
+    return d > SERVER.near ? 1 : 0;
+  }
+
+  /** Datenpakete: drei kleine Fächer nebeneinander, dazwischen ist Platz */
+  private packets(e: Enemy, dx: number, dy: number): void {
+    for (const i of e.mode === 2 ? [-9, -8, -1, 1, 8, 9] : [-7, -6, 0, 6, 7]) {
+      const k = (i + DIRS) % DIRS;
+      this.shoot(e, dx * DIR_X[k] - dy * DIR_Y[k], dx * DIR_Y[k] + dy * DIR_X[k], e.damage - 2);
+    }
+  }
+
+  /** Wo das Echo gerade steht, `back` Ticks vorher */
+  echoAt(o: Echo, back = 0): { x: number; y: number } {
+    return this.path[Math.max(0, this.path.length - 1 - o.delay - back)];
+  }
+
+  /** Feld des Bodens unter einer Stelle */
+  outsTile(x: number, y: number): number {
+    return clamp(Math.floor((x / W) * SERVER.cols), 0, SERVER.cols - 1) + SERVER.cols * clamp(Math.floor((y / H) * SERVER.rows), 0, SERVER.rows - 1);
+  }
+
+  private updateServer(): void {
+    const damage = this.enemies.find((e) => e.kind === "server")?.damage ?? 1;
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const o = this.echoes[i];
+      if (++o.t > SERVER.echoLife) { this.echoes.splice(i, 1); continue; }
+      const at = this.echoAt(o);
+      if (o.t > SERVER.echoWarn && dist(at.x - this.x, at.y - this.y) < SERVER.echoRadius) this.hurt(damage, "server");
+      if (this.phase !== "wave") return;
+    }
+    if (this.lag && --this.lag.warn <= 0) {
+      const { x, y } = this.lag;
+      this.events.push({ type: "snapback", x: this.x, y: this.y, tx: x, ty: y });
+      this.x = this.px = x;
+      this.y = this.py = y;
+      this.vx = this.vy = 0;
+      this.lag = null;
+      // Kurz geschützt: Dort kann inzwischen jemand stehen
+      this.hurtCd = Math.max(this.hurtCd, 45);
+    }
+    const o = this.outs;
+    if (!o) return;
+    if (o.warn > 0) {
+      if (--o.warn === 0) this.events.push({ type: "offline" });
+    } else if (--o.hold <= 0) this.outs = null;
+    else if (o.tiles[this.outsTile(this.x, this.y + 20)]) this.hurt(damage, "server");
   }
 
   private stun(e: Enemy): void {
@@ -2393,15 +2612,23 @@ export class OmageddonEngine {
 
   private damageEnemy(e: Enemy, damage: number, crit: boolean, dx: number, dy: number, kb: number): void {
     if (e.hp <= 0 || isHidden(e)) return;
+    const at = e;
+    if (e.host) {
+      // Holzwurm: Treffer am Körper zählen nur zum Teil, das Leben hat der erste Kopf
+      if (e.kind === "wormpart") damage = Math.max(1, Math.round(damage * WORM.share));
+      e.flash = 0;
+      e = e.host;
+      if (e.hp <= 0) return;
+    }
     this.dealt[this.source] = (this.dealt[this.source] ?? 0) + Math.min(e.hp, damage);
     e.hp -= damage;
-    e.flash = 0;
+    at.flash = 0;
     if (this.own.haftcreme && !ENEMIES[e.kind].boss && this.rng.next() < ITEM_FX.stick * this.own.haftcreme) e.tangle = TANGLE_TICKS;
     const push = kb * ENEMIES[e.kind].push;
     e.kx += dx * push;
     e.ky += dy * push;
-    this.events.push({ type: "hit", x: e.x, y: e.y - e.radius, damage, crit });
-    if (crit && this.own.eierlikoer) this.pop(e, damage);
+    this.events.push({ type: "hit", x: at.x, y: at.y - at.radius, damage, crit });
+    if (crit && this.own.eierlikoer) this.pop(at, damage);
     if (e.hp > 0) return;
     this.kills++;
     this.defeated[e.kind] = (this.defeated[e.kind] ?? 0) + 1;
@@ -2411,12 +2638,16 @@ export class OmageddonEngine {
       this.events.push({ type: "soup", x: this.x, y: this.y, heal: SET_FX.heal });
     }
     swapRemove(this.enemies, this.enemies.indexOf(e));
+    if (e.kind === "worm") this.enemies = this.enemies.filter((o) => o.host !== e);
     // Beute geht direkt zurück, sonst zählte sie als neu verdient
     if (e.loot > 0) {
       this.coins += e.loot;
       this.events.push({ type: "refund", x: e.x, y: e.y, value: e.loot });
     }
-    if (this.hero === "hilde" && !ENEMIES[e.kind].boss && this.rng.next() < SOUP.chance) this.drops.push({ id: this.nextId++, x: e.x + 14, y: e.y, px: e.x + 14, py: e.y, value: 0, pulled: false, v: 0, soup: true });
+    if (this.hero === "hilde" && !ENEMIES[e.kind].boss && this.frame >= this.soupFrom && this.rng.next() < SOUP.chance && this.drops.filter((d) => d.soup).length < SOUP.lying) {
+      this.soupFrom = this.frame + SOUP.pause;
+      this.drops.push({ id: this.nextId++, x: e.x + 14, y: e.y, px: e.x + 14, py: e.y, value: 0, pulled: false, v: 0, soup: true });
+    }
     if (e.kind === "gift") this.jack(e);
     if (e.kind === "washer") {
       // Die Socken liegen kurz da und rennen dann los

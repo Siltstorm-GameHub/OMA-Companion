@@ -22,7 +22,7 @@ export function portrait({ who, mood = "normal" }: StoryLine): string | null {
     case "mia": return guestIcon("mia");
     case "ally": return ALLY_WAVES;
     case "fernseher": return spriteIcon("helfi");
-    case "rabatto": case "barista": case "mixer": return spriteIcon(who);
+    case "rabatto": case "barista": case "mixer": case "worm": case "server": return spriteIcon(who);
     default: return heroIcon(mood, who);
   }
 }

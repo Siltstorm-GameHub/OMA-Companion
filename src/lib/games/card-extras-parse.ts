@@ -3,6 +3,7 @@
  * ohne Netzwerk; Tests: card-extras.test.ts). Geladen werden sie serverseitig in card-extras.ts.
  *
  * - Screenshots:   Steam appdetails (screenshots) bzw. IGDB (screenshots.image_id)
+ * - Erscheinen:    Steam appdetails (release_date), nur bei noch nicht erschienenen Spielen
  * - Bewertung:     Steam appreviews (query_summary)
  * - Spieldauer:    IGDB game_time_to_beats (Sekunden)
  */
@@ -34,9 +35,11 @@ export interface CardExtras {
   timeToBeat: CardTimeToBeat | null;
   /** Spielerzahl laut IGDB — die Karte nutzt sie, wenn sie selbst keine Höchstzahl kennt (Steam liefert keine) */
   players: { minPlayers: number | null; maxPlayers: number } | null;
+  /** Noch nicht erschienen: fertiger Text, z. B. "Erscheint am 14. Feb. 2027" (sonst null) */
+  release: string | null;
 }
 
-export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null, players: null };
+export const EMPTY_EXTRAS: CardExtras = { screenshots: [], reviews: null, timeToBeat: null, players: null, release: null };
 
 /** So viele Bilder bekommt eine GameSwipe-Karte */
 export const MAX_SCREENSHOTS = 3;
@@ -71,6 +74,18 @@ export function parseIgdbScreenshots(raw: unknown, max = MAX_SCREENSHOTS): CardS
     .filter((id): id is string => typeof id === "string" && IMAGE_ID.test(id))
     .slice(0, max)
     .map(id => ({ thumb: `${IGDB_IMG}/t_screenshot_med/${id}.jpg`, full: `${IGDB_IMG}/t_screenshot_big/${id}.jpg` }));
+}
+
+// ── Erscheinungsdatum ────────────────────────────────────────────────────────
+
+/** Steam appdetails → release_date ({ coming_soon, date }). Das Datum ist freier Text: "14. Feb. 2027", "Q1 2027", "Demnächst". */
+export function parseSteamRelease(raw: unknown): string | null {
+  const r = raw as { coming_soon?: unknown; date?: unknown } | null | undefined;
+  if (r?.coming_soon !== true) return null;
+  const date = typeof r.date === "string" ? r.date.trim() : "";
+  if (!/\d{4}/.test(date) || date.length > 24) return "Erscheint demnächst";
+  if (/^\d{1,2}\./.test(date)) return `Erscheint am ${date}`;
+  return /^\p{L}{3,}/u.test(date) ? `Erscheint im ${date}` : `Erscheint ${date}`;
 }
 
 // ── Steam-Bewertungen ────────────────────────────────────────────────────────

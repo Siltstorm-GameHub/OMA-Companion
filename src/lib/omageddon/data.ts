@@ -86,8 +86,11 @@ export const HEROES: Record<HeroId, HeroDef> = {
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
-/** Hilde: Chance auf Suppe je besiegtem Gegner und geheiltes Leben */
-export const SOUP = { chance: 0.09, heal: 3 };
+/**
+ * Hilde: Chance auf Suppe je besiegtem Gegner und geheiltes Leben. `pause`: So viele Ticks fällt danach keine neue, und mehr als `lying`
+ * liegen nie herum. Sonst wächst die Heilung mit der Zahl der Gegner, und sie hätte in vollen Wellen immer volles Leben.
+ */
+export const SOUP = { chance: 0.09, heal: 3, pause: 180, lying: 3 };
 /** Rosi: Ticks geradeaus bis zur vollen Fahrt, Tempo dabei und was ein Rammstoß an Schwung kostet */
 export const RUSH = { full: 40, max: 70, speed: 1.2, cost: 8, sharpTurn: 12, damage: 10, damagePerWave: 6, knockback: 13 };
 /** Gerda: Schaden je Angriff zwischen low und high, im Schnitt wie bei allen */
@@ -170,7 +173,9 @@ export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "pho
   | "blanket" | "suitcase" | "gift" | "guide" | "barista" | "rabatto" | "sellout"
   | StoryKind;
 /** Nur in Geschichten aus der Werkstatt, siehe STORY_KINDS */
-export type StoryKind = "plug" | "headset" | "camper" | "update";
+export type StoryKind = "plug" | "headset" | "camper" | "update" | StoryBoss;
+/** `wormpart`: ein Stück vom Körper des Holzwurms, gibt Treffer an den Kopf weiter */
+export type StoryBoss = "server" | "worm" | "wormpart";
 
 export interface EnemyDef {
   name: string;
@@ -218,6 +223,9 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   headset: { name: "Offenes Mikro", radius: 26, hp: 22, hpPerWave: 10, speed: 1, damage: 3, coins: 5, push: 0.4, group: 99 },
   camper: { name: "Camper", radius: 34, hp: 18, hpPerWave: 9, speed: 0, damage: 5, coins: 5, push: 0, group: 99 },
   update: { name: "Update", radius: 27, hp: 28, hpPerWave: 13, speed: 0.95, damage: 2, coins: 6, push: 0.4, group: 99 },
+  worm: { name: "Der Holzwurm", radius: 46, hp: 2100, hpPerWave: 0, speed: 2, damage: 4, coins: 0, push: 0, group: 1, boss: true },
+  wormpart: { name: "Der Holzwurm", radius: 38, hp: 1, hpPerWave: 0, speed: 0, damage: 4, coins: 0, push: 0, group: 1, boss: true },
+  server: { name: "Der alte Server", radius: 74, hp: 18500, hpPerWave: 0, speed: 0.85, damage: 9, coins: 0, push: 0, group: 1, boss: true },
 };
 
 /**
@@ -229,6 +237,9 @@ export const STORY_KINDS: Record<StoryKind, { from: number; text: string }> = {
   headset: { from: 4, text: "Bellt ins Mikro. Der Schallring hat eine Lücke, durch die man hindurchmuss." },
   plug: { from: 5, text: "Zwei Stecker nehmen dich in die Zange. Das Kabel dazwischen tut weh, bis einer besiegt ist." },
   update: { from: 5, text: "Lädt einen Balken. Bei 100 % werden alle Gegner in der Nähe dauerhaft stärker." },
+  worm: { from: 5, text: "Taucht unter dem Boden ab und bricht unter dir hervor, die Sägespäne verraten ihn. Am Kopf nimmt er den vollen Schaden, am Körper nur wenig. Später zerfällt er in zwei Würmer." },
+  wormpart: { from: 99, text: "" },
+  server: { from: 10, text: "Schickt ein Echo los, das deinen Weg nachläuft. Später zieht er dich an eine frühere Stelle zurück, und zum Schluss fallen Teile des Bodens aus." },
 };
 /** So viele davon sind höchstens gleichzeitig unterwegs, danach kommt stattdessen ein Bug */
 export const AT_ONCE: Partial<Record<EnemyKind, number>> = { washer: 1, camper: 3, headset: 2, plug: 6, update: 1 };
@@ -244,6 +255,20 @@ export const HEADSET = { every: 260, aim: 50, speed: 3.3, reach: 640, open: 0.74
 export const CAMPER = { hide: 150, aim: 62, stay: 75, range: 760, shot: 6.4 };
 /** Update: Ticks bis 100 %; Gegner im Umkreis bekommen auf Dauer mehr Leben und Schaden */
 export const UPDATE = { load: 540, range: 350, hp: 0.6, damage: 1.3, radius: 1.12 };
+
+/**
+ * Holzwurm: kriecht `crawl` Ticks, taucht ab, verfolgt die Figur unter dem Boden und bricht hervor, nachdem es dort `rise` Ticks
+ * lang gebebt hat. `share`: So viel vom Schaden am Körper kommt an. `gap`: Ticks, die ein Stück hinter dem davor liegt.
+ */
+export const WORM = { parts: 7, gap: 23, turn: 0.05, sway: 0.6, crawl: 290, dig: 36, hunt: 150, chase: 3.6, rise: 56, radius: 100, share: 0.3, splitBelow: 0.45, splinters: 8 };
+/**
+ * Der alte Server: Echos laufen den Weg der Figur mit `delays` Ticks Verspätung nach. Ab `lagBelow` zieht er sie dorthin zurück, wo sie
+ * vor `lagBack` Ticks war. Ab `dropBelow` fällt der Boden abwechselnd im Schachbrett aus, `spare` davon bleibt trotzdem heil.
+ */
+export const SERVER = {
+  every: 135, aim: 40, near: 290, delays: [110, 205], echoLife: 430, echoWarn: 45, echoRadius: 36, lagBelow: 0.68, lagEvery: 330, lagWarn: 70, lagBack: 120,
+  dropBelow: 0.36, dropEvery: 190, dropWarn: 80, dropHold: 95, cols: 6, rows: 4, spare: 0.2,
+};
 
 /** Heizdecke: Pause, Anlauf, Sprung geradeaus, liegt dann kurz am Boden. Getroffene Figuren sind eingewickelt und langsamer. */
 export const BLANKET = { rest: 95, near: 150, range: 300, aim: 36, leap: 8.2, leapTime: 34, flat: 65, wrap: 85, wrapSlow: 0.6 };
@@ -448,7 +473,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 17;
+export const GAME_VERSION = 18;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.

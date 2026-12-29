@@ -6,7 +6,7 @@
 // Symbole im Laden (weaponIcon).
 
 import type { HeroId, WeaponId } from "@/lib/omageddon/data";
-import { BOSS_PARTS, BOSS_SPRITES, TRIP_BOSS } from "./bosses";
+import { BOSS_PARTS, BOSS_SPRITES, STORY_BOSS, STORY_BOSS_SPRITES, TRIP_BOSS } from "./bosses";
 import { FOUNDER_DEFS, FOUNDERS } from "./founders";
 import { DEER_IN_PARK, FRIEND_SPRITES } from "./friends";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
@@ -214,7 +214,7 @@ const SPRITES = {
   glitch: anim(range(4).map(glitchFrame), [-76, -58, 152, 116], 0.62, GLITCH_DEFS),
   snail: anim(range(8).map(snailFrame), [-76, -60, 152, 112], 0.72, SNAIL_DEFS),
   ...HOUSE_SPRITES, ...LAN_SPRITES,
-  ...TRIP_SPRITES, ...COACH_SPRITES, ...TRIP_DECOR, ...HOUSE_DECOR, ...FRIEND_SPRITES, deer: DEER_IN_PARK, ...BOSS_SPRITES, ...BOSS_PARTS,
+  ...TRIP_SPRITES, ...COACH_SPRITES, ...TRIP_DECOR, ...HOUSE_DECOR, ...FRIEND_SPRITES, deer: DEER_IN_PARK, ...BOSS_SPRITES, ...BOSS_PARTS, ...STORY_BOSS_SPRITES,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
   shot: sprite(`<rect x="-22" y="-22" width="44" height="44" rx="9" fill="url(#o)" ${ink(7)}/><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#fff"/>`, [-34, -34, 68, 68], 0.46, radial("o", 'cx=".5" cy=".5" r=".7"', [[0, "#ffd0e4"], [0.5, "#ff3d86"], [1, "#a00a4c"]])),
@@ -253,8 +253,8 @@ export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${en
 /** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
 export const TRIP_ONLY = new Set([...Object.keys(TRIP_SPRITES), ...Object.keys(COACH_SPRITES), ...Object.keys(TRIP_DECOR), ...Object.keys(FRIEND_SPRITES), "deer", ...Object.keys(BOSS_PARTS).filter((n) => TRIP_BOSS.test(n))]);
 /** Nur für Geschichten aus der Werkstatt */
-export const STORY_ONLY = new Set(Object.keys(LAN_SPRITES));
+export const STORY_ONLY = new Set([...Object.keys(LAN_SPRITES), ...Object.keys(STORY_BOSS_SPRITES), ...Object.keys(BOSS_PARTS).filter((n) => STORY_BOSS.test(n))]);
 /** Nur als Bild in den Menüs; im Spiel stehen die Endgegner aus ihren Einzelteilen da */
 export const MENU_ONLY = new Set(Object.keys(BOSS_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "blanket", "suitcase", "gift", "guide", "guideCall", ...LAN_FLASH, ...(Object.keys(BOSS_PARTS) as SpriteName[])];
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "blanket", "suitcase", "gift", "guide", "guideCall", ...LAN_FLASH, "wormpart", ...(Object.keys(BOSS_PARTS) as SpriteName[])];

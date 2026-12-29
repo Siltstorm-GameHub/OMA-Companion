@@ -23,6 +23,7 @@ const RESTORE_MS = 24;
 const SOUNDS: Partial<Record<GameEvent["type"], Sfx>> = {
   hit: "hit", kill: "kill", victory: "unlock", stab: "stab", beam: "beam", throw: "throw", boom: "boom", hurt: "hurt", coin: "coin",
   level: "level", enemyShot: "shot", bossSpawn: "boss", waveStart: "wave", sweep: "sweep", spray: "spray", parry: "parry", soup: "soup", ram: "ram", build: "build", bass: "bass", bolt: "bolt",
+  dig: "dig", burst: "burst", split: "burst", echo: "echo", lag: "lag", snapback: "snapback", glitching: "lag", offline: "dark",
   charge: "charge", blink: "zap", jack: "call", bang: "boom", treat: "steal", bump: "ram", toss: "throw", splat: "splat", steal: "steal", refund: "buy", call: "call", suck: "suck", zap: "zap", pop: "splat", block: "parry", shove: "ram", magnet: "call", fence: "fence", curve: "horn", slide: "slide", roll: "charge", snap: "throw", steam: "steam", rally: "call", spin: "spin", prize: "prize", print: "print", kick: "ram", goal: "unlock", unplug: "fizzle", bark: "bark", tent: "sweep", patch: "merge", flicker: "fizzle", dark: "dark", lit: "program", phase: "boss", won: "won", lost: "lost",
 };
 

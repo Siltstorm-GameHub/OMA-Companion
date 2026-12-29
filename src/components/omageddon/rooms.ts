@@ -1,10 +1,10 @@
 // ============================================
 // OMAgeddon — Böden der Räume von Omas Haus
 // ============================================
-// Bewusst dunkel und ruhig: Figuren, Gegner und Schüsse müssen sich abheben. Die türkisen Leitungen gehören zu
-// ALLY und werden von Raum zu Raum mehr.
+// Bewusst dunkel und ruhig: Figuren, Gegner und Schüsse müssen sich abheben. Rasen, Fliesen, Holz und Stoff kommen aus floors.ts.
 
 import { ROOMS, type RoomId } from "@/lib/omageddon/data";
+import { blob, braid, clover, concrete, cover, daisies, flagstone, gravelDefs, lawn, planks, tiles, weaveDefs, type Rnd } from "./floors";
 import { carpentry, lanCellar, pitch } from "./lan";
 import { rugs } from "./rugs";
 import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
@@ -13,63 +13,28 @@ export const GROUND_MARGIN = 130;
 /** Farbe des Lichts um die Figur je Raum */
 export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0, kurpark: 0xc8f0b8, verkaufssaal: 0xffc8a0, lankeller: 0x9ab0ff, bolzplatz: 0xd0f0a8, schreinerei: 0xffd8a0 };
 
-type Rnd = () => number;
-
-/** ALLYs Leitungen */
-function traces(w: number, h: number, rnd: Rnd, n: number): string {
-  let d = "", dots = "";
-  for (let i = 0; i < n; i++) {
-    const x = 40 + rnd() * (w - 260), y = 60 + rnd() * (h - 120), len = 40 + rnd() * 90, b = rnd() < 0.5 ? -26 : 26;
-    d += `M${x.toFixed()} ${y.toFixed()}h${len.toFixed()}l26 ${b}h${(20 + rnd() * 60).toFixed()}`;
-    dots += circle(+x.toFixed(), +y.toFixed(), 13, "#2dd4bf", 'opacity=".25" filter="url(#f5)"') + circle(+x.toFixed(), +y.toFixed(), 5, "#2dd4bf", 'opacity=".6"');
-  }
-  return `<path d="${d}" fill="none" stroke="#04060e" stroke-width="7" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="#2f8f8a" stroke-width="2.6" stroke-linejoin="round" opacity=".75"/>${dots}`;
-}
-
 function livingRoom(w: number, h: number, rnd: Rnd, live: boolean): string {
-  // Dielen mit versetzten Fugen
-  let planks = "";
-  const ph = 55;
-  for (let y = 0, row = 0; y < h; y += ph, row++) {
-    for (let x = -((row % 3) * 110); x < w; x += 330) {
-      planks += rect(x + 1.5, y + 1.5, 327, ph - 3, 3, ["#3d2b33", "#46313a", "#392830", "#412e38"][Math.floor(rnd() * 4)])
-        + `<path d="M${x + 16} ${y + 14 + rnd() * 8}q80 ${(rnd() * 10 - 5).toFixed(1)} 150 0t130 2M${x + 30} ${y + 36 + rnd() * 6}q90 ${(rnd() * 8 - 4).toFixed(1)} 240 0" fill="none" stroke="#2a1d25" stroke-width="2" opacity=".8"/><path d="M${x + 4} ${y + 4}h318" stroke="#6b4d58" stroke-width="1.6" opacity=".5"/>`;
-    }
-  }
-  return planks + traces(w, h, rnd, 9) + rugs(w, h, live);
+  return planks(w, h, rnd, { len: 330, high: 55, shift: [0, 110, 220], tones: ["#3f2c34", "#49333c", "#3a2830", "#432f39"], grain: "#23171e", light: "#8a6672" }) + rugs(w, h, live);
 }
 
 function kitchen(w: number, h: number, rnd: Rnd): string {
-  let s = "";
-  for (let y = 0; y < h / 100; y++) for (let x = 0; x < w / 100; x++) {
-    s += rect(x * 100 + 2, y * 100 + 2, 96, 96, 6, (x + y) % 2 ? "#2c4350" : "#1d2c3a", `opacity="${(0.8 + rnd() * 0.2).toFixed(2)}"`) + `<path d="M${x * 100 + 10} ${y * 100 + 6}H${x * 100 + 88}" stroke="#7fb3c4" stroke-width="1.8" opacity=".28"/>`;
-  }
+  // Altes Küchenmuster: kleines Kreuz aus Blättern auf jeder zweiten Fliese
+  const leaf = range(4).map((i) => `<path d="M0 -4Q9 -14 0 -27Q-9 -14 0 -4Z" transform="rotate(${i * 90})"/>`).join("");
+  const motif = `<g fill="#5f93a3" opacity=".3">${leaf}${circle(0, 0, 3.5, "#5f93a3")}</g>`;
+  let s = tiles(w, h, rnd, { size: 100, dark: "#1f2f3d", bright: "#2e4653", grout: "#111b25", shine: "#a8dcec", motif });
   // Mehl und Krümel
-  for (let i = 0; i < 7; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(40 + rnd() * 50).toFixed(), +(18 + rnd() * 24).toFixed(), "#e8f0f5", 'opacity=".1" filter="url(#f9)"');
-  for (let i = 0; i < 70; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(2 + rnd() * 3).toFixed(1), rnd() < 0.5 ? "#c99a5b" : "#e8dcc0", 'opacity=".45"');
-  return s + traces(w, h, rnd, 14);
+  for (let i = 0; i < 7; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(40 + rnd() * 50).toFixed(), +(18 + rnd() * 24).toFixed(), "#e8f0f5", 'opacity=".09" filter="url(#f9)"');
+  for (let i = 0; i < 50; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(1.5 + rnd() * 2).toFixed(1), rnd() < 0.5 ? "#c99a5b" : "#e8dcc0", 'opacity=".4"');
+  return s;
 }
 
 function garden(w: number, h: number, rnd: Rnd): string {
-  let s = rect(0, 0, w, h, 0, "#1f3a2c");
-  for (let i = 0; i < 26; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(70 + rnd() * 120).toFixed(), +(50 + rnd() * 70).toFixed(), rnd() < 0.5 ? "#28492f" : "#183026", 'opacity=".7" filter="url(#f9)"');
-  let blades = "", light = "";
-  for (let i = 0; i < 620; i++) {
-    const x = rnd() * w, y = rnd() * h, k = 7 + rnd() * 8;
-    const d = `M${x.toFixed()} ${y.toFixed()}l${(-k * 0.4).toFixed(1)} ${(-k).toFixed(1)}M${x.toFixed()} ${y.toFixed()}l${(k * 0.4).toFixed(1)} ${(-k * 0.9).toFixed(1)}`;
-    if (i % 3) blades += d; else light += d;
-  }
-  s += `<path d="${blades}" stroke="#12241b" stroke-width="3" stroke-linecap="round"/><path d="${light}" stroke="#4d8a52" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>`;
-  // Trittsteine quer durch den Garten
-  for (let i = 0; i < 13; i++) {
-    const x = 70 + i * ((w - 140) / 12), y = h / 2 + Math.sin(i * 0.8) * 70;
-    s += ellipse(+x.toFixed(), +(y + 6).toFixed(), 47, 33, "#0c1712") + ellipse(+x.toFixed(), +y.toFixed(), 46, 32, "#4a5563") + ellipse(+(x - 6).toFixed(), +(y - 6).toFixed(), 34, 20, "#5d6978", 'opacity=".7"');
-  }
-  for (let i = 0; i < 46; i++) {
-    const x = +(rnd() * w).toFixed(), y = +(rnd() * h).toFixed();
-    s += range(4).map((k) => circle(x + [4, -4, 0, 0][k], y + [0, 0, 4, -4][k], 3.4, "#e9eefc", 'opacity=".55"')).join("") + circle(x, y, 2.6, "#ffcf4a", 'opacity=".8"');
-  }
-  return s + traces(w, h, rnd, 5);
+  let s = rect(0, 0, w, h, 0, "#1d3729");
+  for (let i = 0; i < 26; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(70 + rnd() * 120).toFixed(), +(50 + rnd() * 70).toFixed(), rnd() < 0.5 ? "#2a4c30" : "#152b22", 'opacity=".7" filter="url(#f9)"');
+  s += lawn(w, h, rnd, ["#13261b", "#2f5a38", "#3d7044", "#1f4029"]) + clover(w, h, rnd, 16) + daisies(w, h, rnd, 44);
+  // Trittplatten quer durch den Garten
+  for (let i = 0; i < 13; i++) s += flagstone(Math.round(70 + i * ((w - 140) / 12)), Math.round(h / 2 + Math.sin(i * 0.8) * 70), 46, 33, i + 1);
+  return s;
 }
 
 /** Anfang, zwei Stützpunkte und Ende jedes Kabels im Keller */
@@ -77,38 +42,40 @@ export const cellarCables = (w: number, h: number): [number, number][][] => [[34
   .map(([x, y], i) => [[x, y], [x, y - 120 - i * 12], [w / 2 + (x - w / 2) * 0.5, 260 + i * 26], [w / 2 + (i - 3.5) * 16, 190]]);
 
 function cellar(w: number, h: number, rnd: Rnd): string {
-  let s = "";
-  for (let y = 0; y < h / 150; y++) for (let x = 0; x < w / 150; x++) {
-    s += rect(x * 150 + 2, y * 150 + 2, 146, 146, 4, ["#262a3a", "#2b3042", "#222635"][Math.floor(rnd() * 3)]);
-    if (rnd() < 0.3) s += `<path d="M${x * 150 + 20 + rnd() * 60} ${y * 150 + 10}l${(12 + rnd() * 20).toFixed()} 34l-16 26l${(20 + rnd() * 20).toFixed()} 40" fill="none" stroke="#11131e" stroke-width="3" opacity=".9"/>`;
-  }
+  let s = concrete(w, h, rnd, 150, ["#272b3c", "#2c3144", "#232737"]);
   for (let i = 0; i < 9; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(60 + rnd() * 70).toFixed(), +(36 + rnd() * 40).toFixed(), "#0c0e18", 'opacity=".4" filter="url(#f9)"');
+  // Ringe, wo mal Farbeimer standen
+  for (const [x, y, r] of [[250, 610, 26], [1210, 1010, 30], [640, 130, 22]]) s += `<path d="${blob(x, y, r, r * 0.9, r, 0.04)}" fill="none" stroke="#0a0c16" stroke-width="5" opacity=".5" stroke-dasharray="60 8 90 14"/>`;
   // Dicke Kabel laufen alle zu ALLYs Platz oben in der Mitte
   const cols = ["#a23a50", "#2f8f8a", "#7a5cc0", "#b8862e"];
   s += cellarCables(w, h).map(([[x, y], [ax, ay], [bx, by], [ex, ey]], i) => {
     const d = `M${x} ${y}C${ax} ${ay} ${bx} ${by} ${ex} ${ey}`;
     return `<path d="${d}" fill="none" stroke="#070810" stroke-width="19" opacity=".85"/><path d="${d}" fill="none" stroke="${cols[i % 4]}" stroke-width="9" opacity=".6"/><path d="${d}" fill="none" stroke="#fff" stroke-width="2" opacity=".18" transform="translate(-2 -2)"/>`;
   }).join("");
+  // Was nicht an einem Fernseher hängt, steckt in einer Bodendose
+  s += cellarCables(w, h).slice(4).map(([[x, y]], i) => `<g transform="translate(${x} ${y})">${rect(-27, -20, 54, 46, 7, "#05070f", 'opacity=".6"')}${rect(-25, -24, 50, 44, 6, "#566080", 'stroke="#0a0c16" stroke-width="4"')}${rect(-18, -17, 36, 30, 4, "#2a3048")}${rect(-9, -20, 18, 24, 4, cols[i % 4], 'stroke="#0a0c16" stroke-width="3.5"')}${circle(13, 8, 2.6, "#7ff5e6")}</g>`).join("");
   s += circle(w / 2, 190, 150, "#2dd4bf", 'opacity=".12" filter="url(#f9)"') + circle(w / 2, 190, 112, "#141826", 'stroke="#05060d" stroke-width="8"') + circle(w / 2, 190, 96, "none", 'stroke="#2dd4bf" stroke-width="5" stroke-dasharray="26 14" opacity=".7"') + circle(w / 2, 190, 62, "none", 'stroke="#2dd4bf" stroke-width="3" opacity=".45"');
-  return s + traces(w, h, rnd, 26);
+  return s;
 }
 
 /** Reisebus, fährt nach rechts: gemusterter Teppich im Gang, Riffelboden unter den Sitzen, Einstiegsleuchten */
 function coach(w: number, h: number, rnd: Rnd): string {
   let s = rect(0, 0, w, h, 0, "#231f38"), ribs = "";
   for (let y = 12; y < h; y += 14) ribs += `M0 ${y}H${w}`;
-  s += `<path d="${ribs}" stroke="#171426" stroke-width="5"/>`;
+  s += `<defs>${weaveDefs(rnd)}</defs><path d="${ribs}" stroke="#15121f" stroke-width="5"/><path d="${ribs}" stroke="#4a4468" stroke-width="1.2" opacity=".55" transform="translate(0 3.4)"/>`;
   // Schatten unter den Doppelsitzen, damit die Reihen auch auf dem Startbild zu erkennen sind
   for (const x of [270, 590, 910, 1230]) for (const y of [288, 812]) s += rect(x - 62, y - 108, 128, 216, 24, "#0e0c1a", 'opacity=".55"');
   const top = 416, bottom = 684;
   s += rect(0, top, w, bottom - top, 0, "#3a2458") + `<clipPath id="aisle"><rect x="0" y="${top}" width="${w}" height="${bottom - top}"/></clipPath><g clip-path="url(#aisle)">`;
-  const cols = ["#8a3a72", "#2f7f86", "#a8662e", "#5a3f9a"];
-  for (let i = 0; i < 110; i++) {
-    const x = rnd() * w, y = top + rnd() * (bottom - top), c = cols[i % 4], k = 12 + rnd() * 16;
-    const d = i % 3 === 0 ? `M${x.toFixed()} ${y.toFixed()}l${k.toFixed()} ${(-k * 0.8).toFixed()}l${k.toFixed()} ${(k * 0.8).toFixed()}l${k.toFixed()} ${(-k * 0.8).toFixed()}` : i % 3 === 1 ? `M${x.toFixed()} ${y.toFixed()}q${k.toFixed()} ${(-k).toFixed()} ${(k * 2).toFixed()} 0` : `M${x.toFixed()} ${y.toFixed()}l${k.toFixed()} ${(k * 0.4).toFixed()}l${(-k * 0.5).toFixed()} ${(k * 0.8).toFixed()}Z`;
-    s += `<path d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>`;
-  }
+  // Sitzbezug-Muster der Neunziger als Webkachel, darüber die Fäden
+  const cols = ["#9a4180", "#33898f", "#b8722f", "#6a4cb4"], motif = range(16).map((i) => {
+    const x = 34 + (i % 4) * 80 + rnd() * 26, y = 26 + Math.floor(i / 4) * 67 + rnd() * 22, k = 13 + rnd() * 9, turn = Math.floor(rnd() * 4) * 45, c = cols[(i * 3 + Math.floor(i / 4)) % 4];
+    const d = [`M${-k * 1.5} ${k * 0.4}L${-k * 0.5} ${-k * 0.5}L${k * 0.5} ${k * 0.4}L${k * 1.5} ${-k * 0.5}`, `M${-k} ${k * 0.4}Q0 ${-k * 1.3} ${k} ${k * 0.4}`, `M${-k * 0.8} ${k * 0.6}L0 ${-k * 0.8}L${k * 0.8} ${k * 0.6}Z`][i % 3];
+    return `<path d="${d}" transform="translate(${x.toFixed()} ${y.toFixed()}) rotate(${turn})" fill="none" stroke="#1c1030" stroke-width="10" stroke-linejoin="round" opacity=".5"/><path d="${d}" transform="translate(${x.toFixed()} ${y.toFixed()}) rotate(${turn})" fill="none" stroke="${c}" stroke-width="6" stroke-linejoin="round" opacity=".8"/>`;
+  }).join("");
+  s += `<defs><pattern id="seat90" width="340" height="268" y="${top}" patternUnits="userSpaceOnUse">${motif}</pattern></defs>` + cover("seat90", w, bottom - top, 0, top) + cover("weave", w, bottom - top, 0, top);
   s += "</g>";
+  for (const y of [top + 12, bottom - 12]) s += braid(`M0 ${y}H${w}`, 5, "#7a4fc0", "#d8c2ff");
   for (const y of [top, bottom]) {
     s += rect(0, y - 7, w, 14, 0, "#d8a23a", 'opacity=".55"') + `<path d="M0 ${y}H${w}" stroke="#231f38" stroke-width="14" stroke-dasharray="26 26" opacity=".75"/>`;
     for (let x = 110; x < w; x += 160) s += circle(x, y, 26, "#ffd98a", 'opacity=".22" filter="url(#f9)"') + circle(x, y, 5, "#ffe9b8", 'opacity=".9"');
@@ -121,12 +88,8 @@ function coach(w: number, h: number, rnd: Rnd): string {
 
 /** Raststätte: Fliesen im Schachbrett, Krümel und Kassenzettel */
 function restStop(w: number, h: number, rnd: Rnd): string {
-  let s = "";
-  const k = 110;
-  for (let y = 0; y < h / k; y++) for (let x = 0; x < w / k; x++) {
-    s += rect(x * k + 2, y * k + 2, k - 4, k - 4, 5, (x + y) % 2 ? "#4a3a36" : "#2e2a33", `opacity="${(0.8 + rnd() * 0.2).toFixed(2)}"`) + `<path d="M${x * k + 10} ${y * k + 7}H${x * k + k - 12}" stroke="#d8b090" stroke-width="1.8" opacity=".25"/>`
-      + ((x + y) % 2 ? `<path d="M${x * k + k / 2} ${y * k + 38}l17 17l-17 17l-17 -17Z" fill="#8a4a34" opacity=".5"/>` : "");
-  }
+  const motif = `<path d="M0 -17L17 0L0 17L-17 0Z" fill="#9a5238" opacity=".5"/><path d="M0 -8L8 0L0 8L-8 0Z" fill="#d89a62" opacity=".35"/>${range(4).map((i) => `<path d="M35 35l-13 0l13 -13Z" fill="#9a5238" opacity=".32" transform="rotate(${i * 90})"/>`).join("")}`;
+  let s = tiles(w, h, rnd, { size: 110, dark: "#302b35", bright: "#4b3a36", grout: "#17121a", shine: "#f0cfae", motif });
   for (let i = 0; i < 8; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(24 + rnd() * 12).toFixed(), "none", 'stroke="#1c100c" stroke-width="5" opacity=".45"');
   for (let i = 0; i < 80; i++) s += circle(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(2 + rnd() * 3).toFixed(1), rnd() < 0.5 ? "#e0b070" : "#f0e0c4", 'opacity=".4"');
   for (let i = 0; i < 9; i++) s += `<g transform="translate(${(60 + rnd() * (w - 120)).toFixed()} ${(60 + rnd() * (h - 120)).toFixed()}) rotate(${(rnd() * 360).toFixed()})" opacity=".5"><path d="M-10 -20H10V20L5 15L0 20L-5 15L-10 20Z" fill="#cfc6bc"/><path d="M-6 -12H6M-6 -5H6M-6 2H2" stroke="#4a4248" stroke-width="2"/></g>`;
@@ -155,20 +118,10 @@ function spaPark(w: number, h: number, rnd: Rnd, live: boolean): string {
   const cx = w / 2, cy = h / 2;
   let s = rect(0, 0, w, h, 0, "#1c3a33");
   for (let x = 0; x < w; x += 150) s += rect(x, 0, 75, h, 0, "#22443a");
-  let blades = "";
-  for (let i = 0; i < 420; i++) blades += `M${(rnd() * w).toFixed()} ${(rnd() * h).toFixed()}l${(rnd() * 6 - 3).toFixed(1)} ${(-6 - rnd() * 7).toFixed(1)}`;
-  s += `<path d="${blades}" stroke="#4f8f66" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`;
+  // Nur der Rasen bekommt Halme, die Wege liegen darüber
+  s += lawn(w, h, rnd, ["#142e28", "#33664c", "#2a5743"], 9, 250) + clover(w, h, rnd, 7);
   const path = (c: string, k: number) => `<g fill="none" stroke="${c}"><path d="M0 ${cy}H${w}M${cx} 0V${h}" stroke-width="${120 + k}"/><ellipse cx="${cx}" cy="${cy}" rx="252" ry="236" stroke-width="${176 + k}"/><ellipse cx="${cx}" cy="${cy}" rx="90" ry="80" stroke-width="180"/></g>`;
-  s += path("#121d1c", 22) + path("#6d6a5c", 8) + path("#47463f", 0);
-  // Kies nur auf den Wegen
-  let gravel = "", light = "";
-  for (let i = 0; i < 1500; i++) {
-    const x = rnd() * w, y = rnd() * h, d = Math.hypot((x - cx) / 252, (y - cy) / 236);
-    if (Math.abs(y - cy) > 56 && Math.abs(x - cx) > 56 && Math.abs(d - 1) > 0.32) continue;
-    const dot = `M${x.toFixed()} ${y.toFixed()}h.1`;
-    if (i % 2) gravel += dot; else light += dot;
-  }
-  s += `<path d="${gravel}" stroke="#2e2d2a" stroke-width="6" stroke-linecap="round"/><path d="${light}" stroke="#85806c" stroke-width="5" stroke-linecap="round" opacity=".7"/>`;
+  s += path("#121d1c", 22) + path("#6d6a5c", 8) + `<defs>${gravelDefs(rnd)}</defs>` + path("url(#gravel)", 0);
   // Rabatten: Steinkante, Erde, Blätter und Blüten, hinten zuerst
   for (const [x, y] of [[190, 420], [w - 190, 420], [190, h - 420], [w - 190, h - 420], [480, 120], [w - 480, 120], [480, h - 120], [w - 480, h - 120]]) {
     s += ellipse(x, y + 5, 112, 42, "#0f1c19") + range(30).map((i) => { const a = (i / 30) * Math.PI * 2; return ellipse(+(x + Math.cos(a) * 105).toFixed(), +(y + Math.sin(a) * 36).toFixed(), 11, 7, i % 2 ? "#6d6f72" : "#585b62", 'stroke="#15201e" stroke-width="3"'); }).join("") + ellipse(x, y, 97, 30, "#2a211f");
@@ -192,11 +145,16 @@ function spaPark(w: number, h: number, rnd: Rnd, live: boolean): string {
 
 /** Verkaufssaal: Hotelteppich mit Rauten, vorn (oben) RABATTOs Bühne mit Vorhang und Scheinwerfern */
 function salesHall(w: number, h: number, rnd: Rnd): string {
-  let s = rect(0, 0, w, h, 0, "#3a1a2c");
   const k = 100;
+  let s = `<defs>${weaveDefs(rnd)}<g id="lily" fill="#b5803f">${range(4).map((i) => `<path d="M0 -3C6 -8 6 -13 0 -19C-6 -13 -6 -8 0 -3Z" transform="rotate(${i * 90})"/>`).join("")}${circle(0, 0, 2.6, "#e0b46a")}</g></defs>` + rect(0, 0, w, h, 0, "#351828");
   for (let y = 0; y <= h / k; y++) for (let x = 0; x <= w / k; x++) {
-    s += `<path d="M${x * k} ${y * k - 46}l46 46l-46 46l-46 -46Z" fill="${(x + y) % 2 ? "#4c2236" : "#2e1526"}"/>` + `<path d="M${x * k} ${y * k - 24}l24 24l-24 24l-24 -24Z" fill="none" stroke="#a8763a" stroke-width="4" opacity="${(0.28 + rnd() * 0.12).toFixed(2)}"/>`;
+    s += `<path d="M${x * k} ${y * k - 47}l47 47l-47 47l-47 -47Z" fill="${(x + y) % 2 ? "#532539" : "#2c1424"}" stroke="#7a4a4a" stroke-width="1.6" stroke-opacity=".5"/><path d="M${x * k} ${y * k - 33}l33 33l-33 33l-33 -33Z" fill="none" stroke="#a8763a" stroke-width="3" opacity=".42"/><use href="#lily" x="${x * k}" y="${y * k}" opacity=".5"/>`;
+    if (x < w / k && y < h / k) s += circle(x * k + 50, y * k + 50, 4, "#a8763a", 'opacity=".45"');
   }
+  // Bordüre: dunkler Streifen mit Ranke zwischen zwei Kordeln
+  const frame = (m: number) => `M${m} ${m}H${w - m}V${h - m}H${m}Z`;
+  s += `<path d="${frame(41)}" fill="none" stroke="#231020" stroke-width="42"/>` + range(Math.floor((w - 82) / 47) + 1).map((i) => [41, h - 41].map((y) => `<use href="#lily" x="${41 + i * ((w - 82) / Math.floor((w - 82) / 47))}" y="${y.toFixed()}" opacity=".62"/>`).join("")).join("") + range(Math.floor((h - 82) / 47) - 1).map((i) => [41, w - 41].map((x) => `<use href="#lily" x="${x}" y="${(41 + (i + 1) * ((h - 82) / Math.floor((h - 82) / 47))).toFixed(1)}" opacity=".62"/>`).join("")).join("");
+  s += cover("weave", w, h) + braid(frame(20), 5, "#a8763a", "#f0d090") + braid(frame(62), 5, "#a8763a", "#f0d090");
   // Bühne
   const d = 250;
   s += rect(140, -20, w - 280, d + 20, 26, "#0c0714", 'opacity=".6"') + rect(150, -20, w - 300, d, 22, "#5a3a24", 'stroke="#d8a23a" stroke-width="7"');

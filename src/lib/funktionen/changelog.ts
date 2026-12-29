@@ -30,6 +30,22 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "gameswipe", kind: "update",
+    text: "Die Karten in OMA GameSwipe zeigen jetzt gleich vorne, worum es im Spiel geht und wann es erscheint oder erschienen ist. Karten, die bisher halb leer waren, zeigen zusätzlich zwei Bilder aus dem Spiel.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "update",
+    text: "Hildes Suppe ist ausgeglichener: Nach jeder Suppe dauert es 3 Sekunden, bis die nächste fallen kann, und höchstens 3 liegen gleichzeitig herum. In Wellen mit vielen Gegnern heilt sie dadurch weniger.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "neu",
+    text: "Zwei neue Endgegner für die Geschichten in OMAgeddon: Der Holzwurm taucht unter dem Boden ab und bricht unter dir hervor. Der alte Server lässt ein Echo deinen eigenen Weg nachlaufen, zieht dich zurück und lässt zum Schluss Teile des Bodens ausfallen.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "update",
+    text: "Die Räume in OMAgeddon haben neue Böden: gewebte Teppiche, dichte Wiesen, Dielen mit Astlöchern und Pfützen, die alle verschieden aussehen. Die türkisen Striche auf dem Boden sind weg. Auch die Möbel sind neu: Jeder Gartenzwerg, jeder Verkaufstisch und jeder Tisch an der Raststätte sieht anders aus. Neue Tapeten, Kamin, Herd, Spüle und Serverschränke gibt es auch.",
+  },
+  {
     date: "2026-12-29", feature: "omageddon", kind: "update",
     text: "Das Küchenwunder 3000 hat das Rezept geändert: Im Endlos-Modus von OMAgeddon wirft es jetzt mit Kartoffeln und Pommes. Kartoffel-Aim gibt es also ab sofort auch als Gegner.",
   },

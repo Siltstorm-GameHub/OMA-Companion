@@ -12,11 +12,11 @@ import { SCENARIOS, type HeroId, type RoomId, type ScenarioId } from "./data";
 
 /** Die Gründer der Community */
 export type FounderId = Extract<HeroId, "kleinholz" | "erle" | "siltstorm">;
-export type Speaker = HeroId | "erzaehler" | "mia" | "rabatto" | "barista" | "mixer" | "fernseher" | "ally";
+export type Speaker = HeroId | "erzaehler" | "mia" | "rabatto" | "barista" | "mixer" | "worm" | "server" | "fernseher" | "ally";
 export const SPEAKER_NAMES: Record<Speaker, string> = {
   oma: "Oma", hilde: "Hilde", rosi: "Rosi", gerda: "Gerda", erzaehler: "",
   kleinholz: "Kleinholz", erle: "Erle", siltstorm: "Siltstorm", mia: "Enkelin Mia",
-  rabatto: "RABATTO", barista: "Vollautomat", mixer: "Küchenwunder 3000", fernseher: "ALLY", ally: "ALLY",
+  rabatto: "RABATTO", barista: "Vollautomat", mixer: "Küchenwunder 3000", worm: "Holzwurm", server: "Alter Server", fernseher: "ALLY", ally: "ALLY",
 };
 
 export interface StoryLine { who: Speaker; text: string; /** Steht hier, solange ALLY nach dem Neustart nur als Schatten zu sehen ist (ally-stage.ts) */ shadow?: string; /** Gesichtsausdruck der Figuren */ mood?: "normal" | "low" | "level"; /** Bild statt der Figur; bei „fastalle“ fehlt Kleinholz noch */ picture?: "neustart" | "freunde" | "hirsch" | "alle" | "fastalle" }
@@ -96,9 +96,10 @@ export const STORY: Record<ScenarioId, StoryScene[]> = {
     { at: 4, title: "Ausgeladen", lines: [
       { who: "fernseher", text: "Gäste machen Arbeit. Ich habe den Kuchen abbestellt und alle ausgeladen." },
       { who: "oma", text: "Ausgeladen? Meine Allies?", mood: "low" },
-      { who: "erle", text: "Mich lädt keiner aus! Die Einladungen verschicke hier immer noch ich. Wir stehen schon an der Hintertür.", mood: "level" },
-      { who: "kleinholz", text: "Ich halte sie offen! Oh. Jetzt ist sie zu.", mood: "low" },
-      { who: "erle", text: "Er hat den Klein gemacht. Fang schon mal ohne uns an!" },
+      { who: "erle", text: "Mich lädt keiner aus! Die Einladungen verschicke hier immer noch ich. Die Hintertür ist noch offen.", mood: "level" },
+      { who: "kleinholz", text: "Bin gleich da und halte sie auf! … Oh. Zu spät, sie ist zu.", mood: "low" },
+      { who: "siltstorm", text: "Er hat den Klein gemacht." },
+      { who: "erle", text: "Dann nehmen wir das Gartentor. Fang schon mal ohne uns an!" },
     ] },
     { at: 5, title: "Kartoffel-Aim", lines: [
       { who: "mixer", text: "Rezept geändert! Heute gibt es Kartoffeln. Für alle. Zu allem. Achtung, sie kommen geflogen!" },

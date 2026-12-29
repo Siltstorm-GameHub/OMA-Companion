@@ -4,6 +4,9 @@
 // Bisher nur in Geschichten aus der Werkstatt zu sehen und nur dann geladen (LAN_SPRITES, renderer.ts).
 // Gegner sind rund 100 breit, 0/0 ist die Mitte.
 
+import { cover, lawn, planks, weaveDefs, type Rnd } from "./floors";
+import { furniture } from "./furniture";
+import { STORY_WALLS } from "./walls";
 import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, TEAL } from "./svg";
 
 const E = ink(8), T = ink(5);
@@ -75,9 +78,19 @@ const UPDATE_DEFS = linear("win", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#f6f9ff"]
 
 // ── Einrichtung ──
 
-/** Tischreihe mit drei Rechnern, von hinten beleuchtet. 0/0 ist die Mitte der Platte */
-function desk(f: number): string {
-  const screen = (x: number, i: number) => {
+/** Was auf keinem LAN-Tisch fehlt: 0 Dose und Chips, 1 Pizza und Becher, 2 Banane und Dose, 3 Controller und Kaffee */
+const can = (x: number, c: string) => rect(x - 7, -14, 15, 24, 4, c, ink(4)) + line(`M${x - 4} -4H${x + 5}`, "#fff", 4, 'opacity=".85"') + line(`M${x - 3} -10V6`, "#fff", 2, 'opacity=".5"');
+const mug = (x: number, c: string) => circle(x + 9, 0, 6, "none", `stroke="${INK}" stroke-width="7"`) + circle(x + 9, 0, 6, "none", `stroke="${c}" stroke-width="3"`) + rect(x - 9, -10, 17, 20, 4, c, ink(4)) + ellipse(x, -9, 7, 2.6, "#3a1c0e");
+const SNACKS = [
+  can(-55, "#3ecb6a") + fill("M46 -10L74 -16L70 8L50 10Z", "#ff8a3c", ink(4)) + circle(60, -2, 5, "#ffd98a"),
+  mug(-55, "#e8506a") + fill("M44 -14L76 -8L52 12Z", "#ffcf5a", ink(4)) + line("M45 -13L75 -8", "#c9803a", 5) + circle(57, -3, 3.4, "#d8433f") + circle(54, 5, 2.6, "#d8433f"),
+  fill("M-66 -12Q-62 6 -44 8L-42 2Q-54 -2 -59 -14Z", "#ffd83f", ink(4)) + can(60, "#5b9bff"),
+  mug(56, "#dfe5f5") + fill("M-66 -8H-44Q-36 -6 -38 8Q-44 12 -49 4H-61Q-66 12 -72 8Q-74 -6 -66 -8Z", "#4a5480", ink(4)) + circle(-48, -1, 2.4, "#ff5c6c") + line("M-63 -4V2M-66 -1H-60", "#fff", 2.2),
+];
+/** Tischreihe mit drei Rechnern, von hinten beleuchtet. 0/0 ist die Mitte der Platte. `v`: Auf jedem Tisch läuft und liegt etwas anderes */
+function desk(f: number, v: number): string {
+  const screen = (x: number, place: number) => {
+    const i = (place + v) % 3;
     const c = [["#2dd4bf", "#0f3a44"], ["#8b5cf6", "#24124a"], ["#5b9bff", "#12244e"]][i], y = -68;
     const shows = [
       range(3).map((k) => rect(x - 26, y + 10 + k * 8, 14 + ((k * 13 + f * 5) % 26), 3.6, 1.5, c[0])).join(""),
@@ -90,8 +103,7 @@ function desk(f: number): string {
   return SHADOW(166, 42) + rect(-168, -30, 336, 58, 10, "url(#wood)", E) + line("M-158 -20H158", "#e8b98a", 4, 'opacity=".5"') + fill("M-164 26H164V44Q164 50 158 50H-158Q-164 50 -164 44Z", "#2a1a1c", T)
     + range(3).map((i) => { const x = -108 + i * 108; return rect(x - 16, 30, 32, 15, 3, "#14182c", ink(3)) + rect(x - 11, 34, 9, 4, 1, i === f % 3 ? "#7ff5e4" : "#2f6a72") + circle(x + 9, 37, 2.4, "#ff5c6c"); }).join("")
     + screen(-108, 0) + screen(0, 1) + screen(108, 2) + keys(-108) + keys(0) + keys(108)
-    // Was auf keinem LAN-Tisch fehlt
-    + rect(-62, -14, 15, 24, 4, "#3ecb6a", ink(4)) + line("M-59 -4H-50", "#eaffd0", 4) + fill("M46 -10L74 -16L70 8L50 10Z", "#ff8a3c", ink(4)) + circle(60, -2, 5, "#ffd98a");
+    + SNACKS[v];
 }
 const DESK_DEFS = BLUR + linear("wood", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#a06a48"], [1, "#5c3426"]]);
 
@@ -113,17 +125,6 @@ const BALL = circle(0, 0, 100, "url(#leather)", ink(9)) + `<clipPath id="bl"><ci
   + `<g transform="translate(-46 42) rotate(20)">${rect(-17, -14, 34, 28, 4, "#ff8a5c", ink(4))}${line("M-12 -9L-8 -5M12 -9L8 -5M-12 9L-8 5M12 9L8 5", "#fff", 3)}</g></g>`;
 const BALL_DEFS = radial("leather", 'cx=".36" cy=".3" r=".85"', [[0, "#ffffff"], [0.55, "#dfe4f0"], [1, "#8e98b4"]]);
 
-const WALL: [number, number, number, number] = [-150, -46, 300, 92];
-/** Sicherungskasten im LAN-Keller: Eine Sicherung ist rausgeflogen */
-const fuses = (f: number) => rect(-104, -40, 208, 80, 7, "#6e7898", T) + rect(-94, -31, 188, 62, 4, "#2a3152", ink(3))
-  + range(7).map((i) => rect(-85 + i * 25, -21, 18, 30, 3, "#dfe5f5", ink(3)) + rect(-80 + i * 25, i === 4 && f ? -4 : -17, 8, 11, 2, i === 4 && f ? "#ff3d4f" : "#2b3152")).join("") + range(7).map((i) => circle(-76 + i * 25, 19, 3.4, i === 4 && f ? "#ff3d4f" : "#5fe08a")).join("")
-  + fill("M112 -34L148 -30L145 4L110 0Z", "#ffe45c", ink(3)) + line("M118 -23L139 -21M117 -14L134 -12", "#5a4a10", 3);
-/** Werkzeugwand der Schreinerei */
-const TOOLS = rect(-146, -42, 292, 84, 5, "#7a5030", T) + range(28).map((i) => circle(-130 + (i % 14) * 20, i < 14 ? -30 : 30, 1.8, "#3a2214")).join("")
-  + fill("M-128 -14L-66 -22L-62 -8L-126 4Z", "#c9d0e2", ink(3)) + rect(-68, -30, 24, 26, 6, "#c9413c", ink(3)) + line("M-20 26V-10", INK, 11) + line("M-20 25V-10", "#d9a868", 5) + rect(-38, -28, 36, 17, 4, "#8a94b0", ink(3))
-  + line("M22 -28V8M42 -28V14M60 -28V4", INK, 9) + line("M22 -28V8M42 -28V14M60 -28V4", "#c9d0e2", 4) + [22, 42, 60].map((x, i) => rect(x - 5, [8, 14, 4][i], 10, 18, 4, ["#ffb13d", "#2dd4bf", "#ff5c6c"][i], ink(3))).join("")
-  + circle(108, -2, 25, "none", 'stroke="#07070d" stroke-width="12"') + circle(108, -2, 25, "none", 'stroke="#ffd04a" stroke-width="6"') + circle(108, -2, 5, "#ffd04a");
-
 const small = (body: string) => sprite(ellipse(2, 12, 20, 6, "#05060e", 'opacity=".4"') + body, [-28, -26, 56, 48], 0.85);
 
 export const LAN_SPRITES = {
@@ -133,12 +134,11 @@ export const LAN_SPRITES = {
   camper: anim(range(4).map((f) => camper(f, false)), [-88, -88, 176, 152], 0.78, CAMPER_DEFS),
   camperOut: anim(range(4).map((f) => camper(f, true)), [-88, -88, 176, 152], 0.78, CAMPER_DEFS),
   update: anim(range(4).map(update), [-66, -62, 132, 130], 0.7, UPDATE_DEFS),
-  desk: anim(range(3).map(desk), [-184, -80, 368, 150], 1, DESK_DEFS),
+  ...furniture("desk", (v) => anim(range(3).map((f) => desk(f, v)), [-184, -80, 368, 150], 1, DESK_DEFS)),
   workbench: sprite(WORKBENCH, [-176, -76, 352, 146], 1, BLUR + linear("beech", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e0ac6c"], [1, "#a8683a"]])),
   lumber: sprite(LUMBER, [-96, -58, 192, 132], 1, BLUR),
   ball: sprite(BALL, [-108, -108, 216, 216], 0.6, BALL_DEFS),
-  fuses: anim([fuses(0), fuses(1)], WALL, 1, ""),
-  toolWall: sprite(TOOLS, WALL, 1),
+  ...STORY_WALLS,
   can: small(rect(-14, -9, 28, 18, 5, "#4a9a64", ink(4)) + ellipse(13, 0, 4, 8, "#a8b0c4", ink(3)) + line("M-7 -4L2 4", "#d8f0c8", 3)),
   shaving: small(line("M-14 6Q-16 -10 -2 -10Q10 -9 7 1Q3 8 -4 3Q-6 -2 0 -3M7 1Q12 10 20 6", "#3a2214", 8) + line("M-14 6Q-16 -10 -2 -10Q10 -9 7 1Q3 8 -4 3Q-6 -2 0 -3M7 1Q12 10 20 6", "#c89a5c", 4)),
   /** Dunkelheit beim Stromausfall: in der Mitte (rund 260 weit) ist Licht */
@@ -149,13 +149,13 @@ export const LAN_FLASH = ["plug", "headset", "headsetBark", "camper", "camperOut
 
 // ── Böden ──
 
-type Rnd = () => number;
-
 /** LAN-Keller: Teppichfliesen, abgeklebte Kabel zu jedem Tisch, in der Mitte die Mehrfachsteckdose */
 export function lanCellar(w: number, h: number, rnd: Rnd): string {
-  let s = rect(0, 0, w, h, 0, "#1a1f38");
+  // Nadelfilz, jede zweite Fliese um 90 Grad gedreht verlegt
+  let s = `<defs>${weaveDefs(rnd, "ribA", 12, 4)}${weaveDefs(rnd, "ribB", 12, 4).replace("<pattern ", '<pattern patternTransform="rotate(90)" ')}</defs>` + rect(0, 0, w, h, 0, "#0e1226");
   for (let y = 0; y < h / 100; y++) for (let x = 0; x < w / 100; x++) {
-    s += rect(x * 100 + 1.5, y * 100 + 1.5, 97, 97, 3, ["#22294a", "#1f2543", "#262d50"][Math.floor(rnd() * 3)]) + `<path d="M${x * 100 + 8} ${y * 100 + ((x + y) % 2 ? 25 : 12)}h84M${x * 100 + 8} ${y * 100 + ((x + y) % 2 ? 70 : 58)}h84" stroke="#2f3860" stroke-width="2" opacity=".7"/>`;
+    const px = x * 100 + 1, py = y * 100 + 1;
+    s += rect(px, py, 98, 98, 2, ["#252d52", "#20274a", "#2a3259"][Math.floor(rnd() * 3)]) + cover((x + y) % 2 ? "ribA" : "ribB", 98, 98, px, py) + `<path d="M${px + 1} ${py + 97}V${py + 1}H${px + 97}" fill="none" stroke="#6a78b8" stroke-width="1.2" opacity=".3"/>`;
   }
   const cx = w / 2, cy = h / 2;
   for (const [x, y, c] of [[390, 330, "#c9762e"], [1110, 330, "#4a9a8f"], [390, 790, "#7a5ac0"], [1110, 790, "#b0485a"]] as const) {
@@ -178,13 +178,17 @@ export function pitch(w: number, h: number, rnd: Rnd): string {
   for (let x = 0; x < w; x += 250) s += rect(x, 0, 125, h, 0, "#274a34");
   const cx = w / 2, cy = h / 2;
   // Kahle Stellen vor den Toren und in der Mitte
+  const turf = s.length;
   for (const [x, y, a, b] of [[120, cy, 170, 190], [w - 120, cy, 170, 190], [cx, cy, 190, 120]]) s += ellipse(x, y, a, b, "#4a3c2c", 'opacity=".75" filter="url(#f9)"') + ellipse(x + 10, y, a * 0.6, b * 0.6, "#5a4a36", 'opacity=".6" filter="url(#f9)"');
-  let dark = "", light = "";
-  for (let i = 0; i < 700; i++) {
-    const d = `M${(rnd() * w).toFixed()} ${(rnd() * h).toFixed()}l${(rnd() * 6 - 3).toFixed(1)} ${(-6 - rnd() * 8).toFixed(1)}`;
-    if (i % 3) dark += d; else light += d;
+  // Auf der nackten Erde steht nur noch vereinzelt Gras
+  const worn = s.slice(turf);
+  s = s.slice(0, turf) + lawn(w, h, rnd, ["#16301f", "#38683f", "#457a49", "#28502f"], 11) + worn;
+  let tufts = "", grit = "";
+  for (let i = 0; i < 260; i++) {
+    const [x, y, a, b] = [[120, cy, 150, 170], [w - 120, cy, 150, 170], [cx, cy, 160, 100]][i % 3], t = rnd() * 6.28, k = Math.sqrt(rnd()), px = x + Math.cos(t) * a * k, py = y + Math.sin(t) * b * k;
+    if (i % 4 === 0) tufts += `M${px.toFixed()} ${py.toFixed()}l-3 -8m3 8l1 -10m-1 10l5 -7`; else grit += `M${px.toFixed()} ${py.toFixed()}h${(rnd() * 2).toFixed(1)}`;
   }
-  s += `<path d="${dark}" stroke="#16301f" stroke-width="3" stroke-linecap="round"/><path d="${light}" stroke="#57925c" stroke-width="2.6" stroke-linecap="round" opacity=".6"/>`;
+  s += `<path d="${grit}" stroke="#7d6a50" stroke-width="3" stroke-linecap="round" opacity=".55"/><path d="${tufts}" fill="none" stroke="#3d6b40" stroke-width="2.2" stroke-linecap="round"/>`;
   const chalk = `M44 40Q${cx} 32 ${w - 44} 42Q${w - 36} ${cy} ${w - 46} ${h - 40}Q${cx} ${h - 32} 42 ${h - 42}Q36 ${cy} 44 40M${cx} 38Q${cx + 5} ${cy} ${cx - 2} ${h - 38}M44 ${cy - 230}H270Q276 ${cy} 268 ${cy + 228}H42M${w - 44} ${cy - 230}H${w - 270}Q${w - 276} ${cy} ${w - 268} ${cy + 228}H${w - 42}`;
   s += `<g fill="none" stroke="#cfe0d0"><path d="${chalk}" stroke-width="8" opacity=".4" stroke-dasharray="150 6 60 3"/><ellipse cx="${cx}" cy="${cy}" rx="150" ry="146" stroke-width="8" opacity=".4" stroke-dasharray="120 5"/></g>` + circle(cx, cy, 9, "#cfe0d0", 'opacity=".5"');
   const goal = `${rect(-60, cy - 128, 92, 256, 6, "#0c1a14", 'opacity=".75"')}<path d="${range(12).map((i) => `M-60 ${cy - 120 + i * 22}L32 ${cy - 132 + i * 22}M-60 ${cy - 132 + i * 22}L32 ${cy - 120 + i * 22}`).join("")}M-34 ${cy - 128}V${cy + 128}M-8 ${cy - 128}V${cy + 128}M16 ${cy - 128}V${cy + 128}" stroke="#b8c8c0" stroke-width="2.4" opacity=".6"/>`
@@ -197,10 +201,7 @@ export function pitch(w: number, h: number, rnd: Rnd): string {
 
 /** Schreinerei: helle Dielen voller Sägemehl. `belts` kommt aus den Spielregeln, damit Bild und Wirkung übereinstimmen */
 export function carpentry(w: number, h: number, rnd: Rnd, belts: { x: number; y: number; hx: number; hy: number }[]): string {
-  let s = "";
-  for (let y = 0, row = 0; y < h; y += 69, row++) for (let x = -((row % 2) * 190); x < w; x += 380) {
-    s += rect(x + 1.5, y + 1.5, 377, 66, 3, ["#4a3426", "#543b2b", "#463022"][Math.floor(rnd() * 3)]) + `<path d="M${x + 18} ${(y + 18 + rnd() * 8).toFixed(1)}q100 ${(rnd() * 12 - 6).toFixed(1)} 200 0t130 2M${x + 34} ${(y + 44 + rnd() * 8).toFixed(1)}q110 ${(rnd() * 10 - 5).toFixed(1)} 290 0" fill="none" stroke="#33221a" stroke-width="2.4" opacity=".8"/>`;
-  }
+  let s = planks(w, h, rnd, { len: 380, high: 69, shift: [0, 190], tones: ["#4a3426", "#543b2b", "#463022"], grain: "#291a13", light: "#a87c58" });
   for (let i = 0; i < 9; i++) s += ellipse(+(rnd() * w).toFixed(), +(rnd() * h).toFixed(), +(60 + rnd() * 90).toFixed(), +(26 + rnd() * 34).toFixed(), "#d9a868", 'opacity=".16" filter="url(#f9)"');
   let dust = "";
   for (let i = 0; i < 420; i++) dust += `M${(rnd() * w).toFixed()} ${(rnd() * h).toFixed()}h${(1 + rnd() * 5).toFixed(1)}`;

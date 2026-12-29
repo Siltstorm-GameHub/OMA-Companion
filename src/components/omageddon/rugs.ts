@@ -1,12 +1,11 @@
 // OMAgeddon — die gestickten Teppiche in Omas Wohnzimmer. Alles besteht aus einzelnen Stichen, passend zum Logo in rug-logo.ts.
 import { RUG_LOGO } from "./rug-logo";
-import { circle, ellipse, range } from "./svg";
+import { circle, ellipse, range, shade } from "./svg";
 
 /** Garndicke und Stichlänge wie beim gestickten Logo */
 const THREAD = 2.5, STITCH = 11;
 export const RUG_LOGO_SIZE = 286;
 
-const shade = (hex: string, f: number) => "#" + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, "0")).join("");
 /** Kein Faden ist genau so hell wie der nächste. Fester Zufall, damit der Teppich immer gleich aussieht */
 const uneven = (n: number) => { const v = Math.sin(n * 91.7) * 43758.5453; return 0.84 + 0.32 * (v - Math.floor(v)); };
 

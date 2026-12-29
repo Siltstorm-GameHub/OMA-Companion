@@ -338,9 +338,9 @@ export function sceneOf(g: OmageddonEngine, paused: boolean): Scene {
   const low = g.hp < g.stats.maxHp * 0.3, end = g.waveTicks <= FINALE, share = 1 - g.waveTicks / g.waveLength;
   const def = g.waveDef(g.wave), boss = g.bossEnemy, kind = boss?.kind ?? def.boss;
   if (kind && ENEMIES[kind].boss) {
-    const final = kind === "helfi" || kind === "boss" ? "helfi" : kind === "rabatto" || kind === "sellout" ? "rabatto" : null;
+    const final = kind === "helfi" || kind === "boss" || kind === "server" ? "helfi" : kind === "rabatto" || kind === "sellout" ? "rabatto" : null;
     if (final) {
-      const part = kind === "boss" || kind === "sellout" ? 3 : boss?.mode === 1 ? 2 : 1;
+      const part = kind === "boss" || kind === "sellout" || (kind === "server" && boss?.mode === 2) ? 3 : boss?.mode === 1 ? 2 : 1;
       return { ...base, song: final, part, level: end ? 4 : part + 1, low };
     }
     return { ...base, song: "boss", level: end || (boss && boss.hp < boss.maxHp / 2) ? 4 : share > 0.2 ? 3 : 2, low };
