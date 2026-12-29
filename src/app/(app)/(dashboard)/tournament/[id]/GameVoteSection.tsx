@@ -15,6 +15,7 @@ import { useConfirm } from "@/components/admin/ConfirmDialog";
 import type { GameVoteView } from "@/lib/game-vote/service";
 import { FormatSelect } from "@/components/FormatPicker";
 import { GENRES } from "@/lib/app-icons";
+import { isBlocksGame } from "@/lib/oma-original";
 import { wanderpokalForGenre } from "@/lib/wanderpocal";
 import { PLAY_GENRES, type PlayGenre } from "@/lib/games/play-genres";
 import { suggestEventGenre } from "@/lib/games/event-genre";
@@ -329,6 +330,9 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
     ? suggestEventGenre((pickedCand.playGenres as PlayGenre[]).filter(g => view.allowedGenres.length === 0 || view.allowedGenres.includes(g)))
     : null;
   const [genre, setGenre] = useState<string>(suggested ?? "");
+  // OMA Blocks bringt sein Turnier mit (lib/game-vote/service.ts) — kein Format wählbar
+  const blocks = isBlocksGame(pickedCand?.name ?? allGames?.find(g => g.id === gameId)?.name);
+  const showFormat = !!format && !blocks;
   // Knapper Ausgang: Platz 1 und 2 gleich viele Stimmen → bewusst prüfen
   const ranked = view.candidates.filter(c => c.place !== null).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   const close = ranked.length > 1 && ranked[0].approvals === ranked[1].approvals;
@@ -337,7 +341,7 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
     setSaving(true);
     try {
       await call(`/api/events/${eventId}/game-vote/rules`, {
-        method: "POST", body: JSON.stringify({ gameId, rules: text, ...(format ? { format: fmtValue } : {}), ...(needsPokal && genre ? { genre } : {}) }),
+        method: "POST", body: JSON.stringify({ gameId, rules: text, ...(showFormat ? { format: fmtValue } : {}), ...(needsPokal && genre ? { genre } : {}) }),
       });
       toast.success(allGames ? "Spiel festgelegt und Regeln freigegeben" : "Spiel und Regeln freigegeben");
       router.refresh();
@@ -356,7 +360,7 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
         {allGames
           ? "Die Wahl hat kein Spiel ergeben. Such eins aus der Spieleliste aus. "
           : "Vorbelegt mit den Regeln, die diese Reihe zuletzt für das Spiel hatte. "}
-        Erst nach der Freigabe kann ausgelost werden; die Reihe merkt sich Regeln{format ? " und Format" : ""} für das nächste Mal.
+        Erst nach der Freigabe kann ausgelost werden; die Reihe merkt sich Regeln{showFormat ? " und Format" : ""} für das nächste Mal.
       </p>
       {!allGames && view.decidedByLabel && (
         <p className={`text-xs rounded-control px-2.5 py-1.5 ${close || view.decidedBy === "no_votes" ? "bg-warning-soft text-warning" : "bg-surface-2 text-muted"}`}>
@@ -376,7 +380,12 @@ function RulesForm({ eventId, view, rules, format, allGames }: {
           ))}
         </select>
       </label>
-      {format && (
+      {blocks && (
+        <p className="rounded-control bg-surface-2 px-2.5 py-1.5 text-xs text-muted">
+          OMA Blocks bringt sein eigenes Turnier mit Vorrunde und Finale mit. Die Rundenzahl kannst du vor dem Start beim Bearbeiten des Events ändern.
+        </p>
+      )}
+      {showFormat && (
         <label className="block text-xs text-muted space-y-1">
           <span>Format</span>
           <FormatSelect value={fmtValue} onChange={setFmtValue} className={input} />

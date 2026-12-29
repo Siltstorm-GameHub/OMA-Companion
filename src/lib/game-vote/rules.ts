@@ -9,6 +9,7 @@
  */
 
 import type { GameMode, GamePlatform } from "@/lib/games/options";
+import { isBlocksGame } from "@/lib/oma-original";
 import { VOTE_COINS } from "../reward-rules";
 
 // ── Einstellungen der Reihe ─────────────────────────────────────────────────────
@@ -92,6 +93,7 @@ export function voteWindow(startAt: Date, now: Date, cfg: GameVoteConfig): { ope
 const HEAD_TO_HEAD = new Set(["single_elimination", "double_elimination", "group_knockout", "round_robin", "liga", "ffa"]);
 
 export interface FitFields {
+  name?: string;
   modes: GameMode[] | string[];
   platforms: GamePlatform[] | string[];
   minPlayers: number | null;
@@ -116,7 +118,9 @@ export function seriesPlatformKeys(platform: string | null | undefined): string[
  * Darf das Spiel Kandidat dieser Reihe sein? Mehrspieler muss es sein, bei Turnier-Formaten mit direkten
  * Duellen PvP, und es muss auf einer Plattform der Reihe laufen. Unbekannte Angaben schließen nicht aus.
  */
-export function fitsSeries(game: FitFields, series: { format: string | null; platform: string | null }): boolean {
+export function fitsSeries(game: FitFields, series: { format: string | null; platform: string | null; teamMode?: boolean }): boolean {
+  // OMA Blocks spielt jeder für sich — sein Turnier kennt keine Teams (lib/blocks/tournament.ts)
+  if (series.teamMode && isBlocksGame(game.name)) return false;
   const modes = game.modes as string[];
   const solo = modes.length > 0 && modes.every(m => m === "solo");
   if (solo || game.maxPlayers === 1) return false;

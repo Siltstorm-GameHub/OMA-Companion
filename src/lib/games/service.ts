@@ -24,6 +24,8 @@ import { effectiveStatus, type SwipeStatus } from "./swipe";
 import { GAME_SUBSCRIPTIONS, pickKeys, type GameGenre, type GameMode, type GamePlatform, type GameStatus, type GameTag, type SessionLength } from "./options";
 import { gameNameKey, uniqueGameSlug } from "./slug";
 import { searchSteamGames } from "./steam";
+import { ownGameOf } from "./own-games";
+import { ensureOwnGames } from "./own-games-server";
 import { SERVER_EDIT_FIELD, revertServerEdit } from "./server-candidates-server";
 import { PLAY_GENRES_EDIT_FIELD, revertPlayGenresEdit } from "./play-genres-server";
 
@@ -502,6 +504,11 @@ function nameMatches(candidate: string, game: Pick<Game, "name" | "nameKey" | "a
  */
 export async function enrichGame(game: Game): Promise<EnrichOutcome> {
   try {
+    // Eigene Spiele gibt es in keinem Shop — ein Treffer dort wäre ein fremdes Spiel
+    if (ownGameOf(game.name)) {
+      if (!game.enrichedAt) await prisma.game.update({ where: { id: game.id }, data: { enrichedAt: new Date() } });
+      return "not_found";
+    }
     let steamAppId = game.steamAppId;
     let igdbId = game.igdbId;
     let searchFailed = false;
@@ -566,7 +573,7 @@ export async function enrichPendingGames(limit = 8) {
 
 // ── Import aus bestehenden Community-Daten ───────────────────────────────────
 
-/** In-App-Spiele (OMA Gems, OMA Blocks …) gehören nicht in die Spieleliste */
+/** Eigene Spiele kommen nur über own-games.ts in die Liste — alte (OMA Gems) und Tippfehler sollen nicht hinein */
 const isInternalGame = (name: string) => /^oma\b/i.test(name.trim());
 
 /**
@@ -575,6 +582,8 @@ const isInternalGame = (name: string) => /^oma\b/i.test(name.trim());
  * Ergänzung läuft danach schrittweise über enrichPendingGames.
  */
 export async function importCommunityGames(): Promise<{ created: number; candidates: number }> {
+  // Zuerst, damit "OMAgeddon" aus Profilen oder Ideen nicht als leerer Eintrag entsteht
+  const own = await ensureOwnGames();
   const [events, spieltage, servers, holders, ideas, existing] = await Promise.all([
     prisma.event.findMany({ where: { game: { not: null } }, select: { game: true }, distinct: ["game"] }),
     prisma.lulSpieltag.findMany({ where: { game: { not: null } }, select: { game: true }, distinct: ["game"] }),
@@ -610,7 +619,7 @@ export async function importCommunityGames(): Promise<{ created: number; candida
   }
 
   const created = rows.length > 0 ? (await prisma.game.createMany({ data: rows, skipDuplicates: true })).count : 0;
-  return { created, candidates: candidates.length };
+  return { created: created + own.created, candidates: candidates.length };
 }
 
 // ── Team-Verwaltung ──────────────────────────────────────────────────────────

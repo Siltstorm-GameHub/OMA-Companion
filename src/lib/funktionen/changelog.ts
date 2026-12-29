@@ -30,6 +30,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "eventreihen", kind: "neu",
+    text: "Bei der Spielwahl könnt ihr jetzt auch für OMA Blocks stimmen. Gewinnt es, ist das Blocks-Turnier gleich angelegt.",
+    details:
+      "- Steht OMA Blocks nicht von selbst zur Wahl, kannst du es wie jedes andere Spiel vorschlagen.\n" +
+      "- Es muss zu den Genres des Termins passen. OMA Blocks zählt zu Arcade.\n" +
+      "- Bei Terminen mit Teams steht es nicht zur Wahl.",
+  },
+  {
+    date: "2026-12-29", feature: "gameswipe", kind: "neu",
+    text: "OMA Blocks und OMAgeddon stehen jetzt in der Spieleliste. Du kannst sie bewerten, „Am Start“ sagen und direkt von ihrer Seite losspielen.",
+  },
+  {
     date: "2026-12-29", feature: "blocks", kind: "update",
     text: "Die Versus-Seite und die Turniere von OMA Blocks sehen jetzt aus wie das Spiel selbst. Du siehst sofort, wer auf dich wartet, und im Turnier, wie es für dich steht.",
     details:

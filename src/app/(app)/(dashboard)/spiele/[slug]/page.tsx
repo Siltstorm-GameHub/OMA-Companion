@@ -23,9 +23,10 @@ import PlayGenrePanel from "./PlayGenrePanel";
 import ServerFitPanel from "./ServerFitPanel";
 import { PLAY_GENRES, cleanPlayGenres, playGenresOf } from "@/lib/games/play-genres";
 import { getGameServerFit } from "@/lib/games/server-candidates-server";
+import { ownGameOf } from "@/lib/games/own-games";
 import { othersLabel, planRoundUrl } from "@/lib/games/swipe";
 import { FIELD_LABELS, missingFields } from "@/lib/games/edits";
-import { CalendarDays, CalendarPlus, ChevronRight, ExternalLink, Lightbulb, Server, Tag, Users } from "@/components/icons";
+import { CalendarDays, CalendarPlus, ChevronRight, ExternalLink, Lightbulb, Play, Server, Tag, Users } from "@/components/icons";
 import {
   GAME_PLATFORMS, GAME_SUBSCRIPTIONS, GAME_TAGS, SESSION_LENGTHS, formatPlayers, formatPrice, labelOf, modeLabels,
 } from "@/lib/games/options";
@@ -85,7 +86,8 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
   const addedByName = game.addedBy ? game.addedBy.username ?? game.addedBy.name : null;
   const missing = missingFields(fields);
   const missingLabels = [...new Set(missing.map(f => (f === "minPlayers" || f === "maxPlayers" ? "Spieleranzahl" : FIELD_LABELS[f])))];
-  const planUrl = member ? planRoundUrl(game.slug) : null;
+  const own = ownGameOf(game.name); // OMA Blocks, OMAgeddon: direkt in der App spielbar
+  const planUrl = member && !(own && fields.maxPlayers === 1) ? planRoundUrl(game.slug) : null;
   const facts = [
     modeLabels(fields).join(", "), formatPlayers(fields.minPlayers, fields.maxPlayers), fields.platforms.map(p => GAME_PLATFORMS[p]).join(", "),
     fields.crossplay ? "Crossplay" : null, labelOf(SESSION_LENGTHS, fields.sessionLength),
@@ -120,12 +122,13 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
             <GameHero slug={game.slug} name={game.name} coverUrl={game.coverUrl} steamAppId={game.steamAppId} planUrl={planUrl}
               editUrl={isModerator ? `/admin/spiele?edit=${game.id}` : null}
               facts={<>{facts.length > 0 && <p>{facts.join(", ")}</p>}{about && <p className="text-white/80">{about}</p>}</>}>
-              {(price || steamUrl || game.subscriptions.length > 0) && (
+              {(price || steamUrl || own || game.subscriptions.length > 0) && (
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 max-sm:w-full">
                   {onSale && <span className="rounded-full bg-rose-400 px-2.5 py-1 text-xs font-extrabold text-canvas">−{game.discountPercent} %</span>}
                   {price && <span className="text-base font-extrabold tabular-nums text-white">{price}</span>}
                   {onSale && game.priceInitialCents !== null && <s className="text-sm tabular-nums text-white/75">{formatPrice(game.priceInitialCents, game.priceCurrency)}</s>}
                   {game.subscriptions.map(s => <span key={s} className="rounded-full border border-lime-400/40 bg-black/60 px-2.5 py-1 text-xs font-bold text-lime-200">Im {labelOf(GAME_SUBSCRIPTIONS, s) ?? s}</span>)}
+                  {own && <Link href={own.href} className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-sm font-extrabold text-primary-ink hover:bg-primary-hover max-sm:ml-auto"><Play className="size-4" /> Jetzt spielen</Link>}
                   {steamUrl && <a href={steamUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-white/25 bg-black/60 px-3 text-xs font-bold text-white hover:bg-black/80 max-sm:ml-auto">Bei Steam <ExternalLink className="size-3.5" /></a>}
                 </div>
               )}

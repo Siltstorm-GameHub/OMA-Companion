@@ -28,8 +28,8 @@ const nextConfig: NextConfig = {
       "/api/cron/close-event-polls", "/api/cron/event-reminders",
       "/api/discord/cover/*", "/api/discord/podium/*",
       "/api/events", "/api/events/series", "/api/sync", "/api/upload",
-    // public/event-covers: Vorlagen-Cover, die branded-cover.ts für Discord von der Platte liest
-    ].map((route) => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/event-covers/**/*"]]),
+    // public/event-covers, public/game-covers: Vorlagen-Cover und Titelbilder eigener Spiele, die branded-cover.ts für Discord von der Platte liest
+    ].map((route) => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/event-covers/**/*", "public/game-covers/**/*"]]),
   ),
   // Gegenstück dazu: Dateien, die keine Function zur Laufzeit von der Platte liest, die das Tracing
   // aber trotzdem einpackt (zählt bei Vercel als "Function Storage", je Deployment erneut).
