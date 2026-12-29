@@ -11,8 +11,8 @@ export default function DatabaseExportButton() {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-white">Datenbank-Backup herunterladen</p>
           <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-            Lädt alle Tabellen als komprimierte JSON-Datei herunter. Vor größeren Eingriffen (z.B. Rang-Punkte
-            neu berechnen) ausführen und die Datei sicher aufbewahren — sie enthält persönliche Daten aller User.
+            Lädt alle Tabellen als komprimierte JSON-Datei herunter. Vor größeren Eingriffen
+            ausführen und die Datei sicher aufbewahren — sie enthält persönliche Daten aller User.
             Anmelde-Sitzungen und OAuth-Tokens sind nicht enthalten. Kann je nach Datenmenge eine Weile dauern.
           </p>
           <a

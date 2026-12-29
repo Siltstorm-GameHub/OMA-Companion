@@ -5,11 +5,13 @@ import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { loadAdminInbox } from "@/lib/admin-inbox";
 import { notableTransactions } from "@/lib/admin-overview";
+import { SHARE_TARGETS } from "@/lib/share-card/kinds";
+import { SHARE_TARGET_INFO } from "@/lib/share-card/share-targets";
+import { shareUsage } from "@/lib/share-card/share-usage";
 import { ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
 import ActivityFeed from "./ActivityFeed";
 import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
 import DatabaseExportButton from "./DatabaseExportButton";
-import RewardRecalcPanel from "./RewardRecalcPanel";
 import { InboxList, NotableList, Panel, PulseGrid, RunningList } from "./AdminOverviewParts";
 
 /**
@@ -24,6 +26,8 @@ const SHARE_KIND_LABEL: Record<string, string> = {
   year: "Jahresrückblick", week: "Wochenkarte", profile: "Profil", rewind: "OMA Rewind", replay: "Dein Replay",
 };
 
+const SHARE_VARIANT_LABEL = { bilder: "Bilder", reel: "Reel", mein: "Mein Reel" } as const;
+
 export default async function AdminPage() {
   // Die Übersicht ist Mods vorbehalten — Mitglieder/Captains landen in ihrer Event-Verwaltung
   const me = await getSessionUser();
@@ -33,7 +37,7 @@ export default async function AdminPage() {
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const [inbox, recentActivity, shareStats] = await Promise.all([
+  const [inbox, recentActivity, shareStats, shareRows, shareTargets] = await Promise.all([
     loadAdminInbox(now),
     prisma.pointTransaction.findMany({
       where: { createdAt: { gte: sevenDaysAgo } },
@@ -41,10 +45,16 @@ export default async function AdminPage() {
       include: { user: { select: { id: true, name: true, username: true } } },
     }),
     prisma.shareCardEvent.groupBy({ by: ["kind", "action"], where: { createdAt: { gte: thirtyDaysAgo } }, _count: { _all: true } }).catch(() => []),
+    prisma.shareCardEvent.findMany({
+      where: { createdAt: { gte: thirtyDaysAgo }, action: { in: ["share", "download"] }, variant: { not: null } },
+      select: { variant: true, pages: true }, orderBy: { createdAt: "desc" }, take: 5000,
+    }).catch(() => []),
+    prisma.shareCardEvent.groupBy({ by: ["target"], where: { createdAt: { gte: thirtyDaysAgo }, action: { in: ["share", "download"] }, target: { not: null } }, _count: { _all: true } }).catch(() => []),
   ]);
   const shareCount = (action: string[], kind?: string) =>
     shareStats.filter(r => action.includes(r.action) && (!kind || r.kind === kind)).reduce((n, r) => n + r._count._all, 0);
   const shareKinds = [...new Set(shareStats.map(r => r.kind))].sort((a, b) => shareCount(["share", "download", "copy"], b) - shareCount(["share", "download", "copy"], a));
+  const usage = shareUsage(shareRows);
   const { review, running, pulse } = inbox;
   const notable = notableTransactions(recentActivity);
   const openCount = review.filter((r) => !r.key.startsWith("more-")).length;
@@ -91,7 +101,7 @@ export default async function AdminPage() {
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[
             ["Geteilt / gespeichert", shareCount(["share", "download"])],
-            ["Link kopiert", shareCount(["copy"])],
+            ["Link / Text kopiert", shareCount(["copy", "text"])],
             ["Besuche über Links", shareCount(["visit"])],
           ].map(([label, n]) => (
             <div key={label} className="rounded-xl bg-surface-2 px-2 py-2.5">
@@ -110,6 +120,29 @@ export default async function AdminPage() {
             ))}
           </ul>
         )}
+        {shareTargets.length > 0 && (
+          <div className="mt-4 border-t border-line pt-3 text-xs text-gray-400">
+            <p className="font-semibold text-gray-200">Wohin geteilt wird</p>
+            <p className="mt-1">{SHARE_TARGETS.map(t => `${SHARE_TARGET_INFO[t].label} ${shareTargets.find(r => r.target === t)?._count._all ?? 0}`).join(" · ")}</p>
+            <p className="mt-2 text-gray-500">Gezählt wird das im Dialog gewählte Ziel, nicht der tatsächliche Beitrag.</p>
+          </div>
+        )}
+        {shareRows.length > 0 && (
+          <div className="mt-4 border-t border-line pt-3 text-xs text-gray-400">
+            <p className="font-semibold text-gray-200">Events und Reihen im Detail</p>
+            <p className="mt-1">{usage.variants.map(v => `${SHARE_VARIANT_LABEL[v.key]} ${v.count}`).join(" · ")}</p>
+            <ul className="mt-2 space-y-1.5">
+              {usage.pages.map(p => (
+                <li key={p.label} className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2">
+                  <span className="truncate">{p.label}</span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-primary" style={{ width: `${(p.count / shareRows.length) * 100}%` }} /></span>
+                  <span className="text-right tabular-nums">{p.count}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-gray-500">So oft war die Folie beim Teilen oder Speichern dabei.</p>
+          </div>
+        )}
       </Panel>
 
       {/* ── Wartung: Wanderpokal-Halter neu berechnen (nur Admins, API verlangt "admin") ── */}
@@ -117,9 +150,6 @@ export default async function AdminPage() {
 
       {/* ── Wartung: Datenbank-Backup herunterladen (nur Admins) ── */}
       {isAdmin && <DatabaseExportButton />}
-
-      {/* ── Wartung: Rang-Punkte nach dem festen Belohnungssystem neu berechnen (nur Admins) ── */}
-      {isAdmin && <RewardRecalcPanel />}
 
       {/* ── Schnellaktionen ── */}
       <div className="flex flex-wrap gap-2">

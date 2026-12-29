@@ -1,5 +1,5 @@
 // ============================================
-// OMAgeddon — Feedback zur Testversion: Themen, Grenzen, Zusammenfassung
+// OMAgeddon — Feedback der Mitglieder: Themen, Grenzen, Zusammenfassung
 // ============================================
 // Ohne Prisma, wird auch im Browser genutzt.
 

@@ -39,7 +39,7 @@ export async function anonymizeUser(userId: string): Promise<void> {
     prisma.eventRegistrationRequest.deleteMany({ where: { userId } }),
     // Event-Absprachen: Lesestand ist rein persönlich (Nachrichten bleiben wie Beiträge erhalten)
     prisma.eventCommentRead.deleteMany({ where: { userId } }),
-    // OMAgeddon: Rückmeldungen zur Testversion
+    // OMAgeddon: Rückmeldungen
     prisma.omageddonFeedback.deleteMany({ where: { userId } }),
     // Spieleliste: Bewertungen/"Würde ich zocken" (Schnitte werden unten neu berechnet)
     prisma.gameReaction.deleteMany({ where: { userId } }),

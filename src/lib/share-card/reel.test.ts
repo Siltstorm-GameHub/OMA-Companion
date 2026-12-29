@@ -16,6 +16,11 @@ describe("Reel-Ablauf", () => {
     assert.deepEqual([fade.index, fade.next, fade.mix], [1, 2, 0.5]);
     assert.deepEqual(reelAt(segs, 12.5), { index: 2, local: 0, next: null, mix: 0 });
   });
+  test("Tempo staucht und dehnt Folien und Animation", () => {
+    const kurz = reelSeconds(reelSegments(["opener", "journey", "slide"], 10, "kurz"));
+    const lang = reelSeconds(reelSegments(["opener", "journey", "slide"], 10, "lang"));
+    assert.ok(kurz < 12 && lang > 20);
+  });
   test("am Ende bleibt die letzte Folie stehen", () => {
     assert.deepEqual(reelAt(segs, 99), { index: 3, local: 3.5, next: null, mix: 0 });
   });

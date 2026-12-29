@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const LIMIT = 300;
 const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
-/** Auswertung der Rückmeldungen, die Mitglieder nach einem Lauf in der Testversion von OMAgeddon geben */
+/** Auswertung der Rückmeldungen, die Mitglieder nach einem Lauf in OMAgeddon geben */
 export default async function AdminOmageddonPage() {
   await requireRole("admin");
   const { total, rows } = await listFeedback(LIMIT);
@@ -25,7 +25,7 @@ export default async function AdminOmageddonPage() {
       <div>
         <h1 className="text-xl font-extrabold tracking-tight text-fg sm:text-2xl">OMAgeddon-Feedback</h1>
         <p className="mt-1 text-sm text-muted">
-          Was Mitglieder nach einem Lauf in der Testversion antippen und schreiben. Nur Admins sehen diese Seite.
+          Was Mitglieder nach einem Lauf antippen und schreiben. Nur Admins sehen diese Seite.
           {total > rows.length && ` Gezeigt werden die neuesten ${rows.length} von ${total} Rückmeldungen.`}
         </p>
       </div>

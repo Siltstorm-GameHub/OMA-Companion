@@ -30,6 +30,49 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "uebersicht", kind: "update",
+    text: "Die Übersicht ist am Computer aufgeräumter: Events und Clips stehen links, Rangliste, Teams, Reihen, Quests und Gameserver rechts. Die großen leeren Flächen dazwischen sind weg.",
+  },
+  {
+    date: "2026-12-29", feature: "allgemein", kind: "neu",
+    text: "Beim Teilen wählst du jetzt, wohin es geht: Instagram, TikTok, YouTube Shorts, WhatsApp oder Discord. Format, Ränder und Text passen sich an.",
+    details:
+      "- **TikTok, Shorts und Reels:** Rechts und unten bleibt Platz, damit Knöpfe und Beschreibung nichts verdecken.\n" +
+      "- **YouTube Shorts:** Titel und Beschreibung sind getrennt und lassen sich einzeln kopieren. Shorts gibt es nur als Video, also bei Events und Reihen.\n" +
+      "- **WhatsApp:** kurzer Text mit Link, wahlweise für Status oder Chat.\n" +
+      "- **Discord:** Text ohne Hashtags, und Videos bleiben klein genug zum Hochladen ohne Nitro.",
+  },
+  {
+    date: "2026-12-29", feature: "allgemein", kind: "update",
+    text: "Das Teilen ist einfacher: Du siehst nur noch Ziel, Vorschau und einen großen Knopf. Wer mehr einstellen möchte, tippt auf „Anpassen“.",
+    details:
+      "- **Vorschau:** Mehrere Bilder wischst du direkt in der großen Vorschau durch.\n" +
+      "- **Anpassen:** Hier liegen Format, Tempo und Umfang („Kurz & knapp“, „Alles“ oder „Eigene Auswahl“). Bei der eigenen Auswahl hakst du Folien an und ziehst sie in deine Reihenfolge.\n" +
+      "- **Beitragstext:** Kopieren geht mit einem Tipp, über den Stift änderst du ihn vorher.\n" +
+      "- **Videos:** Zahlen zählen hoch, Bestwerte und Ranglisten erscheinen nacheinander. Folien und Animation sehen jetzt aus wie aus einem Guss.\n" +
+      "- **Am Computer:** Die Vorschau steht links, die Einstellungen rechts daneben.\n" +
+      "- **Bedienung:** Die Knöpfe sind größer, und die Umschalter gehen auch mit den Pfeiltasten.",
+  },
+  {
+    date: "2026-12-29", feature: "clips", kind: "update",
+    text: "Teilen sich mehrere Clips den ersten Platz beim Clip des Monats oder Clip des Jahres, wechseln sie sich auf der Übersicht jetzt stündlich ab. Die anderen Sieger stehen in Gold direkt darunter.",
+  },
+  {
+    date: "2026-12-29", feature: "allgemein", kind: "neu",
+    text: "Beim Teilen von Events und Reihen gibt es jetzt ein Video über deinen eigenen Weg: mit deinem Platz, deinem größten Sprung und deinen besten Momenten. Wähle dafür „Video“ und schalte „Mein eigener Weg“ ein. Dazu bekommst du einen fertigen Beitragstext zum Kopieren.",
+    details:
+      "- **Beitragstext:** Sieger, Bestwerte, nächster Termin, Link und Hashtags stehen schon drin. Wer auf Bildkarten nicht mit Namen erscheinen möchte, steht auch hier nicht mit Namen drin.\n" +
+      "- **Tempo:** Videos gibt es in Kurz, Normal und Ausführlich.",
+  },
+  {
+    date: "2026-12-29", feature: "turniere", kind: "neu",
+    text: "Auch bei einzelnen Events zeigt das Reel jetzt, wie sich die Rangliste von Match zu Match verschiebt. Das geht bei Events, in denen Werte gesammelt werden, und im Liga-Modus nach jedem Spieltag, sobald mindestens zwei davon gespielt sind.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "neu",
+    text: "OMAgeddon ist keine Testversion mehr. Belohnungen für die Endlos-Rangliste gibt es ab Januar: Der erste Monat, der zählt, ist der Januar 2027, ausgezahlt wird Anfang Februar.",
+  },
+  {
     date: "2026-12-29", feature: "allgemein", kind: "fix",
     text: "Erstellte Videos lassen sich jetzt vor- und zurückspulen, und Instagram übernimmt sie vollständig statt nur mit der ersten Folie. Das gilt für Reels von Events und Reihen und für die Videos aus OMA Rewind. Ältere Videos musst du dafür neu erstellen.",
   },

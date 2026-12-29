@@ -5,10 +5,10 @@ import { loadLogoDataUri } from "@/lib/og";
 import { qrDataUri, shareLink } from "@/lib/share-card/assets";
 import { CARDS } from "@/lib/share-card/cards";
 import { ShareFrame } from "@/lib/share-card/frame";
-import { isShareKind, SHARE_FORMATS, type ShareFormat } from "@/lib/share-card/kinds";
+import { cardLayout, isShareKind, parseShareFormat, SHARE_FORMATS } from "@/lib/share-card/kinds";
 
 /**
- * Teilbare Bildkarte als PNG: /api/share/<kind>/<id>?format=story|post (+ kartenabhängige Parameter,
+ * Teilbare Bildkarte als PNG: /api/share/<kind>/<id>?format=story|post|short (+ kartenabhängige Parameter,
  * z.B. ?e=<eventId> beim Wanderpokal, ?y=2025 beim Jahresrückblick).
  *
  * Personalisiert wird über die Sitzung, nicht über einen URL-Parameter: "Ich bin dabei" zeigt immer
@@ -18,14 +18,14 @@ import { isShareKind, SHARE_FORMATS, type ShareFormat } from "@/lib/share-card/k
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
   const { kind, id } = await params;
   const url = new URL(req.url);
-  const format: ShareFormat = url.searchParams.get("format") === "post" ? "post" : "story";
+  const format = parseShareFormat(url.searchParams.get("format"));
   const size = SHARE_FORMATS[format];
   if (!isShareKind(kind)) return new Response("Unbekannte Karte", { status: 404 });
 
   const session = await auth();
   const viewerId = (session?.user as { id?: string } | undefined)?.id ?? null;
   const [card, logo] = await Promise.all([
-    CARDS[kind]({ id, format, params: url.searchParams, viewerId, now: new Date() }).catch(err => {
+    CARDS[kind]({ id, format: cardLayout(format).format, params: url.searchParams, viewerId, now: new Date() }).catch(err => {
       console.error("[share-card]", kind, id, err);
       return null;
     }),

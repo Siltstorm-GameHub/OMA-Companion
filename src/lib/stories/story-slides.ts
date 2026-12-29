@@ -176,7 +176,8 @@ export function applyEdits(slides: NewsSlide[], edits: StoryEdits, people: Map<s
 
 export interface StoryCaptions { instagram: string; tiktok: string; youtubeTitle: string; youtubeText: string }
 
-const TAGS = "#oldmastersallies #gaming #zocken #gamingcommunity #discord";
+/** Auch für die Beitragstexte im Teilen-Dialog (share-card/share-caption.ts) */
+export const STORY_TAGS = "#oldmastersallies #gaming #zocken #gamingcommunity #discord";
 
 /** Begleittexte zum Kopieren — aus den fertigen Folien, damit sie zu den Anpassungen passen. */
 export function buildCaptions(slides: NewsSlide[]): StoryCaptions {
@@ -188,9 +189,9 @@ export function buildCaptions(slides: NewsSlide[]): StoryCaptions {
   const factsBlock = facts ? `${stats?.text ? `${stats.text}\n` : ""}${facts}` : "";
   const join = (...parts: string[]) => parts.filter(Boolean).join("\n\n");
   return {
-    instagram: join(title, intro, factsBlock, "Lust mitzuspielen? Den Link findest du in unserer Bio.", TAGS),
-    tiktok: join(`${title} ${intro}`.trim(), TAGS),
+    instagram: join(title, intro, factsBlock, "Lust mitzuspielen? Den Link findest du in unserer Bio.", STORY_TAGS),
+    tiktok: join(`${title} ${intro}`.trim(), STORY_TAGS),
     youtubeTitle: `${title.replace(/[.!]$/, "")} | Old Masters Allies`.slice(0, 100),
-    youtubeText: join(intro, factsBlock, `Mehr über uns und der Weg in unseren Discord: https://${STORY_LINK}`, TAGS),
+    youtubeText: join(intro, factsBlock, `Mehr über uns und der Weg in unseren Discord: https://${STORY_LINK}`, STORY_TAGS),
   };
 }

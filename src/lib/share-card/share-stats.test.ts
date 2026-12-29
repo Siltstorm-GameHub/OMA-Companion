@@ -2,10 +2,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { StatConfig } from "@/lib/series-event-points";
 import {
-  buildSeriesStats, eventHighlights, eventPersonal, eventRanking, eventTiles, leadChanges, seriesHighlights, seriesPersonal, seriesTiles, termWinners,
+  buildSeriesStats, eventHighlights, eventMoments, eventPersonal, eventRanking, eventSteps, eventTiles, leadChanges, seriesHighlights, seriesMoments, seriesPersonal, seriesTiles, termWinners,
   type SeriesStatsEvent, type StatsEvent, type StatsMatch,
 } from "./share-stats";
-import { RACE_INTRO, raceSeconds, raceState, raceStepSeconds } from "./series-race";
+import { journeyState, RACE_INTRO, raceSeconds, raceState, raceStepSeconds } from "./series-race";
 
 const at = new Date("2026-10-01T18:00:00Z");
 const match = (m: Partial<StatsMatch>): StatsMatch => ({
@@ -79,6 +79,30 @@ describe("Event: Statistiken", () => {
     assert.equal(value(h, "Bestwert: Tode"), undefined);
     assert.deepEqual(h.find(x => x.label === "Kills in einem Match")?.ids, ["a"]);
   });
+  test("Verlauf: Eventpunkte nach jedem Match, am Ende die Endplatzierung", () => {
+    const v = eventSteps(ev)!;
+    assert.equal(v.unit, "Punkte");
+    assert.deepEqual(v.steps.map(s => s.rows.map(r => [r.id, r.points, r.rank])), [[["a", 11, 1], ["b", 7, 2]], [["b", 24, 1], ["a", 6, 2]]]);
+    // Von Hand geänderte Endplatzierung gilt im letzten Stand
+    const hand = eventSteps({ ...ev, finalRankingJson: '["a","b"]' })!;
+    assert.deepEqual(hand.steps[1].rows.map(r => [r.id, r.rank]), [["a", 1], ["b", 2]]);
+  });
+  test("Verlauf bei Durchschnittswerten: niedriger Ø vorn", () => {
+    const low = { ...ev, format: "avg_stats", statFields: '["Tode"]', statConfigJson: null, completionData: JSON.stringify({ gamePhaseComplete: true, avgDirection: "low" }) };
+    const v = eventSteps(low)!;
+    assert.equal(v.steps[0].rows[0].id, v.low ? "b" : "a");
+  });
+  test("kein Verlauf bei nur einem Match und bei K.O.", () => {
+    assert.equal(eventSteps({ ...ev, matches: matches.slice(0, 1) }), null);
+    assert.equal(eventSteps(event({ finalRankingJson: '["a","b"]', matches: [match({ player1Id: "a", player2Id: "b", winnerId: "a" }), match({ round: 2, player1Id: "a", player2Id: "c", winnerId: "a" })] })), null);
+  });
+  test("eigene Höhepunkte", () => {
+    const m = eventMoments(ev, "b");
+    assert.deepEqual(m.find(x => x.label === "Größter Sprung"), { label: "Größter Sprung", value: "+1 Platz", detail: "bei Match 2" });
+    assert.equal(value(m, "An der Spitze"), "1 von 2 Mal");
+    assert.equal(value(eventMoments(ev, "a"), "Kills in einem Match"), "10");
+    assert.deepEqual(eventMoments(ev, "fremd"), []);
+  });
   test("Ausgeschlossene tauchen nicht auf, „Fand nicht statt“ hat keine Statistik", () => {
     const out = { ...ev, completionData: JSON.stringify({ gamePhaseComplete: true, excludedUserIds: ["b"] }) };
     assert.deepEqual(eventRanking(out).map(r => [r.id, r.place]), [["a", 1]]);
@@ -90,6 +114,21 @@ describe("Event: Statistiken", () => {
     assert.equal(eventRanking(avg)[0].value, "Ø 6,5");
     assert.equal(value(eventHighlights(avg), "Bester Schnitt: Kills"), "Ø 6,5");
   });
+});
+
+test("Liga: Tabelle nach jedem Spieltag", () => {
+  const liga = event({
+    format: "round_robin", finalRankingJson: '["b","a","c"]',
+    matches: [
+      match({ round: 1, player1Id: "a", player2Id: "b", winnerId: "a", score1: 1, score2: 0 }),
+      match({ round: 2, player1Id: "b", player2Id: "c", winnerId: "b", score1: 5, score2: 0 }),
+      match({ round: 3, player1Id: "a", player2Id: "c", score1: 0, score2: 0 }),
+    ],
+  });
+  const v = eventSteps(liga)!;
+  assert.deepEqual(v.steps.map(s => s.label), ["Spieltag 1", "Spieltag 2", "Spieltag 3"]);
+  assert.deepEqual(v.steps[1].rows.map(r => [r.id, r.points]), [["b", 3], ["a", 3], ["c", 0]]);
+  assert.deepEqual(v.steps[2].rows.map(r => [r.id, r.rank]), [["b", 1], ["a", 2], ["c", 3]]);
 });
 
 const cfg: StatConfig = { participationPoints: 1, stats: [{ field: "Kills", pointsPer: 1 }] };
@@ -124,6 +163,13 @@ describe("Reihe", () => {
     assert.deepEqual([p.rank, p.ranks], [3, [1, 2, 3]]);
     assert.equal(value(p.tiles, "Bester Platz im Verlauf"), "1.");
   });
+  test("eigene Höhepunkte der Saison", () => {
+    const m = seriesMoments(s, "c");
+    assert.deepEqual(m.find(x => x.label === "Bester Termin"), { label: "Bester Termin", value: "21 Pkt.", detail: "bei Termin 3" });
+    assert.equal(value(m, "Größter Sprung"), "+2 Plätze");
+    assert.equal(value(m, "Termin gewonnen"), "1 Sieg");
+    assert.deepEqual(seriesMoments(s, "fremd"), []);
+  });
   test("letzter Stand folgt der gespeicherten Endtabelle und Endplatzierung", () => {
     const end = buildSeriesStats(events, cfg, [], { finalRows: s.final, placements: new Map([["b", 1], ["c", 2], ["a", 3]]) });
     assert.deepEqual(end.steps[2].rows.map(r => r.id), ["b", "c", "a"]);
@@ -151,6 +197,17 @@ describe("Verlaufs-Video", () => {
   test("die eigene Person bleibt in der letzten Zeile sichtbar", () => {
     const st = raceState(data, 0, 3);
     assert.deepEqual(st.items.map(i => [i.p, i.slot, i.rank]), [[0, 0, 1], [1, 1, 2], [3, 2, 4]]);
+  });
+  test("geteilte Plätze liegen in eigenen Zeilen", () => {
+    const tied = { people, steps: [{ rows: [{ p: 0, points: 5, rank: 1 }, { p: 1, points: 5, rank: 1 }, { p: 2, points: 1, rank: 3 }] }] };
+    assert.deepEqual(raceState(tied, 0, 4).items.map(i => [i.slot, i.rank]), [[0, 1], [1, 1], [2, 3]]);
+  });
+  test("eigener Weg", () => {
+    const own = { people, steps: [{ total: 3, rows: rows(0, 1, 2) }, { total: 4, rows: rows(0, 1, 2, 3) }, { total: 4, rows: rows(3, 0, 1, 2) }] };
+    assert.equal(journeyState(own, 0)!.rank, null);
+    const end = journeyState(own, raceSeconds(3))!;
+    assert.deepEqual([end.ranks, end.rank, end.delta, end.total, end.pos, end.outro], [[null, 4, 1], 1, 3, 4, 2, true]);
+    assert.equal(journeyState({ people: people.slice(0, 3), steps: [{ total: 3, rows: rows(0, 1, 2) }] }, 0), null);
   });
   test("lange Reihen bleiben kurz", () => {
     assert.ok(raceSeconds(30) < 26);

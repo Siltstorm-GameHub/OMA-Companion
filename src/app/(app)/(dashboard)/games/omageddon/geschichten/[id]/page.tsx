@@ -12,7 +12,7 @@ import { modesOpen } from "@/lib/omageddon/unlocks";
 import { weeklyRun } from "@/lib/omageddon/weekly";
 import { hasMinRole } from "@/lib/roles";
 
-export const metadata = { title: "OMAgeddon (Testversion) | Games | OMA" };
+export const metadata = { title: "OMAgeddon | Games | OMA" };
 
 export default async function OmageddonStoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

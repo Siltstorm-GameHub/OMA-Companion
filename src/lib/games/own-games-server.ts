@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { OWN_GAMES } from "./own-games";
 import { gameNameKey, uniqueGameSlug } from "./slug";
 
+/** Stand bis 29.12.2026 am Ende der Beschreibung von OMAgeddon. Nur der unveränderte alte Text wird ersetzt. */
+const OLD_BETA_NOTE = " Noch eine Testversion.";
+
 /**
  * Legt fehlende eigene Spiele an. Gibt es den Eintrag schon (z. B. von Hand als Freitext angelegt), werden nur
  * leere Angaben ergänzt und ein wartender Eintrag freigeschaltet — Änderungen und Ausblenden durchs Team bleiben.
@@ -35,7 +38,7 @@ export async function ensureOwnGames(): Promise<{ created: number; completed: nu
       ...(game.name !== own.name && { name: own.name }),
       ...(!game.coverUrl && { coverUrl: own.coverUrl }),
       ...(game.releaseYear === null && { releaseYear: own.releaseYear }),
-      ...(!game.description && { description: f.description }),
+      ...((!game.description || game.description === `${f.description}${OLD_BETA_NOTE}`) && { description: f.description }),
       ...(game.genres.length === 0 && { genres: f.genres }),
       ...(game.modes.length === 0 && { modes: f.modes }),
       ...(game.platforms.length === 0 && { platforms: f.platforms }),

@@ -7,12 +7,16 @@
  * Nur wo WebCodecs fehlt, wird noch mitgeschnitten und die Datei danach in ein gewöhnliches MP4 umgepackt.
  */
 
-export interface CanvasVideo { width: number; height: number; seconds: number; frame: (ctx: CanvasRenderingContext2D, t: number) => void }
+export interface CanvasVideo { width: number; height: number; seconds: number; frame: (ctx: CanvasRenderingContext2D, t: number) => void;
+  /** Obergrenze der Datei in MB; lange Videos bekommen dafür eine kleinere Bitrate */
+  maxMb?: number }
 type Progress = (p: number) => void;
 
 const FPS = 30;
 const BITRATE = 4_000_000;
 const MP4 = "video/mp4";
+/** Etwas Luft, weil der Kodierer die Bitrate nur ungefähr trifft */
+const bitrateOf = (v: CanvasVideo) => (v.maxMb ? Math.min(BITRATE, Math.floor((v.maxMb * 8_000_000 * 0.85) / v.seconds)) : BITRATE);
 
 /** Bevorzugt MP4 (Instagram, TikTok, YouTube); ältere Browser können nur WebM. */
 const MIME_TYPES = ["video/mp4;codecs=avc1.42E01E", MP4, "video/webm;codecs=vp9", "video/webm"];
@@ -35,7 +39,7 @@ export async function recordCanvas(video: CanvasVideo, onProgress: Progress, isC
 
   // Erst beim Aufnehmen laden, sonst käme die Bibliothek mit jeder Seite, die einen Teilen-Knopf hat
   const media = await import("mediabunny");
-  if (await media.canEncodeVideo("avc", { width: video.width, height: video.height, bitrate: BITRATE, frameRate: FPS }).catch(() => false)) {
+  if (await media.canEncodeVideo("avc", { width: video.width, height: video.height, bitrate: bitrateOf(video), frameRate: FPS }).catch(() => false)) {
     try {
       return await encode(media, video, canvas, ctx, onProgress, isCancelled);
     } catch (err) {
@@ -61,7 +65,7 @@ const breathe = () => new Promise<void>(resolve => {
 async function encode(media: Media, video: CanvasVideo, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, onProgress: Progress, isCancelled: () => boolean): Promise<Blob | null> {
   const target = new media.BufferTarget();
   const output = new media.Output({ format: new media.Mp4OutputFormat({ fastStart: "in-memory" }), target });
-  const source = new media.CanvasSource(canvas, { codec: "avc", bitrate: BITRATE, keyFrameInterval: 1 });
+  const source = new media.CanvasSource(canvas, { codec: "avc", bitrate: bitrateOf(video), keyFrameInterval: 1 });
   output.addVideoTrack(source, { frameRate: FPS });
   try {
     await output.start();
@@ -102,7 +106,7 @@ async function capture(video: CanvasVideo, canvas: HTMLCanvasElement, ctx: Canva
   const { seconds, frame } = video;
   const mimeType = MIME_TYPES.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
   const stream = canvas.captureStream(FPS);
-  const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: BITRATE });
+  const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: bitrateOf(video) });
   const chunks: Blob[] = [];
   recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
   const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve(); });

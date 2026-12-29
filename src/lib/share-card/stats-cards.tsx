@@ -11,14 +11,15 @@ import { teamEntriesAsUsers } from "@/lib/team-entries";
 import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
 import { FORMAT_LABELS } from "@/lib/tournament-formats";
 import { wanderpokalForGenre } from "@/lib/wanderpocal";
-import { cardPerson, coverFor, loadAvatar, personSelect, qrDataUri, shareLink, withAvatars, type CardPerson } from "./assets";
+import { cardPerson, coverFor, loadAvatar, personSelect, withAvatars, type CardPerson } from "./assets";
 import type { CardContext, CardResult } from "./cards";
 import { Avatar, cut, Headline, hexA, Pill, RankRow, StatTile, Sub } from "./frame";
-import type { SharePage } from "./kinds";
+import type { SharePage, SharePagesResponse } from "./kinds";
 import type { RaceData } from "./series-race";
+import { captionTags, eventCaption, personalCaption, resultCaption, seriesCaption, type CaptionLine } from "./share-caption";
 import {
-  buildSeriesStats, eventHighlights, eventPersonal, eventRanking, eventTiles, seriesHighlights, seriesPersonal, seriesTiles, termWinners,
-  type Highlight, type SeriesStats, type Tile,
+  buildSeriesStats, eventHighlights, eventMoments, eventPersonal, eventRanking, eventSteps, eventTiles, seriesHighlights, seriesMoments, seriesPersonal,
+  seriesTiles, termWinners, type Highlight, type Moment, type StandStep, type Tile,
 } from "./share-stats";
 
 /**
@@ -101,6 +102,52 @@ async function HighlightList({ list, story, viewerId, accent }: { list: Highligh
   );
 }
 
+/** Für den Beitragstext: wer nicht genannt werden möchte, entfällt (auf Bildern steht dort "Mitglied") */
+const captionName = (ids: string[], people: Map<string, CardPerson>): string | null => {
+  const names = ids.map(id => people.get(id)).filter((p): p is CardPerson => !!p && !p.hidden).map(p => p.name);
+  return names.length === 0 ? null : names.length > 2 ? `${names.slice(0, 2).join(", ")} und ${names.length - 2} weitere` : names.join(" und ");
+};
+const captionLines = (list: Highlight[], people: Map<string, CardPerson>): CaptionLine[] =>
+  list.map(h => ({ label: h.label, names: captionName(h.ids, people), value: h.value }));
+
+function MomentList({ list }: { list: Moment[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {list.map(m => (
+        <div key={m.label} style={{ display: "flex", flexDirection: "column", padding: "16px 28px", borderRadius: 26, background: "rgba(255,255,255,0.05)", border: "2px solid rgba(255,255,255,0.08)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, fontWeight: 600, color: BRAND.textDim }}>
+            <div style={{ display: "flex" }}>{cut(m.label, 30)}</div>
+            <div style={{ display: "flex" }}>{cut(m.detail, 28)}</div>
+          </div>
+          <div style={{ display: "flex", fontSize: 44, fontWeight: 800, color: GOLD, marginTop: 4 }}>{cut(m.value, 30)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Titelfolien der Reels: Name und Rahmendaten, noch keine Platzierung */
+function Opener({ over, title, facts, accent, me }: { over?: string; title: string; facts: string[]; accent: string; me?: { name: string; avatar: string | null } }) {
+  const name = cut(title, 60);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
+      {me && (
+        <div style={{ display: "flex", alignItems: "center", gap: 34 }}>
+          <Avatar src={me.avatar} name={me.name} size={190} ring={accent} />
+          <div style={{ display: "flex", fontSize: 58, fontWeight: 800 }}>{cut(me.name, 16)}</div>
+        </div>
+      )}
+      {over && <Label text={over} />}
+      <Headline text={name} size={me ? 76 : name.length > 30 ? 84 : 104} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>{facts.map(t => <Pill key={t} text={cut(t, 34)} color={accent} />)}</div>
+    </div>
+  );
+}
+
+/** Rahmen ohne Inhalt: Darauf zeichnet das Reel die Animationen, damit sie aussehen wie die Folien */
+const emptyKicker = (page: string | null) => (page === "leer" ? "DER WEG AN DIE SPITZE" : page === "mein-leer" ? "MEIN WEG" : null);
+const NOTHING = <div style={{ display: "flex" }} />;
+
 // ── Event ────────────────────────────────────────────────────────────────────
 
 async function loadEvent(id: string) {
@@ -127,29 +174,65 @@ type LoadedEvent = NonNullable<Awaited<ReturnType<typeof loadEvent>>>;
 const playersOf = (ev: LoadedEvent) => ev.registrations.filter(r => r.role !== "spectator");
 
 /** Bilder, aus denen beim Teilen gewählt werden kann. Das erste (ohne p) ist die bisherige Karte. */
-export async function eventPages(kind: "event" | "result", id: string, viewerId: string | null): Promise<SharePage[]> {
+export async function eventPages(kind: "event" | "result", id: string, viewerId: string | null): Promise<SharePagesResponse | null> {
   const ev = await loadEvent(id);
-  if (!ev) return [];
+  if (!ev) return null;
+  const tags = captionTags(ev.game);
   const dabei: SharePage = { label: "Wer dabei ist", params: { p: "dabei" }, on: false };
   if (kind === "event") {
-    return [
-      { label: "Einladung", params: {}, on: true },
-      { label: "Auf einen Blick", params: { p: "infos" }, on: false },
-      ...(playersOf(ev).length > 1 ? [dabei] : []),
-    ];
+    return {
+      race: false, mine: null, tags, caption: eventCaption({ title: ev.title, game: ev.game, infos: eventInfos(ev) }),
+      pages: [
+        { label: "Einladung", params: {}, on: true },
+        { label: "Auf einen Blick", params: { p: "infos" }, on: false },
+        ...(playersOf(ev).length > 1 ? [dabei] : []),
+      ],
+    };
   }
-  if (!RESULT_STATUSES.includes(ev.status) || isNotHeld(ev.completionData)) return [];
+  if (!RESULT_STATUSES.includes(ev.status) || isNotHeld(ev.completionData)) return null;
   const ranking = eventRanking(ev);
   const on = ev.status === "finished";
-  return [
+  const steps = eventSteps(ev);
+  const highlights = eventHighlights(ev);
+  const people = await loadPeople([...ranking.filter(r => r.place <= 3).map(r => r.id), ...highlights.slice(0, 5).flatMap(h => h.ids)], viewerId);
+  const own = viewerId ? eventPersonal(ev, viewerId) : null;
+  const moments = own && viewerId ? eventMoments(ev, viewerId) : [];
+  const meIds = meIdsOf(ev, viewerId);
+  const tiles = eventTiles(ev);
+  const pages: SharePage[] = [
     { label: ranking.length > 0 ? "Platzierungen" : "Event", params: {}, on: true },
     ...(ranking.length > 3 ? [{ label: "Rangliste", params: { p: "rangliste" }, on }] : []),
+    // Bei zwei Matches ist das Liniendiagramm noch dünn, animiert im Reel lohnt es sich trotzdem
+    ...(steps ? [{ label: "Verlauf", params: { p: "verlauf" }, on: on && steps.steps.length > 2 }] : []),
     ...(ranking.length === 0 && playersOf(ev).length > 1 ? [{ ...dabei, on }] : []),
-    ...(eventTiles(ev).length > 1 ? [{ label: "Zahlen", params: { p: "zahlen" }, on }] : []),
-    ...(eventHighlights(ev).length > 0 ? [{ label: "Bestwerte", params: { p: "bestwerte" }, on }] : []),
-    ...(viewerId && eventPersonal(ev, viewerId) ? [{ label: "Meine Bilanz", params: { p: "ich" }, on: false }] : []),
+    ...(tiles.length > 1 ? [{ label: "Zahlen", params: { p: "zahlen" }, on, values: valuesOf(tiles) }] : []),
+    ...(highlights.length > 0 ? [{ label: "Bestwerte", params: { p: "bestwerte" }, on }] : []),
+    ...(own ? [{ label: "Meine Bilanz", params: { p: "ich" }, on: false, values: valuesOf(own.tiles) }] : []),
+    ...(moments.length > 0 ? [{ label: "Meine Höhepunkte", params: { p: "momente" }, on: false }] : []),
     ...(ev.status === "umfrage" || ev._count.polls > 0 ? [{ label: "Umfrage", params: { p: "umfrage" }, on: true }] : []),
   ];
+  return {
+    pages, race: !!steps, tags,
+    caption: resultCaption({ title: ev.title, players: playersOf(ev).length, highlights: captionLines(highlights, people), ranking: ranking.filter(r => r.place <= 3).map(r => ({ place: r.place, name: captionName([r.id], people), value: r.value })) }),
+    mine: own && {
+      race: !!steps && steps.steps.filter(s => s.rows.some(r => meIds.has(r.id))).length > 1,
+      pages: minePages(moments, own.tiles), caption: personalCaption({ title: ev.title, place: own.place, total: own.total, tiles: own.tiles, moments }),
+    },
+  };
+}
+
+/** Zahlen der Kacheln, damit das Reel sie hochzählen kann */
+const valuesOf = (tiles: Tile[]) => tiles.map(t => cut(t.value, 10));
+
+const minePages = (moments: Moment[], tiles: Tile[]): SharePage[] => [
+  ...(moments.length > 0 ? [{ label: "Meine Höhepunkte", params: { p: "momente" }, on: true }] : []),
+  { label: "Meine Bilanz", params: { p: "ich" }, on: true, values: valuesOf(tiles) },
+];
+
+/** Eigene Person und ggf. die Team-Meldung, mit der sie angetreten ist */
+function meIdsOf(ev: LoadedEvent, viewerId: string | null): Set<string> {
+  const team = viewerId ? ev.registrations.find(r => r.userId === viewerId)?.teamEntryId : null;
+  return new Set([viewerId, team].filter((x): x is string => !!x));
 }
 
 function eventInfos(ev: LoadedEvent): { label: string; text: string }[] {
@@ -182,6 +265,8 @@ export async function eventExtraCard(kind: "event" | "result", { id, format, par
     body: <Page title={title} sub={title === ev.title ? ev.game ?? "" : ev.title} story={story}>{body}</Page>,
   });
 
+  const empty = emptyKicker(page);
+  if (empty) return { ...(await make(empty, "", NOTHING)), body: NOTHING };
   if (page === "infos" && kind === "event") {
     const text = story && ev.description ? plainExcerpt(ev.description, 110) : "";
     return make("AUF EINEN BLICK", cut(ev.title, 32), (
@@ -221,6 +306,20 @@ export async function eventExtraCard(kind: "event" | "result", { id, format, par
 
   if (kind !== "result") return null;
 
+  if (page === "auftakt" || (page === "mein-auftakt" && viewerId && eventPersonal(ev, viewerId))) {
+    const mine = page === "mein-auftakt";
+    const facts = [formatBerlinDate(ev.startAt, { day: "numeric", month: "long", year: "numeric" }), ...(mine ? [] : [`${playersOf(ev).length} Teilnehmende`])];
+    const me = mine ? (await withAvatars([(await loadPeople([viewerId!], viewerId)).get(viewerId!) ?? unknown(viewerId!)]))[0] : undefined;
+    return { ...(await make(mine ? "MEIN WEG" : "RÜCKBLICK", "", NOTHING)), body: <Opener over={ev.game ? cut(ev.game.toUpperCase(), 34) : undefined} title={ev.title} facts={facts} accent={accent} me={me} /> };
+  }
+  if (page === "verlauf") {
+    const s = eventSteps(ev);
+    return s && make("PLATZIERUNGS-VERLAUF", "So lief das Event", await PlacementChart({ steps: s.steps, story, viewerId, meIds: meIdsOf(ev, viewerId) }));
+  }
+  if (page === "momente" && viewerId) {
+    const list = eventMoments(ev, viewerId).slice(0, story ? 6 : 5);
+    return list.length === 0 ? null : make("MEINE HÖHEPUNKTE", "Das lief für mich", <MomentList list={list} />);
+  }
   if (page === "rangliste") {
     const ranking = eventRanking(ev);
     const limit = story ? 7 : 6;
@@ -294,20 +393,37 @@ type LoadedSeries = NonNullable<Awaited<ReturnType<typeof loadSeries>>>;
 const nextTerms = (s: LoadedSeries, now: Date) => s.events.filter(e => !e.hidden && e.startAt >= now && (e.status === "open" || e.status === "closed"));
 const wonTerms = (s: LoadedSeries) => s.stats.events.map((e, i) => ({ e, nr: i + 1, winners: termWinners(e) })).filter(t => t.winners.length > 0);
 
-export async function seriesPages(id: string, viewerId: string | null, now: Date): Promise<{ pages: SharePage[]; race: boolean }> {
+export async function seriesPages(id: string, viewerId: string | null, now: Date): Promise<SharePagesResponse | null> {
   const s = await loadSeries(id, viewerId);
-  if (!s) return { pages: [], race: false };
+  if (!s) return null;
   const on = s.archived;
   const race = s.stats.steps.length > 1 && s.stats.final.length > 1;
+  const highlights = seriesHighlights(s.stats);
+  const table = s.stats.final.filter(r => r.rank <= 3).slice(0, 3);
+  const people = await loadPeople([...table.map(r => r.userId), ...highlights.slice(0, 5).flatMap(h => h.ids)], viewerId);
+  const own = viewerId ? seriesPersonal(s.stats, viewerId) : null;
+  const moments = own && viewerId ? seriesMoments(s.stats, viewerId) : [];
+  const next = nextTerms(s, now)[0];
+  const tiles = seriesTiles(s.stats);
   return {
-    race,
+    race, tags: captionTags(s.fixedGame),
+    caption: seriesCaption({
+      name: s.name, season: s.seasonNumber, archived: s.archived, terms: s.stats.steps.length, highlights: captionLines(highlights, people),
+      table: table.map(r => ({ place: r.rank, name: captionName([r.userId], people), value: `${formatDecimal(r.totalPoints)} Pkt.` })),
+      next: next ? `${formatBerlinDateTime(next.startAt, { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr` : null,
+    }),
+    mine: own && {
+      race: own.ranks.filter(r => r !== null).length > 1, pages: minePages(moments, own.tiles),
+      caption: personalCaption({ title: s.name, place: own.rank, total: own.total, tiles: own.tiles, moments }),
+    },
     pages: [
       { label: on ? "Endstand" : "Tabelle", params: {}, on: true },
       ...(race ? [{ label: "Verlauf", params: { p: "verlauf" }, on }] : []),
-      ...(seriesTiles(s.stats).length > 0 ? [{ label: "Zahlen", params: { p: "zahlen" }, on }] : []),
-      ...(seriesHighlights(s.stats).length > 0 ? [{ label: "Bestwerte", params: { p: "bestwerte" }, on }] : []),
+      ...(tiles.length > 0 ? [{ label: "Zahlen", params: { p: "zahlen" }, on, values: valuesOf(tiles) }] : []),
+      ...(highlights.length > 0 ? [{ label: "Bestwerte", params: { p: "bestwerte" }, on }] : []),
       ...(wonTerms(s).length > 1 ? [{ label: "Termin-Sieger", params: { p: "sieger" }, on }] : []),
-      ...(viewerId && seriesPersonal(s.stats, viewerId) ? [{ label: "Meine Bilanz", params: { p: "ich" }, on: false }] : []),
+      ...(own ? [{ label: "Meine Bilanz", params: { p: "ich" }, on: false, values: valuesOf(own.tiles) }] : []),
+      ...(moments.length > 0 ? [{ label: "Meine Höhepunkte", params: { p: "momente" }, on: false }] : []),
       ...(nextTerms(s, now).length > 0 ? [{ label: "Nächste Termine", params: { p: "termine" }, on: false }] : []),
     ],
   };
@@ -316,20 +432,22 @@ export async function seriesPages(id: string, viewerId: string | null, now: Date
 /** Feste Farbreihenfolge, auf Farbsehschwäche geprüft (Nachbarn gut trennbar); Namen stehen zusätzlich am Linienende */
 const LINE_COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"];
 
-/** Platzierungen über alle Termine als Linien, beschriftet am rechten Rand */
-async function PlacementChart({ stats, story, viewerId }: { stats: SeriesStats; story: boolean; viewerId: string | null }): Promise<ReactElement> {
-  const top = stats.final.slice(0, story ? 7 : 6).map(r => r.userId);
-  if (viewerId && !top.includes(viewerId) && stats.final.some(r => r.userId === viewerId)) top[top.length - 1] = viewerId;
+/** Platzierungen über alle Termine bzw. Matches als Linien, beschriftet am rechten Rand */
+async function PlacementChart({ steps, story, viewerId, meIds }: { steps: StandStep[]; story: boolean; viewerId: string | null; meIds: Set<string> }): Promise<ReactElement> {
+  const last = steps[steps.length - 1].rows;
+  const top = last.slice(0, story ? 7 : 6).map(r => r.id);
+  const mine = last.find(r => meIds.has(r.id))?.id;
+  if (mine && !top.includes(mine)) top[top.length - 1] = mine;
   const people = await loadPeople(top, viewerId);
   const avatars = await Promise.all(top.map(id => loadAvatar(people.get(id)?.image)));
   const W = 600, H = story ? 720 : 560, PAD = 34;
-  const n = stats.steps.length;
-  const worst = Math.max(top.length, ...stats.steps.flatMap(s => s.rows.filter(r => top.includes(r.id)).map(r => r.rank)));
+  const n = steps.length;
+  const worst = Math.max(top.length, ...steps.flatMap(s => s.rows.filter(r => top.includes(r.id)).map(r => r.rank)));
   // Weit hinten liegende Plätze laufen am unteren Rand zusammen, sonst wird vorn alles gequetscht
   const floor = Math.min(worst, top.length + 5);
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / Math.max(1, n - 1);
   const y = (rank: number) => PAD + ((Math.min(rank, floor) - 1) * (H - 2 * PAD)) / Math.max(1, floor - 1);
-  const ends = top.map((id, i) => ({ id, i, rank: stats.steps[n - 1].rows.find(r => r.id === id)?.rank ?? floor }));
+  const ends = top.map((id, i) => ({ id, i, rank: last.find(r => r.id === id)?.rank ?? floor }));
   // Beschriftungen mindestens eine Zeile auseinander
   const rowH = Math.min(story ? 88 : 80, (H - 10) / top.length);
   const ys: number[] = [];
@@ -337,24 +455,22 @@ async function PlacementChart({ stats, story, viewerId }: { stats: SeriesStats; 
   const over = Math.max(0, (ys[ys.length - 1] ?? 0) - (H - PAD));
   for (let k = ys.length - 1, limit = H - PAD; over > 0 && k >= 0; k--) { ys[k] = Math.min(ys[k], limit); limit = ys[k] - rowH; }
   const sorted = [...ends].sort((a, b) => a.rank - b.rank);
-  const date = (d: Date) => formatBerlinDate(d, { day: "numeric", month: "short" });
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", height: H, width: 920, position: "relative" }}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>
           {Array.from({ length: floor }, (_, r) => <line key={`g${r}`} x1={PAD} x2={W - PAD} y1={y(r + 1)} y2={y(r + 1)} stroke="rgba(255,255,255,0.08)" strokeWidth={2} />)}
-          {[...ends].sort((a, b) => Number(a.id === viewerId) - Number(b.id === viewerId)).map(e => {
-            const pts = stats.steps.flatMap((s, i) => { const r = s.rows.find(q => q.id === e.id); return r ? [{ x: x(i), y: y(r.rank) }] : []; });
+          {[...ends].sort((a, b) => Number(a.id === mine) - Number(b.id === mine)).map(e => {
+            const pts = steps.flatMap((s, i) => { const r = s.rows.find(q => q.id === e.id); return r ? [{ x: x(i), y: y(r.rank) }] : []; });
             const d = pts.map((p, i) => {
               if (i === 0) return `M${p.x},${p.y}`;
               const q = pts[i - 1], m = (q.x + p.x) / 2;
               return `C${m},${q.y} ${m},${p.y} ${p.x},${p.y}`;
             }).join(" ");
-            const last = pts[pts.length - 1];
             return (
               <g key={e.id}>
-                {pts.length > 1 && <path d={d} fill="none" stroke={LINE_COLORS[e.i]} strokeWidth={e.id === viewerId ? 12 : 7} strokeLinecap="round" strokeLinejoin="round" />}
-                {(n <= 12 ? pts : [pts[0], last]).filter(Boolean).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={11} fill={LINE_COLORS[e.i]} stroke="#0f0d1c" strokeWidth={4} />)}
+                {pts.length > 1 && <path d={d} fill="none" stroke={LINE_COLORS[e.i]} strokeWidth={e.id === mine ? 12 : 7} strokeLinecap="round" strokeLinejoin="round" />}
+                {(n <= 12 ? pts : [pts[0], pts[pts.length - 1]]).filter(Boolean).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={11} fill={LINE_COLORS[e.i]} stroke="#0f0d1c" strokeWidth={4} />)}
               </g>
             );
           })}
@@ -363,17 +479,22 @@ async function PlacementChart({ stats, story, viewerId }: { stats: SeriesStats; 
           <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 14, position: "absolute", left: W - 6, top: ys[k] - 32, width: 326, height: 64 }}>
             <div style={{ display: "flex", justifyContent: "flex-end", width: 48, fontSize: 32, fontWeight: 800 }}>{e.rank}.</div>
             <Avatar src={avatars[e.i]} name={(people.get(e.id) ?? unknown(e.id)).name} size={58} ring={LINE_COLORS[e.i]} />
-            <div style={{ display: "flex", fontSize: 28, fontWeight: 700, color: e.id === viewerId ? BRAND.tealLight : BRAND.text }}>{cut((people.get(e.id) ?? unknown(e.id)).name, 12)}</div>
+            <div style={{ display: "flex", fontSize: 28, fontWeight: 700, color: e.id === mine ? BRAND.tealLight : BRAND.text }}>{cut((people.get(e.id) ?? unknown(e.id)).name, 12)}</div>
           </div>
         ))}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", width: W - 2 * PAD + 60, marginLeft: PAD - 10, marginTop: 12, fontSize: 26, color: BRAND.textDim }}>
-        <div style={{ display: "flex" }}>{date(stats.steps[0].startAt)}</div>
-        <div style={{ display: "flex" }}>{date(stats.steps[n - 1].startAt)}</div>
+        <div style={{ display: "flex" }}>{steps[0].axis}</div>
+        <div style={{ display: "flex" }}>{steps[n - 1].axis}</div>
       </div>
     </div>
   );
 }
+
+const seriesSteps = (s: LoadedSeries): StandStep[] => s.stats.steps.map((st, i) => ({
+  label: `Termin ${i + 1} · ${formatBerlinDate(st.startAt, { day: "numeric", month: "long" })}`,
+  axis: formatBerlinDate(st.startAt, { day: "numeric", month: "short" }), rows: st.rows,
+}));
 
 /** Zusatzfolie einer Reihe; null = gibt es für diese Reihe nicht */
 export async function seriesExtraCard({ id, format, params, viewerId, now }: CardContext): Promise<CardResult | null> {
@@ -390,24 +511,20 @@ export async function seriesExtraCard({ id, format, params, viewerId, now }: Car
     body: <Page title={title} sub={s.name} story={story}>{body}</Page>,
   });
 
-  // Einstieg ins Reel: verrät noch keine Platzierung
-  if (page === "auftakt") {
-    const facts = [`${s.stats.steps.length} ${s.stats.steps.length === 1 ? "Termin" : "Termine"}`, `${s.stats.final.length} Teilnehmende`];
-    const name = cut(s.name, 60);
+  const empty = emptyKicker(page);
+  if (empty) return { ...(await make(empty, "", NOTHING)), body: NOTHING };
+  if (page === "auftakt" || (page === "mein-auftakt" && viewerId && seriesPersonal(s.stats, viewerId))) {
+    const mine = page === "mein-auftakt";
+    const terms = `${s.stats.steps.length} ${s.stats.steps.length === 1 ? "Termin" : "Termine"}`;
+    const me = mine ? (await withAvatars([(await loadPeople([viewerId!], viewerId)).get(viewerId!) ?? unknown(viewerId!)]))[0] : undefined;
     return {
-      ...(await make(s.archived ? "SAISON-RÜCKBLICK" : "ZWISCHENSTAND", "", <div style={{ display: "flex" }} />)),
-      body: (
-        <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
-          {s.seasonNumber ? <Label text={`SAISON ${s.seasonNumber}`} /> : null}
-          <Headline text={name} size={name.length > 30 ? 84 : 104} />
-          <div style={{ display: "flex", gap: 18 }}>{facts.map(t => <Pill key={t} text={t} color={accent} />)}</div>
-        </div>
-      ),
+      ...(await make(mine ? "MEIN WEG" : s.archived ? "SAISON-RÜCKBLICK" : "ZWISCHENSTAND", "", NOTHING)),
+      body: <Opener over={s.seasonNumber ? `SAISON ${s.seasonNumber}` : undefined} title={s.name} facts={mine ? [terms] : [terms, `${s.stats.final.length} Teilnehmende`]} accent={accent} me={me} />,
     };
   }
   if (page === "verlauf") {
     if (s.stats.steps.length < 2 || s.stats.final.length < 2) return null;
-    return make("PLATZIERUNGS-VERLAUF", s.archived ? "So lief die Saison" : "So läuft die Reihe", await PlacementChart({ stats: s.stats, story, viewerId }));
+    return make("PLATZIERUNGS-VERLAUF", s.archived ? "So lief die Saison" : "So läuft die Reihe", await PlacementChart({ steps: seriesSteps(s), story, viewerId, meIds: new Set(viewerId ? [viewerId] : []) }));
   }
   if (page === "zahlen") {
     const tiles = seriesTiles(s.stats);
@@ -452,6 +569,10 @@ export async function seriesExtraCard({ id, format, params, viewerId, now }: Car
       </div>
     ));
   }
+  if (page === "momente" && viewerId) {
+    const list = seriesMoments(s.stats, viewerId).slice(0, story ? 6 : 5);
+    return list.length === 0 ? null : make("MEINE HÖHEPUNKTE", "Das lief für mich", <MomentList list={list} />);
+  }
   if (page === "termine") {
     if (next.length === 0) return null;
     return make("NÄCHSTE TERMINE", "Sei dabei!", (
@@ -475,25 +596,39 @@ export async function seasonFinalRows(id: string, viewerId: string | null) {
   return s.stats.final.map(r => ({ userId: r.userId, placement: r.rank, totalPoints: r.totalPoints }));
 }
 
-/** Daten für den animierten Verlauf im Reel. Zeilen über die sichtbaren Plätze hinaus fallen weg, außer die eigene Person. */
-export async function seriesRace(id: string, viewerId: string | null): Promise<RaceData | null> {
-  const s = await loadSeries(id, viewerId);
-  if (!s || s.stats.steps.length < 2 || s.stats.final.length < 2) return null;
+/** Daten für die Animationen im Reel. Zeilen über die sichtbaren Plätze hinaus fallen weg, außer die eigene Person. */
+async function raceData(steps: StandStep[], meIds: Set<string>, viewerId: string | null, meta: Omit<RaceData, "people" | "steps">): Promise<RaceData> {
   const KEEP = 10;
-  // Der Rang nach dem Abschluss kann geteilt sein; die Zeilen im Bild bleiben eindeutig (Reihenfolge der Tabelle)
-  const ids = [...new Set(s.stats.steps.flatMap(st => st.rows.filter(r => r.rank <= KEEP || r.id === viewerId).map(r => r.id)))];
+  const ids = [...new Set(steps.flatMap(st => st.rows.filter((r, i) => i < KEEP || meIds.has(r.id)).map(r => r.id)))];
   const people = await loadPeople(ids, viewerId);
   const list = await withAvatars(ids.map(x => people.get(x) ?? unknown(x)));
   const index = new Map(ids.map((x, i) => [x, i]));
-  const link = shareLink("series", id);
   return {
-    title: s.name, subtitle: s.seasonNumber ? `Saison ${s.seasonNumber}` : s.fixedGame ?? "Eventreihe",
-    accent: wanderpokalForGenre(s.genre)?.color ?? BRAND.teal, finished: s.archived,
-    qr: await qrDataUri(link.url), link: link.label,
-    people: list.map(p => ({ name: cut(p.name, 20), avatar: p.avatar, me: p.id === viewerId })),
-    steps: s.stats.steps.map((st, i) => ({
-      label: `Termin ${i + 1} · ${formatBerlinDate(st.startAt, { day: "numeric", month: "long" })}`,
+    ...meta,
+    people: list.map(p => ({ name: cut(p.name, 20), avatar: p.avatar, me: meIds.has(p.id) })),
+    steps: steps.map(st => ({
+      label: st.label, total: st.rows.length,
       rows: st.rows.filter(r => index.has(r.id)).map(r => ({ p: index.get(r.id)!, points: r.points, rank: r.rank })),
     })),
   };
+}
+
+export async function seriesRace(id: string, viewerId: string | null): Promise<RaceData | null> {
+  const s = await loadSeries(id, viewerId);
+  if (!s || s.stats.steps.length < 2 || s.stats.final.length < 2) return null;
+  return raceData(seriesSteps(s), new Set(viewerId ? [viewerId] : []), viewerId, {
+    title: s.name, subtitle: s.seasonNumber ? `Saison ${s.seasonNumber}` : s.fixedGame ?? "Eventreihe",
+    accent: wanderpokalForGenre(s.genre)?.color ?? BRAND.teal, finished: s.archived, low: false, unit: "Punkte",
+  });
+}
+
+export async function eventRace(id: string, viewerId: string | null): Promise<RaceData | null> {
+  const ev = await loadEvent(id);
+  if (!ev || !RESULT_STATUSES.includes(ev.status)) return null;
+  const s = eventSteps(ev);
+  if (!s) return null;
+  return raceData(s.steps, meIdsOf(ev, viewerId), viewerId, {
+    title: ev.title, subtitle: ev.game ?? "Event", accent: GOLD,
+    finished: true, low: s.low, unit: s.unit,
+  });
 }

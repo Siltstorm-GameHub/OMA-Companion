@@ -152,7 +152,7 @@ export default async function GamesOverviewPage() {
           <SideLink href="/games/blocks" className="md:grow" label="Blocks: Versus und Ranglisten">Versus</SideLink>
         </Poster>
         <Poster area="omageddon" text="Omas Kampf gegen die Technik, Welle für Welle." art={<HeroesArt className="h-36" />} small={<HeroesArt className="h-20" />} back={<RoomArt />}
-          stats={endless?.month.place ? <><Stat icon={Trophy}>Platz {endless.month.place}</Stat><Stat icon={Flag}>Welle {endless.all.wave}</Stat></> : <Stat icon={Flag}>Testversion</Stat>}>
+          stats={endless?.month.place ? <><Stat icon={Trophy}>Platz {endless.month.place}</Stat><Stat icon={Flag}>Welle {endless.all.wave}</Stat></> : <Stat icon={Flag}>Kampagne und Endlos-Modus</Stat>}>
           <PlayOmageddon userId={me.id} className={`${goClasses} md:grow`} />
           <SideLink href="/games/omageddon#omageddon-ranking" className="md:grow" label="Rangliste von OMAgeddon">Rangliste</SideLink>
         </Poster>

@@ -1,5 +1,5 @@
 // ============================================
-// OMAgeddon — Feedback zur Testversion in der Datenbank
+// OMAgeddon — Feedback der Mitglieder in der Datenbank
 // ============================================
 // Je Lauf höchstens eine Rückmeldung; wer nochmal sendet, ersetzt die alte. Lesen dürfen nur Admins.
 

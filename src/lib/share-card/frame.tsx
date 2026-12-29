@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Satori rendert kein next/image */
 import type { ReactNode } from "react";
 import { BRAND, BRAND_NAME } from "@/lib/brand";
-import { SHARE_FORMATS, type ShareFormat } from "./kinds";
+import { cardLayout, SHARE_FORMATS, type ShareFormat } from "./kinds";
 
 /**
  * Gemeinsamer Rahmen aller Share-Karten (Satori — Regeln siehe Kopf von lib/og.tsx: nur Flexbox,
@@ -35,7 +35,11 @@ export function hexA(hex: string, alpha: number): string {
 
 export function ShareFrame({ format, logo, qr, link, kicker, accent = BRAND.teal, backdrop, cta = "Mach mit in der Community", children }: FrameProps) {
   const f = SHARE_FORMATS[format];
-  const story = format === "story";
+  // Hintergrund über das ganze Bild, Kopf, Inhalt und Fuß im sicheren Bereich
+  const tall = format !== "post";
+  const layout = cardLayout(format);
+  const story = layout.format === "story";
+  const inner = SHARE_FORMATS[layout.format];
   return (
     <div style={{
       width: f.width, height: f.height, display: "flex", flexDirection: "column", position: "relative",
@@ -43,29 +47,33 @@ export function ShareFrame({ format, logo, qr, link, kicker, accent = BRAND.teal
       fontFamily: "sans-serif", color: BRAND.text,
     }}>
       {backdrop && (
-        <img src={backdrop} alt="" width={f.width} height={story ? 1100 : 760}
-          style={{ position: "absolute", top: 0, left: 0, width: f.width, height: story ? 1100 : 760, objectFit: "cover", opacity: 0.42 }} />
+        <img src={backdrop} alt="" width={f.width} height={tall ? 1100 : 760}
+          style={{ position: "absolute", top: 0, left: 0, width: f.width, height: tall ? 1100 : 760, objectFit: "cover", opacity: 0.42 }} />
       )}
       {backdrop && (
         <div style={{
-          position: "absolute", top: 0, left: 0, width: f.width, height: story ? 1100 : 760, display: "flex",
+          position: "absolute", top: 0, left: 0, width: f.width, height: tall ? 1100 : 760, display: "flex",
           background: `linear-gradient(to bottom, rgba(6,8,15,0.35) 0%, rgba(6,8,15,0.55) 45%, ${BRAND.coverFrom} 100%)`,
         }} />
       )}
       {/* Akzent-Leuchten */}
       <div style={{
-        position: "absolute", top: story ? 520 : 300, left: -240, width: 900, height: 900, display: "flex", borderRadius: 450,
+        position: "absolute", top: tall ? 520 : 300, left: -240, width: 900, height: 900, display: "flex", borderRadius: 450,
         background: `radial-gradient(circle, ${hexA(accent, 0.30)} 0%, ${hexA(accent, 0)} 70%)`,
       }} />
       <div style={{
-        position: "absolute", top: story ? 1100 : 760, right: -300, width: 800, height: 800, display: "flex", borderRadius: 400,
+        position: "absolute", top: tall ? 1100 : 760, right: -300, width: 800, height: 800, display: "flex", borderRadius: 400,
         background: `radial-gradient(circle, rgba(139,32,32,0.30) 0%, rgba(139,32,32,0) 70%)`,
       }} />
       <div style={{ position: "absolute", top: 0, left: 0, width: f.width, height: 8, display: "flex",
         background: `linear-gradient(to right, ${hexA(accent, 0)}, ${accent}, rgba(139,32,32,0.9), rgba(139,32,32,0))` }} />
 
+      {/* Satori verkleinert um die Mitte, darum der halbe Unterschied als Ausgleich */}
+      <div style={{ position: "absolute", display: "flex", flexDirection: "column", width: inner.width, height: inner.height,
+        left: layout.x - (inner.width * (1 - layout.scale)) / 2, top: layout.y - (inner.height * (1 - layout.scale)) / 2,
+        ...(layout.scale === 1 ? {} : { transform: `scale(${layout.scale})` }) }}>
       {/* Kopf */}
-      <div style={{ display: "flex", alignItems: "center", gap: 22, padding: `${f.safeTop + (story ? 10 : 0)}px 80px 0` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 22, padding: `${inner.safeTop + (story ? 10 : 0)}px 80px 0` }}>
         <img src={logo} width={84} height={84} alt="" style={{ borderRadius: 20 }} />
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 30, fontWeight: 800, letterSpacing: 5, textTransform: "uppercase" }}>{BRAND_NAME}</div>
@@ -79,13 +87,14 @@ export function ShareFrame({ format, logo, qr, link, kicker, accent = BRAND.teal
       </div>
 
       {/* Fuß: QR + Link */}
-      <div style={{ display: "flex", alignItems: "center", gap: 32, margin: `0 80px ${f.safeBottom + (story ? 20 : 0)}px`,
+      <div style={{ display: "flex", alignItems: "center", gap: 32, margin: `0 80px ${inner.safeBottom + (story ? 20 : 0)}px`,
         padding: 24, borderRadius: 32, background: "rgba(255,255,255,0.06)", border: "2px solid rgba(255,255,255,0.10)" }}>
         {qr && <img src={qr} width={story ? 190 : 150} height={story ? 190 : 150} alt="" style={{ borderRadius: 18 }} />}
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ display: "flex", fontSize: story ? 36 : 32, fontWeight: 800 }}>{cta}</div>
           <div style={{ display: "flex", fontSize: story ? 26 : 24, color: BRAND.textDim, marginTop: 10 }}>{link}</div>
         </div>
+      </div>
       </div>
     </div>
   );

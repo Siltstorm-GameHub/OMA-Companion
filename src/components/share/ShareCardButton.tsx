@@ -1,21 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { buttonClasses } from "@/components/ui/button-styles";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/Button";
-import { Check, Copy, Download, Loader2, Share } from "@/components/icons";
+import { Copy, Download, Loader2, Share } from "@/components/icons";
 import {
-  shareImageUrl, shareTargetPath, withShareRef, SHARE_FORMATS,
-  type ShareAction, type ShareFormat, type ShareKind, type SharePagesResponse,
+  shareImageUrl, shareTargetPath, withShareRef, SHARE_FORMATS, SHARE_TARGETS,
+  type ShareAction, type ShareFormat, type ShareKind, type SharePage, type SharePagesResponse, type ShareTarget, type ShareVariant,
 } from "@/lib/share-card/kinds";
+import { REEL_TEMPO, type ReelTempo } from "@/lib/share-card/reel";
+import { inPreset, pageKey, SHARE_PRESETS, type SharePreset } from "@/lib/share-card/share-picks";
+import { SHARE_TARGET_INFO, targetFormats, targetText, targetTitle } from "@/lib/share-card/share-targets";
+import { REVEAL_PAGES } from "@/lib/share-card/slide-reveal";
 import ReelPanel, { type ReelItem } from "./ReelPanel";
+import { Choice, More, shareButton, ShareLayout, Toggle } from "./ShareLayout";
+import SharePager, { PagerDots } from "./SharePager";
+import ShareStrip from "./ShareStrip";
+import ShareText from "./ShareText";
 
-function track(kind: ShareKind, targetId: string, action: ShareAction) {
+function track(kind: ShareKind, targetId: string, action: ShareAction, what: { target: ShareTarget; variant?: ShareVariant; pages?: string[] }) {
   void fetch("/api/share/track", {
     method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-    body: JSON.stringify({ kind, targetId, action }),
+    body: JSON.stringify({ kind, targetId, action, ...what }),
   }).catch(() => {});
 }
 
@@ -44,31 +52,45 @@ interface Props {
   choosePages?: boolean;
 }
 
-type Page = { label: string; params: Record<string, string>; on: boolean };
+/** Ohne Antwort vom Server bleibt die bisherige Karte */
+const NO_OFFER: SharePagesResponse = { pages: [], race: false, mine: null, caption: "", tags: "" };
+
 /** Fertiges Bild je Adresse; null = konnte nicht erstellt werden */
 type Images = Record<string, { file: File; preview: string } | null>;
 
 /**
- * Teilen-Knopf für Bildkarten (lib/share-card): öffnet eine Vorschau mit Formatwahl (Story/Beitrag).
+ * Teilen-Knopf für Bildkarten (lib/share-card): öffnet eine Vorschau mit Zielwahl (Instagram, TikTok …); danach richten sich Format, Ränder, Text und Hinweise (share-targets.ts).
  * Handy: "Teilen" reicht das Bild als Datei ans Teilen-Menü (Instagram, WhatsApp, Discord …).
  * Überall: Bild speichern und Link kopieren.
  *
- * Mit choosePages lassen sich weitere Bilder dazunehmen; dieselbe Auswahl geht auch als Reel (ein Video),
- * bei Reihen mit animiertem Verlauf.
+ * Zu sehen sind erst nur Ziel, Art, Vorschau und Hauptknopf; Format, Tempo und Folien stecken hinter "Anpassen".
+ *
+ * Mit choosePages lassen sich weitere Bilder dazunehmen; dieselbe Auswahl geht auch als Video, wo es eine laufende
+ * Rangliste gibt, mit animiertem Verlauf. Der Schalter "Mein eigener Weg" (Art "mein") erzählt den der teilenden Person.
+ * Dazu gibt es einen fertigen Beitragstext.
  *
  * Die Bilder werden schon vor dem Klick auf "Teilen" geladen: Safari erlaubt navigator.share nur direkt im Klick —
  * ein fetch dazwischen würde den Klick "verbrauchen".
  */
 export default function ShareCardButton({ kind, id, params, label = "Teilen", text, variant = "secondary", size = "md", className = "", iconOnly = false, onOpenChange, extraPages, firstPageLabel = "Seite 1", choosePages = false }: Props) {
   const [open, setOpenState] = useState(false);
-  const [format, setFormat] = useState<ShareFormat>("story");
-  const [view, setView] = useState(0);
-  const [mode, setMode] = useState<"bilder" | "video">("bilder");
+  const [target, setTarget] = useState<ShareTarget>("instagram");
+  /** Selbst gewähltes Format; null = das übliche für Ziel und Art */
+  const [wish, setWish] = useState<ShareFormat | null>(null);
+  /** Angezeigtes Bild (idOf); null = das erste */
+  const [view, setView] = useState<string | null>(null);
+  const [mode, setMode] = useState<ShareVariant>("bilder");
+  const [tempo, setTempo] = useState<ReelTempo>("normal");
+  /** Eigene Reihenfolge je Art (idOf) */
+  const [order, setOrder] = useState<Partial<Record<ShareVariant, string[]>>>({});
   const [recording, setRecording] = useState(false);
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   /** Antwort auf choosePages; null = noch nicht da */
   const [offer, setOffer] = useState<SharePagesResponse | null>(null);
-  /** An- und abgewählte Bilder (Abweichungen von der Vorauswahl), je Bildparameter */
+  const [preset, setPreset] = useState<SharePreset>("kurz");
+  /** Selbst geschriebener Beitragstext je Ziel und Art, Titel unter "titel …" */
+  const [written, setWritten] = useState<Record<string, string | undefined>>({});
+  /** Eigene Auswahl (Abweichungen von „Kurz & knapp“), je Bild; „Mein eigener Weg“ zählt für sich */
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [images, setImages] = useState<Images>({});
   /** Schon angefragte Adressen und ihre Vorschau-URLs; wird beim Schließen geleert */
@@ -79,44 +101,55 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
     requested.current = new Map();
   };
   const setOpen = (v: boolean) => {
-    if (!v) { release(); setImages({}); setOffer(null); setPicked({}); setView(0); setMode("bilder"); setRecording(false); setJump(null); }
+    if (!v) { release(); setImages({}); setOffer(null); setPicked({}); setOrder({}); setWritten({}); setPreset("kurz"); setView(null); setMode("bilder"); setTarget("instagram"); setWish(null); setRecording(false); setJump(null); }
     setOpenState(v);
     onOpenChange?.(v);
   };
 
-  const fixed: Page[] = [
+  const fixed: SharePage[] = [
     { label: firstPageLabel, params: params ?? {}, on: true },
     ...(extraPages ?? []).map(p => ({ label: p.label, params: { ...(params ?? {}), ...p.params }, on: true })),
   ];
-  // Ohne Antwort (Fehler) bleibt die bisherige Karte
-  const pages: Page[] = offer && offer.pages.length > 0 ? offer.pages.map(p => ({ ...p, params: { ...(params ?? {}), ...p.params } })) : fixed;
+  const video = mode !== "bilder", mine = mode === "mein" ? offer?.mine : null;
   const waiting = choosePages && !offer;
-  const multi = !waiting && pages.length > 1;
-  const page = Math.min(view, pages.length - 1);
-  const urlOf = (p: Page) => shareImageUrl(kind, id, format, p.params);
-  const idOf = (p: Page) => JSON.stringify(p.params);
+  const info = SHARE_TARGET_INFO[target];
+  const formats = targetFormats(target, mode);
+  const format = (formats.find(x => x.key === wish) ?? formats[0]).key;
+  const urlOf = (p: SharePage) => shareImageUrl(kind, id, format, p.params);
+  const idOf = (p: SharePage) => JSON.stringify(p.params);
+  const pickKey = (p: SharePage) => (mine ? `mein ${idOf(p)}` : idOf(p));
+  const offered: SharePagesResponse["pages"] = mine
+    ? [...(mine.race ? [{ label: "Mein Weg", params: { p: "verlauf" }, on: true }] : []), ...mine.pages] : offer?.pages ?? [];
   /** Im Reel läuft der Verlauf als Animation statt als Folie */
-  const isRace = (p: Page) => mode === "video" && !!offer?.race && p.params.p === "verlauf";
-  /** Der Verlauf endet mit der Tabelle, die Hauptkarte wäre im Reel also doppelt */
-  const isRepeat = (p: Page) => mode === "video" && !!offer?.race && !p.params.p;
-  const isOn = (p: Page) => picked[idOf(p)] ?? (isRace(p) || (p.on && !isRepeat(p)));
+  const isRace = (p: SharePage) => video && !!(mine ?? offer)?.race && p.params.p === "verlauf";
+  const list: SharePage[] = offered.length > 0 ? offered.map(p => ({ ...p, params: { ...(params ?? {}), ...p.params } })) : fixed;
+  // Im Reel erst der Weg, dann das Ergebnis; danach zählt die eigene Reihenfolge
+  const placeOf = (p: SharePage) => { const i = order[mode]?.indexOf(idOf(p)) ?? -1; return i < 0 ? (isRace(p) ? -1 : 0) : i; };
+  const pages = [...list].sort((a, b) => placeOf(a) - placeOf(b));
+  const multi = !waiting && pages.length > 1;
+  const race = !!(mine ?? offer)?.race;
+  /** Ab drei Folien gibt es Vorlagen; ohne Auswahl (choosePages) gehört immer alles dazu */
+  const presets = choosePages && pages.length > 2;
+  const custom = choosePages && (!presets || preset === "eigen");
+  const isOn = (p: SharePage) => !choosePages || (custom ? picked[pickKey(p)] ?? inPreset("kurz", p, pages, mode, race) : inPreset(preset === "alles" ? "alles" : "kurz", p, pages, mode, race));
   const chosen = pages.filter(isOn);
+  /** In den Vorlagen sind nur die enthaltenen Folien zu sehen */
+  const shown = custom ? pages : chosen;
+  const page = shown.find(p => idOf(p) === view) ?? chosen[0] ?? pages[0];
 
-  // Reel: erst der Weg, dann das Ergebnis. Vor dem Verlauf steht eine Titelfolie, wenn noch Folien folgen.
+  // Titelfolie: vor dem Verlauf, wenn noch Folien folgen, und immer beim eigenen Weg
   const slides = chosen.filter(p => !isRace(p));
-  const racing = slides.length < chosen.length;
-  const openerUrl = racing && slides.length > 0 ? shareImageUrl(kind, id, format, { p: "auftakt" }) : null;
+  const opener = mine ? "mein-auftakt" : "auftakt";
+  const openerUrl = slides.length > 0 && (mine || (chosen[0] && isRace(chosen[0]))) ? shareImageUrl(kind, id, format, { p: opener }) : null;
+  const previewOf = (url: string) => { const img = images[url]; return img === null ? null : img?.preview; };
   const reel: ReelItem[] = [
-    ...(openerUrl ? [{ id: "auftakt", part: "opener" as const, preview: images[openerUrl] === null ? null : images[openerUrl]?.preview }] : []),
-    ...chosen.filter(isRace).map(p => ({ id: idOf(p), part: "race" as const })),
-    ...slides.map(p => { const img = images[urlOf(p)]; return { id: idOf(p), part: "slide" as const, preview: img === null ? null : img?.preview }; }),
+    ...(openerUrl ? [{ id: opener, part: "opener" as const, preview: previewOf(openerUrl) }] : []),
+    ...chosen.map(p => (isRace(p) ? { id: idOf(p), part: mine ? "journey" as const : "race" as const } : { id: idOf(p), part: "slide" as const, preview: previewOf(urlOf(p)), reveal: REVEAL_PAGES.includes(pageKey(p)) ? p.values ?? [] : undefined })),
   ];
 
-  const neededKey = !open || waiting ? "[]" : JSON.stringify([...new Set(mode === "video"
-    ? [...(openerUrl ? [openerUrl] : []), ...slides.map(urlOf)]
-    : [urlOf(pages[page]), ...chosen.map(urlOf)])]);
-  const current = images[urlOf(pages[page])];
-  const loading = waiting || current === undefined;
+  const neededKey = !open || waiting ? "[]" : JSON.stringify([...new Set(video
+    ? [...(openerUrl ? [openerUrl] : []), ...slides.map(urlOf), ...shown.filter(p => !isRace(p)).map(urlOf)]
+    : [urlOf(page), ...chosen.map(urlOf), ...shown.map(urlOf)])]);
   const files = chosen.map(p => images[urlOf(p)]?.file).filter((f): f is File => !!f);
   /** Alle gewählten Bilder sind fertig (oder fehlgeschlagen) */
   const ready = !waiting && chosen.every(p => images[urlOf(p)] !== undefined);
@@ -128,8 +161,8 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
     if (!open || !choosePages) return;
     let cancelled = false;
     fetch(`/api/share/${kind}/${encodeURIComponent(id)}/pages`)
-      .then(r => (r.ok ? r.json() as Promise<SharePagesResponse> : { pages: [], race: false }))
-      .catch(() => ({ pages: [], race: false }))
+      .then(r => (r.ok ? r.json() as Promise<SharePagesResponse> : NO_OFFER))
+      .catch(() => NO_OFFER)
       .then(r => { if (!cancelled) setOffer(r); });
     return () => { cancelled = true; };
   }, [open, choosePages, kind, id]);
@@ -158,13 +191,22 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
   /** Bilder in der gezeigten Reihenfolge durchnummeriert */
   const named = () => files.map((f, i) => new File([f], `oma-${kind}-${format}${files.length > 1 ? `-${i + 1}` : ""}.png`, { type: "image/png" }));
 
-  const shareText = text ? `${text} ${link}` : link;
+  const shortText = text ? `${text} ${link}` : link;
+  const caption = (mine ?? offer)?.caption;
+  /** Vorschlag mit Link und Hashtags; was im Textfeld steht, geht auch beim Teilen mit */
+  const suggestion = targetText(target, { caption: caption ?? "", link, tags: offer?.tags ?? "" });
+  const textKey = `${target} ${mode}`, titleKey = `titel ${textKey}`;
+  const postText = written[textKey] ?? suggestion;
+  const titleIdea = caption ? targetTitle(target, caption) : null;
+  const title = titleIdea === null ? null : written[titleKey] ?? titleIdea;
+  const shareText = suggestion ? [title, postText].filter(Boolean).join("\n\n") : shortText;
+  const count = (action: ShareAction) => track(kind, id, action, { target, ...(choosePages ? { variant: mode, pages: chosen.map(pageKey) } : {}) });
 
   const doShare = async () => {
     if (files.length === 0) return;
     try {
       await navigator.share({ files: named(), text: shareText });
-      track(kind, id, "share");
+      count("share");
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") toast.error("Teilen hat nicht geklappt – speichere das Bild und lade es selbst hoch.");
     }
@@ -180,34 +222,112 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
         setTimeout(() => URL.revokeObjectURL(u), 10_000);
       }, i * 400);
     });
-    if (list.length > 0) track(kind, id, "download");
+    if (list.length > 0) count("download");
   };
 
+  const chooseTarget = (next: ShareTarget) => {
+    setTarget(next);
+    setWish(null);
+    if (choosePages && mode === "bilder" && SHARE_TARGET_INFO[next].prefersVideo) chooseMode("reel");
+  };
+  const chooseMode = (next: ShareVariant) => { setMode(next); setView(null); setJump(null); };
+
   /** Vorschau auf dieses Bild bzw. diese Stelle im Reel */
-  const show = (p: Page, i: number) => {
-    setView(i);
+  const show = (p: SharePage) => {
+    setView(idOf(p));
     setJump(j => ({ id: idOf(p), n: (j?.n ?? 0) + 1 }));
   };
 
-  const toggle = (p: Page, i: number) => {
+  const toggle = (p: SharePage) => {
     const on = isOn(p);
-    if (on && chosen.length === 1) { toast(mode === "video" ? "Mindestens ein Teil muss ausgewählt sein." : "Mindestens ein Bild muss ausgewählt sein."); return; }
-    setPicked(m => ({ ...m, [idOf(p)]: !on }));
-    if (on) setJump(null); else show(p, i);
+    if (on && chosen.length === 1) { toast(video ? "Mindestens ein Teil muss ausgewählt sein." : "Mindestens ein Bild muss ausgewählt sein."); return; }
+    setPicked(m => ({ ...m, [pickKey(p)]: !on }));
+    if (on) setJump(null); else show(p);
   };
 
-  const doCopy = useCallback(async () => {
+  /** Vorlage wechseln; die eigene Auswahl startet mit dem, was gerade zu sehen ist */
+  const choosePreset = (next: SharePreset) => {
+    if (next === "eigen") setPicked(m => ({ ...m, ...Object.fromEntries(pages.map(p => [pickKey(p), isOn(p)])) }));
+    setPreset(next);
+    setJump(null);
+  };
+  const byId = (key: string) => pages.find(p => idOf(p) === key);
+
+  const copy = async (what: string, action: ShareAction, done: string) => {
     try {
-      await navigator.clipboard.writeText(shareText);
-      toast.success("Link kopiert");
-      track(kind, id, "copy");
+      await navigator.clipboard.writeText(what);
+      toast.success(done);
+      track(kind, id, action, { target });
     } catch {
       toast.error("Kopieren nicht möglich");
     }
-  }, [shareText, kind, id]);
+  };
 
   const f = SHARE_FORMATS[format];
   const many = chosen.length > 1;
+
+  const ratio = `${f.width} / ${f.height}`;
+
+  const adjust = (
+    <>
+      <div className="flex items-center gap-2 empty:hidden">
+        {formats.length > 1 && (
+          <Choice label="Format" value={format} onChange={setWish} disabled={recording}
+            options={formats.map(x => ({ ...x, hint: video ? undefined : x.key === "post" ? "4:5" : "9:16" }))} />
+        )}
+        {video && (
+          <label className="flex min-h-[44px] min-w-0 flex-1 items-center text-sm font-semibold text-muted">
+            <span className="sr-only">Tempo</span>
+            <select value={tempo} onChange={e => setTempo(e.target.value as ReelTempo)} disabled={recording}
+              className="min-h-[44px] w-full min-w-0 rounded-control border border-line bg-surface px-2 text-sm font-semibold text-fg focus:border-primary focus:outline-none disabled:opacity-50">
+              {(Object.keys(REEL_TEMPO) as ReelTempo[]).map(k => <option key={k} value={k}>Tempo: {REEL_TEMPO[k].label}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {multi && choosePages && (
+        <section aria-label="Folien auswählen" className="flex flex-col gap-3">
+          {presets && <Choice wide label="Umfang" value={preset} onChange={choosePreset} disabled={recording} options={SHARE_PRESETS} />}
+          {custom && <p className="text-xs text-muted">Hake an, was mit soll. Am Griff ziehst du eine Folie an eine andere Stelle.</p>}
+          {custom && <ShareStrip editable disabled={recording} ratio={ratio} active={idOf(page)}
+            items={shown.map(p => ({ id: idOf(p), label: isRace(p) && !mine ? "Verlauf" : p.label, image: previewOf(urlOf(p)), animated: isRace(p), nr: chosen.indexOf(p) + 1 }))}
+            onShow={key => { const p = byId(key); if (p) show(p); }}
+            onToggle={key => { const p = byId(key); if (p) toggle(p); }}
+            onOrder={ids => { setOrder(o => ({ ...o, [mode]: ids })); setView(idOf(page)); setJump(null); }} />}
+        </section>
+      )}
+
+    </>
+  );
+  /** Was gerade gilt, neben "Anpassen" */
+  const settings = [
+    formats.length > 1 && formats.find(x => x.key === format)?.label,
+    video && tempo !== "normal" && REEL_TEMPO[tempo].label,
+    multi && choosePages && (presets ? SHARE_PRESETS.find(p => p.key === preset)?.label : `${chosen.length} von ${pages.length}`),
+  ].filter(Boolean).join(" · ");
+  const write = (key: string, v: string) => setWritten(m => ({ ...m, [key]: v }));
+
+  const controls = (
+    <>
+      {video && offer?.mine && <Toggle label="Mein eigener Weg" checked={mode === "mein"} disabled={recording} onChange={on => chooseMode(on ? "mein" : "reel")} />}
+      {suggestion ? (
+        <ShareText title={title} text={postText} changed={postText !== suggestion || title !== titleIdea} hint={video ? info.videoHint : info.imageHint}
+          onTitle={v => write(titleKey, v)} onText={v => write(textKey, v)} onReset={() => setWritten(m => ({ ...m, [textKey]: undefined, [titleKey]: undefined }))}
+          onCopy={(what, done) => copy(what, "text", done)} onCopyLink={() => copy(link, "copy", "Link kopiert")} />
+      ) : !waiting && (
+        <>
+          <button type="button" onClick={() => copy(shortText, "copy", "Link kopiert")} className={shareButton("secondary", "w-full")}><Copy className="size-4" /> Link kopieren</button>
+          {info.linkHint && <p className="text-xs text-subtle">{info.linkHint}</p>}
+        </>
+      )}
+      {(settings || video) && <More label="Anpassen" summary={settings}>{adjust}</More>}
+    </>
+  );
+
+  // Geblättert wird durch das, was geteilt wird; ein abgewähltes Bild steht für sich
+  const pager = waiting ? [{ id: "", label: "", image: undefined }]
+    : (chosen.includes(page) ? chosen : [page]).map(p => ({ id: idOf(p), label: p.label, image: previewOf(urlOf(p)) }));
 
   return (
     <>
@@ -217,89 +337,35 @@ export default function ShareCardButton({ kind, id, params, label = "Teilen", te
         {!iconOnly && <span>{label}</span>}
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={mode === "video" ? "Video zum Teilen" : choosePages ? "Bilder zum Teilen" : "Bild zum Teilen"} size="md">
-        <div className="flex flex-col gap-4">
-          {choosePages && (
-            <div role="radiogroup" aria-label="Art" className="grid grid-cols-2 gap-2">
-              {([["bilder", "Bilder"], ["video", "Als Reel"]] as const).map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={mode === k} disabled={recording} onClick={() => { setMode(k); setJump(null); }}
-                  className={`rounded-control border px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${mode === k ? "border-primary bg-primary/15 text-fg" : "border-line text-muted hover:text-fg"}`}>
-                  {l}
-                </button>
-              ))}
-            </div>
+      <Modal open={open} onClose={() => setOpen(false)} title={video ? "Video zum Teilen" : choosePages ? "Bilder zum Teilen" : "Bild zum Teilen"} size="lg">
+        <div className="flex flex-col gap-3">
+          <Choice wide label="Ziel" value={target} disabled={recording} onChange={chooseTarget}
+            options={SHARE_TARGETS.filter(t => choosePages || SHARE_TARGET_INFO[t].images.length > 0).map(t => ({ key: t, label: SHARE_TARGET_INFO[t].label }))} />
+          {choosePages && info.images.length > 0 && (
+            <Choice wide label="Art" value={video ? "reel" : "bilder"} disabled={recording} onChange={chooseMode}
+              options={[{ key: "bilder", label: "Bilder" }, { key: "reel", label: "Video" }]} />
           )}
-          <div role="radiogroup" aria-label="Format" className="flex gap-1 self-center rounded-full border border-line bg-surface-2 p-1">
-            {(["story", "post"] as const).map(k => (
-              <button key={k} type="button" role="radio" aria-checked={format === k} disabled={recording} onClick={() => setFormat(k)}
-                className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors disabled:opacity-50 ${format === k ? "bg-primary text-white" : "text-muted hover:text-fg"}`}>
-                {SHARE_FORMATS[k].label}
-                <span className="ml-1 text-xs opacity-70">{k === "story" ? "9:16" : "4:5"}</span>
-              </button>
-            ))}
-          </div>
-
-          {multi && (
-            <div className="flex flex-col gap-2">
-              {choosePages && <p className="text-center text-xs text-muted">Hake an, was mit soll. {mode === "video" ? "Tippe auf einen Namen, um dorthin zu springen." : "Tippe auf einen Namen für die Vorschau."}</p>}
-              <div role="group" aria-label={mode === "video" ? "Teile des Reels" : "Bilder"} className="flex flex-wrap justify-center gap-2">
-                {pages.map((p, i) => {
-                  const on = isOn(p);
-                  return (
-                    <div key={idOf(p)} className={`flex items-center overflow-hidden rounded-full border text-xs font-semibold transition-colors ${page === i && (mode === "bilder" || on) ? "border-primary bg-primary/15 text-fg" : "border-line text-muted"}`}>
-                      {choosePages && (
-                        <button type="button" role="checkbox" aria-checked={on} disabled={recording} aria-label={`${p.label} auswählen`} onClick={() => toggle(p, i)} className="grid min-h-9 place-items-center pl-2.5 pr-1">
-                          <span className={`grid size-5 place-items-center rounded-md border ${on ? "border-primary bg-primary text-white" : "border-current"}`}>{on && <Check className="size-3.5" />}</span>
-                        </button>
-                      )}
-                      <button type="button" aria-pressed={page === i && (mode === "bilder" || on)} disabled={recording || (mode === "video" && !on)} onClick={() => show(p, i)} className={`min-h-9 pr-3 hover:text-fg ${choosePages ? "pl-1" : "pl-3"}`}>
-                        {choosePages ? p.label : `${i + 1} · ${p.label}`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {mode === "video" ? (
-            <ReelPanel targetId={id} format={format} text={shareText} items={waiting ? [{ id: "", part: "slide" }] : reel} jump={jump}
-              onTrack={a => track(kind, id, a)} onBusy={setRecording} />
+          {video ? (
+            <ReelPanel kind={kind} targetId={id} target={info} format={format} tempo={tempo} text={shareText} items={waiting ? [{ id: "", part: "slide" }] : reel} jump={jump}
+              baseUrl={shareImageUrl(kind, id, format, { p: mine ? "mein-leer" : "leer" })} onTrack={count} onBusy={setRecording}>
+              {controls}
+            </ReelPanel>
           ) : (
-            <>
-              <div className="relative mx-auto w-full max-w-[17rem] overflow-hidden rounded-2xl border border-line bg-surface-2"
-                style={{ aspectRatio: `${f.width} / ${f.height}` }}>
-                {current && (
-                  // eslint-disable-next-line @next/next/no-img-element -- lokales Blob-Bild
-                  <img src={current.preview} alt={`Vorschau: ${pages[page].label}`} className="size-full object-cover" />
-                )}
-                {loading && <div className="absolute inset-0 grid place-items-center"><Loader2 className="size-6 animate-spin text-muted" /></div>}
-                {current === null && <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-muted">Das Bild konnte nicht erstellt werden.</p>}
-              </div>
-
-              <div className="flex flex-col gap-2">
+            <ShareLayout ratio={ratio} preview={<SharePager items={pager} active={idOf(page)} onShow={setView} />}
+              below={pager.length > 1 && <PagerDots items={pager} active={idOf(page)} onShow={setView} />} actions={(
+              <div className="flex gap-2">
                 {canShareFiles && (
-                  <button type="button" onClick={doShare} className={buttonClasses("primary", "md", "w-full justify-center")}>
+                  <button type="button" onClick={doShare} className={shareButton("primary", "flex-1")}>
                     <Share className="size-4" /> {files.length > 1 ? `${files.length} Bilder teilen …` : "Teilen …"}
                   </button>
                 )}
-                <div className="flex gap-2">
-                  <button type="button" onClick={doDownload} disabled={!ready || files.length === 0}
-                    className={buttonClasses(canShareFiles ? "secondary" : "primary", "md", "flex-1 justify-center")}>
-                    {ready ? <Download className="size-4" /> : <Loader2 className="size-4 animate-spin" />} {many ? `${chosen.length} Bilder speichern` : "Bild speichern"}
-                  </button>
-                  <button type="button" onClick={doCopy} className={buttonClasses("secondary", "md", "flex-1 justify-center")}>
-                    <Copy className="size-4" /> Link kopieren
-                  </button>
-                </div>
+                <button type="button" onClick={doDownload} disabled={!ready || files.length === 0} className={shareButton(canShareFiles ? "secondary" : "primary", "flex-1")}>
+                  {ready ? <Download className="size-4" /> : <Loader2 className="size-4 animate-spin" />} {canShareFiles ? "Speichern" : many ? `${chosen.length} Bilder speichern` : "Bild speichern"}
+                </button>
               </div>
-
-              <p className="text-center text-xs text-subtle">
-                {many && "Aus mehreren Bildern wird in Instagram eine Story mit mehreren Teilen oder ein Beitrag zum Wischen. "}
-                {canShareFiles ? "Wähle im Teilen-Menü z. B. Instagram, WhatsApp oder Discord." : `${many ? "Bilder" : "Bild"} speichern und in Instagram, WhatsApp oder Discord hochladen.`}
-                {" "}In Instagram-Storys kannst du den kopierten Link als Link-Sticker einfügen – der QR-Code auf dem Bild führt auch hin.
-              </p>
-            </>
+            )}>
+              {controls}
+            </ShareLayout>
           )}
         </div>
       </Modal>

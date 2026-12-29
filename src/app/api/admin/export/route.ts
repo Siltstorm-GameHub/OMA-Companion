@@ -1,6 +1,6 @@
 // Datenbank-Export (Backup) für Admins: alle Tabellen des public-Schemas als gzip-komprimiertes JSON.
 //
-// Gedacht als Sicherung vor riskanten Eingriffen (z.B. Rang-Punkte rückwirkend neu berechnen) — es gibt
+// Gedacht als Sicherung vor riskanten Eingriffen — es gibt
 // sonst keine regelmäßigen DB-Backups. Gestreamt, damit auch große Tabellen nicht komplett im Speicher
 // landen und die Antwort-Größengrenze der Plattform nicht greift.
 //

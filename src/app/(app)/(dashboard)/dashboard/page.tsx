@@ -789,6 +789,10 @@ export default async function DashboardPage() {
       embedParent={embedParent}
     />
   );
+  // Überschrift über der Clip-Kachel — passend zu dem, was sie gerade groß zeigt
+  const clipIsYear = clipVotings.length === 1 ? clipVotings[0].kind === "year" : clipVotings.length === 0 && yearWinner?.phase === "big";
+  const clipTitle = clipVotings.length === 2 ? "Clips" : clipIsYear ? "Clip des Jahres" : "Clip des Monats";
+  const clipHref = clipIsYear ? "/clip-des-jahres" : "/clip-des-monats";
   const sideModules = (
     <>
       <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
@@ -853,9 +857,13 @@ export default async function DashboardPage() {
         {/* ── Heute für dich ── */}
         <HomeTaskBar tasks={homeTasks} polls={dailyPolls} loggedIn={!!userId} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* ── Zwei durchgehende Spalten: links Events und Clips, rechts alles Persönliche — kein zweites Raster darunter,
+             sonst reißt die kürzere Spalte in der Seitenmitte eine Lücke. Am Handy lösen sich die Spalten auf
+             ("contents") und die Blöcke stehen nach `order` untereinander: Events · Rangliste · Clip · Reihen, Quests … ── */}
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">
+          <div className="contents lg:col-span-2 lg:block lg:min-w-0 lg:space-y-6">
           {/* ── Hauptspalte: Bühne · dein Match · Community-Ziel · kommende Events ── */}
-          <div className="lg:col-span-2 min-w-0 space-y-6">
+          <div className="order-1 min-w-0 space-y-6">
             {/* Bühne: das eine Event, das für dich gerade zählt (lib/home-event-feature.ts) */}
             <EventsTile
               stage
@@ -881,9 +889,20 @@ export default async function DashboardPage() {
             </Suspense>
             <UpcomingEventsModule events={upcomingCovers} />
           </div>
+          {/* Clips: laufende Abstimmungen (Clip des Jahres / des Monats) mit "Abstimmen", sonst der Sieger-Clip */}
+          <section aria-label="Clips" className="order-3 min-w-0">
+            <ModuleHeader title={clipTitle} href={clipHref} linkLabel="Alle Clips" />
+            <div className="space-y-4">
+              {clipVotings.length > 0
+                ? clipVotings.map(v => <div key={v.id}>{clipTile(v)}</div>)
+                : clipTile(null)}
+            </div>
+          </section>
+          </div>
 
-          {/* ── Seitenspalte: Event-Chat · Rangliste · Squads ── */}
-          <div className="min-w-0 space-y-6">
+          {/* ── Seitenspalte: Event-Chat · Rangliste · Teams · Reihen · Quests · Gameserver ── */}
+          <div className="contents lg:block lg:min-w-0 lg:space-y-6">
+          <div className="order-2 min-w-0 space-y-6">
             {userId && <EventChatModule />}
             <RankingModule
               top={rankTop}
@@ -896,26 +915,12 @@ export default async function DashboardPage() {
             />
             {homeSquads.length > 0 && <SquadsModule squads={homeSquads} />}
           </div>
+          <div className="order-4 min-w-0 space-y-6 empty:hidden">{sideModules}</div>
+          </div>
         </div>
 
+        {/* Unter den beiden Spalten, damit der Hinweis sie nicht trennt */}
         <WatchTogetherTeaser />
-
-        {/* ── Clips: laufende Abstimmungen (Clip des Jahres / des Monats) groß mit "Abstimmen", sonst groß der Sieger-Clip ──
-             daneben bzw. darunter Reihen, Quests, Gameserver (nur wenn es welche gibt) */}
-        {clipVotings.length === 2 ? (
-          // Monats- und Jahreswahl laufen gleichzeitig: beide gleich groß nebeneinander, die übrigen Bausteine darunter
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-              {clipVotings.map(v => <div key={v.id} className="min-w-0">{clipTile(v)}</div>)}
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">{sideModules}</div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            {clipTile(clipVotings[0] ?? null)}
-            <div className="min-w-0 space-y-6">{sideModules}</div>
-          </div>
-        )}
 
         {/* ── Aus der Community: Feed, neueste Berichte, WhatsApp ───────── */}
         <section aria-label="Aus der Community" className="space-y-3">

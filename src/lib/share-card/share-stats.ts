@@ -15,6 +15,7 @@ import {
   type EventCompletionData, type LegacyStandingRow, type SeriesEventForStandings, type SeriesStandingRow, type StatConfig,
 } from "@/lib/series-event-points";
 import { isPollCounterField, parseStatConfig } from "@/lib/series-seasons";
+import { computeLeagueStandings, leagueMemberIds } from "@/lib/tournaments/groupStage";
 import { isBye, isPlayedDuel } from "@/lib/tournaments/progress";
 import { isStatFormat } from "@/lib/tournaments/stat-rounds";
 
@@ -97,6 +98,34 @@ function readEvent(ev: StatsEvent) {
   return { cd, excluded, seriesCfg, cfg, fields, isAvg, stats, played, totals, single, wins, avg, avgRanking, negative, latest };
 }
 
+/** Wonach ein Event mit Werten gewertet wird, für beliebig viele seiner Matches ausrechenbar */
+function eventScore(ev: StatsEvent, r: ReturnType<typeof readEvent>): { unit: string; short: string; low: boolean; of: (ms: StatsMatch[]) => Map<string, number> } {
+  if (r.isAvg) {
+    const { placement, direction } = r.avgRanking;
+    return {
+      unit: placement ? "Ø Platz" : "Ø Wert", short: "", low: placement || direction === "low",
+      of: ms => new Map([...computeAvgTotals(ms, r.fields, placement)].flatMap(([id, t]) => { const v = avgHeadline(t, r.avgRanking); return v === null ? [] : [[id, v] as const]; })),
+    };
+  }
+  if (eventPointsActive(r.cfg, { statFields: r.fields, seriesEventConfigJson: ev.seriesEventConfigJson, seriesCfg: r.seriesCfg, completionData: ev.completionData }))
+    return { unit: "Punkte", short: "Pkt.", low: false, of: ms => new Map(Object.entries(computeTurnierpunkte(ms, r.cfg, ev.format ?? undefined))) };
+  const chosen = (r.cd as { winnerStatField?: string }).winnerStatField;
+  const field = chosen && r.fields.includes(chosen) ? chosen : resolveRankStatField(r.fields, ev.seriesEventConfigJson, r.seriesCfg);
+  return {
+    unit: field ?? "", short: field ?? "", low: false,
+    of: ms => {
+      const out = new Map<string, number>();
+      if (field) for (const m of ms) if (m.playedAt) for (const e of m.entries) {
+        const v = e.userId ? readStatValue(parseEntryStats(e.statsJson), field) : null;
+        if (v === null) continue;
+        if (r.latest.has(field)) out.set(e.userId!, Math.max(out.get(e.userId!) ?? -Infinity, v));
+        else add(out, e.userId!, v);
+      }
+      return out;
+    },
+  };
+}
+
 /** Endplatzierung mit Gleichstand (1, 1, 3) und dem Wert, der sie erklärt */
 export function eventRanking(ev: StatsEvent): RankLine[] {
   if (!eventHasPlacement(ev) || isNotHeld(ev.completionData)) return [];
@@ -104,16 +133,10 @@ export function eventRanking(ev: StatsEvent): RankLine[] {
   const groups = r.cd.finalRankingGroups?.length ? r.cd.finalRankingGroups : parseRanking(ev.finalRankingJson).map(id => [id]);
 
   let valueOf: (id: string) => string | undefined = () => undefined;
-  if (r.avg) valueOf = id => { const v = avgHeadline(r.avg!.get(id), r.avgRanking); return v === null ? undefined : `Ø ${formatDecimal(v)}`; };
-  else if (r.stats) {
-    const points = eventPointsActive(r.cfg, { statFields: r.fields, seriesEventConfigJson: ev.seriesEventConfigJson, seriesCfg: r.seriesCfg, completionData: ev.completionData })
-      ? computeTurnierpunkte(ev.matches, r.cfg, ev.format ?? undefined) : null;
-    const chosen = (r.cd as { winnerStatField?: string }).winnerStatField;
-    const field = chosen && r.fields.includes(chosen) ? chosen : resolveRankStatField(r.fields, ev.seriesEventConfigJson, r.seriesCfg);
-    valueOf = id => {
-      const v = points ? points[id] : field ? r.totals.get(field)?.get(id) : undefined;
-      return v === undefined ? undefined : `${formatDecimal(v)} ${points ? "Pkt." : field}`;
-    };
+  if (r.stats) {
+    const score = eventScore(ev, r);
+    const values = score.of(ev.matches);
+    valueOf = id => { const v = values.get(id); return v === undefined ? undefined : r.avg ? `Ø ${formatDecimal(v)}` : `${formatDecimal(v)} ${score.short}`; };
   } else if (r.wins.size > 0) valueOf = id => count(r.wins.get(id) ?? 0, "Sieg", "Siege");
 
   const out: RankLine[] = [];
@@ -124,6 +147,42 @@ export function eventRanking(ev: StatsEvent): RankLine[] {
     place += ids.length;
   }
   return out;
+}
+
+export interface StandStep { label: string; axis: string; rows: { id: string; points: number; rank: number }[] }
+
+/**
+ * Stand nach jedem Match (Formate mit Werten) bzw. jedem Spieltag (Liga). Der letzte Stand folgt der Endplatzierung.
+ * null, wo es keine laufende Rangliste gibt: K.O. und Gruppenphase, freies Spiel, nur ein Match.
+ */
+export function eventSteps(ev: StatsEvent): { steps: StandStep[]; unit: string; low: boolean } | null {
+  const ranking = eventRanking(ev);
+  if (ranking.length < 2) return null;
+  const r = readEvent(ev);
+  const order = new Map(ranking.map((x, i) => [x.id, i]));
+  let steps: StandStep[], unit: string, low = false;
+  if (r.stats) {
+    const score = eventScore(ev, r);
+    const rounds = [...r.played].sort((a, b) => a.position - b.position);
+    ({ unit, low } = score);
+    steps = rounds.map((_, i) => {
+      const rows = [...score.of(rounds.slice(0, i + 1))].filter(([id]) => order.has(id)).map(([id, points]) => ({ id, points }))
+        .sort((a, b) => (low ? a.points - b.points : b.points - a.points) || order.get(a.id)! - order.get(b.id)!);
+      return { label: `Match ${i + 1}`, axis: `Match ${i + 1}`, rows: rows.map(x => ({ ...x, rank: rows.findIndex(y => y.points === x.points) + 1 })) };
+    });
+  } else if (ev.format === "round_robin" || ev.format === "liga") {
+    const members = leagueMemberIds(ev.matches, ev.registrations.filter(x => x.role !== "spectator").map(x => x.teamEntryId ?? x.userId)).filter(id => order.has(id));
+    const days = [...new Set(r.played.map(m => m.round))].sort((a, b) => a - b);
+    unit = "Punkte";
+    steps = days.map(d => ({
+      label: `Spieltag ${d}`, axis: `Spieltag ${d}`,
+      rows: computeLeagueStandings(members, r.played.filter(m => m.round <= d)).map((x, i) => ({ id: x.userId, points: x.pts, rank: i + 1 })),
+    }));
+  } else return null;
+  if (steps.length < 2) return null;
+  const last = steps[steps.length - 1];
+  last.rows = last.rows.map(x => ({ ...x, rank: ranking[order.get(x.id)!].place })).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  return last.rows.length < 2 ? null : { steps, unit, low };
 }
 
 export function eventTiles(ev: StatsEvent): Tile[] {
@@ -234,6 +293,40 @@ export function eventPersonal(ev: StatsEvent, userId: string): { place: number |
   }
   if (!mine && tiles.length === 0) return null;
   return { place: mine?.place ?? null, total: ranking.length, tiles };
+}
+
+/** Ein eigener Höhepunkt: "Größter Sprung", "+3 Plätze", "nach Match 4" */
+export interface Moment { label: string; value: string; detail: string }
+
+/** Bester Platz und größter Sprung aus dem Verlauf; ids = eigene Person und ggf. ihr Team */
+function pathMoments(steps: { label: string; rows: { id: string; rank: number }[] }[], ids: string[]): Moment[] {
+  const mine = steps.flatMap(s => { const x = s.rows.find(q => ids.includes(q.id)); return x ? [{ label: s.label, rank: x.rank }] : []; });
+  if (mine.length < 2) return [];
+  const out: Moment[] = [];
+  let jump = { by: 0, label: "" };
+  mine.forEach((x, i) => { const by = i > 0 ? mine[i - 1].rank - x.rank : 0; if (by > jump.by) jump = { by, label: x.label }; });
+  if (jump.by > 0) out.push({ label: "Größter Sprung", value: `+${count(jump.by, "Platz", "Plätze")}`, detail: `bei ${jump.label}` });
+  const top = Math.min(...mine.map(x => x.rank));
+  const lead = mine.filter(x => x.rank === 1).length;
+  if (lead > 0) out.push({ label: "An der Spitze", value: lead === mine.length ? "von Anfang bis Ende" : `${lead} von ${mine.length} Mal`, detail: `zuerst nach ${mine.find(x => x.rank === 1)!.label}` });
+  else out.push({ label: "Bester Platz", value: `Platz ${top}`, detail: `nach ${mine.find(x => x.rank === top)!.label}` });
+  return out;
+}
+
+export function eventMoments(ev: StatsEvent, userId: string): Moment[] {
+  if (!eventPersonal(ev, userId)) return [];
+  const team = ev.registrations.find(x => x.userId === userId)?.teamEntryId;
+  const ids = [userId, ...(team ? [team] : [])];
+  const r = readEvent(ev);
+  const out: Moment[] = eventHighlights(ev).filter(h => h.ids.some(id => ids.includes(id)))
+    .map(h => ({ label: h.label, value: h.value || "Das war ich", detail: h.ids.length > 1 ? "geteilter Bestwert" : "bester Wert des Events" }));
+  out.push(...pathMoments(eventSteps(ev)?.steps ?? [], ids));
+  if (r.stats && r.played.length > 1) for (const f of r.fields) {
+    if (r.negative.has(f) || r.latest.has(f) || out.some(m => m.label.startsWith(`${f} in einem`))) continue;
+    const v = r.single.get(f)?.get(userId);
+    if (v !== undefined && v > 0 && !(r.isAvg && r.avgRanking.direction === "low")) out.push({ label: `${f} in einem Match`, value: formatDecimal(v), detail: "mein bestes Match" });
+  }
+  return out;
 }
 
 // ── Reihe ────────────────────────────────────────────────────────────────────
@@ -362,4 +455,20 @@ export function seriesPersonal(s: SeriesStats, userId: string): { rank: number; 
     if (v > 0 && st.pointsPer >= 0 && !st.field.startsWith("_") && !isPollCounterField(st.field)) tiles.push({ value: formatDecimal(v), label: st.field });
   }
   return { rank: row.rank, total: s.final.length, tiles, ranks };
+}
+
+export function seriesMoments(s: SeriesStats, userId: string): Moment[] {
+  if (!seriesPersonal(s, userId)) return [];
+  const name = (i: number) => `Termin ${i + 1}`;
+  const out: Moment[] = [];
+  const won = s.events.flatMap((e, i) => (termWinners(e).includes(userId) ? [name(i)] : []));
+  if (won.length > 0) out.push({ label: won.length === 1 ? "Termin gewonnen" : "Termine gewonnen", value: count(won.length, "Sieg", "Siege"), detail: won.length > 3 ? `zuletzt ${won[won.length - 1]}` : won.join(", ") });
+  const points = s.events.map(e => computeEventPoints(e, s.cfg).pointsByUser[userId] ?? 0);
+  const top = Math.max(0, ...points);
+  if (top > 0) out.push({ label: "Bester Termin", value: `${formatDecimal(top)} Pkt.`, detail: `bei ${name(points.indexOf(top))}` });
+  out.push(...pathMoments(s.steps.map((x, i) => ({ label: name(i), rows: x.rows })), [userId]));
+  let run = 0, longest = 0;
+  for (const e of s.events) { run = e.registrations.some(x => x.userId === userId && x.role !== "spectator") ? run + 1 : 0; longest = Math.max(longest, run); }
+  if (longest > 2) out.push({ label: "Längste Serie", value: `${longest} Termine`, detail: "ohne Pause dabei" });
+  return out;
 }

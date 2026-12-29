@@ -2,12 +2,13 @@
 // Nutzer & Rollen: Suche, Filter und Sortierung links, Details des gewählten Mitglieds rechts
 // (mobil nacheinander). Rolle ändern und Münzen buchen passiert im Detailbereich.
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Search, X } from "@/components/icons";
 import {
   USER_FILTERS, USER_SORTS, ROLE_INFO, displayName, filterCounts, relativeSince, visibleUsers,
   type AdminUserRow, type UserFilter, type UserSort,
 } from "@/lib/admin-users";
+import SyncMembersButton from "./SyncMembersButton";
 import UserDetail from "./UserDetail";
 
 const ROLE_TONE: Record<string, string> = {
@@ -15,11 +16,9 @@ const ROLE_TONE: Record<string, string> = {
   moderator: "bg-violet-500/15 text-violet-300",
 };
 
-export default function AdminUsersClient({ users: initial, meId, syncTools }: {
+export default function AdminUsersClient({ users: initial, meId }: {
   users: AdminUserRow[];
   meId: string;
-  /** Discord-Abgleich (selten gebraucht) — im Menü oben */
-  syncTools: ReactNode;
 }) {
   // Zeitpunkt einmal festhalten (Render bleibt rein)
   const [now] = useState(() => Date.now());
@@ -48,14 +47,7 @@ export default function AdminUsersClient({ users: initial, meId, syncTools }: {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
           )}
         </label>
-        <details className="relative">
-          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl border border-line-strong px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-line">
-            Discord abgleichen
-          </summary>
-          <div className="absolute right-0 top-full z-30 mt-1 w-max max-w-[90vw] space-y-2 rounded-xl border border-line-strong bg-gray-900 p-3 shadow-xl">
-            {syncTools}
-          </div>
-        </details>
+        <SyncMembersButton />
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap">

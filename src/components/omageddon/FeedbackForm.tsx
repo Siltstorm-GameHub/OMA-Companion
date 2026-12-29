@@ -1,6 +1,6 @@
 "use client";
 // ============================================
-// OMAgeddon — freiwillige Rückmeldung nach einem Lauf (Testversion)
+// OMAgeddon — freiwillige Rückmeldung nach einem Lauf
 // ============================================
 // Antippen reicht, Schreiben ist nur ein Zusatz. Der Entwurf liegt in OmageddonGame und übersteht so ein „Nochmal“.
 

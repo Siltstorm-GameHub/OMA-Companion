@@ -363,8 +363,8 @@ export async function PATCH(req: NextRequest) {
     });
   }
 
-  // 2b) Eventtyp (Kategorie) der Reihe auf ALLE Termine übertragen — auch abgeschlossene, damit Anzeige und
-  //     Neuberechnung (lib/reward-recalc-server.ts) den richtigen Typ sehen. Genre nur auf offene Termine.
+  // 2b) Eventtyp (Kategorie) der Reihe auf ALLE Termine übertragen — auch abgeschlossene, damit Anzeige,
+  //     Filter und Statistiken stimmen. Genre nur auf offene Termine.
   //     Termine mit abweichendem Typ werden ebenfalls angeglichen (z.B. nach einem versehentlichen Wechsel).
   const categoryChanged = fields.category !== undefined && series.category !== current.category;
   const categorySet = fields.category !== undefined && !!series.category;

@@ -21,7 +21,6 @@ import { codex, isUnread, loadRead } from "@/lib/omageddon/codex";
 import { guestName } from "@/lib/omageddon/guests";
 import { guestOn, weekDaysLeft, type WeeklyRun } from "@/lib/omageddon/weekly";
 import { gameAudio } from "./audio";
-import { BetaBadge } from "./BetaNotice";
 import { Codex } from "./Codex";
 import { Collection } from "./Collection";
 import { CommunityWindow, HelpWindow, RankingWindow, windowFromHash, type HubData, type HubWindow } from "./HubWindows";
@@ -153,14 +152,12 @@ export function StartScreen({ userId, story, mode, setMode, hero, setHero, weapo
             <Link href={story?.trial ? `/games/omageddon/workshop/${story.id}` : story ? "/games/omageddon#geschichten" : "/games"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-sm font-bold hover:bg-black/75 tight:min-h-10 short:min-h-9 short:px-2.5 short:text-xs"><ArrowLeft size={17} /> <span className="whitespace-nowrap">Zurück<span className="hidden xl:inline short:hidden"> {story?.trial ? "zur Werkstatt" : story ? "zu den Geschichten" : "zu Games"}</span></span></Link>
             <button type="button" onClick={() => { gameAudio.unlock(); setVolume(true); }} aria-label={sound ? "Ton einstellen" : "Ton einstellen, gerade stumm"} title="Ton einstellen" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9">{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
             <button type="button" onClick={() => setHelp(true)} aria-label="Steuerung erklären" title="Steuerung" className="grid size-11 place-items-center rounded-full bg-black/50 hover:bg-black/75 tight:size-10 short:size-9"><CircleHelp size={18} /></button>
-            <BetaBadge className="lg:hidden short:hidden" />
           </div>
           <div className="text-center split:self-start short:self-center">
             <h1 className="text-[2.4rem] font-extrabold leading-none text-[#ffe3b8] [-webkit-text-stroke:7px_#4a2412] [paint-order:stroke_fill] [text-shadow:0_5px_0_#4a2412,0_10px_16px_#000] tight:text-[2.1rem] lg:text-[clamp(3rem,5.4vw,5.5rem)] low:text-[clamp(2.75rem,4.6vw,4rem)] short:text-[1.7rem]">OMAgeddon</h1>
             {custom && <p className="mt-2 text-sm font-bold leading-tight text-[#ffd98a] [text-shadow:0_1px_4px_#000] lg:mt-3 lg:text-lg short:hidden">{custom.name}</p>}
           </div>
           <div className="hidden flex-col items-end gap-2 lg:flex short:hidden">
-            <BetaBadge />
             {!isEndless && !isWeekly && <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-xs font-bold"><Coffee size={14} className="shrink-0 text-coin" aria-hidden /> Heute zu Gast: {guestName(today, stage)}</span>}
           </div>
 

@@ -6,7 +6,8 @@ import { ArrowRight } from "@/components/icons";
  * Gemeinsames Gerüst der Startseiten-Kacheln (Events, Clip des Monats): Medium 16:9 →
  * Hauptzeile mit einer Aktion → genau zwei Listenzeilen → Fußzeile. Feste Höhen pro Feld,
  * damit nebeneinanderstehende Kacheln immer gleich hoch sind, egal welcher Zustand gerade
- * gezeigt wird. Fehlende Listenzeilen füllt ein ruhiger Platzhalter.
+ * gezeigt wird. Fehlende Listenzeilen füllt ein ruhiger Platzhalter. Ohne `placeholderRow` ist die Kachel nur
+ * so hoch wie ihr Inhalt: alle übergebenen Zeilen, nichts aufgefüllt.
  */
 export type HubAccent = "teal" | "violet";
 
@@ -25,10 +26,12 @@ export type HubRow = {
 };
 
 export default function HubTile({
-  accent, media, mediaHref, mediaLabel, main, rows, placeholderRow, footer, highlighted = false, className = "", ariaLabel, stage = false,
+  accent, media, mediaHref, mediaLabel, main, rows, placeholderRow, footer, highlighted = false, className = "", ariaLabel, stage = false, wideMedia = false,
 }: {
   /** "Bühne" der Übersicht: ab lg Medium links, Inhalt rechts (statt untereinander) */
   stage?: boolean;
+  /** Bühne mit breiterem Bild (Clips: annähernd 16:9 statt fast quadratisch) */
+  wideMedia?: boolean;
   accent: HubAccent;
   media: ReactNode;
   /** Klick aufs Bild führt hierhin (z. B. zum Event) */
@@ -37,8 +40,8 @@ export default function HubTile({
   mediaLabel?: string;
   main: ReactNode;
   rows: HubRow[];
-  /** Ersatz, falls weniger als zwei Zeilen da sind */
-  placeholderRow: { label: string; href: string };
+  /** Ersatz, falls weniger als zwei Zeilen da sind — weglassen = Kachel so hoch wie ihr Inhalt */
+  placeholderRow?: { label: string; href: string };
   footer: { label: ReactNode; href: string };
   /** stärkerer Rahmen, z.B. wenn die Kachel gerade etwas Persönliches zeigt */
   highlighted?: boolean;
@@ -46,12 +49,12 @@ export default function HubTile({
   ariaLabel: string;
 }) {
   const a = ACCENT[accent];
-  const filled = rows.slice(0, 2);
+  const filled = placeholderRow ? rows.slice(0, 2) : rows;
 
   return (
     <section aria-label={ariaLabel}
-      className={`surface flex h-full flex-col overflow-hidden rounded-card border ${stage ? "lg:flex-row" : ""} ${highlighted ? a.borderStrong : a.border} shadow-card ${className}`}>
-      <div className={`relative aspect-video shrink-0 overflow-hidden ${stage ? "lg:aspect-auto lg:min-h-[19rem] lg:w-1/2" : ""}`}>
+      className={`surface flex ${placeholderRow ? "h-full" : ""} flex-col overflow-hidden rounded-card border ${stage ? "lg:flex-row" : ""} ${highlighted ? a.borderStrong : a.border} shadow-card ${className}`}>
+      <div className={`relative aspect-video shrink-0 overflow-hidden ${stage ? `lg:aspect-auto ${wideMedia ? "lg:min-h-[17rem] lg:w-[58%]" : "lg:min-h-[19rem] lg:w-1/2"}` : ""}`}>
         {media}
         {/* Unter Avataren u. Ä. (z-10), über Bild und Abzeichen */}
         {mediaHref && <Link href={mediaHref} aria-label={mediaLabel} className="absolute inset-0 z-[5]" />}
@@ -70,7 +73,7 @@ export default function HubTile({
             <RowInner row={r} hover={a.hover} />
           </li>
         ))}
-        {filled.length < 2 && (
+        {placeholderRow && filled.length < 2 && (
           <li className={`border-t border-line ${filled.length === 0 ? "h-20" : "h-10"}`}>
             <Link href={placeholderRow.href} className={`flex h-full items-center px-3.5 text-xs text-subtle transition-colors ${a.hover} hover:text-fg`}>
               {placeholderRow.label}

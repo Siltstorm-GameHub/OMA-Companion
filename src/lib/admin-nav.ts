@@ -61,7 +61,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
       { key: "squads", href: "/admin/squads", label: "Teams", icon: "Shield", minRole: "moderator" },
       { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
-      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["testversion", "spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
+      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
         children: [
           { href: "/admin/omageddon", label: "Feedback" },
           { href: "/admin/omageddon/ziele", label: "Special-Ziele" },

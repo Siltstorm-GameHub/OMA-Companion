@@ -32,7 +32,7 @@ export const OWN_GAMES: OwnGame[] = [
   {
     name: "OMAgeddon", href: "/games/omageddon", coverUrl: "/game-covers/omageddon.jpg", releaseYear: 2026,
     fields: {
-      description: "Arena-Spiel mit der Altmeisterin, direkt hier in der App. Kämpf dich durch die Kampagne mit Geschichten aus unserer Community, oder halte im Endlos-Modus so lange durch, wie du kannst. Noch eine Testversion.",
+      description: "Arena-Spiel mit der Altmeisterin, direkt hier in der App. Kämpf dich durch die Kampagne mit Geschichten aus unserer Community, oder halte im Endlos-Modus so lange durch, wie du kannst.",
       genres: ["action"], tags: ["funny"], modes: ["solo"], platforms: ["pc", "mobile"],
       crossplay: false, isFree: true, minPlayers: 1, maxPlayers: 1, sessionLength: "kurz",
     },

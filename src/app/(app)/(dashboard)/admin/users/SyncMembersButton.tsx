@@ -1,4 +1,6 @@
 "use client";
+// Gleicht die Mitgliederliste mit dem Discord-Server ab. Das Ergebnis steht als eigene Zeile
+// unter der Suchleiste (das Eltern-Element ist flex-wrap).
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "@/components/icons";
@@ -11,37 +13,39 @@ export default function SyncMembersButton() {
   async function handleSync() {
     setLoading(true);
     setResult(null);
-    const res = await fetch("/api/admin/sync-members", { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-      const parts = [
-        `✅ ${data.total} Mitglieder`,
-        `${data.created} neu`,
-        `${data.updated} aktualisiert`,
-        data.merged > 0 ? `${data.merged} zusammengeführt` : null,
-        data.fixed  > 0 ? `${data.fixed} repariert`        : null,
-        data.markedLeft     > 0 ? `${data.markedLeft} als ausgetreten markiert` : null,
-        data.markedReturned > 0 ? `${data.markedReturned} zurückgekehrt`        : null,
-      ].filter(Boolean).join(" · ");
-      setResult(parts);
-      router.refresh();
-    } else {
-      setResult(`❌ ${data.error}`);
+    try {
+      const res = await fetch("/api/admin/sync-members", { method: "POST" });
+      const data = await res.json();
+      if (data.success) {
+        const parts = [
+          `✅ ${data.total} Mitglieder`,
+          `${data.created} neu`,
+          `${data.updated} aktualisiert`,
+          data.merged > 0 ? `${data.merged} zusammengeführt` : null,
+          data.fixed  > 0 ? `${data.fixed} repariert`        : null,
+          data.markedLeft     > 0 ? `${data.markedLeft} als ausgetreten markiert` : null,
+          data.markedReturned > 0 ? `${data.markedReturned} zurückgekehrt`        : null,
+        ].filter(Boolean).join(" · ");
+        setResult(parts);
+        router.refresh();
+      } else {
+        setResult(`❌ ${data.error ?? "Abgleich fehlgeschlagen"}`);
+      }
+    } catch {
+      setResult("❌ Abgleich fehlgeschlagen. Bitte noch einmal versuchen.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (
-    <div className="flex items-center gap-2">
-      {result && <span className="text-xs text-gray-400">{result}</span>}
-      <button
-        onClick={handleSync}
-        disabled={loading}
-        className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg border border-gray-700 transition-colors"
-      >
+    <>
+      <button type="button" onClick={handleSync} disabled={loading}
+        className="flex items-center gap-2 rounded-xl border border-line-strong px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-line disabled:opacity-50">
         <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-        {loading ? "Sync läuft..." : "Discord-Mitglieder sync"}
+        {loading ? "Gleicht ab …" : "Discord abgleichen"}
       </button>
-    </div>
+      <p role="status" className={result ? "basis-full text-xs text-gray-400" : "sr-only"}>{result}</p>
+    </>
   );
 }

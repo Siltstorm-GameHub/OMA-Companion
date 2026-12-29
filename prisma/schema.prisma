@@ -3327,7 +3327,10 @@ model ShareCardEvent {
   kind      String // event | result | wanderpokal | series | year | week | profile | rewind | replay
   targetId  String?
   userId    String? // wer geteilt hat bzw. wer über den Link kam (falls angemeldet)
-  action    String // share | download | copy | visit
+  action    String // share | download | copy | text | visit
+  variant   String? // bilder | reel | mein (nur Dialoge mit Folienauswahl)
+  target    String? // instagram | tiktok | shorts | whatsapp | discord (im Dialog gewähltes Ziel)
+  pages     String? // geteilte Folien in Reihenfolge, z.B. "haupt,verlauf,zahlen"
   createdAt DateTime @default(now())
 
   @@index([kind, createdAt])
@@ -3561,7 +3564,7 @@ model OmageddonSeason {
   rankingJson String
 }
 
-/// Freiwillige Rückmeldung nach einem Lauf in der Testversion, höchstens eine je Lauf (lib/omageddon/feedback.ts).
+/// Freiwillige Rückmeldung nach einem Lauf, höchstens eine je Lauf (lib/omageddon/feedback.ts).
 /// Themen-Kennungen stehen in feedback-shared.ts. wave/won meldet der Browser, sie dienen nur der Einordnung.
 model OmageddonFeedback {
   id             String   @id @default(cuid())

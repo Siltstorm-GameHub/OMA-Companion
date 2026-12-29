@@ -18,7 +18,7 @@ import { getStoryEvents } from "@/lib/omageddon/story-events";
 import { weeklyRun } from "@/lib/omageddon/weekly";
 import { hasMinRole } from "@/lib/roles";
 
-export const metadata = { title: "OMAgeddon (Testversion) | Games | OMA" };
+export const metadata = { title: "OMAgeddon | Games | OMA" };
 
 export default async function OmageddonPage() {
   const session = await auth();

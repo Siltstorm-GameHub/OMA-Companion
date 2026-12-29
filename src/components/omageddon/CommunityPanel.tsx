@@ -1,9 +1,9 @@
 // ============================================
-// OMAgeddon — Inhalt des Fensters „Community-Ziel“ auf dem Startbildschirm: Ziele, Testversion-Hinweis, Geschichten
+// OMAgeddon — Inhalt des Fensters „Community-Ziel“ auf dem Startbildschirm: Ziele, Rückmeldung, Geschichten
 // ============================================
 
 import Link from "next/link";
-import { Check, FlaskConical, Pencil, Play, ScrollText, Users } from "lucide-react";
+import { Check, MessageCircle, Pencil, Play, ScrollText, Users } from "lucide-react";
 import { SpecialGoalCard } from "@/components/goals/SpecialGoals";
 import { GoalBar } from "@/components/goals/GoalBar";
 import { GAME_GOALS_START } from "@/lib/game-goals/rules";
@@ -49,8 +49,8 @@ export function CommunityPanel({ goal, specials, stories, events, player: { prog
         {specials.map((g) => <SpecialGoalCard key={g.id} goal={g} />)}
         <MonthGoal goal={goal} />
         <section className="flex items-center gap-3 rounded-2xl bg-black/50 p-3 text-sm">
-          <FlaskConical size={22} className="shrink-0 text-coin" aria-hidden />
-          <p className="grow"><b className="block">OMAgeddon ist noch eine Testversion</b>Was fällt dir auf?</p>
+          <MessageCircle size={22} className="shrink-0 text-coin" aria-hidden />
+          <p className="grow"><b className="block">Idee oder Fehler?</b>Wir bauen OMAgeddon weiter aus.</p>
           <Link href="/funktionen/omageddon" className={PILL}>Sag Bescheid</Link>
         </section>
       </div>

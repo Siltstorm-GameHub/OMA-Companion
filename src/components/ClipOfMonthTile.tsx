@@ -4,6 +4,7 @@ import { Clapperboard, Play, Trophy } from "@/components/icons";
 import { NewContentPing } from "@/components/NewContentPing";
 import HubTile, { type HubRow } from "@/components/HubTile";
 import { berlinDayDiff } from "@/lib/event-display";
+import { rotateTied } from "@/lib/clip-home";
 import TwitchClipEmbed from "@/components/TwitchClipEmbed";
 
 export type WinnerClip = {
@@ -32,7 +33,7 @@ export type ActiveClipContest = {
 export type YearWinner = {
   contestId: string;
   year: number;
-  /** Bei Gleichstand mehrere — groß steht der erste */
+  /** Bei Gleichstand mehrere — groß stehen sie abwechselnd (lib/clip-home.ts → rotateTied) */
   clips: WinnerClip[];
   votes: number | null;
   /** "big": groß in der Kachel · "row": goldene erste Zeile */
@@ -80,23 +81,29 @@ const daysLeftLabel = (endsAt: Date, now: Date) => {
   return `noch ${d} Tage`;
 };
 
-const votesLabel = (n: number) => `${n} ${n === 1 ? "Stimme" : "Stimmen"}`;
+/** Stimmenzahl erst ab so vielen zeigen — "1 Stimme" macht einen Sieg klein */
+const MIN_VOTES_SHOWN = 3;
+const votesLabel = (n: number | null | undefined) => (n != null && n >= MIN_VOTES_SHOWN ? `${n} Stimmen` : null);
+/** Höchstens so viele Zeilen unter dem Clip */
+const MAX_ROWS = 3;
 
 /**
- * Startseiten-Kachel "Clip des Monats" im selben Gerüst wie die Events-Kachel (HubTile):
+ * Startseiten-Kachel "Clip des Monats" im selben Gerüst wie die Events-Kachel (HubTile), ab lg quer:
  * fest der Sieger-Clip (kein Karussell mehr), darunter Platz 2 und 3. Läuft gerade eine Abstimmung, steht sie vorne.
  * Nach der Wahl zum Clip des Jahres steht deren Sieger erst groß in der Kachel (der Monatssieger rückt in die
  * Zeilen), danach noch eine Weile als goldene erste Zeile — eine laufende Abstimmung verdrängt er nie.
  */
-export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId, active, ranking, yearWinner, nowIso, embedParent }: Props) {
+export default function ClipOfMonthTile({ winners: tiedWinners, monthLabel, finishedContestId, active, ranking, yearWinner, nowIso, embedParent }: Props) {
   const now = new Date(nowIso);
+  // Gleichstand: die Sieger wechseln sich vorne ab
+  const winners = rotateTied(tiedWinners, now);
   const winner = winners[0] ?? null;
   const showVoting = !!active;
   const voteHref = active?.kind === "year" ? "/clip-des-jahres" : "/clip-des-monats";
   const voteTitle = active?.kind === "year" ? `Clip des Jahres ${active.label}` : active ? `Clip des Monats ${active.label}` : "";
 
   // Groß gezeigt: Jahressieger (frisch, keine Abstimmung) oder Monatssieger
-  const year = yearWinner && yearWinner.clips.length > 0 ? yearWinner : null;
+  const year = yearWinner && yearWinner.clips.length > 0 ? { ...yearWinner, clips: rotateTied(yearWinner.clips, now) } : null;
   const yearBig = !showVoting && !!year && year.phase === "big";
   const shownAll = yearBig ? year!.clips : winners;
   const shown = shownAll[0] ?? null;
@@ -156,7 +163,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
   const main = showVoting ? (
     <>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-white leading-tight">
+        <p className="truncate text-[15px] font-bold text-white leading-tight lg:line-clamp-3 lg:whitespace-normal xl:text-lg">
           {active!.kind === "year" ? <>Welcher Clip wird Clip des Jahres {active!.label}?</> : <>Welcher Clip gewinnt den {active!.label}?</>}
         </p>
         <p className="truncate text-xs text-muted">{active!.nominationCount} Clips im Rennen · {daysLeftLabel(new Date(active!.votingEndsAt), now)}</p>
@@ -166,9 +173,9 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
   ) : shown ? (
     <>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-white leading-tight">{shown.clipTitle ?? shownPill}</p>
+        <p className="truncate text-[15px] font-bold text-white leading-tight lg:line-clamp-3 lg:whitespace-normal xl:text-lg">{shown.clipTitle ?? shownPill}</p>
         <p className="truncate text-xs text-muted">
-          {creatorOf(shown)}{shownVotes != null && <> · {votesLabel(shownVotes)}</>}
+          {creatorOf(shown)}{votesLabel(shownVotes) && <> · {votesLabel(shownVotes)}</>}
           {shownAll.length > 1 && <> · geteilter 1. Platz</>}
         </p>
       </div>
@@ -179,7 +186,7 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
   ) : (
     <>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-white leading-tight">Noch keine Clips</p>
+        <p className="truncate text-[15px] font-bold text-white leading-tight lg:line-clamp-3 lg:whitespace-normal xl:text-lg">Noch keine Clips</p>
         <p className="truncate text-xs text-muted">Reich deinen besten Moment ein.</p>
       </div>
       <Link href="/clip-des-monats" className={`${BTN} border border-line bg-line text-gray-300 hover:bg-line`}>Ansehen</Link>
@@ -191,18 +198,25 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
     key: "year-winner", href: "/clip-des-jahres",
     lead: <span className="inline-flex items-center gap-0.5 text-yellow-300"><Trophy className="w-3 h-3" aria-hidden />{year.year}</span>,
     label: year.clips[0].clipTitle ?? `Clip des Jahres ${year.year}`,
-    hint: <span className="text-yellow-300/80">Clip des Jahres</span>,
+    hint: <span className="text-yellow-300/80 lg:hidden xl:inline">Clip des Jahres</span>,
   }] : [];
+  // Steht der Jahressieger groß: die Mitsieger bei Gleichstand als goldene Zeilen
+  const yearTiedRows: HubRow[] = yearBig ? year!.clips.slice(1).map((c): HubRow => ({
+    key: `year-tied-${c.id}`, href: "/clip-des-jahres",
+    lead: <span className="inline-flex items-center gap-0.5 text-yellow-300"><Trophy className="w-3 h-3" aria-hidden />#1</span>,
+    label: c.clipTitle ?? `Clip des Jahres ${year!.year}`,
+    hint: <span className="text-yellow-300/80 lg:hidden xl:inline">Clip des Jahres</span>,
+  })) : [];
   const lastMonthRow: HubRow[] = winner
     ? [{ key: "last-winner", href: "/clip-des-monats", lead: <span className="text-yellow-300">{monthLabel.slice(0, 3)}</span>, label: winner.clipTitle ?? "Clip des Monats", hint: <span className="text-gray-500">Sieger</span> }]
     : [];
 
-  // Zeilen: im Abstimmungsmodus Jahressieger + Sieger des Vormonats; steht der Jahressieger groß, der Monatssieger;
-  // sonst Jahressieger + Platz 2 und 3. Höchstens zwei Zeilen.
+  // Zeilen: im Abstimmungsmodus Jahressieger + Sieger des Vormonats; steht der Jahressieger groß, seine Mitsieger
+  // und der Monatssieger; sonst Jahressieger + die nächsten Plätze. Höchstens MAX_ROWS (Abstimmung: zwei).
   const rows: HubRow[] = (showVoting
     ? [...yearRow, ...(active!.kind === "month" ? lastMonthRow : [])]
     : yearBig
-      ? lastMonthRow
+      ? [...yearTiedRows, ...lastMonthRow]
       : [
           ...yearRow,
           // Ohne den oben gezeigten Sieger (bei Gleichstand steht er nicht zwingend an Stelle 0 der Rangliste)
@@ -220,18 +234,21 @@ export default function ClipOfMonthTile({ winners, monthLabel, finishedContestId
             };
           }),
         ]
-  ).slice(0, 2);
+  ).slice(0, MAX_ROWS);
 
   return (
     <HubTile
       ariaLabel={showVoting ? voteTitle : yearBig ? shownPill : "Clip des Monats"}
       accent="violet"
+      stage
+      wideMedia
       highlighted={showVoting}
       className="animate-slide-up stagger-2"
       media={media}
       main={main}
       rows={rows}
-      placeholderRow={{ label: "Clip einreichen", href: "/clip-des-monats#einreichen" }}
+      // Nur während der Abstimmung — sonst stünde "Clip einreichen" doppelt da (Fußzeile)
+      placeholderRow={showVoting ? { label: "Clip einreichen", href: "/clip-des-monats#einreichen" } : undefined}
       footer={{ label: showVoting ? "Alle Clips ansehen" : "Clip einreichen", href: showVoting ? voteHref : "/clip-des-monats#einreichen" }}
     />
   );

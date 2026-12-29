@@ -1,14 +1,15 @@
-import { SHARE_FORMATS, type ShareFormat } from "@/lib/share-card/kinds";
-import { raceState, type RaceData } from "@/lib/share-card/series-race";
+import { cardLayout, SHARE_FORMATS, type ShareFormat } from "@/lib/share-card/kinds";
+import { journeyState, raceState, type RaceData } from "@/lib/share-card/series-race";
 import { formatDecimal } from "@/lib/format-number";
+import { CARD_FONT } from "./slide-canvas";
 
 /**
- * Zeichnet das Platzierungs-Rennen einer Reihe auf einen Canvas — für die Live-Vorschau und die Aufnahme
- * (ReelPanel). Aufbau wie die Bildkarten (lib/share-card/frame.tsx): Kopf, Inhalt, Fuß mit QR-Code,
- * in Storys innerhalb der sicheren Zone.
+ * Zeichnet das Platzierungs-Rennen (drawRace) und den eigenen Weg (drawJourney) auf einen Canvas — für die
+ * Live-Vorschau und die Aufnahme (ReelPanel). Rahmen mit Kopf und Fuß kommt als fertiges Bild vom Server (?p=leer),
+ * die Schrift ist die der Bildkarten: So geht die Animation nahtlos in die Folien über.
  */
 
-export interface RaceImages { logo: HTMLImageElement | null; qr: HTMLImageElement | null; avatars: (HTMLImageElement | null)[] }
+export interface RaceImages { avatars: (HTMLImageElement | null)[] }
 
 const load = (src: string | null) => new Promise<HTMLImageElement | null>(resolve => {
   if (!src) { resolve(null); return; }
@@ -19,8 +20,7 @@ const load = (src: string | null) => new Promise<HTMLImageElement | null>(resolv
 });
 
 export async function loadRaceImages(data: RaceData): Promise<RaceImages> {
-  const [logo, qr, ...avatars] = await Promise.all([load("/brand/logo-256.png"), load(data.qr), ...data.people.map(p => load(p.avatar))]);
-  return { logo, qr, avatars };
+  return { avatars: await Promise.all(data.people.map(p => load(p.avatar))) };
 }
 
 const MEDALS = ["#fbbf24", "#d1d5db", "#d97706"];
@@ -44,55 +44,74 @@ function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, ma
   ctx.fillText(t, x, y);
 }
 
-export function drawRace(ctx: CanvasRenderingContext2D, data: RaceData, images: RaceImages, format: ShareFormat, t: number, family: string) {
+/** Rahmen in voller Größe, der Inhalt im Layout der Karte (bei „short“ verkleinert) */
+function onCard(ctx: CanvasRenderingContext2D, base: HTMLImageElement | null, format: ShareFormat, draw: (inner: "story" | "post") => void) {
+  const { width, height } = SHARE_FORMATS[format], layout = cardLayout(format);
+  ctx.globalAlpha = 1;
+  if (base) ctx.drawImage(base, 0, 0, width, height);
+  else { ctx.fillStyle = "#0f0d1c"; ctx.fillRect(0, 0, width, height); }
+  ctx.save();
+  ctx.transform(layout.scale, 0, 0, layout.scale, layout.x, layout.y);
+  draw(layout.format);
+  ctx.restore();
+}
+
+export const drawRace = (ctx: CanvasRenderingContext2D, data: RaceData, images: RaceImages, base: HTMLImageElement | null, format: ShareFormat, t: number) =>
+  onCard(ctx, base, format, inner => race(ctx, data, images, inner, t));
+export const drawJourney = (ctx: CanvasRenderingContext2D, data: RaceData, images: RaceImages, base: HTMLImageElement | null, format: ShareFormat, t: number) =>
+  onCard(ctx, base, format, inner => journey(ctx, data, images, inner, t));
+
+type SetFont = (size: number, weight?: number) => void;
+
+/** Titel und Zeitleiste; liefert den freien Bereich darunter */
+function drawFrame(ctx: CanvasRenderingContext2D, data: RaceData, format: "story" | "post", step: number): { top: number; bottom: number; font: SetFont } {
   const f = SHARE_FORMATS[format];
   const story = format === "story";
   const { width: W, height: H } = f;
-  const font = (size: number, weight = 700) => { ctx.font = `${weight} ${size}px ${family}`; };
-  const visible = story ? 8 : 6;
-  const st = raceState(data, t, visible);
+  const font: SetFont = (size, weight = 700) => { ctx.font = `${weight} ${size}px ${CARD_FONT}`; };
 
-  ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
-  bg.addColorStop(0, "#06080f"); bg.addColorStop(0.55, "#0f0d1c"); bg.addColorStop(1, "#0c0a16");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(200, H * 0.45, 0, 200, H * 0.45, 620);
-  glow.addColorStop(0, alpha(data.accent, 0.26)); glow.addColorStop(1, alpha(data.accent, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
 
-  // Kopf
-  let y = f.safeTop + (story ? 10 : 0);
-  if (images.logo) { ctx.save(); box(ctx, PAD, y, 84, 84, 20); ctx.clip(); ctx.drawImage(images.logo, PAD, y, 84, 84); ctx.restore(); }
-  ctx.fillStyle = "#fff"; font(30, 800); ctx.fillText("OLD MASTERS ALLY", PAD + 106, y + 36);
-  ctx.fillStyle = data.accent; font(26); ctx.fillText(st.outro && data.finished ? "ENDSTAND" : "DER WEG AN DIE SPITZE", PAD + 106, y + 72);
-  y += 84 + (story ? 92 : 78);
+  let y = f.safeTop + (story ? 10 : 0) + 84 + (story ? 92 : 78);
   // Lange Namen erst verkleinern, dann kürzen
   let titleSize = story ? 66 : 58;
   font(titleSize, 800);
   while (titleSize > 40 && ctx.measureText(data.title).width > W - 2 * PAD) font(titleSize -= 2, 800);
   ctx.fillStyle = "#fff"; text(ctx, data.title, PAD, y, W - 2 * PAD);
   y += story ? 54 : 48;
-  ctx.fillStyle = DIM; font(32, 600);
-  text(ctx, `${data.subtitle}  ·  ${data.steps[st.step].label}`, PAD, y, W - 2 * PAD);
+  // Rechts steht, was die Zahlen bedeuten
+  ctx.textAlign = "right"; ctx.fillStyle = DIM; font(28, 600);
+  text(ctx, data.unit, W - PAD, y, 260);
+  const unitW = Math.min(260, ctx.measureText(data.unit).width);
+  ctx.textAlign = "left"; font(32, 600);
+  text(ctx, `${data.subtitle}  ·  ${data.steps[step].label}`, PAD, y, W - 2 * PAD - unitW - 30);
 
-  // Zeitleiste: ein Abschnitt je Termin
+  // Zeitleiste: ein Abschnitt je Termin bzw. Match
   y += 30;
   const n = data.steps.length, gap = n > 30 ? 2 : 6, seg = (W - 2 * PAD - gap * (n - 1)) / n;
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = i <= st.step ? data.accent : "rgba(255,255,255,0.14)";
+    ctx.fillStyle = i <= step ? data.accent : "rgba(255,255,255,0.14)";
     box(ctx, PAD + i * (seg + gap), y, seg, 10, 5); ctx.fill();
   }
   y += story ? 52 : 40;
 
-  // Zeilen
-  const footH = story ? 200 : 170;
-  const footY = H - f.safeBottom - (story ? 20 : 0) - footH;
-  const rowH = (footY - (story ? 34 : 26) - y) / visible;
+  // Fuß wie in frame.tsx: QR-Code, Innenabstand und Rand
+  const bottom = H - f.safeBottom - (story ? 20 + 242 : 202);
+  return { top: y, bottom, font };
+}
+
+function race(ctx: CanvasRenderingContext2D, data: RaceData, images: RaceImages, format: "story" | "post", t: number) {
+  const { width: W } = SHARE_FORMATS[format];
+  const story = format === "story";
+  const visible = story ? 8 : 6;
+  const st = raceState(data, t, visible);
+  const { top: y, bottom, font } = drawFrame(ctx, data, format, st.step);
+
+  const rowH = (bottom - (story ? 34 : 26) - y) / visible;
   const h = rowH - 12, av = Math.min(h - 14, 84);
+  // Ist weniger besser, hat der kleinste Wert den längsten Balken
+  const share = (v: number) => Math.min(1, Math.max(0, data.low ? (v > 0 ? st.min / v : 1) : v / st.max));
   // Wer aufsteigt, zieht vorn vorbei
   for (const it of [...st.items].sort((a, b) => b.slot - a.slot)) {
     const p = data.people[it.p];
@@ -102,7 +121,7 @@ export function drawRace(ctx: CanvasRenderingContext2D, data: RaceData, images: 
     box(ctx, PAD, ry, W - 2 * PAD, h, 24); ctx.fillStyle = "#171527"; ctx.fill();
     ctx.save(); box(ctx, PAD, ry, W - 2 * PAD, h, 24); ctx.clip();
     ctx.fillStyle = win ? "rgba(251,191,36,0.34)" : p.me ? "rgba(45,212,191,0.34)" : alpha(data.accent, 0.24);
-    ctx.fillRect(PAD, ry, (W - 2 * PAD) * Math.max(0, it.points) / st.max, h);
+    ctx.fillRect(PAD, ry, (W - 2 * PAD) * share(it.points), h);
     ctx.restore();
     if (win || p.me) { box(ctx, PAD, ry, W - 2 * PAD, h, 24); ctx.strokeStyle = win ? "#fbbf24" : "rgba(45,212,191,0.7)"; ctx.lineWidth = 3; ctx.stroke(); }
 
@@ -133,15 +152,80 @@ export function drawRace(ctx: CanvasRenderingContext2D, data: RaceData, images: 
     text(ctx, p.name, nx, mid + 13, right - nx);
     ctx.globalAlpha = 1;
   }
+}
 
-  // Fuß
-  box(ctx, PAD, footY, W - 2 * PAD, footH, 32); ctx.fillStyle = "#1a1828"; ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.10)"; ctx.lineWidth = 2; ctx.stroke();
-  const q = footH - 40;
-  if (images.qr) ctx.drawImage(images.qr, PAD + 20, footY + 20, q, q);
-  const fx = PAD + (images.qr ? q + 52 : 32);
-  const winners = data.steps[n - 1].rows.filter(r => r.rank === 1).map(r => data.people[r.p].name);
-  ctx.fillStyle = "#fff"; font(36, 800);
-  text(ctx, st.outro && data.finished && winners.length ? `Gewonnen: ${winners.join(" & ")}` : data.finished ? "Schau dir die Reihe an" : "Spiel beim nächsten Termin mit", fx, footY + footH / 2 - 4, W - PAD - 28 - fx);
-  ctx.fillStyle = DIM; font(25, 500); text(ctx, data.link, fx, footY + footH / 2 + 40, W - PAD - 28 - fx);
+/** Eigener Weg: großer Platz oben, darunter die Linie der eigenen Platzierungen */
+function journey(ctx: CanvasRenderingContext2D, data: RaceData, images: RaceImages, format: "story" | "post", t: number) {
+  const st = journeyState(data, t);
+  if (!st) return;
+  const { width: W } = SHARE_FORMATS[format];
+  const story = format === "story";
+  const TEAL = "#2dd4bf";
+  const me = data.people.findIndex(p => p.me);
+  const { top, bottom, font } = drawFrame(ctx, data, format, st.step);
+
+  // Person und Platz
+  const cardH = story ? 260 : 210, av = cardH - 70;
+  box(ctx, PAD, top, W - 2 * PAD, cardH, 32); ctx.fillStyle = "#171527"; ctx.fill();
+  ctx.strokeStyle = "rgba(45,212,191,0.6)"; ctx.lineWidth = 3; ctx.stroke();
+  const ax = PAD + 35 + av / 2, mid = top + cardH / 2;
+  ctx.save(); ctx.beginPath(); ctx.arc(ax, mid, av / 2, 0, Math.PI * 2); ctx.clip();
+  const img = images.avatars[me];
+  if (img) ctx.drawImage(img, ax - av / 2, mid - av / 2, av, av);
+  else { ctx.fillStyle = "#2b2840"; ctx.fillRect(ax - av / 2, mid - av / 2, av, av); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; font(av * 0.42, 800); ctx.fillText(data.people[me].name.slice(0, 1).toUpperCase(), ax, mid + av * 0.15); }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(ax, mid, av / 2, 0, Math.PI * 2); ctx.strokeStyle = TEAL; ctx.lineWidth = 6; ctx.stroke();
+
+  const right = W - PAD - 40;
+  ctx.textAlign = "right"; ctx.fillStyle = (st.rank && MEDALS[st.rank - 1]) || "#fff"; font(story ? 130 : 110, 800);
+  const place = st.rank ? `${st.rank}.` : "–";
+  ctx.fillText(place, right, mid + (story ? 30 : 24));
+  const placeW = Math.max(150, ctx.measureText(place).width);
+  ctx.fillStyle = DIM; font(26, 600); ctx.fillText(st.rank ? `von ${st.total}` : "noch nicht dabei", right, mid + (story ? 84 : 72));
+  ctx.textAlign = "left";
+  const nx = ax + av / 2 + 30, nw = right - placeW - 40 - nx;
+  ctx.fillStyle = "#fff"; font(46, 800); text(ctx, data.people[me].name, nx, mid - 12, nw);
+  const moved = st.delta && !st.outro ? `${st.delta > 0 ? "▲" : "▼"} ${Math.abs(st.delta)}` : "";
+  ctx.fillStyle = DIM; font(32, 600);
+  const pts = `${st.pos % 1 && !data.low ? Math.round(st.points) : formatDecimal(st.points)} ${data.unit}`;
+  if (st.rank) text(ctx, pts, nx, mid + 42, nw - (moved ? 100 : 0));
+  if (moved && st.delta) {
+    const x = nx + Math.min(nw - 100, ctx.measureText(pts).width) + 24;
+    ctx.fillStyle = st.delta > 0 ? "#4ade80" : "#fca5a5"; font(30); ctx.fillText(moved, x, mid + 42);
+  }
+
+  // Linie: oben Platz 1. Die Skala reicht bis zum schlechtesten eigenen Platz
+  const known = st.ranks.filter((r): r is number => r !== null);
+  const worst = Math.max(3, ...known);
+  const cx = PAD + 74, cw = W - PAD - 40 - cx;
+  const cy = top + cardH + (story ? 70 : 54), ch = bottom - (story ? 80 : 60) - cy;
+  const X = (i: number) => cx + (st.ranks.length < 2 ? 0 : (cw * i) / (st.ranks.length - 1));
+  const Y = (r: number) => cy + (ch * (r - 1)) / (worst - 1);
+  const every = Math.ceil(worst / (story ? 8 : 6));
+  ctx.textAlign = "right"; font(26, 700);
+  for (let r = 1; r <= worst; r += every) {
+    ctx.strokeStyle = r === 1 ? "rgba(251,191,36,0.45)" : "rgba(255,255,255,0.10)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, Y(r)); ctx.lineTo(cx + cw, Y(r)); ctx.stroke();
+    ctx.fillStyle = r === 1 ? "#fbbf24" : DIM; ctx.fillText(`${r}.`, cx - 22, Y(r) + 9);
+  }
+  const points: { x: number; y: number; rank: number; at: number }[] = [];
+  st.ranks.forEach((r, i) => { if (r !== null) points.push({ x: X(i), y: Y(r), rank: r, at: i }); });
+  const done = points.filter(p => p.at <= st.pos);
+  let tip = done[done.length - 1];
+  const next = points[done.length];
+  ctx.strokeStyle = TEAL; ctx.lineWidth = 10; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.beginPath();
+  done.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  if (tip && next) {
+    const k = (st.pos - tip.at) / (next.at - tip.at);
+    tip = { ...tip, x: tip.x + (next.x - tip.x) * k, y: tip.y + (next.y - tip.y) * k };
+    ctx.lineTo(tip.x, tip.y);
+  }
+  ctx.stroke();
+  const dot = (x: number, y: number, r: number, color: string) => {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "#0f0d1c"; ctx.lineWidth = 4; ctx.stroke();
+  };
+  if (points.length <= 20) for (const p of done) dot(p.x, p.y, 11, MEDALS[p.rank - 1] ?? TEAL);
+  if (tip) dot(tip.x, tip.y, 20, st.outro ? MEDALS[tip.rank - 1] ?? TEAL : TEAL);
+  ctx.textAlign = "left";
 }

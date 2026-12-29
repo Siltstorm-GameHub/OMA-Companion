@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import type { ResetCounts } from "@/lib/omageddon/reset";
 import { RESET_WORD } from "@/lib/omageddon/reset-shared";
 
-const KEPT = ["Ausgezahlte Münzen und Rang-Punkte. Den Wochenlauf dieser Woche bezahlt niemand doppelt.", "Community-Ziele mit ihrem Stand und allem, was ihr zusammen freigeschaltet habt", "Rückmeldungen zur Testversion"];
+const KEPT = ["Ausgezahlte Münzen und Rang-Punkte. Den Wochenlauf dieser Woche bezahlt niemand doppelt.", "Community-Ziele mit ihrem Stand und allem, was ihr zusammen freigeschaltet habt", "Rückmeldungen der Mitglieder"];
 const CARD = "rounded-card border border-line bg-surface p-4";
 
 export default function OmageddonReset({ counts }: { counts: ResetCounts }) {

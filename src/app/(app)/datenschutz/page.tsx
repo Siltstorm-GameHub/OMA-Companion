@@ -54,7 +54,7 @@ export default function DatenschutzPage() {
         </li>
         <li>Beiträge, Kommentare, Ideen, Berichte, Fotos und Clips, die du selbst einstellst</li>
         <li>
-          Freiwillige Rückmeldungen zur Testversion von OMAgeddon, zusammen mit Figur, Waffe und Ergebnis des Laufs
+          Freiwillige Rückmeldungen zu OMAgeddon, zusammen mit Figur, Waffe und Ergebnis des Laufs
           (nur für Admins sichtbar)
         </li>
         <li>Zeitpunkt deiner letzten Aktivität (für den Online-Status)</li>
