@@ -30,6 +30,17 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "blocks", kind: "update",
+    text: "Die Versus-Seite und die Turniere von OMA Blocks sehen jetzt aus wie das Spiel selbst. Du siehst sofort, wer auf dich wartet, und im Turnier, wie es für dich steht.",
+    details:
+      "- **Versus:** Offene Räume zeigen ihre acht Plätze. Den Raumcode tippst oder fügst du an einer Stelle ein und wählst dann „Beitreten“ oder „Zuschauen“.\n" +
+      "- Ist niemand da, eröffnest du einen Raum oder spielst solange solo.\n" +
+      "- **Turnier:** Ganz oben steht dein Platz und was dir fürs Finale fehlt. Eine Leiste zeigt, ob Vorrunde oder Finale läuft.\n" +
+      "- Im Warteraum läuft der Countdown groß, und du siehst, wer noch fehlt.\n" +
+      "- Nach jeder Runde zeigen die Tabellen, wie viele Punkte dazukamen und wer gestiegen oder gefallen ist.\n" +
+      "- Am Ende gibt es eine Siegerehrung mit Treppchen und Konfetti, auch auf der Event-Seite.",
+  },
+  {
     date: "2026-12-28", feature: "blocks", kind: "neu",
     text: "Bei OMA Blocks Versus kannst du jetzt zuschauen. Du siehst alle Felder groß nebeneinander und kannst jederzeit einsteigen, auch mitten in der Runde.",
     details:

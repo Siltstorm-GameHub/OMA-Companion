@@ -5,13 +5,14 @@ import { shareText } from "@/components/games/share-text";
 import { ArrowLeft, Check, Crown, Eye, Play, Plus, Send, Settings } from "@/components/icons";
 import { RotateCcw } from "lucide-react";
 import { MAX_ROOM_PLAYERS, type RoomPlayer, type RoomState } from "@/lib/blocks/protocol";
+import { pointsForPlace } from "@/lib/blocks/tournament-shared";
 import { CARD, Face, Facts, GO, ROUND, SEC, SOFT, TITLE } from "./ui";
 
 export function invite(code: string): void {
   void shareText("Spiel mit mir OMA Blocks! Hier geht es in meinen Raum:", `${window.location.origin}/games/blocks/versus?raum=${code}`, "Einladungslink kopiert");
 }
 
-const names = (list: string[]) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} und ${list.at(-1)}`);
+export const names = (list: string[]) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} und ${list.at(-1)}`);
 
 /** Knopf „Bereit“ bzw. „Nochmal“ und wer schon dabei ist. Kennt der Server das noch nicht, startet wie früher der Host. */
 function ReadyButton({ room, me, again = false, onReady, onStart }: { room: RoomState; me: RoomPlayer; again?: boolean; onReady: (on: boolean) => void; onStart: () => void }) {
@@ -108,8 +109,27 @@ export interface EndInfo { round: number; seconds: number; placed: Placed[]; min
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const STEP = { 1: ["h-32 short:h-20 lg:h-44", "bg-coin", 74], 2: ["h-20 short:h-14 lg:h-28", "bg-[#cbd5e1]", 58], 3: ["h-14 short:h-10 lg:h-18", "bg-[#dd8a48]", 58] } as const;
 
+/** Treppchen für die Plätze 1 bis 3, für eine Runde und fürs ganze Turnier */
+export function PodiumSteps({ placed, meId, points = false }: { placed: { id: string; place: number; name: string; image: string | null }[]; meId: string | null; /** Turnier: Punkte dieser Runde dazuschreiben */ points?: boolean }) {
+  return (
+    <ol className="flex items-end justify-center gap-2">
+      {[2, 1, 3].flatMap((n) => placed.filter((p) => p.place === n)).map((p) => {
+        const [height, color, size] = STEP[p.place as 1 | 2 | 3];
+        return (
+          <li key={p.id} className="flex min-w-0 max-w-36 flex-1 flex-col items-center text-center">
+            {p.place === 1 && <Crown aria-hidden className="size-8 fill-coin text-coin short:size-5" />}
+            <Face src={p.image} name={p.name} size={size} className="border-2 border-white short:size-10! short:text-sm!" />
+            <span className="my-1.5 w-full truncate text-sm font-bold">{p.id === meId ? "Du" : p.name}{points && <span className="block text-primary">+{pointsForPlace(p.place)} Punkte</span>}</span>
+            <span className={`grid w-full origin-bottom place-items-start justify-center rounded-t-xl border-t-4 border-white/50 pt-1.5 text-4xl font-extrabold text-[#1c1230] short:text-2xl animate-[podium-rise_500ms_ease-out] ${height} ${color}`}><span className="sr-only">Platz </span>{p.place}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function Podium({ end, room, me, onPlay, onReady, onStart, onBack }: RoomProps & { end: EndInfo; onBack: () => void }) {
-  const top = [2, 1, 3].flatMap((n) => end.placed.filter((p) => p.place === n)), rest = end.placed.filter((p) => p.place > 3);
+  const top = end.placed.filter((p) => p.place <= 3), rest = end.placed.filter((p) => p.place > 3);
   const winner = end.placed.find((p) => p.place === 1), mine = end.placed.find((p) => p.id === me?.id);
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-4 px-4 py-2 short:grid short:max-w-3xl short:grid-cols-2 short:content-center short:items-center">
@@ -118,20 +138,8 @@ export function Podium({ end, room, me, onPlay, onReady, onStart, onBack }: Room
           <h1 className={`${TITLE} text-5xl text-balance short:text-2xl`}>{!winner ? "Runde vorbei" : winner.id === me?.id ? "Du gewinnst!" : `${winner.name} gewinnt!`}</h1>
           <p className="mt-2.5 text-sm font-bold short:mt-1">{mine && mine.place > 1 ? `Du bist auf Platz ${mine.place}. ` : ""}Runde {end.round}, {clock(end.seconds)} Minuten</p>
         </div>
-        <ol className="flex items-end justify-center gap-2">
-          {top.map((p) => {
-            const [height, color, size] = STEP[p.place as 1 | 2 | 3];
-            return (
-              <li key={p.id} className="flex min-w-0 max-w-36 flex-1 flex-col items-center text-center">
-                {p.place === 1 && <Crown aria-hidden className="size-8 fill-coin text-coin short:size-5" />}
-                <Face src={p.image} name={p.name} size={size} className="border-2 border-white short:size-10! short:text-sm!" />
-                <span className="my-1.5 w-full truncate text-sm font-bold">{p.id === me?.id ? "Du" : p.name}</span>
-                <span className={`grid w-full origin-bottom place-items-start justify-center rounded-t-xl border-t-4 border-white/50 pt-1.5 text-4xl font-extrabold text-[#1c1230] short:text-2xl animate-[podium-rise_500ms_ease-out] ${height} ${color}`}><span className="sr-only">Platz </span>{p.place}</span>
-              </li>
-            );
-          })}
-        </ol>
-        {rest.length > 0 && <ol className={`${CARD} rounded-t-none px-4 py-2`}>{rest.map((p) => <li key={p.id} className="flex items-center gap-2.5 py-1 font-bold"><span className="w-5">{p.place}.</span><Face src={p.image} name={p.name} size={26} /><span className="min-w-0 flex-1 truncate">{p.id === me?.id ? "Du" : p.name}</span>{p.out !== null && <span className={`text-xs ${SOFT}`}>raus nach {clock(p.out)}</span>}</li>)}</ol>}
+        <PodiumSteps placed={top} meId={me?.id ?? null} points={!!room.tour} />
+        {rest.length > 0 && <ol className={`${CARD} rounded-t-none px-4 py-2`}>{rest.map((p) => <li key={p.id} className="flex items-center gap-2.5 py-1 font-bold"><span className="w-5">{p.place}.</span><Face src={p.image} name={p.name} size={26} /><span className="min-w-0 flex-1 truncate">{p.id === me?.id ? "Du" : p.name}</span>{room.tour && <span className="text-sm text-primary">+{pointsForPlace(p.place)}</span>}{p.out !== null && <span className={`text-xs ${SOFT}`}>raus nach {clock(p.out)}</span>}</li>)}</ol>}
       </div>
       <div className="space-y-4">
         {end.mine && me && <section className={`${CARD} px-2 py-3`}><Facts items={[{ value: end.mine.sent, label: "geschickt" }, { value: end.mine.received, label: "bekommen" }, { value: end.mine.quads, label: "Vierer" }, { value: me.wins, label: me.wins === 1 ? "Sieg" : "Siege" }]} /></section>}

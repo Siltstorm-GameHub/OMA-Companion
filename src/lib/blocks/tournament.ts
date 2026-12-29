@@ -71,6 +71,18 @@ function standings(roster: string[], matches: MatchRow[]): Omit<StandingRow, "na
     .sort(compareRows);
 }
 
+/** Wie `standings`, dazu was die letzte Runde gebracht hat (Punkte, gestiegen oder gefallen). */
+function standingsWithChange(roster: string[], matches: MatchRow[]): Omit<StandingRow, "name" | "image">[] {
+  const now = standings(roster, matches), last = matches.at(-1);
+  if (!last) return now;
+  const before = standings(roster, matches.slice(0, -1)).map((r) => r.userId);
+  return now.map((r, i) => {
+    const place = last.players.find((p) => p.userId === r.userId)?.place;
+    // Nach der ersten Runde gibt es noch keinen Platz, von dem man kommt
+    return { ...r, gained: place ? pointsForPlace(place) : 0, moved: matches.length > 1 ? before.indexOf(r.userId) - i : 0 };
+  });
+}
+
 async function loadTournament(eventId: string) {
   return prisma.event.findUnique({
     where: { id: eventId },
@@ -141,14 +153,14 @@ export async function getTournamentState(eventId: string, viewerId: string | nul
   const named = (rows: Omit<StandingRow, "name" | "image">[]): StandingRow[] =>
     rows.map((r) => ({ ...r, name: users.get(r.userId)?.name ?? "Spieler", image: users.get(r.userId)?.image ?? null }));
 
-  const groupRaw = groupIds.map((ids, i) => standings(ids, gm.get(i) ?? []));
+  const groupRaw = groupIds.map((ids, i) => standingsWithChange(ids, gm.get(i) ?? []));
   const groups: StageView[] = groupRaw.map((rows, i) => ({
     label: groupLabel(i),
     rounds: t.groupRounds,
     roundsPlayed: gm.get(i)?.length ?? 0,
     rows: named(rows),
   }));
-  const finalRaw = finalists.length ? standings(finalists, fm) : [];
+  const finalRaw = finalists.length ? standingsWithChange(finalists, fm) : [];
   const final: StageView | null = finalists.length
     ? { label: "Finale", rounds: t.finalRounds, roundsPlayed: fm.length, rows: named(finalRaw) }
     : null;
