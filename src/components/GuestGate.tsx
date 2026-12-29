@@ -146,8 +146,8 @@ function GateModal({ opts, inviteUrl, onClose }: { opts: GateOptions; inviteUrl:
 export function GuestBanner() {
   const { isGuest, inviteUrl, openGate } = useGuestGate();
   const pathname = usePathname();
-  // Auf der Übersicht steht das Willkommen mit denselben Knöpfen direkt auf der Seite (GuestWelcome)
-  if (!isGuest || pathname === "/dashboard") return null;
+  // Auf der Übersicht (GuestWelcome) und auf „Wer wir sind“ stehen dieselben Knöpfe direkt auf der Seite
+  if (!isGuest || pathname === "/dashboard" || pathname === "/wir") return null;
 
   return (
     <div
@@ -270,6 +270,9 @@ export function GuestWelcome() {
           className="min-h-11 px-2 text-sm text-subtle underline underline-offset-2 hover:text-primary-fg transition-colors">
           Wie geht das?
         </button>
+        <Link href="/wir" className="inline-flex min-h-11 items-center px-2 text-sm text-subtle underline underline-offset-2 hover:text-primary-fg transition-colors">
+          Wer wir sind
+        </Link>
       </div>
     </section>
   );

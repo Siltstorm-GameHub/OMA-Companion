@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GateLink } from "@/components/GuestGate";
-import { ChevronRight, Clapperboard, Heart, History, Lightbulb, Sparkles, Trophy, Users } from "@/components/icons";
+import { ChevronRight, Clapperboard, Handshake, Heart, History, Lightbulb, Sparkles, Trophy, Users } from "@/components/icons";
 import WhatsAppLogo from "@/components/WhatsAppLogo";
 import PwaInstallButton from "@/components/PwaInstallButton";
 import RoadmapNewDot from "@/components/community/RoadmapNewDot";
@@ -88,6 +88,7 @@ export default async function CommunityPage() {
   const more = [
     { href: "/clip-galerie", label: "Clips", text: "Clip des Monats, Clip des Jahres und Galerie", icon: Clapperboard, dot: false },
     { href: "/rewind", label: "OMA Rewind", text: "Alle Monatsausgaben zum Nachschauen", icon: History, dot: false },
+    { href: "/wir", label: "Wer wir sind", text: "Unsere Geschichte und was uns wichtig ist, auch zum Weiterschicken", icon: Handshake, dot: false },
     { href: "/funktionen", label: "Funktionen", text: "Was die App kann, Neuigkeiten und Feedback", icon: Sparkles, dot: true },
   ];
 

@@ -110,7 +110,7 @@ export const MOBILE_NAV: NavItem[] = [
     href: "/community",
     label: "Community",
     icon: Handshake,
-    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/rewind", "/replay", "/hub", ...COMMUNITY_BOARD_PATHS],
+    alsoActiveOn: ["/leaderboard", "/community-board", "/teams", "/rewind", "/replay", "/wir", "/hub", ...COMMUNITY_BOARD_PATHS],
   },
   { href: "/profile", label: "Ich", icon: User, alsoActiveOn: ["/quests", "/points", "/benachrichtigungen"] },
 ];

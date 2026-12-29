@@ -72,6 +72,7 @@ export async function anonymizeUser(userId: string): Promise<void> {
         overlayClipsOptIn: false,
         overlayClipsOptOut: true,
         shareCardHidden: true,
+        officialMediaConsentAt: null,
         birthday: null,
         birthdayBoostUntil: null,
         bio: null,

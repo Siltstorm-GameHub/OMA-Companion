@@ -92,6 +92,17 @@ export default function DatenschutzPage() {
         Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Community-Angebot, Reichweite).
       </p>
 
+      <h3 id="offizielle-kanaele">Offizielle Community-Kanäle</h3>
+      <p>
+        Wir stellen die Community auf der öffentlichen Seite „Wer wir sind“ und auf unseren Kanälen bei Instagram, TikTok,
+        YouTube und Twitch vor. Dein Anzeigename, dein Profilbild und deine Clips erscheinen dort nur, wenn du das in
+        deinem Profil unter Einstellungen → Teilen erlaubt hast. Wir speichern den Zeitpunkt deiner Zustimmung.
+        Zusammengefasste Zahlen ohne Personenbezug (z. B. Anzahl der Events) zeigen wir auch ohne Zustimmung.
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung). Du kannst sie jederzeit am selben Ort für die Zukunft
+        widerrufen. In der App kommst du dann nicht mehr vor. Bereits hochgeladene Beiträge entfernen wir, wenn du uns
+        darauf hinweist. Für die Plattformen selbst gelten deren Datenschutzhinweise.
+      </p>
+
       <h3 id="studio">Desktop-App „OMA Hub Studio“</h3>
       <p>
         OMA Hub Studio ist eine Windows-App für Mitglieder zum Aufnehmen von Clips und ganzen Folgen.

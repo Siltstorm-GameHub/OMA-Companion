@@ -16,6 +16,7 @@ export const PAGE_LINKS: { label: string; url: string }[] = [
   { label: "Clip-Galerie",     url: "/clip-galerie" },
   { label: "OMA Rewind",       url: "/rewind" },
   { label: "Dein Replay",      url: "/replay" },
+  { label: "Wer wir sind",     url: "/wir" },
   { label: "Gameserver",       url: "/servers" },
   { label: "OMA Hub",          url: "/hub" },
   { label: "Spendenpool",      url: "/hub" },

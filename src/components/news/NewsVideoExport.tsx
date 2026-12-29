@@ -12,11 +12,15 @@ import { canRecordVideo, recordSlideVideo, SLIDE_SECONDS, videoExt } from "./sli
  * Die Aufnahme läuft in Echtzeit (rund 5 s je Folie) — der Tab muss dabei geöffnet bleiben.
  * Das Video ist stumm; Musik kommt beim Hochladen aus der Musikbibliothek von Instagram/TikTok/YouTube.
  */
-export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}` }: {
+export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}`, fileBase = `oma-rewind-${slug}`, note }: {
   slug: string;
   slideCount: number;
   /** Bild-URL einer Folie (Standard: Bildroute der Ausgabe) */
   slideUrl?: (index: number, format: NewsFormat) => string;
+  /** Dateiname ohne Format und Endung */
+  fileBase?: string;
+  /** Hinweis zum Inhalt (Standard: öffentliche Fassung von Rewind) */
+  note?: string;
 }) {
   const [busy, setBusy] = useState<NewsFormat | null>(null);
   const [status, setStatus] = useState("");
@@ -40,7 +44,7 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
       const ext = videoExt(blob);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `oma-rewind-${slug}-${format === "portrait" ? "hochformat" : "querformat"}.${ext}`;
+      a.download = `${fileBase}-${format === "portrait" ? "hochformat" : "querformat"}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
       setStatus(ext === "mp4" ? "Fertig – das Video wurde heruntergeladen." : "Fertig (WebM). Für Instagram ggf. in MP4 umwandeln – oder in Chrome erneut exportieren.");
@@ -56,8 +60,7 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">
-        {slideCount} Folien · ca. {seconds} Sekunden · ohne Ton (Musik beim Hochladen hinzufügen). Öffentliche Fassung: ohne „Dein Monat“,
-        wer Bildkarten abgeschaltet hat, erscheint als „Mitglied“.
+        {slideCount} Folien · ca. {seconds} Sekunden · ohne Ton (Musik beim Hochladen hinzufügen). {note ?? "Öffentliche Fassung: ohne „Dein Monat“, wer Bildkarten abgeschaltet hat, erscheint als „Mitglied“."}
       </p>
       <div className="flex flex-wrap gap-2">
         {(["portrait", "landscape"] as const).map(f => (

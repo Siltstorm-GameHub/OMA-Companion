@@ -11,13 +11,14 @@ export type NewsSlideKind =
   | "report" | "poll" | "game" | "outlook" | "personal" | "outro"
   | "app" | "milestone" | "todo";
 
-/** Marke einer Folie: Monatsausgabe "OMA Rewind" oder persönliche Wochen-Story "Dein Replay". */
-export type NewsSeries = "rewind" | "replay";
+/** Marke einer Folie: Monatsausgabe "OMA Rewind", persönliche Wochen-Story "Dein Replay" oder OMA Stories (Community nach außen). */
+export type NewsSeries = "rewind" | "replay" | "community";
 
 /** Markenauftritt (Produktfarbe wie OMA_PRODUCTS in components/OmaWordmark.tsx). */
 export const NEWS_BRAND = {
   rewind: { name: "OMA Rewind", short: "REWIND", color: "#fb923c", signOff: "Bis zum nächsten Rewind – am 1. um 18 Uhr." },
   replay: { name: "Dein Replay", short: "REPLAY", color: "#fb923c", signOff: "Dein nächstes Replay kommt am Montag." },
+  community: { name: "Old Masters Allies", short: "ALLIES", color: "#2dd4bf", signOff: "Wir sehen uns im Discord." },
 } as const;
 
 export interface NewsPerson {
@@ -123,11 +124,12 @@ export interface NewsIssueData {
   slides: NewsSlide[];
 }
 
-export type NewsFormat = "portrait" | "landscape";
+export type NewsFormat = "portrait" | "landscape" | "post";
 
 export const NEWS_FORMATS: Record<NewsFormat, { width: number; height: number; label: string }> = {
   portrait:  { width: 1080, height: 1920, label: "Hochformat 9:16 (Reel, Story)" },
   landscape: { width: 1920, height: 1080, label: "Querformat 16:9 (Stream, YouTube)" },
+  post:      { width: 1080, height: 1350, label: "Beitrag 4:5 (Instagram-Karussell)" },
 };
 
 export const NEWS_MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];

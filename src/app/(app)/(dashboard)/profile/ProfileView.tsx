@@ -17,6 +17,7 @@ import { getScopeTitle } from "@/lib/wanderpocal";
 import PointsInfoModal from "./PointsInfoModal";
 import ProfileEditor from "./ProfileEditor";
 import ShareCardPrivacyToggle from "./ShareCardPrivacyToggle";
+import OfficialMediaConsentToggle from "./OfficialMediaConsentToggle";
 import ShareCardButton from "@/components/share/ShareCardButton";
 import ProfileCompletion from "./ProfileCompletion";
 import SquadsSection from "./SquadsSection";
@@ -254,7 +255,10 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
         </section>
         <section id="teilen">
           <h2 className={H2}>Teilen</h2>
-          <ShareCardPrivacyToggle hidden={user.shareCardHidden} />
+          <div className="space-y-3">
+            <ShareCardPrivacyToggle hidden={user.shareCardHidden} />
+            <OfficialMediaConsentToggle granted={!!user.officialMediaConsentAt} />
+          </div>
         </section>
         <AccountDataSection />
       </div>

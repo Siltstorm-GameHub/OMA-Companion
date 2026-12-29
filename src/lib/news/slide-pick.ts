@@ -14,5 +14,6 @@ export function pickSlide(slides: NewsSlide[], url: URL): { slide: NewsSlide; in
 }
 
 export function slideFormat(url: URL): NewsFormat {
-  return url.searchParams.get("format") === "landscape" ? "landscape" : "portrait";
+  const f = url.searchParams.get("format");
+  return f === "landscape" || f === "post" ? f : "portrait";
 }

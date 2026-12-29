@@ -55,9 +55,11 @@ function cut(text: string, max: number): string {
 export default function NewsSlideCanvas({
   slide, format, logo, animate = false, showCta = true, fontFamily = "sans-serif", renderValue, position, footer = "oma-app.de", height, renderAvatar,
 }: NewsSlideCanvasProps) {
-  const portrait = format === "portrait";
+  // "post" (4:5) ist das Hochformat in kompakt: gleiche Anordnung, kleinere Abstände und Schrift
+  const post = format === "post";
+  const portrait = format !== "landscape";
   const base = NEWS_FORMATS[format];
-  const size = { width: base.width, height: portrait && height ? Math.max(height, base.height) : base.height };
+  const size = { width: base.width, height: portrait && !post && height ? Math.max(height, base.height) : base.height };
   const satori = !renderAvatar;
   const av: AvatarFn = renderAvatar ?? ((p, sz, ring) => <StaticLookAvatar person={p} size={sz} ring={ring} />);
   const accent = slide.accent;
@@ -75,14 +77,14 @@ export default function NewsSlideCanvas({
   };
 
   const pad = portrait ? 80 : 110;
-  const titleSize = slide.kind === "cover" ? (portrait ? 112 : 104) : (portrait ? 84 : 76);
+  const titleSize = slide.kind === "cover" ? (post ? 96 : portrait ? 112 : 104) : (post ? 66 : portrait ? 84 : 76);
 
   const head = (
     <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
       <img src={logo} width={portrait ? 84 : 72} height={portrait ? 84 : 72} alt="" style={{ borderRadius: 18 }} />
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", fontSize: portrait ? 28 : 24, fontWeight: 800, letterSpacing: 5, color: "#fff" }}>
-          <span style={{ display: "flex" }}>{slide.series === "replay" ? "DEIN" : "OMA"}</span>
+          <span style={{ display: "flex" }}>{slide.series === "replay" ? "DEIN" : slide.series === "community" ? "OLD MASTERS" : "OMA"}</span>
           <span style={{ display: "flex", color: brand.color, marginLeft: 12 }}>{brand.short}</span>
         </div>
         <div style={{ display: "flex", fontSize: portrait ? 26 : 22, fontWeight: 700, letterSpacing: 5, color: accent, marginTop: 4 }}>{cut(slide.kicker, 44)}</div>
@@ -93,7 +95,7 @@ export default function NewsSlideCanvas({
   const headline = (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {slide.value !== undefined && slide.kind !== "numbers" && slide.kind !== "personal" && (
-        <div {...a("pop", { display: "flex", fontSize: portrait ? 220 : 180, fontWeight: 800, lineHeight: 1, color: accent, letterSpacing: -4 })}>
+        <div {...a("pop", { display: "flex", fontSize: post ? 160 : portrait ? 220 : 180, fontWeight: 800, lineHeight: 1, color: accent, letterSpacing: -4 })}>
           {renderValue ? renderValue(slide.value) : fmt(slide.value)}
         </div>
       )}
@@ -101,7 +103,7 @@ export default function NewsSlideCanvas({
         {cut(slide.title, portrait ? 90 : 80)}
       </div>
       {slide.text && (
-        <div {...a("in", { display: "flex", fontSize: portrait ? 40 : 34, lineHeight: 1.35, color: "rgba(255,255,255,0.72)", marginTop: 28 })}>
+        <div {...a("in", { display: "flex", fontSize: portrait && !post ? 40 : 34, lineHeight: 1.35, color: "rgba(255,255,255,0.72)", marginTop: post ? 20 : 28 })}>
           {cut(slide.text, 170)}
         </div>
       )}
@@ -115,7 +117,8 @@ export default function NewsSlideCanvas({
     </div>
   );
 
-  const body = slideBody(slide, portrait, a, renderValue, av, satori);
+  // 4:5 hat Platz für drei Listenzeilen
+  const body = slideBody(post && slide.items ? { ...slide, items: slide.items.slice(0, 3) } : slide, portrait, a, renderValue, av, satori);
   const imageCard = slide.image && !body && (slide.kind === "clip" || slide.kind === "report" || slide.kind === "cover")
     ? (
       <div {...a("in", { display: "flex", width: portrait ? 920 : 820, height: portrait ? 518 : 462, borderRadius: 36, overflow: "hidden", border: `3px solid ${hexA(accent, 0.5)}`, boxShadow: `0 30px 80px ${hexA(accent, 0.25)}` })}>
@@ -161,8 +164,8 @@ export default function NewsSlideCanvas({
           style={{ position: "absolute", top: portrait ? 120 : 160, right: portrait ? -260 : -120, width: portrait ? 900 : 760, height: portrait ? 900 : 760, opacity: 0.07, borderRadius: 120 }} />
       )}
       {slide.image && (
-        <img src={slide.image} alt="" width={size.width} height={portrait ? 1000 : size.height}
-          style={{ position: "absolute", top: 0, left: 0, width: size.width, height: portrait ? 1000 : size.height, objectFit: "cover", opacity: side === imageCard && imageCard ? 0.22 : 0.3 }} />
+        <img src={slide.image} alt="" width={size.width} height={portrait && !post ? 1000 : size.height}
+          style={{ position: "absolute", top: 0, left: 0, width: size.width, height: portrait && !post ? 1000 : size.height, objectFit: "cover", opacity: side === imageCard && imageCard ? 0.22 : 0.3 }} />
       )}
       <div style={{
         position: "absolute", top: 0, left: 0, width: size.width, height: size.height, display: "flex",
@@ -182,9 +185,9 @@ export default function NewsSlideCanvas({
         background: `linear-gradient(to right, ${hexA(accent, 0)}, ${accent}, rgba(139,32,32,0.9), rgba(139,32,32,0))` }} />
 
       {portrait ? (
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: `150px ${pad}px 170px`, position: "relative" }}>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: post ? `60px ${pad}px 56px` : `150px ${pad}px 170px`, position: "relative" }}>
           {head}
-          <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", gap: 56 }}>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", gap: post ? 36 : 56 }}>
             {headline}
             {side}
           </div>

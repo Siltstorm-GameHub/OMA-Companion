@@ -180,6 +180,9 @@ export default function LoginPage() {
             </div>
           </div>
 
+          <p className="text-center text-sm text-muted mt-5">
+            Neu hier? <a href="/wir" className="font-semibold text-primary-fg hover:underline">Lern uns kennen</a>
+          </p>
           <p className="text-center text-xs text-gray-700 mt-4 px-2">
             Mit der Anmeldung werden deine Discord-Daten wie in der{" "}
             <a href="/datenschutz" className="underline hover:text-gray-500">Datenschutzerklärung</a> beschrieben verarbeitet.

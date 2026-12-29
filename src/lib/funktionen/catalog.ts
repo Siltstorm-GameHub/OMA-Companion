@@ -231,6 +231,15 @@ export const FEATURES: FeatureDef[] = [
     body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen. Wer vorkommt, erscheint mit seinem Profildesign. Teilen geht als einzelne Folie, als Bilderserie mit allen Folien oder als Video (Hochformat für Reels und Storys, Querformat für YouTube).",
   },
   {
+    slug: "wer-wir-sind", kind: "feature", area: "community", title: "Wer wir sind", icon: "Handshake",
+    summary: "Unsere Community kurz vorgestellt, für alle, die uns noch nicht kennen.",
+    href: "/wir", routes: ["/wir"], since: "2026-12-29",
+    body:
+      "Die Seite erzählt, was uns wichtig ist, wie alles anfing und was wir spielen. Sie ist ohne Anmeldung sichtbar, du kannst den Link also " +
+      "einfach weiterschicken. Ob du mit Name, Profilbild und Clips auf dieser Seite und den offiziellen OMA-Kanälen vorkommen darfst, entscheidest du selbst: " +
+      "im Profil unter **Einstellungen → Teilen**. Ohne deine Zustimmung kommst du dort nicht vor.",
+  },
+  {
     slug: "gameserver", kind: "feature", area: "games", title: "Gameserver", icon: "Server",
     summary: "Die Gameserver der Community — mit Status und Abstimmung über neue.",
     href: "/servers", routes: ["/servers"],

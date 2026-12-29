@@ -30,6 +30,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "wer-wir-sind", kind: "neu",
+    text: "Auf der neuen Seite „Wer wir sind“ stellen wir unsere Community vor. Sie ist ohne Anmeldung sichtbar, also schick sie gern weiter, wenn jemand fragt, was OMA eigentlich ist.",
+  },
+  {
+    date: "2026-12-29", feature: "profil", kind: "neu",
+    text: "Im Profil unter Einstellungen → Teilen kannst du jetzt erlauben, dass du auf den offiziellen OMA-Kanälen vorkommst, zum Beispiel bei Instagram oder YouTube. Ohne deinen Haken zeigen wir dort weder Namen noch Profilbild oder Clips von dir.",
+  },
+  {
+    date: "2026-12-29", feature: "allgemein", kind: "fix",
+    text: "Das Titelbild von Overwatch 2 wird wieder angezeigt.",
+  },
+  {
     date: "2026-12-29", feature: "rangliste", kind: "update",
     text: "Die Wanderpokale sehen ganz neu aus: Jeder ist jetzt eine eigene Figur aus Kristall, vom Pixelkönig mit Krone bis zum Schachspringer. Du siehst sie in der Pokalvitrine, bei Events, neben Namen, auf Teilen-Bildern und im Wallpaper-Studio.",
     details:

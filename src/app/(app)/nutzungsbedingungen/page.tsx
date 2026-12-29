@@ -40,6 +40,9 @@ export default function NutzungsbedingungenPage() {
       <p>
         Inhalte, die du einstellst (z. B. Beiträge, Fotos, Clips, Ergebnis-Screenshots), bleiben deine. Du erlaubst
         uns, sie innerhalb der App für die Community anzuzeigen, solange sie dort veröffentlicht sind.
+        Auf unseren öffentlichen Kanälen verwenden wir deinen Namen, dein Profilbild und deine Clips nur, wenn du dem in
+        deinem Profil zugestimmt hast (siehe{" "}
+        <Link href="/datenschutz#offizielle-kanaele">Datenschutzerklärung</Link>).
       </p>
 
       <h2 id="youtube">5. OMA Hub Studio und YouTube</h2>

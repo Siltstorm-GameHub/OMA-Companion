@@ -48,7 +48,7 @@ export function toPerson(u: PersonRow, note?: string): NewsPerson {
 }
 
 /** Sichtbare, nicht ausgeblendete Events (wie auf der Event-Seite). */
-const visibleEvent: Prisma.EventWhereInput = {
+export const visibleEvent: Prisma.EventWhereInput = {
   hidden: false,
   hiddenByModAt: null,
   OR: [{ seriesId: null }, { series: { hidden: false } }],
