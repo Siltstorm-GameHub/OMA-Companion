@@ -165,6 +165,26 @@ export function applyStatAliases(rows: SeriesStandingRow[], aliases: StatAliases
   });
 }
 
+// ── Umfrage-Felder ──────────────────────────────────────────────────────────
+
+const POLL_COUNTER_SUFFIX = /^(.+)_(Abstimmungen|Siegerpunkte|Teilnahmepunkte)$/;
+
+/** Interne Zähler je Umfrage ("MVP_Abstimmungen"): nichts für Tabellen und Auswahllisten. */
+export function isPollCounterField(field: string): boolean {
+  return POLL_COUNTER_SUFFIX.test(field);
+}
+
+/** Anzeigenamen der Umfragesiege: Feld "MVP" zählt Siege der Umfrage "MVP", wenn es deren Zähler gibt. */
+export function pollWinLabels(fields: Iterable<string>): Record<string, string> {
+  const all = new Set(fields);
+  const out: Record<string, string> = {};
+  for (const f of all) {
+    const label = POLL_COUNTER_SUFFIX.exec(f)?.[1];
+    if (label && all.has(label)) out[label] = `${label} (Umfrage-Siege)`;
+  }
+  return out;
+}
+
 // ── All-Time-Tabelle ────────────────────────────────────────────────────────
 
 export const ALL_TIME_SEASONS_COL = "Saisons";
@@ -212,18 +232,24 @@ export function buildAllTimeStandings(
 
 /**
  * Alte Siegesspalten für die All-Time-Tabelle: Sie entfallen dort, weil "Event-Siege" alle Saisons zählt. Führt eine
- * Saison den gleichen Namen als normale Statistik oder wurde die Spalte mit einer solchen zusammengeführt, bleibt sie.
+ * Saison den gleichen Namen als normale Statistik (mit erfassten Werten, nicht nur als übrig gebliebene Spalte) oder wurde die Spalte mit einer solchen zusammengeführt, bleibt sie.
  */
 export function foldWinColumns(
-  seasons: Pick<SeasonInput, "seriesStatConfig" | "events">[], aliases: StatAliases,
+  seasons: SeasonInput[], aliases: StatAliases,
 ): { hidden: Set<string>; aliases: StatAliases } {
   const counters = new Set<string>();
   const otherUse = new Set<string>();
-  for (const s of seasons) {
-    const cfg = parseStatConfig(s.seriesStatConfig);
-    const own = new Set(winnerCounterFields(cfg as TableScoringConfig, s.events));
+  const parsed = seasons.map(season => {
+    const cfg = parseStatConfig(season.seriesStatConfig);
+    const own = new Set(winnerCounterFields(cfg as TableScoringConfig, season.events));
     for (const f of own) counters.add(f);
-    for (const st of cfg.stats) if (!own.has(st.field)) otherUse.add(st.field);
+    return { season, cfg, own };
+  });
+  for (const { season, cfg, own } of parsed) {
+    const shared = cfg.stats.map(st => st.field).filter(f => counters.has(f) && !own.has(f));
+    if (shared.length === 0) continue;
+    const rows = seasonStandings(season);
+    for (const f of shared) if (rows.some(r => r.stats[f])) otherUse.add(f);
   }
   const isCounter = (f: string) => f === EVENT_WINS_FIELD || (counters.has(f) && !otherUse.has(f));
   // Untereinander oder mit "Event-Siege" zusammengeführte Zähler würden Siege doppelt zählen

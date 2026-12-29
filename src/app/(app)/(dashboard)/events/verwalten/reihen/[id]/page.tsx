@@ -9,7 +9,7 @@ import { ledgerTotals } from "@/lib/reward-recalc";
 import type { SettingsTabKey } from "./series-shared";
 import ApprovalBanner from "../../ApprovalBanner";
 import { APPROVAL_PENDING, APPROVAL_REJECTED } from "@/lib/community-events";
-import { parseSeriesCompletion, parseStatConfig, seasonStandings } from "@/lib/series-seasons";
+import { foldWinColumns, parseSeriesCompletion, parseStatAliases, parseStatConfig, seasonStandings } from "@/lib/series-seasons";
 import { parseGameVoteConfig } from "@/lib/game-vote/rules";
 import { parseGenrePlan } from "@/lib/game-vote/genre-plan";
 import { MAX_END_COUNT, parseSchedule, planUpcoming } from "@/lib/series-schedule";
@@ -131,12 +131,30 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
     ? (await prisma.squad.findUnique({ where: { id: series.squadId }, select: { name: true } }))?.name ?? null
     : null;
 
+  // Alte Siegesspalten zählen in der All-Time-Tabelle automatisch zu "Event-Siege", dort gibt es nichts zuzuordnen
+  const foldedWinFields = series.groupId && groupSeasons.length > 1
+    ? [...foldWinColumns(await prisma.eventSeries.findMany({
+        where: { groupId: series.groupId, status: { not: "planned" } },
+        select: {
+          status: true, seriesStatConfig: true, legacyStandings: true, seriesCompletionData: true,
+          events: {
+            orderBy: { startAt: "asc" },
+            select: {
+              id: true, status: true, startAt: true, completionData: true, finalRankingJson: true, spectatorMode: true, goalStateJson: true,
+              registrations: { select: { userId: true, role: true } },
+              matches: { select: { entries: { select: { userId: true, statsJson: true } } } },
+            },
+          },
+        },
+      }), parseStatAliases(series.statAliasesJson)).hidden]
+    : [];
+
   // Alle Stat-Felder der Saison-Gruppe — Auswahl für "Stat-Felder zusammenführen" (All-Time-Tabelle)
   const groupStatFields = [...new Set(groupSeasons.flatMap(g => {
     const cfg = parseStatConfig(g.seriesStatConfig);
     const snapshotFields = (parseSeriesCompletion(g.seriesCompletionData).finalStandings?.rows ?? []).flatMap(r => Object.keys(r.stats));
     return [...cfg.stats.map(st => st.field), ...(cfg.eventStatFields ?? []), ...snapshotFields];
-  }))].filter(fld => fld && !fld.startsWith("_streak_")).sort((a, b) => a.localeCompare(b, "de"));
+  }))].filter(fld => fld && !fld.startsWith("_streak_") && !foldedWinFields.includes(fld)).sort((a, b) => a.localeCompare(b, "de"));
 
   // Mitglieder: Obergrenzen der Ziel-Belohnungen (je Termin einer Reihe) — Anzeige an den Feldern
   // (12) Top 3 der Reihentabelle für die Übersicht (gleiche Rechnung wie die öffentliche Reihen-Seite)
@@ -191,7 +209,7 @@ export default async function AdminSeriesDetailPage({ params, searchParams }: { 
       <SeriesDetailClient
         series={seriesForClient} payouts={payouts} allUsers={allUsers} squads={squads} hasActiveSibling={hasActiveSibling} isModerator={isModerator}
         isAdmin={user.role === "admin"} canUndoCompletion={canUndoCompletion}
-        seasonCount={groupSeasons.length} groupStatFields={groupStatFields}
+        seasonCount={groupSeasons.length} groupStatFields={groupStatFields} foldedWinFields={foldedWinFields}
         goalLimits={goalLimits} rewardLimits={rewardLimits} top3={top3}
         initialTab={initialTab} pastSeasons={pastSeasons}
         seasonLink={seasonLink} seasonEndsAt={seasonEndsAt}

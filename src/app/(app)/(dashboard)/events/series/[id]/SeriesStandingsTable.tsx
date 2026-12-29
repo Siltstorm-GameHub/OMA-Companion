@@ -43,6 +43,8 @@ interface Props {
   users: StandingUser[];
   statCols: { field: string; pointsPer: number }[];
   extraCols: string[];
+  /** Abweichende Spaltenüberschriften je Feld, z.B. MVP → "MVP (Umfrage-Siege)" */
+  fieldLabels?: Record<string, string>;
   currentUserId?: string;
   showPoints: boolean;
   lastEventDelta?: Record<string, DeltaInfo>;
@@ -169,7 +171,7 @@ function SeasonBonusChip({ info }: { info: SeasonBonusInfo }) {
 }
 
 export default function SeriesStandingsTable({
-  rows, users, statCols, extraCols, currentUserId, showPoints, lastEventDelta, lastEventTitle,
+  rows, users, statCols, extraCols, fieldLabels, currentUserId, showPoints, lastEventDelta, lastEventTitle,
   participationPoints, mode = "auto", hasSpectatorTracking = false, dominionStreaks, dominionThreshold,
   badges, seasonBonus,
 }: Props) {
@@ -225,7 +227,7 @@ export default function SeriesStandingsTable({
       { label: hasSpectatorTracking ? "Mitspieler" : "Events", cls: "text-center" },
       ...(hasSpectatorTracking ? [{ label: "Zuschauer", cls: "text-center" }] : []),
       ...statCols.map(s => ({ label: s.field, cls: "text-center" })),
-      ...extraEntries.map(e => ({ label: e.type === "streak" ? "Streak" : e.field, cls: "text-center" })),
+      ...extraEntries.map(e => ({ label: e.type === "streak" ? "Streak" : fieldLabels?.[e.field] ?? e.field, cls: "text-center" })),
       ...(showPoints ? [{ label: "Punkte", cls: "text-right" }] : []),
     ];
 

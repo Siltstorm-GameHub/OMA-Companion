@@ -229,6 +229,8 @@ export type SeriesDetailProps = {
   seasonCount?: number;
   /** Alle Stat-Felder der Saison-Gruppe (für das Zusammenführen in der All-Time-Tabelle) */
   groupStatFields?: string[];
+  /** Alte Siegesspalten, die in der All-Time-Tabelle in "Event-Siege" aufgehen */
+  foldedWinFields?: string[];
   /** Mitglieder: Obergrenzen für das Community-Ziel (null = Mod/Admin) */
   goalLimits?: { coins: number; seriesPoints: number } | null;
   /** Mitglieder: Obergrenzen der Reihen-Belohnungen (Anzeige an den Feldern; der Server kürzt beim Speichern) */

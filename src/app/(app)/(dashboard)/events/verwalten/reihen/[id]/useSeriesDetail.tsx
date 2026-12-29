@@ -16,14 +16,14 @@ import { parseSchedule, addWallMinutes } from "@/lib/series-schedule";
 import { parseTermTemplate, templateFromEvent, type TermTemplate } from "@/lib/series-term-template";
 import { resolveSeriesColor } from "@/lib/series-icons";
 import { toDatetimeLocalBerlin, fromDatetimeLocalBerlin, formatBerlinDate } from "@/lib/time";
-import { parsePlannedStart, parseStatAliases, parseTournamentTemplate, type StatAliases, type TournamentTemplate } from "@/lib/series-seasons";
+import { isPollCounterField, parsePlannedStart, parseStatAliases, pollWinLabels, parseTournamentTemplate, type StatAliases, type TournamentTemplate } from "@/lib/series-seasons";
 import { upcomingGoalOverrides } from "@/lib/event-goal";
 import { SeriesEvent, SettingsTabKey, PlacementReward, PollConfig, parseRewards, parsePollConfigs, Section, type SeriesDetailProps } from "./series-shared";
 
 /** Zustand, abgeleitete Werte und Aktionen von SeriesDetailClient (aufgeteilt in Hook + Reiter-Komponenten). */
 export function useSeriesDetail({
   series, allUsers, squads = [], hasActiveSibling = true, isModerator = true,
-  isAdmin = false, canUndoCompletion = false, seasonCount = 1, groupStatFields = [], goalLimits = null, rewardLimits = null,
+  isAdmin = false, canUndoCompletion = false, seasonCount = 1, groupStatFields = [], foldedWinFields = [], goalLimits = null, rewardLimits = null,
   gameVote = null, initialTab, payouts = [],
 }: SeriesDetailProps) {
   const router = useRouter();
@@ -439,16 +439,24 @@ export function useSeriesDetail({
   ) : null;
 
   // All-Time-Tabelle: Stat-Felder verschiedener Saisons zusammenführen (gilt für die ganze Saison-Gruppe)
-  const aliasSection = seasonCount > 1 && groupStatFields.length > 1 ? (
+  // Interne Umfragezähler fehlen in der Liste, außer sie sind schon zugeordnet (dann bleibt es änderbar)
+  const aliasLabels = pollWinLabels(groupStatFields);
+  const aliasFields = groupStatFields.filter(f => !isPollCounterField(f) || statAliases[f] || Object.values(statAliases).includes(f));
+  const aliasSection = seasonCount > 1 && aliasFields.length > 1 ? (
     <Section title="All-Time: Stat-Felder zusammenführen">
       <p className="text-xs text-subtle">
         Wurde ein Stat zwischen den Saisons umbenannt, kannst du hier festlegen, dass er in der All-Time-Tabelle als ein Feld zählt.
         Gilt für alle Saisons dieser Reihe.
       </p>
+      {foldedWinFields.length > 0 && (
+        <p className="text-xs text-subtle">
+          {foldedWinFields.map(f => `„${f}“`).join(", ")} {foldedWinFields.length === 1 ? "war" : "waren"} früher die Siegesspalte und {foldedWinFields.length === 1 ? "zählt" : "zählen"} automatisch zu „Event-Siege“.
+        </p>
+      )}
       <div className="space-y-1.5">
-        {groupStatFields.map(field => (
+        {aliasFields.map(field => (
           <div key={field} className="flex items-center gap-2 text-xs">
-            <span className="flex-1 text-fg/90 truncate">{field}</span>
+            <span className="flex-1 text-fg/90 truncate">{aliasLabels[field] ?? field}</span>
             <span className="text-subtle">zählt als</span>
             <select value={statAliases[field] ?? ""}
               onChange={e => setStatAliases(prev => {
@@ -458,7 +466,7 @@ export function useSeriesDetail({
               })}
               className="w-40 rounded-control px-2 py-1 text-xs text-fg outline-none bg-surface-2 border border-line">
               <option value="">– eigenes Feld –</option>
-              {groupStatFields.filter(o => o !== field && statAliases[o] !== field).map(o => <option key={o} value={o}>{o}</option>)}
+              {aliasFields.filter(o => o !== field && statAliases[o] !== field).map(o => <option key={o} value={o}>{aliasLabels[o] ?? o}</option>)}
             </select>
           </div>
         ))}

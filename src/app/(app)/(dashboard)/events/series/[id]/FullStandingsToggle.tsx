@@ -26,6 +26,7 @@ interface Props {
   users: StandingUser[];
   statCols: { field: string; pointsPer: number }[];
   extraCols: string[];
+  fieldLabels?: Record<string, string>;
   currentUserId?: string;
   showPoints: boolean;
   lastEventDelta?: Record<string, DeltaInfo>;

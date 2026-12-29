@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "eventreihen", kind: "update",
+    text: "Die All-Time-Tabelle einer Eventreihe ist übersichtlicher: Gewonnene Umfragen stehen als „(Umfrage-Siege)“ da, interne Zähler zu den Umfragen sind ausgeblendet.",
+  },
+  {
     date: "2026-12-29", feature: "eventreihen", kind: "fix",
     text: "Die All-Time-Tabelle einer Eventreihe zählt gewonnene Termine jetzt in allen Saisons unter „Event-Siege“, auch wenn die Spalte früher anders hieß.",
   },

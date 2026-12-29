@@ -44,7 +44,7 @@ import type { DeltaInfo, SeasonBonusInfo } from "./SeriesStandingsTable";
 import { computeEventPoints, computeStatStandings, EVENT_WINS_FIELD, latestStatFields, type StatConfig } from "@/lib/series-event-points";
 import { winnerCounterFields, type TableScoringConfig } from "@/lib/table-scoring";
 import {
-  ALL_TIME_COLS, buildAllTimeStandings, foldWinColumns, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
+  ALL_TIME_COLS, buildAllTimeStandings, foldWinColumns, isPollCounterField, pollWinLabels, parseSeriesCompletion, parseStatAliases, parseStatConfig, previousSeasonBadges,
   resolveStatAlias, seasonPlacements, seasonStandings,
 } from "@/lib/series-seasons";
 import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
@@ -573,6 +573,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   let allTimeHasSpectatorTracking = false;
   let allTimeStatCols: StatConfig["stats"] = [];
   let allTimeExtraCols: string[] = [];
+  let allTimeLabels: Record<string, string> = {};
   if (showAllTime) {
     // Jede Saison mit ihrer EIGENEN Konfiguration (bzw. ihrer gespeicherten Endtabelle) — erst danach
     // zusammengezählt. Spalten: alle Stat-Felder, die in irgendeiner Saison konfiguriert waren
@@ -594,9 +595,13 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
     allTimeStatCols = [...colsByField.values()];
     const statColFields = new Set(allTimeStatCols.map(c => c.field));
     const hiddenAllTimeFields = new Set(["Dominion Bonus Punkte", ...oldWinCounters]);
-    const seenFields = [...new Set(allTimeStandings.flatMap(r => Object.keys(r.stats)))]
+    const allTimeFields = new Set(allTimeStandings.flatMap(r => Object.keys(r.stats)));
+    // Nur reine Umfragesiege umbenennen, nicht Spalten, die auch einen anderen Stat enthalten
+    const mixedFields = new Set([...statColFields, ...Object.keys(statAliases).map(f => resolveStatAlias(f, statAliases))]);
+    allTimeLabels = Object.fromEntries(Object.entries(pollWinLabels(allTimeFields)).filter(([f]) => !mixedFields.has(f)));
+    const seenFields = [...allTimeFields]
       .filter(fld => !ALL_TIME_COLS.includes(fld) && !statColFields.has(fld) && !reservedFields.has(fld)
-        && !isInternalField(fld) && !hiddenAllTimeFields.has(fld)
+        && !isInternalField(fld) && !hiddenAllTimeFields.has(fld) && !isPollCounterField(fld)
         && allTimeStandings.some(r => (r.stats[fld] ?? 0) > 0))
       .sort((x, y) => Number(y === EVENT_WINS_FIELD) - Number(x === EVENT_WINS_FIELD) || x.localeCompare(y, "de"));
     allTimeExtraCols = [...ALL_TIME_COLS, ...seenFields];
@@ -812,6 +817,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           users={allTimeUsers}
           statCols={allTimeStatCols}
           extraCols={allTimeExtraCols}
+          fieldLabels={allTimeLabels}
           currentUserId={userId}
           showPoints={showPoints}
           hasSpectatorTracking={allTimeHasSpectatorTracking}

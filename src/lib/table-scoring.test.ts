@@ -122,7 +122,7 @@ describe("Siegesspalten ohne 🏆 (beim Abschluss gewählt)", () => {
 });
 
 describe("All-Time: alte Siegesspalten gehen in Event-Siege auf", () => {
-  const season = (cfg: object, events: unknown[] = []) => ({ seriesStatConfig: JSON.stringify(cfg), events: events as never });
+  const season = (cfg: object, events: unknown[] = []) => ({ status: "active", legacyStandings: null, seriesCompletionData: null, seriesStatConfig: JSON.stringify(cfg), events: events as never });
   const plain = { participationPoints: 0, stats: [{ field: "Siege", pointsPer: 1 }] };
   test("über alle Saisons, egal welche gerade offen ist", () => {
     const viaClose = season(plain, [event({ eventWinnerIds: ["a"], seriesWinnerTargetField: "Siege" })]);
@@ -130,7 +130,13 @@ describe("All-Time: alte Siegesspalten gehen in Event-Siege auf", () => {
     assert.deepEqual([...hidden].sort(), ["Most Kills", "Siege"]);
   });
   test("bleibt, wenn eine Saison den Namen als normale Statistik führt", () => {
-    assert.equal(foldWinColumns([season(old), season({ ...plain, stats: [{ field: "Most Kills", pointsPer: 1 }] })], {}).hidden.size, 0);
+    const cfg = { ...plain, stats: [{ field: "Most Kills", pointsPer: 1 }] };
+    const used = season(cfg, [event({}, [{ entries: [entry("a", { "Most Kills": 4 })] }])]);
+    assert.equal(foldWinColumns([season(old), used], {}).hidden.size, 0);
+  });
+  test("eine nur übernommene, leere Spalte in der neuen Saison stört nicht", () => {
+    const cfg = { ...plain, stats: [{ field: "Most Kills", pointsPer: 1 }] };
+    assert.deepEqual([...foldWinColumns([season(old), season(cfg)], {}).hidden], ["Most Kills"]);
   });
   test("mit Event-Siege zusammengeführte Zähler zählen nicht doppelt", () => {
     const r = foldWinColumns([season(old)], { "Most Kills": EVENT_WINS_FIELD, Tode: "Deaths" });

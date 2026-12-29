@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyStatAliases, buildAllTimeStandings, isOpenSeasonEvent, parseStatAliases, parseTournamentTemplate,
   previousSeasonBadges, resolveStatAlias, seasonPlacements, seasonStandings, serializeTournamentTemplate,
-  templateEventFields, parsePlannedStart, serializePlannedStart,
+  templateEventFields, parsePlannedStart, serializePlannedStart, isPollCounterField, pollWinLabels,
 } from "./series-seasons";
 import type { SeriesStandingRow } from "./series-event-points";
 
@@ -136,6 +136,17 @@ describe("Turniervorlage", () => {
     assert.equal("statConfigJson" in templateEventFields(t, "coop_stats", ["Schritte"]), false);
     // Unvollständiges Ziel wird beim Einlesen verworfen
     assert.equal(parseTournamentTemplate(JSON.stringify({ communityGoal: { fields: [], target: 5 } })).communityGoal, undefined);
+  });
+});
+
+describe("Umfrage-Felder", () => {
+  test("erkennt interne Zähler, aber keine echten Stats", () => {
+    const fields = ["MVP", "MVP_Abstimmungen", "MVP_Siegerpunkte", "Match MVP", "Umfrage-Teilnahmen", "Kills"];
+    assert.deepEqual(fields.filter(f => !isPollCounterField(f)), ["MVP", "Match MVP", "Umfrage-Teilnahmen", "Kills"]);
+  });
+  test("beschriftet nur Umfragen, deren Zähler vorkommen", () => {
+    assert.deepEqual(pollWinLabels(["MVP", "MVP_Abstimmungen", "Match MVP", "Bester Bau_Abstimmungen"]), { MVP: "MVP (Umfrage-Siege)" });
+    assert.deepEqual(pollWinLabels(["MVP", "Kills"]), {});
   });
 });
 
