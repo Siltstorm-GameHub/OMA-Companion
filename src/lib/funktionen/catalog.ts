@@ -145,7 +145,7 @@ export const FEATURES: FeatureDef[] = [
       "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus.\n\n" +
       "Bei manchen Reihen stimmt ihr über das Spiel jedes Termins ab. Auf der Eventseite hakst du alle Spiele an, die du spielen würdest, " +
       "und kannst selbst Spiele vorschlagen — sie stehen sofort zur Wahl. Legt die Reihe für einen Termin Genres fest, kommen nur Spiele " +
-      "aus diesen Genres infrage; andere siehst du in der Liste ausgegraut. Für welchen Wanderpokal der Termin zählt, steht dabei.",
+      "aus diesen Genres infrage; andere siehst du in der Liste ausgegraut. Auch OMA Blocks kann gewinnen, außer bei Terminen mit Teams: Dann spielt ihr ein Blocks-Turnier. Für welchen Wanderpokal der Termin zählt, steht dabei.",
   },
   {
     slug: "vorhersagen", kind: "feature", area: "events", title: "Vorhersagen", icon: "Target",
@@ -243,7 +243,7 @@ export const FEATURES: FeatureDef[] = [
       "Wische durch Spiele oder nimm die Knöpfe: rechts heißt **„Am Start“**, links **„Nicht meins“**, nach oben **„Will ich“** (kommt auf deine Wunschliste). Auf der Karte siehst du gleich, wer schon am Start ist. Tippst du sie an, dreht sie sich um und zeigt Beschreibung, Bilder und alle Angaben. Mit „Zurück“ holst du die letzte Karte wieder. " +
       "Unter **„Stapel“** wählst du, was du durchwischst, zum Beispiel nur Angebote oder Koop-Spiele. Ist außer dir noch jemand bei einem Spiel am Start, habt ihr ein **Match** und könnt gleich eine Runde planen. Aus allen Swipes entsteht, worauf die Community Lust hat. " +
       "Unter **„Was zocken wir?“** tippst du an, wer mitspielt, und siehst, welche Spiele alle haben und wem noch etwas fehlt. Die Runde kannst du als Link teilen, und aus jedem Treffer lässt sich direkt ein Event planen. Unter **„Alle Spiele“** siehst du alles auf einen Blick, mit Suche, Schnellfiltern und Sortierung, und triffst deine Wahl über den Knopf oben rechts auf der Karte. „Nicht meins“ ist dort ausgeblendet, am Ende der Liste holst du es zurück. Jedes Spiel hat eine eigene **Seite** mit Bildern, Preis, Bewertung und allen, die mitspielen würden. Tippe dort Gesichter an, um mit ihnen „Was zocken wir?“ zu öffnen. Für 15 Karten an einem Tag gibt es 10 Münzen, der Balken über der Karte zeigt, wie viele noch fehlen. Auch wer mehrere Tage in Folge wischt, bekommt Münzen. " +
-      "Jedes Spiel gehört zu einem oder mehreren **Spielgenres** (z. B. Shooter, Racing, RPG, Simulation/Strategie) — danach kannst du die Liste filtern. Passt eine Zuordnung nicht, ordnen Mods sie von Hand neu zu.",
+      "Jedes Spiel gehört zu einem oder mehreren **Spielgenres** (z. B. Shooter, Racing, RPG, Simulation/Strategie) — danach kannst du die Liste filtern. Auch unsere eigenen Spiele **OMA Blocks** und **OMAgeddon** sind dabei, auf ihrer Seite startest du sie mit „Jetzt spielen“. Passt eine Zuordnung nicht, ordnen Mods sie von Hand neu zu.",
   },
   {
     slug: "blocks", kind: "feature", area: "games", title: "OMA Blocks", icon: "Puzzle",

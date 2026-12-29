@@ -15,7 +15,10 @@ import { refreshEventAnnouncement } from "@/lib/discord-events";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
 import { matchesGameName } from "@/lib/games/match";
 import { playGenresOf } from "@/lib/games/play-genres";
+import { ownGameOf } from "@/lib/games/own-games";
 import { GENRES } from "@/lib/app-icons";
+import { isBlocksGame } from "@/lib/oma-original";
+import { DEFAULT_BLOCKS_EVENT } from "@/lib/blocks/event-config";
 import type { EventGenre } from "@prisma/client";
 import { fitsGenres, fixedPokal, parseGenrePlan, planEntryFor, pokalFromWinner, type GenrePlan } from "./genre-plan";
 import { IN_WHERE } from "@/lib/games/service";
@@ -92,7 +95,7 @@ export async function createGameVote(eventId: string): Promise<Result<{ voteId: 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      id: true, startAt: true, format: true, seriesId: true, gameVote: { select: { id: true } },
+      id: true, startAt: true, format: true, teamMode: true, seriesId: true, gameVote: { select: { id: true } },
       series: { select: { id: true, gameVoteJson: true, fixedFormat: true, platform: true, voteGenrePlanJson: true, genre: true } },
     },
   });
@@ -106,7 +109,7 @@ export async function createGameVote(eventId: string): Promise<Result<{ voteId: 
   if (event.startAt <= now) return { ok: false, status: 400, error: "Der Termin hat schon begonnen" };
   const { opensAt, closesAt, shortened } = voteWindow(event.startAt, now, cfg);
 
-  const seriesInfo = { format: event.format ?? event.series.fixedFormat ?? null, platform: event.series.platform };
+  const seriesInfo = { format: event.format ?? event.series.fixedFormat ?? null, platform: event.series.platform, teamMode: event.teamMode };
   const [games, regulars, recentEvents, previousVote] = await Promise.all([
     loadGames(),
     seriesRegulars(event.seriesId, event.id),
@@ -159,14 +162,14 @@ export async function createGameVote(eventId: string): Promise<Result<{ voteId: 
 export async function addCandidate(voteId: string, gameId: string, opts: { force?: boolean; suggestedById?: string } = {}): Promise<Result<{ wrongGenre?: boolean }>> {
   const vote = await prisma.gameVote.findUnique({
     where: { id: voteId },
-    select: { status: true, allowedGenres: true, event: { select: { format: true } }, series: { select: { id: true, fixedFormat: true, platform: true } } },
+    select: { status: true, allowedGenres: true, event: { select: { format: true, teamMode: true } }, series: { select: { id: true, fixedFormat: true, platform: true } } },
   });
   if (!vote) return { ok: false, status: 404, error: "Spielwahl nicht gefunden" };
   if (vote.status === "closed") return { ok: false, status: 409, error: "Die Abstimmung ist schon beendet" };
   const [game] = await loadGames({ id: { in: [gameId] } });
   if (!game) return { ok: false, status: 404, error: "Spiel nicht in der Spieleliste" };
-  if (!fitsSeries(game, { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform })) {
-    return { ok: false, status: 400, error: "Das Spiel passt nicht zur Reihe (Mehrspieler, PvP bei Turnieren, Plattform)" };
+  if (!fitsSeries(game, { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform, teamMode: vote.event.teamMode })) {
+    return { ok: false, status: 400, error: "Das Spiel passt nicht zur Reihe (Mehrspieler, PvP bei Turnieren, Plattform, Teams)" };
   }
   // Genre-Filter des Termins: Mitglieder nie, Verwalter nur bewusst (force) daran vorbei
   if (!fitsGenres(game, vote.allowedGenres) && (opts.suggestedById || !opts.force)) {
@@ -242,11 +245,11 @@ export interface SuggestableGame {
 export async function suggestableGames(eventId: string): Promise<SuggestableGame[]> {
   const vote = await prisma.gameVote.findUnique({
     where: { eventId },
-    select: { status: true, allowedGenres: true, candidates: { select: { gameId: true } }, event: { select: { format: true } }, series: { select: { fixedFormat: true, platform: true } } },
+    select: { status: true, allowedGenres: true, candidates: { select: { gameId: true } }, event: { select: { format: true, teamMode: true } }, series: { select: { fixedFormat: true, platform: true } } },
   });
   if (!vote || vote.status === "closed") return [];
   const taken = new Set(vote.candidates.map(c => c.gameId));
-  const info = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform };
+  const info = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform, teamMode: vote.event.teamMode };
   return (await loadGames())
     .filter(g => !taken.has(g.id) && fitsSeries(g, info))
     .map(g => ({ id: g.id, name: g.name, coverUrl: g.coverUrl, playGenres: playGenresOf(g), wrongGenre: !fitsGenres(g, vote.allowedGenres) }))
@@ -443,7 +446,7 @@ export async function closeGameVote(voteId: string): Promise<void> {
   const vote = await prisma.gameVote.findUnique({
     where: { id: voteId },
     include: {
-      event: { select: { id: true, title: true, format: true, startAt: true, seriesId: true } },
+      event: { select: { id: true, title: true, format: true, teamMode: true, startAt: true, seriesId: true } },
       series: { select: { id: true, name: true, gameVoteJson: true, gameRulesJson: true, fixedFormat: true, platform: true } },
       candidates: { include: { ballots: { select: { userId: true } } } },
     },
@@ -455,7 +458,7 @@ export async function closeGameVote(voteId: string): Promise<void> {
   }
   const cfg = parseGameVoteConfig(vote.series.gameVoteJson);
   const games = new Map((await loadGames({ id: { in: vote.candidates.map(c => c.gameId) } })).map(g => [g.id, g]));
-  const seriesInfo = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform };
+  const seriesInfo = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform, teamMode: vote.event.teamMode };
 
   // Wer es von den Abstimmenden schon "Am Start" hat (Gleichstand)
   const voterIds = [...new Set(vote.candidates.flatMap(c => c.ballots.map(b => b.userId)))];
@@ -570,8 +573,13 @@ async function applyWinner(
   const remembered = parseGameRules(gameRulesJson)[game.id];
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { title: true, format: true, startAt: true, gameVote: { select: { allowedGenres: true } }, series: { select: { genre: true, voteGenrePlanJson: true } } },
+    select: { title: true, format: true, startAt: true, blocksTournament: { select: { id: true } }, gameVote: { select: { allowedGenres: true } }, series: { select: { genre: true, voteGenrePlanJson: true, fixedFormat: true } } },
   });
+  // OMA Blocks bringt sein eigenes Turnier mit: kein Format, sonst stünde ein zweiter, leerer Spielplan daneben.
+  // Wird danach doch ein anderes Spiel genommen, gilt wieder das Format der Reihe.
+  const blocks = isBlocksGame(game.name);
+  const baseFormat = event?.format ?? (event?.blocksTournament ? event.series?.fixedFormat : null) ?? null;
+  const format = blocks ? null : remembered?.format && baseFormat && VALID_FORMAT_VALUES.includes(remembered.format) ? remembered.format : baseFormat;
   // Wanderpokal: fest aus dem Plan bzw. der Reihe, sonst aus dem Siegerspiel (nur erlaubte Genres) — geht das
   // nicht eindeutig, bleibt er offen und Verwalter wählen ihn bei der Freigabe
   const entry = event ? planEntryFor(parseGenrePlan(event.series?.voteGenrePlanJson), event.startAt) : null;
@@ -585,9 +593,16 @@ async function applyWinner(
         genre: pokal,
         gameRulesPending: true,
         ...(remembered?.rules !== undefined ? { rules: remembered.rules } : {}),
-        ...(remembered?.format && event?.format && VALID_FORMAT_VALUES.includes(remembered.format) ? { format: remembered.format } : {}),
+        format,
       },
     }),
+    blocks
+      ? prisma.blocksTournament.upsert({
+          where: { eventId },
+          create: { eventId, groupRounds: DEFAULT_BLOCKS_EVENT.groupRounds, finalRounds: DEFAULT_BLOCKS_EVENT.finalRounds, advancePerGroup: DEFAULT_BLOCKS_EVENT.advancePerGroup },
+          update: {},
+        })
+      : prisma.blocksTournament.deleteMany({ where: { eventId, stage: "pending" } }),
   ]);
   await refreshEventAnnouncement(eventId).catch(err => console.error("[game-vote] Discord-Ankündigung aktualisieren", err));
   if (event) await notifyIncompleteAfterVote(eventId, event.title, game.name).catch(err => console.error("[game-vote] Nachweise anfordern", err));
@@ -618,8 +633,8 @@ export async function confirmGameRules(
     where: { eventId },
     select: {
       id: true, status: true, winnerGameId: true, candidates: { select: { gameId: true } },
-      event: { select: { format: true, seriesId: true } },
-      series: { select: { id: true, gameRulesJson: true } },
+      event: { select: { format: true, teamMode: true, seriesId: true, blocksTournament: { select: { stage: true } } } },
+      series: { select: { id: true, gameRulesJson: true, fixedFormat: true } },
     },
   });
   if (!vote) return { ok: false, status: 404, error: "Für dieses Event gibt es keine Spielwahl" };
@@ -633,7 +648,14 @@ export async function confirmGameRules(
   if (!game) return { ok: false, status: 404, error: "Das Spiel ist nicht (mehr) in der Spieleliste" };
 
   const rules = typeof input.rules === "string" ? input.rules.trim().slice(0, 10_000) || null : null;
-  const format = vote.event.format && typeof input.format === "string" && VALID_FORMAT_VALUES.includes(input.format) ? input.format : vote.event.format;
+  const blocks = isBlocksGame(game.name);
+  if (blocks && vote.event.teamMode) return { ok: false, status: 400, error: "OMA Blocks geht nicht mit Teams" };
+  if (!blocks && vote.event.blocksTournament && vote.event.blocksTournament.stage !== "pending") {
+    return { ok: false, status: 409, error: "Das OMA-Blocks-Turnier läuft schon. Das Spiel lässt sich nicht mehr wechseln." };
+  }
+  // OMA Blocks hat kein Format; beim Wechsel weg davon gilt wieder das der Reihe (siehe applyWinner)
+  const baseFormat = blocks ? null : vote.event.format ?? (vote.event.blocksTournament ? vote.series.fixedFormat : null);
+  const format = baseFormat && typeof input.format === "string" && VALID_FORMAT_VALUES.includes(input.format) ? input.format : baseFormat;
 
   if (gameId !== vote.winnerGameId) await applyWinner(eventId, vote.id, game, null);
   // Wanderpokal: ausgewählt oder schon gesetzt — ohne Pokal keine Freigabe
@@ -643,7 +665,7 @@ export async function confirmGameRules(
   if (!genre) return { ok: false, status: 400, error: "Bitte wähle aus, für welchen Wanderpokal der Termin zählt" };
   await prisma.event.update({ where: { id: eventId }, data: { rules, format, genre, gameRulesPending: false } });
   const memory = parseGameRules(vote.series.gameRulesJson);
-  memory[gameId] = { rules, format: vote.event.format ? format : null };
+  memory[gameId] = { rules, format };
   await prisma.eventSeries.update({ where: { id: vote.series.id }, data: { gameRulesJson: JSON.stringify(memory) } });
   return { ok: true };
 }
@@ -666,7 +688,7 @@ async function notifyResult(eventId: string, eventTitle: string, game: GameRow) 
   const have = new Set((await prisma.gameReaction.findMany({
     where: { gameId: game.id, userId: { in: players }, ...IN_WHERE }, select: { userId: true },
   })).map(r => r.userId));
-  const hint = buyHint(buyInfoOf(game));
+  const hint = hintFor(game);
   const base = { "{eventName}": eventTitle, "{game}": game.name };
   const url = `/tournament/${eventId}`;
   const groups: [string[], string][] = [
@@ -680,6 +702,11 @@ async function notifyResult(eventId: string, eventTitle: string, game: GameRow) 
       users, placeholders: { ...base, "{hint}": text }, urlOverride: url, skipDiscordChannel: i > 0,
     });
   }
+}
+
+/** Kauf-Hinweis; eigene Spiele (OMA Blocks) laufen direkt in der App */
+function hintFor(game: Parameters<typeof buyInfoOf>[0] & { name: string }): string {
+  return ownGameOf(game.name) ? "Du spielst es direkt hier in der App, ganz ohne Installation." : buyHint(buyInfoOf(game));
 }
 
 export function buyInfoOf(g: Pick<GameRow, "isFree" | "subscriptions" | "priceCents" | "priceInitialCents" | "priceCurrency" | "discountPercent">) {
@@ -791,7 +818,7 @@ export async function getGameVoteView(eventId: string, userId: string | null): P
       prisma.eventRegistration.findUnique({ where: { userId_eventId: { userId, eventId } }, select: { role: true } }),
       prisma.gameReaction.findFirst({ where: { userId, gameId: winner.gameId, ...IN_WHERE }, select: { gameId: true } }),
     ]);
-    if (reg?.role === "player" && !has) hint = buyHint(buyInfoOf(winner.game));
+    if (reg?.role === "player" && !has) hint = hintFor(winner.game);
   }
 
   const suggesterIds = [...new Set(vote.candidates.map(c => c.suggestedById).filter((v): v is string => !!v))];
@@ -840,13 +867,13 @@ export async function getGameVoteView(eventId: string, userId: string | null): P
 export async function addableGames(eventId: string): Promise<{ id: string; name: string; wrongGenre: boolean }[]> {
   const vote = await prisma.gameVote.findUnique({
     where: { eventId },
-    select: { status: true, winnerGameId: true, allowedGenres: true, candidates: { select: { gameId: true } }, event: { select: { format: true } }, series: { select: { fixedFormat: true, platform: true } } },
+    select: { status: true, winnerGameId: true, allowedGenres: true, candidates: { select: { gameId: true } }, event: { select: { format: true, teamMode: true } }, series: { select: { fixedFormat: true, platform: true } } },
   });
   if (!vote) return [];
   // Beendet: nur ohne Sieger (dann legen Verwalter das Spiel aus der ganzen Spieleliste fest)
   if (vote.status === "closed" && vote.winnerGameId) return [];
   const taken = new Set(vote.status === "closed" ? [] : vote.candidates.map(c => c.gameId));
-  const info = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform };
+  const info = { format: vote.event.format ?? vote.series.fixedFormat ?? null, platform: vote.series.platform, teamMode: vote.event.teamMode };
   return (await loadGames())
     .filter(g => !taken.has(g.id) && fitsSeries(g, info))
     .sort((a, b) => a.name.localeCompare(b.name, "de"))
