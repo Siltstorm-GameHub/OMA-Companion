@@ -8,7 +8,8 @@ import type { ButtonVariant } from "@/components/ui/Button";
 import { Download, Clapperboard, Loader2, Share } from "@/components/icons";
 import { NEWS_FORMATS, type NewsFormat } from "@/lib/news/types";
 import type { ShareKind } from "@/lib/share-card/kinds";
-import { canRecordVideo, recordSlideVideo, SLIDE_SECONDS, videoExt } from "./slide-video";
+import { canRecordVideo, videoExt } from "@/components/share/canvas-video";
+import { recordSlideVideo, SLIDE_SECONDS } from "./slide-video";
 
 function track(kind: ShareKind, targetId: string, action: "share" | "download") {
   void fetch("/api/share/track", {
@@ -21,7 +22,7 @@ function track(kind: ShareKind, targetId: string, action: "share" | "download") 
  * „Als Video teilen“ für Mitglieder (OMA Rewind und Dein Replay): Das Video entsteht im Browser aus den
  * Folienbildern (slide-video.ts) und geht danach ans Teilen-Menü (Reels, TikTok, WhatsApp-Status) oder
  * wird gespeichert. Teilen ist ein eigener Klick, weil Safari navigator.share nur direkt nach einem
- * Klick erlaubt — die Aufnahme dauert dafür zu lange.
+ * Klick erlaubt — das Erstellen dauert dafür zu lange.
  */
 export default function NewsVideoShare({
   kind, id, slideUrls, fileName, text, label = "Als Video teilen", variant = "secondary", className = "", onOpenChange,
@@ -143,7 +144,7 @@ export default function NewsVideoShare({
                 <div className="h-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
               </div>
               <p className="text-center text-xs text-muted" aria-live="polite">
-                {progress === 0 ? "Folien werden geladen …" : "Video wird aufgenommen – lass diese Seite bitte offen."}
+                {progress === 0 ? "Folien werden geladen …" : "Video wird erstellt – lass diese Seite bitte offen."}
               </p>
             </div>
           )}

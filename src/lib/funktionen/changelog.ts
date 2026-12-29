@@ -30,6 +30,10 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "allgemein", kind: "fix",
+    text: "Erstellte Videos lassen sich jetzt vor- und zurückspulen, und Instagram übernimmt sie vollständig statt nur mit der ersten Folie. Das gilt für Reels von Events und Reihen und für die Videos aus OMA Rewind. Ältere Videos musst du dafür neu erstellen.",
+  },
+  {
     date: "2026-12-29", feature: "eventreihen", kind: "neu",
     text: "Beim Teilen einer Reihe kannst du jetzt mehrere Bilder auswählen oder daraus ein Reel machen, in dem sich die Platzierungen von Termin zu Termin verschieben.",
     details:

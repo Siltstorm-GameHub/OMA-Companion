@@ -3,13 +3,14 @@
 import { useRef, useState } from "react";
 import { Download, Loader2, Monitor, Smartphone } from "@/components/icons";
 import { NEWS_FORMATS, type NewsFormat } from "@/lib/news/types";
-import { canRecordVideo, recordSlideVideo, SLIDE_SECONDS, videoExt } from "./slide-video";
+import { canRecordVideo, videoExt } from "@/components/share/canvas-video";
+import { recordSlideVideo, SLIDE_SECONDS } from "./slide-video";
 
 /**
  * Video-Export von OMA Rewind — komplett im Browser, ohne Server-Rendering und ohne Kosten:
  * Die Folien kommen als PNG von /api/news/<slug>/slide (öffentliche Fassung), werden auf einem
- * Canvas mit Überblendung und leichtem Zoom abgespielt und per MediaRecorder aufgenommen.
- * Die Aufnahme läuft in Echtzeit (rund 5 s je Folie) — der Tab muss dabei geöffnet bleiben.
+ * Canvas mit Überblendung und leichtem Zoom gezeichnet und zu einer MP4 kodiert (canvas-video.ts).
+ * Rund 5 s je Folie; der Tab muss beim Erstellen geöffnet bleiben.
  * Das Video ist stumm; Musik kommt beim Hochladen aus der Musikbibliothek von Instagram/TikTok/YouTube.
  */
 export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}`, fileBase = `oma-rewind-${slug}`, note }: {
@@ -37,7 +38,7 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
     setBusy(format);
     setProgress(0);
     try {
-      setStatus("Folien werden geladen, dann wird aufgenommen – Tab bitte geöffnet lassen …");
+      setStatus("Folien werden geladen, dann wird das Video erstellt – Tab bitte geöffnet lassen …");
       const urls = Array.from({ length: slideCount }, (_, i) => slideUrl(i, format));
       const blob = await recordSlideVideo(urls, format, p => setProgress(p), () => cancelled.current);
       if (!blob) { setStatus("Abgebrochen."); return; }

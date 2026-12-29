@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Clapperboard, Download, Loader2, Share } from "@/components/icons";
 import { buttonClasses } from "@/components/ui/button-styles";
-import { canRecordVideo, recordCanvas, videoExt } from "@/components/news/slide-video";
 import { SHARE_FORMATS, type ShareAction, type ShareFormat } from "@/lib/share-card/kinds";
 import { reelAt, reelSeconds, reelSegments, type ReelPart, type ReelSegment } from "@/lib/share-card/reel";
 import { raceSeconds, type RaceData } from "@/lib/share-card/series-race";
+import { canRecordVideo, recordCanvas, videoExt } from "./canvas-video";
 import { drawRace, loadRaceImages, type RaceImages } from "./race-canvas";
 
 /** Ein Teil des Reels. preview: Bildadresse, undefined = lädt noch, null = konnte nicht erstellt werden. */
@@ -196,7 +196,7 @@ export default function ReelPanel({ targetId, format, text, items, jump, onTrack
             aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full bg-primary" style={{ width: `${progress * 100}%` }} />
           </div>
-          <p className="text-center text-xs text-muted">Video wird aufgenommen – lass diese Seite bitte offen.</p>
+          <p className="text-center text-xs text-muted">Video wird erstellt – lass diese Seite bitte offen.</p>
         </div>
       )}
 

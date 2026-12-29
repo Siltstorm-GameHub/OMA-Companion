@@ -1,25 +1,18 @@
+import { recordCanvas } from "@/components/share/canvas-video";
 import { NEWS_FORMATS, type NewsFormat } from "@/lib/news/types";
 
 /**
  * Folien-Video im Browser — ohne Server-Rendering und ohne Kosten: Folien-PNGs werden auf einem Canvas
- * mit Überblendung und leichtem Zoom abgespielt und per MediaRecorder aufgenommen. Läuft in Echtzeit
- * (rund 5 s je Folie), der Tab muss dabei geöffnet bleiben. Stumm — Musik kommt beim Hochladen dazu.
+ * mit Überblendung und leichtem Zoom gezeichnet, canvas-video.ts macht daraus eine MP4
+ * (5 s je Folie). Der Tab muss dabei geöffnet bleiben. Stumm — Musik kommt beim Hochladen dazu.
  * Genutzt von NewsVideoExport (Admin) und NewsVideoShare („Als Video teilen“).
  */
 
 /** Anzeigedauer je Folie im Video und Länge der Überblendung. */
 export const SLIDE_SECONDS = 5;
 const FADE_SECONDS = 0.6;
-const FPS = 30;
 
-/** Bevorzugt MP4 (Instagram, TikTok, YouTube); ältere Browser können nur WebM. */
-const MIME_TYPES = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
-
-export function canRecordVideo(): boolean {
-  return typeof window !== "undefined" && "MediaRecorder" in window && !!HTMLCanvasElement.prototype.captureStream;
-}
-
-/** Lädt die Folienbilder und nimmt das Video auf. null = abgebrochen. */
+/** Lädt die Folienbilder und erstellt das Video. null = abgebrochen. */
 export async function recordSlideVideo(
   urls: string[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean,
 ): Promise<Blob | null> {
@@ -27,8 +20,6 @@ export async function recordSlideVideo(
   if (isCancelled()) return null;
   return record(images, format, onProgress, isCancelled);
 }
-
-export const videoExt = (blob: Blob) => (blob.type.includes("mp4") ? "mp4" : "webm");
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -70,44 +61,4 @@ async function record(
   };
 
   return recordCanvas({ width, height, seconds: total, frame }, onProgress, isCancelled);
-}
-
-/** Nimmt eine Canvas-Animation in Echtzeit auf (auch für die Reels im Teilen-Dialog). null = abgebrochen. */
-export async function recordCanvas(
-  { width, height, seconds: total, frame }: { width: number; height: number; seconds: number; frame: (ctx: CanvasRenderingContext2D, t: number) => void },
-  onProgress: (p: number) => void, isCancelled: () => boolean,
-): Promise<Blob | null> {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Kein Canvas");
-
-  const mimeType = MIME_TYPES.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
-  const stream = canvas.captureStream(FPS);
-  const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 8_000_000 });
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-  const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve(); });
-
-  frame(ctx, 0);
-  recorder.start(1000);
-  const start = performance.now();
-  await new Promise<void>(resolve => {
-    const tick = () => {
-      const t = (performance.now() - start) / 1000;
-      if (isCancelled() || t >= total) { resolve(); return; }
-      frame(ctx, t);
-      onProgress(t / total);
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  frame(ctx, total - 0.001);
-  recorder.stop();
-  await stopped;
-  stream.getTracks().forEach(tr => tr.stop());
-  onProgress(1);
-  if (isCancelled()) return null;
-  return new Blob(chunks, { type: mimeType.split(";")[0] || "video/webm" });
 }
