@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { Play } from "lucide-react";
 import { BOSS_CHOICE, CROWDS, isBossWave, kindsFor, LIMITS, maxKinds, SECTIONS, type Campaign, type CampaignWave, type Crowd } from "@/lib/omageddon/campaign";
-import { ENEMIES, ROOMS, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
+import { ENEMIES, isStoryKind, ROOMS, STORY_KINDS, STORY_ROOMS, type EnemyKind, type RoomId } from "@/lib/omageddon/data";
 import { heroIcon, spriteIcon } from "../sprites";
 import type { Change } from "./CampaignEditor";
 import { BOX, GO, Group, HEAD, HINT, RoomImage, Stage, Switch, TextField, tile } from "./shell";
@@ -63,6 +63,7 @@ export function WaveEditor({ c, n, change, onTry }: { c: Campaign; n: number; ch
               return <button key={k} type="button" lang="de" aria-pressed={on} disabled={!on && full} onClick={() => set({ kinds: on ? w.kinds.filter((x) => x !== k) : [...w.kinds, k] })} className={`${tile(on)} h-17 gap-1 hyphens-auto px-0.5 ${on ? "" : "opacity-85 disabled:opacity-45"}`}><Sprite k={k} className="h-8 w-10" />{ENEMIES[k].name}</button>;
             })}
           </div>
+          {w.kinds.filter(isStoryKind).map((k) => <p key={k} className="text-sm text-white/85"><b>{ENEMIES[k].name}:</b> {STORY_KINDS[k].text}</p>)}
           <p className={HINT}>{full && choice.length > max ? "Nimm erst einen heraus, um einen anderen zu wählen." : n < 8 ? "Schwere Gegner gibt es erst in späteren Wellen." : ""}</p>
         </Group>
         <Group label="Andrang"><Switch label="Andrang" value={w.crowd} options={CROWD_NAMES} onChange={(crowd) => set({ crowd })} /></Group>
@@ -92,7 +93,7 @@ export function RoomEditor({ c, section, change }: { c: Campaign; section: numbe
             );
           })}
         </div>
-        <p className="text-sm text-white/85">{ROOMS[c.rooms[section]].hint}</p>
+        <p className="text-sm text-white/85">{ROOMS[c.rooms[section]].hint}{STORY_ROOMS.includes(c.rooms[section]) && " Diesen Raum gibt es nur in Geschichten."}</p>
         {isBossWave(to) && <BossChoice c={c} n={to} change={change} />}
       </div>
       <WavePreview c={c} n={to} />

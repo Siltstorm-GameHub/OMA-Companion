@@ -80,4 +80,11 @@ export const FRIENDS: Partial<Record<RoomId, Friend[]>> = {
     { id: "siltstorm", pose: "siltstormLaptop", x: 750, y: 800, z: 916 },
     { id: "kleinholz", pose: "kleinholzLive", x: 660, y: 806, z: 915 },
   ],
+  lankeller: [
+    { id: "erle", pose: "erleBanana", x: 336, y: 206, z: 335 },
+    { id: "siltstorm", pose: "siltstormLaptop", x: 1164, y: 206, z: 335 },
+    { id: "kleinholz", pose: "kleinholzLive", x: 1056, y: 706, z: 835 },
+  ],
+  bolzplatz: [{ id: "erle", pose: "erleStands", x: 610, y: 66, z: 114 }],
+  schreinerei: [{ id: "kleinholz", pose: "kleinholzLive", x: 802, y: 462, z: 585 }],
 };

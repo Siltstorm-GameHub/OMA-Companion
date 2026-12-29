@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { allyStage, NO_NAME, veil } from "./ally-stage";
 import { playBot } from "./bot";
 import { codex, CODEX_INTRO, CODEX_PARTS, ENEMY_LORE, ENEMY_ORDER, FORMS, HERO_LORE, isUnread, loadRead, newInCodex, profile, PROFILE_MAX, saveRead, TOPICS } from "./codex";
-import { ENEMIES, HERO_IDS, ITEMS, SCENARIOS, SETS, WEAPON_IDS, type EnemyKind } from "./data";
+import { ENEMIES, HERO_IDS, isStoryKind, ITEMS, SCENARIOS, SETS, WEAPON_IDS, type EnemyKind } from "./data";
 import { guestName, GUEST_IDS, guestTalk } from "./guests";
 import { OmageddonEngine } from "./engine";
 import { addRun, EMPTY_PROGRESS, metUntil, parseProgress, type Progress } from "./unlocks";
 
 const STAGES = ["geheim", "alt", "echt"] as const;
-const kinds = Object.keys(ENEMIES) as EnemyKind[];
+const kinds = (Object.keys(ENEMIES) as EnemyKind[]).filter((k) => !isStoryKind(k));
 const all: Progress = { ...EMPTY_PROGRESS, runs: 90, bestWave: 20, endlessWave: 20, wonDanger: 5, wonIn: { kaffeefahrt: 5 }, wins: 9, kills: 1e6, coins: 1e6, bestLevel: 99, topTier: 3, flawlessWaves: 99, winWeapons: [...WEAPON_IDS], met: Object.fromEntries(kinds.map((k) => [k, 2])) };
 
 test("Jeder Gegner und jede Figur steht im Kodex", () => {

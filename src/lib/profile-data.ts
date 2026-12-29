@@ -11,13 +11,10 @@ import { getBerlinDateParts, formatBerlinDate } from "./time";
 import { parseFavoriteGames, steamCoverUrl } from "./favorite-games";
 import { IN_WHERE, favoriteMatchesGame } from "./games/service";
 import { gameNameKey } from "./games/slug";
-import { loadWanderpokalStatus } from "./wanderpokal-status";
+import { loadWanderpokalHolders } from "./wanderpokal-status";
 import { WANDERPOKAL_SCOPE } from "./wanderpocal";
 import { getAvailableReviewYears } from "./year-review";
-import { WANDERPOKAL_MODELS, WANDERPOKAL_MODEL_DEFAULT } from "./trophy-models";
 import { parseEquipped, resolveLook } from "./cosmetics/catalog";
-import type { Trophy3DItem } from "@/components/Trophy3DViewer";
-import type { WanderpocalHolderInfo } from "@/components/WanderpocalSection";
 
 /** Eine Platzierung im Profil ("Platzierungen") */
 export type ProfilePlacement = {
@@ -37,7 +34,7 @@ export async function loadProfileData(userId: string) {
   const [
     user, eventRegs, eventCount, startedEvents, questsWithProgress,
     wanderpocalTrophies, wanderpocalStats, coinsEarnedAgg, coinsSpentAgg, lulPollWins, squadMemberships,
-    totalUsers, wanderpokalStatusData, inReactions,
+    totalUsers, wanderpocalHolders, inReactions,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -73,8 +70,8 @@ export async function loadProfileData(userId: string) {
       select: { role: true, squad: { select: { id: true, name: true, icon: true } } },
     }),
     prisma.user.count({ where: { deletedAt: null } }),
-    // Für den 3D-Pokal-Viewer + "wer hält den Rest" — für den PROFILEIGENTÜMER.
-    loadWanderpokalStatus(userId),
+    // Wer hält welchen Wanderpokal — der PROFILEIGENTÜMER steht vorn
+    loadWanderpokalHolders(userId),
     // GameSwipe "Am Start" (öffentlich) — Bewertete zuerst, dann zuletzt entschieden
     prisma.gameReaction.findMany({
       where: { userId, ...IN_WHERE, game: { status: "APPROVED" } },
@@ -134,22 +131,6 @@ export async function loadProfileData(userId: string) {
     return acc;
   }, {});
   const topGames = Object.entries(gameCounts).sort((a, b) => b[1] - a[1]).map(([g]) => g);
-
-  const wanderpocalHolders: Record<string, WanderpocalHolderInfo[]> = {};
-  for (const s of wanderpokalStatusData.wanderpokalStatus) {
-    wanderpocalHolders[`${s.scopeType}:${s.scopeValue}`] = s.holders;
-  }
-  const wanderpokalItems: Trophy3DItem[] = wanderpokalStatusData.wanderpokale.map(w => {
-    const cfg = WANDERPOKAL_MODELS[w.scopeValue] ?? WANDERPOKAL_MODEL_DEFAULT;
-    return {
-      id: `${w.scopeType}:${w.scopeValue}`, title: w.title, modelUrl: cfg.url,
-      meta: [
-        `seit ${formatBerlinDate(new Date(w.heldSince), { day: "2-digit", month: "2-digit", year: "numeric" })}`,
-        w.defenses > 0 ? `${w.defenses}× verteidigt` : null,
-      ].filter(Boolean).join(" · "),
-      holders: wanderpocalHolders[`${w.scopeType}:${w.scopeValue}`],
-    };
-  });
 
   const favoriteGames = parseFavoriteGames(user.favoriteGamesJson);
   const inGames = inReactions.map(r => r.game);
@@ -227,7 +208,7 @@ export async function loadProfileData(userId: string) {
     questsWithProgress: questsWithProgress.filter(q => !isQuestHidden({ ...q, completed: q.progress[0]?.completed }, now)),
     wanderpocalTrophies, wanderpocalStats,
     wanderpocalRankMap: Object.fromEntries(wanderpocalRankEntries) as Record<string, number>,
-    wanderpocalHolders, wanderpokalItems,
+    wanderpocalHolders,
     voiceHours: Math.floor((user.voiceMinutesTotal ?? 0) / 60),
     messageCount: user.messagesTotal ?? 0,
     coinsEarned: coinsEarnedAgg._sum.amount ?? 0,

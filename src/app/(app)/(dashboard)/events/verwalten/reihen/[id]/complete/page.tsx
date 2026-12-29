@@ -1,26 +1,10 @@
 import { requireRole } from "@/lib/roles";
-import { capSeasonPlacements, getCommunityLimits } from "@/lib/community-event-limits";
-import { capPlacements, TEAM_EVENT_REWARD_LIMITS } from "@/lib/captain-reward-limits";
+import { seriesCompletionRewards } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import SeriesCompleteClient from "./SeriesCompleteClient";
 import { computeStatStandings, type LegacyStandingRow, type StatConfig } from "@/lib/series-event-points";
 import { isOpenSeasonEvent } from "@/lib/series-seasons";
-
-type PlacementReward = { place: number; coins: number; rankPoints: number };
-type RewardsConfig = { participationCoins: number; placements: PlacementReward[] };
-const DEFAULT_REWARDS: RewardsConfig = {
-  participationCoins: 10,
-  placements: [
-    { place: 1, coins: 500, rankPoints: 3 },
-    { place: 2, coins: 250, rankPoints: 2 },
-    { place: 3, coins: 100, rankPoints: 1 },
-  ],
-};
-function parseRewards(json: string | null | undefined): RewardsConfig {
-  if (!json) return DEFAULT_REWARDS;
-  try { return { ...DEFAULT_REWARDS, ...JSON.parse(json) }; } catch { return DEFAULT_REWARDS; }
-}
 
 export default async function SeriesCompletePage({ params }: { params: Promise<{ id: string }> }) {
   await requireRole("moderator");
@@ -79,14 +63,8 @@ export default async function SeriesCompletePage({ params }: { params: Promise<{
     try { return series.seriesCompletionData ? JSON.parse(series.seriesCompletionData) : {}; } catch { return {}; }
   })();
   const pollPhaseComplete = existingCompletion.pollPhaseComplete === true;
-  const rewardsConfig = { ...parseRewards(series.placementRewardsJson) };
-  // Community-Reihe: Anzeige wie bei der Auszahlung nach Terminanzahl gekappt (Vorschau mit allen
-  // Terminen; beim Verschieben/Löschen offener Termine rechnet die Auszahlung mit weniger)
-  if (series.approvalStatus) {
-    rewardsConfig.placements = capSeasonPlacements(rewardsConfig.placements, (await getCommunityLimits()).season, series.events.length);
-  }
-  // Team-Reihe: keine Siegerbelohnungen (wie bei der Auszahlung)
-  if (series.squadId) rewardsConfig.placements = capPlacements(rewardsConfig.placements, TEAM_EVENT_REWARD_LIMITS);
+  // Genau das, was die Abschluss-Route auszahlt (lib/reward-rules.ts → seriesCompletionRewards)
+  const rewardsConfig = seriesCompletionRewards(series);
 
   // Noch offene Termine — beim ersten Abschluss fragt der Assistent, was mit ihnen passiert
   // Getrennt: kommende (verschieben/löschen/lassen) und bereits gespielte, aber nicht abgeschlossene

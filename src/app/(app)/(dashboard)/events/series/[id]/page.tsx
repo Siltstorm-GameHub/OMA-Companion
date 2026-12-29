@@ -24,7 +24,7 @@ import SeriesStandingsTable from "./SeriesStandingsTable";
 import SeriesEventList from "./SeriesEventList";
 import SeriesEventExtras from "./SeriesEventExtras";
 import { eventPayout, eventPollRewards, pollRewardView } from "@/lib/placement-rewards";
-import { describeEventRewards, parseSpecialRewards } from "@/lib/reward-rules";
+import { describeEventRewards, parsePollWinnerReward, parseSpecialRewards } from "@/lib/reward-rules";
 import PlaceMedal from "@/components/PlaceMedal";
 import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
@@ -528,6 +528,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const termRewardLines = describeEventRewards({
     category: series.category, teamBound: !!series.squadId, hasWinner: seriesHasWinner,
     spectatorMode: hasSpectatorTracking, special: parseSpecialRewards(series.placementRewardsJson),
+    pollWinner: parsePollWinnerReward(series.placementRewardsJson),
   });
 
   const totalParticipantIds = new Set(series.events.flatMap(e => e.registrations.map(r => r.userId)));

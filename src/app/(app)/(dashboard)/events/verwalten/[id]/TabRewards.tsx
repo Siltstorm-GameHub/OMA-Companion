@@ -3,7 +3,7 @@ import { Trash2, Plus } from "@/components/icons";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { PollConfig, inputCls, labelCls } from "./edit-shared";
 import RewardRulesPanel from "@/components/RewardRulesPanel";
-import { MAX_POLLS_PER_EVENT } from "@/lib/reward-rules";
+import { MAX_POLLS_PER_EVENT, parsePollWinnerReward } from "@/lib/reward-rules";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import type { EventEdit } from "./useEventEdit";
 
@@ -15,7 +15,8 @@ export default function TabRewards({ ctx }: { ctx: EventEdit }) {
           <RewardRulesPanel
             category={ctx.category} teamBound={!!(ctx.squadId || event.series?.squadId)} hasWinner={hasPlacement}
             spectatorMode={ctx.spectatorMode} canEditPolls={ctx.isModerator} canEditPodium={ctx.isAdmin}
-            special={ctx.specialRewards} onSpecialChange={ctx.setSpecialRewards} />
+            special={ctx.specialRewards} onSpecialChange={ctx.setSpecialRewards}
+            pollWinner={parsePollWinnerReward(event.placementRewardsJson)} />
           {event.series && (
             <p className="text-xs text-subtle">
               Termin der Eventreihe „{event.series.name}“: Jeder Termin zählt wie ein eigenes Event.

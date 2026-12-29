@@ -167,7 +167,10 @@ export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
 /** `helfi` ist ALLY. Die Kennung ist sein früherer Name und bleibt, weil sie in gespeicherten Läufen steht. */
 export type EnemyKind = "bug" | "glitch" | "snail" | "vacuum" | "toaster" | "phone" | "speaker" | "mixer" | "helfi" | "boss" | "washer" | "sock"
-  | "blanket" | "suitcase" | "gift" | "guide" | "barista" | "rabatto" | "sellout";
+  | "blanket" | "suitcase" | "gift" | "guide" | "barista" | "rabatto" | "sellout"
+  | StoryKind;
+/** Nur in Geschichten aus der Werkstatt, siehe STORY_KINDS */
+export type StoryKind = "plug" | "headset" | "camper" | "update";
 
 export interface EnemyDef {
   name: string;
@@ -210,7 +213,37 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   helfi: { name: "ALLY", radius: 70, hp: 19500, hpPerWave: 0, speed: 0.9, damage: 5, coins: 0, push: 0, group: 1, boss: true },
   /** Letzte Phase von ALLY, übernimmt dessen restliches Leben */
   boss: { name: "Der Absturz", radius: 74, hp: 1500, hpPerWave: 0, speed: 1.25, damage: 6, coins: 0, push: 0, group: 1, boss: true },
+  // LAN-Party: vorerst nur in Geschichten aus der Werkstatt (STORY_KINDS)
+  plug: { name: "Kabelsalat", radius: 22, hp: 12, hpPerWave: 6, speed: 1.75, damage: 2, coins: 2, push: 0.6, group: 99 },
+  headset: { name: "Offenes Mikro", radius: 26, hp: 22, hpPerWave: 10, speed: 1, damage: 3, coins: 5, push: 0.4, group: 99 },
+  camper: { name: "Camper", radius: 34, hp: 18, hpPerWave: 9, speed: 0, damage: 5, coins: 5, push: 0, group: 99 },
+  update: { name: "Update", radius: 27, hp: 28, hpPerWave: 13, speed: 0.95, damage: 2, coins: 6, push: 0.4, group: 99 },
 };
+
+/**
+ * Gegner, die es nur in Geschichten aus der Werkstatt gibt, mit der Welle, für die sie gedacht sind. Endlos-Modus, Wochenlauf und
+ * Kodex kennen sie nicht: Sonst änderte sich dort mitten im Monat die Rangliste.
+ */
+export const STORY_KINDS: Record<StoryKind, { from: number; text: string }> = {
+  camper: { from: 3, text: "Sitzt im Zelt und lässt sich nur treffen, wenn er herausschaut. Dann zielt er und schießt." },
+  headset: { from: 4, text: "Bellt ins Mikro. Der Schallring hat eine Lücke, durch die man hindurchmuss." },
+  plug: { from: 5, text: "Zwei Stecker nehmen dich in die Zange. Das Kabel dazwischen tut weh, bis einer besiegt ist." },
+  update: { from: 5, text: "Lädt einen Balken. Bei 100 % werden alle Gegner in der Nähe dauerhaft stärker." },
+};
+/** So viele davon sind höchstens gleichzeitig unterwegs, danach kommt stattdessen ein Bug */
+export const AT_ONCE: Partial<Record<EnemyKind, number>> = { washer: 1, camper: 3, headset: 2, plug: 6, update: 1 };
+
+/** Kabelsalat: Beide wollen `side` neben die Figur; nach `live` Ticks steht das Kabel unter Strom, nach einem Treffer ist es `off` Ticks aus. `max`: So lang ist es */
+export const PLUG = { side: 125, live: 50, off: 100, max: 380 };
+/**
+ * Offenes Mikro: Schallring mit einer Lücke. `open`: Kosinus des halben Winkels der Lücke; `near`/`far`: So viele der 64 Richtungen
+ * liegt sie neben der Figur, damit sie immer zu erreichen ist
+ */
+export const HEADSET = { every: 260, aim: 50, speed: 3.3, reach: 640, open: 0.74, near: 5, far: 11, width: 9 };
+/** Camper: im Zelt, herausschauen und zielen, nach dem Schuss noch kurz draußen */
+export const CAMPER = { hide: 150, aim: 62, stay: 75, range: 760, shot: 6.4 };
+/** Update: Ticks bis 100 %; Gegner im Umkreis bekommen auf Dauer mehr Leben und Schaden */
+export const UPDATE = { load: 540, range: 350, hp: 0.6, damage: 1.3, radius: 1.12 };
 
 /** Heizdecke: Pause, Anlauf, Sprung geradeaus, liegt dann kurz am Boden. Getroffene Figuren sind eingewickelt und langsamer. */
 export const BLANKET = { rest: 95, near: 150, range: 300, aim: 36, leap: 8.2, leapTime: 34, flat: 65, wrap: 85, wrapSlow: 0.6 };
@@ -298,8 +331,8 @@ export const TANGLE_SLOW = 0.45;
 
 // ── Räume ──
 
-export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller" | "reisebus" | "raststaette" | "kurpark" | "verkaufssaal";
-export type BlockKind = "bed" | "gnome" | "tv" | "seat" | "table" | "bench" | "fountain" | "stall" | "deer";
+export type RoomId = "wohnzimmer" | "kueche" | "garten" | "keller" | "reisebus" | "raststaette" | "kurpark" | "verkaufssaal" | "lankeller" | "bolzplatz" | "schreinerei";
+export type BlockKind = "bed" | "gnome" | "tv" | "seat" | "table" | "bench" | "fountain" | "stall" | "deer" | "desk" | "workbench" | "lumber";
 /** Hindernis: hält Figuren und Schüsse auf, Endgegner nicht */
 export interface Block {
   x: number; y: number; r: number; kind: BlockKind;
@@ -318,7 +351,21 @@ export interface RoomDef {
   start?: { x: number; y: number };
   /** Fährt: In Kurven rutscht nach einer Warnung alles zur Seite */
   curves?: boolean;
+  /** Ab und zu fällt der Strom aus, dann ist nur die nähere Umgebung zu sehen */
+  outages?: boolean;
+  /** Ein riesiger Ball liegt im Raum */
+  ball?: boolean;
+  /** Förderbänder: Rechteck um die Mitte, `push` in Pixeln je Tick nach rechts (negativ: links) */
+  belts?: Belt[];
 }
+export interface Belt { x: number; y: number; hx: number; hy: number; push: number }
+/** Stromausfall im LAN-Keller (Ticks): erster, Abstand, Flackern vorher, Dauer. Ändert nur, was zu sehen ist */
+export const OUTAGE = { first: 540, every: 780, warn: 75, hold: 270 };
+/**
+ * Ball auf dem Bolzplatz: Tempo nach einem Tritt, Rollwiderstand, Abprall. Ab `fast` überrollt er Gegner, jeden höchstens alle
+ * `again` Ticks. Liegt er `still` Ticks, treibt ihn der Wind an. Tor: `goal` halbe Breite; Münzen gibt es nur `goals`-mal je Welle
+ */
+export const BALL = { radius: 60, kick: 9.5, drag: 0.988, bounce: 0.82, fast: 2.2, again: 28, damage: 12, damagePerWave: 8, knockback: 13, still: 260, wind: 5, goal: 120, back: 80, goals: 3, coins: 6 };
 /** Kurven im Reisebus (Ticks): erste, Abstand, Warnung, Dauer; Schub in Pixeln je Tick, in Welle 1 sanfter, Endgegner rutschen weniger */
 export const CURVE = { first: 420, every: 560, warn: 90, hold: 80, push: 2.6, gentle: 0.6, boss: 0.4 };
 export const SLICK_FLAT = 0.72;
@@ -365,7 +412,20 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     name: "Verkaufssaal", where: "im Verkaufssaal", hint: "Vorn ist RABATTOs Bühne. Die Verkaufstische geben Deckung.", slick: [], start: { x: 750, y: 640 },
     blocks: [[330, 420], [1170, 420], [330, 800], [1170, 800], [750, 880]].map(([x, y]) => ({ x, y, r: 38, hx: 72, kind: "stall" as const })),
   },
+  // Vorerst nur in Geschichten aus der Werkstatt (STORY_ROOMS)
+  lankeller: {
+    name: "LAN-Keller", where: "im LAN-Keller", hint: "Ab und zu fällt der Strom aus. Dann siehst du nur noch, was direkt um dich herum ist.", slick: [], outages: true,
+    blocks: [[390, 300], [1110, 300], [390, 800], [1110, 800]].map(([x, y]) => ({ x, y, r: 38, hx: 130, kind: "desk" as const })),
+  },
+  bolzplatz: { name: "Bolzplatz", where: "auf dem Bolzplatz", hint: "Lauf gegen den großen Ball: Er überrollt deine Gegner.", blocks: [], slick: [], start: { x: 750, y: 760 }, ball: true },
+  schreinerei: {
+    name: "Kleinholz’ Schreinerei", where: "in Kleinholz’ Schreinerei", hint: "Die Förderbänder schieben dich weiter, deine Gegner und die Münzen auch.", slick: [], start: { x: 750, y: 680 },
+    blocks: [{ x: 750, y: 550, r: 36, hx: 100, kind: "workbench" }, { x: 260, y: 550, r: 40, hx: 40, kind: "lumber" }, { x: 1240, y: 550, r: 40, hx: 40, kind: "lumber" }],
+    belts: [{ x: 750, y: 300, hx: 560, hy: 62, push: 2.1 }, { x: 750, y: 820, hx: 560, hy: 62, push: -2.1 }],
+  },
 };
+/** Diese Räume gibt es nur in Geschichten aus der Werkstatt, nicht im Endlos-Modus */
+export const STORY_ROOMS: RoomId[] = ["lankeller", "bolzplatz", "schreinerei"];
 
 export interface WaveDef {
   seconds: number;
@@ -388,7 +448,7 @@ export interface WaveDef {
  * und kommt mit anderen Werten zu einem anderen Ergebnis. Offene Tabs mit alter Version werden so sauber abgewiesen.
  * Ein Test (verify.test.ts) schlägt an, wenn sich das Spiel ändert, die Version aber nicht.
  */
-export const GAME_VERSION = 16;
+export const GAME_VERSION = 17;
 
 // ── Szenarien ──
 // Ein Szenario ist eine Folge von Wellen mit Räumen und Gegnern, dazu der Gegenspieler mit seinen Sprüchen.
@@ -523,14 +583,15 @@ export const ENDLESS = {
   growth: 1.38, damage: 4, hurt: 1.1, speed: 0.025, speedMax: 0.5, bossHp: 11000,
 };
 
-const ALL_ROOMS = Object.keys(ROOMS) as RoomId[];
+const ENDLESS_ROOMS = (Object.keys(ROOMS) as RoomId[]).filter((id) => !STORY_ROOMS.includes(id));
 /** Erste Welle, in der ein Gegner in seinem Szenario vorkommt: früher kommt er auch im Endlos-Modus nicht */
 const FIRST_SEEN = new Map<EnemyKind, number>();
 for (const id of SCENARIO_IDS) {
   SCENARIOS[id].waves.forEach((w, i) => { for (const k of Object.keys(w.mix) as EnemyKind[]) FIRST_SEEN.set(k, Math.min(FIRST_SEEN.get(k) ?? 99, i + 1)); });
 }
 
-export const firstWave = (kind: EnemyKind): number => FIRST_SEEN.get(kind) ?? 99;
+export const isStoryKind = (kind: EnemyKind): kind is StoryKind => kind in STORY_KINDS;
+export const firstWave = (kind: EnemyKind): number => (isStoryKind(kind) ? STORY_KINDS[kind].from : FIRST_SEEN.get(kind) ?? 99);
 
 /** Element `n` einer endlosen Folge, die alle Einträge immer wieder neu mischt und nie zweimal dasselbe hintereinander bringt */
 function shuffled<T>(seed: number, list: readonly T[], n: number): T {
@@ -570,7 +631,7 @@ export function endlessWave(seed: number, wave: number): WaveDef {
   }
   const speaker = SCENARIO_IDS.find((id) => boss && bossesOf(id).includes(boss)) ?? SCENARIO_IDS[rng.int(SCENARIO_IDS.length)];
   const { villain: by, endlessLines, waves } = SCENARIOS[speaker];
-  const base = { room: shuffled(seed + 1, ALL_ROOMS, wave - 1), mix, boss, by, line: endlessLines[rng.int(endlessLines.length)] };
+  const base = { room: shuffled(seed + 1, ENDLESS_ROOMS, wave - 1), mix, boss, by, line: endlessLines[rng.int(endlessLines.length)] };
   // Menge und Dauer der ersten Wellen wie in den Szenarien
   if (wave < ENDLESS.from) { const { seconds, every, size } = waves[wave - 1]; return { ...base, seconds, every, size }; }
   const more = Math.min(6, Math.floor((wave - ENDLESS.from) / 2));

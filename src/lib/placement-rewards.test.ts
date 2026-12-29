@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { eventPayout } from "./placement-rewards";
+import { eventPollRewards, eventPayout } from "./placement-rewards";
 
 describe("Auszahlung je Event (feste Regeln)", () => {
   test("Turnier: 20 fürs Mitmachen, 150/100/50 und 10…1 Rang-Punkte — auch in Reihen", () => {
@@ -44,4 +44,11 @@ describe("Auszahlung je Event (feste Regeln)", () => {
     assert.deepEqual(p.placements[0], { place: 1, coins: 400, rankPoints: 20 });
     assert.deepEqual(p.seriesFinal, [{ place: 1, coins: 1000, rankPoints: 10 }]);
   });
+});
+
+test("Umfragesieger: Wert des Termins zählt, Änderungen an der Reihe wirken nicht auf ältere Termine", () => {
+  const json = JSON.stringify({ pollWinner: { coins: 0, rankPoints: 0 } });
+  const ev = { seriesId: "s1", category: "competitive", type: "tournament", series: { category: "competitive", placementRewardsJson: json } };
+  assert.deepEqual(eventPollRewards({ ...ev, placementRewardsJson: null }).winner, { coins: 50, rankPoints: 3 });
+  assert.deepEqual(eventPollRewards({ ...ev, placementRewardsJson: json }).winner, { coins: 0, rankPoints: 0 });
 });

@@ -30,6 +30,7 @@ export interface Painter {
 /** Räume, in deren Wand oben oder unten etwas zu sehen ist */
 export const WALL_VIEW: Partial<Record<RoomId, { above?: boolean; below?: boolean }>> = {
   reisebus: { above: true, below: true }, raststaette: { above: true }, wohnzimmer: { above: true }, kueche: { above: true }, keller: { above: true },
+  lankeller: { above: true }, schreinerei: { above: true },
 };
 
 /** Kram auf dem Boden: rollt weg, wenn jemand dagegenläuft. `light`: Papier fliegt eher auf */
@@ -42,6 +43,9 @@ const LITTER: Record<RoomId, { kinds: SpriteName[]; at: [number, number][]; ligh
   kueche: { kinds: ["walnut", "cork", "walnut", "spoon"], at: [[620, 300], [880, 540], [260, 640], [1320, 620], [850, 960], [180, 180], [740, 480]] },
   garten: { kinds: ["apple", "leaf", "leaf"], at: [[600, 420], [930, 380], [260, 560], [1260, 560], [620, 980], [900, 720], [200, 180], [1320, 960]] },
   keller: { kinds: ["screw", "disk", "screw"], at: [[560, 420], [960, 520], [220, 560], [1290, 580], [620, 900], [900, 980]] },
+  lankeller: { kinds: ["can", "disk", "can", "cup"], at: [[600, 420], [930, 640], [240, 620], [1290, 470], [700, 930], [860, 180], [170, 220], [1340, 960]] },
+  bolzplatz: { kinds: ["leaf"], at: [[420, 260], [1040, 220], [560, 900], [1180, 860], [260, 700], [880, 420]], light: true },
+  schreinerei: { kinds: ["shaving", "screw", "shaving"], at: [[430, 480], [1020, 640], [600, 690], [900, 430], [180, 960], [1340, 170], [720, 1000], [520, 150]], light: true },
 };
 interface Litter { x: number; y: number; vx: number; vy: number; turn: number; hop: number }
 
@@ -81,6 +85,9 @@ export class Ambience {
       case "kueche": this.kitchen(g, t, step, busy); break;
       case "garten": this.garden(t, px, py); break;
       case "keller": this.cellar(t, step, busy); break;
+      case "lankeller": this.lanParty(g, t, step, busy); break;
+      case "bolzplatz": this.leaves("bz", 5, t, 1.2); this.glow("fl0", 60, 60, 620, 520, 0xf0ffd0, 0.2); this.glow("fl1", ARENA_W - 60, 60, 620, 520, 0xf0ffd0, 0.2); break;
+      case "schreinerei": this.workshop(t, step, busy); break;
     }
     this.drawLitter(g, px, py, dt, jolt);
   }
@@ -309,6 +316,31 @@ export class Ambience {
       this.p.flash(x, y, 120, 0x9ad8ff, 0.7, 10);
       this.p.emit("streak", 6, { x, y, speed: 5, size: 7, life: 16, tint: 0xbfe8ff });
     }
+  }
+
+  // ── Nur in Geschichten ──
+
+  /** Bildschirme leuchten bunt; fällt der Strom aus, sprüht nur noch der Sicherungskasten */
+  private lanParty(g: OmageddonEngine, t: number, step: number, busy: boolean): void {
+    const dark = g.outage !== null && g.outage.warn <= 0;
+    this.wallpaper(0x4a4a90);
+    this.wall("schrank", "rack", 330, dark ? 0 : t / 17);
+    this.wall("kasten", "fuses", 1080, g.outage ? 1 : 0);
+    if (dark) {
+      if (busy && this.chance(step, 24)) this.p.emit("streak", 4, { x: 1096, y: -70, speed: 6, size: 8, life: 18, tint: 0xffd98a });
+      return;
+    }
+    g.room.blocks.forEach((b, i) => [0x2dd4bf, 0x8b5cf6, 0x5b9bff].forEach((tint, k) => this.glow(`bs${i}${k}`, b.x - 108 + k * 108, b.y - 46, 190, 150, tint, 0.24 + 0.07 * Math.sin(t * 0.11 + i * 2 + k * 1.7))));
+  }
+
+  /** Sägemehl schwebt im warmen Licht */
+  private workshop(t: number, step: number, busy: boolean): void {
+    this.wallpaper(0xb08050);
+    this.wall("werkzeugA", "toolWall", 330);
+    this.wall("werkzeugB", "toolWall", 1170);
+    this.glow("lampe", ARENA_W / 2 + Math.sin(t * 0.02) * 30, 540, 720, 460, 0xffd090, 0.24);
+    if (this.p.rich()) this.fireflies("mehl", 12, t * 0.6, 0xffe0b0, 10);
+    if (busy && this.chance(step, 40)) this.p.emit("puff", 1, { x: 640 + Math.random() * 90, y: 520, angle: -Math.PI / 2, spread: 1, speed: 0.8, size: 34, life: 60, tint: 0xe0b078, alpha: 0.25 });
   }
 
   // ── Bausteine ──

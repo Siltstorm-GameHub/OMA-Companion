@@ -12,14 +12,15 @@
 //   - Zuschauer-Modus nur bei Special.
 //   - Umfragen: höchstens 3; Belohnungsbeträge stehen nicht mehr in der Umfrage-Einstellung.
 //   - Special-Werte: Umfrage-Belohnungen stellen Mods ein, Podium-Münzen und den Saisonbonus Admins.
+//   - Turnier-Reihen: Belohnung für Umfragesieger stellen Mods ein (0 bis zum festen Wert).
 //   - Reihentabelle: keine Münzen mehr, keine Übertragung auf die Rangliste; Dominion-Bonus nur bei
 //     Turnier/Special, als 3er- oder 5er-Bonus (3 bzw. 5 in Folge → 3 bzw. 5 Eventpunkte).
 //   - Community-Ziele: nur Mods (Münzen frei); bei Training auch Captain/Co-Captain des Teams — dort nie Münzen.
 
 import { sanitizeScoreFactors } from "./score-factor";
 import { DOMINION_POINTS, DOMINION_STREAK,
-  categoryForRewardType, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, normalizeSpecialRewards, rewardEventTypeOf,
-  type SeasonBonus, type SpecialRewards,
+  categoryForRewardType, MAX_POLLS_PER_EVENT, normalizePollWinnerReward, normalizeSeasonBonus, normalizeSpecialRewards, POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS, rewardEventTypeOf,
+  type Reward, type SeasonBonus, type SpecialRewards,
 } from "@/lib/reward-rules";
 
 export type RuleCategory = "competitive" | "fun" | "training" | "special";
@@ -82,9 +83,11 @@ export type SpecialRewardsInput = {
   podiumCoins?: unknown;
   polls?: unknown;
   seasonBonus?: unknown;
+  /** Turnier-Reihen: Belohnung je Umfragesieger */
+  pollWinner?: unknown;
 };
 
-type StoredPlacementJson = { special?: unknown; seasonBonus?: unknown };
+type StoredPlacementJson = { special?: unknown; seasonBonus?: unknown; pollWinner?: unknown };
 
 function parseStored(json: string | null | undefined): StoredPlacementJson {
   if (!json) return {};
@@ -93,7 +96,7 @@ function parseStored(json: string | null | undefined): StoredPlacementJson {
 
 /**
  * placementRewardsJson für Specials: { special: { podiumCoins, polls }, seasonBonus? }; Turnier-Reihen:
- * { seasonBonus } (nur wenn eingestellt). Was die Rolle nicht ändern darf, bleibt beim gespeicherten Wert
+ * { seasonBonus?, pollWinner? } (nur wenn eingestellt), Turnier-Termine: { pollWinner? } wie gespeichert. Was die Rolle nicht ändern darf, bleibt beim gespeicherten Wert
  * (bzw. Standard). Sonst: null.
  */
 export function buildPlacementRewardsJson(opts: {
@@ -107,10 +110,19 @@ export function buildPlacementRewardsJson(opts: {
   const seasonBonus = () => isAdmin(opts.role) && opts.input?.seasonBonus !== undefined
     ? normalizeSeasonBonus(opts.input.seasonBonus)
     : normalizeSeasonBonus(stored.seasonBonus);
-  // Turnier-Reihen: nur der optionale Saisonbonus
-  if (opts.category === "competitive" && opts.isSeries) {
-    const bonus = seasonBonus();
-    return bonus.some(b => b.coins > 0 || b.rankPoints > 0) ? JSON.stringify({ seasonBonus: bonus }) : null;
+  // Turnier: Saisonbonus (nur Reihe) und Umfragesieger-Belohnung (nur an der Reihe einstellbar, Termine
+  // behalten ihren gespeicherten Wert). Standardwerte werden nicht gespeichert.
+  if (opts.category === "competitive") {
+    const out: { seasonBonus?: SeasonBonus; pollWinner?: Reward } = {};
+    if (opts.isSeries) {
+      const bonus = seasonBonus();
+      if (bonus.some(b => b.coins > 0 || b.rankPoints > 0)) out.seasonBonus = bonus;
+    }
+    const pollWinner = normalizePollWinnerReward(
+      opts.isSeries && isMod(opts.role) && opts.input?.pollWinner !== undefined ? opts.input.pollWinner : stored.pollWinner,
+    );
+    if (pollWinner.coins !== POLL_WINNER_COINS || pollWinner.rankPoints !== POLL_WINNER_RANK_POINTS) out.pollWinner = pollWinner;
+    return Object.keys(out).length > 0 ? JSON.stringify(out) : null;
   }
   if (opts.category !== "special") return null;
   const current = normalizeSpecialRewards(stored.special);

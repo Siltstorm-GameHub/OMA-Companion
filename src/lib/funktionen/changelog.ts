@@ -30,6 +30,27 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "omageddon", kind: "neu",
+    text: "Geschichten in OMAgeddon können jetzt an drei neuen Orten spielen: im LAN-Keller, auf dem Bolzplatz und in Kleinholz’ Schreinerei. Dazu kommen vier neue Gegner.",
+    details: "- **LAN-Keller:** Ab und zu fällt der Strom aus. Dann siehst du nur noch, was direkt um dich herum ist.\n- **Bolzplatz:** Schubs den riesigen Ball an, er überrollt Gegner. Für Tore gibt es im Lauf ein paar Münzen.\n- **Schreinerei:** Förderbänder schieben dich und die Gegner zur Seite.\n- **Kabelsalat:** Zwei Stecker mit einem Kabel dazwischen, das unter Strom steht.\n- **Offenes Mikro:** Bellt laut. Lauf durch die Lücke im Schallring.\n- **Camper:** Nur zu treffen, wenn er aus seinem Zelt schaut.\n- **Update:** Besiege es, bevor der Balken voll ist, sonst werden die Gegner in seiner Nähe stärker.\n\nIm Endlos-Modus und im Wochenlauf kommen sie nicht vor.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "update",
+    text: "In Omas Wohnzimmer liegt in OMAgeddon jetzt ein Teppich mit unserem gestickten OMA-Logo. Du triffst ihn im Endlos-Modus.",
+  },
+  {
+    date: "2026-12-29", feature: "eventreihen", kind: "fix",
+    text: "Beim Abschluss einer Saison zeigt die Übersicht jetzt den Saisonbonus, der wirklich ausgezahlt wird. Bisher standen dort teils falsche Münzen und Rang-Punkte.",
+  },
+  {
+    date: "2026-12-29", feature: "eventreihen", kind: "update",
+    text: "Bei Turnier-Reihen lässt sich jetzt einstellen, ob Umfragesieger neben den Tabellenpunkten auch Münzen und Rang-Punkte bekommen. Bereits abgeschlossene Termine bleiben, wie sie sind.",
+  },
+  {
+    date: "2026-12-29", feature: "profil", kind: "update",
+    text: "Die drehbaren 3D-Pokale im Profil gibt es nicht mehr. Deine Wanderpokale stehen weiter unter „Erfolge“, und wenn ihr einen Pokal zusammen haltet, siehst du dort auch die anderen.",
+  },
+  {
     date: "2026-12-29",
     feature: "omageddon",
     kind: "update",

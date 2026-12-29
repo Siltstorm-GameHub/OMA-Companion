@@ -55,6 +55,18 @@ describe("Special-Werte", () => {
     assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "admin", input: { seasonBonus: [] }, currentJson: null, isSeries: true }), null, "alles 0 = kein Saisonbonus");
     assert.equal(buildPlacementRewardsJson({ category: "fun", role: "admin", input, currentJson: null, isSeries: true }), null, "Spieleabend-Reihen: keiner");
   });
+  test("Turnier-Reihen: Umfragesieger nur senkbar, nur Mods; Termine behalten ihren Wert", () => {
+    const only = { pollWinner: { coins: 0, rankPoints: 0 } };
+    const build = (role: string, input: object | null, currentJson: string | null, isSeries = true) =>
+      buildPlacementRewardsJson({ category: "competitive", role, input, currentJson, isSeries });
+    assert.deepEqual(JSON.parse(build("moderator", only, null)!), only);
+    assert.equal(build("user", only, null), null, "Mitglieder nicht");
+    assert.equal(build("admin", { pollWinner: { coins: 999, rankPoints: 99 } }, null), null, "nicht über den festen Wert");
+    assert.equal(build("admin", { pollWinner: { coins: 50, rankPoints: 3 } }, JSON.stringify(only)), null, "zurück auf Standard");
+    assert.deepEqual(JSON.parse(build("moderator", {}, JSON.stringify(only))!), only, "ohne Eingabe bleibt es");
+    assert.deepEqual(JSON.parse(build("admin", null, JSON.stringify(only), false)!), only, "Termin erbt");
+    assert.equal(build("admin", only, null, false), null, "am Termin nicht einstellbar");
+  });
   test("Nicht-Specials speichern keine Belohnungswerte", () => {
     assert.equal(buildPlacementRewardsJson({ category: "competitive", role: "admin", input: { podiumCoins: [1, 1, 1] }, currentJson: null, isSeries: false }), null);
   });

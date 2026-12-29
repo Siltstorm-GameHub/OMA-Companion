@@ -6,7 +6,7 @@
 // Regeln für diese Datei: kein Math.random, kein Date, keine Winkelfunktionen (siehe math.ts).
 
 import {
-  ARENA_H, ARENA_W, BARISTA, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
+  ARENA_H, ARENA_W, AT_ONCE, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, PLUG, UPDATE, BASE_STATS, BLANKET, CRASH, CURVE, GIFT, GLITCH, GUIDE, SUITCASE, DANGERS, ELITE, HELPER_HP, ITEM_FX as ITEM_FX_DATA, itemStats, RARITIES, SAVING_ITEMS, SET_FX, SETS, SHOP, VICTORY, type Rarity, type DangerDef, ENDLESS, endlessWave, GUEST, RABATTO, ENEMIES as ENEMY_DATA, FPS, GAMBLE, LATE, ALLY, HEROES, ITEMS, MAX_ENEMIES, MAX_TIER, MAX_WEAPONS, MIXER, PHONE, PUDDLE_LIFE,
   PUDDLE_RADIUS, PUDDLE_SLOW, ROOMS, RUSH, SHOT_RADIUS, SHOT_SPEED, SLICK_FLAT, SLICK_GRIP, SOUP, SPEAKER, TANGLE_SLOW, TANGLE_TICKS, TOASTER, BASS, PROGRAM, TURRET,
   SCENARIOS, UPGRADES, VACUUM, WASHER, WEAPONS, WEAPON_IDS, xpNeeded, type Block, type EnemyKind, type GuestId, type HeroId, type ItemDef, type RoomDef, type ScenarioDef, type ScenarioId, type SetDef, type SetId, type StatKey, type Stats, type WaveDef,
   type WeaponId,
@@ -80,7 +80,19 @@ export interface Enemy {
   haste: number;
   /** Vollautomat: dampft diesmal auch nach hinten */
   twin: boolean;
+  /** Kabelsalat: gemeinsame Nummer beider Stecker, 0 = ohne Kabel */
+  pair: number;
+  /** Vom Update auf Dauer verstärkt */
+  patched: boolean;
 }
+/** Kabel zwischen zwei Steckern; tut nur weh, solange `live` */
+export interface Cable { id: number; a: Enemy; b: Enemy; live: boolean }
+/** Schallring des Offenen Mikros: wächst, die Lücke liegt in Richtung `gap` (0–63) */
+export interface Ring { id: number; x: number; y: number; r: number; gap: number; damage: number; hit: boolean }
+/** Stromausfall: erst Flackern, dann dunkel */
+export interface Outage { warn: number; hold: number }
+/** Ball auf dem Bolzplatz. `out` > 0: war im Tor und kommt gleich zurück */
+export interface Ball { x: number; y: number; px: number; py: number; vx: number; vy: number; out: number }
 /** Verschütteter heißer Kaffee: tut weh, bis er abgekühlt ist */
 export interface Spill { id: number; x: number; y: number; life: number; damage: number }
 /** Eine Zeile Kleingedrucktes wandert durch den Saal; ab `gap` fehlen Wörter. dir 1 = nach unten */
@@ -109,7 +121,7 @@ export interface Fang { id: number; x: number; y: number; px: number; py: number
 export interface Drop { id: number; x: number; y: number; px: number; py: number; value: number; pulled: boolean; v: number; /** Hildes Suppe: heilt */ soup: boolean }
 /** Kleinholz’ Geschütz */
 export interface Turret { id: number; x: number; y: number; cd: number; dx: number; dy: number; since: number }
-export interface Mark { id: number; x: number; y: number; t: number; kind: EnemyKind }
+export interface Mark { id: number; x: number; y: number; t: number; kind: EnemyKind; pair?: number }
 /** Aufgestellter Gartenzwerg: lenkt Gegner ab */
 export interface Decoy { id: number; x: number; y: number; life: number }
 export interface Puddle { id: number; x: number; y: number; life: number }
@@ -182,6 +194,10 @@ export type GameEvent =
   | { type: "snap" | "steam" | "rally" | "roll"; x: number; y: number }
   /** ALLY wechselt die Phase (2 = ruft Geräte, 3 = Der Absturz) */
   | { type: "phase"; x: number; y: number; phase: number }
+  /** LAN-Keller: Licht flackert, geht aus, geht wieder an */
+  | { type: "flicker" | "dark" | "lit" }
+  | { type: "kick" | "goal" | "unplug" | "bark" | "tent"; x: number; y: number }
+  | { type: "patch"; x: number; y: number; radius: number }
   | { type: "waveStart" | "waveEnd" | "won" | "lost" };
 
 /** Womit ein Lauf beginnt. Gehört zur Aufzeichnung: ohne dieselben Angaben lässt er sich nicht nachspielen. */
@@ -201,7 +217,7 @@ export interface RunSetup {
   guest?: GuestId;
 }
 /** Schadensquelle für die Auswertung am Ende: Waffe, Gegenstand oder Besonderheit der Figur */
-export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle" | "geschenk";
+export type DamageSource = WeaponId | "turret" | "ram" | "strickjacke" | "eierlikoer" | "dauerwelle" | "geschenk" | "ball";
 /** Wofür es Punkte gibt */
 export type ScorePart = "kills" | "coins" | "waves" | "bosses" | "win";
 export const DEFAULT_SETUP: RunSetup = { hero: "oma", unlocked: [] };
@@ -217,6 +233,9 @@ const CUP = 4;
 const CELL = 80;
 const COLS = Math.ceil(ARENA_W / CELL) + 1;
 const ROWS = Math.ceil(ARENA_H / CELL) + 1;
+
+/** Camper im geschlossenen Zelt: nicht zu treffen, die Waffen lassen ihn in Ruhe */
+export const isHidden = (e: Enemy): boolean => e.kind === "camper" && e.mode === 0;
 
 /** Abstand eines Punkts vom Rand eines Hindernisses, innen negativ */
 export function blockGap(b: Block, x: number, y: number): number {
@@ -277,6 +296,15 @@ export class OmageddonEngine {
   spills: Spill[] = [];
   jacks: Jack[] = [];
   prints: Print[] = [];
+  rings: Ring[] = [];
+  cables: Cable[] = [];
+  outage: Outage | null = null;
+  ball: Ball | null = null;
+  private outageIn = 0;
+  private ballStill = 0;
+  private goals = 0;
+  /** Wann der Ball einen Gegner zuletzt überrollt hat (Nummer → Tick) */
+  private rolled = new Map<number, number>();
   wheel: Wheel | null = null;
   private lastPrize = -1;
   /** Zähler, seit wann die Figur steht (Heizdecke) */
@@ -764,6 +792,11 @@ export class OmageddonEngine {
     this.still = 0;
     this.slide = this.wrapped = 0;
     this.curveIn = CURVE.first;
+    this.outage = null;
+    this.outageIn = OUTAGE.first;
+    this.ballStill = this.goals = 0;
+    this.rolled.clear();
+    this.ball = this.room.ball ? { x: W / 2, y: H / 2, px: W / 2, py: H / 2, vx: this.rng.next() < 0.5 ? -BALL.wind : BALL.wind, vy: this.rng.range(-2, 2), out: 0 } : null;
     this.shield = (this.own.kissen ?? 0) + (this.fullSet("feierabend") ? 1 : 0);
     this.soups = this.own.suppe ?? 0;
     this.sprint = 0;
@@ -793,7 +826,7 @@ export class OmageddonEngine {
     }
     this.clearField();
     this.mixerEnemy = null;
-    this.curve = this.wheel = null;
+    this.curve = this.wheel = this.outage = null;
     this.slide = this.wrapped = 0;
     for (let i = 0; i < VICTORY.piles; i++) {
       const a = Math.floor((i * DIRS) / VICTORY.piles), r = i % 2 ? 130 : 75;
@@ -814,7 +847,7 @@ export class OmageddonEngine {
 
   /** Alles vom Spielfeld nehmen, was Schaden macht oder herumsteht. Münzen bleiben liegen. */
   private clearField(): void {
-    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = 0;
+    this.enemies.length = this.shots.length = this.lobs.length = this.fangs.length = this.marks.length = this.puddles.length = this.turrets.length = this.bombs.length = this.jacks.length = this.fences.length = this.spills.length = this.prints.length = this.decoys.length = this.rings.length = this.cables.length = 0;
   }
 
   private endWave(): void {
@@ -947,10 +980,16 @@ export class OmageddonEngine {
     if (this.victory > 0) { this.celebrate(); return; }
     this.waveTicks--;
     if (this.room.curves) this.updateCurve();
+    if (this.room.outages) this.updateOutage();
     this.movePlayer();
+    if (this.ball) this.updateBall(this.ball);
     this.spawn();
     this.updateItems();
     this.updateEnemies();
+    if (this.phase !== "wave") return;
+    if (this.cables.length || this.enemies.some((e) => e.pair)) this.updateCables();
+    if (this.phase !== "wave") return;
+    if (this.rings.length) this.updateRings();
     if (this.phase !== "wave") return;
     this.updateWeapons();
     if (this.hero === "kleinholz") this.updateTurrets();
@@ -994,6 +1033,93 @@ export class OmageddonEngine {
     }
   }
 
+  /** LAN-Keller: Die Sicherung fliegt raus. Für die Regeln ändert sich nichts, nur zu sehen ist weniger */
+  private updateOutage(): void {
+    const o = this.outage;
+    if (!o) {
+      if (--this.outageIn > 0) return;
+      this.outage = { warn: OUTAGE.warn, hold: OUTAGE.hold };
+      this.events.push({ type: "flicker" });
+    } else if (o.warn > 0) {
+      if (--o.warn === 0) this.events.push({ type: "dark" });
+    } else if (--o.hold <= 0) {
+      this.outage = null;
+      this.outageIn = OUTAGE.every;
+      this.events.push({ type: "lit" });
+    }
+  }
+
+  /** So weit schiebt das Förderband hier je Tick nach rechts */
+  private beltAt(x: number, y: number): number {
+    for (const b of this.room.belts ?? []) if (Math.abs(x - b.x) < b.hx && Math.abs(y - b.y) < b.hy) return b.push;
+    return 0;
+  }
+
+  /** Bolzplatz: Die Figur schubst den Ball an, er prallt von Wänden ab und überrollt Gegner */
+  private updateBall(b: Ball): void {
+    b.px = b.x;
+    b.py = b.y;
+    if (b.out > 0) {
+      if (--b.out > 0) return;
+      // Anstoß in der Mitte
+      b.x = b.px = W / 2;
+      b.y = b.py = H / 2;
+      b.vx = b.vy = 0;
+    }
+    const R = BALL.radius;
+    b.x += b.vx;
+    b.y += b.vy;
+    b.vx *= BALL.drag;
+    b.vy *= BALL.drag;
+    if ((b.x < R || b.x > W - R) && Math.abs(b.y - H / 2) < BALL.goal) {
+      const x = b.x < R ? 40 : W - 40;
+      b.out = BALL.back;
+      this.events.push({ type: "goal", x, y: b.y });
+      if (++this.goals <= BALL.goals) this.drop(x < W / 2 ? 110 : W - 110, clamp(b.y, 30, H - 30), BALL.coins);
+      return;
+    }
+    if (b.x < R || b.x > W - R) { b.vx = (b.x < R ? 1 : -1) * Math.abs(b.vx) * BALL.bounce; b.x = clamp(b.x, R, W - R); }
+    if (b.y < R || b.y > H - R) { b.vy = (b.y < R ? 1 : -1) * Math.abs(b.vy) * BALL.bounce; b.y = clamp(b.y, R, H - R); }
+    let dx = b.x - this.x, dy = b.y - this.y, d = dist(dx, dy);
+    const reach = R + PLAYER_RADIUS * 0.7;
+    if (d < reach) {
+      if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+      dx /= d;
+      dy /= d;
+      if (dist(b.vx, b.vy) < BALL.kick * 0.7) this.events.push({ type: "kick", x: b.x - dx * R, y: b.y - dy * R });
+      b.vx = dx * BALL.kick;
+      b.vy = dy * BALL.kick;
+      // An der Wand gibt der Ball nicht nach, dann weicht die Figur aus
+      b.x = clamp(this.x + dx * reach, R, W - R);
+      b.y = clamp(this.y + dy * reach, R, H - R);
+      const ox = this.x - b.x, oy = this.y - b.y, od = dist(ox, oy);
+      if (od < reach - 1 && od > 0.01) {
+        this.x = clamp(b.x + (ox / od) * reach, PLAYER_RADIUS, W - PLAYER_RADIUS);
+        this.y = clamp(b.y + (oy / od) * reach, PLAYER_RADIUS, H - PLAYER_RADIUS);
+      }
+    }
+    const v = dist(b.vx, b.vy);
+    if (v < 0.5) {
+      if (++this.ballStill >= BALL.still) {
+        const k = this.rng.int(DIRS);
+        this.ballStill = 0;
+        b.vx = DIR_X[k] * BALL.wind;
+        b.vy = DIR_Y[k] * BALL.wind;
+      }
+    } else this.ballStill = 0;
+    if (v < BALL.fast) return;
+    this.source = "ball";
+    const damage = this.bonusDamage((BALL.damage + BALL.damagePerWave * this.wave) * Math.min(1, v / BALL.kick));
+    for (const e of [...this.enemies]) {
+      const ex = e.x - b.x, ey = e.y - b.y, ed = dist(ex, ey);
+      if (ed > R + e.radius * 0.7 || isHidden(e) || this.frame - (this.rolled.get(e.id) ?? -999) < BALL.again) continue;
+      this.rolled.set(e.id, this.frame);
+      this.damageEnemy(e, damage, false, ed > 1 ? ex / ed : 1, ed > 1 ? ey / ed : 0, BALL.knockback);
+      b.vx *= 0.96;
+      b.vy *= 0.96;
+    }
+  }
+
   private movePlayer(): void {
     this.px = this.x;
     this.py = this.y;
@@ -1022,7 +1148,7 @@ export class OmageddonEngine {
       vx += (dx / d) * MIXER.pull;
       vy += (dy / d) * MIXER.pull;
     }
-    this.x += vx;
+    this.x += vx + (this.room.belts ? this.beltAt(this.x, this.y + 20) : 0);
     this.y += vy + this.slide;
     this.unblock(this, PLAYER_RADIUS * 0.7);
     this.x = clamp(this.x, PLAYER_RADIUS, ARENA_W - PLAYER_RADIUS);
@@ -1044,7 +1170,7 @@ export class OmageddonEngine {
     }
     if (dauerwelle && --this.zapIn <= 0) {
       this.zapIn = ITEM_FX.zapEvery;
-      const near = this.enemies.filter((e) => dist(e.x - this.x, e.y - this.y) < ITEM_FX.zapRange + e.radius)
+      const near = this.enemies.filter((e) => !isHidden(e) && dist(e.x - this.x, e.y - this.y) < ITEM_FX.zapRange + e.radius)
         .sort((a, b) => dist(a.x - this.x, a.y - this.y) - dist(b.x - this.x, b.y - this.y) || a.id - b.id).slice(0, ITEM_FX.zapTargets);
       this.source = "dauerwelle";
       for (const e of near) {
@@ -1150,7 +1276,8 @@ export class OmageddonEngine {
         // Nie zwei Reihen auf einmal
         kind = "bug";
       }
-      if (kind === "washer" && (this.enemies.some((e) => e.kind === "washer") || this.marks.some((m) => m.kind === "washer"))) kind = "bug";
+      const most = AT_ONCE[kind];
+      if (most && this.count(kind) + (kind === "plug" ? 1 : 0) >= most) kind = "bug";
       // Gruppen erscheinen zusammen, aber nie direkt neben der Figur
       let cx = 0, cy = 0;
       for (let tries = 0; tries < 12; tries++) {
@@ -1159,12 +1286,34 @@ export class OmageddonEngine {
         const d = dist(cx - this.x, cy - this.y);
         if (d > 330 && d < 820) break;
       }
+      if (kind === "plug") { this.plugPair(cx, cy); return this.updateMarks(); }
       const count = Math.max(1, Math.round(size / ENEMIES[kind].group));
       for (let i = 0; i < count && this.enemies.length + this.marks.length < MAX_ENEMIES; i++) {
         this.mark(kind, cx + this.rng.range(-95, 95), cy + this.rng.range(-95, 95));
       }
     }
     this.updateMarks();
+  }
+
+  /** Unterwegs und angekündigt */
+  private count(kind: EnemyKind): number {
+    let n = 0;
+    for (const e of this.enemies) if (e.kind === kind) n++;
+    for (const m of this.marks) if (m.kind === kind) n++;
+    return n;
+  }
+
+  /** Zwei Stecker, die zusammengehören */
+  private plugPair(x: number, y: number): void {
+    if (this.enemies.length + this.marks.length + 2 > MAX_ENEMIES) return;
+    const pair = this.nextId++;
+    for (const side of [-1, 1]) {
+      const m: Mark = { id: this.nextId++, x: x + side * 70, y, t: MARK_TICKS, kind: "plug", pair };
+      this.unblock(m, ENEMIES.plug.radius);
+      m.x = clamp(m.x, 30, W - 30);
+      m.y = clamp(m.y, 30, H - 30);
+      this.marks.push(m);
+    }
   }
 
   /** Koffer in einer Reihe am Rand gegenüber der Figur; ein Stück bleibt frei, ebenso die Bahnen mit Hindernissen */
@@ -1188,7 +1337,7 @@ export class OmageddonEngine {
       const m = this.marks[i];
       if (--m.t > 0) continue;
       swapRemove(this.marks, i);
-      this.addEnemy(m.kind, m.x, m.y);
+      this.addEnemy(m.kind, m.x, m.y, m.pair);
     }
   }
 
@@ -1208,7 +1357,7 @@ export class OmageddonEngine {
     return entries[0][0];
   }
 
-  private addEnemy(kind: EnemyKind, x: number, y: number): void {
+  private addEnemy(kind: EnemyKind, x: number, y: number, pair = 0): void {
     this.met.add(kind);
     const d = ENEMIES[kind];
     const late = d.boss ? 0 : Math.max(0, this.wave - LATE.from);
@@ -1226,10 +1375,11 @@ export class OmageddonEngine {
       id: this.nextId++, kind, x, y, px: x, py: y, hp, maxHp: hp,
       damage: Math.max(1, Math.round((d.damage + Math.floor((this.wave - 1) / 2 + late * LATE.damage + extra * ENDLESS.damage)) * hurt * this.ramp(def.damage) * (elite ? ELITE.damage : 1))),
       radius: elite ? Math.round(d.radius * ELITE.radius) : d.radius, elite,
-      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, haste: 0, twin: false, frozen: 0,
+      speed: d.speed * this.rng.range(0.88, 1.12) * (1 + Math.min(ENDLESS.speedMax, extra * ENDLESS.speed)) * def.speed, kx: 0, ky: 0, t: this.rng.int(80), flash: 99, windup: 0, tangle: 0, rammed: -99, mode: 0, wait: 0, ax: 1, ay: 0, loot: 0, haste: 0, twin: false, frozen: 0, pair, patched: false,
     };
     this.enemies.push(e);
     if (kind === "mixer") this.mixerEnemy = e;
+    if (kind === "camper" || kind === "update") e.t = 0;
     if (kind === "suitcase") {
       e.mode = 1;
       e.windup = SUITCASE.aim;
@@ -1450,6 +1600,30 @@ export class OmageddonEngine {
           e.t = 0;
           e.windup = GUIDE.aim;
         }
+      } else if (e.kind === "plug") {
+        const mate = e.pair ? enemies.find((o) => o.pair === e.pair && o !== e) : undefined;
+        if (mate) {
+          // In die Zange: Der eine will links an der Figur vorbei, der andere rechts
+          const mx = (e.x + mate.x) / 2 - this.x, my = (e.y + mate.y) / 2 - this.y, md = dist(mx, my) || 1, side = e.id < mate.id ? PLUG.side : -PLUG.side;
+          const tx = this.x - (my / md) * side - e.x, ty = this.y + (mx / md) * side - e.y, td = dist(tx, ty) || 1, apart = dist(mate.x - e.x, mate.y - e.y);
+          if (apart > PLUG.max) { dx = (mate.x - e.x) / apart; dy = (mate.y - e.y) / apart; }
+          else { dx = tx / td; dy = ty / td; if (td < 12) go = td / 12; }
+        }
+      } else if (e.kind === "headset") {
+        go = e.windup > 0 ? 0 : d > 360 ? 1 : d < 230 ? -0.8 : 0;
+        if (e.windup > 0) {
+          if (--e.windup === 0) this.bark(e);
+        } else if (e.t >= HEADSET.every && d < HEADSET.reach) {
+          e.t = 0;
+          e.windup = HEADSET.aim;
+        }
+      } else if (e.kind === "camper") {
+        go = 0;
+        this.camp(e, dx, dy, d);
+      } else if (e.kind === "update") {
+        // Hält Abstand, bis der Balken voll ist
+        go = d < 330 ? -1 : d > 460 ? 0.7 : 0;
+        if (e.t >= UPDATE.load) { this.install(e); e.hp = 0; escaped = true; }
       } else if (e.kind === "barista") {
         go = this.barista(e, dx, dy, d);
         if (this.phase !== "wave") return;
@@ -1501,7 +1675,8 @@ export class OmageddonEngine {
       // Rollkoffer halten ihre Bahn, springende Decken und Geschenke fliegen über alles hinweg
       const rolls = e.kind === "suitcase", leaps = e.mode === 2 && e.kind === "blanket";
       const spread = isBoss || rolls || e.mode === 2 ? 0 : 1.6;
-      const nx = e.x + dx * e.speed * go + sx * spread + e.kx, ny = e.y + dy * e.speed * go + sy * spread + e.ky + (rolls ? 0 : this.slide * (isBoss ? CURVE.boss : 1));
+      const belt = this.room.belts && !rolls && !leaps ? this.beltAt(e.x, e.y + 10) * (isBoss ? CURVE.boss : 1) : 0;
+      const nx = e.x + dx * e.speed * go + sx * spread + e.kx + belt, ny = e.y + dy * e.speed * go + sy * spread + e.ky + (rolls ? 0 : this.slide * (isBoss ? CURVE.boss : 1));
       e.x = clamp(nx, e.radius, W - e.radius);
       e.y = clamp(ny, e.radius, H - e.radius);
       let hit = e.x !== nx || e.y !== ny;
@@ -1524,7 +1699,8 @@ export class OmageddonEngine {
       e.kx *= 0.82;
       e.ky *= 0.82;
 
-      if (e.hp > 0 && d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) {
+      // Das Zelt selbst tut niemandem etwas
+      if (e.hp > 0 && e.kind !== "camper" && d < e.radius * 0.85 + PLAYER_RADIUS * 0.8) {
         if (this.rushing && !isBoss) {
           this.rush -= RUSH.cost;
           this.hurtCd = Math.max(this.hurtCd, 14);
@@ -1584,6 +1760,99 @@ export class OmageddonEngine {
     const add = speed * (1 - (dx * tx + dy * ty));
     e.x = clamp(e.x + tx * add, e.radius, W - e.radius);
     e.y = clamp(e.y + ty * add, e.radius, H - e.radius);
+  }
+
+  /** Kabel zwischen Steckern: Wer hineinläuft, bekommt einen Schlag, danach ist es kurz aus */
+  private updateCables(): void {
+    this.cables.length = 0;
+    for (const a of this.enemies) {
+      if (!a.pair) continue;
+      const b = this.enemies.find((o) => o.pair === a.pair && o !== a);
+      if (!b) {
+        a.pair = 0;
+        this.events.push({ type: "unplug", x: a.x, y: a.y });
+        continue;
+      }
+      if (a.id > b.id) continue;
+      if (a.wait > 0) a.wait--;
+      const live = a.wait <= 0 && Math.min(a.t, b.t) > PLUG.live && !a.frozen && !b.frozen;
+      this.cables.push({ id: a.pair, a, b, live });
+    }
+    for (const { a, b, live } of this.cables) {
+      if (!live) continue;
+      const lx = b.x - a.x, ly = b.y - a.y, l = lx * lx + ly * ly || 1, k = clamp(((this.x - a.x) * lx + (this.y - a.y) * ly) / l, 0, 1);
+      if (dist(a.x + lx * k - this.x, a.y + ly * k - this.y) > PLAYER_RADIUS * 0.6) continue;
+      const before = this.hurtCd;
+      this.hurt(a.damage + 1, "plug");
+      if (before <= 0) a.wait = PLUG.off;
+      if (this.phase !== "wave") return;
+    }
+  }
+
+  /** Hundegebell im offenen Mikro: Die Lücke im Ring liegt schräg vor der Figur */
+  private bark(e: Enemy): void {
+    let toward = 0, best = -Infinity;
+    for (let k = 0; k < DIRS; k++) {
+      const dot = DIR_X[k] * (this.x - e.x) + DIR_Y[k] * (this.y - e.y);
+      if (dot > best) { best = dot; toward = k; }
+    }
+    const off = HEADSET.near + this.rng.int(HEADSET.far - HEADSET.near + 1);
+    this.rings.push({ id: this.nextId++, x: e.x, y: e.y, r: e.radius, gap: (toward + (this.rng.next() < 0.5 ? off : DIRS - off)) % DIRS, damage: e.damage + 1, hit: false });
+    this.events.push({ type: "bark", x: e.x, y: e.y });
+  }
+
+  private updateRings(): void {
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const o = this.rings[i];
+      o.r += HEADSET.speed;
+      if (o.r > HEADSET.reach) { swapRemove(this.rings, i); continue; }
+      const dx = this.x - o.x, dy = this.y - o.y, d = dist(dx, dy);
+      if (o.hit || Math.abs(d - o.r) > HEADSET.width + PLAYER_RADIUS * 0.4) continue;
+      if (dx * DIR_X[o.gap] + dy * DIR_Y[o.gap] > d * HEADSET.open) continue;
+      // Jeder Ring trifft höchstens einmal
+      if (this.hurtCd > 0) continue;
+      o.hit = true;
+      this.hurt(o.damage, "headset");
+      if (this.phase !== "wave") return;
+    }
+  }
+
+  /** Camper: 0 im Zelt, 1 schaut heraus und zielt, 2 hat geschossen und bleibt noch kurz */
+  private camp(e: Enemy, dx: number, dy: number, d: number): void {
+    if (e.mode === 0) {
+      if (e.t < CAMPER.hide || d > CAMPER.range) return;
+      e.mode = 1;
+      e.windup = CAMPER.aim;
+      this.events.push({ type: "tent", x: e.x, y: e.y });
+    } else if (e.mode === 1) {
+      // Kurz vor dem Schuss steht die Richtung fest, dann lohnt sich das Ausweichen
+      if (e.windup > 14) { e.ax = dx; e.ay = dy; }
+      if (--e.windup > 0) return;
+      this.shoot(e, e.ax, e.ay, e.damage);
+      const s = this.shots[this.shots.length - 1];
+      s.vx = e.ax * CAMPER.shot;
+      s.vy = e.ay * CAMPER.shot;
+      e.mode = 2;
+      e.wait = CAMPER.stay;
+    } else if (--e.wait <= 0) {
+      e.mode = 0;
+      e.t = 0;
+      this.events.push({ type: "tent", x: e.x, y: e.y });
+    }
+  }
+
+  /** Update bei 100 %: Gegner in der Nähe bleiben stärker, das Update selbst ist fertig und verschwindet */
+  private install(e: Enemy): void {
+    this.events.push({ type: "patch", x: e.x, y: e.y, radius: UPDATE.range });
+    for (const o of this.enemies) {
+      if (o === e || o.patched || ENEMIES[o.kind].boss || dist(o.x - e.x, o.y - e.y) > UPDATE.range + o.radius) continue;
+      const more = Math.ceil(o.maxHp * UPDATE.hp);
+      o.patched = true;
+      o.maxHp += more;
+      o.hp += more;
+      o.damage = Math.round(o.damage * UPDATE.damage);
+      o.radius = Math.round(o.radius * UPDATE.radius);
+    }
   }
 
   private stun(e: Enemy): void {
@@ -2046,7 +2315,7 @@ export class OmageddonEngine {
       const dx = e.x - x, dy = e.y - y;
       const reach = range + e.radius;
       const d = dx * dx + dy * dy;
-      if (d < bd && d < reach * reach) { bd = d; best = e; }
+      if (d < bd && d < reach * reach && !isHidden(e)) { bd = d; best = e; }
     }
     return best;
   }
@@ -2056,7 +2325,7 @@ export class OmageddonEngine {
     let best: Enemy | null = null;
     let most = 0;
     for (const e of this.enemies) {
-      if (dist(e.x - x, e.y - y) > range + e.radius) continue;
+      if (dist(e.x - x, e.y - y) > range + e.radius || isHidden(e)) continue;
       let n = 0;
       for (const o of this.enemies) {
         const dx = o.x - e.x, dy = o.y - e.y;
@@ -2075,7 +2344,7 @@ export class OmageddonEngine {
       const along = ex * dx + ey * dy;
       if (along < -e.radius || along > range + e.radius) continue;
       const side = Math.abs(ex * dy - ey * dx);
-      if (side < width + e.radius) found.push({ e, along });
+      if (side < width + e.radius && !isHidden(e)) found.push({ e, along });
     }
     found.sort((a, b) => a.along - b.along || a.e.id - b.e.id);
     const n = Math.min(max, found.length);
@@ -2123,7 +2392,7 @@ export class OmageddonEngine {
   }
 
   private damageEnemy(e: Enemy, damage: number, crit: boolean, dx: number, dy: number, kb: number): void {
-    if (e.hp <= 0) return;
+    if (e.hp <= 0 || isHidden(e)) return;
     this.dealt[this.source] = (this.dealt[this.source] ?? 0) + Math.min(e.hp, damage);
     e.hp -= damage;
     e.flash = 0;
@@ -2233,6 +2502,7 @@ export class OmageddonEngine {
       c.px = c.x;
       c.py = c.y;
       if (this.slide !== 0) c.y = clamp(c.y + this.slide, 30, H - 30);
+      if (this.room.belts) c.x = clamp(c.x + this.beltAt(c.x, c.y), 30, W - 30);
       const dx = this.x - c.x, dy = this.y - c.y;
       const d = dist(dx, dy);
       // Suppe bleibt stehen, bis Hilde sie braucht

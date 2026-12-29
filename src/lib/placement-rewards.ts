@@ -4,7 +4,7 @@
 import { eventHasPlacement } from "./event-placement";
 import {
   participationCoinsFor, participationRankPointsFor, seasonBonusPayout, PLACEMENT_RANK_PLACES, hasWinnerFor, parseSeasonBonus,
-  parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOfEvent, rewardFactor, spectatorRewardFor, voteRewardFor,
+  parsePollWinnerReward, parseSpecialRewards, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOfEvent, rewardFactor, spectatorRewardFor, voteRewardFor,
 } from "./reward-rules";
 
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
@@ -88,7 +88,7 @@ export function eventPollRewards(ev: Parameters<typeof eventPayout>[0]): {
   const rewardType = rewardEventTypeOfEvent(ev);
   const special = rewardType === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined;
   const hasWinner = hasWinnerFor(rewardType, eventHasPlacement(ev));
-  return { vote: voteRewardFor(rewardType, special), winner: pollWinnerRewardFor(rewardType, hasWinner, special) };
+  return { vote: voteRewardFor(rewardType, special), winner: pollWinnerRewardFor(rewardType, hasWinner, special, parsePollWinnerReward(ev.placementRewardsJson)) };
 }
 
 /** Feste Umfrage-Werte für die Anzeige einer einzelnen Umfrage (eigene Antworten: kein Sieger). */

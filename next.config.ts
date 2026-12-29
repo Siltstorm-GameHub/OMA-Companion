@@ -39,7 +39,6 @@ const nextConfig: NextConfig = {
   //  - Prisma-WASM: Engines für andere Datenbanken/Edge — hier läuft die native Engine (library.js).
   outputFileTracingExcludes: {
     "/*": [
-      "public/models/**/*",
       "public/overlay/**/*",
       "public/infografik/**/*",
       "public/OMALogoNew.png",

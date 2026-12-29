@@ -4,9 +4,9 @@
 // Weicht Gegnern und Schüssen aus, sammelt Münzen und kauft im Laden ein. Spielt ungefähr wie jemand, der das
 // Genre kennt, aber nicht perfekt reagiert (entscheidet nur alle `reaction` Ticks neu).
 
-import { ARENA_H, ARENA_W, BARISTA, ENEMIES, GIFT, RABATTO, setOf, type WeaponId } from "./data";
-import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, OmageddonEngine, type Offer, type RunSetup } from "./engine";
-import { DIR_X, DIR_Y, DIRS, dist } from "./math";
+import { ARENA_H, ARENA_W, BARISTA, HEADSET, ENEMIES, GIFT, RABATTO, setOf, type WeaponId } from "./data";
+import { blockGap, Cmd, DEFAULT_SETUP, encodeInput, isHidden, OmageddonEngine, type Offer, type RunSetup } from "./engine";
+import { clamp, DIR_X, DIR_Y, DIRS, dist } from "./math";
 
 export interface BotRun { game: OmageddonEngine; inputs: number[]; hpAtWaveEnd: number[]; coinsAtShop: number[]; maxEnemies: number }
 
@@ -24,6 +24,13 @@ function steer(g: OmageddonEngine): number {
     const y = g.y + (dir ? DIR_Y[dir - 1] * reach : 0);
     let s = lane === null ? 0 : -Math.abs(y - lane) * 0.6;
     for (const e of g.enemies) {
+      // Ein geschlossenes Zelt ist harmlos
+      if (isHidden(e)) continue;
+      // Aus der Schusslinie des Campers
+      if (e.kind === "camper" && e.mode === 1 && e.windup < 24) {
+        const ox = x - e.x, oy = y - e.y, side = Math.abs(ox * e.ay - oy * e.ax);
+        if (ox * e.ax + oy * e.ay > 0 && side < 60) s -= (60 - side) * 0.9;
+      }
       const d = dist(e.x - x, e.y - y) - e.radius;
       if (d < 210) s -= (210 - d) * (210 - d) * 0.0011 * (ENEMIES[e.kind].boss ? 3 : e.kind === "phone" ? 0.4 : 1);
       if (e.kind === "gift" && d < GIFT.near + 15) s -= (GIFT.near + 15 - d) * 0.6;
@@ -46,6 +53,15 @@ function steer(g: OmageddonEngine): number {
     for (const b of g.shots) {
       const ahead = b.hold && b.hold > 12 ? 0 : 12, d = dist(b.x + b.vx * ahead - x, b.y + b.vy * ahead - y);
       if (d < 90) s -= (90 - d) * 0.9;
+    }
+    for (const c of g.cables) {
+      const lx = c.b.x - c.a.x, ly = c.b.y - c.a.y, k = clamp(((x - c.a.x) * lx + (y - c.a.y) * ly) / (lx * lx + ly * ly || 1), 0, 1), d = dist(c.a.x + lx * k - x, c.a.y + ly * k - y);
+      if (c.live && d < 80) s -= (80 - d) * 1.1;
+    }
+    for (const o of g.rings) {
+      // Kommt der Ring näher: auf die Seite mit der Lücke
+      const dx = x - o.x, dy = y - o.y, d = dist(dx, dy) || 1, near = d - o.r;
+      if (near > -20 && near < 300 && !o.hit) s -= (1 - (dx * DIR_X[o.gap] + dy * DIR_Y[o.gap]) / d) * (near < 170 ? 110 : 45) * (dx * DIR_X[o.gap] + dy * DIR_Y[o.gap] > d * (HEADSET.open + 0.05) ? 0 : 1);
     }
     for (const b of g.bombs) {
       const d = dist(b.x1 - x, b.y1 - y);

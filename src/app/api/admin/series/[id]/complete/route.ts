@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
-import { parseSeasonBonus, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusPayout } from "@/lib/reward-rules";
+import { seriesCompletionRewards } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { deleteEventRecord } from "@/lib/delete-event";
@@ -85,15 +85,11 @@ export async function POST(
   // Feste Regeln (lib/reward-rules.ts): Reihen haben keine Endwertung mehr — jeder Termin zahlt wie ein
   // Event aus. Einzige Ausnahme: Turnier- und Special-Reihen mit einem von Admins eingestellten Saisonbonus für
   // Platz 1–3. Interne Team-Reihen zählen als Training (nie Special).
-  const seriesType = rewardEventTypeOf({ category: series.category, teamBound: !!series.squadId });
-  const rewards = {
-    // Optionaler Saisonbonus bei Turnier- und Special-Reihen (Special ×2), siehe seasonBonusPayout
-    placements: seasonBonusPayout(parseSeasonBonus(series.placementRewardsJson), seriesType).filter(p => p.coins > 0 || p.rankPoints > 0),
-  };
-  // Saison-Umfrage: Sieger-Belohnung nach denselben Regeln wie Event-Umfragen
-  const seasonPollReward = pollWinnerRewardFor(seriesType, true, seriesType === "special" ? parseSpecialRewards(series.placementRewardsJson) : undefined);
-  const pollCoins   = seasonPollReward.coins;
-  const pollRankPts = seasonPollReward.rankPoints;
+  // Die Saison-Umfrage zahlt nach denselben Regeln wie Event-Umfragen. Dieselbe Funktion füllt die Übersicht
+  // im Abschluss-Assistenten (reihen/[id]/complete/page.tsx).
+  const rewards = seriesCompletionRewards(series);
+  const pollCoins   = rewards.pollWinner.coins;
+  const pollRankPts = rewards.pollWinner.rankPoints;
   const newPollWinners = [...new Set((body.pollWinnerIds ?? []).filter(id => registeredSet.has(id)))];
   const groupId = series.groupId ?? randomUUID();
 

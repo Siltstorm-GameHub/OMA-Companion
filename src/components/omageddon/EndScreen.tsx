@@ -39,7 +39,7 @@ interface EndProps {
 }
 
 const sourceName = (s: DamageSource): string =>
-  s === "turret" ? "Kleinholz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s === "geschenk" ? "Explodierte Geschenke" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
+  s === "turret" ? "Kleinholz’ Geschütze" : s === "ram" ? "Rosis Rammstoß" : s === "geschenk" ? "Explodierte Geschenke" : s === "ball" ? "Der große Ball" : s in WEAPONS ? WEAPONS[s as WeaponId].name : ITEM_BY_ID.get(s)!.name;
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 const BOX = "rounded-2xl bg-black/50 px-3 py-2 lg:px-4 short:px-2.5 short:py-1.5";

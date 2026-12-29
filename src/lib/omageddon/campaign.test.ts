@@ -93,7 +93,7 @@ test("Server spielt Workshop-Läufe gleich nach. Geändert? Dann GAME_VERSION er
     assert.deepEqual([again.score, again.frame, again.win], [game.score, game.frame, game.win]);
     return `${game.score}/${game.frame}`;
   }).join(" ");
-  assert.deepEqual({ version: GAME_VERSION, print }, { version: 16, print: "8815/12648 13296/10992 19225/10668" });
+  assert.deepEqual({ version: GAME_VERSION, print }, { version: 17, print: "8815/12648 13296/10992 123175/27422" });
 });
 
 test("Probespielen ab einer Welle: Testspieler hört am Küchentisch davor auf", () => {

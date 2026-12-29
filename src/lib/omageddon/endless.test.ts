@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playBot } from "./bot";
-import { ENDLESS, ENEMIES, endlessWave, ROOMS, SCENARIO_IDS, SCENARIOS, type EnemyKind } from "./data";
+import { ENDLESS, ENEMIES, endlessWave, isStoryKind, ROOMS, STORY_ROOMS, SCENARIO_IDS, SCENARIOS, type EnemyKind } from "./data";
 import { OmageddonEngine } from "./engine";
 import { addRun, EMPTY_PROGRESS } from "./unlocks";
 import { verifyRun } from "./verify";
@@ -20,7 +20,8 @@ test("Wellen: gleich je Startwert, aus allen Szenarien gemischt, alle fünf Well
       assert.ok(Object.keys(def.mix).every((k) => !ENEMIES[k as EnemyKind].boss) && def.line && def.by);
       if (i > 0) assert.notEqual(def.room, list[i - 1].room, `Welle ${i + 1}: jede an einem anderen Ort`);
     });
-    assert.equal(new Set(list.map((d) => d.room)).size, Object.keys(ROOMS).length);
+    assert.equal(new Set(list.map((d) => d.room)).size, Object.keys(ROOMS).length - STORY_ROOMS.length);
+    assert.ok(list.every((d) => !STORY_ROOMS.includes(d.room) && !(Object.keys(d.mix) as EnemyKind[]).some(isStoryKind)), "Neues aus der Werkstatt bleibt draußen");
     const bosses = list.flatMap((d) => d.boss ?? []);
     assert.equal(new Set(bosses.slice(2, 6)).size, 4, "alle vier, bevor sich einer wiederholt");
     assert.ok(bosses.every((b, i) => b !== bosses[i - 1]));

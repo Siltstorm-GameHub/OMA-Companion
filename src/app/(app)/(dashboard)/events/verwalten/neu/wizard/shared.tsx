@@ -99,6 +99,8 @@ export type SeasonPrefill = {
   eventStatFields: string[];
   winnerStatField: string;
   polls: PollConfig[];
+  /** Turnier-Reihen: Belohnung je Umfragesieger */
+  pollWinner?: { coins: number; rankPoints: number };
   /** Turniervorlage der Vorsaison (Gruppenphase, Check-in, Punktemodus) */
   tournamentTemplate: TournamentTemplate;
   dominion: {

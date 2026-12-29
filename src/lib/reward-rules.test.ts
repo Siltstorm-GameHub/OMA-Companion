@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward,
   computeEventRewards, normalizeSeasonBonus, normalizeSpecialRewards, parseSpecialRewards, placementRankPoints,
-  placesFromGroups, pollWinnerRewardFor, rewardEventTypeOf, voteRewardFor, rewardEventTypeOfEvent,
+  placesFromGroups, pollWinnerRewardFor, rewardEventTypeOf, seriesCompletionRewards, voteRewardFor, rewardEventTypeOfEvent,
 } from "./reward-rules";
 
 const g = (...ids: string[]) => ({ userIds: ids, units: ids.length });
@@ -138,5 +138,19 @@ describe("Eventtyp eines Reihen-Termins", () => {
     assert.equal(rewardEventTypeOfEvent({ category: "special", series: null }), "special");
     assert.equal(rewardEventTypeOfEvent({ category: "competitive", series: { category: null } }), "turnier");
     assert.equal(rewardEventTypeOfEvent({ category: "special", series: { category: "special", squadId: "t1" } }), "training");
+  });
+});
+
+describe("Saisonabschluss", () => {
+  test("Übersicht und Auszahlung: eingestellter Saisonbonus, keine alten Standardwerte", () => {
+    const json = JSON.stringify({ seasonBonus: [{ place: 1, coins: 500, rankPoints: 10 }], pollWinner: { coins: 0, rankPoints: 0 } });
+    assert.deepEqual(seriesCompletionRewards({ category: "competitive", placementRewardsJson: json }), {
+      placements: [{ place: 1, coins: 500, rankPoints: 10 }], pollWinner: { coins: 0, rankPoints: 0 },
+    });
+    assert.deepEqual(seriesCompletionRewards({ category: "competitive", placementRewardsJson: null }), {
+      placements: [], pollWinner: { coins: 50, rankPoints: 3 },
+    });
+    assert.equal(seriesCompletionRewards({ category: "special", placementRewardsJson: json }).placements[0].rankPoints, 20, "Special ×2");
+    assert.deepEqual(seriesCompletionRewards({ category: "competitive", squadId: "t", placementRewardsJson: json }).placements, [], "Team-Reihe: Training");
   });
 });

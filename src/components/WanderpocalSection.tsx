@@ -58,6 +58,8 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
           {trophies.map((t) => {
             const title = getScopeTitle(t.scopeType, t.scopeValue);
             const since = formatBerlinDate(new Date(t.heldSince), { day: "2-digit", month: "2-digit", year: "numeric" });
+            // Nach Teamsieg oder Gleichstand halten mehrere den Pokal
+            const coHolders = (holders?.[`${t.scopeType}:${t.scopeValue}`] ?? []).filter(h => h.userId !== t.userId);
             return (
               <div
                 key={`${t.scopeType}:${t.scopeValue}`}
@@ -68,6 +70,12 @@ export default function WanderpocalSection({ trophies, userStats, rankMap, holde
                 <p className="text-xs text-gray-500">
                   seit {since}{t.defenses > 0 ? ` · ${t.defenses}× verteidigt` : ""}
                 </p>
+                {coHolders.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-xs text-gray-500">zusammen mit</span>
+                    {coHolders.map(h => <HolderChip key={h.userId} holder={h} />)}
+                  </div>
+                )}
               </div>
             );
           })}

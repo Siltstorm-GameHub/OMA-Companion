@@ -44,8 +44,8 @@ export function useSeriesComplete({
   /* ── Poll ── */
   const [pollEnabled, setPollEnabled]     = useState(!!initialData?.pollLabel || false);
   const [pollQuestion, setPollQuestion]   = useState((initialData?.pollLabel as string) ?? "");
-  const [pollCoins, setPollCoins]         = useState((initialData?.pollBonusCoins as number) ?? 0);
-  const [pollRankPts, setPollRankPts]     = useState((initialData?.pollBonusRankPoints as number) ?? 0);
+  // Beträge kommen aus den Einstellungen der Reihe — der Server zahlt genau diese
+  const { coins: pollCoins, rankPoints: pollRankPts } = rewardsConfig.pollWinner;
   const [pollExcluded, setPollExcluded]   = useState<Set<string>>(() => new Set(initialData?.pollExcludedUserIds as string[] ?? []));
   const [pollVotes, setPollVotes]         = useState<Record<string, number>>(() => {
     if (!initialData) return {};
@@ -172,8 +172,6 @@ export function useSeriesComplete({
           finalRankingGroups:  rankingGroups,
           pollWinnerIds:       !pollOnly && pollEnabled && hasPollVotes ? pollWinners : undefined,
           pollLabel:           pollEnabled ? pollQuestion.trim() || undefined : undefined,
-          pollBonusCoins:      pollEnabled ? pollCoins : undefined,
-          pollBonusRankPoints: pollEnabled ? pollRankPts : undefined,
           pollExcludedUserIds: pollEnabled && pollExcluded.size > 0 ? [...pollExcluded] : undefined,
           startNewSeason:      !isReEdit && startNewSeason ? true : undefined,
           openEvents:          openEvents.length > 0 ? effectiveOpenEventsAction : undefined,
@@ -213,7 +211,7 @@ export function useSeriesComplete({
     }
   }
 
-  return { plannedSeason, seriesId, seriesName, seriesIcon, statFields, participants, userStats, rewardsConfig, isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents, isTournamentSeries, router, isPollOnly, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, pollEnabled, setPollEnabled, pollQuestion, setPollQuestion, pollCoins, setPollCoins, pollRankPts, setPollRankPts, pollExcluded, setPollExcluded, pollVotes, setPollVotes, startNewSeason, setStartNewSeason, openEventsAction, setOpenEventsAction, confirmPollOnly, setConfirmPollOnly, loading, setLoading, rankingGroups, placementMap, pollEligible, pollWinners, payoutPreview, autoSort, toggleTied, moveUp, moveDown, onDragStart, onDragOver, effectiveOpenEventsAction, handleConfirm };
+  return { plannedSeason, seriesId, seriesName, seriesIcon, statFields, participants, userStats, rewardsConfig, isReEdit, pollPhaseComplete, initialData, openEvents, playedOpenEvents, isTournamentSeries, router, isPollOnly, rankingOrder, setRankingOrder, tiedAbove, setTiedAbove, rankingManuallyEdited, setRankingManuallyEdited, dragIdx, setDragIdx, pollEnabled, setPollEnabled, pollQuestion, setPollQuestion, pollExcluded, setPollExcluded, pollVotes, setPollVotes, startNewSeason, setStartNewSeason, openEventsAction, setOpenEventsAction, confirmPollOnly, setConfirmPollOnly, loading, setLoading, rankingGroups, placementMap, pollEligible, pollWinners, payoutPreview, autoSort, toggleTied, moveUp, moveDown, onDragStart, onDragOver, effectiveOpenEventsAction, handleConfirm };
 }
 
 export type SeriesComplete = ReturnType<typeof useSeriesComplete>;

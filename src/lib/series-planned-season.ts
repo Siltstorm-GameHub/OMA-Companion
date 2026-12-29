@@ -34,6 +34,9 @@ export async function takeOverPendingMoves(tx: Tx, groupId: string, newSeriesId:
     where: { groupId, id: { not: newSeriesId } },
     select: { id: true, seriesCompletionData: true },
   });
+  // Turnier-Reihen: übernommene Termine zahlen Umfragesieger nach den Einstellungen der neuen Saison
+  const target = await tx.eventSeries.findUnique({ where: { id: newSeriesId }, select: { category: true, placementRewardsJson: true } });
+  const rewardData = target?.category === "competitive" ? { placementRewardsJson: target.placementRewardsJson } : {};
   let moved = 0;
   for (const g of seasons) {
     const completion = parseSeriesCompletion(g.seriesCompletionData);
@@ -45,7 +48,7 @@ export async function takeOverPendingMoves(tx: Tx, groupId: string, newSeriesId:
     });
     const movable = candidates.filter(isOpenSeasonEvent).map(e => e.id);
     if (movable.length > 0) {
-      await tx.event.updateMany({ where: { id: { in: movable } }, data: { seriesId: newSeriesId, slotIndex: null } });
+      await tx.event.updateMany({ where: { id: { in: movable } }, data: { seriesId: newSeriesId, slotIndex: null, ...rewardData } });
       moved += movable.length;
     }
     await tx.eventSeries.update({

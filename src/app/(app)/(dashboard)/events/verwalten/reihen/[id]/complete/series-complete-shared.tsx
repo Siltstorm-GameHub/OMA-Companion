@@ -1,11 +1,14 @@
 "use client";
 import PlaceMedal from "@/components/PlaceMedal";
+import CoinIcon from "@/components/CoinIcon";
+import RankPointsIcon from "@/components/RankPointsIcon";
 
 // Aus SeriesCompleteClient.tsx ausgelagert: Typen, Konstanten und kleine Bausteine, die Hook und Reiter teilen.
 
 export type User = { id: string; name: string | null; username: string | null; image: string | null };
 export type PlacementReward = { place: number; coins: number; rankPoints: number };
-export type RewardsConfig = { participationCoins: number; placements: PlacementReward[] };
+/** Saisonbonus und Belohnung für den Sieger der Saison-Abstimmung, so wie sie ausgezahlt werden */
+export type RewardsConfig = { placements: PlacementReward[]; pollWinner: { coins: number; rankPoints: number } };
 export interface Props {
   seriesId: string;
   seriesName: string;
@@ -38,6 +41,17 @@ export function Avatar({ u, size = 6 }: { u: User; size?: number }) {
     <div className={`${cls} bg-gray-700 flex items-center justify-center text-xs font-semibold text-muted`}>
       {userName(u)[0]?.toUpperCase()}
     </div>
+  );
+}
+/** Belohnung für den Sieger der Saison-Abstimmung: ergibt sich aus den Einstellungen der Reihe, hier nur Anzeige. */
+export function PollWinnerReward({ reward }: { reward: RewardsConfig["pollWinner"] }) {
+  return (
+    <p className="text-xs text-subtle flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>Belohnung für den Gewinner:</span>
+      {reward.coins <= 0 && reward.rankPoints <= 0 && <span className="text-fg">keine</span>}
+      {reward.coins > 0 && <span className="flex items-center gap-0.5 text-amber-400 tabular-nums">+{reward.coins} <CoinIcon size={11} /></span>}
+      {reward.rankPoints > 0 && <span className="flex items-center gap-0.5 text-primary tabular-nums">+{reward.rankPoints} <RankPointsIcon size={11} /></span>}
+    </p>
   );
 }
 export function computeGroups(order: string[], tiedAbove: Set<string>): string[][] {

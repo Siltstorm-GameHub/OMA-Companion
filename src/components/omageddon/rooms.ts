@@ -4,12 +4,14 @@
 // Bewusst dunkel und ruhig: Figuren, Gegner und Schüsse müssen sich abheben. Die türkisen Leitungen gehören zu
 // ALLY und werden von Raum zu Raum mehr.
 
-import type { RoomId } from "@/lib/omageddon/data";
+import { ROOMS, type RoomId } from "@/lib/omageddon/data";
+import { carpentry, lanCellar, pitch } from "./lan";
+import { RUG_LOGO } from "./rug-logo";
 import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
 
 export const GROUND_MARGIN = 130;
 /** Farbe des Lichts um die Figur je Raum */
-export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0, kurpark: 0xc8f0b8, verkaufssaal: 0xffc8a0 };
+export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0, kurpark: 0xc8f0b8, verkaufssaal: 0xffc8a0, lankeller: 0x9ab0ff, bolzplatz: 0xd0f0a8, schreinerei: 0xffd8a0 };
 
 type Rnd = () => number;
 const doily = (cx: number, cy: number, r: number, c: string[]) => {
@@ -33,7 +35,14 @@ function traces(w: number, h: number, rnd: Rnd, n: number): string {
   return `<path d="${d}" fill="none" stroke="#04060e" stroke-width="7" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="#2f8f8a" stroke-width="2.6" stroke-linejoin="round" opacity=".75"/>${dots}`;
 }
 
-function livingRoom(w: number, h: number, rnd: Rnd): string {
+export const RUG_LOGO_SIZE = 286;
+/** Mitte des großen Teppichs: Leinen mit gestickter Kordel und dem OMA-Logo */
+const rugLogo = (cx: number, cy: number, live: boolean) => circle(cx, cy, 166, "#2c1c30", 'stroke="#120d18" stroke-width="3"')
+  + `<g clip-path="url(#rug)" stroke="#fff" stroke-width="1.6" opacity=".045">${range(56).map((i) => `<path d="M${cx - 168} ${cy - 165 + i * 6}h336M${cx - 165 + i * 6} ${cy - 168}v336"/>`).join("")}</g><clipPath id="rug"><circle cx="${cx}" cy="${cy}" r="164"/></clipPath>`
+  + circle(cx, cy, 157, "none", 'stroke="#120d18" stroke-width="11"') + circle(cx, cy, 157, "none", 'stroke="#c99a4a" stroke-width="7" stroke-dasharray="9 2.5"') + circle(cx, cy, 157, "none", 'stroke="#f0d090" stroke-width="2" stroke-dasharray="5 6.5" opacity=".7"')
+  + ellipse(cx + 3, cy + 5, 138, 138, "#0d0812", 'opacity=".35" filter="url(#f9)"') + (live ? "" : `<image href="${RUG_LOGO}" x="${cx - RUG_LOGO_SIZE / 2}" y="${cy - RUG_LOGO_SIZE / 2}" width="${RUG_LOGO_SIZE}" height="${RUG_LOGO_SIZE}" opacity=".92"/>`);
+
+function livingRoom(w: number, h: number, rnd: Rnd, live: boolean): string {
   // Dielen mit versetzten Fugen
   let planks = "";
   const ph = 55;
@@ -43,7 +52,7 @@ function livingRoom(w: number, h: number, rnd: Rnd): string {
         + `<path d="M${x + 16} ${y + 14 + rnd() * 8}q80 ${(rnd() * 10 - 5).toFixed(1)} 150 0t130 2M${x + 30} ${y + 36 + rnd() * 6}q90 ${(rnd() * 8 - 4).toFixed(1)} 240 0" fill="none" stroke="#2a1d25" stroke-width="2" opacity=".8"/><path d="M${x + 4} ${y + 4}h318" stroke="#6b4d58" stroke-width="1.6" opacity=".5"/>`;
     }
   }
-  return planks + doily(w / 2, h / 2, 235, ["#8a4a62", "#4a2742", "#1f4450", "#357680"]) + doily(170, 170, 78, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]) + doily(w - 180, h - 170, 86, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]) + traces(w, h, rnd, 9);
+  return planks + traces(w, h, rnd, 9) + doily(w / 2, h / 2, 235, ["#8a4a62", "#4a2742", "#1f4450", "#357680"]) + rugLogo(w / 2, h / 2, live) + doily(170, 170, 78, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]) + doily(w - 180, h - 170, 86, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]);
 }
 
 function kitchen(w: number, h: number, rnd: Rnd): string {
@@ -227,6 +236,9 @@ const ROOM: Record<RoomId, { draw: (w: number, h: number, rnd: Rnd, live: boolea
   raststaette: { draw: restStop, wall: ["#b8763e", "#3a2014"], edge: "#ffcf8a", shine: "#ffd090" },
   kurpark: { draw: spaPark, wall: ["#5f8a4e", "#1c2e1c"], edge: "#d8f0a0", shine: "#e8ffb0" },
   verkaufssaal: { draw: salesHall, wall: ["#b88a3a", "#3a1a2c"], edge: "#ffd98a", shine: "#ffd0a0" },
+  lankeller: { draw: lanCellar, wall: ["#4a4f86", "#161a34"], edge: "#ff8ad8", shine: "#8f8aff" },
+  bolzplatz: { draw: pitch, wall: ["#7a8a5e", "#25301c"], edge: "#c8f0a0", shine: "#e8ffb0" },
+  schreinerei: { draw: (w, h, rnd) => carpentry(w, h, rnd, ROOMS.schreinerei.belts!), wall: ["#a87648", "#3a2214"], edge: "#ffd08a", shine: "#ffd8a0" },
 };
 
 /** `live`: Boden fürs Spiel, ohne das, was sich dort selbst bewegt */

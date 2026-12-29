@@ -112,7 +112,10 @@ export async function createSeriesTerm(seriesId: string, term: SeriesTerm, publi
         spectatorMode:         tplFields.spectatorMode && ruleCategory(category, !!series.squadId) === "special",
         spectatorRewardJson:   tplFields.spectatorRewardJson,
         ...(lastEvent?.seriesEventConfigJson && { seriesEventConfigJson: lastEvent.seriesEventConfigJson }),
-        ...(lastEvent?.placementRewardsJson && { placementRewardsJson: lastEvent.placementRewardsJson }),
+        // Turnier: Werte der Reihe, nicht des letzten Termins — ein abgeschlossener Termin behält alte Umfrage-Werte
+        ...(ruleCategory(category, !!series.squadId) === "competitive"
+          ? { placementRewardsJson: series.placementRewardsJson }
+          : lastEvent?.placementRewardsJson && { placementRewardsJson: lastEvent.placementRewardsJson }),
         ...(series.fixedFormat && { format: series.fixedFormat }),
         // Turniervorlage der Reihe (Gruppenphase, Check-in, Punktemodus) — siehe lib/series-seasons.ts
         ...templateEventFields(parseTournamentTemplate(series.tournamentTemplateJson), series.fixedFormat ?? lastEvent?.format, seriesEventStatFieldsFromConfig(series.seriesStatConfig)),

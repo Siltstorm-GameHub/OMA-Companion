@@ -1,14 +1,12 @@
 "use client";
-import CoinIcon from "@/components/CoinIcon";
-import RankPointsIcon from "@/components/RankPointsIcon";
 import { Vote } from "@/components/icons";
 import { NumberInput } from "@/components/ui/NumberInput";
-import { inputCls, numCls, userName, Avatar } from "./series-complete-shared";
+import { inputCls, PollWinnerReward, userName, Avatar } from "./series-complete-shared";
 import type { SeriesComplete } from "./useSeriesComplete";
 
 /** Saison-Abstimmung: Kandidaten ausschließen und Ergebnis eintragen. */
 export default function SeriesCompletePollResult({ ctx }: { ctx: SeriesComplete }) {
-  const { participants, isPollOnly, pollQuestion, setPollQuestion, pollCoins, setPollCoins, pollRankPts, setPollRankPts, pollExcluded, setPollExcluded, pollVotes, setPollVotes, pollEligible, pollWinners } = ctx;
+  const { participants, isPollOnly, pollQuestion, setPollQuestion, rewardsConfig, pollExcluded, setPollExcluded, pollVotes, setPollVotes, pollEligible, pollWinners } = ctx;
   return (
     <div className="rounded-control p-4 space-y-3" style={{ background: "rgba(124,58,237,0.05)", border: "1px solid rgba(124,58,237,0.15)" }}>
               {isPollOnly && (
@@ -22,16 +20,7 @@ export default function SeriesCompletePollResult({ ctx }: { ctx: SeriesComplete 
                     <input type="text" value={pollQuestion} onChange={e => setPollQuestion(e.target.value)}
                       placeholder="Abstimmungsthema" className={inputCls} />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><RankPointsIcon size={11} /> Punkte Gewinner</label>
-                      <NumberInput min={0} value={pollRankPts} onChange={e => setPollRankPts(Number(e.target.value))} className={numCls} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-subtle mb-1 flex items-center gap-1"><CoinIcon size={11} /> Münzen Gewinner</label>
-                      <NumberInput min={0} value={pollCoins} onChange={e => setPollCoins(Number(e.target.value))} className={numCls} />
-                    </div>
-                  </div>
+                  <PollWinnerReward reward={rewardsConfig.pollWinner} />
                 </div>
               )}
 

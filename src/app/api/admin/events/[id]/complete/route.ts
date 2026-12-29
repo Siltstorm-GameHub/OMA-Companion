@@ -2,7 +2,7 @@ import { resolveEventChannelId } from "@/lib/event-discord-channel";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireEventManager } from "@/lib/roles";
-import { computeEventRewards, hasWinnerFor, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOfEvent, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
+import { computeEventRewards, hasWinnerFor, parsePollWinnerReward, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOfEvent, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -710,7 +710,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // sie direkt gebucht — die werden beim ersten erneuten Speichern einmalig zurückgebucht (legacyLedger)
   // und danach nach den neuen Regeln neu vergeben.
   const legacyLedger = isReEdit && oldRewardLedger.version !== 2;
-  const pollWinnerReward = pollWinnerRewardFor(rewardType, hasPlacement, specialRewards);
+  const pollWinnerReward = pollWinnerRewardFor(rewardType, hasPlacement, specialRewards, parsePollWinnerReward(event.placementRewardsJson));
   const voteReward = voteRewardFor(rewardType, specialRewards);
   const newPollWinnerRewards: Record<string, Reward> = {};
   const addPollWin = (uid: string) => {

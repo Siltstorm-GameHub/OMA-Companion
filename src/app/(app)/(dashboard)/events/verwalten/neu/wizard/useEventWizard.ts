@@ -31,7 +31,7 @@ import { clearDraft, useInitialDraft, writeDraft } from "./draft";
 import { withTeamLimits, type RewardLimits } from "@/lib/captain-reward-limits";
 import { FORMATS, type EventTemplate, type SeriesOption, type SquadOption, type PollConfig, type StatRow, type SeasonPrefill } from "./shared";
 import { supportsMatchWin } from "@/lib/tournaments/stat-rounds";
-import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizeSeasonBonus, participationCoinsFor, placementRewardFor, rewardEventTypeOf, DOMINION_POINTS, DOMINION_STREAK, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
+import { DEFAULT_SPECIAL_REWARDS, MAX_POLLS_PER_EVENT, normalizePollWinnerReward, normalizeSeasonBonus, parsePollWinnerReward, participationCoinsFor, placementRewardFor, rewardEventTypeOf, DOMINION_POINTS, DOMINION_STREAK, type Reward, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
 import { teamModeProblem } from "@/lib/teams-shared";
 
 export type EventWizardProps = {
@@ -111,6 +111,8 @@ export function useEventWizard({
   // Special: Podium-Münzen (Admins), Umfrage-Belohnungen (Mods), Saisonbonus (Admins, nur Reihen)
   const [specialRewards, setSpecialRewards] = useState<SpecialRewards>(DEFAULT_SPECIAL_REWARDS);
   const [seasonBonus, setSeasonBonus] = useState<SeasonBonus>(normalizeSeasonBonus(null));
+  // Turnier-Reihen: Belohnung je Umfragesieger (Mods) — neue Saison übernimmt den Wert der Vorsaison
+  const [pollWinner, setPollWinner] = useState<Reward>(() => normalizePollWinnerReward(seasonPrefill?.pollWinner));
 
   // ── Event mode state ─────────────────────────────────────────────────────────
   const [title, setTitle]             = useState(tpl?.title ?? proposalPrefill?.title ?? "");
@@ -269,6 +271,8 @@ export function useEventWizard({
   const rewardLimits: RewardLimits | null = withTeamLimits(
     communityLimits ? (belongsToSeries ? communityLimits.seriesEvent : communityLimits.standalone) : null, teamBound);
   // Bestehende Reihe mit festem Turnierformat: das Format der Reihe gilt (der Server überschreibt es)
+  // Termin einer bestehenden Reihe: erbt die Umfragesieger-Belohnung der Reihe (nur Anzeige)
+  const eventPollWinner = parsePollWinnerReward(seriesMode === "existing" ? selectedSeries?.placementRewardsJson : null);
   const seriesFixedFormat = seriesMode === "existing" ? (selectedSeries?.fixedFormat ?? null) : null;
   const formatObj  = FORMATS.find(f => f.value === (seriesFixedFormat ?? format));
   const hasStat    = formatObj?.hasStat ?? false;
@@ -360,6 +364,7 @@ export function useEventWizard({
     dominionEnabled,
     dominionTriggerStats,
     polls,
+    pollWinner,
   };
   const draftSetters: Record<string, (value: never) => void> = {
     wizardMode: setWizardMode,
@@ -436,6 +441,7 @@ export function useEventWizard({
     dominionEnabled: setDominionEnabled,
     dominionTriggerStats: setDominionTriggerStats,
     polls: setPolls,
+    pollWinner: (v: unknown) => setPollWinner(normalizePollWinnerReward(v)),
   };
   const draftJson = JSON.stringify(draftValues);
   useEffect(() => {
@@ -754,7 +760,7 @@ export function useEventWizard({
         discordChannelId: seriesDiscordId || null,
         ...(ruleCategoryValue === "special" && { specialRewards: { ...specialRewards, seasonBonus } }),
         // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins)
-        ...(ruleCategoryValue === "competitive" && { specialRewards: { seasonBonus } }),
+        ...(ruleCategoryValue === "competitive" && { specialRewards: { seasonBonus, pollWinner } }),
         pollsConfigJson: polls.length > 0 ? polls.slice(0, MAX_POLLS_PER_EVENT) : null,
         seriesStatConfig,
         schedule,
@@ -817,6 +823,7 @@ export function useEventWizard({
     ruleSpectatorMode,
     specialRewards, setSpecialRewards,
     seasonBonus, setSeasonBonus,
+    pollWinner, setPollWinner, eventPollWinner,
     initialSquadId,
     initialMode,
     seasonPrefill,

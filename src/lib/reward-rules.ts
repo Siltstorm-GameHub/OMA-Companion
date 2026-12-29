@@ -21,7 +21,8 @@
 //   - Spieleabend und Training mit Sieger: keine Platzierungs-Belohnung, nur 1 Rang-Punkt fürs Mitmachen
 //     (der Sieger wird nur angezeigt).
 //   - Umfragen: höchstens 3 je Event. Abstimmen: 10 Münzen einmal pro Event (Special: + 0–2 Rang-Punkte).
-//     Umfrage-Sieger: Turnier 50 Münzen + 3 Rang-Punkte; Spieleabend, Training und
+//     Umfrage-Sieger: Turnier 50 Münzen + 3 Rang-Punkte (bei Turnier-Reihen von Mods bis 0 senkbar, siehe
+//     parsePollWinnerReward); Spieleabend, Training und
 //     Events ohne Sieger nichts; Special nach Einstellung (0–150 Münzen, 0–5 Rang-Punkte).
 //     Jeder Sieger jeder Umfrage bekommt den Betrag, bei Gleichstand alle voll; Umfragen mit freien
 //     Antworten haben keinen Gewinner.
@@ -242,6 +243,43 @@ export function parseSeasonBonus(placementRewardsJson: string | null | undefined
   }
 }
 
+// ── Umfragesieger bei Turnier-Reihen ─────────────────────────────────────────
+
+/** Gültiger Wert für Umfragesieger: 0 bis zum festen Turnier-Wert (senken ja, erhöhen nein — Events bleiben vergleichbar). */
+export function normalizePollWinnerReward(input: unknown): Reward {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  return {
+    coins: clampInt(o.coins, POLL_WINNER_COINS, POLL_WINNER_COINS),
+    rankPoints: clampInt(o.rankPoints, POLL_WINNER_RANK_POINTS, POLL_WINNER_RANK_POINTS),
+  };
+}
+
+/**
+ * Umfragesieger-Belohnung aus placementRewardsJson ({ pollWinner: … }); fehlt → fester Turnier-Wert.
+ * Bei Terminen immer den Wert DES TERMINS lesen, nie auf die Reihe zurückfallen: Änderungen an der Reihe
+ * landen nur auf offenen Terminen, abgeschlossene behalten so ihren damaligen Wert — auch beim Nachrechnen.
+ */
+export function parsePollWinnerReward(placementRewardsJson: string | null | undefined): Reward {
+  if (!placementRewardsJson) return normalizePollWinnerReward(null);
+  try {
+    return normalizePollWinnerReward((JSON.parse(placementRewardsJson) as { pollWinner?: unknown })?.pollWinner);
+  } catch {
+    return normalizePollWinnerReward(null);
+  }
+}
+
+/** Was der Saisonabschluss auszahlt — gemeinsame Quelle für Abschluss-Route und Übersicht im Assistenten. */
+export function seriesCompletionRewards(series: { category?: string | null; squadId?: string | null; placementRewardsJson?: string | null }): {
+  placements: SeasonBonus; pollWinner: Reward;
+} {
+  const type = rewardEventTypeOf({ category: series.category, teamBound: !!series.squadId });
+  const json = series.placementRewardsJson;
+  return {
+    placements: seasonBonusPayout(parseSeasonBonus(json), type).filter(p => p.coins > 0 || p.rankPoints > 0),
+    pollWinner: pollWinnerRewardFor(type, true, type === "special" ? parseSpecialRewards(json) : undefined, parsePollWinnerReward(json)),
+  };
+}
+
 // ── Berechnung ───────────────────────────────────────────────────────────────
 
 export type Reward = { coins: number; rankPoints: number };
@@ -272,15 +310,15 @@ export function placementRewardFor(type: RewardEventType, place: number, special
   return { coins: (place >= 1 && place <= 3 ? podium[place - 1] : 0) * f, rankPoints: placementRankPoints(place) * f };
 }
 
-/** Belohnung je Umfrage-Sieger nach Eventtyp. */
-export function pollWinnerRewardFor(type: RewardEventType, hasWinner: boolean, special?: SpecialRewards): Reward {
+/** Belohnung je Umfrage-Sieger nach Eventtyp. pollWinner: eingestellter Wert bei Turnieren (parsePollWinnerReward). */
+export function pollWinnerRewardFor(type: RewardEventType, hasWinner: boolean, special?: SpecialRewards, pollWinner?: Reward): Reward {
   if (type === "special") {
     const p = (special ?? DEFAULT_SPECIAL_REWARDS).polls;
     const f = rewardFactor(type);
     return p.enabled ? { coins: p.winnerCoins * f, rankPoints: p.winnerRankPoints * f } : { coins: 0, rankPoints: 0 };
   }
   if (!rewardsPlacement(type) || !hasWinner) return { coins: 0, rankPoints: 0 };
-  return { coins: POLL_WINNER_COINS, rankPoints: POLL_WINNER_RANK_POINTS };
+  return pollWinner ? { ...pollWinner } : { coins: POLL_WINNER_COINS, rankPoints: POLL_WINNER_RANK_POINTS };
 }
 
 /** Belohnung fürs Abstimmen (einmal pro Event). */
@@ -371,6 +409,7 @@ export function describeEventRewards(opts: {
   hasWinner: boolean;
   spectatorMode?: boolean;
   special?: SpecialRewards;
+  pollWinner?: Reward;
 }): string[] {
   const type = rewardEventTypeOf({ category: opts.category, teamBound: opts.teamBound });
   const hasWinner = hasWinnerFor(type, opts.hasWinner);
@@ -391,7 +430,7 @@ export function describeEventRewards(opts: {
     lines.push(`Platzierung ohne Belohnung (${REWARD_EVENT_TYPE_LABEL[type]})`);
   }
   const vote = voteRewardFor(type, special);
-  const win = pollWinnerRewardFor(type, hasWinner, special);
+  const win = pollWinnerRewardFor(type, hasWinner, special, opts.pollWinner);
   lines.push(`Umfragen: Abstimmen ${rewardText(vote.coins, vote.rankPoints)} · Sieger ${rewardText(win.coins, win.rankPoints)}`);
   return lines;
 }

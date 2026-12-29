@@ -1,6 +1,7 @@
 import { normalizeCategory } from "@/lib/event-category";
 import { sanitizeScoreFactors } from "@/lib/score-factor";
 import { requireRole } from "@/lib/roles";
+import { parsePollWinnerReward } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "crypto";
@@ -167,6 +168,7 @@ export default async function NewSeasonPage({ params }: { params: Promise<{ id: 
     eventStatFields: statCfg.eventStatFields ?? [],
     winnerStatField: statCfg.winnerStatField ?? "",
     polls,
+    pollWinner: parsePollWinnerReward(series.placementRewardsJson),
     tournamentTemplate: parseTournamentTemplate(series.tournamentTemplateJson),
     dominion: {
       enabled: statCfg.dominionBonus?.enabled ?? false,

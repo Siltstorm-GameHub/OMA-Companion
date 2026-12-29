@@ -113,7 +113,8 @@ export default function SeriesTabRewards({ ctx }: { ctx: SeriesDetail }) {
             spectatorMode={ctx.termTemplate.spectatorMode} isSeries
             canEditPolls={ctx.isModerator} canEditPodium={ctx.isAdmin}
             special={ctx.specialRewards} onSpecialChange={ctx.setSpecialRewards}
-            seasonBonus={ctx.seasonBonus} onSeasonBonusChange={ctx.setSeasonBonus} />
+            seasonBonus={ctx.seasonBonus} onSeasonBonusChange={ctx.setSeasonBonus}
+            pollWinner={ctx.pollWinner} onPollWinnerChange={ctx.setPollWinner} />
 
           {/* Übersichten: nur zum Nachsehen, daher eingeklappt */}
           <Collapsible title="Übersicht Tabellenpunkte" hint="alle Quellen auf einen Blick">

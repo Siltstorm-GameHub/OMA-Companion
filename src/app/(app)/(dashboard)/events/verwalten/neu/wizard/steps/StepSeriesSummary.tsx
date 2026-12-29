@@ -72,7 +72,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
       </div>
       <div className="rounded-control p-4 border border-line bg-surface-2 text-sm space-y-1.5 text-muted">
         <p className="text-xs text-subtle font-semibold uppercase tracking-wider mb-2">Standard-Belohnungen</p>
-        {describeEventRewards({ category: w.ruleCategoryValue, teamBound: w.teamBound, hasWinner: w.ruleEventType === "tournament", spectatorMode: w.ruleSpectatorMode, special: w.specialRewards }).map(line => (
+        {describeEventRewards({ category: w.ruleCategoryValue, teamBound: w.teamBound, hasWinner: w.ruleEventType === "tournament", spectatorMode: w.ruleSpectatorMode, special: w.specialRewards, pollWinner: w.pollWinner }).map(line => (
           <p key={line}>{line}</p>
         ))}
         {(w.ruleCategoryValue === "special" || w.ruleCategoryValue === "competitive") && !w.teamBound && w.seasonBonus.some(b => b.coins + b.rankPoints > 0) && (

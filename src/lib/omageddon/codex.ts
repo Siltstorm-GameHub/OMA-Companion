@@ -3,10 +3,11 @@
 // ============================================
 // Zu lesen ist nur, was man schon kennt. Erklärt wird alles von ALLY, der sich bis Kapitel 2 nicht vorstellt (ally-stage.ts).
 // Waffen, Gegenstände und Sets kommen fertig aus data.ts und sind bekannt, sobald es sie am Küchentisch geben kann.
-// Neue Gegner, Figuren und Mechaniken brauchen hier einen Eintrag (codex.test.ts prüft das).
+// Neue Gegner, Figuren und Mechaniken brauchen hier einen Eintrag (codex.test.ts prüft das). Gegner, die es nur in Geschichten
+// aus der Werkstatt gibt (STORY_KINDS), fehlen: Diese Läufe zählen für nichts, ihr Eintrag ließe sich also nie freispielen.
 
 import { NO_NAME, type AllyStage } from "./ally-stage";
-import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, ITEMS, PHONE, PROGRAM, RARITIES, SCENARIOS, SETS, SHOP, SOUP, TURRET, VICTORY, WASHER, WEAPON_IDS, WEAPONS, type EnemyKind, type HeroId } from "./data";
+import { BASS, ENEMIES, GIFT, GUEST, HERO_IDS, HEROES, ITEMS, PHONE, PROGRAM, RARITIES, SCENARIOS, SETS, SHOP, SOUP, TURRET, VICTORY, WASHER, WEAPON_IDS, WEAPONS, type EnemyKind, type HeroId, type StoryKind } from "./data";
 import type { HeroTexts } from "./hero-texts";
 import { isDone, MODES_TASK, modesOpen, openDanger, UNLOCKS, visibleScenarios, type Progress } from "./unlocks";
 
@@ -68,7 +69,7 @@ const SECOND: Partial<Record<EnemyKind, string>> = {
   helfi: "Kurz vor Schluss stürzt er ab. Seine Schüsse bleiben in der Luft stehen und fliegen dann alle auf einmal weiter.",
 };
 
-export const ENEMY_LORE: Record<Exclude<EnemyKind, "sellout" | "boss">, Lore> = {
+export const ENEMY_LORE: Record<Exclude<EnemyKind, "sellout" | "boss" | StoryKind>, Lore> = {
   bug: { text: "Krabbelt geradewegs auf dich zu und kommt selten allein.", tip: "Bleib in Bewegung, dann umzingeln sie dich nicht.", note: "Kein Fehler, sondern ein Gegner. Das ist ein Unterschied." },
   glitch: { text: "Flimmert, springt an eine andere Stelle in deiner Nähe und schießt von dort.", tip: "Wo es am Boden flimmert, taucht es gleich auf. Lauf hin und erwisch es vor dem Schuss.", note: "War eben noch dort drüben. Oder gleich erst." },
   snail: { text: "Langsam und zäh. Ihre Schleimspur bremst dich.", tip: "Lauf nicht durch die Spur, sondern außen herum.", note: "Dieser Eintrag lädt noch. Nein, doch nicht. Sie ist einfach so." },

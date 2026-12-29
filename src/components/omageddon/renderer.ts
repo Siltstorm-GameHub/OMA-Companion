@@ -7,16 +7,18 @@
 
 import { showsNumber } from "./damage-numbers";
 import { Application, BitmapFontManager, BitmapText, Container, Graphics, Sprite, TextStyle, type TextStyleOptions, Texture, type WebGLRenderer } from "pixi.js";
-import { ARENA_H, ARENA_W, BARISTA, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH, ALLY, ITEM_FX, PRIZES, RABATTO, VACUUM, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { ARENA_H, ARENA_W, BALL, BARISTA, CAMPER, HEADSET, OUTAGE, UPDATE, BLANKET, CURVE, ELITE, ENEMIES, GIFT, GLITCH, ALLY, ITEM_FX, PRIZES, RABATTO, VACUUM, type Belt, type EnemyKind, type RoomId, type ScenarioId } from "@/lib/omageddon/data";
+import { DIR_X, DIR_Y } from "@/lib/omageddon/math";
 import { slotOffset, type Curve, type Enemy, type GameEvent, type OmageddonEngine, type Wheel } from "@/lib/omageddon/engine";
 import { assemble, isBossKind, type BossKind } from "./bosses";
 import { FOOD_TINT } from "./house";
 import { FRIENDS } from "./friends";
 import { Ambience, WALL_VIEW, type Mode, type ParticleOptions } from "./ambience";
 import { VIEW } from "./coach";
-import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
+import { GROUND_MARGIN, groundSvg, ROOM_LIGHT, RUG_LOGO_SIZE } from "./rooms";
+import { RUG_LOGO } from "./rug-logo";
 import { Quality, QUALITY } from "./quality";
-import { FLASH_SPRITES, MENU_ONLY, SPRITE_DEFS, TRIP_ONLY, type SpriteName } from "./sprites";
+import { FLASH_SPRITES, MENU_ONLY, SPRITE_DEFS, STORY_ONLY, TRIP_ONLY, type SpriteName } from "./sprites";
 
 /** Texturpixel je Welt-Einheit (Luft nach oben für hochauflösende Bildschirme) */
 const TEX_RES = 2.5;
@@ -29,8 +31,10 @@ const weaponSpot = (slot: number, count: number) => { const o = slotOffset(slot,
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 type Textures = Record<SpriteName, Texture> & { frames: Partial<Record<SpriteName, Texture[]>>; flash: Partial<Record<SpriteName, Texture[]>>; outline: Partial<Record<SpriteName, Texture>> };
-/** Gemeinsame Bilder und die nur für die Kaffeefahrt, erst bei Bedarf geladen */
-const texturesReady: { all?: Promise<unknown>; trip?: Promise<unknown> } = {};
+/** Gemeinsame Bilder, die nur für die Kaffeefahrt und die nur für Geschichten: erst bei Bedarf geladen */
+type Bundle = "all" | "trip" | "story";
+const texturesReady: Partial<Record<Bundle, Promise<unknown>>> = {};
+const bundleOf = (n: string): Bundle => (TRIP_ONLY.has(n) ? "trip" : STORY_ONLY.has(n) ? "story" : "all");
 const textures = { frames: {}, flash: {}, outline: {} } as Textures;
 
 async function rasterize(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
@@ -71,21 +75,33 @@ function outline(c: HTMLCanvasElement, d: number): HTMLCanvasElement {
   return w;
 }
 
+/** Safari lässt Bilder in Vektorgrafiken beim ersten Zeichnen gern weg: Im Spiel kommt das Logo deshalb einzeln auf den Teppich */
+async function drawRugLogo(c: HTMLCanvasElement, k: number): Promise<HTMLCanvasElement> {
+  const img = new Image(), ctx = c.getContext("2d")!, size = RUG_LOGO_SIZE * k;
+  img.src = RUG_LOGO;
+  await img.decode();
+  ctx.globalAlpha = 0.92;
+  ctx.drawImage(img, (c.width - size) / 2, (c.height - size) / 2, size, size);
+  ctx.globalAlpha = 1;
+  return c;
+}
+
 /** Böden sind groß: nur der aktuelle und der nächste Raum bleiben im Speicher */
 const grounds = new Map<RoomId, Promise<Texture>>();
 function loadGround(room: RoomId): Promise<Texture> {
   let t = grounds.get(room);
   if (!t) {
     const k = 1.35, w = ARENA_W + GROUND_MARGIN * 2, h = ARENA_H + GROUND_MARGIN * 2;
-    t = rasterize(groundSvg(room, ARENA_W, ARENA_H, true), w * k, h * k).then((c) => Texture.from(c));
+    t = rasterize(groundSvg(room, ARENA_W, ARENA_H, true), w * k, h * k).then((c) => (room === "wohnzimmer" ? drawRugLogo(c, k) : c)).then((c) => Texture.from(c));
     grounds.set(room, t);
   }
   return t;
 }
 
-/** "alles": Endlos-Modus, da kommen Gegner aus jedem Szenario */
-export async function loadTextures(scenario: ScenarioId | "alles"): Promise<Textures> {
-  const load = (trip: boolean) => Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).filter((n) => TRIP_ONLY.has(n) === trip && !MENU_ONLY.has(n)).map(async (name) => {
+/** "alles": Endlos-Modus, da kommen Gegner aus jedem Szenario; "geschichte": dazu noch die Räume und Gegner, die es nur in der Werkstatt gibt */
+export type Cast = ScenarioId | "alles" | "geschichte";
+export async function loadTextures(scenario: Cast): Promise<Textures> {
+  const load = (bundle: Bundle) => Promise.all((Object.keys(SPRITE_DEFS) as SpriteName[]).filter((n) => bundleOf(n) === bundle && !MENU_ONLY.has(n)).map(async (name) => {
     const { svg, frames, box, scale } = SPRITE_DEFS[name];
     // Reine Effekt-Formen (scale 0.01) werden beliebig vergrößert: feste Auflösung
     const k = scale < 0.05 ? 1.2 : scale * TEX_RES;
@@ -96,11 +112,11 @@ export async function loadTextures(scenario: ScenarioId | "alles"): Promise<Text
     if (FLASH_SPRITES.includes(name)) textures.flash[name] = pics.map((c) => Texture.from(whiten(c)));
     if (/^(oma|hilde|rosi|gerda|erle|siltstorm|kleinholz)(Normal|Low|Level)$/.test(name)) textures.outline[name] = Texture.from(outline(pics[0], 2.6 * TEX_RES));
   }));
-  await Promise.all([(texturesReady.all ??= load(false)), scenario !== "haus" && (texturesReady.trip ??= load(true))]);
+  await Promise.all([(texturesReady.all ??= load("all")), scenario !== "haus" && (texturesReady.trip ??= load("trip")), scenario === "geschichte" && (texturesReady.story ??= load("story"))]);
   return textures;
 }
 
-const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0xc98a4a, washer: 0xd3daea, sock: 0x36b8a6, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0xcdd5ea, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428, rabatto: 0x8a5ad6, sellout: 0xe0a92e };
+const KIND_TINT: Record<EnemyKind, number> = { bug: 0xff7a2e, glitch: 0xe83a9c, snail: 0xc98a4a, washer: 0xd3daea, sock: 0x36b8a6, vacuum: 0xb9c2de, toaster: 0xe9a85a, phone: 0xff5c6c, speaker: 0x5ff5e2, mixer: 0x3fbf9f, helfi: 0xdfe5f5, boss: 0xcdd5ea, blanket: 0xe0463c, suitcase: 0x1f8f97, gift: 0x7b3fd6, guide: 0x2f49b0, barista: 0xc23428, rabatto: 0x8a5ad6, sellout: 0xe0a92e, plug: 0xe8661e, headset: 0x8b5cf6, camper: 0x7a9a4a, update: 0x8ea6d8 };
 const BOSS_LIGHT: Partial<Record<EnemyKind, number>> = { mixer: 0x4fe0b8, helfi: 0x5ff5e2, boss: 0x4a8cff, barista: 0xffa04a, rabatto: 0xffc04a, sellout: 0xff5a3c };
 /** Türkis geladen, golden glühend: Effektfarben je Waffenstufe */
 const TIER_TINT = [0xdfe6ff, 0x5ff0dc, 0xffc04a];
@@ -131,6 +147,16 @@ export class GameRenderer {
   /** Leuchtendes: wird addiert statt überdeckt */
   private light = new Container();
   private numbers = new Container();
+  /** Kabel am Boden */
+  private wires = new Graphics();
+  /** Schallringe und Ladebalken, auch im Dunkeln zu sehen */
+  private waves = new Graphics();
+  /** Stromausfall: Lichtkreis um die Figur, rundherum schwarz */
+  private night = new Sprite();
+  private nightRest = new Graphics();
+  private darkness = 0;
+  /** So weit hat sich der große Ball gedreht */
+  private roll = 0;
   private vignette!: Sprite;
   private shade!: Sprite;
   private born = new Map<string, number>();
@@ -190,7 +216,7 @@ export class GameRenderer {
   /** Wackeln und Blitzen reduzieren (Systemeinstellung „Bewegung reduzieren“) */
   calm = false;
 
-  async init(host: HTMLElement, room: RoomId, scenario: ScenarioId | "alles"): Promise<void> {
+  async init(host: HTMLElement, room: RoomId, scenario: Cast): Promise<void> {
     const [tex, first] = await Promise.all([
       loadTextures(scenario),
       loadGround(room),
@@ -210,7 +236,8 @@ export class GameRenderer {
     for (const y of [-VIEW.gap - VIEW.height, ARENA_H + VIEW.gap]) panes.rect(-34, y, ARENA_W + 68, VIEW.height);
     panes.fill(0xffffff);
     this.outside.mask = panes;
-    this.world.addChild(this.ground, this.outside, panes, this.decals, this.actors, this.over, this.air, this.light, this.numbers);
+    this.world.addChild(this.ground, this.outside, panes, this.decals, this.wires, this.actors, this.over, this.air, this.nightRest, this.night, this.waves, this.light, this.numbers);
+    this.night.anchor.set(0.5);
     this.shade = new Sprite(tex.shade);
     this.vignette = new Sprite(tex.danger);
     this.app.stage.addChild(this.world, this.shade, this.vignette, this.arrows);
@@ -233,7 +260,7 @@ export class GameRenderer {
       rich: () => this.effects === 1,
     });
     // Alle Zeichen vorab malen: Sonst wird die Schrift mitten im Kampf mehrmals neu hochgeladen
-    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedert" + PRIZES.join(""), new TextStyle(this.numberStyle()));
+    BitmapFontManager.getFont("0123456789+-!LEVELAbgefedertTORUpdate" + PRIZES.join(""), new TextStyle(this.numberStyle()));
     this.ready = true;
   }
 
@@ -554,6 +581,30 @@ export class GameRenderer {
         case "escape": this.emit("puff", 6, { x: e.x, y: e.y, speed: 3, size: 50, life: 30, tint: 0xd8dcec, alpha: 0.5 }); break;
         case "call": for (const [r, m] of [[110, 22], [180, 32], [250, 42]]) this.ring(e.x, e.y, r, 0x5ff5e2, m); break;
         case "curve": this.flashAt(g.x, g.y, 300, 0xffd04a, 0.35, 16); break;
+        case "kick":
+          this.shake = Math.max(this.shake, 4);
+          this.flare(e.x, e.y, 90, 0xffffff);
+          this.emit("puff", 4, { x: e.x, y: e.y + 20, speed: 3, size: 40, life: 24, tint: 0xc8b898, alpha: 0.45 });
+          break;
+        case "goal":
+          this.number(ARENA_W / 2 + (e.x < ARENA_W / 2 ? -520 : 520), e.y - 60, "TOR!", 0xffd04a, true);
+          this.shake = Math.max(this.shake, 8);
+          this.flashAt(e.x, e.y, 420, 0xffd98a, 0.6, 20);
+          for (const tint of [0xffd04a, 0x2dd4bf, 0xff6b81]) this.emit("strand", 7, { x: e.x, y: e.y, angle: e.x < ARENA_W / 2 ? 0 : Math.PI, spread: 1.8, speed: 14, size: 28, life: 80, tint });
+          break;
+        case "unplug":
+          this.flashAt(e.x, e.y, 150, 0x8fe8ff, 0.7, 12);
+          this.emit("streak", 9, { x: e.x, y: e.y, speed: 9, size: 10, life: 18, tint: 0x8fe8ff });
+          break;
+        case "bark": for (const [r, m] of [[70, 16], [110, 24]]) this.ring(e.x, e.y, r, 0xff8ad8, m); break;
+        case "tent": this.emit("puff", 3, { x: e.x, y: e.y + 26, speed: 2.4, size: 40, life: 24, tint: 0xa8b088, alpha: 0.4 }); break;
+        case "patch":
+          for (const [k, m] of [[0.5, 22], [1, 38]]) this.ring(e.x, e.y, e.radius * k, 0x2dd4bf, m);
+          this.flashAt(e.x, e.y, e.radius * 1.6, 0x2dd4bf, 0.55, 24);
+          this.number(e.x, e.y - 50, "Update!", 0x7ff5e4, true);
+          this.shake = Math.max(this.shake, 6);
+          break;
+        case "dark": this.shake = Math.max(this.shake, 3); break;
         case "slide":
           this.shake = Math.max(this.shake, 6);
           this.emit("puff", 6, { x: g.x, y: g.y + 40, speed: 4, size: 36, life: 26, tint: 0xd8cfe8, alpha: 0.4 });
@@ -815,6 +866,7 @@ export class GameRenderer {
       s.scale.x = s.scale.y * (0.35 + 0.65 * Math.abs(Math.cos(this.time * 0.05 + c.id)));
     }
     this.drawEnemies(g, px, py, alpha, dt);
+    this.drawLan(g, px, py, alpha, dt);
     for (const t of g.turrets) {
       const s = this.keep(`t${t.id}`, this.actors, "turret");
       const age = Math.min(1, (this.time - (this.born.get(`t${t.id}`) ?? 0)) / 12), f = Math.abs(s.scale.y) || 1;
@@ -924,6 +976,7 @@ export class GameRenderer {
       if (pics.length > 1) s.texture = pics[Math.floor(this.time * 0.1) % pics.length];
     });
     this.drawFriends(g);
+    if (g.room.belts) this.drawBelts(g.room.belts);
     if (g.curve) this.drawCurve(g.curve);
   }
 
@@ -943,6 +996,98 @@ export class GameRenderer {
       const near = (o: { x: number; y: number }) => o.y < f.z && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 74;
       s.alpha += ((near(g) || g.enemies.some(near) ? 0.5 : 1) - s.alpha) * 0.15;
     });
+  }
+
+  /** Pfeile laufen auf den Förderbändern mit */
+  private drawBelts(belts: Belt[]): void {
+    belts.forEach((b, i) => {
+      const gap = 112, way = (this.time * b.push) % gap, n = Math.floor((b.hx * 2) / gap);
+      for (let k = 0; k <= n; k++) {
+        const at = k * gap + (way < 0 ? way + gap : way), end = b.hx * 2 - at;
+        if (end < 14) continue;
+        const s = this.keep(`fb${i}-${k}`, this.decals, "chevron");
+        s.position.set(b.x - b.hx + at, b.y);
+        s.width = 74;
+        s.height = 34;
+        s.rotation = b.push > 0 ? -Math.PI / 2 : Math.PI / 2;
+        s.tint = 0xffc04a;
+        s.alpha = 0.42 * Math.max(0, Math.min(1, at / 60, end / 60));
+      }
+    });
+  }
+
+  /** Ball, Kabel, Schallringe, Ladebalken und die Dunkelheit im LAN-Keller */
+  private drawLan(g: OmageddonEngine, px: number, py: number, alpha: number, dt: number): void {
+    const { wires, waves } = this;
+    wires.clear();
+    waves.clear();
+    if (g.ball && !g.ball.out) {
+      const b = g.ball, x = lerp(b.px, b.x, alpha), y = lerp(b.py, b.y, alpha);
+      if (dt > 0) this.roll += ((Math.abs(b.vx) > Math.abs(b.vy) ? b.vx : b.vy) / BALL.radius) * dt;
+      const sh = this.keep("ball-shadow", this.decals, "shadow", 1.7);
+      sh.position.set(x + 6, y + BALL.radius * 0.8);
+      const s = this.keep("ball", this.actors, "ball");
+      s.position.set(x, y);
+      s.rotation = this.roll;
+      s.zIndex = y + BALL.radius * 0.7;
+      const v = Math.hypot(b.vx, b.vy);
+      // Rollt er schnell genug, um jemanden zu überrollen, zieht er Staub hinter sich her
+      if (dt > 0 && v > BALL.fast && Math.random() < dt * 0.4) this.emit("puff", 1, { x: x - b.vx * 5, y: y + 44 - b.vy * 5, speed: 1, size: 38, life: 26, tint: 0xc8b898, alpha: 0.35 });
+    }
+    if (g.phase === "wave") {
+      for (const c of g.cables) {
+        const ax = lerp(c.a.px, c.a.x, alpha), ay = lerp(c.a.py, c.a.y, alpha), bx = lerp(c.b.px, c.b.x, alpha), by = lerp(c.b.py, c.b.y, alpha), l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx - ax) / l;
+        for (const [width, color] of [[11, 0x07070d], [5, c.live ? 0xffd04a : 0x5a6078]] as const) {
+          wires.moveTo(ax, ay);
+          for (let i = 1; i <= 12; i++) {
+            const t = i / 12, o = Math.sin(t * Math.PI * 4 + (c.live && !this.calm ? this.time * 0.35 : 0)) * 6 * Math.sin(t * Math.PI);
+            wires.lineTo(lerp(ax, bx, t) + nx * o, lerp(ay, by, t) + ny * o);
+          }
+          wires.stroke({ width, color, cap: "round", join: "round" });
+        }
+        if (!c.live) continue;
+        const s = this.keep(`kab${c.id}`, this.light, "beam");
+        s.position.set(ax, ay);
+        s.rotation = Math.atan2(by - ay, bx - ax);
+        s.width = l;
+        s.height = 46;
+        s.tint = 0x6fd8ff;
+        s.alpha = this.calm ? 0.5 : 0.4 + 0.25 * Math.sin(this.time * 0.5);
+      }
+      const half = Math.acos(HEADSET.open);
+      for (const o of g.rings) {
+        const a = Math.atan2(DIR_Y[o.gap], DIR_X[o.gap]), r = o.r + HEADSET.speed * (alpha - 1), show = Math.min(1, (HEADSET.reach - r) / 90) * (o.hit ? 0.3 : 1);
+        for (const [width, color, k] of [[22, 0xff3db0, 0.28], [7, 0xffb8e8, 0.95]] as const) waves.moveTo(o.x + Math.cos(a + half) * r, o.y + Math.sin(a + half) * r).arc(o.x, o.y, r, a + half, a - half + TAU).stroke({ width, color, alpha: k * show, cap: "round" });
+        // Die Lücke ist grün markiert
+        const s = this.keep(`rl${o.id}`, this.light, "glow");
+        s.position.set(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r);
+        s.width = s.height = Math.min(230, r * 1.1);
+        s.tint = 0x6ee787;
+        s.alpha = 0.5 * show;
+      }
+      for (const e of g.enemies) {
+        if (e.kind !== "update") continue;
+        const x = lerp(e.px, e.x, alpha), y = lerp(e.py, e.y, alpha) - 58, k = Math.min(1, e.t / UPDATE.load), soon = k > 0.75;
+        waves.roundRect(x - 36, y - 7, 72, 14, 5).fill({ color: 0x05070f, alpha: 0.9 }).roundRect(x - 33, y - 4, Math.max(5, 66 * k), 8, 3).fill(soon ? 0xff5c6c : 0x2dd4bf);
+        const s = this.keep(`up${e.id}`, this.decals, "ring");
+        s.position.set(x, y + 58);
+        s.width = s.height = UPDATE.range * 2.35;
+        s.tint = soon ? 0xff5c6c : 0x2dd4bf;
+        s.alpha = 0.1 + 0.3 * k * k;
+      }
+    }
+    // Vor dem Ausfall flackert das Licht, höchstens dreimal je Sekunde
+    const o = g.phase === "wave" ? g.outage : null, want = !o ? 0 : o.warn > 0 ? (this.calm ? 0.45 * (1 - o.warn / OUTAGE.warn) : Math.sin(this.time * 0.3) > 0.2 ? 0.5 : 0) : 1;
+    this.darkness += (want - this.darkness) * Math.min(1, dt * 0.25);
+    this.night.visible = this.nightRest.visible = this.darkness > 0.01;
+    this.nightRest.clear();
+    if (!this.night.visible) return;
+    const R = 620, far = 3000;
+    this.night.texture = this.tex.darkness;
+    this.night.position.set(px, py);
+    this.night.width = this.night.height = R * 2;
+    this.night.alpha = this.nightRest.alpha = this.darkness;
+    this.nightRest.rect(px - far, py - far, far * 2, far - R).rect(px - far, py + R, far * 2, far - R).rect(px - far, py - R, far - R, R * 2).rect(px + R, py - R, far - R, R * 2).fill({ color: 0x02030c, alpha: 0xf6 / 255 });
   }
 
   /** Pfeile am Boden zeigen, wohin gleich alles rutscht */
@@ -1070,8 +1215,8 @@ export class GameRenderer {
       const x = lerp(e.px, e.x, alpha), y = lerp(e.py, e.y, alpha);
       if (isBossKind(e.kind)) { this.drawBoss(g, e, e.kind, x, y, heroX, heroY, alpha, dt); continue; }
       const rush = e.kind === "vacuum" && e.mode === 2, dizzy = e.kind === "vacuum" && e.mode === 3, blinks = e.kind === "glitch" && e.mode === 1;
-      const name: SpriteName = e.kind === "guide" && e.windup > 0 ? "guideCall" : e.kind;
-      const leap = e.mode === 2 && e.kind === "blanket", flat = e.mode === 3 && e.kind === "blanket", still = e.kind === "gift";
+      const name: SpriteName = e.kind === "guide" && e.windup > 0 ? "guideCall" : e.kind === "headset" && (e.windup > 0 || e.t < 16) ? "headsetBark" : e.kind === "camper" && e.mode > 0 ? "camperOut" : e.kind;
+      const leap = e.mode === 2 && e.kind === "blanket", flat = e.mode === 3 && e.kind === "blanket", still = e.kind === "gift" || e.kind === "camper";
       const sh = this.keep(`es${e.id}`, this.decals, "shadow", e.radius / 34);
       sh.position.set(x, y + e.radius * 1.05);
       const big = e.elite ? ELITE.radius : 1;
@@ -1079,7 +1224,7 @@ export class GameRenderer {
       const s = this.keep(key, this.actors, e.kind);
       const flash = g.phase === "wave" && e.flash < 4;
       const frames = (flash ? this.tex.flash : this.tex.frames)[name]!;
-      const tex = frames[Math.floor(this.time * (rush ? 0.6 : e.kind === "bug" || e.kind === "phone" || e.kind === "sock" || e.kind === "suitcase" || leap ? 0.22 : still ? 0.05 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
+      const tex = frames[Math.floor(this.time * (rush ? 0.6 : e.kind === "bug" || e.kind === "phone" || e.kind === "sock" || e.kind === "suitcase" || e.kind === "plug" || leap ? 0.22 : still ? 0.05 : 0.13) * (e.tangle > 0 ? 0.4 : 1) + e.id) % frames.length];
       if (s.texture !== tex) s.texture = tex;
       // Aufploppen beim Erscheinen, Hüpfen im Lauf, beim Ausholen zusammenziehen, beim Treffer kurz aufblähen
       const base = (SPRITE_DEFS[e.kind].box[2] * SPRITE_DEFS[e.kind].scale * big) / s.texture.width;
@@ -1143,6 +1288,26 @@ export class GameRenderer {
         l.height = 64;
         l.tint = 0xff4d5e;
         l.alpha = 0.32;
+      }
+      if (e.kind === "camper" && e.mode === 1) {
+        const l = this.keep(`ev${e.id}`, this.light, "beam");
+        l.position.set(x, y);
+        l.rotation = Math.atan2(e.ay, e.ax);
+        l.width = CAMPER.range;
+        l.height = 16 + 22 * (1 - e.windup / CAMPER.aim);
+        l.tint = 0xff4d5e;
+        l.alpha = 0.3 + 0.3 * (1 - e.windup / CAMPER.aim);
+      }
+      // Vom Update verstärkt: türkiser Schein und Pfeil nach oben
+      if (e.patched) {
+        this.glowAt(`eu${e.id}`, x, y, e.radius * 4.6, 0x2dd4bf, 0.42);
+        const u = this.keep(`ew${e.id}`, this.actors, "chevron");
+        u.position.set(x, y - hop - e.radius - 24);
+        u.width = 30;
+        u.height = 20;
+        u.rotation = Math.PI;
+        u.tint = 0x5ff5e2;
+        u.zIndex = s.zIndex + 0.1;
       }
       // Vom Reiseleiter angetrieben
       if (e.haste > 0) this.glowAt(`eh${e.id}`, x, y + 8, e.radius * 4.2, 0xff3b30, 0.45 * Math.min(1, e.haste / 25));

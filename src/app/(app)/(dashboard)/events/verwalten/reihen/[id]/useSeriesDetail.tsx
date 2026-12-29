@@ -1,6 +1,6 @@
 "use client";
 import { useBackGuard } from "@/lib/useBackGuard";
-import { parseSeasonBonus, parseSpecialRewards, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
+import { parsePollWinnerReward, parseSeasonBonus, parseSpecialRewards, type Reward, type SeasonBonus, type SpecialRewards } from "@/lib/reward-rules";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useSettleRequests } from "@/components/events/useSettleRequests";
 import { useState, useEffect } from "react";
@@ -136,6 +136,8 @@ export function useSeriesDetail({
   // Special-Reihen: Podium-Münzen (Admins), Umfrage-Belohnungen (Mods); Saisonbonus (Admins) auch bei Turnier-Reihen — lib/reward-rules.ts
   const [specialRewards, setSpecialRewards] = useState<SpecialRewards>(() => parseSpecialRewards(series.placementRewardsJson));
   const [seasonBonus, setSeasonBonus] = useState<SeasonBonus>(() => parseSeasonBonus(series.placementRewardsJson));
+  // Turnier-Reihen: Belohnung je Umfragesieger (Mods), gilt nur für offene und neue Termine
+  const [pollWinner, setPollWinner] = useState<Reward>(() => parsePollWinnerReward(series.placementRewardsJson));
   const [placementRewards, setPlacementRewards] = useState<PlacementReward[]>(initialRewards.placements);
 
   // Poll config — read from pollsConfigJson (wizard/create), fall back to pollConfigJson (legacy edit)
@@ -242,8 +244,8 @@ export function useSeriesDetail({
         }),
         legacyStandings:     JSON.stringify(legacyRows),
         ...(category === "special" && { specialRewards: { ...specialRewards, seasonBonus } }),
-        // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins)
-        ...(category === "competitive" && { specialRewards: { seasonBonus } }),
+        // Turnier-Reihen: optionaler Saisonbonus (Server übernimmt ihn nur von Admins) und Umfragesieger (Mods)
+        ...(category === "competitive" && { specialRewards: { seasonBonus, pollWinner } }),
         pollsConfigJson:      JSON.stringify(polls),
         }),
   };
@@ -476,7 +478,7 @@ export function useSeriesDetail({
     }
   }
 
-  return { settleElement, settingsOpen, setSettingsOpen, series, payouts, gameVote, rewardLimits, specialRewards, setSpecialRewards, seasonBonus, setSeasonBonus, settingsDirty, discardSettings, goalLimits, confirm, ConfirmDialogElement, allUsers, squads, hasActiveSibling, isModerator, isAdmin, canUndoCompletion, seasonCount, groupStatFields, router, isArchived, isTournamentSeries, tournamentTemplate, setTournamentTemplate, statAliases, setStatAliases, undoConfirm, setUndoConfirm, undoing, setUndoing, saving, setSaving, activeSettingsTab, setActiveSettingsTab, generatingNext, setGeneratingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, setDeleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, setName, description, setDescription, rules, setRules, icon, setIcon, coverImageUrl, setCoverImageUrl, seriesColor, category, setCategory, fixedGame, setFixedGame, fixedFormat, setFixedFormat, genre, setGenre, platforms, setPlatforms, discordChannelId, setDiscordChannelId, scheduleMode, schedule, termTemplate, setTermTemplate, applyTermTemplate, setApplyTermTemplate, hidden, setHidden, hiddenBusy, setHiddenBusy, registrationLocked, setRegistrationLocked, registrationLockedBusy, setRegistrationLockedBusy, omaOriginal, setOmaOriginal, squadId, setSquadId, squadIdBusy, setSquadIdBusy, initialStatCfg, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, statRows, setStatRows, eventPlacementPoints, setEventPlacementPoints, eventStatFields, winnerStatField, setWinnerStatField, initialDom, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, legacyRows, setLegacyRows, legacySearch, setLegacySearch, initialRewards, placementRewards, setPlacementRewards, polls, setPolls, expandedPoll, setExpandedPoll, sortedSeriesEvents, latestEvent, latestStartAt, updatePlacementReward, updateEventPlacementPoints, calcLegacyPoints, upcomingTermineCount, applyingGoal, setApplyingGoal, applyGoalNow, saveSettings, toggleHidden, toggleRegistrationLocked, saveOmaOriginal, saveSquadId, openGenerateModal, generateNextEvent, undoCompletion, lockedNotice, aliasSection, deleteSeries };
+  return { settleElement, settingsOpen, setSettingsOpen, series, payouts, gameVote, rewardLimits, specialRewards, setSpecialRewards, seasonBonus, setSeasonBonus, pollWinner, setPollWinner, settingsDirty, discardSettings, goalLimits, confirm, ConfirmDialogElement, allUsers, squads, hasActiveSibling, isModerator, isAdmin, canUndoCompletion, seasonCount, groupStatFields, router, isArchived, isTournamentSeries, tournamentTemplate, setTournamentTemplate, statAliases, setStatAliases, undoConfirm, setUndoConfirm, undoing, setUndoing, saving, setSaving, activeSettingsTab, setActiveSettingsTab, generatingNext, setGeneratingNext, showGenerateModal, setShowGenerateModal, generateDateStr, setGenerateDateStr, generateEndStr, setGenerateEndStr, deleteConfirm, setDeleteConfirm, deleting, setDeleting, deleteRevertCoins, setDeleteRevertCoins, deleteRevertRankPoints, setDeleteRevertRankPoints, name, setName, description, setDescription, rules, setRules, icon, setIcon, coverImageUrl, setCoverImageUrl, seriesColor, category, setCategory, fixedGame, setFixedGame, fixedFormat, setFixedFormat, genre, setGenre, platforms, setPlatforms, discordChannelId, setDiscordChannelId, scheduleMode, schedule, termTemplate, setTermTemplate, applyTermTemplate, setApplyTermTemplate, hidden, setHidden, hiddenBusy, setHiddenBusy, registrationLocked, setRegistrationLocked, registrationLockedBusy, setRegistrationLockedBusy, omaOriginal, setOmaOriginal, squadId, setSquadId, squadIdBusy, setSquadIdBusy, initialStatCfg, statParticipationPts, setStatParticipationPts, statSpectatorPts, setStatSpectatorPts, statMatchParticipationPts, setStatMatchParticipationPts, scoreFactors, setScoreFactors, statRows, setStatRows, eventPlacementPoints, setEventPlacementPoints, eventStatFields, winnerStatField, setWinnerStatField, initialDom, dominionEnabled, setDominionEnabled, dominionTriggerStats, setDominionTriggerStats, dominionThreshold, setDominionThreshold, dominionSeriesPoints, setDominionSeriesPoints, legacyRows, setLegacyRows, legacySearch, setLegacySearch, initialRewards, placementRewards, setPlacementRewards, polls, setPolls, expandedPoll, setExpandedPoll, sortedSeriesEvents, latestEvent, latestStartAt, updatePlacementReward, updateEventPlacementPoints, calcLegacyPoints, upcomingTermineCount, applyingGoal, setApplyingGoal, applyGoalNow, saveSettings, toggleHidden, toggleRegistrationLocked, saveOmaOriginal, saveSquadId, openGenerateModal, generateNextEvent, undoCompletion, lockedNotice, aliasSection, deleteSeries };
 }
 
 export type SeriesDetail = ReturnType<typeof useSeriesDetail>;

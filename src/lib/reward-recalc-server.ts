@@ -23,7 +23,7 @@ import { eventHasPlacement } from "./event-placement";
 import { COIN_PREFIX, RANK_PREFIX } from "./points";
 import { seasonLabel } from "./month-season";
 import {
-  BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward, parseSeasonBonus, parseSpecialRewards, seasonBonusPayout,
+  BLOCKS_MONTH_PARTICIPATION_COINS, blocksMonthPlaceReward, parsePollWinnerReward, parseSeasonBonus, parseSpecialRewards, seasonBonusPayout,
   pollWinnerRewardFor, rewardEventTypeOf, rewardEventTypeOfEvent,
 } from "./reward-rules";
 import {
@@ -122,6 +122,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
       playerIds: ev.registrations.filter(r => r.role === "player").map(r => r.userId),
       noShowIds, teamLineups,
       special: type === "special" ? parseSpecialRewards(ev.placementRewardsJson ?? ev.series?.placementRewardsJson) : undefined,
+      pollWinner: parsePollWinnerReward(ev.placementRewardsJson),
     });
     details.push({ kind: legacy ? "legacy" : "event", title: ev.title, date: ev.startAt.toISOString(), before: oldRp, after: res.rankPoints, places: res.places });
     if (legacy) {
@@ -164,7 +165,7 @@ export async function buildRecalcPlan(): Promise<RecalcPlan> {
     });
     const winners = (cd.pollWinnerIds as string[] | null) ?? [];
     const oldPollRp = (cd.pollBonusRankPoints as number | null) ?? 0;
-    const newPollRp = pollWinnerRewardFor(type, true, special).rankPoints;
+    const newPollRp = pollWinnerRewardFor(type, true, special, parsePollWinnerReward(s.placementRewardsJson)).rankPoints;
     for (const id of winners) {
       oldRp[id] = (oldRp[id] ?? 0) + oldPollRp;
       newRp[id] = (newRp[id] ?? 0) + newPollRp;

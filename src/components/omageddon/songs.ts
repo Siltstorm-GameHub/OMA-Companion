@@ -143,6 +143,7 @@ export const SONGS: Record<SongId, Song> = {
 export const ROOM_MUSIC: Record<RoomId, { song: SongId; lead: MelodicId; key: number }> = {
   wohnzimmer: { song: "haus", lead: "rhodes", key: 0 }, kueche: { song: "haus", lead: "marimba", key: 2 }, garten: { song: "haus", lead: "guitar", key: -3 }, keller: { song: "keller", lead: "marimba", key: 0 },
   reisebus: { song: "fahrt", lead: "guitar", key: 0 }, raststaette: { song: "fahrt", lead: "rhodes", key: -2 }, kurpark: { song: "fahrt", lead: "marimba", key: -3 }, verkaufssaal: { song: "fahrt", lead: "egit", key: 1 },
+  lankeller: { song: "keller", lead: "synth", key: 2 }, bolzplatz: { song: "fahrt", lead: "marimba", key: 2 }, schreinerei: { song: "haus", lead: "egit", key: -2 },
 };
 
 // ── Begleitung ──

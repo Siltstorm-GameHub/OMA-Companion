@@ -7,7 +7,7 @@
 // Nicht zu verwechseln mit dem Monatsziel der ganzen Community (lib/month-goal.ts) und den Zielen einzelner Events.
 
 import { goalPercent, targetFrom } from "@/lib/month-goal";
-import { ENEMIES, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, WEAPONS, type EnemyKind, type HeroId, type WeaponId } from "@/lib/omageddon/data";
+import { ENEMIES, HEROES, ITEM_BY_ID, SCENARIO_IDS, SCENARIOS, STORY_KINDS, WEAPONS, type EnemyKind, type HeroId, type WeaponId } from "@/lib/omageddon/data";
 import type { OmageddonEngine } from "@/lib/omageddon/engine";
 import { UNLOCKS } from "@/lib/omageddon/unlocks";
 
@@ -52,7 +52,8 @@ export const monthTarget = (metric: GoalMetric, lastMonths: number[]): number =>
 
 /** Endgegner mit zwei Gestalten zählen als einer */
 const FORMS: Partial<Record<EnemyKind, EnemyKind[]>> = { helfi: ["helfi", "boss"], rabatto: ["rabatto", "sellout"] };
-const HIDDEN: EnemyKind[] = ["boss", "sellout"];
+// Gegner, die es nur in Geschichten gibt, zählen nirgends
+const HIDDEN: EnemyKind[] = ["boss", "sellout", ...(Object.keys(STORY_KINDS) as EnemyKind[])];
 const KINDS = (Object.keys(ENEMIES) as EnemyKind[]).filter((k) => !HIDDEN.includes(k)).sort((a, b) => Number(!!ENEMIES[b].boss) - Number(!!ENEMIES[a].boss));
 const kindName = (k: EnemyKind) => ENEMIES[k].name.replace(/^Der /, "");
 

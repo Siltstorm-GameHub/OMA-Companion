@@ -160,6 +160,8 @@ export type EventRecalcInput = {
   /** Team-Meldung → Lineup (nur Team-Modus) */
   teamLineups?: Map<string, string[]>;
   special?: SpecialRewards;
+  /** Turnier: am Termin gespeicherte Umfragesieger-Belohnung */
+  pollWinner?: Reward;
 };
 
 export type EventRecalcResult = {
@@ -227,7 +229,7 @@ export function recalcEvent(cd: RecalcCompletion, input: EventRecalcInput): Even
   const oldPoll = L.version === 2
     ? { winners: { ...(L.pollWinnerRewards ?? {}) }, voters: { ...(L.voteRewards ?? {}) } }
     : legacyPollRewards(cd);
-  const winnerReward = pollWinnerRewardFor(input.type, input.hasWinner, input.special);
+  const winnerReward = pollWinnerRewardFor(input.type, input.hasWinner, input.special, input.pollWinner);
   const voteReward = voteRewardFor(input.type, input.special);
   const newWinnerRp: NumMap = {};
   const winnerLists: string[][] = [];

@@ -10,7 +10,8 @@ import {
   MAX_POLLS_PER_EVENT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
   REWARD_EVENT_TYPE_LABEL, SPECIAL_BONUS_FACTOR, SPECIAL_LIMITS,
   hasWinnerFor, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusAllowed, seasonBonusPayout, spectatorRewardFor, voteRewardFor,
-  type SeasonBonus, type SpecialRewards,
+  POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS,
+  type Reward, type SeasonBonus, type SpecialRewards,
 } from "@/lib/reward-rules";
 
 const inputCls = "w-full rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-fg";
@@ -24,7 +25,7 @@ export type RewardRulesPanelProps = {
   spectatorMode?: boolean;
   /** Reihe (zeigt den Saisonbonus bei Turnier- und Special-Reihen) */
   isSeries?: boolean;
-  /** Mods/Admins: Umfrage-Belohnungen bei Specials */
+  /** Mods/Admins: Umfrage-Belohnungen bei Specials und Turnier-Reihen */
   canEditPolls?: boolean;
   /** Admins: Podium-Münzen bei Specials, Saisonbonus bei Turnier- und Special-Reihen */
   canEditPodium?: boolean;
@@ -32,6 +33,9 @@ export type RewardRulesPanelProps = {
   onSpecialChange?: (next: SpecialRewards) => void;
   seasonBonus?: SeasonBonus;
   onSeasonBonusChange?: (next: SeasonBonus) => void;
+  /** Turnier: Belohnung je Umfragesieger — nur bei Reihen änderbar (onPollWinnerChange) */
+  pollWinner?: Reward;
+  onPollWinnerChange?: (next: Reward) => void;
 };
 
 function Row({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
@@ -51,7 +55,8 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
   const hasWinner = hasWinnerFor(type, p.hasWinner);
   const isSpecial = type === "special";
   const special = p.special;
-  const pollWinner = pollWinnerRewardFor(type, hasWinner, special);
+  const pollWinner = pollWinnerRewardFor(type, hasWinner, special, p.pollWinner);
+  const editPollWinner = type === "turnier" && p.isSeries && p.canEditPolls && p.pollWinner && p.onPollWinnerChange;
   const vote = voteRewardFor(type, special);
   const showPlacement = hasWinner && rewardsPlacement(type);
   const participationRp = participationRankPointsFor(type, hasWinner);
@@ -68,7 +73,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
         <p className="font-medium text-fg">Feste Belohnungen · {REWARD_EVENT_TYPE_LABEL[type]}{p.teamBound ? " (Team-Event)" : ""}</p>
         <p className="mt-1 text-xs text-subtle">
           Die Werte gelten für alle Events dieses Typs und werden beim Abschluss automatisch ausgezahlt.
-          {isSpecial ? " Bei Specials sind einzelne Werte einstellbar (siehe unten)." : " Sie lassen sich nicht ändern."}
+          {isSpecial ? " Bei Specials sind einzelne Werte einstellbar (siehe unten)." : editPollWinner ? " Bei Turnier-Reihen kannst du die Belohnung für Umfragesieger senken (siehe unten)." : " Sie lassen sich nicht ändern."}
         </p>
         {isSpecial && (
           <p className="mt-1.5 text-xs font-semibold text-amber-300">
@@ -132,6 +137,27 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
         <Row label="Abstimmen (einmal pro Event)" value={fmt(vote.coins, vote.rankPoints)} />
         <Row label="Sieger jeder Umfrage" value={pollWinner.coins + pollWinner.rankPoints > 0 ? fmt(pollWinner.coins, pollWinner.rankPoints) : "keine Belohnung"} />
         <p className="text-xs text-subtle">Bei Gleichstand bekommen alle Sieger den vollen Betrag. Umfragen mit eigenen Antworten haben keinen Sieger.</p>
+
+        {editPollWinner && p.pollWinner && (
+          <div className="mt-3 space-y-2 rounded-control border border-violet-500/25 bg-violet-500/5 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-subtle">Sieger: Münzen (0–{POLL_WINNER_COINS})
+                <NumberInput min="0" max={POLL_WINNER_COINS} value={p.pollWinner.coins}
+                  onChange={e => p.onPollWinnerChange?.({ ...p.pollWinner!, coins: Math.min(POLL_WINNER_COINS, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+                  className={`${inputCls} mt-1`} />
+              </label>
+              <label className="text-xs text-subtle">Sieger: Rang-Punkte (0–{POLL_WINNER_RANK_POINTS})
+                <NumberInput min="0" max={POLL_WINNER_RANK_POINTS} value={p.pollWinner.rankPoints}
+                  onChange={e => p.onPollWinnerChange?.({ ...p.pollWinner!, rankPoints: Math.min(POLL_WINNER_RANK_POINTS, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+                  className={`${inputCls} mt-1`} />
+              </label>
+            </div>
+            <p className="text-xs text-subtle">
+              Gibt es zusätzlich zu den Tabellenpunkten der Umfrage. Beides auf 0: Sieger bekommen nur Tabellenpunkte.
+              Gilt für offene und neue Termine und die Abstimmung zum Saisonabschluss. Abgeschlossene Termine behalten ihre Belohnungen, auch beim Neuberechnen.
+            </p>
+          </div>
+        )}
 
         {isSpecial && special && p.canEditPolls && (
           <div className="mt-3 space-y-3 rounded-control border border-violet-500/25 bg-violet-500/5 p-3">

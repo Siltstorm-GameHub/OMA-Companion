@@ -121,12 +121,12 @@ export async function PATCH(req: NextRequest) {
   // nur bei Special, höchstens 3 Umfragen. Münzen pro Match (Liga) gibt es nicht mehr.
   const stored = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { seriesId: true, squadId: true, category: true, type: true, placementRewardsJson: true, spectatorMode: true },
+    select: { seriesId: true, squadId: true, category: true, type: true, status: true, placementRewardsJson: true, spectatorMode: true },
   });
   const targetSeriesId = "seriesId" in data ? data.seriesId : stored?.seriesId;
   const targetSquadId = "squadId" in data ? data.squadId : stored?.squadId;
   const targetSeries = targetSeriesId
-    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true, registrationGateJson: true } })
+    ? await prisma.eventSeries.findUnique({ where: { id: targetSeriesId }, select: { squadId: true, category: true, registrationGateJson: true, placementRewardsJson: true } })
     : null;
   const teamBound = !!(targetSquadId || targetSeries?.squadId);
   // Reihen-Termine haben immer den Eventtyp der Reihe — auch beim Verschieben in eine Reihe
@@ -146,6 +146,12 @@ export async function PATCH(req: NextRequest) {
     data.placementRewardsJson = buildPlacementRewardsJson({
       category: ruleCat, role: currentUser.role, input: body.specialRewards,
       currentJson: stored?.placementRewardsJson ?? null, isSeries: false,
+    });
+  }
+  // Offener Termin wechselt in eine andere Turnier-Reihe: Umfragesieger-Belohnung der neuen Reihe übernehmen
+  if (targetSeries && targetSeriesId !== stored?.seriesId && ruleCat === "competitive" && !["finished", "archived", "cancelled"].includes(stored?.status ?? "")) {
+    data.placementRewardsJson = buildPlacementRewardsJson({
+      category: ruleCat, role: currentUser.role, input: null, currentJson: targetSeries.placementRewardsJson, isSeries: false,
     });
   }
   const sanitizedPolls = pollsConfigJson !== undefined ? sanitizePollsForRules(pollsConfigJson) : undefined;

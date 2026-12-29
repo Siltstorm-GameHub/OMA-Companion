@@ -33,7 +33,8 @@ export default function StepRewards({ w }: { w: EventWizard }) {
         spectatorMode={w.ruleSpectatorMode} isSeries={isSeriesMode}
         canEditPolls={!w.isCommunity} canEditPodium={w.isAdmin}
         special={w.specialRewards} onSpecialChange={w.setSpecialRewards}
-        seasonBonus={w.seasonBonus} onSeasonBonusChange={w.setSeasonBonus} />
+        seasonBonus={w.seasonBonus} onSeasonBonusChange={w.setSeasonBonus}
+        pollWinner={isSeriesMode ? w.pollWinner : w.eventPollWinner} onPollWinnerChange={w.setPollWinner} />
 
       {/* "Ohne Platzierung": gemeinsames Community-Ziel (legt eine Werte-Erfassung an, keine Platzierung) */}
       {isEventMode && eventType === "community" && !w.isBlocksEvent && seriesMode === "none" && goalRule !== "none" && (

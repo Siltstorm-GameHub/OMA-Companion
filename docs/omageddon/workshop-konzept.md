@@ -13,7 +13,7 @@ Machbar, und das Spiel ist gut darauf vorbereitet: Wellen, Räume und Szenen sin
 | Grunddaten | Titel, Kurzbeschreibung, Texte nach dem Sieg | Eigenes Titelbild |
 | Länge | Kurz (5 Wellen, gut 3 Minuten reine Spielzeit) oder lang (10 Wellen, gut 7 Minuten) | |
 | Geschichte | Bis zu 7 Szenen, Figur und Gesichtsausdruck je Zeile, höchstens 150 Zeichen | Mitglieder als Figuren |
-| Ort | Je Abschnitt einer der 8 Räume | |
+| Ort | Je Abschnitt einer der 11 Räume, drei davon nur in Geschichten | |
 | Gegner | Je Welle bis zu 4 Arten aus den vorhandenen, dazu „ruhig“, „normal“ oder „voll“ | |
 | Endgegner | Kurz: Vollautomat oder Küchenwunder am Schluss. Lang: einer davon in Welle 5, RABATTO in Welle 10 | ALLY, sobald Kapitel 2 für alle offen ist |
 | Ansagen | Ein Satz vor jeder Welle, Sprecher frei benennbar | |
@@ -47,6 +47,27 @@ Mitglieder finden die Kampagnen in einem eigenen Bereich „Geschichten“ neben
 ## Statistik
 
 **Gebaut am 28.12.2026** (`story-stats.ts`): Die Übersicht im Workshop zeigt je Kampagne, wie viele Mitglieder sie gespielt und geschafft haben, die höchste geschaffte Stufe und in welcher Welle ohne Sieg meist Schluss war. Grundlage sind die gespeicherten Bestwerte. Abgebrochene Läufe und Probeläufe fehlen, Läufe von Admins zählen mit, und wie oft jemand gespielt hat, wird nicht gespeichert.
+
+## Eigene Räume und Gegner
+
+**Gebaut am 29.12.2026** (`STORY_ROOMS` und `STORY_KINDS` in `data.ts`, Zeichnungen in `lan.ts`, Tests in `lan.test.ts`):
+
+| Raum | Besonderheit |
+|---|---|
+| LAN-Keller | Stromausfall nach 9 Sekunden, dann alle 13 Sekunden für gut 4 Sekunden, vorher flackert das Licht |
+| Bolzplatz | Großer Ball überrollt Gegner; Münzen für höchstens drei Tore je Welle |
+| Kleinholz’ Schreinerei | Zwei Förderbänder in entgegengesetzte Richtung |
+
+| Gegner | ab Welle | Angriff |
+|---|---|---|
+| Camper | 3 | Nur verwundbar, wenn er aus dem Zelt schaut; zielt sichtbar, dann ein Schuss |
+| Offenes Mikro | 4 | Schallring mit grün markierter Lücke |
+| Kabelsalat | 5 | Zwei Stecker, das Kabel dazwischen steht unter Strom |
+| Update | 5 | Bei 100 % werden Gegner in der Nähe auf Dauer stärker |
+
+Sie bleiben aus Endlos-Modus und Wochenlauf heraus, sonst ändert sich die laufende Rangliste. Wenn sie dort mitspielen sollen, dann zu einem Monatswechsel. Im Kodex fehlen sie, weil Geschichten dort nichts freischalten; die Werkstatt erklärt sie beim Auswählen.
+
+Gemessen mit dem Testspieler: Räume 77 bis 84 % Siege (Wohnzimmer 72 %, Garten 80 %), neue Gegner 69 bis 72 % (vorhandene 69 bis 74 %). Das Offene Mikro trifft ihn am häufigsten, die Lücke wurde danach verbreitert.
 
 ## Echte Mitglieder
 
@@ -100,7 +121,7 @@ Lokal mit dem automatischen Testspieler, Altmeisterin mit Stricknadeln, 40 Läuf
 | 1 | Workshop für Admins: Grunddaten, Szenen, Wellen aus Vorlagen, Probespielen, Veröffentlichen, Bereich „Geschichten“ | groß | hoch | mittel: Umbau an der Prüfung der Läufe, durch Tests gut absicherbar |
 | 2 | Event verknüpfen (gebaut), Mitglieder mit Zustimmung | mittel | hoch, hier liegt das eigentliche Ziel | mittel: Persönlichkeitsrechte |
 | 3 | Workshop für alle öffnen, Freigabe durch die dargestellten User oder Admins | mittel | offen | hoch: Moderation und Pflege |
-| 4 | Neue Räume, Figuren und Endgegner als Bausteine | je Stück klein bis mittel | mittel | gering |
+| 4 | Neue Räume und Gegner (erste gebaut), Figuren und Endgegner als Bausteine | je Stück klein bis mittel | mittel | gering |
 
 **Empfehlung:** Stufe 1 bauen, damit eine echte kurze Geschichte erzählen und sehen, ob Mitglieder sie spielen. Danach Stufe 2. Stufe 3 ist vom User fest vorgesehen.
 

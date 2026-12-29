@@ -5,7 +5,6 @@ import RankedAvatar from "@/components/RankedAvatar";
 import CoinIcon from "@/components/CoinIcon";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
 import WanderpocalSection from "@/components/WanderpocalSection";
-import Trophy3DViewer from "@/components/Trophy3DViewer";
 import ProfileTopContributions from "@/components/ProfileTopContributions";
 import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import NotificationPreferences from "@/components/NotificationPreferences";
@@ -208,7 +207,7 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
   );
 
   // ── Reiter: Erfolge (eine Vitrine statt drei verstreuter Abschnitte) ──
-  const hasWanderpokale = data.wanderpokalItems.length > 0 || data.wanderpocalTrophies.length > 0 || data.wanderpocalStats.length > 0;
+  const hasWanderpokale = data.wanderpocalTrophies.length > 0 || data.wanderpocalStats.length > 0;
   const hasAnyAchievement = hasWanderpokale || data.pollMasterCount > 0 || data.eventWins > 0;
   const achievements = (
     <div className="space-y-5">
@@ -233,11 +232,8 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
       )}
 
       {hasWanderpokale && (
-        <div className="space-y-3">
-          <WanderpocalSection trophies={data.wanderpocalTrophies} userStats={data.wanderpocalStats}
-            rankMap={data.wanderpocalRankMap} holders={data.wanderpocalHolders} />
-          {data.wanderpokalItems.length > 0 && <Trophy3DViewer items={data.wanderpokalItems} />}
-        </div>
+        <WanderpocalSection trophies={data.wanderpocalTrophies} userStats={data.wanderpocalStats}
+          rankMap={data.wanderpocalRankMap} holders={data.wanderpocalHolders} />
       )}
 
     </div>

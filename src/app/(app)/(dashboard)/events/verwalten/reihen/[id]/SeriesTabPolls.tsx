@@ -6,17 +6,23 @@ import { inputCls, PollConfig, DEFAULT_POLL_ITEM, Section } from "./series-share
 import type { SeriesDetail } from "./useSeriesDetail";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
 import { eventVoteReward, withVoteReward } from "@/lib/poll-vote-reward";
+import { pollWinnerRewardFor, rewardEventTypeOf, rewardsPlacement } from "@/lib/reward-rules";
 
 /** Teil des Reiters "Ziel & Umfragen" (SeriesTabExtras): Umfragen der Reihe. */
 export default function SeriesTabPolls({ ctx }: { ctx: SeriesDetail }) {
   const { isArchived, polls, setPolls, expandedPoll, setExpandedPoll } = ctx;
+  const type = rewardEventTypeOf({ category: ctx.category, teamBound: !!ctx.squadId });
+  // Was ein Umfragesieg neben den Tabellenpunkten bringt — eingestellt im Reiter „Wertung“
+  const win = pollWinnerRewardFor(type, ctx.isTournamentSeries, ctx.specialRewards, ctx.pollWinner);
+  const winText = [win.coins > 0 && `${win.coins} Münzen`, win.rankPoints > 0 && `${win.rankPoints} Rang-Punkt${win.rankPoints === 1 ? "" : "e"}`].filter(Boolean).join(" und ");
   return (
     <>
           <fieldset disabled={isArchived} className="space-y-4 min-w-0 border-0 p-0 m-0">
           {/* Poll-Konfiguration */}
           <Section title="Umfragen">
             <div className="space-y-2">
-              <p className="text-xs text-subtle">Münzen und Rang-Punkte fürs Abstimmen und für Umfragesieger stellst du im Reiter „Wertung“ ein.</p>
+              <p className="text-xs text-subtle">{winText ? `Umfragesieger bekommen zusätzlich zu den Tabellenpunkten ${winText}.` : "Umfragesieger bekommen keine Münzen und keine Rang-Punkte, nur die Tabellenpunkte."}
+                {rewardsPlacement(type) && " Das stellst du im Reiter „Wertung“ ein."}</p>
               <PollVoteRewardFields polls={polls} inputCls={inputCls} tablePointsOnly
                 onChange={patch => setPolls(prev => withVoteReward(prev, patch))} />
               {polls.map((p, i) => (

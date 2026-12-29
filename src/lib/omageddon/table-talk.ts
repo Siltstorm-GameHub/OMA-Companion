@@ -49,6 +49,9 @@ const ROOM: Record<RoomId, Line[]> = {
   raststaette: [["kleinholz", "In der Raststätte stehst du hinter den Stehtischen sicher vor Schüssen."], ["hilde", "Der Kaffee an der Raststätte taugt nur zum Ausrutschen."], ["oma", "Pass an der Raststätte auf den verschütteten Kaffee auf."], ["siltstorm", "An der Raststätte ist der Boden glatt. Der Kaffee übrigens auch."]],
   kurpark: [["oma", "Im Kurpark drehst du am besten Runden um den Brunnen."], ["rosi", "Der Brunnen im Kurpark? Ein Kreisverkehr! Immer schön rundherum."], ["erle", "Der Hirsch im Kurpark? Der gehört quasi zu uns. Geh in Deckung!"], ["siltstorm", "Der Brunnen im Kurpark hält Schüsse auf. Einfach außen herum."]],
   verkaufssaal: [["gerda", "Im Verkaufssaal unterschreibst du nichts! Und bleib hinter den Tischen."], ["kleinholz", "Die Verkaufstische sind stabil. Stell dich dahinter."], ["erle", "Letzter Halt: der Verkaufssaal. Da holen wir alle raus!"], ["oma", "Im Verkaufssaal kauft hier niemand was. Hinter die Tische!"]],
+  lankeller: [["siltstorm", "Im LAN-Keller hängt alles an einer Sicherung. Rate mal, welcher."], ["oma", "Geht im LAN-Keller das Licht aus, bleib ganz ruhig und lauf weiter."], ["erle", "LAN-Keller! Wer den Toaster einsteckt, sitzt gleich im Dunkeln."]],
+  bolzplatz: [["erle", "Auf dem Bolzplatz liegt ein riesiger Ball. Schubs ihn mitten in die Gegner!"], ["rosi", "Nimm auf dem Bolzplatz ordentlich Anlauf. Der Ball räumt alles ab."]],
+  schreinerei: [["kleinholz", "In meiner Schreinerei laufen die Bänder. Lass dich ruhig mal mitnehmen."], ["oma", "Auf Kleinholz’ Bändern bist du schneller, wenn du mit ihnen läufst."]],
 };
 const CHAT: Line[] = [
   ["hilde", "Nimm ruhig zwei Stück. Ihr seid doch alle viel zu dünn."], ["rosi", "Trink aus, ich habe den Motor laufen lassen."],

@@ -11,6 +11,7 @@ import { FOUNDER_DEFS, FOUNDERS } from "./founders";
 import { DEER_IN_PARK, FRIEND_SPRITES } from "./friends";
 import { CREW, KIT_DEFS, SOUP_ART, TURRET_ART } from "./heroes";
 import { HOUSE_SPRITES } from "./house";
+import { LAN_FLASH, LAN_SPRITES } from "./lan";
 import { TRIP_SPRITES } from "./trip";
 import { COACH_SPRITES } from "./coach";
 import { HOUSE_DECOR, TRIP_DECOR } from "./decor";
@@ -212,7 +213,7 @@ const SPRITES = {
   bug: anim(range(4).map(bugFrame), [-76, -60, 152, 122], 0.62, BUG_DEFS),
   glitch: anim(range(4).map(glitchFrame), [-76, -58, 152, 116], 0.62, GLITCH_DEFS),
   snail: anim(range(8).map(snailFrame), [-76, -60, 152, 112], 0.72, SNAIL_DEFS),
-  ...HOUSE_SPRITES,
+  ...HOUSE_SPRITES, ...LAN_SPRITES,
   ...TRIP_SPRITES, ...COACH_SPRITES, ...TRIP_DECOR, ...HOUSE_DECOR, ...FRIEND_SPRITES, deer: DEER_IN_PARK, ...BOSS_SPRITES, ...BOSS_PARTS,
   coin: sprite(`<circle r="31" fill="url(#c)" ${ink(8)}/><circle r="21" fill="none" stroke="#9a5c06" stroke-width="4" opacity=".8"/><circle r="9" fill="none" stroke="#9a5c06" stroke-width="6"/><path d="M-22 -10A25 25 0 0 1 -4 -24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`,
     [-38, -38, 76, 76], 0.3, radial("c", 'cx=".35" cy=".3" r=".8"', [[0, "#fff3b0"], [0.5, "#ffc02e"], [1, "#c26a05"]])),
@@ -251,7 +252,9 @@ export const SPRITE_DEFS = SPRITES as unknown as Record<SpriteName, SpriteDef>;
 export const spriteIcon = (name: SpriteName): string => `data:image/svg+xml,${encodeURIComponent(SPRITE_DEFS[name].svg)}`;
 /** Nur für die Kaffeefahrt: Wer im Haus spielt, lädt sie nicht */
 export const TRIP_ONLY = new Set([...Object.keys(TRIP_SPRITES), ...Object.keys(COACH_SPRITES), ...Object.keys(TRIP_DECOR), ...Object.keys(FRIEND_SPRITES), "deer", ...Object.keys(BOSS_PARTS).filter((n) => TRIP_BOSS.test(n))]);
+/** Nur für Geschichten aus der Werkstatt */
+export const STORY_ONLY = new Set(Object.keys(LAN_SPRITES));
 /** Nur als Bild in den Menüs; im Spiel stehen die Endgegner aus ihren Einzelteilen da */
 export const MENU_ONLY = new Set(Object.keys(BOSS_SPRITES));
 /** Diese Figuren brauchen zusätzlich eine weiße Fassung zum Aufblitzen bei Treffern */
-export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "blanket", "suitcase", "gift", "guide", "guideCall", ...(Object.keys(BOSS_PARTS) as SpriteName[])];
+export const FLASH_SPRITES: SpriteName[] = ["bug", "glitch", "snail", "vacuum", "toaster", "phone", "speaker", "washer", "sock", "blanket", "suitcase", "gift", "guide", "guideCall", ...LAN_FLASH, ...(Object.keys(BOSS_PARTS) as SpriteName[])];
