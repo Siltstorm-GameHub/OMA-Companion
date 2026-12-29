@@ -43,6 +43,10 @@ Fallende-Blöcke-Puzzle im Games-Hub (`/games`) mit Solo-Highscores und Echtzeit
 
 ## Events
 
+Spielwahl (`src/lib/game-vote`): OMA Blocks steht in der Spieleliste (`src/lib/games/own-games.ts`) und kann gewählt werden, außer bei
+Terminen mit Teams. Gewinnt es, legt `applyWinner` das Turnier mit den Standardwerten an und leert das Format des Termins. Nimmt die
+Turnierleitung bei der Freigabe ein anderes Spiel, verschwindet das Turnier wieder, solange es noch nicht gestartet ist.
+
 Im Event-Assistenten als Spiel „OMA Blocks“ wählen, dann die Art festlegen. Im Event-Editor (Admin) lassen sich die Werte später ändern — die Art bleibt fest, ein Turnier
 ist nur vor dem Start änderbar, eine Challenge bis zur Abrechnung.
 
