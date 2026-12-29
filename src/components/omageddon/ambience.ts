@@ -37,14 +37,14 @@ export const WALL_VIEW: Partial<Record<RoomId, { above?: boolean; below?: boolea
 const LITTER: Record<RoomId, { kinds: SpriteName[]; at: [number, number][]; light?: boolean }> = {
   reisebus: { kinds: ["litter0", "litter1", "litter2", "litter3"], at: [[430, 520], [760, 610], [1080, 480], [160, 640], [1360, 590], [690, 250], [1040, 860], [420, 960]] },
   raststaette: { kinds: ["cup", "napkin", "litter2", "napkin"], at: [[300, 190], [610, 480], [930, 620], [1330, 330], [180, 900], [620, 990], [1230, 960], [890, 130]] },
-  kurpark: { kinds: ["leaf"], at: [[520, 520], [980, 610], [700, 260], [820, 900], [150, 600], [1350, 520], [560, 780], [960, 320]], light: true },
+  kurpark: { kinds: ["leaf", "leaf1", "leaf2"], at: [[520, 520], [980, 610], [700, 260], [820, 900], [150, 600], [1350, 520], [560, 780], [960, 320]], light: true },
   verkaufssaal: { kinds: ["contract", "coupon"], at: [[300, 420], [560, 560], [900, 430], [1220, 520], [260, 860], [520, 1000], [1010, 980], [1290, 830], [760, 640]], light: true },
   wohnzimmer: { kinds: ["yarnA", "yarnB"], at: [[320, 380], [1160, 300], [420, 860], [1120, 900], [760, 210]] },
   kueche: { kinds: ["walnut", "cork", "walnut", "spoon"], at: [[620, 300], [880, 540], [260, 640], [1320, 620], [850, 960], [180, 180], [740, 480]] },
-  garten: { kinds: ["apple", "leaf", "leaf"], at: [[600, 420], [930, 380], [260, 560], [1260, 560], [620, 980], [900, 720], [200, 180], [1320, 960]] },
+  garten: { kinds: ["apple", "leaf2", "leaf"], at: [[600, 420], [930, 380], [260, 560], [1260, 560], [620, 980], [900, 720], [200, 180], [1320, 960]] },
   keller: { kinds: ["screw", "disk", "screw"], at: [[560, 420], [960, 520], [220, 560], [1290, 580], [620, 900], [900, 980]] },
   lankeller: { kinds: ["can", "disk", "can", "cup"], at: [[600, 420], [930, 640], [240, 620], [1290, 470], [700, 930], [860, 180], [170, 220], [1340, 960]] },
-  bolzplatz: { kinds: ["leaf"], at: [[420, 260], [1040, 220], [560, 900], [1180, 860], [260, 700], [880, 420]], light: true },
+  bolzplatz: { kinds: ["leaf", "leaf2", "leaf1"], at: [[420, 260], [1040, 220], [560, 900], [1180, 860], [260, 700], [880, 420]], light: true },
   schreinerei: { kinds: ["shaving", "screw", "shaving"], at: [[430, 480], [1020, 640], [600, 690], [900, 430], [180, 960], [1340, 170], [720, 1000], [520, 150]], light: true },
 };
 interface Litter { x: number; y: number; vx: number; vy: number; turn: number; hop: number }
@@ -56,6 +56,7 @@ const TUFTS = [[120, 420], [230, 250], [250, 980], [330, 640], [560, 300], [590,
 /** Abstand der Lichter an der Bühnenkante (rooms.ts) */
 const STAGE = Array.from({ length: 17 }, (_, i) => 200 + i * 70);
 const CABLES = cellarCables(ARENA_W, ARENA_H);
+const LEAVES = ["leaf", "leaf1", "leaf2"] as const;
 const WARM = 0xffb060;
 
 export class Ambience {
@@ -201,13 +202,13 @@ export class Ambience {
         if (o.out === 0) o.back = false;
       }
       if (o.out === 1) return;
-      const fly = o.out > 0, way = o.out ** 1.4, s = this.p.keep(`tb${i}${fly}`, fly ? "air" : "decals", "pigeon", 1), size = Math.abs(s.scale.y);
+      const name = i % 3 === 1 ? "pigeon1" : "pigeon", fly = o.out > 0, way = o.out ** 1.4, s = this.p.keep(`tb${i}${fly}`, fly ? "air" : "decals", name, 1), size = Math.abs(s.scale.y);
       s.position.set(o.x + o.dir * way * 560, o.y - way * 420);
       const face = fly ? (o.back ? -o.dir : o.dir) : o.look;
       s.scale.x = size * face;
       s.alpha = Math.min(0.85, (1 - o.out) * 4);
       // Am Boden: meistens picken, zwischendurch umschauen
-      this.frame(s, "pigeon", fly ? 2 + (Math.floor(this.p.time() / 5) % 2) : Math.sin(t * 0.02 + i * 2) > 0 ? Math.floor(t / 12 + i) % 2 : 0);
+      this.frame(s, name, fly ? 2 + (Math.floor(this.p.time() / 5) % 2) : Math.sin(t * 0.02 + i * 2) > 0 ? Math.floor(t / 12 + i) % 2 : 0);
     });
     this.leaves("kl", 9, t, 1.1);
     this.fireflies("kg", 12, t, 0xe8ff9a);
@@ -279,7 +280,7 @@ export class Ambience {
   /** Gras wiegt sich und biegt sich weg, Falter flattern */
   private garden(t: number, px: number, py: number): void {
     TUFTS.forEach(([x, y], i) => {
-      const s = this.p.keep(`gr${i}`, "decals", "tuft", 0.9 + (i % 3) * 0.15), dx = x - px, d = Math.hypot(dx, y - py - 40);
+      const s = this.p.keep(`gr${i}`, "decals", i % 4 === 1 ? "tuft1" : "tuft", 0.9 + (i % 3) * 0.15), dx = x - px, d = Math.hypot(dx, y - py - 40);
       const want = Math.sin(t * 0.035 + x * 0.008) * 0.14 + (d < 85 ? (dx < 0 ? -1 : 1) * (1 - d / 85) * 0.9 : 0);
       s.position.set(x, y);
       s.rotation += (want - s.rotation) * 0.2;
@@ -348,7 +349,7 @@ export class Ambience {
   private leaves(key: string, count: number, t: number, speed: number): void {
     for (let i = 0; i < count; i++) {
       const way = t * (speed + (i % 3) * 0.25) + i * 431, x = (way % (ARENA_W + 160)) - 80, lap = Math.floor(way / (ARENA_W + 160));
-      const s = this.p.keep(`${key}${i}`, "air", "leaf", 0.8);
+      const s = this.p.keep(`${key}${i}`, "air", LEAVES[i % 3], 0.8);
       s.position.set(x, ((i * 263 + lap * 397) % ARENA_H) + Math.sin(way * 0.014 + i) * 46);
       s.rotation = way * 0.016 + i;
       s.alpha = 0.65;
@@ -393,8 +394,12 @@ export class Ambience {
       if (o.y < 30 || o.y > ARENA_H - 30) { o.vy *= -0.6; o.y = Math.max(30, Math.min(ARENA_H - 30, o.y)); }
       o.turn += (o.vx + o.vy) * 0.05 * dt;
       o.hop = Math.max(0, o.hop - dt * (light ? 0.03 : 0.05));
+      // Der Schatten bleibt am Boden, auch wenn das Ding hüpft oder sich dreht
+      const up = Math.sin(o.hop * Math.PI), lift = up * (light ? 24 : 14), under = this.p.keep(`ls${this.room}${i}`, "decals", "shadow", 0.4 - up * 0.12);
+      under.position.set(o.x, o.y + 10);
+      under.alpha = 0.75 - up * 0.35;
       const s = this.p.keep(`lt${this.room}${i}`, "decals", kinds[i % kinds.length]);
-      s.position.set(o.x, o.y - Math.sin(o.hop * Math.PI) * (light ? 24 : 14));
+      s.position.set(o.x, o.y - lift);
       s.rotation = i * 0.7 + o.turn;
       s.alpha = 0.85;
     });

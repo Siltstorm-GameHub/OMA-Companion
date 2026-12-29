@@ -4,7 +4,7 @@
 // Alle passen in den Streifen über dem Raum. ambience.ts setzt Dampf, Funken und Tropfen an feste Stellen:
 // Töpfe bei -48/46, Wasserhahn bei 30, die lockere Sicherung bei 24.
 
-import { VIEW } from "./coach";
+import { VIEW } from "./view";
 import { anim, circle, ellipse, fill, GOLD, INK, ink, line, linear, radial, range, rect, shade, sprite } from "./svg";
 
 const WALL: [number, number, number, number] = [-150, -46, 300, 92];

@@ -30,6 +30,14 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "uebersicht", kind: "update",
+    text: "In der Rangliste auf der Übersicht kannst du jetzt zwischen dem laufenden Monat und All-Time umschalten. Geöffnet wird immer der Monat. Am Computer steht sie jetzt links im breiten Bereich, und deine Reihen stehen rechts ganz oben.",
+  },
+  {
+    date: "2026-12-29", feature: "blocks", kind: "update",
+    text: "OMA Blocks klingt neu: Die Musik kommt jetzt mit Gitarre, E-Piano, Marimba und richtigem Schlagzeug, hat einen neuen Mittelteil, und die Melodie hörst du schon ab Level 2. Wird es eng auf dem Feld, treibt die Musik hörbar an.",
+  },
+  {
     date: "2026-12-29", feature: "gameswipe", kind: "update",
     text: "Die Karten in OMA GameSwipe zeigen jetzt gleich vorne, worum es im Spiel geht und wann es erscheint oder erschienen ist. Karten, die bisher halb leer waren, zeigen zusätzlich zwei Bilder aus dem Spiel.",
   },
@@ -43,7 +51,8 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-29", feature: "omageddon", kind: "update",
-    text: "Die Räume in OMAgeddon haben neue Böden: gewebte Teppiche, dichte Wiesen, Dielen mit Astlöchern und Pfützen, die alle verschieden aussehen. Die türkisen Striche auf dem Boden sind weg. Auch die Möbel sind neu: Jeder Gartenzwerg, jeder Verkaufstisch und jeder Tisch an der Raststätte sieht anders aus. Neue Tapeten, Kamin, Herd, Spüle und Serverschränke gibt es auch.",
+    text: "Die Räume in OMAgeddon sind rundum neu gezeichnet: Böden, Möbel, Wände und alles, was sich bewegt. Die türkisen Striche auf dem Boden sind weg.",
+    details: "Auf dem Boden gibt es gewebte Teppiche, dichte Wiesen, Dielen mit Astlöchern und Pfützen, die alle verschieden aussehen. Jeder Gartenzwerg, jeder Verkaufstisch und jeder Tisch an der Raststätte ist anders, ebenso die Fernseher im Keller und die Bänke im Kurpark. Neu sind auch Tapeten, Kamin, Herd, Spüle und Serverschränke, ebenso Tauben, Schmetterlinge, Autos, die Landschaft vor dem Busfenster und der Kram zum Wegstoßen.",
   },
   {
     date: "2026-12-29", feature: "omageddon", kind: "update",

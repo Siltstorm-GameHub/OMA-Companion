@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/Skeleton";
 
-/** Platzhalter im Aufbau der Übersicht: Begrüßung · Aufgaben · Bühne, kommende Events, Clip + Seitenspalte */
+/** Platzhalter im Aufbau der Übersicht: Begrüßung · Aufgaben · Bühne, kommende Events, Rangliste, Clip + Seitenspalte */
 export default function DashboardLoading() {
   return (
     <div className="px-4 sm:px-6 pb-6 max-w-7xl mx-auto space-y-6" aria-busy="true" aria-label="Übersicht lädt">
@@ -22,11 +22,12 @@ export default function DashboardLoading() {
           <div className="grid grid-cols-2 gap-3">
             {[0, 1].map(i => <Skeleton key={i} className="h-48 rounded-card" />)}
           </div>
+          <Skeleton className="h-72 rounded-card" />
           <Skeleton className="hidden h-[17rem] rounded-card lg:block" />
         </div>
         <div className="space-y-6">
           <Skeleton className="h-40 rounded-card" />
-          <Skeleton className="h-72 rounded-card" />
+          <Skeleton className="hidden h-48 rounded-card lg:block" />
           <Skeleton className="hidden h-48 rounded-card lg:block" />
         </div>
       </div>

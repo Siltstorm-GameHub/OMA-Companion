@@ -5,6 +5,7 @@
 
 import { puddle } from "./floors";
 import { COACH_TOUR } from "./furniture";
+import { PARK_BLOCKS } from "./obstacles";
 import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, type SpriteDef } from "./svg";
 
 const E = ink(8), T = ink(5);
@@ -100,21 +101,6 @@ const smallPrint = (i: number) => rect(-76, -19, 152, 38, 0, "#fff6e4") + line("
 
 // ── Einrichtung ──
 
-/** Parkbank aus Latten, von schräg oben */
-const bench = ellipse(0, 26, 92, 14, "#05060e", 'opacity=".5" filter="url(#g)"') + [-62, 62].map((x) => line(`M${x} 6V30`, INK, 16) + line(`M${x} 6V30`, "#4a5270", 8)).join("")
-  + rect(-86, -34, 172, 15, 6, "url(#wood)", ink(7)) + rect(-86, -17, 172, 13, 6, "url(#wood)", ink(7)) + rect(-90, 0, 180, 20, 7, "url(#wood)", ink(7)) + line("M-78 5H70", "#ffd9a0", 3, 'opacity=".7"') + line("M-76 -29H40", "#ffd9a0", 3, 'opacity=".6"')
-  + both(line("M-88 -20Q-98 -6 -88 8", INK, 13) + line("M-88 -20Q-98 -6 -88 8", "#6b7598", 6)) + [-62, 62].map((x) => circle(x, -26, 2.5, "#ffe9c0") + circle(x, -11, 2.5, "#ffe9c0")).join("");
-/** Entchen auf dem Wasser, k = Blickrichtung */
-const duck = (x: number, y: number, k: number) => `<g transform="translate(${x} ${y.toFixed(1)}) scale(${k} 1)">${ellipse(0, 9, 21, 5, "#d8f6ff", 'opacity=".55"')}${fill("M-18 -4Q-10 0 -4 -4Q12 -6 15 2Q13 10 -2 10Q-15 9 -18 -4Z", "#ffd23f", ink(4))}${circle(10, -9, 8, "#ffd23f", ink(4))}${fill("M17 -10L25 -7L17 -4Z", "#ff8a2e", ink(2.5))}${circle(12, -11, 1.8, INK)}${line("M-9 3Q-3 6 3 2", "#e09a1a", 3)}</g>`;
-/** Brunnen mit zwei Schalen */
-const fountain = (f: number) => {
-  const r = f * 7;
-  return ellipse(0, 26, 134, 104, "#05060e", 'opacity=".5" filter="url(#g)"') + ellipse(0, 14, 122, 106, "url(#stone2)", E) + ellipse(0, 0, 122, 106, "url(#stone)", E) + range(12).map((i) => { const a = (i / 12) * Math.PI * 2; return line(`M${(Math.cos(a) * 101).toFixed()} ${(Math.sin(a) * 87).toFixed()}L${(Math.cos(a) * 118).toFixed()} ${(Math.sin(a) * 102).toFixed()}`, "#4a5270", 3, 'opacity=".7"'); }).join("")
-    + ellipse(0, 0, 98, 83, "url(#water)", ink(7)) + [0, 1, 2].map((i) => { const k = ((i * 21 + r) % 63) / 63; return ellipse(0, 0, 34 + k * 60, 28 + k * 51, "none", `stroke="#d8f6ff" stroke-width="4" opacity="${(0.6 * (1 - k)).toFixed(2)}"`); }).join("")
-    + line("M0 10V-54", INK, 30) + line("M0 10V-54", "#aab4d0", 18) + ellipse(0, -44, 46, 17, "url(#stone)", ink(7)) + ellipse(0, -48, 36, 11, "#8fe4ff")
-    + both(line(`M-6 -88Q-34 -${96 - f} -38 -52`, "#c8f4ff", 6) + line(`M-40 -44Q-62 -${40 - f} -64 ${2 + f}`, "#c8f4ff", 6, 'opacity=".85"')) + line("M0 -52V-90", "#e8fbff", 8) + circle(0, -94 - f, 7, "#fff") + circle(-18, -80 + f * 3, 4, "#fff") + circle(20, -76 + f * 2, 4, "#fff")
-    + duck(-68, 24 + wave(f) * 1.5, 1) + duck(56, 44 + wave(f + 1) * 1.5, -1) + duck(-14, 58 + wave(f + 2) * 1.5, 1);
-};
 /** Verschütteter Kaffee in vier Formen */
 export const COFFEES = ["coffee", "coffee1", "coffee2", "coffee3"] as const;
 const BREW = { deep: "#1c0b04", mid: "#6b3a1acc", rim: "#d8a06a", shine: "#ffe9cf", wet: "#120805" };
@@ -130,8 +116,7 @@ export const TRIP_SPRITES = {
   guide: anim(range(4).map((f) => guide(f, false)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
   guideCall: anim(range(4).map((f) => guide(f, true)), [-104, -120, 208, 190], 0.6, GUIDE_DEFS),
   ...COACH_TOUR,
-  bench: sprite(bench, [-106, -50, 212, 98], 1, BLUR + linear("wood", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c98544"], [1, "#6e3d1a"]])),
-  fountain: anim(range(4).map(fountain), [-150, -118, 300, 262], 1, BLUR + radial("water", 'cx=".5" cy=".4" r=".7"', [[0, "#5fc8ea"], [0.6, "#2377a8"], [1, "#123f70"]]) + linear("stone", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#c8d0e4"], [1, "#76809f"]]) + linear("stone2", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#76809f"], [1, "#353c58"]])),
+  ...PARK_BLOCKS,
   wheel: sprite(wheel, [-108, -108, 216, 216], 0.9),
   pointer: sprite(pointer, [-24, -130, 48, 54], 0.9),
   priceTag: sprite(`<g transform="scale(2)">${tag(0, 0, 0)}</g>`, [-38, -26, 82, 52], 0.62),

@@ -18,7 +18,7 @@ const bit = (n: number) => { const v = Math.sin(n * 78.23 + 4.1) * 43758.5; retu
 const f1 = (v: number) => +v.toFixed(1);
 
 /** Wie viele Ausführungen es gibt; die erste heißt wie das Möbel, die nächsten tragen eine Nummer */
-const COUNT = { bed: 2, gnome: 4, stall: 5, table: 6, seat: 8, desk: 4 } as const;
+const COUNT = { bed: 2, gnome: 4, stall: 5, table: 6, seat: 8, desk: 4, tv: 4, bench: 4, lumber: 2 } as const;
 type Varied = keyof typeof COUNT;
 type Name<K extends Varied> = K | `${K}${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
 const names = <K extends Varied>(kind: K) => range(COUNT[kind]).map((i) => (i ? `${kind}${i}` : kind) as Name<K>);

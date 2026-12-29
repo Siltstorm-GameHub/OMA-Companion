@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
 import { getScopeTitle } from "@/lib/wanderpocal";
 import type { HomeWanderpokale } from "@/lib/wanderpokal-vitrine";
+import RankingSwitch from "./RankingSwitch";
 
 /*
  * Module der Übersicht nach dem Designentwurf (OMA 2.0, docs/specs/00-design.md):
@@ -175,9 +176,9 @@ function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId
   const held = data.shelf.filter(s => s.holderIds.length > 0).length;
   return (
     <Link href="/leaderboard#pokalvitrine" aria-label="Wanderpokale – zur Pokalvitrine"
-      className="block rounded-control border border-amber-500/20 bg-amber-500/[0.04] px-3 py-2.5 transition-colors hover:border-amber-500/40 hover:bg-amber-500/[0.08]">
+      className="block rounded-control border border-amber-500/20 bg-amber-500/[0.04] px-3 py-2.5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-6 transition-colors hover:border-amber-500/40 hover:bg-amber-500/[0.08]">
       {h && (
-        <p className="mb-2 text-xs leading-snug text-muted">
+        <p className="mb-2 text-xs leading-snug text-muted lg:col-start-1 lg:mb-0">
           <span aria-hidden>🏆 </span>
           <span className="font-semibold text-fg">{joinNames(h.winners)}</span>
           {h.previous.length > 0
@@ -186,7 +187,7 @@ function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId
           <span className="text-subtle"> · {agoLabel(h.at)}</span>
         </p>
       )}
-      <div className="flex items-center justify-between gap-1">
+      <div className={`flex items-center justify-between gap-1 lg:col-start-2 lg:row-start-1 ${h ? "lg:row-span-2" : ""}`}>
         {data.shelf.map(s => {
           const mine = !!viewerId && s.holderIds.includes(viewerId);
           const title = getScopeTitle("trophy", s.key);
@@ -196,7 +197,7 @@ function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId
           );
         })}
       </div>
-      <p className="mt-1.5 flex items-center justify-between text-[11px] text-subtle">
+      <p className={`mt-1.5 flex items-center justify-between text-[11px] text-subtle lg:col-start-1 ${h ? "" : "lg:row-start-1 lg:mt-0"}`}>
         <span>Wanderpokale · {held} von {data.shelf.length} vergeben</span>
         <span className="font-semibold text-primary-fg">Zur Vitrine →</span>
       </p>
@@ -204,47 +205,48 @@ function WanderpokalShelf({ data, viewerId }: { data: HomeWanderpokale; viewerId
   );
 }
 
-/**
- * Monatsrangliste (Rang-Punkte dieses Monats) — All-Time gibt es auf /leaderboard. "me.rank" null = in diesem Monat
- * noch keine Rang-Punkte. Pfeil: mehr bzw. weniger Rang-Punkte als im ganzen Vormonat.
- */
-export function RankingModule({
-  top, me, memberCount, monthLabel, trend, wanderpokale, viewerId,
-}: {
+/** Eine Wertung (Monat oder All-Time) für die Ranglisten-Kachel */
+export type HomeRanking = {
+  /** Top 5 */
   top: HomeRankRow[];
-  me: { rank: number | null; rankPoints: number } | null;
-  /** Mitglieder mit Rang-Punkten in diesem Monat */
+  /** null = Gast; rank null = noch keine Rang-Punkte in dieser Wertung */
+  me: { rank: number | null; rankPoints: number; trend: "up" | "down" | "same" } | null;
+  /** Mitglieder mit Rang-Punkten in dieser Wertung */
   memberCount: number;
-  /** "Dezember" */
-  monthLabel: string;
-  trend: "up" | "down" | "same";
-  wanderpokale: HomeWanderpokale;
-  viewerId: string | null;
+};
+
+/** Ab lg quer: Treppchen links, Plätze 4–5 und "Du" rechts */
+function RankingPanel({ data: { top, me, memberCount }, href, empty, meEmpty, trendHint }: {
+  data: HomeRanking;
+  href: string;
+  /** Noch niemand hat Punkte */
+  empty: string;
+  /** Du hast noch keine Punkte */
+  meEmpty: string;
+  trendHint: { up: string; down: string };
 }) {
-  const rest = top.slice(3);
+  const podium = top.length >= 3;
+  const rows = podium ? top.slice(3) : top;
   return (
-    <section aria-label={`Rangliste ${monthLabel}`}>
-      <ModuleHeader title={`Rangliste ${monthLabel}`} href="/leaderboard" />
-      <div className={`${CARD} overflow-hidden`}>
-        {top.length < 3 && (
-          <p className="px-4 pt-4 text-sm text-muted">
-            {top.length === 0 ? `Im ${monthLabel} hat noch niemand Rang-Punkte geholt — mach den Anfang!` : "Der Monat hat gerade erst angefangen."}
-          </p>
-        )}
-        {/* Podium */}
-        {top.length >= 3 && <Podium size="sm" className="px-3 pt-4"
-          entries={top.slice(0, 3).map(u => ({
-            id: u.id, name: u.name, image: u.image, href: `/profile/${u.id}`,
-            avatar: (size: number) => <RankAvatar u={u} size={size} />,
-            value: u.rankPoints.toLocaleString("de-DE"),
-          }))} />}
-        {/* Plätze 4–5 */}
-        {(top.length >= 3 ? rest.length > 0 : top.length > 0) && (
-          <ol className="divide-y divide-line border-t border-line">
-            {(top.length >= 3 ? rest : top).map((u, i) => (
+    <div className={podium ? "lg:grid lg:grid-cols-2 lg:items-stretch" : ""}>
+      {!podium && <p className="px-4 py-4 text-sm text-muted">{top.length === 0 ? empty : "Der Anfang ist gemacht."}</p>}
+      {podium && (
+        <div className="flex flex-col justify-end">
+          <Podium size="sm" className="px-3 pt-4"
+            entries={top.slice(0, 3).map(u => ({
+              id: u.id, name: u.name, image: u.image, href: `/profile/${u.id}`,
+              avatar: (size: number) => <RankAvatar u={u} size={size} />,
+              value: u.rankPoints.toLocaleString("de-DE"),
+            }))} />
+        </div>
+      )}
+      <div className={podium ? "flex flex-col justify-center lg:border-l lg:border-line" : ""}>
+        {rows.length > 0 && (
+          <ol className={`divide-y divide-line border-t border-line ${podium ? "lg:border-t-0" : ""}`}>
+            {rows.map((u, i) => (
               <li key={u.id}>
                 <GateLink href={`/profile/${u.id}`} className="flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-surface-2">
-                  <span className="w-5 shrink-0 text-right text-sm font-extrabold tabular-nums text-subtle">{i + (top.length >= 3 ? 4 : 1)}</span>
+                  <span className="w-5 shrink-0 text-right text-sm font-extrabold tabular-nums text-subtle">{i + (podium ? 4 : 1)}</span>
                   <RankAvatar u={u} size={28} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{u.name}</span>
                   <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">{u.rankPoints.toLocaleString("de-DE")}</span>
@@ -253,29 +255,54 @@ export function RankingModule({
             ))}
           </ol>
         )}
-        <div className="space-y-2.5 border-t border-line p-3">
-          {me && (
-            <Link href="/leaderboard" className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
+        {me && (
+          <div className="border-t border-line p-3">
+            <Link href={href} className="flex items-center gap-2 rounded-control bg-primary-soft px-3 py-2 text-sm hover:bg-primary-soft/80">
               <span className="font-semibold text-primary-fg">Du</span>
               {me.rank !== null ? (
                 <>
                   <span className="flex items-center gap-1 font-extrabold tabular-nums text-fg">
                     #{me.rank}
-                    {trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label="mehr als im Vormonat" />}
-                    {trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label="weniger als im Vormonat" />}
+                    {me.trend === "up" && <ArrowUp className="size-3.5 text-success" aria-label={trendHint.up} />}
+                    {me.trend === "down" && <ArrowDown className="size-3.5 text-danger" aria-label={trendHint.down} />}
                   </span>
                   <span className="truncate text-xs text-muted">von {memberCount}</span>
                 </>
               ) : (
-                <span className="truncate text-xs text-muted">noch keine Punkte im {monthLabel}</span>
+                <span className="truncate text-xs text-muted">{meEmpty}</span>
               )}
               <span className="ml-auto shrink-0 whitespace-nowrap font-bold tabular-nums text-primary-fg">{me.rankPoints.toLocaleString("de-DE")} Pts</span>
             </Link>
-          )}
-          <WanderpokalShelf data={wanderpokale} viewerId={viewerId} />
-        </div>
+          </div>
+        )}
       </div>
-    </section>
+    </div>
+  );
+}
+
+/**
+ * Rangliste mit Umschalter Monat (Standard) / All-Time, darunter die Wanderpokale. Pfeil beim Monat: mehr bzw. weniger
+ * Rang-Punkte als im ganzen Vormonat; bei All-Time: Platz gegenüber dem Monatsbeginn.
+ */
+export function RankingModule({ month, total, monthLabel, wanderpokale, viewerId }: {
+  month: HomeRanking;
+  total: HomeRanking;
+  /** "Dezember" */
+  monthLabel: string;
+  wanderpokale: HomeWanderpokale;
+  viewerId: string | null;
+}) {
+  return (
+    <RankingSwitch
+      monthLabel={monthLabel}
+      month={<RankingPanel data={month} href="/leaderboard" meEmpty={`noch keine Punkte im ${monthLabel}`}
+        empty={`Im ${monthLabel} hat noch niemand Rang-Punkte geholt. Mach den Anfang!`}
+        trendHint={{ up: "mehr als im Vormonat", down: "weniger als im Vormonat" }} />}
+      total={<RankingPanel data={total} href="/leaderboard?zeitraum=gesamt" meEmpty="noch keine Punkte"
+        empty="Noch niemand hat Rang-Punkte geholt. Mach den Anfang!"
+        trendHint={{ up: "seit Monatsbeginn aufgestiegen", down: "seit Monatsbeginn abgerutscht" }} />}
+      footer={<WanderpokalShelf data={wanderpokale} viewerId={viewerId} />}
+    />
   );
 }
 

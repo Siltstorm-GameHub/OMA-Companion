@@ -6,8 +6,10 @@
 
 import { cover, lawn, planks, weaveDefs, type Rnd } from "./floors";
 import { furniture } from "./furniture";
+import { WORKSHOP_BLOCKS } from "./obstacles";
+import { gameBall, STORY_LITTER } from "./props";
 import { STORY_WALLS } from "./walls";
-import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, TEAL } from "./svg";
+import { anim, blur, circle, ellipse, fill, INK, ink, line, linear, mirror, radial, range, rect, sprite, TEAL } from "./svg";
 
 const E = ink(8), T = ink(5);
 const wave = (f: number, n = 4) => Math.sin((f / n) * Math.PI * 2);
@@ -108,25 +110,6 @@ function desk(f: number, v: number): string {
 const DESK_DEFS = BLUR + linear("wood", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#a06a48"], [1, "#5c3426"]]);
 
 /** Kleinholz’ Hobelbank mit Schraubstock, Hobel und einem halben Zwergenhaus */
-const WORKBENCH = SHADOW(142, 44) + both(rect(-122, 12, 20, 38, 4, "#6a3f22", T)) + rect(-138, -34, 276, 58, 8, "url(#beech)", E) + line("M-128 -24H128M-112 -8Q-40 -14 30 -7T120 -9M-120 8Q-20 2 60 9T126 7", "#8a5428", 3, 'opacity=".6"')
-  + rect(-154, -26, 26, 40, 5, "#5b6684", T) + line("M-164 -20V8", INK, 9) + line("M-164 -19V7", "#c9d0e2", 4)
-  + fill("M-92 -22H-34Q-26 -22 -26 -10V0H-98V-12Q-98 -22 -92 -22Z", "#c98544", T) + fill("M-68 -22L-58 -40H-48L-54 -22Z", "#c9d0e2", ink(4)) + ellipse(-86, -25, 7, 9, "#7a4a22", ink(4)) + line("M-26 -4Q-12 -14 -8 -2Q-6 8 -16 5Q-20 0 -14 -2", "#ffe0a8", 4)
-  + rect(28, -36, 54, 32, 2, "#d9a868", T) + fill("M20 -34L55 -62L90 -34Z", "#c9413c", T) + rect(48, -24, 14, 20, 2, "#5c3426", ink(3)) + circle(58, -14, 1.8, GOLD)
-  + line("M104 -14L126 -28", INK, 11) + line("M104 -14L122 -26", "#c98544", 5) + fill("M112 -36L128 -44L138 -28L124 -20Z", "#8a94b0", ink(4));
-
-/** Bretterstapel */
-const LUMBER = SHADOW(84, 46) + range(4).map((i) => {
-  const y = 24 - i * 22, x = [0, 5, -4, 2][i];
-  return rect(x - 76, y, 152, 20, 4, ["#b8783e", "#d29a5a", "#a8683a", "#c88a4c"][i], T) + line(`M${x - 60} ${y + 7}Q${x - 10} ${y + 3} ${x + 58} ${y + 8}`, "#7a4a22", 2.5, 'opacity=".7"') + ellipse(x + 64, y + 10, 6, 7, "#e8c08a", ink(2.5)) + circle(x + 64, y + 10, 2.4, "#a8683a");
-}).join("") + line("M-46 -44V44M46 -44V44", INK, 9) + line("M-46 -43V43M46 -43V43", "#3f8f8a", 4);
-
-/** Der große Ball: geflickt, mit Kinderschrift */
-const BALL = circle(0, 0, 100, "url(#leather)", ink(9)) + `<clipPath id="bl"><circle r="96"/></clipPath><g clip-path="url(#bl)">${fill("M0 -34L32 -10L20 28H-20L-32 -10Z", "#2b3152", T)}${range(5).map((i) => `<g transform="rotate(${i * 72})">${line("M0 -34V-70", INK, 5)}${fill("M0 -72L34 -98L20 -130H-20L-34 -98Z", "#2b3152", T)}</g>`).join("")}`
-  + `<g transform="translate(-46 42) rotate(20)">${rect(-17, -14, 34, 28, 4, "#ff8a5c", ink(4))}${line("M-12 -9L-8 -5M12 -9L8 -5M-12 9L-8 5M12 9L8 5", "#fff", 3)}</g></g>`;
-const BALL_DEFS = radial("leather", 'cx=".36" cy=".3" r=".85"', [[0, "#ffffff"], [0.55, "#dfe4f0"], [1, "#8e98b4"]]);
-
-const small = (body: string) => sprite(ellipse(2, 12, 20, 6, "#05060e", 'opacity=".4"') + body, [-28, -26, 56, 48], 0.85);
-
 export const LAN_SPRITES = {
   plug: anim(range(4).map(plug), [-62, -78, 144, 144], 0.6, PLUG_DEFS),
   headset: anim(range(4).map((f) => headset(f, false)), [-76, -78, 152, 152], 0.66, HEADSET_DEFS),
@@ -135,12 +118,9 @@ export const LAN_SPRITES = {
   camperOut: anim(range(4).map((f) => camper(f, true)), [-88, -88, 176, 152], 0.78, CAMPER_DEFS),
   update: anim(range(4).map(update), [-66, -62, 132, 130], 0.7, UPDATE_DEFS),
   ...furniture("desk", (v) => anim(range(3).map((f) => desk(f, v)), [-184, -80, 368, 150], 1, DESK_DEFS)),
-  workbench: sprite(WORKBENCH, [-176, -76, 352, 146], 1, BLUR + linear("beech", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#e0ac6c"], [1, "#a8683a"]])),
-  lumber: sprite(LUMBER, [-96, -58, 192, 132], 1, BLUR),
-  ball: sprite(BALL, [-108, -108, 216, 216], 0.6, BALL_DEFS),
+  ...WORKSHOP_BLOCKS,
+  ball: gameBall, ...STORY_LITTER,
   ...STORY_WALLS,
-  can: small(rect(-14, -9, 28, 18, 5, "#4a9a64", ink(4)) + ellipse(13, 0, 4, 8, "#a8b0c4", ink(3)) + line("M-7 -4L2 4", "#d8f0c8", 3)),
-  shaving: small(line("M-14 6Q-16 -10 -2 -10Q10 -9 7 1Q3 8 -4 3Q-6 -2 0 -3M7 1Q12 10 20 6", "#3a2214", 8) + line("M-14 6Q-16 -10 -2 -10Q10 -9 7 1Q3 8 -4 3Q-6 -2 0 -3M7 1Q12 10 20 6", "#c89a5c", 4)),
   /** Dunkelheit beim Stromausfall: in der Mitte (rund 260 weit) ist Licht */
   darkness: sprite(`<rect x="-100" y="-100" width="200" height="200" fill="url(#n)"/>`, [-100, -100, 200, 200], 0.01, radial("n", 'cx=".5" cy=".5" r=".5"', [[0, "#02030c00"], [0.42, "#02030c00"], [0.74, "#02030ce0"], [1, "#02030cf6"]])),
 };

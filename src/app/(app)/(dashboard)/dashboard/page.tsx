@@ -11,7 +11,7 @@ import LiveStreamsBanner from "@/components/LiveStreamsBanner";
 import WatchTogetherTeaser from "@/components/watch/WatchTogetherTeaser";
 import { getEventEndedAt, isRecentlyFinished, isNotHeld } from "@/lib/event-completion";
 import { getBerlinDateParts, fromDatetimeLocalBerlin, formatBerlinDate } from "@/lib/time";
-import { monthlyRanking, myStanding } from "@/lib/leaderboard";
+import { monthlyRanking, myStanding, overallRanking, rankDelta } from "@/lib/leaderboard";
 import { RANK_PREFIX } from "@/lib/points";
 import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import { resolveSeriesColor } from "@/lib/series-icons";
@@ -54,7 +54,7 @@ import BoardStories from "./BoardStories";
 import EventChatModule from "./EventChatModule";
 import {
   ModuleHeader, MyMatchModule, QuestsModule, RankingModule, SeriesModule, SquadsModule, UpcomingEventsModule,
-  type HomeMatch, type HomeRankRow, type HomeSeriesRow, type HomeSquad, type HomeUpcoming,
+  type HomeMatch, type HomeRankRow, type HomeRanking, type HomeSeriesRow, type HomeSquad, type HomeUpcoming,
 } from "./HomeModules";
 import { getScopeTitle } from "@/lib/wanderpocal";
 import { effectiveGate } from "@/lib/registration-gate";
@@ -189,7 +189,7 @@ function getHomeGlobals(month: number, year: number) {
   return cachedInMemory(`dashboard-home-globals:${year}-${month}`, 60_000, async () => {
     const now = new Date();
     const monthStart = fromDatetimeLocalBerlin(`${year}-${String(month).padStart(2, "0")}-01T00:00`);
-    const [activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, monthRankGains, homeWanderpokale, activeYearContest, finishedYearContest] = await Promise.all([
+    const [activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, monthRankGains, homeWanderpokale, activeYearContest, finishedYearContest, rankUsers] = await Promise.all([
       ensureWeekQuests(now).catch(err => console.error("[quests]", err)).then(() => prisma.quest.findMany({ where: activeQuestWhere(now), orderBy: [{ reward: "desc" }, { id: "asc" }] })),
       prisma.dailyMessage.findFirst({
         where: { isActive: true, startDate: { lte: now }, endDate: { gte: now } },
@@ -226,6 +226,8 @@ function getHomeGlobals(month: number, year: number) {
         orderBy: { year: "desc" },
         select:  { id: true, year: true, votingEndsAt: true, winnerNominationIds: true },
       }),
+      // All-Time-Rangliste (wie /leaderboard, Ansicht "All-Time")
+      prisma.user.findMany({ where: { deletedAt: null, rankPoints: { gt: 0 } }, select: { id: true, rankPoints: true } }),
     ]);
 
     // Bei Gleichstand gibt es mehrere Gewinner-Clips — die Kachel zeigt den ersten und nennt den Gleichstand
@@ -266,17 +268,23 @@ function getHomeGlobals(month: number, year: number) {
     const monthRanking = monthlyRanking(new Map(
       monthRankGains.filter(g => !deleted.has(g.userId)).map(g => [g.userId, g._sum.amount ?? 0] as [string, number]),
     ));
-    const topIds = monthRanking.slice(0, 5).map(e => e.id);
+    const totalRanking = overallRanking(
+      rankUsers.map(u => ({ id: u.id, points: u.rankPoints })),
+      new Map(monthRankGains.map(g => [g.userId, g._sum.amount ?? 0] as [string, number])),
+    );
+    const topIds = [...new Set([...monthRanking.slice(0, 5), ...totalRanking.slice(0, 5)].map(e => e.id))];
     const topPeople = topIds.length
       ? await prisma.user.findMany({ where: { id: { in: topIds } }, select: { id: true, username: true, name: true, image: true } })
       : [];
-    const topRankUsers = monthRanking.slice(0, 5).flatMap(e => {
+    const topOf = (ranking: typeof monthRanking) => ranking.slice(0, 5).flatMap(e => {
       const u = topPeople.find(p => p.id === e.id);
       return u ? [{ ...u, rankPoints: e.points }] : [];
     });
+    const topRankUsers = topOf(monthRanking);
+    const topTotalUsers = topOf(totalRanking);
 
     return {
-      activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
+      activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking, topTotalUsers, totalRanking,
       homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
       finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
     };
@@ -379,7 +387,7 @@ export default async function DashboardPage() {
   ]);
 
   const {
-    activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking,
+    activeQuests, activeDailyMessage, finishedClipContest, activeClipContest, topRankUsers, monthRanking, topTotalUsers, totalRanking,
     homeWanderpokale, winnerNominationIds, winnerClipsUnordered, clipRankingRows, activeYearContest,
     finishedYearContest, yearWinnerIds, yearWinnerClipsUnordered, yearWinnerVotes,
   } = homeGlobals;
@@ -463,7 +471,7 @@ export default async function DashboardPage() {
       opponent: { name: uName(oppU), image: oppU?.image ?? null, score: iAmP1 ? myOpenMatch.score2 : myOpenMatch.score1 },
     };
   }
-  const rankTop: HomeRankRow[] = topRankUsers.map(u => ({ id: u.id, name: uName(u), image: u.image, rankPoints: u.rankPoints }));
+  const rankRow = (u: (typeof topRankUsers)[number]): HomeRankRow => ({ id: u.id, name: uName(u), image: u.image, rankPoints: u.rankPoints });
   // Nur die eigenen Squads — wer in keinem ist, findet sie unter Community (kein Baustein auf der Startseite)
   const homeSquads: HomeSquad[] = mySquadRows.map(m => ({ id: m.squad.id, name: m.squad.name, memberCount: m.squad._count.memberships, mine: true }));
 
@@ -750,7 +758,18 @@ export default async function DashboardPage() {
   const shownSeries = (mySeriesRows.length > 0 ? mySeriesRows : seriesRows)
     .sort((a, b) => Number(b.mine) - Number(a.mine) || (a.place || 999) - (b.place || 999));
 
-  const rankTrend = rankGainThisMonth > rankGainLastMonth ? "up" : rankGainThisMonth < rankGainLastMonth ? "down" : "same";
+  const trendOf = (diff: number) => diff > 0 ? "up" as const : diff < 0 ? "down" as const : "same" as const;
+  const homeMonthRanking: HomeRanking = {
+    top: topRankUsers.map(rankRow),
+    memberCount: monthRanking.length,
+    me: userId ? { rank: myStanding(monthRanking, userId)?.entry.rank ?? null, rankPoints: rankGainThisMonth, trend: trendOf(rankGainThisMonth - rankGainLastMonth) } : null,
+  };
+  const myTotal = myStanding(totalRanking, userId)?.entry ?? null;
+  const homeTotalRanking: HomeRanking = {
+    top: topTotalUsers.map(rankRow),
+    memberCount: totalRanking.length,
+    me: userId ? { rank: myTotal?.rank ?? null, rankPoints: myTotal?.points ?? 0, trend: trendOf(myTotal ? rankDelta(myTotal) ?? 0 : 0) } : null,
+  };
   const homeSeriesRows: HomeSeriesRow[] = shownSeries.map(({ s, place, registered }) => {
     const nextEv = s.nextEvent;
     const leader = s.leaderUserId ? leaderMap.get(s.leaderUserId) : null;
@@ -795,7 +814,6 @@ export default async function DashboardPage() {
   const clipHref = clipIsYear ? "/clip-des-jahres" : "/clip-des-monats";
   const sideModules = (
     <>
-      <SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} />
       {userId && (
         <QuestsModule
           done={questsDone}
@@ -857,9 +875,9 @@ export default async function DashboardPage() {
         {/* ── Heute für dich ── */}
         <HomeTaskBar tasks={homeTasks} polls={dailyPolls} loggedIn={!!userId} />
 
-        {/* ── Zwei durchgehende Spalten: links Events und Clips, rechts alles Persönliche — kein zweites Raster darunter,
+        {/* ── Zwei durchgehende Spalten: links Events, Rangliste und Clips, rechts alles Persönliche — kein zweites Raster darunter,
              sonst reißt die kürzere Spalte in der Seitenmitte eine Lücke. Am Handy lösen sich die Spalten auf
-             ("contents") und die Blöcke stehen nach `order` untereinander: Events · Rangliste · Clip · Reihen, Quests … ── */}
+             ("contents") und die Blöcke stehen nach `order` untereinander: Events · Reihen · Chat · Rangliste · Teams · Clip · Quests … ── */}
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">
           <div className="contents lg:col-span-2 lg:block lg:min-w-0 lg:space-y-6">
           {/* ── Hauptspalte: Bühne · dein Match · Community-Ziel · kommende Events ── */}
@@ -890,7 +908,16 @@ export default async function DashboardPage() {
             <UpcomingEventsModule events={upcomingCovers} />
           </div>
           {/* Clips: laufende Abstimmungen (Clip des Jahres / des Monats) mit "Abstimmen", sonst der Sieger-Clip */}
-          <section aria-label="Clips" className="order-3 min-w-0">
+          <div className="order-4 min-w-0">
+            <RankingModule
+              month={homeMonthRanking}
+              total={homeTotalRanking}
+              monthLabel={MONTH_NAMES[month - 1]}
+              wanderpokale={homeWanderpokale}
+              viewerId={userId ?? null}
+            />
+          </div>
+          <section aria-label="Clips" className="order-6 min-w-0">
             <ModuleHeader title={clipTitle} href={clipHref} linkLabel="Alle Clips" />
             <div className="space-y-4">
               {clipVotings.length > 0
@@ -900,22 +927,12 @@ export default async function DashboardPage() {
           </section>
           </div>
 
-          {/* ── Seitenspalte: Event-Chat · Rangliste · Teams · Reihen · Quests · Gameserver ── */}
+          {/* ── Seitenspalte: Reihen · Event-Chat · Teams · Quests · Gameserver ── */}
           <div className="contents lg:block lg:min-w-0 lg:space-y-6">
-          <div className="order-2 min-w-0 space-y-6">
-            {userId && <EventChatModule />}
-            <RankingModule
-              top={rankTop}
-              me={userId ? { rank: myStanding(monthRanking, userId)?.entry.rank ?? null, rankPoints: rankGainThisMonth } : null}
-              memberCount={monthRanking.length}
-              monthLabel={MONTH_NAMES[month - 1]}
-              trend={rankTrend}
-              wanderpokale={homeWanderpokale}
-              viewerId={userId ?? null}
-            />
-            {homeSquads.length > 0 && <SquadsModule squads={homeSquads} />}
-          </div>
-          <div className="order-4 min-w-0 space-y-6 empty:hidden">{sideModules}</div>
+          <div className="order-2 min-w-0 empty:hidden"><SeriesModule rows={homeSeriesRows} mine={mySeriesRows.length > 0} /></div>
+          <div className="order-3 min-w-0 empty:hidden">{userId && <EventChatModule />}</div>
+          <div className="order-5 min-w-0 empty:hidden">{homeSquads.length > 0 && <SquadsModule squads={homeSquads} />}</div>
+          <div className="order-7 min-w-0 space-y-6 empty:hidden">{sideModules}</div>
           </div>
         </div>
 

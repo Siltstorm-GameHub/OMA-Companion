@@ -5,6 +5,7 @@
 
 import { puddle } from "./floors";
 import { GARDEN } from "./furniture";
+import { CELLAR_TVS } from "./obstacles";
 import { anim, blur, circle, ellipse, fill, GOLD, INK, ink, line, linear, mirror, radial, range, rect, sprite, type SpriteDef } from "./svg";
 
 const E = ink(8), T = ink(5);
@@ -94,10 +95,6 @@ const SOCK_DEFS = linear("knit", 'x1="0" y1="0" x2="1" y2="1"', [[0, "#8ff0de"],
 
 // ── Einrichtung und Essen ──
 
-const tv = ellipse(0, 46, 66, 16, "#04050c", 'opacity=".6" filter="url(#g)"') + both(line("M-24 40L-34 54", INK, 14) + line("M-24 40L-34 54", "#6b4226", 6)) + both(line("M-4 -44L-28 -78", INK, 11) + line("M-4 -44L-28 -78", "#aab4cf", 4) + circle(-28, -79, 6, "#aab4cf", ink(4)))
-  + rect(-58, -44, 116, 88, 13, "url(#woodtv)", E) + rect(-48, -33, 74, 64, 15, "#0a0d1d", T) + rect(-43, -28, 64, 54, 12, "url(#snow)") + led("M-34 -8L-18 0L-20 6L-33 2Z") + `<g transform="translate(-22 0)">${mirror(led("M-34 -8L-18 0L-20 6L-33 2Z"))}</g>`
-  + line("M-30 14L-22 9L-14 14L-6 9L2 14L10 9", "#5ff5e2", 3.5) + circle(42, -18, 8, "url(#steel)", ink(4)) + circle(42, 4, 8, "url(#steel)", ink(4)) + line("M35 22H49M35 30H49", INK, 4);
-
 const FOOD = [
   // Toast, dann das neue Rezept des Küchenwunders: Kartoffel, halb geschälte Kartoffel, Pommes
   fill("M-26 30V2C-44 -8 -30 -34 0 -30C30 -34 44 -8 26 2V30Z", "#8f5320", E) + fill("M-18 22V-2C-32 -8 -20 -24 0 -22C20 -24 32 -8 18 -2V22Z", "#eebd74") + line("M-10 -12Q0 -17 10 -12", "#fff0cf", 4),
@@ -125,7 +122,7 @@ export const HOUSE_SPRITES = {
   washer: anim(range(4).map(washer), [-76, -106, 152, 174], 0.74, WASHER_DEFS),
   sock: anim(range(4).map(sock), [-46, -74, 92, 132], 0.5, SOCK_DEFS),
   ...GARDEN,
-  tv: sprite(tv, [-80, -92, 160, 170], 0.92, BLUR + STEEL + linear("woodtv", 'x1="0" y1="0" x2="0" y2="1"', [[0, "#a8683c"], [1, "#4a2814"]]) + radial("snow", 'cx=".45" cy=".4" r=".8"', [[0, "#2c5a72"], [1, "#0a1424"]])),
+  ...CELLAR_TVS,
   ...Object.fromEntries(PUDDLES.map((name, i) => [name, sprite(puddle(i + 1, WATER), [-122, -90, 244, 180], 1, POOL)])) as Record<(typeof PUDDLES)[number], SpriteDef>,
   loot: sprite(fill("M-22 -14Q-40 26 0 30Q40 26 22 -14Q8 -8 -22 -14Z", "#c98f4a", E) + fill("M-20 -18L-26 -32L-8 -26L2 -34L10 -26L26 -32L20 -16Z", "#e2b271", ink(6)) + line("M-20 -15Q0 -9 20 -15", "#7a1020", 6) + circle(0, 9, 11, GOLD, ink(4)), [-44, -44, 88, 84], 0.42, ""),
   food0: food(0), food1: food(1), food2: food(2), food3: food(3),

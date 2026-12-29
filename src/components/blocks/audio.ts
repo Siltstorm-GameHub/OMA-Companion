@@ -2,54 +2,25 @@
 // ============================================
 // OMA Blocks — Musik und Soundeffekte
 // ============================================
-// Alles wird im Browser mit Web Audio erzeugt — keine Audiodateien, keine Rechtefragen (Streams!).
-// Die Musik ist ein eigenes 8-Takt-Stück in a-Moll, das in Schichten aufgebaut wird:
-//   Stufe 0: Flächen + Bass + leise Hi-Hats   Stufe 1: + Arpeggio
-//   Stufe 2: + Schlagzeug                      Stufe 3: + Melodie (wechselt zwischen zwei Fassungen)
-// Die Stufe folgt dem Level (Versus startet auf Stufe 2), das Tempo zieht mit dem Level an.
-// Wird das Feld eng („Gefahr“), kommen eine treibende Unruhe-Figur, Bass in Sechzehnteln und
-// durchgehende Kick dazu. Ein Lookahead-Scheduler plant die Noten ~120 ms im Voraus.
+// Alles wird im Browser berechnet — keine Audiodateien, keine Rechtefragen (Streams!).
+// Das Stück steht in song.ts, die Instrumente in lib/music/synth.ts. Sie werden nach dem ersten Klick einmal berechnet und
+// danach nur noch abgespielt. Die Stufe (0–3) folgt dem Level (Versus startet auf Stufe 2), das Tempo zieht mit dem Level an.
+// Wird das Feld eng („Gefahr“), treiben Bass und Bassdrum durch. Neue Schichten setzen zum nächsten Takt ein, Gefahr zum
+// nächsten Schlag. Ein Lookahead-Scheduler plant die Noten ~120 ms im Voraus.
+
+import { isDrumId, RELEASE, synth, type InstrumentId } from "@/lib/music/synth";
+import { BLOCKS_DRUMS, BLOCKS_MELODIC, nearestRoot, rootsFor, stepNotes, type BlocksNote } from "./song";
 
 type Wave = OscillatorType;
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-/** Akkorde je Takt: Am – F – C – G – Am – F – Dm – E. */
-const CHORDS: { root: number; tones: number[] }[] = [
-  { root: 45, tones: [57, 60, 64] },
-  { root: 41, tones: [57, 60, 65] },
-  { root: 48, tones: [55, 60, 64] },
-  { root: 43, tones: [55, 59, 62] },
-  { root: 45, tones: [57, 60, 64] },
-  { root: 41, tones: [57, 60, 65] },
-  { root: 50, tones: [57, 62, 65] },
-  { root: 40, tones: [56, 59, 64] },
-];
-
-/** Melodie je Takt: [Sechzehntel, MIDI-Note, Länge in Sechzehnteln]. */
-type Bar = [number, number, number][];
-const MELODY_A: Bar[] = [
-  [[0, 76, 4], [4, 72, 2], [6, 74, 2], [8, 76, 4], [12, 79, 2], [14, 76, 2]],
-  [[0, 77, 6], [6, 76, 2], [8, 74, 4], [12, 72, 4]],
-  [[0, 72, 2], [2, 74, 2], [4, 76, 4], [8, 79, 4], [12, 76, 4]],
-  [[0, 74, 8], [8, 71, 4], [12, 74, 4]],
-  [[0, 81, 4], [4, 79, 2], [6, 77, 2], [8, 76, 4], [12, 72, 4]],
-  [[0, 77, 4], [4, 76, 2], [6, 74, 2], [8, 72, 4], [12, 69, 4]],
-  [[0, 74, 4], [4, 77, 4], [8, 81, 4], [12, 77, 4]],
-  [[0, 76, 6], [6, 74, 2], [8, 71, 4], [12, 68, 4]],
-];
-const MELODY_B: Bar[] = [
-  [[0, 72, 2], [2, 76, 2], [4, 81, 4], [10, 79, 2], [12, 76, 4]],
-  [[0, 77, 2], [2, 81, 2], [4, 84, 4], [10, 81, 2], [12, 77, 4]],
-  [[0, 79, 4], [4, 76, 4], [8, 72, 2], [10, 74, 2], [12, 76, 4]],
-  [[0, 74, 4], [4, 79, 4], [8, 83, 8]],
-  [[0, 84, 4], [4, 83, 2], [6, 81, 2], [8, 79, 4], [12, 76, 4]],
-  [[0, 77, 2], [2, 76, 2], [4, 77, 4], [8, 81, 8]],
-  [[0, 77, 4], [4, 76, 4], [8, 74, 4], [12, 72, 4]],
-  [[0, 71, 4], [4, 68, 4], [8, 64, 8]],
-];
-const BASS_PATTERN = [0, 0, 12, 0, 7, 0, 12, 7];
-
+/** Rechenrate der Instrumente; reicht für den Klang und hält das Berechnen kurz */
+const SAMPLE_RATE = 32000;
+/** Gesamtlautstärke der Musik, abgestimmt auf die Geräusche */
+const MUSIC_LEVEL = 0.5;
+/** Hallanteil */
+const WET: Partial<Record<InstrumentId, number>> = { epiano: 0.2, pluck: 0.22, marimba: 0.24, guitar: 0.18, snare: 0.12, clap: 0.18, rim: 0.2, tom: 0.18, crash: 0.2 };
 const LOOKAHEAD = 0.12;
 const TICK_MS = 25;
 
@@ -84,6 +55,11 @@ class BlocksAudio {
   private level = 1;
   private versus = false;
   private danger = false;
+  /** Stufe und Gefahr, wie sie gerade klingen */
+  private heard = { intensity: 0, danger: false };
+  private samples = new Map<string, AudioBuffer>();
+  private samplesState: "leer" | "rechnet" | "fertig" = "leer";
+  private room: ConvolverNode | null = null;
 
   // ── Einrichtung ──
 
@@ -108,11 +84,15 @@ class BlocksAudio {
 
     const musicFilter = ctx.createBiquadFilter();
     musicFilter.type = "lowpass";
-    musicFilter.frequency.value = 4200;
+    musicFilter.frequency.value = 9000;
     musicFilter.connect(master);
     const musicBus = ctx.createGain();
     musicBus.gain.value = 0;
     musicBus.connect(musicFilter);
+
+    const room = ctx.createConvolver();
+    room.buffer = smallRoom(ctx);
+    room.connect(musicBus);
 
     const sfxBus = ctx.createGain();
     sfxBus.gain.value = this.sfxVol;
@@ -126,6 +106,7 @@ class BlocksAudio {
     this.master = master;
     this.musicBus = musicBus;
     this.musicFilter = musicFilter;
+    this.room = room;
     this.sfxBus = sfxBus;
     this.noise = noise;
 
@@ -147,6 +128,24 @@ class BlocksAudio {
   unlock(): void {
     const ctx = this.ensure();
     if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => {});
+    if (this.musicVol > 0) this.prepare();
+  }
+
+  /** Instrumente vorberechnen, immer nur einen Klang am Stück, damit nichts hakt */
+  private prepare(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.samplesState !== "leer") return;
+    this.samplesState = "rechnet";
+    const todo = [...BLOCKS_DRUMS, ...BLOCKS_MELODIC].flatMap((inst) => rootsFor(inst).map((root) => ({ inst, root })));
+    let i = 0;
+    const next = () => {
+      const { inst, root } = todo[i++], data = synth(inst, root, SAMPLE_RATE, 0, 1.6), buffer = ctx.createBuffer(1, data.length, SAMPLE_RATE);
+      buffer.getChannelData(0).set(data);
+      this.samples.set(inst + root, buffer);
+      if (i < todo.length) setTimeout(next, 0);
+      else this.samplesState = "fertig";
+    };
+    setTimeout(next, 0);
   }
 
   /** Lautstärken 0..1 (0 = aus). */
@@ -167,6 +166,7 @@ class BlocksAudio {
     this.level = 1;
     this.danger = false;
     this.step = 0;
+    this.heard = { intensity: intensityForLevel(1, versus), danger: false };
     this.playing = true;
     const ctx = this.ensure();
     if (!ctx) return;
@@ -206,17 +206,18 @@ class BlocksAudio {
 
   private applyMusicGain(): void {
     if (!this.ctx || !this.musicBus) return;
-    const target = this.playing && !this.hidden ? this.musicVol * 0.55 : 0;
+    const target = this.playing && !this.hidden ? this.musicVol * MUSIC_LEVEL : 0;
     this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, this.playing ? 0.12 : 0.06);
   }
 
   private applyFilter(): void {
     if (!this.ctx || !this.musicFilter) return;
-    this.musicFilter.frequency.setTargetAtTime(this.danger ? 7500 : 4200, this.ctx.currentTime, 0.3);
+    this.musicFilter.frequency.setTargetAtTime(this.danger ? 14000 : 9000, this.ctx.currentTime, 0.3);
   }
 
   private startScheduler(): void {
     if (this.timer || !this.ctx) return;
+    this.prepare();
     this.timer = setInterval(this.tick, TICK_MS);
     this.tick();
   }
@@ -232,7 +233,7 @@ class BlocksAudio {
 
   private tick = () => {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx || ctx.state !== "running" || this.samplesState !== "fertig") return;
     // Nach einem Hänger (Tab im Hintergrund) nicht alles auf einmal nachspielen.
     if (this.nextTime < ctx.currentTime - 0.2) this.nextTime = ctx.currentTime + 0.05;
     while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
@@ -243,57 +244,32 @@ class BlocksAudio {
   };
 
   private scheduleStep(step: number, t: number): void {
-    const bus = this.musicBus;
-    if (!bus) return;
-    const s = step % 16;
-    const bar = Math.floor(step / 16);
-    const chord = CHORDS[bar % 8];
+    if (step % 16 === 0) this.heard.intensity = intensityForLevel(this.level, this.versus);
+    if (step % 4 === 0) this.heard.danger = this.danger;
     const d = this.stepDur();
-    const inten = intensityForLevel(this.level, this.versus);
-    const danger = this.danger;
+    for (const n of stepNotes(step, this.heard)) this.play(n, t, n.len * d);
+  }
 
-    // Fläche: Akkord über den ganzen Takt
-    if (s === 0) {
-      for (const n of chord.tones) this.tone("triangle", midiHz(n), t, d * 16, 0.035, bus, 0.25);
+  private play(n: BlocksNote, t: number, len: number): void {
+    const ctx = this.ctx, root = nearestRoot(n.inst, n.note), buffer = this.samples.get(n.inst + root);
+    if (!ctx || !this.musicBus || !this.room || !buffer) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner(), wet = WET[n.inst];
+    src.buffer = buffer;
+    src.playbackRate.value = 2 ** ((n.note - root) / 12);
+    // Niemand spielt immer genau gleich laut
+    g.gain.value = n.vol * (0.9 + Math.random() * 0.1);
+    pan.pan.value = n.pan;
+    src.connect(g).connect(pan).connect(this.musicBus);
+    if (wet) {
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      pan.connect(send).connect(this.room);
     }
-
-    // Bass: Achtel, in Gefahr Sechzehntel
-    if (danger) {
-      this.tone("triangle", midiHz(chord.root + (s % 2 ? 12 : 0)), t, d * 0.9, 0.2, bus);
-    } else if (s % 2 === 0) {
-      this.tone("triangle", midiHz(chord.root + BASS_PATTERN[s / 2]), t, d * 1.7, 0.2, bus);
-    }
-
-    // Hi-Hats: Off-Beats, ab Stufe 2 alle Achtel, in Gefahr Sechzehntel
-    if (danger || (inten >= 2 ? s % 2 === 0 : s % 4 === 2)) this.hat(t, s % 4 === 2 ? 0.05 : 0.03);
-
-    // Arpeggio ab Stufe 1
-    if (inten >= 1) {
-      const tones = [...chord.tones.map((n) => n + 12), chord.tones[0] + 24];
-      const i = s % 4;
-      const n = tones[bar % 2 === 0 ? i : 3 - i];
-      this.tone("square", midiHz(n), t, d * 0.75, 0.022, bus);
-    }
-
-    // Schlagzeug ab Stufe 2 (in Gefahr durchgehende Kick)
-    if (inten >= 2 || danger) {
-      if (danger ? s % 4 === 0 : s === 0 || s === 8 || (s === 10 && bar % 2 === 1)) this.kick(t);
-      if (s === 4 || s === 12) this.snare(t);
-    }
-
-    // Melodie ab Stufe 3
-    if (inten >= 3) {
-      const melody = Math.floor(bar / 8) % 2 === 0 ? MELODY_A : MELODY_B;
-      for (const [ns, n, len] of melody[bar % 8]) {
-        if (ns === s) this.tone("square", midiHz(n), t, d * len * 0.92, 0.05, bus, 0.01, 6);
-      }
-    }
-
-    // Gefahr: unruhige Halbton-Figur obendrüber
-    if (danger && s % 2 === 0) {
-      const n = (s / 2) % 2 === 0 ? 88 : 89;
-      this.tone("square", midiHz(n), t, d * 0.8, 0.018, bus);
-    }
+    src.start(t);
+    if (isDrumId(n.inst)) return;
+    const release = RELEASE[n.inst] ?? 0.1;
+    g.gain.setTargetAtTime(0, t + len, release);
+    src.stop(t + len + release * 6);
   }
 
   // ── Klangbausteine ──
@@ -342,9 +318,9 @@ class BlocksAudio {
     src.stop(t + dur + 0.02);
   }
 
-  private kick(t: number, bus: AudioNode | null = this.musicBus, gain = 0.5): void {
+  private kick(t: number, bus: AudioNode, gain: number): void {
     const ctx = this.ctx;
-    if (!ctx || !bus) return;
+    if (!ctx) return;
     const o = ctx.createOscillator();
     o.type = "sine";
     o.frequency.setValueAtTime(140, t);
@@ -355,17 +331,6 @@ class BlocksAudio {
     o.connect(g).connect(bus);
     o.start(t);
     o.stop(t + 0.22);
-  }
-
-  private snare(t: number): void {
-    if (!this.musicBus) return;
-    this.noiseHit(t, 0.13, 0.16, "bandpass", 1900, this.musicBus);
-    this.tone("triangle", 190, t, 0.07, 0.08, this.musicBus);
-  }
-
-  private hat(t: number, gain: number): void {
-    if (!this.musicBus) return;
-    this.noiseHit(t, 0.04, gain, "highpass", 7500, this.musicBus);
   }
 
   // ── Soundeffekte ──
@@ -455,6 +420,21 @@ class BlocksAudio {
       this.tone("square", midiHz(n), r.t + dt, dt >= 0.55 ? 0.45 : 0.11, 0.05, r.bus),
     );
   }
+}
+
+/** Nachhall eines kleinen Raums */
+function smallRoom(ctx: AudioContext): AudioBuffer {
+  const n = Math.round(ctx.sampleRate * 0.9), buffer = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    let soft = 0;
+    for (let i = 0; i < n; i++) {
+      const x = i / n;
+      soft += (Math.random() * 2 - 1 - soft) * (0.6 - 0.45 * x);
+      data[i] = i < ctx.sampleRate * 0.01 ? 0 : soft * (1 - x) ** 3;
+    }
+  }
+  return buffer;
 }
 
 /** Ein gemeinsamer Audio-Kontext für die ganze Seite. */
