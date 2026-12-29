@@ -31,7 +31,7 @@ import RankPointsIcon from "@/components/RankPointsIcon";
 import SeasonTimeline, { type TimelineEvent } from "./SeasonTimeline";
 import { timelineStates } from "@/lib/series-timeline";
 import MyStandingCard, { type MyStanding } from "./MyStandingCard";
-import SectionTabs from "@/components/SectionTabs";
+import StandingsLayout from "./StandingsLayout";
 import { parseRanking, startsInLabel } from "@/lib/event-display";
 import { formatBerlinDate } from "@/lib/time";
 import EventCard from "@/components/events/EventCard";
@@ -433,20 +433,20 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   const finishedEventsAll = series.events
     .filter(e => e.status === "finished")
     .sort((a, b) => getEventEndedAt(b).getTime() - getEventEndedAt(a).getTime());
-  // Kürzlich beendete Events bleiben eine Zeit lang oben bei den anstehenden Events sichtbar,
-  // bevor sie in die eingeklappten "Vergangenen Events" wandern.
-  // "Fand nicht statt" hat kein Ergebnis — nicht oben hervorheben, gleich zu den vergangenen
-  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e) && !isNotHeld(e.completionData));
-  const finishedEvents = finishedEventsAll.filter(e => !recentlyFinishedEvents.includes(e));
-  // Max. 5 kommende Termine (laufende zuerst)
-  const upcomingEventIds = [
-    ...recentlyFinishedEvents,
-    ...activeEvents.slice(0, 5),
-    ...openEvents.slice(0, Math.max(0, 5 - activeEvents.length)),
-  ].map(e => e.id);
-  const pastEventIds = finishedEvents.map(e => e.id);
-  // Abgesagte kommende Termine bleiben sichtbar ("fällt aus"), damit niemand sie sucht (lib/event-cancel.ts)
-  const cancelledUpcoming = series.events.filter(e => e.status === "cancelled" && e.startAt > now).sort(byStart).slice(0, 3);
+  // Nächster Termin im Kopf der Seite, unabhängig davon, was in der Spalte steht
+  const nextEventId = (activeEvents.find(e => e.status === "active") ?? openEvents[0])?.id ?? null;
+  // Die Spalte zeigt höchstens drei Events: laufende, dann die nächsten Termine. Abgesagte bleiben dabei
+  // ("fällt aus"), damit niemand sie sucht (lib/event-cancel.ts).
+  const MAX_SHOWN_EVENTS = 3;
+  const cancelledUpcoming = series.events.filter(e => e.status === "cancelled" && e.startAt > now);
+  const nextEvents = [...activeEvents, ...[...openEvents, ...cancelledUpcoming].sort(byStart)].slice(0, MAX_SHOWN_EVENTS);
+  // Freie Plätze füllen kürzlich beendete Events, alle übrigen stehen eingeklappt unter "Vergangene Events".
+  // "Fand nicht statt" hat kein Ergebnis und gehört gleich dorthin.
+  const recentlyFinishedEvents = finishedEventsAll.filter(e => isRecentlyFinished(e) && !isNotHeld(e.completionData))
+    .slice(0, MAX_SHOWN_EVENTS - nextEvents.length);
+  const shownEvents = [...recentlyFinishedEvents, ...nextEvents];
+  const upcomingEventIds = shownEvents.filter(e => e.status !== "cancelled").map(e => e.id);
+  const pastEventIds = finishedEventsAll.filter(e => !recentlyFinishedEvents.includes(e)).map(e => e.id);
   const renderCancelled = (e: (typeof series.events)[number]) => (
     <div key={e.id} className="flex items-center gap-3 rounded-card border border-dashed border-red-800/40 bg-surface px-4 py-3">
       <div className="flex-1 min-w-0">
@@ -460,7 +460,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   // Kacheln wie auf /events (EventCard, Zeilen-Variante) — eigene Abfrage mit den Kachel-Relationen
   const [cardSources, viewer] = await Promise.all([
     prisma.event.findMany({
-      where: { id: { in: [...upcomingEventIds, ...pastEventIds] } },
+      where: { id: { in: [...upcomingEventIds, ...pastEventIds, ...(nextEventId ? [nextEventId] : [])] } },
       include: { ...EVENT_CARD_INCLUDE, streamingPartners: { include: { partner: { select: { id: true, name: true, twitchLogin: true, logoUrl: true } } } } },
     }),
     loadEventViewerContext(userId),
@@ -670,7 +670,6 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
   );
 
   // ── Kopf: nächster Termin ─────────────────────────────────────────────────
-  const nextEventId = (activeEvents.find(e => e.status === "active") ?? openEvents[0])?.id ?? null;
   const nextSource = nextEventId ? sourceById.get(nextEventId) ?? null : null;
   const nextCard = nextSource ? toEventCardData(nextSource, viewer, userId, now) : null;
   const nextStartsIn = nextSource ? startsInLabel(nextSource.startAt, now) : null;
@@ -763,25 +762,25 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
           {isArchived ? "Keine Ergebnisse" : "Noch keine Ergebnisse"}
         </div>
       )}
-      {standings.length > 0 && (
-        <FullStandingsToggle
-          rows={standings}
-          users={standingUsers}
-          statCols={statCfg.stats}
-          extraCols={fullExtraCols}
-          currentUserId={userId}
-          showPoints={showPoints}
-          lastEventDelta={hasDelta ? lastEventDelta : undefined}
-          lastEventTitle={gamePhaseCompleteEvents[0]?.title}
-          participationPoints={statCfg.participationPoints}
-          hasSpectatorTracking={hasSpectatorTracking}
-          dominionStreaks={dominionStreaks}
-          dominionThreshold={statCfg.dominionBonus?.threshold}
-          badges={standingBadges}
-          seasonBonus={seasonBonusByUser}
-        />
-      )}
     </div>
+  );
+  const seasonFullTable = standings.length > 0 && (
+    <FullStandingsToggle
+      rows={standings}
+      users={standingUsers}
+      statCols={statCfg.stats}
+      extraCols={fullExtraCols}
+      currentUserId={userId}
+      showPoints={showPoints}
+      lastEventDelta={hasDelta ? lastEventDelta : undefined}
+      lastEventTitle={gamePhaseCompleteEvents[0]?.title}
+      participationPoints={statCfg.participationPoints}
+      hasSpectatorTracking={hasSpectatorTracking}
+      dominionStreaks={dominionStreaks}
+      dominionThreshold={statCfg.dominionBonus?.threshold}
+      badges={standingBadges}
+      seasonBonus={seasonBonusByUser}
+    />
   );
   // Team-Tabelle (Team-Modus, lib/series-team-table.ts): sobald ein Termin mit Teams abgeschlossen ist
   // oder die Termin-Vorlage Teams vorsieht
@@ -796,24 +795,28 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       label: <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" /> Teams</span>,
       panel: <SeriesTeamTable rows={teamTable?.rows ?? []} terms={teamTable?.terms ?? 0} mySquadIds={mySquadIds} />,
     }] : []),
-    { key: "saison", label: isArchived ? "Endstand" : "Saison", panel: seasonTable },
+    { key: "saison", label: isArchived ? "Endstand" : "Saison", panel: seasonTable, wide: seasonFullTable },
     ...(showAllTime ? [{
       key: "all-time",
       label: <span className="inline-flex items-center gap-1"><Crown className="w-3 h-3" /> All-Time</span>,
       panel: (
         <div id="all-time" className="space-y-2 scroll-mt-24">
           <p className="text-xs text-subtle">{groupSeasons.length} Saisons zusammengezählt · Ø Platz aus den abgeschlossenen Saisons</p>
-          <FullStandingsToggle
-            rows={allTimeStandings}
-            users={allTimeUsers}
-            statCols={allTimeStatCols}
-            extraCols={allTimeExtraCols}
-            currentUserId={userId}
-            showPoints={showPoints}
-            hasSpectatorTracking={allTimeHasSpectatorTracking}
-            defaultExpanded
-          />
+          <SeriesStandingsTable rows={allTimeStandings} users={allTimeUsers} statCols={allTimeStatCols} extraCols={allTimeExtraCols}
+            currentUserId={userId} showPoints={showPoints} mode="compact" />
         </div>
+      ),
+      wide: (
+        <FullStandingsToggle
+          rows={allTimeStandings}
+          users={allTimeUsers}
+          statCols={allTimeStatCols}
+          extraCols={allTimeExtraCols}
+          currentUserId={userId}
+          showPoints={showPoints}
+          hasSpectatorTracking={allTimeHasSpectatorTracking}
+          defaultExpanded
+        />
       ),
     }] : []),
     ...(archivedSeasons.length > 0 ? [{
@@ -1062,28 +1065,24 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
       {/* ── Wanderpokal der Spielart ──────────────────────────────────────────── */}
       {seriesWanderpokal && <EventWanderpokalCard info={seriesWanderpokal} finished={false} series />}
 
-      {/* ── Tabelle (Reiter) | Dein Stand + Termine ───────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-        {/* Ist die Vollständige Tabelle offen, geht der Abschnitt über die ganze Breite, der Rest rutscht darunter */}
-        <section id="tabelle" aria-label="Tabelle" className="peer lg:col-span-3 lg:has-[[role=tabpanel]:not([hidden])_[data-full-table]]:col-span-5 lg:has-[>div>[data-full-table]]:col-span-5 space-y-3 min-w-0 scroll-mt-36">
-          <StandingsHeader info={scoringInfo} />
-          <SectionTabs ariaLabel="Tabelle" tabs={tableTabs} />
-        </section>
-
-        <div className="lg:col-span-2 lg:peer-has-[[role=tabpanel]:not([hidden])_[data-full-table]]:col-span-5 lg:peer-has-[>div>[data-full-table]]:col-span-5 space-y-5 min-w-0">
+      {/* ── Tabelle (Reiter) | Dein Stand + Termine, darunter die Vollständige Tabelle ── */}
+      <StandingsLayout
+        header={<StandingsHeader info={scoringInfo} />}
+        tabs={tableTabs}
+        aside={<>
           <div className="hidden lg:block">
             <MyStandingCard me={myStanding} loggedIn={!!userId} pointsLabel={showPoints ? "Punkte" : "Teilnahmen"} />
           </div>
           {!isArchived && (
             <div id="termine" className="scroll-mt-36">
-            <SeriesEventList
-              upcoming={[...upcomingEventIds.map(renderSeriesCard), ...cancelledUpcoming.map(renderCancelled)]}
-              past={pastEventIds.map(renderSeriesCard)}
-            />
+              <SeriesEventList
+                upcoming={shownEvents.map(e => e.status === "cancelled" ? renderCancelled(e) : renderSeriesCard(e.id))}
+                past={pastEventIds.map(renderSeriesCard)}
+              />
             </div>
           )}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* ── So funktioniert's: Regeln, Punktesystem ──────────────────────────── */}
       {series.rules && (

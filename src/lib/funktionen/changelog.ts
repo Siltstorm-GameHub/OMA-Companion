@@ -44,7 +44,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-29", feature: "eventreihen", kind: "update",
-    text: "Die Tabelle einer Eventreihe zeigt jetzt auf einen Blick Teilnahmen, Event-Siege und Tabellenpunkte. Die Vollständige Tabelle nutzt am PC die ganze Seitenbreite, damit du alle Statistiken gut lesen kannst.",
+    text: "Die Tabelle einer Eventreihe zeigt jetzt auf einen Blick Teilnahmen, Event-Siege und Tabellenpunkte. Die Vollständige Tabelle steht am PC jetzt unter den Events und nutzt die ganze Seitenbreite, damit du alle Statistiken gut lesen kannst. Bei den Events siehst du die nächsten drei.",
   },
   {
     date: "2026-12-29", feature: "omageddon", kind: "neu",

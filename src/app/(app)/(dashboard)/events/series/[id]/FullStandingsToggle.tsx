@@ -47,8 +47,7 @@ export default function FullStandingsToggle({ defaultExpanded, ...props }: Props
   const [open, setOpen] = useState(defaultExpanded ?? false);
 
   return (
-    // data-full-table: Die Reihenseite zieht den Tabellen-Abschnitt dann über die ganze Breite
-    <div className="space-y-3" data-full-table={open || undefined}>
+    <div className="space-y-3">
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex min-h-12 items-center gap-2 rounded-card border border-line bg-surface shadow-card px-5 hover:bg-surface-2 transition-colors group">
