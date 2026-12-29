@@ -2,18 +2,12 @@ import { updateQuestProgress } from "@/lib/quests";
 import { startOfBerlinDay } from "@/lib/time";
 import { prisma } from "./prisma";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
-import { registerOwnVoteCounter } from "./community-job-service";
 import { dispatchNotification } from "./notify-dispatch";
 import { plainExcerpt } from "./report-text";
-import type { VoteEvent } from "./score-engine";
 
 /**
- * Community-Board-Kommentare: generisches, job-übergreifendes Kommentar-Modell
- * für alle vier Feed-Typen (Report, Asset, Marketing-Post, Idee) — jeder darf
- * überall kommentieren, unabhängig vom eigenen Community-Job. Bewertungen auf
- * eigene Kommentare zählen zusätzlich in den Gehalts-Score des jeweils
- * aktuellen Community-Jobs des Kommentators, siehe `countCommentVoteScore`
- * (registriert in journalist/fotograf/marketing-manager/visionaer-service.ts).
+ * Community-Board-Kommentare: ein gemeinsames Kommentar-Modell für alle
+ * Feed-Typen — jeder darf überall kommentieren.
  */
 
 export const COMMENT_ENTITY_TYPES = ["report", "idea", "guide", "proposal"] as const;
@@ -115,51 +109,6 @@ export async function unvoteComment(voterId: string, commentId: string): Promise
   await prisma.communityBoardCommentVote.deleteMany({ where: { commentId, voterId } });
   return { ok: true };
 }
-
-/**
- * Anzahl gültiger (nicht selbst, nicht angefochten-überstimmt) Bewertungen,
- * die die Kommentare dieses Users diese Woche erhalten haben — wird von jedem
- * Community-Job-Score-Resolver mit eingerechnet, da Kommentieren nicht an
- * einen bestimmten Job gebunden ist (siehe Modul-Kommentar oben).
- */
-export async function countCommentVoteScore(userId: string, weekStart: Date, weekEnd: Date): Promise<number> {
-  return prisma.communityBoardCommentVote.count({
-    where: {
-      comment: { authorId: userId },
-      createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-}
-
-/** Wie {@link countCommentVoteScore}, aber als einzelne Stimmen (für Deckel und Punkte-Aufschlüsselung). */
-export async function commentVoteEvents(userId: string, weekStart: Date, weekEnd: Date): Promise<VoteEvent[]> {
-  const votes = await prisma.communityBoardCommentVote.findMany({
-    where: {
-      comment: { authorId: userId }, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-    select: { voterId: true, commentId: true, createdAt: true },
-  });
-  return votes.map(v => ({ voterId: v.voterId, itemKey: `comment:${v.commentId}`, points: 1, createdAt: v.createdAt }));
-}
-
-/** Für den Aktivitäts-Bonus: Bewertungen, die dieser User diese Woche auf fremde Kommentare abgegeben hat. */
-async function countOwnCommentVotes(userId: string, weekStart: Date, weekEnd: Date): Promise<number> {
-  return prisma.communityBoardCommentVote.count({
-    where: {
-      voterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-}
-
-// ── Anbindung ans Community-Job-Gehaltssystem ────────────────────────────────
-// Nur der Aktivitäts-Bonus (Stimmen, die man selbst abgegeben hat) wird hier
-// zentral registriert — der Score-Anteil aus erhaltenen Kommentar-Bewertungen
-// wird von jedem Job-Score-Resolver einzeln über `countCommentVoteScore`
-// eingerechnet, da `registerScoreResolver` pro Job-Key nur einen Resolver kennt.
-registerOwnVoteCounter(countOwnCommentVotes);
 
 async function notifyIdeaComment(ideaId: string, commenterId: string, body: string): Promise<void> {
   const idea = await prisma.communityIdea.findUnique({ where: { id: ideaId }, select: { authorId: true, title: true } });

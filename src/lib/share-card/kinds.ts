@@ -25,6 +25,19 @@ export const SHARE_FORMATS: Record<ShareFormat, { width: number; height: number;
   post:  { width: 1080, height: 1350, safeTop: 72,  safeBottom: 64,  label: "Beitrag" },
 };
 
+/** Ein Bild zur Auswahl im Teilen-Dialog (Antwort von /api/share/<kind>/<id>/pages) */
+export interface SharePage {
+  label:  string;
+  params: Record<string, string>;
+  /** Beim Öffnen schon ausgewählt */
+  on:     boolean;
+}
+export interface SharePagesResponse {
+  pages: SharePage[];
+  /** Animierter Verlauf fürs Reel verfügbar (nur Reihen); ersetzt dort die Folie p=verlauf */
+  race:  boolean;
+}
+
 export const SHARE_ACTIONS = ["share", "download", "copy", "visit"] as const;
 export type ShareAction = (typeof SHARE_ACTIONS)[number];
 

@@ -284,6 +284,7 @@ export function FeedbackCard({ fb, isTeam, isAdmin, onChange }: { fb: FeedbackDT
         <span className={`rounded-full px-2 py-0.5 font-semibold ${KIND_STYLE[fb.kind]}`}>{def.label}</span>
         {fb.kind !== "praise" && <span className={`rounded-full px-2 py-0.5 font-semibold ${statusStyle(fb.kind, fb.status)}`}>{feedbackStatusLabel(fb.kind, fb.status)}</span>}
         <span>#{fb.id} · {fb.author} · {fmt(fb.createdAt)}</span>
+        {fb.newReply && <span className="rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary-fg">Neue Antwort</span>}
         {fb.hidden && <span className="inline-flex items-center gap-1 text-warning"><EyeOff className="size-3" /> ausgeblendet</span>}
       </div>
       <p className="whitespace-pre-line text-sm text-fg">{fb.body}</p>
@@ -334,6 +335,13 @@ export function FeedbackCard({ fb, isTeam, isAdmin, onChange }: { fb: FeedbackDT
         <button onClick={() => setReplying((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
           <MessageCircle className="size-3" /> Antworten
         </button>
+        {fb.newReply && (
+          <button disabled={busy} onClick={() => act(() => api(`/api/funktionen/feedback/${fb.id}`, "PATCH", { replySeen: true }), "Als gesehen markiert")}
+            title="Nimmt die neue Antwort aus dem Team-Postfach, ohne zu antworten"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
+            <Check className="size-3" /> Gesehen
+          </button>
+        )}
         {(fb.mine || isAdmin) && (
           <button onClick={() => window.confirm("Diesen Beitrag löschen?") && act(() => api(`/api/funktionen/feedback/${fb.id}`, "DELETE"), "Gelöscht")}
             className="ml-auto rounded p-1 text-subtle hover:text-danger" aria-label="Löschen">

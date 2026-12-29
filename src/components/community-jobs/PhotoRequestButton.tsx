@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 
 /** "Bild anfragen": kurzer Wunsch an die Fotografen (für Werbe-Posts, Anleitungen, Ideen …). Der Fotograf erfüllt ihn per Upload. */
-export default function PhotoRequestButton({ eventId, defaultText = "", label = "Bild bei den Fotografen anfragen", requesterJob }: {
+export default function PhotoRequestButton({ eventId, defaultText = "", label = "Bild bei den anderen anfragen", requesterJob }: {
   eventId?: string; defaultText?: string; label?: string;
   /** Job-Tab, aus dem heraus angefragt wird (nur zur Anzeige beim Fotografen). */
   requesterJob?: string;
@@ -22,7 +22,7 @@ export default function PhotoRequestButton({ eventId, defaultText = "", label = 
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
-      toast.success("Bildwunsch an die Fotografen geschickt");
+      toast.success("Bildwunsch verschickt");
       setOpen(false);
       setText(defaultText);
     } catch (err) {

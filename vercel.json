@@ -43,7 +43,7 @@
       "schedule": "0 17 * * *"
     },
     {
-      "path": "/api/cron/community-job-payout",
+      "path": "/api/cron/community-board",
       "schedule": "0 8 * * *"
     },
     {

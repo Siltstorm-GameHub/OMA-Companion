@@ -15,7 +15,8 @@ import { FOOD_TINT } from "./house";
 import { FRIENDS } from "./friends";
 import { Ambience, WALL_VIEW, type Mode, type ParticleOptions } from "./ambience";
 import { VIEW } from "./coach";
-import { GROUND_MARGIN, groundSvg, ROOM_LIGHT, RUG_LOGO_SIZE } from "./rooms";
+import { GROUND_MARGIN, groundSvg, ROOM_LIGHT } from "./rooms";
+import { RUG_LOGO_SIZE } from "./rugs";
 import { RUG_LOGO } from "./rug-logo";
 import { Quality, QUALITY } from "./quality";
 import { FLASH_SPRITES, MENU_ONLY, SPRITE_DEFS, STORY_ONLY, TRIP_ONLY, type SpriteName } from "./sprites";
@@ -980,9 +981,9 @@ export class GameRenderer {
     if (g.curve) this.drawCurve(g.curve);
   }
 
-  /** Die drei Gründer sitzen und stehen dabei. Wer selbst gespielt wird, fehlt im Raum */
+  /** Die drei Gründer sitzen und stehen dabei, aber nur in ihrer eigenen Kampagne. Wer selbst gespielt wird, fehlt im Raum */
   private drawFriends(g: OmageddonEngine): void {
-    const list = (g.scenario.friends !== false && this.room && FRIENDS[this.room]) || [];
+    const list = (g.scenarioId === "kaffeefahrt" && !g.endless && !g.custom && this.room && FRIENDS[this.room]) || [];
     list.forEach((f, i) => {
       const pics = this.tex.frames[f.pose];
       if (f.id === g.hero || !pics) return;

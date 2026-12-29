@@ -477,8 +477,6 @@ export interface ScenarioDef {
   /** Sprüche des Gegenspielers im Endlos-Modus */
   endlessLines: string[];
   waves: WaveDef[];
-  /** false: Die Gründer sitzen nicht mit in den Räumen (nur Workshop, campaign.ts) */
-  friends?: boolean;
 }
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {

@@ -1,9 +1,8 @@
 import { clipExists } from "./board-clips";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
-import type { ScoreStream } from "./score-engine";
-import { canWorkCommunityJobs, recordContribution, overLimitNotice } from "./community-job-access";
-import { registerOwnVoteCounter, getWeekBounds } from "./community-job-service";
+import { canWorkCommunityJobs, recordContribution } from "./community-job-access";
+import { getWeekBounds } from "./week-bounds";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { announceCommunityJobContent } from "./discord-community-jobs";
 import { getCommunityJob, CONTENT_CREATOR_KEY } from "./community-jobs";
@@ -59,7 +58,7 @@ async function validateSeries(authorId: string, seriesId: string | null | undefi
  * Board, keine Bewertung, kein Discord-Post) und später veröffentlicht werden.
  */
 
-/** Seit der Zusammenlegung: Beiträge zählen für den Content Creator (Gehalt, Tageslimit, Ankündigungskanal). */
+/** Seit der Zusammenlegung: Beiträge laufen unter dem Content Creator (Ankündigungskanal). */
 const JOB_KEY = CONTENT_CREATOR_KEY;
 
 /** Offene Jobs: jeder (nicht gelöschte) User darf als Journalist schreiben. */
@@ -194,14 +193,14 @@ async function validateReportRefs(data: Partial<ReportInput>): Promise<string | 
   return null;
 }
 
-export type CreateReportResult = { ok: true; reportId: string; notice?: string } | { error: string };
+export type CreateReportResult = { ok: true; reportId: string } | { error: string };
 
 /** `draft: true` speichert nur einen Entwurf (kein Discord-Post, zählt nicht als Beitrag für die Aktivität). */
 export async function createReport(
   authorId: string,
   data: ReportInput & { draft?: boolean },
 ): Promise<CreateReportResult> {
-  if (!(await requireActiveJournalist(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveJournalist(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const invalid = (await validateReportRefs(data)) ?? (await validateSeries(authorId, data.seriesId)) ?? (await validatePostExtras(authorId, data));
   if (invalid) return { error: invalid };
   if (data.poll) {
@@ -226,18 +225,17 @@ export async function createReport(
   if (data.media?.length) await syncReportMedia(report.id, authorId, data.eventId || null, data.media, data.albumId);
   if (data.poll) await savePollForReport(report.id, data.eventId || null, data.poll);
   const displayTitle = postDisplayTitle({ title: data.title, bodyMarkdown: data.bodyMarkdown, mediaCount: data.media?.length });
-  const notice = isDraft ? undefined : await afterPublish(report.id, authorId, displayTitle, data.bodyMarkdown, data.category ?? null);
+  if (!isDraft) await afterPublish(report.id, authorId, displayTitle, data.bodyMarkdown, data.category ?? null);
   if (!isDraft) await afterPublishExtras(report.id, authorId, data.trainingSessionId || null, data.photoRequestId);
   if (data.coverAssetId && !data.gameCoverUrl && !isDraft) notifyAssetUsed(data.coverAssetId, authorId, "report", displayTitle, reportPath(report.id)).catch(() => {});
-  return { ok: true, reportId: report.id, notice };
+  return { ok: true, reportId: report.id };
 }
 
-/** Gemeinsam für "direkt veröffentlicht" und "Entwurf veröffentlicht": Tageslimit buchen + Discord-Ankündigung. Gibt ggf. einen Limit-Hinweis zurück. */
-async function afterPublish(reportId: string, authorId: string, title: string, body: string, category: string | null): Promise<string | undefined> {
-  const booked = await recordContribution(authorId, JOB_KEY, "report", [reportId]);
+/** Gemeinsam für "direkt veröffentlicht" und "Entwurf veröffentlicht": Beitrag vermerken + Discord-Ankündigung. */
+async function afterPublish(reportId: string, authorId: string, title: string, body: string, category: string | null): Promise<void> {
+  await recordContribution(authorId, JOB_KEY, "report", [reportId]);
   announceAndStore(reportId, authorId, title, body, category).catch(() => {});
   notifyMentions(reportId, authorId, title, body).catch(() => {});
-  return overLimitNotice(booked);
 }
 
 async function announceAndStore(reportId: string, authorId: string, title: string, body: string, category: string | null): Promise<void> {
@@ -267,19 +265,19 @@ export async function publishReport(authorId: string, reportId: string, opts: { 
   if (!report) return { error: "Bericht nicht gefunden" };
   if (report.authorId !== authorId && !opts.isAdmin) return { error: "Keine Berechtigung, diesen Bericht zu veröffentlichen" };
   if (!report.isDraft) return { error: "Bericht ist bereits veröffentlicht" };
-  if (!(await requireActiveJournalist(report.authorId))) return { error: "Community-Jobs sind für dieses Konto nicht verfügbar" };
+  if (!(await requireActiveJournalist(report.authorId))) return { error: "Das ist für dieses Konto nicht verfügbar" };
 
   await prisma.jobReport.update({ where: { id: reportId }, data: { isDraft: false, publishedAt: new Date(), scheduledAt: null } });
   const mediaCount = await prisma.jobMediaAsset.count({ where: { reportId } });
-  const notice = await afterPublish(reportId, report.authorId, postDisplayTitle({ ...report, mediaCount }), report.bodyMarkdown, report.category);
+  await afterPublish(reportId, report.authorId, postDisplayTitle({ ...report, mediaCount }), report.bodyMarkdown, report.category);
   await afterPublishExtras(reportId, report.authorId, report.trainingSessionId);
-  return { ok: true, notice };
+  return { ok: true };
 }
 
 /**
  * Geplante Beiträge veröffentlichen, deren Zeitpunkt erreicht ist. Es gibt keinen Minuten-Cron —
  * deshalb lazy beim Laden von Dashboard/Event-Seiten/Board (siehe event-lifecycle.ts, community-board)
- * und zusätzlich im täglichen Community-Job-Cron. Jeder Beitrag wird atomar "beansprucht", damit er
+ * und zusätzlich im täglichen Cron des Community-Boards. Jeder Beitrag wird atomar "beansprucht", damit er
  * bei gleichzeitigen Aufrufen nur einmal veröffentlicht und angekündigt wird.
  */
 let lastScheduledCheck = 0;
@@ -331,13 +329,13 @@ export async function getReportForViewer(viewerId: string, reportId: string, opt
   return { ...rest, poll: editPoll };
 }
 
-export type ContributeResult = { ok: true; contributionId: string; notice?: string } | { error: string };
+export type ContributeResult = { ok: true; contributionId: string } | { error: string };
 
 /** Jeder aktive Journalist darf frei, ohne Freigabe des Original-Autors, ergänzen. */
 export async function addContribution(
   authorId: string, reportId: string, bodyMarkdown: string,
 ): Promise<ContributeResult> {
-  if (!(await requireActiveJournalist(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveJournalist(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   if (!bodyMarkdown.trim()) return { error: "Text erforderlich" };
   if (bodyMarkdown.length > CONTRIBUTION_MAX) return { error: `Ergänzung ist zu lang (max. ${CONTRIBUTION_MAX} Zeichen)` };
 
@@ -347,7 +345,7 @@ export async function addContribution(
   const contribution = await prisma.jobReportContribution.create({
     data: { reportId, authorId, bodyMarkdown: bodyMarkdown.trim() },
   });
-  const booked = await recordContribution(authorId, JOB_KEY, "contribution", [contribution.id]);
+  await recordContribution(authorId, JOB_KEY, "contribution", [contribution.id]);
 
   // Autor benachrichtigen + in der Ergänzung genannte Personen (der Autor selbst bekommt nur die Ergänzungs-Nachricht).
   const authorName = await userDisplayName(authorId);
@@ -358,10 +356,10 @@ export async function addContribution(
     const existing = await prisma.user.findMany({ where: { id: { in: mentioned } }, select: { id: true } });
     if (existing.length > 0) dispatchNotification("report_mention", { users: existing.map(u => u.id), placeholders }).catch(() => {});
   }
-  return { ok: true, contributionId: contribution.id, notice: overLimitNotice(booked) };
+  return { ok: true, contributionId: contribution.id };
 }
 
-export type MutationResult = { ok: true; notice?: string } | { error: string };
+export type MutationResult = { ok: true } | { error: string };
 
 /**
  * Autor ODER Admin (isAdmin) darf bearbeiten. `bodyMarkdown` ist bewusst optional
@@ -524,7 +522,7 @@ export async function getJournalistStats(userId: string) {
       where: { authorId: userId, isDraft: false },
       select: {
         id: true, title: true, bodyMarkdown: true, category: true, publishedAt: true, template: true, adminConfirmedPosted: true,
-        coverAssetId: true, gameCoverUrl: true, countsForScore: true,
+        coverAssetId: true, gameCoverUrl: true,
         _count: { select: { votes: true, contributions: true, media: true } },
       },
     }),
@@ -566,7 +564,6 @@ export async function getJournalistStats(userId: string) {
     averageVotesWithMedia: avgOf(reports.filter(r => r._count.media > 0 || !!r.coverAssetId || !!r.gameCoverUrl)),
     averageVotesWithoutMedia: avgOf(reports.filter(r => r._count.media === 0 && !r.coverAssetId && !r.gameCoverUrl)),
     externallyPosted: reports.filter(r => r.adminConfirmedPosted).length,
-    overDailyLimit: reports.filter(r => !r.countsForScore).length,
     mediaUsedByOthers,
     averageVotes: reports.length > 0 ? totalVotes / reports.length : 0,
     votesThisWeek: recentVotes.filter(v => v.createdAt >= weekStart && v.createdAt < weekEnd).length,
@@ -576,47 +573,6 @@ export async function getJournalistStats(userId: string) {
     categories: [...byCategory.entries()].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
   };
 }
-
-// ── Anbindung ans Community-Job-Gehaltssystem ────────────────────────────────
-
-/** Score-Quellen dieses Bereichs — der Content Creator (content-creator-service.ts) rechnet alle Bereiche zusammen. */
-export async function journalistScoreStreams(userId: string, weekStart: Date, weekEnd: Date): Promise<ScoreStream[]> {
-  const week = { gte: weekStart, lt: weekEnd };
-  const valid = { OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" as const } }] };
-  // Kommentar-Daumen zählen nicht mehr fürs Gehalt; nur Inhalte innerhalb des Tageslimits (countsForScore) zählen.
-  const [reportVotes, contributionVotes] = await Promise.all([
-    prisma.jobReportVote.findMany({
-      where: { report: { authorId: userId, hiddenByAdminAt: null, countsForScore: true }, createdAt: week, ...valid },
-      select: { voterId: true, reportId: true, createdAt: true },
-    }),
-    prisma.jobReportContributionVote.findMany({
-      where: { contribution: { authorId: userId, countsForScore: true, report: { hiddenByAdminAt: null } }, createdAt: week, ...valid },
-      select: { voterId: true, contributionId: true, createdAt: true },
-    }),
-  ]);
-  return [
-    { key: "reports", label: "Daumen auf Beiträge", unit: "thumb", events: reportVotes.map(v => ({ voterId: v.voterId, itemKey: `report:${v.reportId}`, points: 1, createdAt: v.createdAt })) },
-    { key: "contributions", label: "Daumen auf Ergänzungen", unit: "thumb", events: contributionVotes.map(v => ({ voterId: v.voterId, itemKey: `contribution:${v.contributionId}`, points: 1, createdAt: v.createdAt })) },
-  ];
-}
-
-registerOwnVoteCounter(async (userId, weekStart, weekEnd) => {
-  const [reportVotes, contributionVotes] = await Promise.all([
-    prisma.jobReportVote.count({
-      where: {
-        voterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-        OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-      },
-    }),
-    prisma.jobReportContributionVote.count({
-      where: {
-        voterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-        OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-      },
-    }),
-  ]);
-  return reportVotes + contributionVotes;
-});
 
 // ── Reihen ───────────────────────────────────────────────────────────────────
 
@@ -630,7 +586,7 @@ export async function listMySeries(authorId: string) {
 }
 
 export async function createSeries(authorId: string, title: string): Promise<{ ok: true; seriesId: string } | { error: string }> {
-  if (!(await requireActiveJournalist(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveJournalist(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const t = title.trim();
   if (!t) return { error: "Titel erforderlich" };
   if (t.length > SERIES_TITLE_MAX) return { error: `Titel ist zu lang (max. ${SERIES_TITLE_MAX} Zeichen)` };

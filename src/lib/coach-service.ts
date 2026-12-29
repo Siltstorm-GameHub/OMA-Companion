@@ -1,14 +1,11 @@
 import { randomUUID } from "crypto";
 import { prisma } from "./prisma";
-import { registerScoreResolver, registerScoreBreakdown, registerOwnVoteCounter, getWeekBounds } from "./community-job-service";
-import { scoreStreams, finalizeBreakdown, starsToPoints, type ScoreBreakdown, type Bonus } from "./score-engine";
-import { collabBonuses } from "./collab-bonus";
+import { getWeekBounds } from "./week-bounds";
 import { dispatchNotification } from "./notify-dispatch";
-import { guideVoteEvents } from "./coach-guide-service";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { DISCORD_COLORS } from "./discord-colors";
 import { formatBerlinDateTime } from "./time";
-import { canWorkCommunityJobs, recordContribution, overLimitNotice, listKnownCoaches } from "./community-job-access";
+import { canWorkCommunityJobs, recordContribution, listKnownCoaches } from "./community-job-access";
 
 /**
  * Coach/Manager: erstellt Trainings-Termine für neue/unerfahrene Spieler und
@@ -31,7 +28,7 @@ async function isKnownCoach(userId: string): Promise<boolean> {
   return coaches.some(c => c.userId === userId);
 }
 
-export type CreateSessionResult = { ok: true; sessionId: string; sessionIds: string[]; notice?: string } | { error: string };
+export type CreateSessionResult = { ok: true; sessionId: string; sessionIds: string[] } | { error: string };
 
 const MAX_SERIES_WEEKS = 8;
 
@@ -64,7 +61,7 @@ export async function createTrainingSession(
     repeatWeeks?: number;
   },
 ): Promise<CreateSessionResult> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   if (!data.title.trim()) return { error: "Titel erforderlich" };
   if (Number.isNaN(data.startAt.getTime()) || data.startAt.getTime() < Date.now()) return { error: "Termin muss in der Zukunft liegen" };
   if (data.capacity != null && (!Number.isInteger(data.capacity) || data.capacity < 1)) return { error: "Kapazität muss mindestens 1 sein" };
@@ -84,8 +81,8 @@ export async function createTrainingSession(
       },
     }));
   }
-  // Eine Termin-Serie zählt als EIN Beitrag gegen das Tageslimit.
-  const booked = await recordContribution(coachId, JOB_KEY, "training", sessions.map(s => s.id));
+  // Eine Termin-Serie ist EIN Beitrag.
+  await recordContribution(coachId, JOB_KEY, "training", sessions.map(s => s.id));
 
   // Anders als die anderen Jobs bekommt der Coach keinen festen Admin-Kanal
   // (siehe Discord-Anbindung im Plan — Coach nutzt Sterne-Bewertung statt
@@ -110,7 +107,7 @@ export async function createTrainingSession(
     }).catch(() => {});
   }
 
-  return { ok: true, sessionId: sessions[0].id, sessionIds: sessions.map(s => s.id), notice: overLimitNotice(booked) };
+  return { ok: true, sessionId: sessions[0].id, sessionIds: sessions.map(s => s.id) };
 }
 
 export type SignupResult = { ok: true } | { error: string };
@@ -402,61 +399,6 @@ function validateRatingInput(raterId: string, coachId: string, stars: number, re
   return null;
 }
 
-// ── Anbindung ans Community-Job-Gehaltssystem ────────────────────────────────
-
-/**
- * Score = Ø Sterne × Anzahl gültiger Bewertungen diese Woche (siehe Plan-Gehaltsstufen)
- * PLUS Anwesenheit: 0,5 Punkte je vom Coach als anwesend eingetragenem Teilnehmer der
- * Termine dieser Woche, gedeckelt bei 10 Teilnehmern (= max. 5 Punkte),
- * PLUS 1 Punkt je Daumen-hoch auf seine Anleitungen im Community-Board. So zählt auch
- * tatsächliches Coachen, nicht nur das Einsammeln von Bewertungen — der Deckel begrenzt
- * Missbrauch durch selbst eingetragene Anwesenheit.
- */
-const ATTENDANCE_POINTS_PER_PERSON = 0.5;
-const ATTENDANCE_COUNTED_MAX = 10;
-
-async function scoreBreakdown(userId: string, weekStart: Date, weekEnd: Date): Promise<ScoreBreakdown> {
-  const [ratings, attended, guideVotes] = await Promise.all([
-    prisma.coachRating.findMany({
-      where: {
-        coachId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-        AND: [
-          { OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }] },
-          // Bewertungen zu Terminen über dem Tageslimit zählen nicht; Ad-hoc-Bewertungen (ohne Termin) schon.
-          { OR: [{ trainingSessionId: null }, { trainingSession: { countsForScore: true } }] },
-        ],
-      },
-      select: { raterId: true, trainingSessionId: true, stars: true, createdAt: true },
-    }),
-    prisma.coachTrainingSignup.count({
-      where: { attended: true, session: { coachId: userId, countsForScore: true, startAt: { gte: weekStart, lt: weekEnd } } },
-    }),
-    guideVoteEvents(userId, weekStart, weekEnd),
-  ]);
-  // Sterne werden umgerechnet (4–5 = +1, 3 = 0, 1–2 = −1). Ein "Beitrag" ist hier ein Trainings-Termin bzw. die Ad-hoc-Hilfe.
-  const scored = scoreStreams([
-    { key: "ratings", label: "Bewertungen als Coach", unit: "stars", events: ratings.map(r => ({ voterId: r.raterId, itemKey: `session:${r.trainingSessionId ?? "adhoc"}`, points: starsToPoints(r.stars), createdAt: r.createdAt })) },
-    { key: "guides", label: "Daumen auf Anleitungen", unit: "thumb", events: guideVotes },
-  ]);
-  const bonuses: Bonus[] = [];
-  const attendancePoints = Math.min(attended, ATTENDANCE_COUNTED_MAX) * ATTENDANCE_POINTS_PER_PERSON;
-  if (attendancePoints > 0) bonuses.push({ key: "attendance", label: `Anwesenheit bei deinen Terminen (${Math.min(attended, ATTENDANCE_COUNTED_MAX)} Personen)`, points: attendancePoints });
-  bonuses.push(...await collabBonuses(JOB_KEY, userId, weekStart, weekEnd, scored.base));
-  return finalizeBreakdown(JOB_KEY, weekStart, weekEnd, scored, bonuses);
-}
-
-registerScoreResolver(JOB_KEY, async (userId, weekStart, weekEnd) => (await scoreBreakdown(userId, weekStart, weekEnd)).total);
-registerScoreBreakdown(JOB_KEY, scoreBreakdown);
-
-registerOwnVoteCounter(async (userId, weekStart, weekEnd) => {
-  return prisma.coachRating.count({
-    where: {
-      raterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-});
-
 // ── Benachrichtigungen an Teilnehmer ─────────────────────────────────────────
 
 async function coachDisplayName(coachId: string): Promise<string> {
@@ -504,7 +446,7 @@ export async function markAttendance(
 export async function setAvailability(
   coachId: string, minutes: number | null, discordChannelId?: string,
 ): Promise<{ ok: true; availableUntil: string | null } | { error: string }> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   if (minutes !== null && (!Number.isInteger(minutes) || minutes < 15 || minutes > 480)) {
     return { error: "Dauer muss zwischen 15 Minuten und 8 Stunden liegen" };
   }
@@ -547,7 +489,7 @@ export async function listMentees(coachId: string) {
 }
 
 export async function addMentee(coachId: string, menteeId: string, note?: string): Promise<MutationResult> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   if (menteeId === coachId) return { error: "Du kannst dich nicht selbst als Mentee hinzufügen" };
   const user = await prisma.user.findUnique({ where: { id: menteeId }, select: { id: true } });
   if (!user) return { error: "Spieler nicht gefunden" };
@@ -572,7 +514,7 @@ export async function removeMentee(coachId: string, id: string): Promise<Mutatio
 
 // ── Auswertung + Wochenziel ──────────────────────────────────────────────────
 
-/** Mindestens so viele eigene Termine pro Woche gelten als Wochenziel (rein informativ, kein Einfluss aufs Gehalt). */
+/** Mindestens so viele eigene Termine pro Woche gelten als Wochenziel (rein informativ). */
 export const WEEKLY_SESSION_GOAL = 1;
 
 export async function getCoachStats(coachId: string) {
@@ -758,7 +700,7 @@ async function recordOutreach(coachId: string, userId: string, kind: string): Pr
 }
 
 export async function sendWelcome(coachId: string, userId: string, message?: string): Promise<MutationResult> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   if (userId === coachId) return { error: "Ungültiger Empfänger" };
   if (!(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) return { error: "Spieler nicht gefunden" };
   const text = message?.trim() || "Schön, dass du da bist! Ich helfe beim Einstieg — wenn du Fragen hast, nutze im Community-Board einfach „Hilfe anfragen“.";
@@ -772,7 +714,7 @@ export async function sendWelcome(coachId: string, userId: string, message?: str
 }
 
 export async function inviteToSession(coachId: string, userId: string, sessionId: string): Promise<MutationResult> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const session = await prisma.coachTrainingSession.findUnique({ where: { id: sessionId } });
   if (!session || session.coachId !== coachId) return { error: "Termin nicht gefunden" };
   if (session.startAt.getTime() < Date.now()) return { error: "Termin hat bereits begonnen" };
@@ -789,7 +731,7 @@ const SPECIALTIES_MAX = 6;
 const SPECIALTY_LENGTH_MAX = 30;
 
 export async function setSpecialties(coachId: string, list: string[]): Promise<{ ok: true; specialties: string[] } | { error: string }> {
-  if (!(await requireActiveCoach(coachId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(coachId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const seen = new Set<string>();
   const specialties: string[] = [];
   for (const raw of list) {

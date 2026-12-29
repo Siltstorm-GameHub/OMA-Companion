@@ -59,7 +59,7 @@ function NavList({ groups, pathname, counts, onNavigate }: { groups: AdminNavGro
               return (
                 <li key={i.key}>
                   <ItemLink item={i} active={isActive} count={itemCount(i, counts)} onNavigate={onNavigate} />
-                  {/* Unterseiten (z.B. Community-Jobs) klappen auf, sobald der Punkt aktiv ist */}
+                  {/* Unterseiten (z.B. OMAgeddon) klappen auf, sobald der Punkt aktiv ist */}
                   {isActive && i.children && (
                     <ul className="mt-0.5 mb-1 ml-[1.15rem] border-l border-line pl-2 space-y-0.5">
                       {i.children.map((c) => {
@@ -172,7 +172,7 @@ export default function AdminNav({ role, placement = "page" }: {
 
   if (!isStaff) return null;
   const total = itemCount({ key: "all", href: "", label: "", icon: "", minRole: "moderator",
-    counts: ["serverApplications", "gameSuggestions", "jobDisputes"] }, counts);
+    counts: ["serverApplications", "gameSuggestions"] }, counts);
 
   // Desktop: Liste in der App-Seitenleiste (components/shell/Sidebar.tsx)
   if (placement === "sidebar") {

@@ -1,7 +1,7 @@
 // sharp wird erst beim ersten Rendern geladen (nicht beim Import): diese Datei hängt über
 // discord-events/event-publish an mehreren Seiten. Fehlen dort die nativen Binaries, scheitert so
 // nur die Cover-Erzeugung (Aufrufer fangen das ab) statt der ganzen Seite.
-type SharpFn = typeof import("sharp").default;
+type SharpFn = typeof import("sharp");
 let sharpPromise: Promise<SharpFn> | null = null;
 function loadSharp(): Promise<SharpFn> {
   sharpPromise ??= import("sharp").then((m) => m.default);

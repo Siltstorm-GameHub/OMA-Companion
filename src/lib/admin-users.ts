@@ -40,7 +40,7 @@ export const USER_SORTS: { key: UserSort; label: string }[] = [
 
 export const ROLE_INFO: Record<string, { label: string; rights: string }> = {
   user: { label: "Mitglied", rights: "Normale Rechte: eigene Events im Rahmen der Limits, Ergebnisse melden, Shop." },
-  moderator: { label: "Moderator", rights: "Verwaltet alle Events, moderiert Clips, Jobs und Spieleliste. Keine Einstellungen, Rollen oder Münzen." },
+  moderator: { label: "Moderator", rights: "Verwaltet alle Events, moderiert Community-Board, Clips und Spieleliste. Keine Einstellungen, Rollen oder Münzen." },
   admin: { label: "Admin", rights: "Voller Zugriff: Rollen, Münzen, Shop, Benachrichtigungen und alle Einstellungen." },
 };
 

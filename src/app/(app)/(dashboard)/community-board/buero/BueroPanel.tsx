@@ -1,13 +1,12 @@
 "use client";
 import { formatFixed } from "@/lib/format-number";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { TrendingUp } from "@/components/icons";
 import { Sparkles, ImagePlus } from "@/components/icons";
 import { ChevronRight, ChevronDown } from "@/components/icons";
 import { Server as ServerIcon } from "@/components/icons";
-import { Briefcase, Coins, ThumbsUp, Loader2, Newspaper, Megaphone, GraduationCap, Lightbulb, X, Wrench, Wallet, CalendarDays, Tag, Rocket, BookOpen, Star, Copy } from "@/components/icons";
+import { Briefcase, ThumbsUp, Loader2, Newspaper, Megaphone, GraduationCap, Lightbulb, X, Wrench, CalendarDays, Tag, Rocket, BookOpen, Star, Copy } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
@@ -22,7 +21,6 @@ import IdeaForm from "@/components/community-jobs/IdeaForm";
 import GuideForm from "@/components/community-jobs/GuideForm";
 import { useRouter } from "next/navigation";
 import { stashCompose } from "../compose";
-import ScoreBreakdownBlock from "@/components/community-jobs/ScoreBreakdownBlock";
 import MarkdownLite from "@/components/community-jobs/MarkdownLite";
 import { isGameCoverUrl } from "@/lib/game-cover-url";
 import { ideaLifecycleMeta, ideaCategoryLabel } from "@/lib/idea-lifecycle";
@@ -35,11 +33,11 @@ import {
 import GameCover from "@/components/GameCover";
 import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
 import { isVideoUrl } from "@/lib/upload-limits";
-import DisputeVotesModal from "@/components/community-jobs/DisputeVotesModal";
+import VotesModal from "@/components/community-jobs/VotesModal";
 import { NumberInput } from "@/components/ui/NumberInput";
 
 /**
- * Büro der Community-Jobs (Reiter "Büro" im Community-Board, /community-board/buero): Gehalt, Empfehlungen,
+ * Büro (Reiter "Büro" im Community-Board, /community-board/buero) — das Studio für Beiträge: Empfehlungen,
  * Bildwünsche, Kampagnen, eigene Beiträge und Entwürfe, Coaching. Bis 2026-11 lag das im Profil.
  * "Erstellen" öffnet das Verfassen-Feld im Feed (compose.ts). Lädt alle Daten selbst per fetch.
  */
@@ -49,13 +47,12 @@ const JOB_ICONS: Record<string, typeof Newspaper> = {
   coach: GraduationCap, visionaer: Lightbulb,
 };
 
-interface DailyContributions { used: number; limit: number; remaining: number }
 interface CoachSelf { availableUntil: string | null; specialties: string[] }
 interface CatalogEntry {
   key: string; label: string; emoji: string; description: string; officeGuideMarkdown?: string;
   holders: { userId: string; username: string | null; availableUntil: string | null; specialties: string[] }[];
 }
-interface Overview { catalog: CatalogEntry[]; dailyContributions: DailyContributions; coachSelf: CoachSelf }
+interface Overview { catalog: CatalogEntry[]; coachSelf: CoachSelf }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -64,14 +61,12 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Etwas ist schiefgelaufen");
-  // Offene Jobs: Beiträge über dem Tageslimit werden veröffentlicht, zählen aber nicht fürs Gehalt.
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 
 const JOB_TAB_STORAGE_KEY = "oma.communityJobs.lastJob";
 
-/** Startreiter: "?job=" (auch frühere Job-Schlüssel → Content Creator) oder der zuletzt gewählte Job. */
+/** Startreiter: "?job=" (auch frühere Job-Schlüssel → Content Creator) oder der zuletzt gewählte. */
 function initialJobKey(): string {
   if (typeof window === "undefined") return COMMUNITY_JOBS[0].key;
   const fromUrl = new URLSearchParams(window.location.search).get("job");
@@ -84,8 +79,7 @@ function initialJobKey(): string {
   return COMMUNITY_JOBS[0].key;
 }
 /**
- * Offene Community-Jobs: jeder User kann alle Jobs ausüben. Statt Bewerbung/Vertrag
- * gibt es ein Büro mit einem Reiter pro Job; das Tageslimit gilt über alle Jobs.
+ * Zwei Reiter (Beiträge, Coaching), beide für alle offen. Intern heißen die Bereiche weiter "Jobs".
  */
 export default function BueroPanel() {
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -99,7 +93,7 @@ export default function BueroPanel() {
       // Beim ersten Laden: Job aus "?job=" bzw. dem zuletzt gewählten Reiter übernehmen.
       setSelectedJob(prev => prev ?? initialJobKey());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Konnte Community-Jobs nicht laden");
+      toast.error(err instanceof Error ? err.message : "Konnte das Büro nicht laden");
     } finally {
       setLoading(false);
     }
@@ -121,21 +115,10 @@ export default function BueroPanel() {
   }
   if (!overview) return null;
 
-  const daily = overview.dailyContributions;
   const jobKey = selectedJob ?? COMMUNITY_JOBS[0].key;
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-xs font-semibold text-subtle uppercase tracking-widest flex items-center gap-1.5">
-          <Briefcase className="w-3 h-3" /> Deine Jobs
-        </h2>
-        <span className={`text-xs ${daily.remaining > 0 ? "text-muted" : "text-coin"}`}
-          title="Pro Tag zählen so viele Beiträge über alle Jobs zusammen fürs Gehalt. Weitere Beiträge sind erlaubt, zählen aber nicht.">
-          Heute gezählt: {daily.used}/{daily.limit} Beiträge
-        </span>
-      </div>
-
-      <div className="flex gap-1 overflow-x-auto bg-surface border border-line rounded-control p-1" role="tablist" aria-label="Job auswählen">
+      <div className="flex gap-1 overflow-x-auto bg-surface border border-line rounded-control p-1" role="tablist" aria-label="Bereich auswählen">
         {overview.catalog.map(job => {
           const Icon = JOB_ICONS[job.key] ?? Briefcase;
           const active = job.key === jobKey;
@@ -232,8 +215,6 @@ interface Recommendations {
   gamePassNew?: FeedItem[];
   gamePassLeaving?: FeedItem[];
 }
-interface Payout { id: string; weekStart: string; weekEnd: string; rawScore: number; tierLabel: string | null; baseCoins: number; coinsAwarded: number; voteBonusMultiplier: number }
-interface ProjectedPayout { rawScore: number; tierLabel: string | null; ownVotes: number; voteBonusMultiplier: number; coinsAwarded: number; maxCoinsAwarded: number }
 interface ServerSummary { id: string; name: string; game: string; online: boolean }
 
 function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
@@ -241,22 +222,14 @@ function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
 }) {
   const workKey = jobKey;
   const [recs, setRecs] = useState<Recommendations | null>(null);
-  const [payouts, setPayouts] = useState<Payout[]>([]);
   const [servers, setServers] = useState<ServerSummary[]>([]);
-  const [bonusTiers, setBonusTiers] = useState<{ label: string; minVotes: number; multiplier: number }[]>([]);
-  const [projected, setProjected] = useState<ProjectedPayout | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createEventId, setCreateEventId] = useState<string | undefined>(undefined);
   const [createPrefill, setCreatePrefill] = useState<PostPrefill | undefined>(undefined);
   const [toolsKey, setToolsKey] = useState(0);
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [feedTab, setFeedTab] = useState<FeedTab>("steam-sales");
-  // "?ansicht=gehalt" (Link "Gehalt" in der Board-Seitenspalte) öffnet direkt den Gehalts-Reiter
-  const [tab, setTab] = useState<"work" | "pay">(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ansicht") === "gehalt" ? "pay" : "work");
   const [guideOpen, setGuideOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const inViewRef = useRef(true);
 
   const router = useRouter();
   function openCreateForm(eventId?: string, prefill?: PostPrefill) {
@@ -279,48 +252,8 @@ function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
   }
 
   useEffect(() => {
-    const q = `jobKey=${encodeURIComponent(jobKey)}`;
-    api<{ payouts: Payout[] }>(`/api/community-jobs/payouts?${q}`).then(d => setPayouts(d.payouts)).catch(() => {});
-    api<{ tiers: typeof bonusTiers }>("/api/admin/community-jobs/vote-bonus").then(d => setBonusTiers(d.tiers)).catch(() => {});
     api<ServerSummary[]>("/api/servers").then(setServers).catch(() => {});
-
-    // Der Bonus/Vorschau-Wert hängt von Bewertungen ab, die der User oft an
-    // ANDERER Stelle abgibt (z.B. Daumen-hoch im Community-Board). `visibilitychange`/
-    // `focus` allein reichen NICHT: ProfileTabs.tsx hält dieses
-    // Büro dauerhaft gemountet (nur per CSS `hidden` ausgeblendet, nie unmounted),
-    // und wer per In-App-Link zum Community-Board wechselt, dort bewertet und per
-    // Link zurückkehrt, bleibt die ganze Zeit im selben Tab/Fenster — es feuert
-    // also nie ein echtes Tab-Wechsel-/Fokus-Event, das Next.js-Router-Cache kann
-    // denselben Komponenten-Zustand ohne Remount/Refetch wiederverwenden. Deshalb
-    // zusätzlich ein kurzes Polling, damit die Kachel sich spätestens nach wenigen
-    // Sekunden von selbst korrigiert, unabhängig vom Navigationsweg.
-    // Gepollt wird nur, solange das Büro tatsächlich sichtbar ist (Browser-Tab im
-    // Vordergrund UND Element nicht per display:none ausgeblendet) — ein per CSS
-    // versteckter, aber gemounteter Reiter fragt sonst dauerhaft umsonst ab.
-    function reloadProjected() {
-      if (document.hidden || !inViewRef.current) return;
-      api<ProjectedPayout>(`/api/community-jobs/projected-payout?jobKey=${encodeURIComponent(jobKey)}`).then(setProjected).catch(() => {});
-    }
-    reloadProjected();
-    const interval = setInterval(reloadProjected, 15_000);
-    const observer = typeof IntersectionObserver !== "undefined" && rootRef.current
-      ? new IntersectionObserver(entries => {
-          const visible = entries.some(e => e.isIntersecting);
-          const becameVisible = visible && !inViewRef.current;
-          inViewRef.current = visible;
-          if (becameVisible) reloadProjected();
-        })
-      : null;
-    if (observer && rootRef.current) observer.observe(rootRef.current);
-    document.addEventListener("visibilitychange", reloadProjected);
-    window.addEventListener("focus", reloadProjected);
-    return () => {
-      clearInterval(interval);
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", reloadProjected);
-      window.removeEventListener("focus", reloadProjected);
-    };
-  }, [jobKey]);
+  }, []);
 
   useEffect(() => {
     api<Recommendations>(`/api/community-jobs/recommendations?jobKey=${encodeURIComponent(jobKey)}`).then(setRecs).catch(() => {});
@@ -329,43 +262,22 @@ function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
   const onlineServers = servers.filter(s => s.online);
 
   const Icon = JOB_ICONS[jobKey] ?? Briefcase;
-  const latestPayout = payouts[0];
 
   const jobGuide = guide ?? COMMUNITY_JOBS.find(j => j.key === jobKey)?.officeGuideMarkdown;
-  const recCount = recs ? recs.events.length : 0;
   // Journalist (Bericht), Visionär (Idee) und Marketing Manager (Werbe-Post) können direkt zu einem Steam-Spiel posten.
   const canPostAboutSteam = ["content_creator", "visionaer"].includes(workKey);
 
   return (
-    <div ref={rootRef} className="glass card-shine rounded-card overflow-hidden">
+    <div className="glass card-shine rounded-card overflow-hidden">
       {/* Header */}
       <div className="p-4 border-b border-line flex items-center gap-2.5">
         <div className="w-9 h-9 rounded-control bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
           <Icon className="w-4 h-4 text-primary" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-fg">Büro · {COMMUNITY_JOBS.find(j => j.key === jobKey)?.label ?? jobKey}</p>
+          <p className="text-sm font-semibold text-fg">{COMMUNITY_JOBS.find(j => j.key === jobKey)?.label ?? jobKey}</p>
           {description && <p className="text-xs text-subtle">{description}</p>}
         </div>
-      </div>
-
-      {/* Dashboard */}
-      <div className="grid grid-cols-3 divide-x divide-line border-b border-line">
-        <DashTile tone="blue" icon={<TrendingUp className="w-3.5 h-3.5" />} label="Letzte Woche"
-          value={latestPayout ? `${latestPayout.coinsAwarded} Münzen` : "–"}
-          sub={latestPayout ? (latestPayout.tierLabel ?? "Keine Bewertung") : undefined} />
-        <DashTile tone="amber" icon={<Coins className="w-3.5 h-3.5" />} label="Diese Woche"
-          value={projected ? `${projected.coinsAwarded} Münzen` : "…"}
-          sub={projected ? `Max. ${projected.maxCoinsAwarded}` : undefined} />
-        <DashTile tone={projected && projected.voteBonusMultiplier < 1 ? "red" : projected && projected.voteBonusMultiplier > 1 ? "emerald" : "gray"}
-          icon={<Sparkles className="w-3.5 h-3.5" />} label="Bonus"
-          value={projected ? `×${formatFixed(projected.voteBonusMultiplier, 1)}` : "…"}
-          valueClassName={projected ? (
-            projected.voteBonusMultiplier < 1 ? "text-red-400"
-              : projected.voteBonusMultiplier > 1 ? "text-success"
-              : "text-fg"
-          ) : undefined}
-          sub={projected ? `${projected.ownVotes} ${projected.ownVotes === 1 ? "Bewertung" : "Bewertungen"}` : undefined} />
       </div>
 
       {/* Anleitung */}
@@ -374,43 +286,18 @@ function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
           <button onClick={() => setGuideOpen(v => !v)} aria-expanded={guideOpen}
             className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-surface-2 transition-colors">
             <span className="flex items-center gap-2 text-xs font-semibold text-fg/85 uppercase tracking-widest">
-              <BookOpen className="w-3.5 h-3.5 text-primary" /> So funktioniert dieser Job
+              <BookOpen className="w-3.5 h-3.5 text-primary" /> So funktioniert’s
             </span>
             <ChevronDown className={`w-3.5 h-3.5 text-subtle transition-transform ${guideOpen ? "rotate-180" : ""}`} />
           </button>
           {guideOpen && (
             <div className="px-4 pb-4 space-y-2 text-xs text-muted leading-relaxed">
               <MarkdownLite text={jobGuide} className="text-xs text-muted" />
-              <ul className="list-disc pl-4 space-y-0.5 text-xs text-subtle">
-                <li>Das Gehalt wird jeden Montag für die abgeschlossene Vorwoche gebucht.</li>
-                <li>Bewertest du selbst Beiträge anderer, steigt dein Aktivitäts-Bonus (siehe Reiter „Gehalt“).</li>
-                <li>Du kannst alle Jobs gleichzeitig ausüben, ohne Bewerbung oder Vertrag. Jeder Job zahlt sein eigenes Wochengehalt.</li>
-                <li>Pro Tag zählen deine ersten Beiträge über alle Jobs zusammen fürs Gehalt (Anzeige oben). Weitere Beiträge sind erlaubt, Stimmen darauf zählen aber nicht. Ein Mehrfach-Upload oder eine Termin-Serie zählt als ein Beitrag.</li>
-                <li>Dein Ansehen (Bronze, Silber, Gold, Platin) ergibt sich aus deiner Gesamtleistung über alle Jobs der letzten 8 Wochen plus Daumen auf deine Kommentare. Es kann auch sinken; ab Silber schaltet es einen Titel im Shop frei.</li>
-                <li>Beiträge, die das Team wegen eines Regelverstoßes ausblendet, zählen nicht fürs Gehalt.</li>
-                <li>Pro Woche zählen deine 6 besten Beiträge, und von derselben Person zählen höchstens 5 Stimmen. Unter „Gehalt“ siehst du, wie sich dein Score zusammensetzt.</li>
-                <li>Greifen andere Jobs deinen Beitrag auf (Titelbild, Werbe-Post, Anleitung, Bericht oder Idee), gibt es einen kleinen Zusammenarbeits-Bonus: höchstens 3× pro Woche, und nur, wenn du diese Woche schon Bewertungen bekommen hast.</li>
-                <li>Auf der Turnierseite zeigt „Community-Team zu diesem Event“, was schon erledigt ist und was noch fehlt.</li>
-              </ul>
             </div>
           )}
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex border-b border-line" role="tablist">
-        {([["work", "Arbeit", recCount], ["pay", "Gehalt", 0]] as const).map(([key, label, count]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`flex-1 px-4 py-2.5 text-xs font-semibold uppercase tracking-widest transition-colors border-b-2 ${
-              tab === key ? "text-primary-fg border-primary" : "text-subtle border-transparent hover:text-fg/85"
-            }`}>
-            {label}{count > 0 && <span className="ml-1.5 text-xs rounded-full bg-blue-500/20 text-blue-300 px-1.5 py-0.5">{count}</span>}
-          </button>
-        ))}
-      </div>
-
-      {tab === "work" && (
-      <>
       {/* Empfehlungen */}
       {recs && (recs.events.length > 0 || recs.steamSales.length > 0 || recs.steamReleases.length > 0 || (recs.xboxDeals?.length ?? 0) > 0 || (recs.gamePassNew?.length ?? 0) > 0 || (recs.gamePassLeaving?.length ?? 0) > 0) && (
         <div className="p-4 border-b border-line bg-blue-500/[0.02] space-y-4">
@@ -571,127 +458,9 @@ function OfficeView({ jobKey, guide, description, coachSelf, onChanged }: {
         <JobToolContent key={`${toolsKey}-${workKey}`} jobKey={workKey} coachSelf={coachSelf} onDuplicate={p => openCreateForm(undefined, p)} onCompose={openCreateForm} />
       </div>
 
-      </>
-      )}
-
-      {tab === "pay" && (
-      <>
-      <ScoreBreakdownBlock jobKey={jobKey} />
-      {bonusTiers.length > 0 && (() => {
-        const sortedTiers = [...bonusTiers].sort((a, b) => a.minVotes - b.minVotes);
-        const ownVotes = projected?.ownVotes ?? 0;
-        const nextTier = sortedTiers.find(t => t.minVotes > ownVotes);
-        const minV = sortedTiers[0].minVotes;
-        const maxV = sortedTiers[sortedTiers.length - 1].minVotes;
-        const span = maxV - minV;
-        // Position auf der Gesamtskala (niedrigste bis höchste Stufe), nicht nur bis zur nächsten Stufe.
-        const posPct = (v: number) => (span > 0 ? Math.min(100, Math.max(0, ((v - minV) / span) * 100)) : 0);
-        const fillPct = posPct(ownVotes);
-        return (
-          <div className="p-4 border-b border-line bg-amber-500/[0.025] space-y-2.5">
-            <SectionHeader tone="amber" icon={<Sparkles className="w-3.5 h-3.5" />} title="Aktivitäts-Bonus" />
-            <p className="text-xs text-subtle leading-relaxed">
-              Bewerte selbst Beiträge anderer Community-Jobs (z.B. Daumen-hoch im Community-Board) — je mehr du diese
-              Woche bewertest, desto höher dein Gehalts-Multiplikator. Bewertest du gar nicht, sinkt er sogar unter ×1.
-            </p>
-
-            {projected != null && (
-              <div className="space-y-1">
-                {span > 0 && (
-                  // Kein horizontales Padding auf dem Container: `left: %` für die Marker wird
-                  // sonst gegen eine andere Box (Padding-Box) berechnet als die Balkenbreite selbst
-                  // (normaler Fluss, durch das Padding eingerückt) — Marker und Balken würden dann
-                  // nicht mehr zueinander passen. Stattdessen wird nur das Label je Marker an den
-                  // Rändern per Ankerpunkt (0%/-50%/-100%) so verschoben, dass es nicht übersteht.
-                  <div className="relative pt-3 pb-5">
-                    <div className="h-2 rounded-full bg-line overflow-hidden">
-                      <div className={`h-full rounded-full transition-all ${nextTier ? "bg-amber-400" : "bg-emerald-400"}`}
-                        style={{ width: `${fillPct}%` }} />
-                    </div>
-                    {sortedTiers.map(t => {
-                      const isCurrent = t.multiplier === projected.voteBonusMultiplier;
-                      const p = posPct(t.minVotes);
-                      const labelAnchor = p <= 1 ? "0%" : p >= 99 ? "-100%" : "-50%";
-                      return (
-                        <div key={t.label} className="absolute top-4" style={{ left: `${p}%` }}>
-                          <div className={
-                            isCurrent
-                              ? "w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2 border-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.3)]"
-                              : "w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full bg-surface border-2 border-gray-400"
-                          } />
-                          <span className={`absolute top-3 whitespace-nowrap text-xs ${isCurrent ? "text-coin font-bold" : "text-muted font-medium"}`}
-                            style={{ transform: `translateX(${labelAnchor})` }}>
-                            ×{formatFixed(t.multiplier, 1)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <p className="text-xs text-subtle">
-                  {nextTier
-                    ? <>Noch <span className="text-coin font-medium">{nextTier.minVotes - ownVotes}</span> bis „{nextTier.label}“ (×{formatFixed(nextTier.multiplier, 1)})</>
-                    : <span className="text-success">Höchste Stufe erreicht 🎉</span>}
-                </p>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Gehaltshistorie */}
-      <div className="p-4 space-y-2">
-        <SectionHeader tone="emerald" icon={<Wallet className="w-3.5 h-3.5" />} title="Gehaltshistorie" />
-        {payouts.length === 0 ? (
-          <p className="text-xs text-subtle">Noch keine Auszahlung. Das Gehalt wird jeweils montags für die abgeschlossene Vorwoche gebucht.</p>
-        ) : (
-          <div className="space-y-1">
-            {payouts.map((p, i) => {
-              const weekLabel = `${formatBerlinDate(new Date(p.weekStart))} – ${formatBerlinDate(new Date(new Date(p.weekEnd).getTime() - 1))}`;
-              return (
-                <div key={p.id} className={`text-xs rounded-lg px-2.5 py-1.5 space-y-0.5 ${i === 0 ? "bg-line" : ""}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-subtle">{weekLabel}</span>
-                    <span className={`font-medium ${p.coinsAwarded > 0 ? "text-coin" : "text-subtle"}`}>{p.coinsAwarded} Münzen</span>
-                  </div>
-                  <p className="text-xs text-subtle">
-                    {p.tierLabel ?? "Keine Bewertung"} · Score {p.rawScore}
-                    {p.baseCoins > 0 && <> · Basis {p.baseCoins}</>}
-                    {" · "}Bonus ×{formatFixed(p.voteBonusMultiplier, 1)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      </>
-      )}
-
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Neuer Beitrag" size={workKey === CONTENT_CREATOR_KEY ? "lg" : "md"}>
         <CreateContentForm jobKey={workKey} eventId={createEventId} prefill={createPrefill} onDone={() => { setCreateOpen(false); setToolsKey(k => k + 1); onChanged(); }} />
       </Modal>
-    </div>
-  );
-}
-
-const DASH_TILE_TONE_CLASSES: Record<"blue" | "amber" | "emerald" | "red" | "gray", string> = {
-  blue: "text-blue-400", amber: "text-coin", emerald: "text-success", red: "text-red-400", gray: "text-subtle",
-};
-
-function DashTile({
-  icon, label, value, sub, valueClassName, tone = "blue",
-}: {
-  icon: React.ReactNode; label: string; value: string; sub?: string; valueClassName?: string;
-  tone?: "blue" | "amber" | "emerald" | "red" | "gray";
-}) {
-  return (
-    <div className="p-2 sm:p-3 text-center min-w-0">
-      <div className={`flex items-center justify-center gap-1 mb-1 ${DASH_TILE_TONE_CLASSES[tone]}`}>{icon}</div>
-      <p className={`text-xs sm:text-xs font-semibold truncate ${valueClassName ?? "text-fg"}`}>{value}</p>
-      <p className="text-[9px] text-subtle truncate">{label}</p>
-      {sub && <p className="text-[9px] text-subtle mt-1 truncate">{sub}</p>}
     </div>
   );
 }
@@ -946,10 +715,10 @@ function TrainingSessionList({ onDuplicate }: { onDuplicate?: (prefill: PostPref
   }
   useEffect(loadPromo, []);
   async function requestPromo(sessionId: string) {
-    const note = prompt("Kurze Notiz für die Marketing Manager (optional, z.B. Zielgruppe):") ?? undefined;
+    const note = prompt("Kurze Notiz an die anderen (optional, z.B. Zielgruppe):") ?? undefined;
     try {
       await api("/api/community-jobs/promotion-requests", { method: "POST", body: JSON.stringify({ trainingSessionId: sessionId, note }) });
-      toast.success("Werbe-Anfrage an die Marketing Manager geschickt");
+      toast.success("Werbe-Anfrage verschickt");
       loadPromo();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Fehlgeschlagen"); }
   }
@@ -1091,7 +860,7 @@ function TrainingSessionList({ onDuplicate }: { onDuplicate?: (prefill: PostPref
                     ? <span className="text-xs text-success">✓ beworben</span>
                     : promo.requested.includes(s.id)
                       ? <span className="text-xs text-coin">Werbung angefragt</span>
-                      : <button onClick={() => requestPromo(s.id)} title="Die Marketing Manager bitten, diesen Termin zu bewerben" className="text-xs text-subtle hover:text-primary transition-colors">Werbung anfragen</button>}
+                      : <button onClick={() => requestPromo(s.id)} title="Andere bitten, diesen Termin zu bewerben" className="text-xs text-subtle hover:text-primary transition-colors">Werbung anfragen</button>}
                   <EditDeleteBar onEdit={() => startEdit(s)} onDelete={() => remove(s)} />
                 </span>
               </div>
@@ -1151,8 +920,8 @@ function TrainingSessionList({ onDuplicate }: { onDuplicate?: (prefill: PostPref
 }
 
 function CoachRatingsReceived() {
-  const [items, setItems] = useState<{ id: string; stars: number; reason: string; disputed: boolean; rater: { username: string | null; name: string | null } }[] | null>(null);
-  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [items, setItems] = useState<{ id: string; stars: number; reason: string; rater: { username: string | null; name: string | null } }[] | null>(null);
+  const [votesOpen, setVotesOpen] = useState(false);
 
   useEffect(() => {
     api<{ ratings: typeof items }>("/api/community-jobs/coach/ratings").then(d => setItems(d.ratings)).catch(() => {});
@@ -1164,7 +933,7 @@ function CoachRatingsReceived() {
     <div className="pt-3 mt-3 border-t border-line space-y-1.5">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-subtle uppercase tracking-widest">Meine Bewertungen</p>
-        {items.length > 0 && <Button size="sm" variant="ghost" onClick={() => setDisputeOpen(true)}>Ansehen/Anfechten</Button>}
+        {items.length > 0 && <Button size="sm" variant="ghost" onClick={() => setVotesOpen(true)}>Ansehen</Button>}
       </div>
       {items.length === 0 && <p className="text-xs text-subtle">Noch keine Bewertungen erhalten.</p>}
       {items.length > 0 && (
@@ -1180,15 +949,14 @@ function CoachRatingsReceived() {
                 <span className="text-coin shrink-0">{"★".repeat(r.stars)}<span className="text-gray-700">{"★".repeat(5 - r.stars)}</span></span>
                 <span className="min-w-0">
                   <span className="text-muted">{r.rater.username ?? r.rater.name ?? "?"}:</span> {r.reason}
-                  {r.disputed && <span className="text-amber-500"> · angefochten</span>}
                 </span>
               </div>
             ))}
-            {items.length > 5 && <p className="text-xs text-subtle">+{items.length - 5} weitere unter „Ansehen/Anfechten“</p>}
+            {items.length > 5 && <p className="text-xs text-subtle">+{items.length - 5} weitere unter „Ansehen“</p>}
           </div>
         </>
       )}
-      <DisputeVotesModal open={disputeOpen} onClose={() => setDisputeOpen(false)} kind="coachRating"
+      <VotesModal open={votesOpen} onClose={() => setVotesOpen(false)}
         fetchUrl="/api/community-jobs/coach/ratings" listKey="ratings" voterField="rater" />
     </div>
   );

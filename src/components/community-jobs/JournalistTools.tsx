@@ -15,7 +15,7 @@ interface Stats {
   published: number; drafts: number; scheduled: number; totalVotes: number; averageVotes: number; votesThisWeek: number;
   kinds: { withMedia: number; promo: number; longText: number };
   averageVotesWithMedia: number; averageVotesWithoutMedia: number;
-  externallyPosted: number; overDailyLimit: number; mediaUsedByOthers: number;
+  externallyPosted: number; mediaUsedByOthers: number;
   top: { id: string; title: string; votes: number } | null;
   contributionsReceived: number; contributionsWritten: number; contributionVotes: number;
   weekly: { weekStart: string; votes: number }[];
@@ -69,10 +69,6 @@ export function JournalistStatsBlock({ refreshKey }: { refreshKey?: number }) {
             <Tile label="Ergänzungen erhalten" value={String(stats.contributionsReceived)} />
             <Tile label="Meine Ergänzungen" value={String(stats.contributionsWritten)} sub={`${stats.contributionVotes} 👍 darauf`} />
           </div>
-          {stats.overDailyLimit > 0 && (
-            <p className="text-xs text-coin">{stats.overDailyLimit} {stats.overDailyLimit === 1 ? "Beitrag lag" : "Beiträge lagen"} über dem Tageslimit und {stats.overDailyLimit === 1 ? "zählt" : "zählen"} nicht fürs Gehalt.</p>
-          )}
-
           {stats.top && (
             <p className="text-xs text-muted">
               Beliebtester Beitrag: <a href={`/community-board/report/${stats.top.id}`} className="text-fg/90 hover:text-primary-fg">{stats.top.title}</a> <span className="text-subtle">({stats.top.votes} 👍)</span>
@@ -120,8 +116,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
-  // Offene Community-Jobs: Beitrag über dem Tageslimit — veröffentlicht, zählt aber nicht fürs Gehalt.
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 

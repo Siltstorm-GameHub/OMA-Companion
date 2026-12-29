@@ -1,7 +1,8 @@
 /**
  * Feedback auf /funktionen: Probleme, Wünsche, Fragen, Lob — öffentlich, mit "Ich auch"/"Will ich auch".
- * Keine Belohnungen. Benachrichtigt wird nur, wenn das Team antwortet oder etwas erledigt ist
+ * Keine Belohnungen. Benachrichtigt wird, wenn das Team antwortet oder einen neuen Status setzt
  * (Regel "feature_feedback") — an Verfasser und alle, die "Ich auch" geklickt haben.
+ * Antworten von Mitgliedern landen über `openReplyAt` im Team-Postfach, bis das Team reagiert.
  */
 
 import { prisma } from "../prisma";
@@ -23,6 +24,8 @@ import {
   isFeedbackStatus,
   resolvedStatusFor,
   similarityScore,
+  statusChangeNotifies,
+  statusNotice,
   type FeedbackDTO,
   type FeedbackKind,
 } from "./feedback-shared";
@@ -65,6 +68,7 @@ function toDTO(r: Row, viewer: Viewer): FeedbackDTO {
     voted: !!viewer && r.votes.some((v) => v.userId === viewer.id),
     mine: viewer?.id === r.authorId,
     hidden: !!r.hiddenAt,
+    newReply: isTeam && !!r.openReplyAt,
     replies: r.replies
       .filter((x) => !x.hiddenAt || isTeam)
       .map((x) => ({
@@ -198,22 +202,27 @@ export async function replyToFeedback(viewer: { id: string; role: string }, id: 
     if (fb.kind === "question" && fb.status === "open") {
       await prisma.featureFeedback.update({ where: { id }, data: { status: "answered", statusAt: new Date() } });
     }
+    await prisma.featureFeedback.update({ where: { id }, data: { openReplyAt: null } });
     await notifyFollowers(id, viewer.id, `💬 Antwort vom Team · ${featureTitle(fb.feature)}`, body.slice(0, 180));
+  } else {
+    await prisma.featureFeedback.update({ where: { id }, data: { openReplyAt: new Date() } });
   }
   return { ok: true };
 }
 
-/** Team: Status setzen (mit optionaler Begründung) oder ausblenden */
+/** Team: Status setzen (mit optionaler Begründung), ausblenden, verschieben oder neue Antworten als gesehen markieren */
 export async function moderateFeedback(viewer: { id: string; role: string }, id: number, data: Record<string, unknown>): Promise<Result> {
   if (!hasMinRole(viewer.role, "moderator")) return { error: "Nur für das Team", status: 403 };
-  const fb = await prisma.featureFeedback.findUnique({ where: { id }, select: { kind: true, status: true, feature: true } });
+  const fb = await prisma.featureFeedback.findUnique({ where: { id }, select: { kind: true, status: true, statusNote: true, feature: true } });
   if (!fb || !isFeedbackKind(fb.kind)) return { error: "Nicht gefunden", status: 404 };
-  const update: { status?: string; statusAt?: Date; statusNote?: string | null; hiddenAt?: Date | null; feature?: string } = {};
+  const update: { status?: string; statusAt?: Date; statusNote?: string | null; hiddenAt?: Date | null; openReplyAt?: null; feature?: string } = {};
   if (data.status !== undefined) {
     if (!isFeedbackStatus(fb.kind, data.status)) return { error: "Ungültiger Status" };
     update.status = String(data.status);
     update.statusAt = new Date();
+    update.openReplyAt = null;
   }
+  if (data.replySeen === true) update.openReplyAt = null;
   if (data.statusNote !== undefined) update.statusNote = String(data.statusNote ?? "").trim().slice(0, FEEDBACK_NOTE_MAX) || null;
   if (data.hidden !== undefined) update.hiddenAt = data.hidden ? new Date() : null;
   if (data.feature !== undefined) {
@@ -222,10 +231,10 @@ export async function moderateFeedback(viewer: { id: string; role: string }, id:
   }
   await prisma.featureFeedback.update({ where: { id }, data: update });
 
-  if (update.status && update.status !== fb.status && isFeedbackClosed(fb.kind, update.status)) {
-    const label = feedbackStatusLabel(fb.kind, update.status);
-    const icon = update.status === "declined" ? "🗒️" : "✅";
-    await notifyFollowers(id, viewer.id, `${icon} ${label}: ${featureTitle(update.feature ?? fb.feature)}`, update.statusNote ?? `Deine Meldung #${id} ist jetzt „${label}“.`);
+  if (update.status && statusChangeNotifies(fb.status, update.status)) {
+    const note = update.statusNote !== undefined ? update.statusNote : fb.statusNote;
+    const notice = statusNotice(id, fb.kind, { status: fb.status, note: fb.statusNote }, { status: update.status, note });
+    await notifyFollowers(id, viewer.id, `${notice.title}: ${featureTitle(update.feature ?? fb.feature)}`, notice.text);
   }
   return { ok: true };
 }
@@ -240,24 +249,33 @@ export async function deleteFeedback(viewer: { id: string; role: string }, id: n
 }
 
 export async function deleteFeedbackReply(viewer: { id: string; role: string }, replyId: string): Promise<Result> {
-  const r = await prisma.featureFeedbackReply.findUnique({ where: { id: replyId }, select: { authorId: true } });
+  const r = await prisma.featureFeedbackReply.findUnique({ where: { id: replyId }, select: { authorId: true, feedbackId: true } });
   if (!r) return { error: "Nicht gefunden", status: 404 };
   if (r.authorId !== viewer.id && !hasMinRole(viewer.role, "moderator")) return { error: "Nicht erlaubt", status: 403 };
   await prisma.featureFeedbackReply.delete({ where: { id: replyId } });
+  // Steht danach keine Mitglieder-Antwort mehr am Ende, hat das Team hier nichts mehr zu tun
+  const last = await prisma.featureFeedbackReply.findFirst({ where: { feedbackId: r.feedbackId }, orderBy: { createdAt: "desc" }, select: { isTeam: true } });
+  if (!last || last.isTeam) await prisma.featureFeedback.updateMany({ where: { id: r.feedbackId }, data: { openReplyAt: null } });
   return { ok: true };
 }
 
-/** Team-Postfach: alles Offene, neueste zuerst */
+/** Wartet auf das Team: neue Probleme, Wünsche und Fragen — und alles mit neuer Antwort eines Mitglieds */
+export const FEEDBACK_TODO_WHERE = {
+  hiddenAt: null,
+  OR: [{ status: "open", kind: { in: ["problem", "wish", "question"] } }, { openReplyAt: { not: null } }],
+};
+
+/** Team-Postfach: alles Offene (auch Erledigtes mit neuer Antwort); neue Antworten oben, sonst neueste zuerst */
 export async function listFeedbackInbox(viewer: { id: string; role: string }, filter: "open" | "all" = "open"): Promise<FeedbackDTO[]> {
   const rows = await loadRows({
-    where: filter === "open" ? { status: { in: ["open", "confirmed", "planned"] } } : {},
-    orderBy: { createdAt: "desc" }, take: 300,
+    where: filter === "open" ? { OR: [{ status: { in: ["open", "confirmed", "planned"] } }, { openReplyAt: { not: null } }] } : {},
+    orderBy: [{ openReplyAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 300,
   });
   return rows.map((r) => toDTO(r, viewer));
 }
 
 export async function openFeedbackCount(): Promise<number> {
-  return prisma.featureFeedback.count({ where: { status: "open", hiddenAt: null, kind: { in: ["problem", "wish", "question"] } } });
+  return prisma.featureFeedback.count({ where: FEEDBACK_TODO_WHERE });
 }
 
 /**

@@ -27,7 +27,7 @@ export type ProfilePlacement = {
 /**
  * Gemeinsamer Daten-Loader für die eigene Profilseite (/profile) und fremde Profile
  * (/profile/[id]) — beide zeigen dieselben Abschnitte, das eigene Profil nur zusätzlich
- * Bearbeiten, Profil-Vervollständigung, Jahresrückblick, Community-Jobs und Einstellungen.
+ * Bearbeiten, Profil-Vervollständigung, Jahresrückblick und Einstellungen.
  * Alle Abfragen laufen parallel in EINER Runde.
  */
 export async function loadProfileData(userId: string) {
@@ -43,7 +43,7 @@ export async function loadProfileData(userId: string) {
       select: {
         id: true, name: true, username: true, image: true, points: true, rankPoints: true, createdAt: true, deletedAt: true,
         favoriteGamesJson: true, birthday: true, bio: true, twitchLogin: true, voiceMinutesTotal: true, messagesTotal: true, shareCardHidden: true, officialMediaConsentAt: true,
-        reputationLevel: true, reputationPoints: true, reputationPeakLevel: true, equippedCosmeticsJson: true,
+        reputationPeakLevel: true, equippedCosmeticsJson: true,
       },
     }),
     prisma.eventRegistration.findMany({
@@ -225,7 +225,6 @@ export async function loadProfileData(userId: string) {
     rankPoints: user.rankPoints ?? 0,
     leaderboardRank: higherRanked + 1,
     totalUsers,
-    reputation: { level: user.reputationLevel, points: user.reputationPoints, peakLevel: user.reputationPeakLevel },
     // Kosmetik-Shop: Rahmen/Aura (Avatar), Hintergrund (Kopfkarte), Namensfarbe, Titel
     look: resolveLook(parseEquipped(user.equippedCosmeticsJson), user.reputationPeakLevel),
     eventRegs: recentEvents, eventCount, eventWins, rankHistory,

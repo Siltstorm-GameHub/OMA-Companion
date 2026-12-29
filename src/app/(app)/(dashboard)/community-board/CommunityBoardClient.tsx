@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ThumbsUp, Loader2, Star, Flag, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Plus, Pencil } from "@/components/icons";
+import { ThumbsUp, Loader2, Star, MessageCircle, Send, Trash2, BookOpen, CalendarDays, Clock, Smile, ChevronLeft, ChevronRight, X, Share, Plus, Pencil } from "@/components/icons";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import DisputeVotesModal, { type DisputeKind } from "@/components/community-jobs/DisputeVotesModal";
+import VotesModal from "@/components/community-jobs/VotesModal";
 import RankedAvatar from "@/components/RankedAvatar";
 import StyledUserName, { StyledUserTitle } from "@/components/cosmetics/StyledUserName";
 import { isVideoUrl } from "@/lib/upload-limits";
@@ -105,8 +106,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
-  // Offene Community-Jobs: Beitrag über dem Tageslimit — veröffentlicht, zählt aber nicht fürs Gehalt.
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 
@@ -117,6 +116,17 @@ function kindLabel(e: FeedEntry): string {
   if (e.kind === "proposal") return "Event-Vorschlag";
   if (e.kind === "clip") return "Clip";
   return reportCategoryLabel(e.category) ?? (e.clip ? "Beitrag zum Clip" : "Beitrag");
+}
+
+/** Team-Mitglied? Dann stehen an jeder Karte die Moderations-Aktionen. */
+function useIsMod(): boolean {
+  const { data } = useSession();
+  const role = (data?.user as { role?: string } | undefined)?.role;
+  return role === "moderator" || role === "admin";
+}
+
+function moderate(type: string, id: string, action: "hide" | "delete" | "posted" | "unposted", reason?: string) {
+  return api("/api/community-board/moderation", { method: "POST", body: JSON.stringify({ type, id, action, reason }) });
 }
 
 function authorLabel(a: Author): string {
@@ -337,6 +347,7 @@ function ContributionItem({ reportId, contribution: c, currentUserId, onChanged 
   const [draft, setDraft] = useState(c.bodyMarkdown);
   const [busy, setBusy] = useState(false);
   const mine = c.author.id === currentUserId;
+  const isMod = useIsMod();
 
   async function save() {
     setBusy(true);
@@ -353,7 +364,8 @@ function ContributionItem({ reportId, contribution: c, currentUserId, onChanged 
   async function remove() {
     if (!window.confirm("Ergänzung wirklich löschen?")) return;
     try {
-      await api(`/api/community-jobs/reports/${reportId}/contributions/${c.id}`, { method: "DELETE" });
+      if (mine) await api(`/api/community-jobs/reports/${reportId}/contributions/${c.id}`, { method: "DELETE" });
+      else await moderate("contribution", c.id, "delete");
       onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
@@ -381,7 +393,7 @@ function ContributionItem({ reportId, contribution: c, currentUserId, onChanged 
           onDone={onChanged} label="Ergänzung" />
         {mine && (
           <>
-            <DisputeTrigger kind="jobReportContributionVote" fetchUrl={`/api/community-jobs/reports/${reportId}/contributions/${c.id}/votes`} listKey="votes" />
+            <VotesTrigger fetchUrl={`/api/community-jobs/reports/${reportId}/contributions/${c.id}/votes`} />
             {!editing && (
               <>
                 <button onClick={() => setEditing(true)} className="text-xs text-subtle hover:text-primary transition-colors">Bearbeiten</button>
@@ -389,6 +401,9 @@ function ContributionItem({ reportId, contribution: c, currentUserId, onChanged 
               </>
             )}
           </>
+        )}
+        {!mine && isMod && (
+          <button onClick={remove} title="Als Team löschen" aria-label="Ergänzung als Team löschen" className="text-subtle hover:text-red-400 transition-colors"><Trash2 className="w-3 h-3" /></button>
         )}
       </div>
     </div>
@@ -556,9 +571,10 @@ function ShareButton({ entry }: { entry: FeedEntry }) {
   );
 }
 
-/** "⋯"-Menü: Ergänzen, Bearbeiten, Bewertungen ansehen ("Idee dazu" entfällt seit 2026-12 — Ideen laufen über /funktionen) */
+/** "⋯"-Menü: Ergänzen, Bearbeiten, Bewertungen ansehen — fürs Team dazu die Moderation */
 function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: FeedEntry; mine: boolean; loggedIn: boolean; onContribute: () => void; onRemoved?: () => void }) {
   const [open, setOpen] = useState(false);
+  const isMod = useIsMod();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -569,15 +585,15 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const dispute = entry.kind === "report"
-    ? { kind: "jobReportVote" as const, url: `/api/community-jobs/reports/${entry.id}/votes` }
+  const votesUrl = entry.kind === "report"
+    ? `/api/community-jobs/reports/${entry.id}/votes`
     : entry.kind === "guide"
-    ? { kind: "coachGuideVote" as const, url: `/api/community-jobs/coach/guides/${entry.id}/votes` }
-    : { kind: "communityIdeaVote" as const, url: `/api/community-jobs/ideas/${entry.id}/votes` };
+    ? `/api/community-jobs/coach/guides/${entry.id}/votes`
+    : `/api/community-jobs/ideas/${entry.id}/votes`;
   const items = [
     entry.kind === "report" && loggedIn,
-    entry.kind === "report" && mine,
     mine,
+    isMod,
   ].some(Boolean);
 
   async function removeProposal() {
@@ -585,6 +601,22 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
     if (!window.confirm("Event-Vorschlag löschen?")) return;
     try { await api(`/api/event-proposals/${entry.id}`, { method: "DELETE" }); onRemoved?.(); }
     catch (err) { toast.error(err instanceof Error ? err.message : "Fehlgeschlagen"); }
+  }
+
+  async function team(action: "hide" | "posted" | "unposted") {
+    setOpen(false);
+    let reason: string | undefined;
+    if (action === "hide") {
+      const r = window.prompt(mine ? "Grund fürs Ausblenden:" : "Grund fürs Ausblenden (geht als Nachricht an den Verfasser):");
+      if (!r?.trim()) return;
+      reason = r;
+    }
+    try {
+      await moderate(entry.kind, entry.id, action, reason);
+      toast.success(action === "hide" ? "Ausgeblendet" : action === "posted" ? "Als extern gepostet markiert" : "Markierung entfernt",
+        action === "hide" ? { description: "Wieder einblenden geht unter „Moderation“ oben im Board." } : undefined);
+      onRemoved?.();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Fehlgeschlagen"); }
   }
   if (!items) return null;
 
@@ -604,9 +636,20 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
           {entry.kind === "report" && mine && (
             <a role="menuitem" href="/community-board/buero#beitraege" className={MENU_ITEM}><Pencil className="size-4" /> Bearbeiten (im Büro)</a>
           )}
-          {mine && entry.kind !== "proposal" && <DisputeTrigger kind={dispute.kind} fetchUrl={dispute.url} listKey="votes" label="Bewertungen ansehen" />}
+          {mine && entry.kind !== "proposal" && <VotesTrigger fetchUrl={votesUrl} label="Bewertungen ansehen" />}
           {mine && entry.kind === "proposal" && (
             <button type="button" role="menuitem" onClick={removeProposal} className={`${MENU_ITEM} text-danger`}><Trash2 className="size-4" /> Vorschlag löschen</button>
+          )}
+          {isMod && (
+            <div role="group" aria-label="Team" className="mt-1 border-t border-line-strong pt-1">
+              <p className="px-3 py-1 text-xs font-semibold uppercase tracking-widest text-subtle">Team</p>
+              {entry.kind === "report" && entry.template && (
+                <button type="button" role="menuitem" onClick={() => team(entry.adminConfirmedPosted ? "unposted" : "posted")} className={MENU_ITEM}>
+                  <Share className="size-4" /> {entry.adminConfirmedPosted ? "Nicht extern gepostet" : "Extern gepostet"}
+                </button>
+              )}
+              <button type="button" role="menuitem" onClick={() => team("hide")} className={`${MENU_ITEM} text-danger`}><X className="size-4" /> Ausblenden</button>
+            </div>
           )}
         </div>
       )}
@@ -646,10 +689,8 @@ interface CommentEntry {
 }
 
 /**
- * Generische Kommentarfunktion für alle vier Community-Board-Eintragstypen —
- * Bewertungen auf eigene Kommentare wirken sich zusätzlich positiv auf das
- * Gehalt des aktuellen Community-Jobs des Kommentators aus (siehe
- * community-board-comment-service.ts).
+ * Kommentare unter jedem Eintrag des Community-Boards. Das Team kann fremde Kommentare
+ * entfernen (läuft über die Moderation und steht damit im Protokoll).
  */
 function CommentSection({
   entityType, entityId, currentUserId, open, onOpen, count, onCountChange, preview,
@@ -661,6 +702,7 @@ function CommentSection({
   const [comments, setComments] = useState<CommentEntry[] | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const isMod = useIsMod();
 
   async function load() {
     try {
@@ -691,9 +733,11 @@ function CommentSection({
     }
   }
 
-  async function remove(commentId: string) {
+  async function remove(commentId: string, own: boolean) {
+    if (!own && !window.confirm("Diesen Kommentar als Team löschen? Das lässt sich nicht rückgängig machen.")) return;
     try {
-      await api(`/api/community-board/comments/${commentId}`, { method: "DELETE" });
+      if (own) await api(`/api/community-board/comments/${commentId}`, { method: "DELETE" });
+      else await moderate("comment", commentId, "delete");
       setComments(prev => {
         const next = prev?.filter(c => c.id !== commentId) ?? prev;
         if (next) onCountChange(next.length);
@@ -741,14 +785,12 @@ function CommentSection({
               <UpvoteButton votedByMe={c.votedByMe} upvotes={c.upvotes}
                 onVote={added => api(`/api/community-board/comments/${c.id}/vote`, { method: added ? "POST" : "DELETE" })}
                 onDone={load} label="Kommentar" />
-              {c.author.id === currentUserId && (
-                <>
-                  <DisputeTrigger kind="communityBoardCommentVote" fetchUrl={`/api/community-board/comments/${c.id}/votes`} listKey="votes" />
-                  <button onClick={() => remove(c.id)} title="Kommentar löschen" aria-label="Kommentar löschen"
-                    className="inline-flex items-center gap-1 text-xs text-subtle hover:text-danger transition-colors">
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </>
+              {c.author.id === currentUserId && <VotesTrigger fetchUrl={`/api/community-board/comments/${c.id}/votes`} />}
+              {(c.author.id === currentUserId || isMod) && (
+                <button onClick={() => remove(c.id, c.author.id === currentUserId)} title="Kommentar löschen" aria-label="Kommentar löschen"
+                  className="inline-flex items-center gap-1 text-xs text-subtle hover:text-danger transition-colors">
+                  <Trash2 className="w-3 h-3" />
+                </button>
               )}
             </div>
           </div>
@@ -769,7 +811,7 @@ function CommentSection({
 
 const GUIDE_PREVIEW_CHARS = 420;
 
-/** Coach-Anleitung: Text bei Länge eingeklappt, Daumen-hoch wie bei Berichten, Anfechten für den Autor. */
+/** Coach-Anleitung: Text bei Länge eingeklappt, Daumen-hoch wie bei Beiträgen. */
 function GuideBody({ entry }: { entry: FeedEntry }) {
   const [expanded, setExpanded] = useState(false);
   const text = entry.description ?? "";
@@ -792,21 +834,19 @@ function GuideBody({ entry }: { entry: FeedEntry }) {
   );
 }
 
-function DisputeTrigger({ kind, fetchUrl, listKey, label }: { kind: DisputeKind; fetchUrl: string; listKey: string; label?: string }) {
+/** Wer hat bewertet? Nur für die eigenen Beiträge, Ergänzungen und Kommentare. */
+function VotesTrigger({ fetchUrl, label }: { fetchUrl: string; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {label ? (
         <button type="button" role="menuitem" onClick={() => setOpen(true)} className={MENU_ITEM}>
-          <Flag className="size-4" /> {label}
+          <ThumbsUp className="size-4" /> {label}
         </button>
       ) : (
-        <button onClick={() => setOpen(true)} title="Bewertungen ansehen/anfechten"
-          className="inline-flex items-center gap-1 text-xs text-subtle hover:text-coin transition-colors">
-          <Flag className="w-3 h-3" />
-        </button>
+        <button onClick={() => setOpen(true)} className="text-xs text-subtle hover:text-fg transition-colors">Bewertungen</button>
       )}
-      <DisputeVotesModal open={open} onClose={() => setOpen(false)} kind={kind} fetchUrl={fetchUrl} listKey={listKey} />
+      <VotesModal open={open} onClose={() => setOpen(false)} fetchUrl={fetchUrl} listKey="votes" />
     </>
   );
 }

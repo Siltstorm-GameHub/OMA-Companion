@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 
 // Beginn der aktuellen "Ära" der App — einmalig gesetzt beim Reset auf v1.0 (BotConfig app_era_start;
 // das Reset-Werkzeug selbst ist inzwischen entfernt, der Wert bleibt bestehen).
-// Auswertungen über ein Zeitfenster (z.B. das Ansehen der Community-Jobs) zählen nichts davor,
+// Auswertungen über ein Zeitfenster zählen nichts davor,
 // damit Daten, die beim Reset bewusst erhalten blieben (Kommentar-Stimmen im Ideen-Board),
 // zurückgesetzte Werte nicht wiederherstellen.
 export const APP_ERA_START_KEY = "app_era_start";

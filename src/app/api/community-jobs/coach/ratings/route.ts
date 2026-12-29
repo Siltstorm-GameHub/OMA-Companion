@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-/** Eigene erhaltene Bewertungen (fürs Büro + Anfechtungs-Funktion). */
+/** Eigene erhaltene Bewertungen (fürs Büro). */
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });

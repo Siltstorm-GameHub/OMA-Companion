@@ -63,7 +63,7 @@ export async function getMarketingTrainingFacts(sessionId: string) {
 }
 
 export async function createCampaign(authorId: string, data: { eventId: string; title?: string }): Promise<{ ok: true; campaignId: string } | { error: string }> {
-  if (!(await canWorkCommunityJobs(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await canWorkCommunityJobs(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const event = await prisma.event.findUnique({ where: { id: data.eventId }, select: { title: true, startAt: true, hidden: true } });
   if (!event || event.hidden) return { error: "Event nicht gefunden" };
   if (event.startAt.getTime() < Date.now()) return { error: "Das Event hat schon begonnen" };

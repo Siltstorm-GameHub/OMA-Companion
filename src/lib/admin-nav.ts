@@ -4,11 +4,11 @@
 export type AdminRole = "user" | "moderator" | "admin";
 
 /** Schlüssel der offenen Aufgaben, die als Zähler an Menüpunkten hängen */
-export type AdminCountKey = "serverApplications" | "gameSuggestions" | "jobDisputes" | "studioClips";
+export type AdminCountKey = "serverApplications" | "gameSuggestions" | "studioClips";
 export type AdminCounts = Record<AdminCountKey, number>;
 
 export const EMPTY_COUNTS: AdminCounts = {
-  serverApplications: 0, gameSuggestions: 0, jobDisputes: 0, studioClips: 0,
+  serverApplications: 0, gameSuggestions: 0, studioClips: 0,
 };
 
 export type AdminNavChild = { href: string; label: string };
@@ -34,17 +34,16 @@ export type AdminNavItem = {
 
 export type AdminNavGroup = { key: string; label: string | null; items: AdminNavItem[] };
 
-const JOBS = "/admin/community-jobs";
-
 /*
  * Tagesarbeit oben, selten genutzte Einstellungen unten. Alles rund um Events (auch
- * Freigaben und offene Abschlüsse) liegt nicht im Admin-Bereich, sondern unter Events → "Verwalten" (/events/verwalten).
+ * Freigaben und offene Abschlüsse) liegt nicht im Admin-Bereich, sondern unter Events → "Verwalten" (/events/verwalten);
+ * moderiert wird das Community-Board unter /community-board/moderation.
  */
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "start", label: null, items: [
       { key: "overview", href: "/admin", label: "Übersicht", icon: "LayoutDashboard", minRole: "moderator", exact: true,
-        counts: ["serverApplications", "gameSuggestions", "jobDisputes", "studioClips"], keywords: ["dashboard", "aufgaben"] },
+        counts: ["serverApplications", "gameSuggestions", "studioClips"], keywords: ["dashboard", "aufgaben"] },
     ],
   },
   {
@@ -61,17 +60,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "community", label: "Community", items: [
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
       { key: "squads", href: "/admin/squads", label: "Teams", icon: "Shield", minRole: "moderator" },
-      { key: "jobs", href: JOBS, label: "Community-Jobs", icon: "Briefcase", minRole: "moderator",
-        counts: ["jobDisputes"], keywords: ["moderation", "auszahlung", "einspruch", "auffälligkeiten"],
-        children: [
-          { href: JOBS, label: "Verwaltung" },
-          { href: `${JOBS}/moderation`, label: "Moderation" },
-          { href: `${JOBS}/auszahlungen`, label: "Auszahlungen" },
-          { href: `${JOBS}/auffaelligkeiten`, label: "Auffälligkeiten" },
-          { href: `${JOBS}/protokoll`, label: "Protokoll" },
-          { href: `${JOBS}/texte`, label: "Job-Texte" },
-          { href: `${JOBS}/ideas`, label: "Ideen" },
-        ] },
       { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
       { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["testversion", "spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
         children: [

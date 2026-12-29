@@ -2,22 +2,24 @@ import { prisma } from "./prisma";
 import { dispatchNotification } from "./notify-dispatch";
 import { deleteComment } from "./community-board-comment-service";
 import { deleteAlbum } from "./fotograf-service";
-import { deleteCampaign } from "./marketing-manager-service";
+import { deleteCampaign, setAdminConfirmedPosted } from "./marketing-manager-service";
 import { logAdminAction, type AuditActor } from "./community-admin-audit";
 import { postDisplayTitle } from "./post-display";
 
 /**
- * Moderation der Community-Job-Inhalte: ausblenden/einblenden (Berichte, Bilder, Werbe-Posts, Ideen, Anleitungen)
- * und Löschen (Kommentare, Alben, Kampagnen) bzw. Schließen (Bildwünsche). Alles wird im Admin-Protokoll festgehalten;
- * beim Aus-/Einblenden wird der Autor benachrichtigt. Ausgeblendete Beiträge zählen nicht mehr fürs Gehalt.
+ * Moderation des Community-Boards: ausblenden/einblenden (Beiträge, Bilder, Ideen, Anleitungen, Event-Vorschläge)
+ * und Löschen (Kommentare, Ergänzungen, Alben, Kampagnen) bzw. Schließen (Bildwünsche). Alles wird im Protokoll
+ * festgehalten; beim Aus-/Einblenden wird der Autor benachrichtigt.
  */
 
 export const MODERATION_TYPES = [
-  { id: "report", label: "Berichte", canHide: true },
+  { id: "report", label: "Beiträge", canHide: true },
   { id: "asset", label: "Bilder & Clips", canHide: true },
-  { id: "idea", label: "Ideen", canHide: true },
+  { id: "idea", label: "Ideen (Archiv)", canHide: true },
   { id: "guide", label: "Anleitungen", canHide: true },
+  { id: "proposal", label: "Event-Vorschläge", canHide: true },
   { id: "comment", label: "Kommentare", canHide: false },
+  { id: "contribution", label: "Ergänzungen", canHide: false },
   { id: "album", label: "Alben", canHide: false },
   { id: "campaign", label: "Kampagnen", canHide: false },
   { id: "photo_request", label: "Bildwünsche", canHide: false },
@@ -98,6 +100,26 @@ export async function listModerationItems(
         hidden: !!r.hiddenByAdminAt, hiddenReason: r.hiddenReason, url: null, canHide: true,
       }));
     }
+    case "proposal": {
+      const rows = await prisma.eventProposal.findMany({
+        where: { ...h, ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, authorSearch(q)] } : {}) },
+        include: { author: AUTHOR }, ...page,
+      });
+      return rows.map(r => ({
+        type, id: r.id, title: r.title, authorId: r.author.id, authorName: nameOf(r.author), createdAt: r.createdAt.toISOString(),
+        hidden: !!r.hiddenByAdminAt, hiddenReason: null, url: null, canHide: true,
+      }));
+    }
+    case "contribution": {
+      if (hidden === "hidden") return [];
+      const rows = await prisma.jobReportContribution.findMany({
+        where: q ? { OR: [{ bodyMarkdown: { contains: q, mode: "insensitive" } }, authorSearch(q)] } : {}, include: { author: AUTHOR }, ...page,
+      });
+      return rows.map(r => ({
+        type, id: r.id, title: r.bodyMarkdown.replace(/\s+/g, " ").slice(0, 160), authorId: r.author.id, authorName: nameOf(r.author), createdAt: r.createdAt.toISOString(),
+        hidden: false, hiddenReason: null, url: `/community-board/report/${r.reportId}`, canHide: false,
+      }));
+    }
     case "comment": {
       if (hidden === "hidden") return [];
       const rows = await prisma.communityBoardComment.findMany({
@@ -153,6 +175,8 @@ async function contentInfo(type: ModerationType, id: string): Promise<{ authorId
     case "asset": { const r = await prisma.jobMediaAsset.findUnique({ where: { id }, select: { authorId: true, caption: true, type: true } }); return r && { authorId: r.authorId, title: r.caption ?? r.type }; }
     case "idea": { const r = await prisma.communityIdea.findUnique({ where: { id }, select: { authorId: true, title: true } }); return r; }
     case "guide": { const r = await prisma.coachGuide.findUnique({ where: { id }, select: { authorId: true, title: true } }); return r; }
+    case "proposal": { const r = await prisma.eventProposal.findUnique({ where: { id }, select: { authorId: true, title: true } }); return r; }
+    case "contribution": { const r = await prisma.jobReportContribution.findUnique({ where: { id }, select: { authorId: true, bodyMarkdown: true } }); return r && { authorId: r.authorId, title: r.bodyMarkdown.slice(0, 80) }; }
     case "comment": { const r = await prisma.communityBoardComment.findUnique({ where: { id }, select: { authorId: true, bodyMarkdown: true } }); return r && { authorId: r.authorId, title: r.bodyMarkdown.slice(0, 80) }; }
     case "album": { const r = await prisma.jobMediaAlbum.findUnique({ where: { id }, select: { authorId: true, title: true } }); return r; }
     case "campaign": { const r = await prisma.marketingCampaign.findUnique({ where: { id }, select: { authorId: true, title: true } }); return r; }
@@ -167,14 +191,19 @@ async function setHidden(type: ModerationType, id: string, at: Date | null, reas
     case "asset": await prisma.jobMediaAsset.update({ where: { id }, data }); break;
     case "idea": await prisma.communityIdea.update({ where: { id }, data }); break;
     case "guide": await prisma.coachGuide.update({ where: { id }, data }); break;
+    case "proposal": await prisma.eventProposal.update({ where: { id }, data: { hiddenByAdminAt: at } }); break; // Grund steht im Protokoll
     default: throw new Error("Dieser Typ lässt sich nicht ausblenden");
   }
 }
 
 export type ModerationResult = { ok: true } | { error: string };
 
+/** "posted"/"unposted": Werbe-Beitrag wurde tatsächlich extern gepostet (Häkchen "Extern gepostet") */
+export const MODERATION_ACTIONS = ["hide", "unhide", "delete", "posted", "unposted"] as const;
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
 export async function moderateContent(
-  actor: AuditActor & { role?: string }, type: ModerationType, id: string, action: "hide" | "unhide" | "delete", reason?: string,
+  actor: AuditActor & { role?: string }, type: ModerationType, id: string, action: ModerationAction, reason?: string,
 ): Promise<ModerationResult> {
   const def = MODERATION_TYPES.find(t => t.id === type);
   if (!def) return { error: "Unbekannter Typ" };
@@ -182,6 +211,14 @@ export async function moderateContent(
   if (!info) return { error: "Inhalt nicht gefunden" };
   const cleanReason = reason?.trim().slice(0, 300) || "";
   const target = { targetType: type, targetId: id, targetUserId: info.authorId, targetLabel: info.title };
+
+  if (action === "posted" || action === "unposted") {
+    if (type !== "report") return { error: "Das geht nur bei Beiträgen" };
+    const res = await setAdminConfirmedPosted(id, action === "posted");
+    if ("error" in res) return { error: res.error };
+    await logAdminAction(actor, { action: action === "posted" ? "marketing_confirm" : "marketing_unconfirm", ...target });
+    return { ok: true };
+  }
 
   if (action === "hide" || action === "unhide") {
     if (!def.canHide) return { error: "Dieser Typ lässt sich nicht ausblenden, nur löschen" };
@@ -200,6 +237,7 @@ export async function moderateContent(
   if (def.canHide) return { error: "Dieser Typ wird ausgeblendet, nicht gelöscht" };
   let result: { ok: true } | { error: string };
   if (type === "comment") result = await deleteComment(actor.id, id, { isAdmin: true });
+  else if (type === "contribution") { await prisma.jobReportContribution.delete({ where: { id } }); result = { ok: true }; }
   else if (type === "album") result = await deleteAlbum(actor.id, id, { isAdmin: true });
   else if (type === "campaign") result = await deleteCampaign(actor.id, id, { isAdmin: true });
   else {

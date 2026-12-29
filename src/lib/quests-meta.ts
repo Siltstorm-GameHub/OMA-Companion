@@ -28,7 +28,7 @@ export const QUEST_ACTIONS: Partial<Record<QuestType, { label: string; href: str
   DAILY_SPIN:         { label: "Drehen",    href: "/shop#gluecksrad",   counts: "Zählt bei jedem täglichen Dreh am Glücksrad im Shop." },
   PREDICTION_MADE:    { label: "Tippen",    href: "/events",            counts: "Zählt bei deiner ersten Sieger-Vorhersage zu einem Event." },
   GAME_SWIPE:         { label: "Swipen",    href: "/spiele",            counts: "Zählt bei deiner ersten Entscheidung zu einem Spiel in OMA GameSwipe." },
-  COMMUNITY_JOB_VOTE: { label: "Bewerten",  href: "/community-board",   counts: "Zählt, wenn du Beiträge aus den Community-Jobs bewertest." },
+  COMMUNITY_JOB_VOTE: { label: "Bewerten",  href: "/community-board",   counts: "Zählt, wenn du Beiträge im Community-Board bewertest." },
   VOICE_DAYS:         { label: "Discord",   href: "discord",            counts: "Ein Tag zählt ab 15 Minuten im Sprachkanal." },
   MESSAGE_DAYS:       { label: "Discord",   href: "discord",            counts: "Jeder Tag zählt einmal, egal wie viel du schreibst." },
   SWIPE_DAYS:         { label: "Swipen",    href: "/spiele",            counts: "Ein Tag zählt, sobald du dich bei einem neuen Spiel entscheidest." },

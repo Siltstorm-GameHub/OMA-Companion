@@ -5,7 +5,6 @@ import { notFound, redirect } from "next/navigation";
 import BotPreviewShell from "@/components/BotPreviewShell";
 import { loadProfileData, loadProfileRelation } from "@/lib/profile-data";
 import { listKnownCoaches } from "@/lib/community-job-access";
-import { levelTitle } from "@/lib/job-badges";
 import ProfileView from "../ProfileView";
 import ProfileBackLink from "../ProfileBackLink";
 import ProfileActions from "../ProfileActions";
@@ -17,13 +16,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const user = await prisma.user
-    .findUnique({ where: { id }, select: { name: true, username: true, rankPoints: true, reputationLevel: true } })
+    .findUnique({ where: { id }, select: { name: true, username: true, rankPoints: true } })
     .catch(() => null);
 
   const name = user?.username ?? user?.name ?? "Mitglied";
   const title = `${name} – Old Masters Ally`;
   const description = user
-    ? `Ansehen ${levelTitle(user.reputationLevel)} · ${user.rankPoints.toLocaleString("de-DE")} Rang-Punkte`
+    ? `${user.rankPoints.toLocaleString("de-DE")} Rang-Punkte`
     : "Profil bei Old Masters Ally";
 
   return {
@@ -50,7 +49,7 @@ export default async function PublicProfilePage({
   if (!session) {
     // Ohne Session kommt nur ein von (dashboard)/layout.tsx bereits geprüfter
     // Link-Vorschau-Bot hierher — die teure Zusammenstellung braucht der nicht,
-    // nur die Meta-Tags oben (Name, Ansehen, Avatar für die Discord-Linkvorschau).
+    // nur die Meta-Tags oben (Name, Avatar für die Discord-Linkvorschau).
     return <BotPreviewShell />;
   }
 

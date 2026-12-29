@@ -38,7 +38,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       webhookPublicKey: resolveWebhookPublicKey(),
       getSignedToken: async (pathname) => {
         if (!(await canWorkCommunityJobs(user.id))) {
-          throw new Error("Community-Jobs sind für dein Konto nicht verfügbar");
+          throw new Error("Das ist für dein Konto nicht verfügbar");
         }
         // Fester Ziel-Ordner statt frei wählbarem Pfad — sonst wäre `pathname`
         // ein Path-Traversal-Vektor (siehe gleiche Überlegung in /api/upload).

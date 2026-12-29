@@ -86,7 +86,7 @@ const RULE_TYPE: Record<string, NotificationType> = {
     .map(k => [k, "board" as NotificationType])),
 };
 
-/** Regeln mit diesen Präfixen gehören zu „Community-Board & Jobs“ (Ideen, Coaching, Interviews, Aufträge …) */
+/** Regeln mit diesen Präfixen gehören zu „Community-Board“ (Ideen, Coaching, Interviews, Aufträge …) */
 const BOARD_PREFIXES = ["idea_", "coach_", "interview_", "photo_request", "promotion_", "report_", "marketing_", "event_proposal_"];
 
 /** Kategorie einer Regel für die Einstellungen der Mitglieder. Alles Unbekannte → „Nachrichten vom Team“. */

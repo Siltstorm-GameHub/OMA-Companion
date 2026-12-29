@@ -14,7 +14,7 @@ import { InboxList, NotableList, Panel, PulseGrid, RunningList } from "./AdminOv
 
 /**
  * Admin → Übersicht. Oben die offenen Aufgaben mit Wartezeit (Bewerbungen, Vorschläge, Feedback,
- * Einsprüche, Clips — einzeln mit Namen). Darunter der Puls der Community (7 Tage gegenüber Vorwoche),
+ * Clips — einzeln mit Namen). Darunter der Puls der Community (7 Tage gegenüber Vorwoche),
  * was gerade läuft, auffällige Buchungen und Schnellaktionen. Aufgaben rund um Events stehen bewusst
  * nicht hier, sondern unter Events → "Verwalten" (/events/verwalten).
  * Quelle der Aufgaben ist dieselbe wie für die Zähler in der Seitenleiste (lib/admin-inbox.ts).

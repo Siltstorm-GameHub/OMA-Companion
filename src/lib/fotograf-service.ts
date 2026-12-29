@@ -22,7 +22,7 @@ export async function listMyAlbums(userId: string) {
 }
 
 export async function createAlbum(authorId: string, data: { title: string; eventId?: string }): Promise<{ ok: true; albumId: string } | { error: string }> {
-  if (!(await canWorkCommunityJobs(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await canWorkCommunityJobs(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const title = data.title.trim();
   if (!title) return { error: "Titel erforderlich" };
   if (title.length > ALBUM_TITLE_MAX) return { error: `Titel ist zu lang (max. ${ALBUM_TITLE_MAX} Zeichen)` };

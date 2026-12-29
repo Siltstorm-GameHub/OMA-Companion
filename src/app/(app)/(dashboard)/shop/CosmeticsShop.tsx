@@ -118,7 +118,9 @@ export default function CosmeticsShop({ userId, displayName, image, initial, whe
     return look;
   }, [currentLook, preview, previewSet]);
 
-  const visible = (c: Cosmetic) => owned.has(c.id) || !!avail.get(c.id)?.visible;
+  // Titel der früheren Community-Jobs gibt es nicht mehr — sichtbar nur für alle, die sie haben
+  const retired = (c: Cosmetic) => !!c.unlock && "reputationLevel" in c.unlock;
+  const visible = (c: Cosmetic) => owned.has(c.id) || (!retired(c) && !!avail.get(c.id)?.visible);
   const offers = COSMETICS.filter(c => { const a = avail.get(c.id); return (a?.tag === "offer" || a?.tag === "exclusive") && a.buyable; }).sort(sortByPrice);
   const seasonItems = COSMETICS.filter(c => { const a = avail.get(c.id); return a?.tag === "season" && a.buyable; }).sort(sortByPrice);
   const activeSeasons = [...new Set(seasonItems.map(c => c.season!))] as SeasonKey[];
@@ -525,7 +527,7 @@ export default function CosmeticsShop({ userId, displayName, image, initial, whe
 
           <p className="text-xs text-subtle flex items-start gap-1.5 pt-2">
             <Crown className="w-3 h-3 mt-0.5 shrink-0" />
-            Belohnungs-Artikel (Turniersieg, Clip des Monats/Jahres, Veteran, Spende) und die Community-Job-Titel sind nicht käuflich —
+            Belohnungs-Artikel (Turniersieg, Clip des Monats/Jahres, Veteran, Spende) sind nicht käuflich —
             du findest sie unter „Alle Artikel“ und schaltest sie frei.
           </p>
         </div>

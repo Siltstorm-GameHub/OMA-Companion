@@ -466,7 +466,7 @@ const RULES: RuleSeed[] = [
   {
     key: "feature_feedback",
     label: "Funktionen: Antwort auf dein Feedback",
-    description: "Wenn das Team auf dein Feedback antwortet oder ein gemeldetes Problem bzw. ein Wunsch erledigt ist — auch wenn du dort „Ich auch“ geklickt hast.",
+    description: "Wenn das Team auf dein Feedback antwortet oder sich der Status ändert (z. B. bestätigt, geplant, behoben, abgelehnt) — auch wenn du dort „Ich auch“ geklickt hast.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "{title}",
@@ -546,7 +546,7 @@ const RULES: RuleSeed[] = [
   {
     key: "community_content_hidden",
     label: "Beitrag ausgeblendet",
-    description: "Wenn ein Team-Mitglied einen deiner Community-Job-Beiträge ausblendet.",
+    description: "Wenn ein Team-Mitglied einen deiner Beiträge ausblendet.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "🚫 Beitrag ausgeblendet",
@@ -566,7 +566,7 @@ const RULES: RuleSeed[] = [
   {
     key: "promotion_request",
     label: "Werbe-Anfrage",
-    description: "Ein Coach bittet die Content Creator, einen Trainings-Termin zu bewerben.",
+    description: "Ein Coach bittet die Community, einen Trainings-Termin zu bewerben.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "📣 Werbe-Anfrage von {requesterName}",
@@ -576,7 +576,7 @@ const RULES: RuleSeed[] = [
   {
     key: "promotion_fulfilled",
     label: "Werbe-Anfrage erfüllt",
-    description: "Ein Content Creator hat einen Beitrag zu deinem Training veröffentlicht.",
+    description: "Jemand hat einen Beitrag zu deinem Training veröffentlicht.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "✅ Dein Training wird beworben",
@@ -596,7 +596,7 @@ const RULES: RuleSeed[] = [
   {
     key: "photo_request",
     label: "Bildwunsch",
-    description: "Jemand aus der Community bittet die Content Creator um ein Bild.",
+    description: "Jemand aus der Community bittet andere um ein Bild.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "📸 Bildwunsch von {requesterName}",
@@ -606,7 +606,7 @@ const RULES: RuleSeed[] = [
   {
     key: "photo_request_fulfilled",
     label: "Bildwunsch erfüllt",
-    description: "Ein Content Creator hat deinen Bildwunsch erfüllt.",
+    description: "Jemand hat deinen Bildwunsch erfüllt.",
     category: "community_jobs",
     pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
     titleTemplate: "📸 Dein Bildwunsch wurde erfüllt",
@@ -626,7 +626,7 @@ const RULES: RuleSeed[] = [
   {
     key: "job_report_posted",
     label: "Neuer Bericht (Discord-Post)",
-    description: "Kanal-Post, wenn ein Content Creator einen Bericht veröffentlicht. 👍-Reaktionen darauf zählen als Stimme — abgeschaltet gibt es kein Discord-Voting für Berichte. Kanal: der im Job hinterlegte, sonst der hier eingestellte.",
+    description: "Kanal-Post, wenn jemand einen Bericht veröffentlicht. 👍-Reaktionen darauf zählen als Stimme — abgeschaltet gibt es kein Discord-Voting für Berichte. Kanal: der hier eingestellte, sonst der Standard-Kanal.",
     category: "community_jobs",
     pushEnabled: false, inAppEnabled: false, discordDmEnabled: false, discordChanEnabled: true,
     titleTemplate: "{emoji} {title}",
@@ -635,7 +635,7 @@ const RULES: RuleSeed[] = [
   {
     key: "job_idea_posted",
     label: "Neue Idee (Discord-Post)",
-    description: "Kanal-Post, wenn ein Visionär eine Idee einreicht. Reaktionen darauf zählen als Stimme — abgeschaltet gibt es kein Discord-Voting für Ideen. Kanal: der im Job hinterlegte, sonst der hier eingestellte.",
+    description: "Kanal-Post, wenn ein Visionär eine Idee einreicht. Reaktionen darauf zählen als Stimme — abgeschaltet gibt es kein Discord-Voting für Ideen. Kanal: der hier eingestellte, sonst der Standard-Kanal.",
     category: "community_jobs",
     pushEnabled: false, inAppEnabled: false, discordDmEnabled: false, discordChanEnabled: true,
     titleTemplate: "{emoji} {title}",

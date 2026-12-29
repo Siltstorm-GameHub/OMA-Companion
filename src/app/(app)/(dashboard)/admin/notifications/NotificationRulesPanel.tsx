@@ -40,7 +40,7 @@ interface DiscordEmoji { id: string; name: string; animated: boolean }
 const CATEGORY_LABELS: Record<string, string> = {
   events:         "📅 Events",
   quests:         "🎯 Quests",
-  community_jobs: "🧑‍💼 Community-Jobs",
+  community_jobs: "📰 Community-Board",
   clips:          "🎬 Clip des Monats",
   games:          "🃏 OMA GameSwipe",
   system:         "⚙️ System",

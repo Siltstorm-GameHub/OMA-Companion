@@ -381,7 +381,7 @@ export function CosmeticsConfigPanel({ initial, initialSettings, ownerCounts }: 
             ? "Lege fest, wann welche Saison läuft (TT.MM., jedes Jahr gleich; das Ende darf im Folgejahr liegen, z.B. 27.12.–06.01.). Saison-Artikel sind nur in diesem Zeitraum kaufbar — darunter stellst du ihre Preise ein."
             : view === "exclusive"
               ? "Pro Woche ist eine zufällige Auswahl dieser Artikel kaufbar (Anzahl oben unter „Exklusiv-Artikel“)."
-              : "Preise und Angebot (sortiert nach Preis). Deaktivierte Artikel verschwinden aus dem Shop, bleiben bei Käufern aber erhalten. Belohnungs- und Community-Job-Artikel sind nicht käuflich."}
+              : "Preise und Angebot (sortiert nach Preis). Deaktivierte Artikel verschwinden aus dem Shop, bleiben bei Käufern aber erhalten. Belohnungs-Artikel und die alten Community-Job-Titel sind nicht käuflich."}
       </p>
 
       {view === "season" ? (

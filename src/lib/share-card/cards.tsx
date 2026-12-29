@@ -2,17 +2,18 @@
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
 import { BRAND } from "@/lib/brand";
-import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
+import { formatDecimal } from "@/lib/format-number";
 import { getBerlinDateParts, startOfBerlinDay } from "@/lib/time";
 import { getWanderpokal, wanderpokalForGenre, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
 import { eventWanderpokalKey } from "@/lib/wanderpokal-event";
 import { loadSeriesRanking } from "@/lib/seriesRanking";
 import { buildYearReview } from "@/lib/year-review";
 import { buildStorySlides } from "@/lib/year-story";
-import { cardPerson, emblemDataUri, loadAvatar, loadImage, personSelect, type CardPerson } from "./assets";
-import { Avatar, Pill, RankRow, StatTile, cut, hexA } from "./frame";
+import { cardPerson, coverFor, emblemDataUri, loadAvatar, personSelect, withAvatars, type CardPerson } from "./assets";
+import { Avatar, Headline, Pill, RankRow, StatTile, Sub, cut, hexA } from "./frame";
 import type { ShareFormat, ShareKind } from "./kinds";
 import { replayCard, rewindCard } from "./news-cards";
+import { eventExtraCard, seasonFinalRows, seriesExtraCard } from "./stats-cards";
 
 /**
  * Inhalte der Share-Karten. Jede Karte lädt ihre Daten selbst und liefert Kopfzeile, Akzentfarbe,
@@ -73,18 +74,6 @@ function join(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
-async function withAvatars(people: CardPerson[]): Promise<(CardPerson & { avatar: string | null })[]> {
-  return Promise.all(people.map(async p => ({ ...p, avatar: await loadAvatar(p.image) })));
-}
-
-function Headline({ text, size = 92 }: { text: string; size?: number }) {
-  return <div style={{ display: "flex", fontSize: size, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1 }}>{text}</div>;
-}
-
-function Sub({ text, color = BRAND.textDim, size = 36 }: { text: string; color?: string; size?: number }) {
-  return <div style={{ display: "flex", fontSize: size, color, marginTop: 14, lineHeight: 1.3 }}>{text}</div>;
-}
-
 /** Kasten "Es geht um den Wanderpokal …" bzw. Ergebniszeile mit kleinem Emblem. */
 function TrophyBox({ emblem, title, text, color }: { emblem: string | null; title: string; text: string; color: string }) {
   return (
@@ -99,13 +88,11 @@ function TrophyBox({ emblem, title, text, color }: { emblem: string | null; titl
   );
 }
 
-async function coverFor(own: string | null | undefined, seriesCover: string | null | undefined, game: string | null | undefined): Promise<string | null> {
-  return loadImage(own ?? seriesCover ?? (await getGameCoverUrlAsync(game)));
-}
-
 // ── Event: "Ich bin dabei!" ───────────────────────────────────────────────────────────────────
 
-async function eventCard({ id, format, viewerId, now }: CardContext): Promise<CardResult | null> {
+async function eventCard(ctx: CardContext): Promise<CardResult | null> {
+  if (ctx.params.get("p")) return eventExtraCard("event", ctx);
+  const { id, format, viewerId, now } = ctx;
   const ev = await prisma.event.findUnique({
     where: { id },
     select: {
@@ -192,6 +179,7 @@ function parseIds(json: string | null | undefined, key?: string): string[] {
 
 async function resultCard(ctx: CardContext): Promise<CardResult | null> {
   if (ctx.params.get("p") === "umfrage") return resultPollCard(ctx);
+  if (ctx.params.get("p")) return eventExtraCard("result", ctx);
   const { id, format, viewerId } = ctx;
   const ev = await prisma.event.findUnique({
     where: { id },
@@ -475,22 +463,25 @@ async function wanderpokalCard({ id, params, viewerId, now, format }: CardContex
 
 // ── Eventreihe: Saisonstand + nächster Termin ────────────────────────────────────────────────
 
-async function seriesCard({ id, format, viewerId, now }: CardContext): Promise<CardResult | null> {
+async function seriesCard(ctx: CardContext): Promise<CardResult | null> {
+  if (ctx.params.get("p")) return seriesExtraCard(ctx);
+  const { id, format, viewerId, now } = ctx;
   const series = await prisma.eventSeries.findUnique({
     where: { id },
-    select: { id: true, name: true, hidden: true, approvalStatus: true, coverImageUrl: true, fixedGame: true, genre: true },
+    select: { id: true, name: true, hidden: true, status: true, approvalStatus: true, coverImageUrl: true, fixedGame: true, genre: true },
   });
-  if (!series || series.hidden || ["pending", "rejected"].includes(series.approvalStatus ?? "")) return null;
+  if (!series || series.hidden || series.status === "planned" || ["pending", "rejected"].includes(series.approvalStatus ?? "")) return null;
 
-  const [rankingData, next, backdrop] = await Promise.all([
-    loadSeriesRanking(id).catch(() => null),
+  const archived = series.status === "archived";
+  const [ranking, next, backdrop] = await Promise.all([
+    // Abgeschlossene Saison: gespeicherte Endtabelle, wie auf der Reihenseite
+    archived ? seasonFinalRows(id, viewerId).then(r => r ?? []) : loadSeriesRanking(id).then(r => r?.ranking ?? []).catch(() => []),
     prisma.event.findFirst({
       where: { seriesId: id, hidden: false, startAt: { gte: now }, status: { notIn: [...DONE, "umfrage"] } },
       orderBy: { startAt: "asc" }, select: { title: true, startAt: true },
     }),
     coverFor(null, series.coverImageUrl, series.fixedGame),
   ]);
-  const ranking = rankingData?.ranking ?? [];
   const limit = format === "story" ? 5 : 3;
   const mine = viewerId ? ranking.find(r => r.userId === viewerId) : undefined;
   const rows = ranking.slice(0, limit);
@@ -498,11 +489,11 @@ async function seriesCard({ id, format, viewerId, now }: CardContext): Promise<C
   const users = await prisma.user.findMany({ where: { id: { in: rows.map(r => r.userId) } }, select: personSelect });
   const people = await withAvatars(rows.map(r => {
     const u = users.find(x => x.id === r.userId);
-    return u ? cardPerson(u, viewerId) : { id: r.userId, name: r.displayName, image: null, hidden: false };
+    return u ? cardPerson(u, viewerId) : { id: r.userId, name: "Mitglied", image: null, hidden: true };
   }));
 
   return {
-    kicker: mine ? `ICH BIN PLATZ ${mine.placement}` : "EVENTREIHE",
+    kicker: archived ? (mine?.placement === 1 ? "ICH HABE GEWONNEN" : "SAISON ABGESCHLOSSEN") : mine ? `ICH BIN PLATZ ${mine.placement}` : "EVENTREIHE",
     accent: wanderpokalForGenre(series.genre)?.color ?? BRAND.teal,
     backdrop,
     cta: next ? "Spiel beim nächsten Termin mit" : "Schau dir die Reihe an",
@@ -518,10 +509,10 @@ async function seriesCard({ id, format, viewerId, now }: CardContext): Promise<C
         {next && <Sub text={dateLine(next.startAt)} size={32} />}
         {rows.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 40 }}>
-            <div style={{ display: "flex", fontSize: 26, fontWeight: 700, letterSpacing: 4, color: BRAND.textDim }}>SAISONSTAND</div>
+            <div style={{ display: "flex", fontSize: 26, fontWeight: 700, letterSpacing: 4, color: BRAND.textDim }}>{archived ? "ENDSTAND" : "SAISONSTAND"}</div>
             {rows.map((r, i) => (
               <RankRow key={r.userId} place={r.placement} name={people[i].name} avatar={people[i].avatar}
-                value={`${r.totalPoints} Pkt.`} highlight={r.userId === viewerId} />
+                value={`${formatDecimal(r.totalPoints)} Pkt.`} highlight={r.userId === viewerId} />
             ))}
           </div>
         )}

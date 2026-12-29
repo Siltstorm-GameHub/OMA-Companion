@@ -28,7 +28,6 @@ import ProfilePlacements from "./ProfilePlacements";
 import ProfileSeriesSection from "./ProfileSeriesSection";
 import ProfileTabs, { type ProfileTabKey } from "./ProfileTabs";
 import ProfileEditButton from "./ProfileEditButton";
-import ReputationCard from "./ReputationCard";
 import { CosmeticName, CosmeticTitle } from "@/components/cosmetics/CosmeticName";
 import { getCosmeticOf } from "@/lib/cosmetics/catalog";
 
@@ -49,7 +48,7 @@ function Stat({ value, label, href, cls = "text-white" }: { value: ReactNode; la
 /**
  * EIN responsives Profil-Layout für das eigene Profil und fremde Profile (Desktop und Handy).
  * Kopf = Visitenkarte mit Kennzahlen; darunter Reiter Übersicht · Erfolge · Aktivität, beim eigenen
- * Profil zusätzlich Community-Jobs und Einstellungen (dort auch der Profil-Editor). Fremde Profile
+ * Profil zusätzlich Einstellungen (dort auch der Profil-Editor). Fremde Profile
  * bekommen statt "Bearbeiten" Aktionen (`actions`) und, was euch verbindet (`relation`).
  */
 export default function ProfileView({ data, isOwn, viewerId, initialTab = "overview", topBar, actions, relation }: {
@@ -163,7 +162,6 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
       <div className="space-y-5 min-w-0">
         {relationCard}
         <ProfileSeriesSection series={data.activeSeries} />
-        <ReputationCard level={data.reputation.level} points={data.reputation.points} peakLevel={data.reputation.peakLevel} isOwn={isOwn} />
         <SquadsSection squads={data.squads} />
         <ProfileTopContributions userId={user.id} isOwn={isOwn} />
       </div>

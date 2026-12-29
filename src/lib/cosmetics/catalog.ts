@@ -62,7 +62,7 @@ interface CosmeticBase {
   rarity: CosmeticRarity;
   /** Startpreis in Münzen. null = nicht kaufbar (nur über `unlock` erhältlich). */
   defaultPrice: number | null;
-  /** Wird automatisch freigeschaltet: Ansehens-Stufe (höchste je erreichte) oder eine Belohnung. */
+  /** Wird automatisch freigeschaltet: frühere Ansehens-Stufe (höchste je erreichte, seit 2026-12 nicht mehr zu bekommen) oder eine Belohnung. */
   unlock?: CosmeticUnlock;
   /** Saison-Artikel: nur im Zeitfenster der Saison kaufbar (Besitz bleibt danach erhalten). */
   season?: SeasonKey;
@@ -75,14 +75,14 @@ export function unlockRequirement(item: Cosmetic): string | null {
   const u = item.unlock;
   if (!u) return null;
   if ("reward" in u) return REWARD_META[u.reward].requirement;
-  return item.description ?? `Erreiche Ansehens-Stufe ${u.reputationLevel} in den Community-Jobs.`;
+  return item.description ?? "Nicht mehr erhältlich.";
 }
 
 /** Kurzlabel der Freischalt-Quelle (für Karten/Admin). */
 export function unlockLabel(item: Cosmetic): string | null {
   const u = item.unlock;
   if (!u) return null;
-  return "reward" in u ? REWARD_META[u.reward].label : "Community-Jobs";
+  return "reward" in u ? REWARD_META[u.reward].label : "Nicht mehr erhältlich";
 }
 
 /** Rahmen = der (frühere Ansehens-)Ring ums Profilbild. Farben dunkel/mittel/hell, Stufe = Effekt-Stärke. */
@@ -222,10 +222,10 @@ export const COSMETICS: Cosmetic[] = [
   { id: "title:trophyhunter", category: "title", name: "Pokaljäger",       text: "Pokaljäger",       color: "#facc15", rarity: "epic",      defaultPrice: 6600 },
   { id: "title:finalboss",    category: "title", name: "Endgegner",        text: "Endgegner",        color: "#ef4444", rarity: "legendary", defaultPrice: 21000 },
   { id: "title:oldmaster",    category: "title", name: "Old Master",       text: "Old Master",       color: "#2dd4bf", rarity: "legendary", defaultPrice: 28000 },
-  // Community-Job-Titel (nicht kaufbar, über das Ansehen freigeschaltet) — IDs bleiben, damit ausgerüstete Titel erhalten bleiben
-  { id: "title:rep-silver",  category: "title", name: "Community-Job: Silber", text: "Community-Job: Silber", color: "#d4dae3", jobBadge: "silver",   rarity: "rare",      defaultPrice: null, unlock: { reputationLevel: 2 }, description: "Exklusiv: Erreiche in den Community-Jobs die Stufe Silber." },
-  { id: "title:rep-gold",    category: "title", name: "Community-Job: Gold",   text: "Community-Job: Gold",   color: "#fbbf24", jobBadge: "gold",     rarity: "epic",      defaultPrice: null, unlock: { reputationLevel: 3 }, description: "Exklusiv: Erreiche in den Community-Jobs die Stufe Gold." },
-  { id: "title:rep-platinum",category: "title", name: "Community-Job: Platin", text: "Community-Job: Platin", color: "#a5f3fc", jobBadge: "platinum", rarity: "legendary", defaultPrice: null, unlock: { reputationLevel: 4 }, description: "Exklusiv: Erreiche in den Community-Jobs die Stufe Platin." },
+  // Community-Job-Titel (seit 2026-12 nicht mehr zu bekommen, wer sie hat, behält sie) — IDs bleiben, damit ausgerüstete Titel erhalten bleiben
+  { id: "title:rep-silver",  category: "title", name: "Community-Job: Silber", text: "Community-Job: Silber", color: "#d4dae3", jobBadge: "silver",   rarity: "rare",      defaultPrice: null, unlock: { reputationLevel: 2 }, description: "Aus der Zeit der Community-Jobs, nicht mehr erhältlich." },
+  { id: "title:rep-gold",    category: "title", name: "Community-Job: Gold",   text: "Community-Job: Gold",   color: "#fbbf24", jobBadge: "gold",     rarity: "epic",      defaultPrice: null, unlock: { reputationLevel: 3 }, description: "Aus der Zeit der Community-Jobs, nicht mehr erhältlich." },
+  { id: "title:rep-platinum",category: "title", name: "Community-Job: Platin", text: "Community-Job: Platin", color: "#a5f3fc", jobBadge: "platinum", rarity: "legendary", defaultPrice: null, unlock: { reputationLevel: 4 }, description: "Aus der Zeit der Community-Jobs, nicht mehr erhältlich." },
 
   // ── Namensfarben ────────────────────────────────────────────────────────
   { id: "name:teal",     category: "nameColor", name: "Türkis",       color: "#2dd4bf", rarity: "common",    defaultPrice: 800 },

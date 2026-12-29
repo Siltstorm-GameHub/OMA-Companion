@@ -80,6 +80,8 @@ const nextConfig: NextConfig = {
       { source: "/admin/series", destination: "/events/verwalten", permanent: true },
       { source: "/admin/series/:id", destination: "/events/verwalten/reihen/:id", permanent: true },
       { source: "/admin/series/:id/:path+", destination: "/events/verwalten/reihen/:id/:path+", permanent: true },
+      // Community-Jobs gibt es seit 2026-12 nicht mehr — moderiert wird direkt im Community-Board.
+      { source: "/admin/community-jobs/:path*", destination: "/community-board/moderation", permanent: true },
       // Bis 2026-11 lagen Spendenpool und Fanshop unter /donations — jetzt OMA Hub (Bot-Posts, Lesezeichen).
       { source: "/donations", destination: "/hub", permanent: true },
     ];

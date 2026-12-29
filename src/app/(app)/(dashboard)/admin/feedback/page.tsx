@@ -15,7 +15,8 @@ export default async function AdminFeedbackPage({ searchParams }: { searchParams
         <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-fg">Feedback</h1>
         <p className="text-sm text-muted mt-1">
           Probleme, Wünsche und Fragen von der Seite „Funktionen“. Status setzen, antworten oder ausblenden — Verfasser und alle mit
-          „Ich auch“ bekommen Bescheid, wenn das Team antwortet oder etwas erledigt ist. Wird ein Problem mit einem Update behoben,
+          „Ich auch“ bekommen Bescheid, wenn das Team antwortet oder einen neuen Status setzt. Schreibt ein Mitglied eine Antwort,
+          steht die Meldung mit „Neue Antwort“ oben, bis ihr antwortet, den Status ändert oder „Gesehen“ drückt. Wird ein Problem mit einem Update behoben,
           trägt Claude Code die Nummer im Änderungsprotokoll ein und es steht nach dem Deploy automatisch auf „Behoben“.
         </p>
       </div>

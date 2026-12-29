@@ -7,9 +7,9 @@ import BueroPanel from "./BueroPanel";
 export const metadata = { title: "Büro · Community-Board | OMA" };
 
 /**
- * Büro der Community-Jobs: Gehalt, Empfehlungen, Bildwünsche, Kampagnen, eigene Beiträge und Entwürfe, Coaching.
+ * Büro: das Studio für Beiträge — Empfehlungen, Bildwünsche, Kampagnen, eigene Beiträge und Entwürfe, Coaching.
  * Bis 2026-11 ein Reiter im Profil (/profile?tab=community_jobs bzw. ?job=… leiten hierher um).
- * "?job=coach" öffnet den Coach-Reiter, "?ansicht=gehalt" den Gehalts-Reiter.
+ * "?job=coach" öffnet den Reiter "Coaching".
  */
 export default async function BueroPage() {
   const me = await getSessionUser();
@@ -18,7 +18,7 @@ export default async function BueroPage() {
   return (
     <div className="px-4 pb-5 pt-0 sm:p-6 max-w-4xl mx-auto w-full min-w-0 space-y-5 animate-fade-in">
       <BoardSectionNav active="buero" />
-      <PageHeader title="Büro" description="Deine Community-Jobs: was zu tun ist, was du verdienst und deine Werkzeuge." />
+      <PageHeader title="Büro" description="Dein Studio fürs Community-Board: Beiträge planen und erstellen, Trainings anbieten." />
       <BueroPanel />
     </div>
   );

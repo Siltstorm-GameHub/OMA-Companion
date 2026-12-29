@@ -7,6 +7,7 @@ import { coinsAwarded, pulse, type PulseValue } from "./admin-overview";
 import { getReadyServerCandidates } from "./games/server-candidates-server";
 import { ROUND_ENDING_MS } from "./event-manage";
 import { featureTitle } from "./funktionen/catalog";
+import { FEEDBACK_TODO_WHERE } from "./funktionen/feedback";
 
 /*
  * Admin: offene Aufgaben für die Zähler in der Seitenleiste (/api/admin/nav-counts) und die
@@ -21,7 +22,6 @@ const NOT_ACTIVE = ["finished", "archived", "cancelled"];
 const pendingEventWhere = pendingApprovalEventWhere;
 const pendingSeriesWhere = { approvalStatus: APPROVAL_PENDING, status: "active" };
 
-const DISPUTED = { disputed: true, disputeResolution: "PENDING" } as const;
 
 function overdueWhere(now: Date) {
   return {
@@ -43,18 +43,14 @@ function tournamentWhere(now: Date) {
 }
 
 export async function loadAdminCounts(): Promise<AdminCounts> {
-  const [servers, games, d1, d2, d3, studioClips] = await Promise.all([
+  const [servers, games, studioClips] = await Promise.all([
     countPendingApplications(),
     prisma.game.count({ where: { status: "PENDING" } }),
-    prisma.jobReportVote.count({ where: DISPUTED }),
-    prisma.jobReportContributionVote.count({ where: DISPUTED }),
-    prisma.coachRating.count({ where: DISPUTED }),
     prisma.studioClip.count({ where: { status: "pending" } }),
   ]);
   return {
     serverApplications: servers,
     gameSuggestions: games,
-    jobDisputes: d1 + d2 + d3,
     studioClips,
   };
 }
@@ -100,28 +96,27 @@ const MAX_PER_KIND = 5;
 const who = (u: { name: string | null; username: string | null } | null) => u?.username ?? u?.name ?? "Unbekannt";
 
 /**
- * Übersicht: was zu prüfen ist (Bewerbungen, Spiel-Vorschläge, Feedback, Einsprüche, Clips) mit
+ * Übersicht: was zu prüfen ist (Bewerbungen, Spiel-Vorschläge, Feedback, Clips) mit
  * Wartezeit, der Wochen-Puls und was gerade läuft.
  */
 export async function loadAdminInbox(now: Date = new Date()) {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   const twoWeeksAgo = new Date(now.getTime() - 14 * DAY_MS);
-  const disputeQuery = { where: DISPUTED, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } };
   // Server-Kandidaten mit genug Zusagen — parallel zu den übrigen Abfragen
   const readyServersP = getReadyServerCandidates().catch(err => { console.error("[admin] Server-Kandidaten", err); return []; });
-  // Offenes Feedback von /funktionen (Probleme und Fragen ohne Team-Reaktion, neue Wünsche)
-  const feedbackWhere = { status: "open", hiddenAt: null, kind: { in: ["problem", "question", "wish"] } };
+  // Feedback von /funktionen, das auf das Team wartet (neue Meldungen und neue Antworten von Mitgliedern)
+  const feedbackWhere = FEEDBACK_TODO_WHERE;
   const feedbackP = Promise.all([
     prisma.featureFeedback.findMany({
       where: feedbackWhere, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
-      select: { id: true, kind: true, body: true, feature: true, createdAt: true, author: { select: { name: true, username: true } }, _count: { select: { votes: true } } },
+      select: { id: true, kind: true, body: true, feature: true, createdAt: true, openReplyAt: true, author: { select: { name: true, username: true } }, _count: { select: { votes: true } } },
     }),
     prisma.featureFeedback.count({ where: feedbackWhere }),
   ]).catch(err => { console.error("[admin] Feedback", err); return [[], 0] as const; });
 
   const [
     counts, applications, games,
-    d1, d2, d3, monthly, yearly, dailyPolls,
+    monthly, yearly, dailyPolls,
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
     loadAdminCounts(),
@@ -133,9 +128,6 @@ export async function loadAdminInbox(now: Date = new Date()) {
       where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
       select: { id: true, name: true, createdAt: true, addedBy: { select: { name: true, username: true } } },
     }),
-    prisma.jobReportVote.findMany(disputeQuery),
-    prisma.jobReportContributionVote.findMany(disputeQuery),
-    prisma.coachRating.findMany(disputeQuery),
     prisma.monthlyClipContest.findMany({ where: { status: "voting" }, orderBy: { votingEndsAt: "asc" }, select: { id: true, month: true, year: true, votingEndsAt: true } }),
     prisma.yearlyClipContest.findMany({ where: { status: "voting" }, orderBy: { votingEndsAt: "asc" }, select: { id: true, year: true, votingEndsAt: true } }),
     prisma.dailyPoll.findMany({ where: { isActive: true, startDate: { lte: now }, endDate: { gt: now } }, orderBy: { endDate: "asc" }, select: { id: true, title: true, endDate: true } }),
@@ -173,24 +165,14 @@ export async function loadAdminInbox(now: Date = new Date()) {
   });
   more(games.length, counts.gameSuggestions, "Vorschläge", "/admin/spiele", "Gamepad2");
   const [feedback, feedbackCount] = await feedbackP;
-  const FEEDBACK_LABEL: Record<string, string> = { problem: "Problem", question: "Frage", wish: "Wunsch" };
+  const FEEDBACK_LABEL: Record<string, string> = { problem: "Problem", question: "Frage", wish: "Wunsch", praise: "Lob" };
   for (const f of feedback) review.push({
     key: `fb-${f.id}`, tone: f.kind === "problem" ? "red" : "teal", icon: "Flag", href: `/funktionen/${f.feature}#feedback-${f.id}`,
-    since: f.createdAt, action: f.kind === "question" ? "Antworten" : "Ansehen",
-    title: `${FEEDBACK_LABEL[f.kind] ?? "Feedback"} #${f.id}: ${f.body.length > 70 ? `${f.body.slice(0, 70)}…` : f.body}`,
+    since: f.openReplyAt ?? f.createdAt, action: f.openReplyAt || f.kind === "question" ? "Antworten" : "Ansehen",
+    title: `${f.openReplyAt ? "Neue Antwort zu " : ""}${FEEDBACK_LABEL[f.kind] ?? "Feedback"} #${f.id}: ${f.body.length > 70 ? `${f.body.slice(0, 70)}…` : f.body}`,
     hint: `${featureTitle(f.feature)} · von ${who(f.author)}${f._count.votes > 0 ? ` · ${f._count.votes}× „Ich auch“` : ""}`,
   });
   more(feedback.length, feedbackCount, "Feedback", "/admin/feedback", "Flag");
-  if (counts.jobDisputes > 0) {
-    const oldest = [d1[0]?.createdAt, d2[0]?.createdAt, d3[0]?.createdAt]
-      .filter((d): d is Date => !!d)
-      .sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
-    review.push({
-      key: "disputes", tone: "red", icon: "Flag", href: "/admin/community-jobs", since: oldest, action: "Prüfen",
-      title: plural(counts.jobDisputes, "Einspruch bei Community-Jobs", "Einsprüche bei Community-Jobs"), hint: "Bewertungen, gegen die Einspruch erhoben wurde",
-    });
-  }
-
   if (counts.studioClips > 0) {
     const oldestClip = await prisma.studioClip.findFirst({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
     review.push({

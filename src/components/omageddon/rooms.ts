@@ -6,7 +6,7 @@
 
 import { ROOMS, type RoomId } from "@/lib/omageddon/data";
 import { carpentry, lanCellar, pitch } from "./lan";
-import { RUG_LOGO } from "./rug-logo";
+import { rugs } from "./rugs";
 import { blur, circle, ellipse, linear, radial, range, rect } from "./svg";
 
 export const GROUND_MARGIN = 130;
@@ -14,15 +14,6 @@ export const GROUND_MARGIN = 130;
 export const ROOM_LIGHT: Record<RoomId, number> = { wohnzimmer: 0xffc890, kueche: 0x9ad8ff, garten: 0xb8f0a0, keller: 0x86b8ff, reisebus: 0xffc4e0, raststaette: 0xffd8a0, kurpark: 0xc8f0b8, verkaufssaal: 0xffc8a0, lankeller: 0x9ab0ff, bolzplatz: 0xd0f0a8, schreinerei: 0xffd8a0 };
 
 type Rnd = () => number;
-const doily = (cx: number, cy: number, r: number, c: string[]) => {
-  const petals = (at: number, n: number, size: number, col: string) => range(n).map((i) => {
-    const a = (i / n) * Math.PI * 2;
-    return circle(+(cx + Math.cos(a) * at).toFixed(1), +(cy + Math.sin(a) * at).toFixed(1), size, col, 'stroke="#120d18" stroke-width="3"');
-  }).join("");
-  return circle(cx, cy + 6, r * 1.12, "#05060e", 'opacity=".45" filter="url(#f9)"') + petals(r, 36, r * 0.094, c[0]) + circle(cx, cy, r, c[1]) + petals(r * 0.85, 32, r * 0.056, c[0])
-    + circle(cx, cy, r * 0.76, c[2]) + petals(r * 0.64, 26, r * 0.054, c[3]) + circle(cx, cy, r * 0.54, c[1]) + petals(r * 0.41, 18, r * 0.053, c[0]) + circle(cx, cy, r * 0.31, c[2]) + petals(r * 0.18, 10, r * 0.049, c[3])
-    + [1, 0.76, 0.54, 0.31].map((k) => circle(cx, cy, r * k - 5, "none", 'stroke="#f0dfe8" stroke-width="2.5" stroke-dasharray="7 7" opacity=".28"')).join("");
-};
 
 /** ALLYs Leitungen */
 function traces(w: number, h: number, rnd: Rnd, n: number): string {
@@ -35,13 +26,6 @@ function traces(w: number, h: number, rnd: Rnd, n: number): string {
   return `<path d="${d}" fill="none" stroke="#04060e" stroke-width="7" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="#2f8f8a" stroke-width="2.6" stroke-linejoin="round" opacity=".75"/>${dots}`;
 }
 
-export const RUG_LOGO_SIZE = 286;
-/** Mitte des großen Teppichs: Leinen mit gestickter Kordel und dem OMA-Logo */
-const rugLogo = (cx: number, cy: number, live: boolean) => circle(cx, cy, 166, "#2c1c30", 'stroke="#120d18" stroke-width="3"')
-  + `<g clip-path="url(#rug)" stroke="#fff" stroke-width="1.6" opacity=".045">${range(56).map((i) => `<path d="M${cx - 168} ${cy - 165 + i * 6}h336M${cx - 165 + i * 6} ${cy - 168}v336"/>`).join("")}</g><clipPath id="rug"><circle cx="${cx}" cy="${cy}" r="164"/></clipPath>`
-  + circle(cx, cy, 157, "none", 'stroke="#120d18" stroke-width="11"') + circle(cx, cy, 157, "none", 'stroke="#c99a4a" stroke-width="7" stroke-dasharray="9 2.5"') + circle(cx, cy, 157, "none", 'stroke="#f0d090" stroke-width="2" stroke-dasharray="5 6.5" opacity=".7"')
-  + ellipse(cx + 3, cy + 5, 138, 138, "#0d0812", 'opacity=".35" filter="url(#f9)"') + (live ? "" : `<image href="${RUG_LOGO}" x="${cx - RUG_LOGO_SIZE / 2}" y="${cy - RUG_LOGO_SIZE / 2}" width="${RUG_LOGO_SIZE}" height="${RUG_LOGO_SIZE}" opacity=".92"/>`);
-
 function livingRoom(w: number, h: number, rnd: Rnd, live: boolean): string {
   // Dielen mit versetzten Fugen
   let planks = "";
@@ -52,7 +36,7 @@ function livingRoom(w: number, h: number, rnd: Rnd, live: boolean): string {
         + `<path d="M${x + 16} ${y + 14 + rnd() * 8}q80 ${(rnd() * 10 - 5).toFixed(1)} 150 0t130 2M${x + 30} ${y + 36 + rnd() * 6}q90 ${(rnd() * 8 - 4).toFixed(1)} 240 0" fill="none" stroke="#2a1d25" stroke-width="2" opacity=".8"/><path d="M${x + 4} ${y + 4}h318" stroke="#6b4d58" stroke-width="1.6" opacity=".5"/>`;
     }
   }
-  return planks + traces(w, h, rnd, 9) + doily(w / 2, h / 2, 235, ["#8a4a62", "#4a2742", "#1f4450", "#357680"]) + rugLogo(w / 2, h / 2, live) + doily(170, 170, 78, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]) + doily(w - 180, h - 170, 86, ["#8f86a8", "#554b6e", "#40395a", "#8f86a8"]);
+  return planks + traces(w, h, rnd, 9) + rugs(w, h, live);
 }
 
 function kitchen(w: number, h: number, rnd: Rnd): string {

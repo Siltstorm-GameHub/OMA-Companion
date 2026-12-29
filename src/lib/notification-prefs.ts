@@ -30,7 +30,7 @@ export type NotificationType =
   | "team"
   // Community: Geburtstage, Monats- und Jahresrückblick
   | "community"
-  // Community-Board & Jobs: Ideen, Coaching, Interviews, Foto- und Werbeaufträge
+  // Community-Board: Ideen, Coaching, Interviews, Foto- und Werbeaufträge
   | "board";
 
 export type PrefCategory =
@@ -92,7 +92,7 @@ export const PREF_CATEGORIES: PrefCategoryInfo[] = [
   { key: "game",         group: "belohnungen", icon: "gamepad", label: "GameSwipe & Spiele", desc: "Angebote, Drop der Woche, neue Karten und Spiele-Matches." },
   { key: "server",       group: "belohnungen", icon: "server",  label: "Gameserver",      desc: "Anfragen für OMA-Server: freigeschaltet, abgelehnt, neuer Server." },
   { key: "clip",         group: "community", icon: "clip",      label: "Clips",           desc: "Abstimmung und Ergebnisse von Clip des Monats und Clip des Jahres." },
-  { key: "board",        group: "community", icon: "briefcase", label: "Community-Board & Jobs", desc: "Ideen und Abstimmungen, Coaching, Interviews, Foto- und Werbeaufträge, Meldungen zu deinen Beiträgen." },
+  { key: "board",        group: "community", icon: "briefcase", label: "Community-Board", desc: "Ideen und Abstimmungen, Coaching, Interviews, Foto- und Werbeaufträge, Meldungen zu deinen Beiträgen." },
   { key: "community",    group: "community", icon: "sparkles",  label: "Community",       desc: "Geburtstage, Nachricht und Umfrage des Tages, Monats- und Jahresrückblick." },
   { key: "admin",        group: "community", icon: "megaphone", label: "Nachrichten vom Team", desc: "Direkte Nachrichten und Hinweise vom Admin-Team." },
 ];

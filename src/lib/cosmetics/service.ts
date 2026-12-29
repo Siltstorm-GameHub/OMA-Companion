@@ -72,7 +72,7 @@ export async function getRewardKeys(userId: string): Promise<Set<RewardKey>> {
   return keys;
 }
 
-/** Alle Artikel-IDs, die der User ausrüsten darf: gekauft + per Ansehen oder Belohnung freigeschaltet. */
+/** Alle Artikel-IDs, die der User ausrüsten darf: gekauft + per Belohnung (oder früher per Ansehen) freigeschaltet. */
 async function getUnlockedIds(userId: string, reputationPeakLevel: number): Promise<Set<string>> {
   const [owned, rewards] = await Promise.all([
     prisma.userCosmetic.findMany({ where: { userId }, select: { itemId: true } }),

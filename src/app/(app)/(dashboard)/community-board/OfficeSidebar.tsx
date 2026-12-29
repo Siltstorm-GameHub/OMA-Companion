@@ -1,21 +1,17 @@
 "use client";
 // ============================================
-// Büro in kurz — rechte Spalte des Community-Boards (Desktop): Deine Woche (Gehalt, Bonus, heute gezählte
-// Beiträge), Für dich zu tun (Empfehlungen als Ein-Klick-Aktionen ins Verfassen-Feld) und Coaching.
-// Das volle Büro (Gehaltshistorie, Bildwünsche, Kampagnen, eigene Beiträge, Coach-Werkzeuge) liegt unter
+// Büro in kurz — rechte Spalte des Community-Boards (Desktop): Für dich zu tun (Empfehlungen als Ein-Klick-Aktionen ins Verfassen-Feld) und Coaching.
+// Das volle Büro (Bildwünsche, Kampagnen, eigene Beiträge, Coach-Werkzeuge) liegt unter
 // /community-board/buero; am Handy ist das der Reiter "Büro".
 // ============================================
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatFixed } from "@/lib/format-number";
 import { formatBerlinDateTime } from "@/lib/time";
-import CoinIcon from "@/components/CoinIcon";
 import { CalendarDays, ChevronRight, FileText, GraduationCap, ImagePlus, Megaphone, X } from "@/components/icons";
 import type { ComposeRequest } from "./compose";
 
-interface Projected { coinsAwarded: number; maxCoinsAwarded: number; voteBonusMultiplier: number; ownVotes: number; tierLabel: string | null }
-interface Overview { dailyContributions: { used: number; limit: number; remaining: number }; coachSelf: { availableUntil: string | null } }
+interface Overview { coachSelf: { availableUntil: string | null } }
 interface Rec {
   eventId: string; title: string; reason: string; url?: string; urgency?: string; urgent?: boolean; noCreate?: boolean;
   recap?: "week" | "month"; photoRequestId?: string; collage?: boolean; scopeEventId?: string; postTemplate?: string; trainingSessionId?: string;
@@ -52,15 +48,11 @@ function iconFor(e: Rec) {
 
 export default function OfficeSidebar({ onCompose }: { onCompose: (req: ComposeRequest) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [projected, setProjected] = useState<Projected | null>(null);
   const [recs, setRecs] = useState<Rec[] | null>(null);
   const [now] = useState(() => Date.now());
-  const [payLoaded, setPayLoaded] = useState(false);
-  const dash = payLoaded ? "–" : "…";
 
   useEffect(() => {
     get<Overview>("/api/community-jobs").then(setOverview);
-    get<Projected>(`/api/community-jobs/projected-payout?jobKey=${JOB}`).then(p => { setProjected(p); setPayLoaded(true); });
     get<{ events: Rec[] }>(`/api/community-jobs/recommendations?jobKey=${JOB}`).then(d => setRecs(d?.events ?? []));
   }, []);
 
@@ -71,37 +63,12 @@ export default function OfficeSidebar({ onCompose }: { onCompose: (req: ComposeR
     }).catch(() => {});
   }
 
-  const daily = overview?.dailyContributions;
-  const pct = projected && projected.maxCoinsAwarded > 0 ? Math.min(100, Math.round((projected.coinsAwarded / projected.maxCoinsAwarded) * 100)) : 0;
   const coachUntil = overview?.coachSelf.availableUntil ? new Date(overview.coachSelf.availableUntil) : null;
   const coachOn = !!coachUntil && coachUntil.getTime() > now;
   const shown = (recs ?? []).slice(0, MAX_RECS);
 
   return (
     <div className="space-y-3">
-      {/* Deine Woche */}
-      <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-subtle">Deine Woche</h2>
-          <Link href="/community-board/buero?ansicht=gehalt" className="text-xs font-semibold text-primary-fg hover:text-fg">Gehalt</Link>
-        </div>
-        <p className="mt-1.5 flex items-baseline gap-1.5">
-          <CoinIcon size={16} />
-          <span className="text-xl font-extrabold tabular-nums text-coin">{projected ? projected.coinsAwarded : dash}</span>
-          <span className="text-xs text-subtle">{projected ? `von max. ${projected.maxCoinsAwarded}` : ""}</span>
-        </p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-coin" style={{ width: `${pct}%` }} /></div>
-        <p className="mt-2 text-xs text-muted">
-          {projected ? <>{projected.tierLabel ?? "Noch keine Stufe"} · Bonus ×{formatFixed(projected.voteBonusMultiplier, 1)}</> : payLoaded ? "Gehalt gerade nicht abrufbar" : "…"}
-        </p>
-        {daily && (
-          <p className={`mt-0.5 text-xs ${daily.remaining > 0 ? "text-subtle" : "text-warning"}`}
-            title="Pro Tag zählen so viele Beiträge fürs Gehalt. Weitere sind erlaubt, zählen aber nicht.">
-            Heute gezählt: {daily.used}/{daily.limit} Beiträge
-          </p>
-        )}
-      </section>
-
       {/* Für dich zu tun */}
       <section className="rounded-card border border-line bg-surface p-4 shadow-card">
         <h2 className="text-xs font-semibold uppercase tracking-widest text-subtle">Für dich zu tun</h2>

@@ -962,7 +962,7 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
                 <Users className="w-3 h-3" /> {participantCount} {participantCount === 1 ? "Teilnehmer" : "Teilnehmende"}
               </span>
               {!series.hidden && userId && (
-                <ShareCardButton kind="series" id={series.id} size="sm" label="Reihe teilen" className="ml-1"
+                <ShareCardButton kind="series" id={series.id} choosePages size="sm" label={isArchived ? "Saison teilen" : "Reihe teilen"} className="ml-1"
                   text={myRank > 0 ? `Ich bin Platz ${myRank} in ${series.name}:` : `${series.name} – spiel mit:`} />
               )}
             </div>

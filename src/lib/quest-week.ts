@@ -71,7 +71,7 @@ export const WEEK_TEMPLATES: WeekTemplate[] = [
   { type: "DAILY_POLL_VOTE",    area: "community", title: "Stimm bei 3 Tagesumfragen ab",                    target: 3 },
   { type: "BOARD_COMMENT",      area: "community", title: "Kommentiere 2 Beiträge im Community-Board",       target: 2 },
   { type: "PROPOSAL_SUPPORT",   area: "community", title: "Unterstütze eine Idee oder einen Eventvorschlag", target: 1 },
-  { type: "COMMUNITY_JOB_VOTE", area: "community", title: "Bewerte 3 Beiträge aus den Community-Jobs",       target: 3 },
+  { type: "COMMUNITY_JOB_VOTE", area: "community", title: "Bewerte 3 Beiträge im Community-Board", target: 3 },
   { type: "CLIP_VOTE",          area: "community", title: "Wähl den Clip des Monats mit",                    target: 1 },
   { type: "NEWS_WATCHED",       area: "community", title: "Sieh dir OMA Rewind bis zum Ende an",             target: 1 },
   { type: "GAME_SWIPE",         area: "games",     title: "Entscheide dich bei 15 Spielen in GameSwipe",     target: 15, group: "swipe" },

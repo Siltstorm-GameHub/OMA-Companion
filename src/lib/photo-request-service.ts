@@ -27,7 +27,7 @@ async function nameOf(userId: string): Promise<string> {
 export type PhotoRequestResult = { ok: true } | { error: string };
 
 export async function createPhotoRequest(requesterId: string, data: { eventId?: string; description: string; requesterJob?: string }): Promise<PhotoRequestResult> {
-  if (!(await canWorkCommunityJobs(requesterId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await canWorkCommunityJobs(requesterId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const requesterJob = normalizeRequesterJob(data.requesterJob);
   const description = data.description.trim();
   if (!description) return { error: "Bitte beschreibe kurz, welches Bild du brauchst" };

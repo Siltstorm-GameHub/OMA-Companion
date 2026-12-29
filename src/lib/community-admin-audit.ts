@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 
 /**
- * Protokoll der Admin-/Moderator-Aktionen in den Community-Jobs. Best effort: ein Fehler beim Protokollieren
+ * Protokoll der Admin-/Moderator-Aktionen im Community-Board. Best effort: ein Fehler beim Protokollieren
  * darf die eigentliche Aktion nie scheitern lassen.
  */
 

@@ -17,7 +17,7 @@ export const PROFILE_SHOW_TAB_EVENT = "profile-show-tab";
 /**
  * Reiter der Profilseite — EIN responsives Layout für Desktop und Handy. Alle Panels kommen
  * als bereits server-gerenderte Bäume rein; alle bleiben gemountet und werden nur versteckt,
- * damit Formulare beim Wechseln ihren Zustand behalten. (Das Büro der Community-Jobs liegt
+ * damit Formulare beim Wechseln ihren Zustand behalten. (Das Büro liegt
  * seit 2026-11 im Community-Board.)
  */
 export default function ProfileTabs({ panels, initialTab }: {

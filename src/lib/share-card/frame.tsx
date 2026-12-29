@@ -143,3 +143,11 @@ export function RankRow({ place, name, avatar, value, highlight }: { place: numb
     </div>
   );
 }
+
+export function Headline({ text, size = 92 }: { text: string; size?: number }) {
+  return <div style={{ display: "flex", fontSize: size, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1 }}>{text}</div>;
+}
+
+export function Sub({ text, color = BRAND.textDim, size = 36 }: { text: string; color?: string; size?: number }) {
+  return <div style={{ display: "flex", fontSize: size, color, marginTop: 14, lineHeight: 1.3 }}>{text}</div>;
+}

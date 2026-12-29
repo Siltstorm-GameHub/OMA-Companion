@@ -32,8 +32,8 @@ export const POINT_RULES = {
   PROFILE_BANNER:          { amount:  500, reason: "Profil: Banner hochgeladen",      category: "community" },
   PROFILE_TWITCH:          { amount:  500, reason: "Profil: Twitch-Kanal verknüpft",  category: "community" },
   PROFILE_FAVORITE_GAMES:  { amount:  500, reason: "Profil: Lieblingsspiele gewählt", category: "community" },
-  // Bewertungs-Anreiz für Community-Jobs — kleine Sofort-Belohnung, per DAILY_CAPS gegen Farming gedeckelt
-  COMMUNITY_JOB_VOTE:      { amount:    5, reason: "Community-Job-Beitrag bewertet",  category: "community" },
+  // Bewertungs-Anreiz im Community-Board — kleine Sofort-Belohnung, per DAILY_CAPS gegen Farming gedeckelt
+  COMMUNITY_JOB_VOTE:      { amount:    5, reason: "Beitrag im Community-Board bewertet", category: "community" },
   // GameSwipe (lib/games/swipe-rewards.ts): Drop der Woche komplett entschieden (je Woche einmal) und Swipe-Serien
   GAMESWIPE_DAILY:         { amount:   10, reason: "GameSwipe: 15 Spiele an einem Tag", category: "community" },
   GAMESWIPE_STREAK_3:      { amount:   15, reason: "GameSwipe: 3 Tage in Folge",       category: "community" },

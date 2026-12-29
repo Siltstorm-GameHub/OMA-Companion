@@ -4,7 +4,7 @@ import { deleteFeedback, moderateFeedback } from "@/lib/funktionen/feedback";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Team: { status?, statusNote?, hidden?, feature? } */
+/** Team: { status?, statusNote?, hidden?, feature?, replySeen? } */
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });

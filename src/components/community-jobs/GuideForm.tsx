@@ -11,11 +11,10 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Etwas ist schiefgelaufen");
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 
-/** Coach: Einsteiger-Anleitung fürs Community-Board (wird per Daumen-hoch bewertet, zählt in den Score). */
+/** Einsteiger-Anleitung fürs Community-Board (wird per Daumen-hoch bewertet). */
 export default function GuideForm({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState("");
   const [game, setGame] = useState("");

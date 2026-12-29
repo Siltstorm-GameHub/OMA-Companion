@@ -24,8 +24,6 @@ export interface Campaign {
   length: CampaignLength;
   /** Echtes Event, von dem die Geschichte erzählt. Fehlt es, gibt es keine Verknüpfung */
   eventId?: string;
-  /** Sitzen die Gründer in den Räumen aus Kapitel 1? */
-  founders: boolean;
   /** Je Abschnitt (SECTIONS) */
   rooms: RoomId[];
   bosses: [EnemyKind, EnemyKind];
@@ -67,7 +65,7 @@ const TEMPLATE = SCENARIOS.kaffeefahrt.waves;
 
 export function newCampaign(title = "", length: CampaignLength = "kurz"): Campaign {
   return {
-    title, story: "", villain: "RABATTO", won: "", length, founders: true,
+    title, story: "", villain: "RABATTO", won: "", length,
     rooms: ["reisebus", "raststaette", "kurpark", "verkaufssaal"], bosses: ["barista", "rabatto"],
     waves: TEMPLATE.map((w, i) => ({ kinds: (Object.keys(w.mix) as EnemyKind[]).filter((k) => k !== "bug").slice(0, maxKinds(i + 1)), crowd: "normal", line: "", by: "" })),
     scenes: SCENE_SLOTS.map(() => ({ title: "", lines: [] })),
@@ -85,7 +83,7 @@ export function cleanCampaign(raw: unknown): Campaign {
   const o = obj(raw), base = newCampaign(), waves = list(o.waves), rooms = list(o.rooms), scenes = list(o.scenes), bosses = list(o.bosses), eventId = typeof o.eventId === "string" && /^[\w-]{1,40}$/.test(o.eventId) ? o.eventId : undefined;
   return {
     title: text(o.title, LIMITS.title), story: text(o.story, LIMITS.story), villain: text(o.villain, LIMITS.villain) || base.villain, won: text(o.won, LIMITS.won),
-    length: oneOf(o.length, ["kurz", "lang"] as const, "kurz"), ...(eventId && { eventId }), founders: o.founders !== false,
+    length: oneOf(o.length, ["kurz", "lang"] as const, "kurz"), ...(eventId && { eventId }),
     rooms: base.rooms.map((r, i) => oneOf(rooms[i], Object.keys(ROOMS) as RoomId[], r)),
     bosses: [oneOf(bosses[0], BOSS_CHOICE[0], base.bosses[0]), oneOf(bosses[1], BOSS_CHOICE[1], base.bosses[1])],
     waves: base.waves.map((_, i) => {
@@ -173,7 +171,7 @@ export function compileCampaign(c: Campaign): ScenarioDef {
     name: c.title || "Ohne Titel", story: c.story, status: "offen", villain: c.villain, taunts: taunts.length ? taunts : ["Traust du dich?"],
     hardest: c.length === "lang" ? DANGERS[MAX_DANGER - 1].text : "Alles auf einmal: viel mehr Gegner, die viel mehr aushalten.",
     end: { beaten: `Geschafft! ${last} ist besiegt.`, survived: "Geschafft! Alle Wellen überstanden.", won: c.won },
-    endlessLines: [], waves, friends: c.founders,
+    endlessLines: [], waves,
   };
 }
 

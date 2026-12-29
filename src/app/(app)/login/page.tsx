@@ -8,7 +8,7 @@ import { Trophy, CalendarDays, Scroll, Star, Swords, Zap, AlertTriangle } from "
 const FEATURES = [
   { icon: CalendarDays, color: "text-blue-400",   bg: "bg-blue-500/10   border-blue-500/20",   title: "Events",          desc: "Alle Discord-Events synchronisiert, mit Anmeldung und Punkten." },
   { icon: Scroll,       color: "text-violet-400",  bg: "bg-violet-500/10 border-violet-500/20", title: "Quests",          desc: "Monatliche Challenges für Voice, Chat und Events." },
-  { icon: Star,         color: "text-amber-400",   bg: "bg-amber-500/10  border-amber-500/20",  title: "Punkte & Jobs",   desc: "Sammle Punkte und übernimm einen Job in der Community." },
+  { icon: Star,         color: "text-amber-400",   bg: "bg-amber-500/10  border-amber-500/20",  title: "Punkte & Münzen",   desc: "Sammle Punkte und Münzen bei Events, Quests und in der Community." },
   { icon: Trophy,       color: "text-primary-fg",    bg: "bg-primary-soft   border-primary/40",   title: "Rangliste",       desc: "Tritt gegen die Community an und kämpfe um die Spitze." },
 ];
 

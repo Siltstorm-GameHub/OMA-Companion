@@ -1,13 +1,10 @@
 import { prisma } from "./prisma";
-import type { VoteEvent } from "./score-engine";
-import { registerOwnVoteCounter } from "./community-job-service";
-import { canWorkCommunityJobs, recordContribution, overLimitNotice } from "./community-job-access";
+import { canWorkCommunityJobs, recordContribution } from "./community-job-access";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 
 /**
  * Coach-Anleitungen: kurze Einsteiger-Guides (z.B. "Erste Schritte in R6 Siege"), die im
- * Community-Board erscheinen und wie Berichte per Daumen-hoch bewertet werden. Die erhaltenen
- * Bewertungen zählen in den Coach-Score (siehe coach-service.ts, `countGuideVoteScore`).
+ * Community-Board erscheinen und wie Beiträge per Daumen-hoch bewertet werden.
  */
 
 const JOB_KEY = "coach";
@@ -20,7 +17,7 @@ async function requireActiveCoach(userId: string): Promise<boolean> {
   return canWorkCommunityJobs(userId);
 }
 
-export type CreateGuideResult = { ok: true; guideId: string; notice?: string } | { error: string };
+export type CreateGuideResult = { ok: true; guideId: string } | { error: string };
 export type MutationResult = { ok: true } | { error: string };
 export type VoteResult = { ok: true } | { error: string };
 
@@ -35,15 +32,15 @@ function validate(data: { title: string; bodyMarkdown: string; game?: string | n
 export async function createGuide(
   authorId: string, data: { title: string; bodyMarkdown: string; game?: string },
 ): Promise<CreateGuideResult> {
-  if (!(await requireActiveCoach(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveCoach(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const invalid = validate(data);
   if (invalid) return { error: invalid };
 
   const guide = await prisma.coachGuide.create({
     data: { authorId, title: data.title.trim(), bodyMarkdown: data.bodyMarkdown, game: data.game?.trim() || null },
   });
-  const booked = await recordContribution(authorId, JOB_KEY, "guide", [guide.id]);
-  return { ok: true, guideId: guide.id, notice: overLimitNotice(booked) };
+  await recordContribution(authorId, JOB_KEY, "guide", [guide.id]);
+  return { ok: true, guideId: guide.id };
 }
 
 /** Autor ODER Admin darf bearbeiten. */
@@ -90,35 +87,3 @@ export async function unvoteGuide(voterId: string, guideId: string): Promise<Vot
   await prisma.coachGuideVote.deleteMany({ where: { guideId, voterId } });
   return { ok: true };
 }
-
-/** Wie {@link countGuideVoteScore}, aber als einzelne Stimmen (für Deckel und Punkte-Aufschlüsselung). */
-export async function guideVoteEvents(userId: string, weekStart: Date, weekEnd: Date): Promise<VoteEvent[]> {
-  const votes = await prisma.coachGuideVote.findMany({
-    where: {
-      guide: { authorId: userId, hiddenByAdminAt: null, countsForScore: true }, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-    select: { voterId: true, guideId: true, createdAt: true },
-  });
-  return votes.map(v => ({ voterId: v.voterId, itemKey: `guide:${v.guideId}`, points: 1, createdAt: v.createdAt }));
-}
-
-/** Gültige (nicht angefochten-überstimmte) Bewertungen auf die Anleitungen dieses Coaches in der Woche — fließt in den Coach-Score. */
-export async function countGuideVoteScore(userId: string, weekStart: Date, weekEnd: Date): Promise<number> {
-  return prisma.coachGuideVote.count({
-    where: {
-      guide: { authorId: userId, hiddenByAdminAt: null, countsForScore: true }, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-}
-
-// Bewertungen, die dieser User selbst auf Anleitungen abgibt, zählen für den Aktivitäts-Bonus.
-registerOwnVoteCounter(async (userId, weekStart, weekEnd) => {
-  return prisma.coachGuideVote.count({
-    where: {
-      voterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-});

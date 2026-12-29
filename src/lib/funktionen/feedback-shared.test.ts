@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  deviceFromUserAgent, feedbackWords, FEEDBACK_KINDS, FEEDBACK_STATUSES, isFeedbackClosed, isFeedbackStatus, resolvedStatusFor, similarityScore,
+  deviceFromUserAgent, feedbackWords, FEEDBACK_KINDS, FEEDBACK_STATUSES, isFeedbackClosed, isFeedbackStatus, resolvedStatusFor, similarityScore, statusChangeNotifies, statusNotice,
 } from "./feedback-shared";
 
 test("Gerät aus dem User-Agent", () => {
@@ -24,6 +24,22 @@ test("Erledigt-Status aus dem Änderungsprotokoll", () => {
   assert.equal(resolvedStatusFor("question"), "answered");
   assert.equal(resolvedStatusFor("praise"), null);
   for (const k of ["problem", "wish", "question"] as const) assert.ok(isFeedbackClosed(k, resolvedStatusFor(k)!));
+});
+
+test("Statuswechsel melden, außer zurück auf offen", () => {
+  assert.equal(statusChangeNotifies("open", "planned"), true);
+  assert.equal(statusChangeNotifies("open", "confirmed"), true);
+  assert.equal(statusChangeNotifies("planned", "done"), true);
+  assert.equal(statusChangeNotifies("planned", "planned"), false);
+  assert.equal(statusChangeNotifies("planned", "open"), false);
+});
+
+test("Notiz als Meldungstext nur, wenn sie zum Schritt gehört", () => {
+  const open = { status: "open", note: null };
+  assert.deepEqual(statusNotice(7, "wish", open, { status: "planned", note: null }), { title: "🗓️ Geplant", text: "Das Team hat den Wunsch #7 eingeplant." });
+  assert.equal(statusNotice(7, "wish", open, { status: "planned", note: "Kommt im Januar" }).text, "Kommt im Januar");
+  assert.equal(statusNotice(7, "wish", { status: "open", note: "Passt nicht" }, { status: "declined", note: "Passt nicht" }).text, "Passt nicht");
+  assert.equal(statusNotice(7, "wish", { status: "planned", note: "Kommt im Januar" }, { status: "done", note: "Kommt im Januar" }).text, "Meldung #7 ist jetzt „Umgesetzt“.");
 });
 
 test("Ähnliche Meldungen über gemeinsame Wörter", () => {

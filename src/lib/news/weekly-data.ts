@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getWeekBounds } from "@/lib/community-job-service";
+import { getWeekBounds } from "@/lib/week-bounds";
 import { eventMedalPlaces } from "@/lib/event-medals";
 import { monthlyRanking } from "@/lib/leaderboard";
 import { getGameCoverUrlAsync } from "@/lib/game-cover-server";

@@ -149,7 +149,6 @@ export default function CampaignEditor({ draft, secret, events }: EditorProps) {
               <p className={`${HINT} -mt-3!`}>Stellst du auf „Kurz“, bleiben die späteren Wellen und Szenen gespeichert.</p>
               <TextField label="Name des Gegenspielers" hint="Unter diesem Namen stehen die Ansagen vor den Wellen. Bild und Name des Endgegners bleiben." value={c.villain} max={LIMITS.villain} onChange={(e) => change({ villain: e.target.value }, "villain")} />
               <EventSelect value={c.eventId} events={events} onChange={(eventId) => change({ eventId })} />
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm font-semibold"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={c.founders} onChange={(e) => change({ founders: e.target.checked })} /><span>Die Gründer sind in den Räumen zu sehen<span className={`block font-medium ${HINT}`}>Erle, Kleinholz und Siltstorm sitzen und stehen in Reisebus, Raststätte, Kurpark und Verkaufssaal dabei.</span></span></label>
             </section>
             <section className={`${BOX} flex flex-col gap-4 split:min-h-0 split:overflow-y-auto`}>
               <div><h2 className={HEAD}>So sehen es alle</h2><p className={HINT}>Diese Karte steht nach dem Veröffentlichen bei OMAgeddon unter „Geschichten“.</p></div>

@@ -2,11 +2,8 @@ import { updateQuestProgress } from "@/lib/quests";
 import { formatFixed } from "@/lib/format-number";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
-import { scoreStreams, finalizeBreakdown, starsToPoints, type ScoreBreakdown } from "./score-engine";
-import { collabBonuses } from "./collab-bonus";
-import { canWorkCommunityJobs, recordContribution, overLimitNotice } from "./community-job-access";
-import { registerScoreBreakdown } from "./community-job-service";
-import { registerScoreResolver, registerOwnVoteCounter, getWeekBounds } from "./community-job-service";
+import { canWorkCommunityJobs, recordContribution } from "./community-job-access";
+import { getWeekBounds } from "./week-bounds";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { announceCommunityJobContent } from "./discord-community-jobs";
 import { getCommunityJob } from "./community-jobs";
@@ -23,7 +20,7 @@ import { getSteamAppInfo } from "./steam-app";
 
 /**
  * Visionär: reicht Ideen ein. Die Community unterstützt sie mit einem Klick (Hauptsignal) und bewertet sie
- * auf Wunsch ausführlich mit 1-5 Sternen + Begründung (zählt fürs Gehalt). Ideen bleiben dauerhaft bewertbar.
+ * auf Wunsch ausführlich mit 1-5 Sternen + Begründung. Ideen bleiben dauerhaft bewertbar.
  * Der einzige Status ist der Lebenszyklus (`lifecycle`, vom Team gesetzt). Die Frist (`votingEndsAt`) wirkt:
  * Hat die Idee bis dahin genug Unterstützer, geht sie automatisch an das Team ("In Prüfung").
  * (`status` OPEN/CLOSED ist Altbestand und wird nicht mehr gelesen.)
@@ -40,7 +37,7 @@ async function requireActiveVisionaer(userId: string): Promise<boolean> {
   return canWorkCommunityJobs(userId);
 }
 
-export type SubmitIdeaResult = { ok: true; ideaId: string; notice?: string } | { error: string };
+export type SubmitIdeaResult = { ok: true; ideaId: string } | { error: string };
 
 interface IdeaInput {
   title: string; description: string; category?: string | null; votingEndsAt?: Date | null;
@@ -76,7 +73,7 @@ export const IDEAS_OPEN = false;
 
 export async function submitIdea(authorId: string, data: IdeaInput): Promise<SubmitIdeaResult> {
   if (!IDEAS_OPEN) return { error: "Ideen für die App wünschst du dir jetzt unter „Funktionen“ → „Neue Funktion“." };
-  if (!(await requireActiveVisionaer(authorId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await requireActiveVisionaer(authorId))) return { error: "Das ist für dein Konto nicht verfügbar" };
   const invalid = validateIdea(data);
   if (invalid) return { error: invalid };
 
@@ -89,10 +86,10 @@ export async function submitIdea(authorId: string, data: IdeaInput): Promise<Sub
       imageUrls: data.imageUrls ?? [], gameAppId: data.gameAppId && game ? data.gameAppId : null, gameName: game?.name ?? null,
     },
   });
-  const booked = await recordContribution(authorId, JOB_KEY, "idea", [idea.id]);
+  await recordContribution(authorId, JOB_KEY, "idea", [idea.id]);
   announceAndStore(idea.id, authorId, idea.title, idea.description, idea.imageUrls[0]).catch(() => {});
   notifyMentions(idea.id, authorId, idea.title, idea.description).catch(() => {});
-  return { ok: true, ideaId: idea.id, notice: overLimitNotice(booked) };
+  return { ok: true, ideaId: idea.id };
 }
 
 async function announceAndStore(ideaId: string, authorId: string, title: string, description: string, imageUrl?: string): Promise<void> {
@@ -249,7 +246,7 @@ export async function voteIdea(voterId: string, ideaId: string, stars: number, r
     where: { ideaId_voterId: { ideaId, voterId } },
   }).catch(() => null);
   if (existing) {
-    // Nach einer Überarbeitung darf jeder seine Bewertung einmal anpassen (createdAt bleibt — Gehaltswochen ändern sich nicht).
+    // Nach einer Überarbeitung darf jeder seine Bewertung einmal anpassen (createdAt bleibt).
     if (idea.editedAt && (existing.revotedAt ?? existing.createdAt) < idea.editedAt) {
       await prisma.communityIdeaVote.update({ where: { id: existing.id }, data: { stars, reason, revotedAt: new Date() } });
       return { ok: true };
@@ -386,38 +383,3 @@ export async function setIdeaInterest(userId: string, ideaId: string, kind: stri
   }
   return { ok: true };
 }
-
-// ── Anbindung ans Community-Job-Gehaltssystem ────────────────────────────────
-
-/**
- * Score = Σ Sterne aller gültigen Stimmen, die die Ideen dieses Users diese
- * Woche erhalten haben, PLUS Bewertungen auf eigene Community-Board-
- * Kommentare (job-übergreifend, siehe community-board-comment-service.ts).
- */
-async function scoreBreakdown(userId: string, weekStart: Date, weekEnd: Date): Promise<ScoreBreakdown> {
-  const week = { gte: weekStart, lt: weekEnd };
-  const valid = { OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" as const } }] };
-  // Kommentar-Daumen zählen nicht mehr fürs Gehalt; nur Ideen innerhalb des Tageslimits (countsForScore) zählen.
-  const ideaVotes = await prisma.communityIdeaVote.findMany({
-    where: { idea: { authorId: userId, hiddenByAdminAt: null, countsForScore: true }, createdAt: week, ...valid },
-    select: { voterId: true, ideaId: true, stars: true, createdAt: true },
-  });
-  // Sterne werden umgerechnet: 4–5 Sterne = +1, 3 = 0, 1–2 = −1.
-  const scored = scoreStreams([
-    { key: "ideas", label: "Bewertungen deiner Ideen", unit: "stars", events: ideaVotes.map(v => ({ voterId: v.voterId, itemKey: `idea:${v.ideaId}`, points: starsToPoints(v.stars), createdAt: v.createdAt })) },
-  ]);
-  const bonuses = await collabBonuses(JOB_KEY, userId, weekStart, weekEnd, scored.base);
-  return finalizeBreakdown(JOB_KEY, weekStart, weekEnd, scored, bonuses);
-}
-
-registerScoreResolver(JOB_KEY, async (userId, weekStart, weekEnd) => (await scoreBreakdown(userId, weekStart, weekEnd)).total);
-registerScoreBreakdown(JOB_KEY, scoreBreakdown);
-
-registerOwnVoteCounter(async (userId, weekStart, weekEnd) => {
-  return prisma.communityIdeaVote.count({
-    where: {
-      voterId: userId, createdAt: { gte: weekStart, lt: weekEnd },
-      OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }],
-    },
-  });
-});

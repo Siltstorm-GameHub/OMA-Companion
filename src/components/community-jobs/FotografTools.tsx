@@ -17,8 +17,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
-  // Offene Community-Jobs: Beitrag über dem Tageslimit — veröffentlicht, zählt aber nicht fürs Gehalt.
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 
@@ -54,7 +52,7 @@ export function PhotoRequestList({ onFulfill }: { onFulfill: (request: { id: str
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-semibold text-subtle uppercase tracking-widest flex items-center gap-1.5">
-        <Camera className="w-3 h-3" /> Bildwünsche von Journalisten{items.length > 0 ? ` (${items.length})` : ""}
+        <Camera className="w-3 h-3" /> Bildwünsche{items.length > 0 ? ` (${items.length})` : ""}
       </p>
       {items.length === 0 && <p className="text-xs text-subtle">Aktuell keine offenen Wünsche.</p>}
       {items.map(r => (

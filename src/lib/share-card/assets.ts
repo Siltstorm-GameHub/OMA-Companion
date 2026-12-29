@@ -3,6 +3,7 @@ import { join, normalize } from "node:path";
 import QRCode from "qrcode";
 import sharp from "sharp";
 import { appBaseUrl } from "@/lib/brand";
+import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import { loadRemoteImageDataUri } from "@/lib/og";
 import { crystalTrophySrc } from "@/lib/trophy-art";
 import { shareTargetPath, withShareRef, type ShareKind } from "./kinds";
@@ -104,3 +105,12 @@ export function cardPerson(
 }
 
 export const personSelect = { id: true, name: true, username: true, image: true, shareCardHidden: true } as const;
+
+export async function withAvatars(people: CardPerson[]): Promise<(CardPerson & { avatar: string | null })[]> {
+  return Promise.all(people.map(async p => ({ ...p, avatar: await loadAvatar(p.image) })));
+}
+
+/** Hintergrundbild: eigenes Bild, sonst das der Reihe, sonst das Spiel-Cover */
+export async function coverFor(own: string | null | undefined, seriesCover: string | null | undefined, game: string | null | undefined): Promise<string | null> {
+  return loadImage(own ?? seriesCover ?? (await getGameCoverUrlAsync(game)));
+}

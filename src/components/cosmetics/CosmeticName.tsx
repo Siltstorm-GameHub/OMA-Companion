@@ -78,7 +78,7 @@ function JobTitleBadge({ tier, className = "" }: { tier: JobBadgeTier; className
     <span
       className={`job-badge relative inline-flex items-center gap-1.5 max-w-full overflow-hidden rounded-full border pl-0.5 pr-2 py-0.5 align-middle ${s.fx} ${className}`}
       style={{ borderColor: s.border, background: s.bg, boxShadow: s.glow }}
-      title={`Community-Job: ${s.stage} — freigeschaltet über die Community-Jobs`}
+      title={`Community-Job: ${s.stage} — aus der Zeit der Community-Jobs`}
     >
       <span className="relative inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style={{ background: s.icon }}>
         <Briefcase className="w-2.5 h-2.5" style={{ backgroundColor: "rgba(15,23,42,0.85)" }} />
@@ -96,7 +96,7 @@ function JobTitleBadge({ tier, className = "" }: { tier: JobBadgeTier; className
   );
 }
 
-/** Titel-Zeile unter dem Namen (gekauft oder per Ansehen freigeschaltet). */
+/** Titel-Zeile unter dem Namen (gekauft oder freigeschaltet). */
 export function CosmeticTitle({ title, className = "" }: { title?: string | null; className?: string }) {
   const t = getCosmeticOf(title, "title");
   if (!t) return null;

@@ -13,7 +13,7 @@ const MAX_OPEN_PER_COACH = 3;
 export type PromotionResult = { ok: true } | { error: string };
 
 export async function createPromotionRequest(requesterId: string, data: { trainingSessionId: string; note?: string }): Promise<PromotionResult> {
-  if (!(await canWorkCommunityJobs(requesterId))) return { error: "Community-Jobs sind für dein Konto nicht verfügbar" };
+  if (!(await canWorkCommunityJobs(requesterId))) return { error: "Das ist für dein Konto nicht verfügbar" };
 
   const session = await prisma.coachTrainingSession.findUnique({ where: { id: data.trainingSessionId } });
   if (!session || session.coachId !== requesterId) return { error: "Termin nicht gefunden" };

@@ -29,7 +29,7 @@ export type FeatureIcon =
 
 export interface FeatureDef {
   slug: string;
-  /** "guide" = Erklärung (Punkte, Münzen, Ansehen), "feature" = Funktion der App */
+  /** "guide" = Erklärung (Punkte, Münzen), "feature" = Funktion der App */
   kind: "feature" | "guide";
   area: FeatureArea;
   title: string;
@@ -85,28 +85,10 @@ export const FEATURES: FeatureDef[] = [
       "- **OMAgeddon:** 100 Münzen, wenn du den Wochenlauf gewinnst. Ab Januar 2027 gibt es am Monatsende für die Endlos-Rangliste 150, 100 und 50 Münzen für Platz 1 bis 3 und 20 Münzen für alle, die mitgemacht haben.\n" +
       "- **Glücksrad:** Einmal am Tag drehen im Shop.\n" +
       "- **Profil:** Je 500 Münzen einmalig für Bio, Geburtstag, Banner, Twitch-Kanal und Lieblingsspiele.\n" +
-      "- **Community-Jobs:** Wochengehalt je nach Bewertung deiner Beiträge (siehe „Ansehen“).\n" +
-      "- **Kleinigkeiten:** Mitglieder einladen, Geburtstag, GameSwipe-Serien, OMA Rewind ansehen und das Bewerten von Beiträgen.\n\n" +
+      "- **Kleinigkeiten:** Mitglieder einladen, Geburtstag, GameSwipe-Serien, OMA Rewind ansehen und das Bewerten von Beiträgen im Community-Board (5 Münzen je Bewertung, höchstens fünfmal am Tag).\n\n" +
       "**Wofür du Münzen ausgibst**\n" +
       "Im **Shop** tauschst du Münzen gegen Profilrahmen, Auren, Profil-Hintergründe, Titel und Namensfarben.",
   },
-  {
-    slug: "ansehen", kind: "guide", area: "grundlagen", title: "Ansehen im Community-Board", icon: "Award",
-    summary: "Wie dein Ansehen (Bronze bis Platin) aus deinen Beiträgen entsteht.",
-    href: "/community-board/buero", routes: ["/community-board/buero"],
-    body:
-      "Das **Ansehen** zeigt, wie viel du zur Community beiträgst. Es gibt vier Stufen: **Bronze, Silber, Gold und Platin**. " +
-      "Alle starten auf Bronze.\n\n" +
-      "**Wie es entsteht**\n" +
-      "- Im Community-Board übst du **Community-Jobs** aus, zum Beispiel als Content Creator mit Beiträgen oder als Coach mit Trainings und Anleitungen.\n" +
-      "- Die Community bewertet deine Beiträge mit Daumen oder Sternen. Daraus ergibt sich jede Woche deine **Gehaltsstufe** — und dein Wochengehalt in Münzen.\n" +
-      "- Jede Woche bringt dir 0 bis 3 Ansehens-Punkte. Gezählt werden die letzten 8 Wochen.\n" +
-      "- Daumen auf deine Kommentare zählen auch: je 5 Daumen ein Punkt, höchstens einer pro Woche.\n" +
-      "- Ab 4 Punkten bist du Silber, ab 10 Gold, ab 18 Platin. Bist du eine Weile weniger aktiv, kann die Stufe wieder sinken.\n\n" +
-      "**Was es bringt**\n" +
-      "- Einen passenden **Profilrahmen** und **Titel** — freigeschaltet bleibt immer die höchste Stufe, die du je erreicht hast.",
-  },
-
   // ── Events ──────────────────────────────────────────────────────────────────
   {
     slug: "events", kind: "feature", area: "events", title: "Events", icon: "CalendarDays",
@@ -129,6 +111,8 @@ export const FEATURES: FeatureDef[] = [
       "Jedes Event hat eine eigene Seite mit Teilnehmern, Check-in, Turnierbaum oder Gruppenphase, Umfragen und Ergebnissen. " +
       "Spieler melden ihre Match-Ergebnisse selbst, die Event-Leitung bestätigt sie. Nach dem Abschluss stehen Platzierungen, " +
       "Belohnungen und Beiträge zum Event auf derselben Seite. Gibt es zu einem Event eine Geschichte in OMAgeddon, startest du sie dort.\n\n" +
+      "Über den Teilen-Knopf machst du aus dem Event Bilder für Instagram, WhatsApp oder Discord. Du wählst selbst, welche mitkommen: vorher Einladung, Überblick und wer dabei ist, " +
+      "nach dem Abschluss Platzierungen, Rangliste, Zahlen, Bestwerte und deine eigene Bilanz. „Als Reel“ macht aus deiner Auswahl ein einziges Video.\n\n" +
       "In den Absprachen klärst du alles rund ums Event mit den anderen. Die Event-Leitung kann dort Umfragen starten, zum Beispiel zur ersten Map. " +
       "Abstimmen können alle Angemeldeten, und jeder sieht, wer wofür gestimmt hat.\n\n" +
       "Bei manchen Skill-Index-Events gibt es Multiplikatoren auf deine Punkte, zum Beispiel für deine Rolle, den Schwierigkeitsgrad oder die erreichte Welle. " +
@@ -143,6 +127,8 @@ export const FEATURES: FeatureDef[] = [
       "Eine Eventreihe fasst mehrere Termine zusammen, zum Beispiel einen wöchentlichen Spieleabend oder eine Turnier-Saison. " +
       "Jeder Termin zählt wie ein eigenes Event, dazu gibt es eine Tabelle über die ganze Reihe — bei Turnier-Reihen auf Wunsch mit Saisonbonus. " +
       "Die Tabelle zeigt, an wie vielen Events du teilgenommen, wie viele du gewonnen und wie viele Tabellenpunkte du gesammelt hast. Alle weiteren Statistiken stehen in der „Vollständigen Tabelle“ darunter.\n\n" +
+      "Über **„Reihe teilen“** verschickst du Tabelle, Zahlen, Bestwerte, Termin-Sieger oder deine eigene Bilanz als Bilder. Sind mindestens zwei Termine gespielt, " +
+      "zeigt **„Als Reel“** auch den animierten Verlauf: Ein Video mit deinen ausgewählten Folien, in dem sich die Platzierungen von Termin zu Termin verschieben.\n\n" +
       "Spielt eine Reihe immer dasselbe Spiel, sind alle Punkte Tabellenpunkte. Den Termin gewinnt, wer die meisten Stat-Punkte holt, oder wer bei der Statistik vorn liegt, die die Event-Leitung mit 🏆 markiert hat. Bei wechselnden Spielen bestimmen eigene Eventpunkte den Sieger eines Termins.\n\n" +
       "Bei manchen Reihen stimmt ihr über das Spiel jedes Termins ab. Auf der Eventseite hakst du alle Spiele an, die du spielen würdest, " +
       "und kannst selbst Spiele vorschlagen — sie stehen sofort zur Wahl. Legt die Reihe für einen Termin Genres fest, kommen nur Spiele " +
@@ -195,7 +181,7 @@ export const FEATURES: FeatureDef[] = [
     href: "/community-board", routes: ["/community-board", "/interviews"],
     body:
       "Im Feed teilen Mitglieder Beiträge zu Events, Fotos, Clips, Berichte, Interviews und Anleitungen zu Spielen. " +
-      "Mit Daumen und Kommentaren zeigst du, was dir gefällt — das fließt in Gehalt und Ansehen der Verfasser ein. " +
+      "Mit Daumen und Kommentaren zeigst du, was dir gefällt. " +
       "Neue Clips und die Sieger von Clip des Monats und Clip des Jahres erscheinen ebenfalls im Feed. Zu jedem Clip kannst du einen Beitrag schreiben, " +
       "der Filter „Clips“ zeigt nur Clips und Beiträge dazu. " +
       "Was seit deinem letzten Besuch neu ist, siehst du auf der Startseite: als runde Profilbilder unter der Begrüßung und als Hinweis in „Heute für dich“ — " +
@@ -208,13 +194,13 @@ export const FEATURES: FeatureDef[] = [
     body: "Du hättest gern ein bestimmtes Event? Schlag es im Community-Board vor. Andere sagen „Ich wäre dabei“, jemand übernimmt die Organisation und legt daraus ein echtes Event an.",
   },
   {
-    slug: "community-jobs", kind: "feature", area: "community", title: "Community-Jobs und Büro", icon: "Briefcase",
-    summary: "Als Content Creator oder Coach mitarbeiten und dafür Gehalt bekommen.",
-    href: "/community-board/buero", routes: [], membersOnly: true,
+    slug: "community-jobs", kind: "feature", area: "community", title: "Büro", icon: "Briefcase",
+    summary: "Dein Studio für Beiträge im Community-Board, Trainings und Anleitungen.",
+    href: "/community-board/buero", routes: ["/community-board/buero"], membersOnly: true,
     body:
-      "Jeder kann einen Community-Job ausüben — ohne Bewerbung. **Content Creator** machen die Community mit Beiträgen sichtbar, " +
-      "**Coaches** helfen neuen Spielern mit Trainings und Anleitungen. Im **Büro** findest du Empfehlungen, was gerade gebraucht wird, " +
-      "und deine Wochenbilanz. Wie gut deine Beiträge ankommen, bestimmt Wochengehalt und Ansehen.",
+      "Im Büro planst und erstellst du alles, was im Community-Board landet. Es ist für alle offen.\n\n" +
+      "- **Beiträge:** Vorschläge, was gerade gebraucht wird, deine Entwürfe und Beiträge, Kampagnen zu Events, Bildwünsche und Interviews.\n" +
+      "- **Coaching:** Biete Trainings an, beantworte Hilfe-Anfragen, begleite neue Spieler und schreibe Anleitungen zu Spielen.",
   },
   {
     slug: "clips", kind: "feature", area: "community", title: "Clips", icon: "Clapperboard",
@@ -319,7 +305,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "shop", kind: "feature", area: "games", title: "Shop und Glücksrad", icon: "ShoppingBag",
     summary: "Münzen gegen Profilrahmen, Auren, Titel und mehr tauschen.",
     href: "/shop", routes: ["/shop"], membersOnly: true,
-    body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge oder dein Ansehen frei. Einmal am Tag drehst du oben das **Glücksrad**. Tippst du einen Artikel an, siehst du ihn an deinem Profil, bevor du kaufst.",
+    body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge frei. Einmal am Tag drehst du oben das **Glücksrad**. Tippst du einen Artikel an, siehst du ihn an deinem Profil, bevor du kaufst.",
   },
 
   // ── Streaming ───────────────────────────────────────────────────────────────
@@ -397,7 +383,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "profil", kind: "feature", area: "profil", title: "Profil", icon: "User",
     summary: "Dein Auftritt in der Community — mit Stats, Rahmen und Twitch-Verknüpfung.",
     href: "/profile", routes: ["/profile"], membersOnly: true,
-    body: "Im Profil stehen deine Events, Rang-Punkte, Medaillen und dein Ansehen. Unter „Erfolge“ steht dein Trophäenregal: Turnier- und Saisonsiege sind aus Gold und bleiben für immer, Wanderpokale sind aus Kristall und leuchten, solange du sie hältst. Du gestaltest es mit Bio, Banner, Lieblingsspielen und Artikeln aus dem Shop und verknüpfst deinen Twitch-Kanal. Für jedes ausgefüllte Feld gibt es einmalig Münzen.",
+    body: "Im Profil stehen deine Events, Rang-Punkte und Medaillen. Unter „Erfolge“ steht dein Trophäenregal: Turnier- und Saisonsiege sind aus Gold und bleiben für immer, Wanderpokale sind aus Kristall und leuchten, solange du sie hältst. Du gestaltest es mit Bio, Banner, Lieblingsspielen und Artikeln aus dem Shop und verknüpfst deinen Twitch-Kanal. Für jedes ausgefüllte Feld gibt es einmalig Münzen.",
   },
   {
     slug: "jahresrueckblick", kind: "feature", area: "profil", title: "Jahresrückblick", icon: "Sparkles",
@@ -421,7 +407,8 @@ export const FEATURES: FeatureDef[] = [
     href: "/funktionen", routes: ["/funktionen"], since: "2026-12-17",
     body:
       "Hier steht alles, was die App kann, und was sich zuletzt geändert hat. Zu jeder Funktion kannst du **Probleme melden**, " +
-      "**Wünsche** äußern, **Fragen** stellen oder einfach **Lob** dalassen. Hast du eine Idee für etwas ganz Neues, wünsch sie dir unter „Neue Funktion“.",
+      "**Wünsche** äußern, **Fragen** stellen oder einfach **Lob** dalassen. Hast du eine Idee für etwas ganz Neues, wünsch sie dir unter „Neue Funktion“. " +
+      "Antwortet das Team oder ändert sich der Status, zum Beispiel auf „Bestätigt“ oder „Geplant“, bekommst du Bescheid. Das gilt auch, wenn du „Ich auch“ geklickt hast.",
   },
 ];
 

@@ -10,9 +10,9 @@ describe("Admin-Menü", () => {
     assert.deepEqual(keys("user"), []);
   });
 
-  test("Moderatoren sehen Community-Jobs, aber keine Admin-Einstellungen", () => {
+  test("Moderatoren sehen Feedback, aber keine Admin-Einstellungen", () => {
     const k = keys("moderator");
-    assert.ok(k.includes("jobs"));
+    assert.ok(k.includes("feedback"));
     assert.ok(!k.includes("users"));
     assert.ok(!k.includes("shop"));
   });
@@ -29,14 +29,14 @@ describe("Admin-Menü", () => {
   test("Aktiver Punkt: längster passender Pfad, Übersicht nur exakt", () => {
     const g = visibleAdminNav("admin");
     assert.equal(activeAdminItem(g, "/admin")?.key, "overview");
-    assert.equal(activeAdminItem(g, "/admin/community-jobs/moderation")?.key, "jobs");
+    assert.equal(activeAdminItem(g, "/admin/omageddon/ziele")?.key, "omageddon");
     assert.equal(activeAdminItem(g, "/admin/partners")?.key, "partners");
     assert.equal(activeAdminItem(g, "/admin/sharks"), null);
   });
 
-  test("Unterseiten der Community-Jobs", () => {
-    assert.equal(activeAdminChild(items.jobs, "/admin/community-jobs")?.label, "Verwaltung");
-    assert.equal(activeAdminChild(items.jobs, "/admin/community-jobs/auszahlungen")?.label, "Auszahlungen");
+  test("Unterseiten eines Punkts", () => {
+    assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon")?.label, "Feedback");
+    assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon/neustart")?.label, "Neustart");
     assert.equal(activeAdminChild(items.squads, "/admin/squads"), null);
   });
 

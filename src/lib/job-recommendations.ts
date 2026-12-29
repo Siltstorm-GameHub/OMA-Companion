@@ -1,6 +1,6 @@
 import { formatFixed } from "@/lib/format-number";
 import { prisma } from "./prisma";
-import { getWeekBounds } from "./community-job-service";
+import { getWeekBounds } from "./week-bounds";
 import { getCurrentSteamSales, getRecentSteamReleases, type SteamFeedItem } from "./steam-feed";
 import { getXboxFeed, type XboxFeedItem } from "./xbox-feed";
 
@@ -427,7 +427,7 @@ async function visionaerRecommendationsFor(userId: string): Promise<EventRecomme
   if (unvoted > 0) {
     recs.push({
       eventId: `visionaer-vote-others-${unvoted}`, title: `${unvoted} ${unvoted === 1 ? "Idee wartet" : "Ideen warten"} auf deine Bewertung`, startAt: now,
-      reason: "Bewerten zählt für deinen Bonus und hilft anderen Visionären", url: "/community-board", noCreate: true,
+      reason: "Deine Bewertung hilft bei der Auswahl", url: "/community-board", noCreate: true,
     });
   }
   return recs;

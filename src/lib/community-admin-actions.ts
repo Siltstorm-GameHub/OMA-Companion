@@ -1,4 +1,4 @@
-/** Aktionen im Admin-Protokoll der Community-Jobs (client-sicher, kein Prisma). */
+/** Aktionen im Protokoll des Community-Boards (client-sicher, kein Prisma). */
 
 export const ADMIN_ACTIONS: Record<string, string> = {
   // Aus der Zeit vor den offenen Jobs — bleiben für ältere Protokolleinträge lesbar.
@@ -10,6 +10,7 @@ export const ADMIN_ACTIONS: Record<string, string> = {
   member_contract: "Vertrag angepasst",
   member_badge: "Abzeichen-Stufe gesetzt",
   reputation_set: "Ansehen gesetzt",
+  // Gehalt, Ansehen und Einsprüche gibt es seit 2026-12 nicht mehr — nur noch für ältere Einträge.
   daily_limit_change: "Tageslimit geändert",
   dispute_upheld: "Anfechtung: Bewertung bestätigt",
   dispute_overturned: "Anfechtung: Bewertung gestrichen",

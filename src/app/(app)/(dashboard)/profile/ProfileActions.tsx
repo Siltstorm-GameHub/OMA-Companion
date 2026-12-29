@@ -22,7 +22,7 @@ const QUESTIONS_MAX = 10;
 /**
  * Aktionen auf fremden Profilen, passend zur Person:
  *  - Coach (Spezialgebiete, verfügbar oder zuletzt als Coach aktiv): "Hilfe anfragen" + "Bewerten"
- *  - "Interview anfragen" (offene Community-Jobs: jeder darf als Journalist arbeiten)
+ *  - "Interview anfragen" (das darf jeder)
  *  - "Ins Team einladen", wenn der Betrachter Captain/Co-Captain eines Teams ist, in dem die Person noch fehlt
  *  - "Mit mir vergleichen"
  */
@@ -92,7 +92,7 @@ export default function ProfileActions({ userId, displayName, isCoach, captainSq
 
       <Modal open={dialog === "interview"} onClose={close} title={`Interview mit ${displayName}`}>
         <div className="space-y-2">
-          <p className="text-xs text-gray-500">Die Antworten landen in deinem Büro (Journalist) und lassen sich als Q&amp;A in einen Bericht einfügen.</p>
+          <p className="text-xs text-gray-500">Die Antworten landen in deinem Büro und lassen sich als Q&amp;A in einen Bericht einfügen.</p>
           {questions.map((q, i) => (
             <div key={i} className="flex items-center gap-2">
               <input value={q} onChange={e => setQuestions(qs => qs.map((x, j) => (j === i ? e.target.value : x)))}

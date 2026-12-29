@@ -18,8 +18,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
-  // Offene Community-Jobs: Beitrag über dem Tageslimit — veröffentlicht, zählt aber nicht fürs Gehalt.
-  if (typeof data?.notice === "string" && data.notice) toast.warning(data.notice);
   return data as T;
 }
 
@@ -602,7 +600,7 @@ export function CoachGuideList() {
   return (
     <div className="space-y-1.5">
       <p className={LABEL}>Meine Anleitungen ({items.length})</p>
-      {items.length === 0 && <p className="text-xs text-subtle">Noch keine Anleitung. Über „Neuer Beitrag → Anleitung“ veröffentlichst du Einsteiger-Tipps im Community-Board — Daumen-hoch zählt für dein Gehalt.</p>}
+      {items.length === 0 && <p className="text-xs text-subtle">Noch keine Anleitung. Über „Neuer Beitrag → Anleitung“ veröffentlichst du Einsteiger-Tipps im Community-Board.</p>}
       {items.map(g => editing === g.id ? (
         <div key={g.id} className="space-y-1.5 bg-surface-2 rounded-lg p-2">
           <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Titel" maxLength={120} className={`w-full ${INPUT}`} />

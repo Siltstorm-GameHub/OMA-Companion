@@ -43,6 +43,40 @@ async function record(
   images: HTMLImageElement[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean,
 ): Promise<Blob | null> {
   const { width, height } = NEWS_FORMATS[format];
+  const total = images.length * SLIDE_SECONDS;
+  // Folie mit leichtem Zoom (Ken Burns) zeichnen
+  const draw = (ctx: CanvasRenderingContext2D, img: HTMLImageElement, local: number, alpha: number) => {
+    const zoom = 1 + 0.035 * Math.min(1, local / SLIDE_SECONDS);
+    const w = width * zoom;
+    const h = height * zoom;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, (width - w) / 2, (height - h) / 2, w, h);
+    ctx.globalAlpha = 1;
+  };
+  const frame = (ctx: CanvasRenderingContext2D, t: number) => {
+    const i = Math.min(images.length - 1, Math.floor(t / SLIDE_SECONDS));
+    const local = t - i * SLIDE_SECONDS;
+    ctx.fillStyle = "#06080f";
+    ctx.fillRect(0, 0, width, height);
+    draw(ctx, images[i], local, 1);
+    // Überblendung in die nächste Folie
+    const next = images[i + 1];
+    if (next && local > SLIDE_SECONDS - FADE_SECONDS) draw(ctx, next, 0, (local - (SLIDE_SECONDS - FADE_SECONDS)) / FADE_SECONDS);
+    // Fortschritt unten
+    ctx.fillStyle = "rgba(255,255,255,0.15)";
+    ctx.fillRect(0, height - 6, width, 6);
+    ctx.fillStyle = "#2dd4bf";
+    ctx.fillRect(0, height - 6, width * Math.min(1, t / total), 6);
+  };
+
+  return recordCanvas({ width, height, seconds: total, frame }, onProgress, isCancelled);
+}
+
+/** Nimmt eine Canvas-Animation in Echtzeit auf (auch für die Reels im Teilen-Dialog). null = abgebrochen. */
+export async function recordCanvas(
+  { width, height, seconds: total, frame }: { width: number; height: number; seconds: number; frame: (ctx: CanvasRenderingContext2D, t: number) => void },
+  onProgress: (p: number) => void, isCancelled: () => boolean,
+): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -56,46 +90,20 @@ async function record(
   recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
   const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve(); });
 
-  const total = images.length * SLIDE_SECONDS;
-  // Folie mit leichtem Zoom (Ken Burns) zeichnen
-  const draw = (img: HTMLImageElement, local: number, alpha: number) => {
-    const zoom = 1 + 0.035 * Math.min(1, local / SLIDE_SECONDS);
-    const w = width * zoom;
-    const h = height * zoom;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(img, (width - w) / 2, (height - h) / 2, w, h);
-    ctx.globalAlpha = 1;
-  };
-  const frame = (t: number) => {
-    const i = Math.min(images.length - 1, Math.floor(t / SLIDE_SECONDS));
-    const local = t - i * SLIDE_SECONDS;
-    ctx.fillStyle = "#06080f";
-    ctx.fillRect(0, 0, width, height);
-    draw(images[i], local, 1);
-    // Überblendung in die nächste Folie
-    const next = images[i + 1];
-    if (next && local > SLIDE_SECONDS - FADE_SECONDS) draw(next, 0, (local - (SLIDE_SECONDS - FADE_SECONDS)) / FADE_SECONDS);
-    // Fortschritt unten
-    ctx.fillStyle = "rgba(255,255,255,0.15)";
-    ctx.fillRect(0, height - 6, width, 6);
-    ctx.fillStyle = "#2dd4bf";
-    ctx.fillRect(0, height - 6, width * Math.min(1, t / total), 6);
-  };
-
-  frame(0);
+  frame(ctx, 0);
   recorder.start(1000);
   const start = performance.now();
   await new Promise<void>(resolve => {
     const tick = () => {
       const t = (performance.now() - start) / 1000;
       if (isCancelled() || t >= total) { resolve(); return; }
-      frame(t);
+      frame(ctx, t);
       onProgress(t / total);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
-  frame(total - 0.001);
+  frame(ctx, total - 0.001);
   recorder.stop();
   await stopped;
   stream.getTracks().forEach(tr => tr.stop());

@@ -30,16 +30,40 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "eventreihen", kind: "neu",
+    text: "Beim Teilen einer Reihe kannst du jetzt mehrere Bilder auswählen oder daraus ein Reel machen, in dem sich die Platzierungen von Termin zu Termin verschieben.",
+    details:
+      "- **Bilder:** Tabelle, Verlauf der Platzierungen, Zahlen, Bestwerte, Termin-Sieger, deine eigene Bilanz und die nächsten Termine. Nach dem Saisonende sind die Statistiken schon ausgewählt.\n" +
+      "- **Reel:** Deine Auswahl wird zu einem einzigen Video. Der Verlauf läuft darin als Animation: Du siehst, wer aufsteigt, wer zurückfällt und wer am Ende vorn liegt. Das geht, sobald zwei Termine gespielt sind.",
+  },
+  {
+    date: "2026-12-29", feature: "turniere", kind: "update",
+    text: "Beim Teilen eines Events kannst du weitere Bilder dazunehmen: vorher einen Überblick und wer dabei ist, nach dem Abschluss Rangliste, Zahlen, Bestwerte und deine eigene Bilanz. Auf Wunsch wird daraus ein Reel, also ein einziges Video.",
+  },
+  {
+    date: "2026-12-29", feature: "funktionen", kind: "update",
+    text: "Du bekommst jetzt auch Bescheid, wenn das Team dein gemeldetes Problem bestätigt oder deinen Wunsch einplant. Schreibst du eine Antwort unter ein Feedback, sieht das Team sie sofort als neu.",
+  },
+  {
+    date: "2026-12-29", feature: "community-jobs", kind: "update",
+    text: "Die Community-Jobs mit Wochengehalt und Ansehen gibt es nicht mehr. Das Büro bleibt und ist jetzt dein Studio für Beiträge, Trainings und Anleitungen im Community-Board.",
+    details:
+      "- Freigeschaltete Titel und Rahmen behältst du.\n" +
+      "- Es gibt kein Tageslimit für Beiträge und keine Einsprüche gegen Bewertungen mehr.\n" +
+      "- Für das Bewerten von Beiträgen bekommst du weiterhin 5 Münzen, höchstens fünfmal am Tag.\n" +
+      "- Die Discord-Rollen für das Ansehen entfallen.",
+  },
+  {
+    date: "2026-12-29", feature: "omageddon", kind: "update",
+    text: "Erle, Kleinholz und Siltstorm sitzen in OMAgeddon nur noch in ihrer eigenen Kampagne in den Räumen, nicht mehr im Endlos-Modus oder in anderen Geschichten.",
+  },
+  {
     date: "2026-12-29", feature: "rewind", kind: "fix",
     text: "In OMA Rewind und Dein Replay siehst du beim Ansehen als Story wieder den Fortschritt und die Knöpfe zum Teilen und Schließen. Sie waren von der Kopfzeile verdeckt.",
   },
   {
     date: "2026-12-29", feature: "events-verwalten", kind: "update",
     text: "In der Eventliste unter „Verwalten“ siehst du jetzt, wenn ein anstehendes Event noch nicht im Discord angekündigt ist.",
-  },
-  {
-    date: "2026-12-29", feature: "ansehen", kind: "update",
-    text: "Für dein Ansehen gibt es keine Discord-Rolle mehr. Profilrahmen und Titel bleiben dir wie gewohnt.",
   },
   {
     date: "2026-12-29", feature: "wer-wir-sind", kind: "neu",
@@ -101,7 +125,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-29", feature: "omageddon", kind: "update",
-    text: "In Omas Wohnzimmer liegt in OMAgeddon jetzt ein Teppich mit unserem gestickten OMA-Logo. Du triffst ihn im Endlos-Modus.",
+    text: "In Omas Wohnzimmer liegt in OMAgeddon jetzt ein Teppich mit unserem gestickten OMA-Logo, und auch die anderen Teppiche sind gestickt. Du triffst sie im Endlos-Modus.",
   },
   {
     date: "2026-12-29", feature: "eventreihen", kind: "fix",
