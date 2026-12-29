@@ -142,7 +142,7 @@ describe("Turniervorlage", () => {
 describe("Umfrage-Felder", () => {
   test("erkennt interne Zähler, aber keine echten Stats", () => {
     const fields = ["MVP", "MVP_Abstimmungen", "MVP_Siegerpunkte", "Match MVP", "Umfrage-Teilnahmen", "Kills"];
-    assert.deepEqual(fields.filter(f => !isPollCounterField(f)), ["MVP", "Match MVP", "Umfrage-Teilnahmen", "Kills"]);
+    assert.deepEqual(fields.filter(f => !isPollCounterField(f)), ["MVP", "Match MVP", "Kills"]);
   });
   test("beschriftet nur Umfragen, deren Zähler vorkommen", () => {
     assert.deepEqual(pollWinLabels(["MVP", "MVP_Abstimmungen", "Match MVP", "Bester Bau_Abstimmungen"]), { MVP: "MVP (Umfrage-Siege)" });

@@ -169,9 +169,12 @@ export function applyStatAliases(rows: SeriesStandingRow[], aliases: StatAliases
 
 const POLL_COUNTER_SUFFIX = /^(.+)_(Abstimmungen|Siegerpunkte|Teilnahmepunkte)$/;
 
-/** Interne Zähler je Umfrage ("MVP_Abstimmungen"): nichts für Tabellen und Auswahllisten. */
+/** Über alle Umfragen eines Termins gezählt */
+const POLL_TOTAL_FIELDS = new Set(["Umfrage-Teilnahmen", "Umfrage-Teilnahmepunkte"]);
+
+/** Interne Umfragezähler ("MVP_Abstimmungen", "Umfrage-Teilnahmen"): nichts für Tabellen und Auswahllisten. */
 export function isPollCounterField(field: string): boolean {
-  return POLL_COUNTER_SUFFIX.test(field);
+  return POLL_TOTAL_FIELDS.has(field) || POLL_COUNTER_SUFFIX.test(field);
 }
 
 /** Anzeigenamen der Umfragesiege: Feld "MVP" zählt Siege der Umfrage "MVP", wenn es deren Zähler gibt. */
