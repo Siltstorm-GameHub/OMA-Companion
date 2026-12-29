@@ -4,8 +4,7 @@ import QRCode from "qrcode";
 import sharp from "sharp";
 import { appBaseUrl } from "@/lib/brand";
 import { loadRemoteImageDataUri } from "@/lib/og";
-import { getWanderpokal } from "@/lib/wanderpocal";
-import { wanderpokalEmblemSvg } from "@/lib/wanderpokal-emblem-svg";
+import { crystalTrophySrc } from "@/lib/trophy-art";
 import { shareTargetPath, withShareRef, type ShareKind } from "./kinds";
 
 /**
@@ -71,15 +70,12 @@ export async function qrDataUri(url: string): Promise<string | null> {
   }
 }
 
-/** Wanderpokal-Emblem als PNG-data-URI (siehe lib/wanderpokal-emblem-svg.ts). */
-export async function emblemDataUri(trophy: string, opts: { vacant?: boolean; size?: number } = {}): Promise<string | null> {
-  const def = getWanderpokal(trophy);
-  if (!def) return null;
+/** Wanderpokal als quadratische PNG-data-URI (Bilder siehe lib/trophy-art.ts). */
+export async function emblemDataUri(trophy: string, { size = 400 }: { size?: number } = {}): Promise<string | null> {
+  const src = crystalTrophySrc(trophy);
+  if (!src) return null;
   try {
-    const iconBuf = await readFile(join(process.cwd(), "public", def.icon));
-    const svg = wanderpokalEmblemSvg(trophy, `data:image/png;base64,${iconBuf.toString("base64")}`, opts);
-    if (!svg) return null;
-    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    const png = await sharp(await readFile(join(process.cwd(), "public", src))).resize(size, size).png().toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
     return null;

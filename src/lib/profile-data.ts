@@ -12,6 +12,8 @@ import { parseFavoriteGames, steamCoverUrl } from "./favorite-games";
 import { IN_WHERE, favoriteMatchesGame } from "./games/service";
 import { gameNameKey } from "./games/slug";
 import { loadWanderpokalHolders } from "./wanderpokal-status";
+import { loadNextWanderpokalEvents } from "./wanderpokal-vitrine";
+import { seasonTrophies, sortTrophies, tournamentTrophies, wanderTrophies, type TournamentWinInput } from "./trophy-shelf";
 import { WANDERPOKAL_SCOPE } from "./wanderpocal";
 import { getAvailableReviewYears } from "./year-review";
 import { parseEquipped, resolveLook } from "./cosmetics/catalog";
@@ -82,13 +84,13 @@ export async function loadProfileData(userId: string) {
   if (!user || user.deletedAt) return null;
 
   // Rang + Wanderpokal-Ränge brauchen die Werte von oben — zweite (kleine) Runde, ebenfalls parallel.
-  const [higherRanked, wanderpocalRankEntries, placementRegs, activeSeries] = await Promise.all([
+  const [higherRanked, wanderpocalRankEntries, placementRegs, activeSeries, myReigns, wonSeries, nextPokalEvents] = await Promise.all([
     prisma.user.count({ where: { rankPoints: { gt: user.rankPoints ?? 0 }, deletedAt: null } }),
     Promise.all(wanderpocalStats.map(async stat => {
       const above = await prisma.wanderpocalStat.count({
         where: { scopeType: stat.scopeType, scopeValue: stat.scopeValue, winCount: { gt: stat.winCount } },
       });
-      return [`${stat.scopeType}:${stat.scopeValue}`, above + 1] as const;
+      return [stat.scopeValue, above + 1] as const;
     })),
     // Platzierungen (öffentlich, auch auf fremden Profilen): abgeschlossene, sichtbare Events als Spieler
     prisma.eventRegistration.findMany({
@@ -101,14 +103,26 @@ export async function loadProfileData(userId: string) {
       },
       select: {
         teamEntryId: true,
-        event: { select: { id: true, title: true, startAt: true, game: true, completionData: true, series: { select: { id: true, name: true } } } },
+        event: { select: { id: true, title: true, startAt: true, game: true, completionData: true, category: true, genre: true, seriesId: true, series: { select: { id: true, name: true } } } },
       },
       orderBy: { event: { startAt: "desc" } },
       take: 300,
     }),
     loadProfileSeries(userId),
+    // Trophäenregal: alle eigenen Wanderpokal-Amtszeiten, gewonnene Saisons, nächste Pokal-Events
+    prisma.wanderpokalReign.findMany({
+      where: { holderIds: { has: userId } },
+      select: { trophy: true, startedAt: true, endedAt: true, defenses: true },
+    }),
+    // Vorfilter per Textsuche, die genaue Prüfung macht seasonTrophies()
+    prisma.eventSeries.findMany({
+      where: { status: "archived", hidden: false, seriesCompletionData: { contains: userId } },
+      select: { id: true, name: true, category: true, genre: true, seasonNumber: true, archivedAt: true, seriesCompletionData: true },
+    }),
+    loadNextWanderpokalEvents(now),
   ]);
   const placements: ProfilePlacement[] = [];
+  const placed: TournamentWinInput[] = [];
   for (const r of placementRegs) {
     let cd: Parameters<typeof userEventPlace>[0];
     try { cd = JSON.parse(r.event.completionData as string); } catch { continue; }
@@ -118,7 +132,23 @@ export async function loadProfileData(userId: string) {
       eventId: r.event.id, title: r.event.title, startAt: r.event.startAt.toISOString(), game: r.event.game,
       seriesName: r.event.series?.name ?? null, place: res.place, total: res.total,
     });
+    placed.push({
+      eventId: r.event.id, title: r.event.title, startAt: r.event.startAt.toISOString(), category: r.event.category,
+      genre: r.event.genre, seriesId: r.event.seriesId, place: res.place, total: res.total,
+    });
   }
+
+  // Trophäenregal (lib/trophy-shelf.ts)
+  const [nextPokal] = [...nextPokalEvents].sort(([, a], [, b]) => a.startAt.localeCompare(b.startAt));
+  const trophyShelf = {
+    permanent: sortTrophies([...seasonTrophies(wonSeries, userId), ...tournamentTrophies(placed)]),
+    wander: wanderTrophies({
+      reigns: myReigns, userId, holders: wanderpocalHolders, next: nextPokalEvents, now,
+      wins: new Map(wanderpocalStats.map(s => [s.scopeValue, s.winCount])),
+      ranks: new Map(wanderpocalRankEntries),
+    }),
+    nextChance: nextPokal ? { id: nextPokal[1].id, title: nextPokal[1].title, startAt: nextPokal[1].startAt, motif: nextPokal[0] } : null,
+  };
 
   // Wie Gold in der Rangliste (lib/event-medals.ts): geteilter Platz 1, Team-Siege, Sieger per Wert
   const eventWins = userWinCount(startedEvents.map(e => e.completionData), userId);
@@ -206,9 +236,10 @@ export async function loadProfileData(userId: string) {
     pollMasterCount: pollWinsFromEvents + lulPollWins,
     topGames,
     questsWithProgress: questsWithProgress.filter(q => !isQuestHidden({ ...q, completed: q.progress[0]?.completed }, now)),
-    wanderpocalTrophies, wanderpocalStats,
-    wanderpocalRankMap: Object.fromEntries(wanderpocalRankEntries) as Record<string, number>,
-    wanderpocalHolders,
+    /** Aktuell gehaltene Wanderpokale (Kopf) */
+    wanderpocalTrophies,
+    /** Trophäenregal im Reiter "Erfolge" */
+    trophyShelf,
     voiceHours: Math.floor((user.voiceMinutesTotal ?? 0) / 60),
     messageCount: user.messagesTotal ?? 0,
     coinsEarned: coinsEarnedAgg._sum.amount ?? 0,

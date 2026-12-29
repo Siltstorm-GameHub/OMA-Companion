@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
     "/*": [
       "public/overlay/**/*",
       "public/infografik/**/*",
+      "public/pokale/gold-*.svg",
+      "public/pokale/*-klein.svg",
       "public/OMALogoNew.png",
       "node_modules/@prisma/client/runtime/*.wasm",
     ],

@@ -4,13 +4,13 @@ import GiftIcon from "@/components/GiftIcon";
 import RankedAvatar from "@/components/RankedAvatar";
 import CoinIcon from "@/components/CoinIcon";
 import WanderpokalEmblem from "@/components/WanderpokalEmblem";
-import WanderpocalSection from "@/components/WanderpocalSection";
+import TrophyShelf from "@/components/TrophyShelf";
 import ProfileTopContributions from "@/components/ProfileTopContributions";
 import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import NotificationPreferences from "@/components/NotificationPreferences";
 import AccountDataSection from "@/components/AccountDataSection";
 import ProfileOverlayButton from "@/components/ProfileOverlayButton";
-import { ChevronRight, Clock, MessageSquare, Trophy, Gamepad2, Users, Swords, Vote, ScrollText, ShoppingBag, Settings } from "@/components/icons";
+import { ChevronRight, Clock, MessageSquare, Trophy, Gamepad2, Users, Swords } from "@/components/icons";
 import { POINT_RULES } from "@/lib/points";
 import type { ProfileData, ProfileRelation } from "@/lib/profile-data";
 import { getScopeTitle } from "@/lib/wanderpocal";
@@ -32,43 +32,6 @@ import { CosmeticName, CosmeticTitle } from "@/components/cosmetics/CosmeticName
 import { getCosmeticOf } from "@/lib/cosmetics/catalog";
 
 const H2 = "text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2.5 flex items-center gap-1.5";
-
-/** Leerer Abschnitt auf dem EIGENEN Profil: Einladung statt Lücke. Auf fremden Profilen werden leere Abschnitte ausgeblendet. */
-function EmptyInvite({ text, href, cta }: { text: string; href: string; cta: string }) {
-  return (
-    <div className="glass rounded-2xl p-5 flex flex-col items-center justify-center gap-2 text-center">
-      <Trophy className="w-6 h-6 text-gray-600" />
-      <p className="text-xs text-gray-400">{text}</p>
-      <Link href={href} className="text-xs text-primary hover:text-primary-fg transition-colors">{cta} →</Link>
-    </div>
-  );
-}
-
-/**
- * "Ich" (eigenes Profil): Schnellzugriff auf Münzen, Quests, Shop und Einstellungen — am Handy
- * sonst nur über das kleine Avatar-Menü erreichbar (Designentwurf: Reiter "Ich").
- */
-function MeTiles({ coins }: { coins: number }) {
-  const tiles: { href: string; label: string; sub: ReactNode; icon: ReactNode; tone: string }[] = [
-    { href: "/points", label: "Münzen", sub: <span className="tabular-nums">{coins.toLocaleString("de-DE")} · Verlauf</span>, icon: <CoinIcon size={20} />, tone: "bg-coin-soft" },
-    { href: "/quests", label: "Quests", sub: "Monatsaufgaben", icon: <ScrollText className="size-5 text-primary-fg" />, tone: "bg-primary-soft" },
-    { href: "/shop", label: "Shop", sub: "Rahmen, Titel, Farben", icon: <ShoppingBag className="size-5 text-violet-300" />, tone: "bg-violet-500/15" },
-    { href: "/profile?tab=einstellungen", label: "Einstellungen", sub: "Benachrichtigungen, Konto", icon: <Settings className="size-5 text-muted" />, tone: "bg-surface-3" },
-  ];
-  return (
-    <nav aria-label="Ich" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((t) => (
-        <Link key={t.href} href={t.href} className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-surface-2">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-control ${t.tone}`}>{t.icon}</span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-fg">{t.label}</span>
-            <span className="block truncate text-xs text-muted">{t.sub}</span>
-          </span>
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 function Stat({ value, label, href, cls = "text-white" }: { value: ReactNode; label: string; href?: string; cls?: string }) {
   const inner = (
@@ -206,36 +169,11 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
     </div>
   );
 
-  // ── Reiter: Erfolge (eine Vitrine statt drei verstreuter Abschnitte) ──
-  const hasWanderpokale = data.wanderpocalTrophies.length > 0 || data.wanderpocalStats.length > 0;
-  const hasAnyAchievement = hasWanderpokale || data.pollMasterCount > 0 || data.eventWins > 0;
+  // ── Reiter: Erfolge — oben das Trophäenregal (worauf man stolz ist), darunter die Bilanz ──
   const achievements = (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-        {[
-          { icon: <Trophy className="w-4 h-4 text-yellow-300" />, value: data.eventWins, label: "Event-Siege" },
-          { icon: <Trophy className="w-4 h-4 text-primary-fg" />, value: data.wanderpocalTrophies.length, label: "Wanderpokale" },
-          { icon: <Vote className="w-4 h-4 text-violet-300" />, value: data.pollMasterCount, label: "Abstimmungen gewonnen", title: "Als MVP gewählt oder Community-Champion" },
-        ].map(s => (
-          <div key={s.label} className="glass rounded-2xl px-4 py-3" title={s.title}>
-            <div className="flex items-center gap-2">{s.icon}<span className="text-xl font-extrabold text-white tabular-nums">{s.value}</span></div>
-            <p className="text-xs text-gray-500 mt-1">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Platzierungen in vergangenen Events (auch auf fremden Profilen) */}
-      <ProfilePlacements placements={data.placements} isOwn={isOwn} displayName={displayName} />
-
-      {!hasAnyAchievement && isOwn && (
-        <EmptyInvite text="Noch keine Erfolge. Gewinn ein Event, hol dir einen Wanderpokal oder werd zum MVP gewählt." href="/events" cta="Zu den Events" />
-      )}
-
-      {hasWanderpokale && (
-        <WanderpocalSection trophies={data.wanderpocalTrophies} userStats={data.wanderpocalStats}
-          rankMap={data.wanderpocalRankMap} holders={data.wanderpocalHolders} />
-      )}
-
+      <TrophyShelf permanent={data.trophyShelf.permanent} wander={data.trophyShelf.wander} nextChance={data.trophyShelf.nextChance} isOwn={isOwn} />
+      <ProfilePlacements placements={data.placements} pollWins={data.pollMasterCount} isOwn={isOwn} displayName={displayName} />
     </div>
   );
 
@@ -327,7 +265,6 @@ export default function ProfileView({ data, isOwn, viewerId, initialTab = "overv
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5 animate-fade-in">
       {topBar}
       {hero}
-      {isOwn && <MeTiles coins={data.totalPoints} />}
       {isOwn && <ProfileCompletion done={data.profileCompletionDone} rewardPerItem={POINT_RULES.PROFILE_BIO.amount} />}
       <ProfileTabs initialTab={initialTab} panels={{
         overview,

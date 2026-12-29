@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Medal } from "@/components/icons";
+import { Medal, Vote } from "@/components/icons";
+import PlaceMedal from "@/components/PlaceMedal";
 import { formatBerlinDate } from "@/lib/time";
 import type { ProfilePlacement } from "@/lib/profile-data";
 
@@ -14,17 +15,19 @@ const STEP = 10;
 
 /**
  * "Platzierungen": alle gewerteten Plätze in vergangenen Events (eigenes und fremde Profile).
- * Oben die Bilanz (Siege, 2., 3., Top 3, bester Schnitt), darunter die Liste — filterbar nach Podest.
+ * Oben die Bilanz (Gold, Silber, Bronze, gewonnene Abstimmungen), darunter die Liste — filterbar nach Podest.
  * Zählung wie die Medaillen der Rangliste (lib/event-medals.ts → userEventPlace).
  */
-export default function ProfilePlacements({ placements, isOwn, displayName }: {
-  placements: ProfilePlacement[]; isOwn: boolean; displayName: string;
+export default function ProfilePlacements({ placements, pollWins, isOwn, displayName }: {
+  placements: ProfilePlacement[];
+  /** Gewonnene Abstimmungen (MVP, Community-Champion) */
+  pollWins: number;
+  isOwn: boolean; displayName: string;
 }) {
   const [onlyPodium, setOnlyPodium] = useState(false);
   const [shown, setShown] = useState(STEP);
   const count = (p: number) => placements.filter(x => x.place === p).length;
   const podium = placements.filter(x => x.place <= 3).length;
-  const avg = placements.length ? placements.reduce((n, x) => n + x.place, 0) / placements.length : 0;
   const list = onlyPodium ? placements.filter(x => x.place <= 3) : placements;
 
   return (
@@ -32,6 +35,22 @@ export default function ProfilePlacements({ placements, isOwn, displayName }: {
       <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
         <Medal className="w-3.5 h-3.5 text-primary/70" /> Platzierungen
       </h2>
+      {(podium > 0 || pollWins > 0) && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl glass px-4 py-3 text-sm text-gray-300">
+          {([1, 2, 3] as const).filter(p => count(p) > 0).map(p => (
+            <span key={p} className="inline-flex items-center gap-1.5">
+              <PlaceMedal place={p} />
+              <b className="text-lg font-extrabold tabular-nums text-white">{count(p)}</b> {["Gold", "Silber", "Bronze"][p - 1]}
+            </span>
+          ))}
+          {pollWins > 0 && (
+            <span className="inline-flex items-center gap-1.5" title="Als MVP gewählt oder Community-Champion">
+              <Vote className="w-4 h-4 text-violet-300" />
+              <b className="text-lg font-extrabold tabular-nums text-white">{pollWins}</b> {pollWins === 1 ? "Abstimmung" : "Abstimmungen"} gewonnen
+            </span>
+          )}
+        </div>
+      )}
       {placements.length === 0 ? (
         <div className="glass rounded-2xl px-4 py-5 text-center">
           <p className="text-sm text-gray-400">
@@ -40,21 +59,6 @@ export default function ProfilePlacements({ placements, isOwn, displayName }: {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-            {[
-              { v: count(1), l: "1. Plätze", cls: "text-yellow-300" },
-              { v: count(2), l: "2. Plätze", cls: "text-slate-200" },
-              { v: count(3), l: "3. Plätze", cls: "text-orange-300" },
-              { v: `${podium}/${placements.length}`, l: "auf dem Podest", cls: "text-white" },
-              { v: avg.toLocaleString("de-DE", { maximumFractionDigits: 1 }), l: "Ø Platz", cls: "text-white" },
-            ].map(s => (
-              <div key={s.l} className="glass rounded-2xl px-3 py-2.5">
-                <span className={`block text-lg font-extrabold tabular-nums ${s.cls}`}>{s.v}</span>
-                <span className="block text-xs text-gray-500">{s.l}</span>
-              </div>
-            ))}
-          </div>
-
           <div className="flex gap-1.5" role="group" aria-label="Filter">
             {([[false, `Alle (${placements.length})`], [true, `Nur Podest (${podium})`]] as const).map(([v, label]) => (
               <button key={label} type="button" onClick={() => { setOnlyPodium(v); setShown(STEP); }} aria-pressed={onlyPodium === v}

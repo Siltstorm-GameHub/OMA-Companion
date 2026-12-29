@@ -22,7 +22,7 @@ import {
 } from "@/lib/wallpaper/render";
 import { SPECIALS, type SpecialKey } from "@/lib/wallpaper/specials";
 import { buildZip } from "@/lib/wallpaper/zip";
-import { wanderpokalEmblemSvg } from "@/lib/wanderpokal-emblem-svg";
+import { crystalTrophySrc } from "@/lib/trophy-art";
 import { getCosmeticOf } from "@/lib/cosmetics/catalog";
 import { PAUSE_BACKGROUNDS, pauseThumbnail } from "@/components/overlay/pauseBackgrounds";
 
@@ -65,19 +65,10 @@ async function resolveFonts(): Promise<FontFamilies> {
   return fonts;
 }
 
-/** Emblem eines Wanderpokals als Bild; das Spielart-Icon wird eingebettet, weil ein SVG im Canvas nichts nachlädt. */
+/** Wanderpokal als Bild fürs Canvas. */
 async function loadTrophy(t: WallpaperProfile["trophies"][number]): Promise<HTMLImageElement | null> {
-  try {
-    const blob = await (await fetch(t.icon)).blob();
-    const icon = await new Promise<string>((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result));
-      r.onerror = () => reject(r.error);
-      r.readAsDataURL(blob);
-    });
-    const svg = wanderpokalEmblemSvg(t.key, icon);
-    return svg ? await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`) : null;
-  } catch { return null; }
+  const src = crystalTrophySrc(t.key);
+  try { return src ? await loadImage(src) : null; } catch { return null; }
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "wallpaper";

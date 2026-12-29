@@ -389,7 +389,7 @@ export const FEATURES: FeatureDef[] = [
     slug: "profil", kind: "feature", area: "profil", title: "Profil", icon: "User",
     summary: "Dein Auftritt in der Community — mit Stats, Rahmen und Twitch-Verknüpfung.",
     href: "/profile", routes: ["/profile"], membersOnly: true,
-    body: "Im Profil stehen deine Events, Rang-Punkte, Medaillen und dein Ansehen. Du gestaltest es mit Bio, Banner, Lieblingsspielen und Artikeln aus dem Shop und verknüpfst deinen Twitch-Kanal. Für jedes ausgefüllte Feld gibt es einmalig Münzen.",
+    body: "Im Profil stehen deine Events, Rang-Punkte, Medaillen und dein Ansehen. Unter „Erfolge“ steht dein Trophäenregal: Turnier- und Saisonsiege sind aus Gold und bleiben für immer, Wanderpokale sind aus Kristall und leuchten, solange du sie hältst. Du gestaltest es mit Bio, Banner, Lieblingsspielen und Artikeln aus dem Shop und verknüpfst deinen Twitch-Kanal. Für jedes ausgefüllte Feld gibt es einmalig Münzen.",
   },
   {
     slug: "jahresrueckblick", kind: "feature", area: "profil", title: "Jahresrückblick", icon: "Sparkles",

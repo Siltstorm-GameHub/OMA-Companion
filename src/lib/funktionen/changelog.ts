@@ -30,6 +30,26 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "rangliste", kind: "update",
+    text: "Die Wanderpokale sehen ganz neu aus: Jeder ist jetzt eine eigene Figur aus Kristall, vom Pixelkönig mit Krone bis zum Schachspringer. Du siehst sie in der Pokalvitrine, bei Events, neben Namen, auf Teilen-Bildern und im Wallpaper-Studio.",
+    details:
+      "- **Kristall:** Wanderpokale leuchten, solange sie jemand hält. Gibst du einen ab, erlischt er in deinem Trophäenregal.\n" +
+      "- **Gold:** Turnier- und Saisonsiege bekommen Pokale aus Gold, die für immer bleiben. Saisonsiege erkennst du am Lorbeer.",
+  },
+  {
+    date: "2026-12-29", feature: "profil", kind: "update",
+    text: "Dein Profil ist aufgeräumter: Die vier Kacheln für Münzen, Quests, Shop und Einstellungen sind weg. Zu den Münzen kommst du oben in der Kopfzeile, zu den Quests über die Übersicht, zum Shop über Games und zu den Einstellungen über den Reiter im Profil.",
+  },
+  {
+    date: "2026-12-29", feature: "profil", kind: "neu",
+    text: "Im Profil gibt es unter „Erfolge“ jetzt ein Trophäenregal. Turniersiege und Saisonsiege bleiben dort für immer stehen, und jede Spielart hat ihren eigenen Pokal.",
+    details:
+      "- **Für immer:** Jeder Turniersieg und jeder Gesamtsieg einer Reihe bekommt einen Pokal, auch rückwirkend. Einzelne Termine einer Reihe, Spieleabende und Trainings zählen hier nicht.\n" +
+      "- **Wanderpokale:** Auch Pokale, die du abgeben musstest, bleiben im Regal, mit der Zeit, die du sie gehalten hast.\n" +
+      "- **Antippen:** zeigt die Geschichte zum Pokal und das nächste Event, bei dem du ihn verteidigen oder zurückholen kannst.\n" +
+      "- **Platzierungen:** Statt Durchschnitt und Quote stehen dort jetzt deine Medaillen und gewonnenen Abstimmungen.",
+  },
+  {
     date: "2026-12-29", feature: "eventreihen", kind: "update",
     text: "Die All-Time-Tabelle einer Eventreihe ist übersichtlicher: Gewonnene Umfragen stehen als „(Umfrage-Siege)“ da, interne Zähler zu den Umfragen sind ausgeblendet.",
   },

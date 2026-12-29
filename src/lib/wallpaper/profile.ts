@@ -88,7 +88,7 @@ export async function loadWallpaperProfile(user: { id: string; rankPoints: numbe
       id: squad.id, name: squad.name,
       members: squad.memberships.map((m) => ({ name: displayName(m.user), avatar: studioImage(m.user.image, 640) })),
     })),
-    trophies: held.map(({ def }) => ({ key: def.key, title: def.title, icon: def.icon })),
+    trophies: held.map(({ def }) => ({ key: def.key, title: def.title })),
     wins: [
       ...held.map(({ def, since, defenses }) => ({
         id: `trophy:${def.key}`, label: "Wanderpokal", title: def.title, trophy: def.key,

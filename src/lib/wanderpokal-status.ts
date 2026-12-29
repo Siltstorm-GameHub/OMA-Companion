@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { WANDERPOKALE, WANDERPOKAL_SCOPE } from "@/lib/wanderpocal";
-import type { WanderpocalHolderInfo } from "@/components/WanderpocalSection";
+
+export interface WanderpocalHolderInfo {
+  userId:    string;
+  name:      string;
+  avatarUrl: string | null;
+}
 
 /**
  * Aktuelle Halter ALLER Wanderpokale (lib/wanderpocal.ts → WANDERPOKALE) für die Profilseite,

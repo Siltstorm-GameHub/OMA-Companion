@@ -31,7 +31,7 @@ export type WallpaperProfile = {
   title: string | null;
   teams: WallpaperTeam[];
   wins: WallpaperWin[];
-  trophies: { key: string; title: string; icon: string }[];
+  trophies: { key: string; title: string }[];
   frame: string | null;
   aura: string | null;
   nameColor: string | null;
