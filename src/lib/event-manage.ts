@@ -33,6 +33,8 @@ export type ManageEvent = {
   pollEndsAt?: Date | null;
   /** Anmeldungen, die auf Bestätigung warten (lib/registration-requests.ts), und seit wann die älteste */
   openRequests?: { count: number; since: Date } | null;
+  /** Steht noch an, ist sichtbar und freigegeben, aber ohne Discord-Ankündigung (missingAnnouncement) */
+  notAnnounced?: boolean;
 };
 
 export type ManageAction = { kind: "tournament" | "poll" | "complete"; label: string; button: string; href: string; since: Date | null; late: boolean };
@@ -48,7 +50,7 @@ const isEnded = (e: Pick<ManageEvent, "startAt" | "endAt">, now: Date) => (e.end
 /**
  * Laufende Runde eines Dauer-Events (Zeitraum-Turnier, Challenge mit Zyklen): erst in den letzten 24 Std
  * vor dem Rundenende mit Aufgabe — vorher läuft es nur mit.
- * Gleiche Regel in lib/admin-inbox.ts (Admin-Übersicht und Zähler).
+ * Gleiche Regel in lib/admin-inbox.ts (Zähler am Reiter "Verwalten").
  */
 export const ROUND_ENDING_MS = 24 * 60 * 60 * 1000;
 export function roundEndingSoon(e: Pick<ManageEvent, "startAt" | "endAt">, now: Date): boolean {
@@ -122,6 +124,19 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
  */
 export function registrationsWaiting(e: ManageEvent, now: Date = new Date()): boolean {
   return !!e.openRequests && e.openRequests.count > 0 && ["open", "active", "closed"].includes(e.status) && !isEnded(e, now);
+}
+
+/**
+ * Fehlt die Discord-Ankündigung? Nur bei anstehenden Events, die schon angekündigt sein müssten: nicht
+ * ausgeblendet, nicht in Freigabe oder abgelehnt (dann kommt sie erst später bzw. nie, lib/event-publish.ts).
+ */
+export function missingAnnouncement(
+  e: { status: string; startAt: Date; hidden: boolean; approvalStatus: string | null; discordMessageId: string | null; series: { hidden: boolean; approvalStatus: string | null } | null },
+  now: Date = new Date(),
+): boolean {
+  const blocked = (s: string | null | undefined) => s === "pending" || s === "rejected";
+  return !e.discordMessageId && e.startAt > now && !CLOSED.includes(e.status) && !e.hidden && !e.series?.hidden
+    && !blocked(e.approvalStatus) && !blocked(e.series?.approvalStatus);
 }
 
 /**

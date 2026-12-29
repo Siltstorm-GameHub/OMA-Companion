@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -47,6 +48,7 @@ function slideImageUrl(share: StoryShare, key: string, format: NewsFormat, pos: 
 /** Anzeigedauer je Folie; Folien mit Listen etwas länger. Die letzte bleibt stehen. */
 const SLIDE_MS = 7000;
 const LIST_SLIDE_MS = 9000;
+const noSubscribe = () => () => {};
 /** Kürzer gedrückt = Tippen (vor/zurück), länger = Halten (Pause). */
 const TAP_MS = 250;
 
@@ -73,6 +75,7 @@ export default function NewsStoryPlayer({
   share?: StoryShare;
 }) {
   const router = useRouter();
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [held, setHeld] = useState(false);
@@ -177,8 +180,8 @@ export default function NewsStoryPlayer({
     />
   );
 
-  return (
-    <div className="fixed inset-0 z-[100] flex justify-center bg-black" role="dialog" aria-modal="true" aria-label={title}>
+  const view = (
+    <div className="fixed inset-0 z-40 flex justify-center bg-black" role="dialog" aria-modal="true" aria-label={title}>
       <div className="relative flex h-full w-full max-w-md select-none flex-col overflow-hidden bg-[#06080f]"
         onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => setHeld(false)}>
         <div className="flex gap-1 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -232,4 +235,6 @@ export default function NewsStoryPlayer({
       </div>
     </div>
   );
+  // An <body>, weil <main> eine eigene Ebene unter der Kopfzeile hat; z-40 bleibt unter den Teilen-Fenstern (z-50)
+  return mounted ? createPortal(view, document.body) : view;
 }

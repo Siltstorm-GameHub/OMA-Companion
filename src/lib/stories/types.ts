@@ -4,6 +4,8 @@
  * (User.officialMediaConsentAt). Client-sicher, ohne Prisma. Texte: story-slides.ts, Daten: story-data.ts.
  */
 
+import { isStoryImageUrl, isStoryLook, type StoryLook } from "./looks";
+
 /** Ab diesem Jahr gibt es "Unser Jahr" */
 export const FIRST_STORY_YEAR = 2026;
 
@@ -36,8 +38,20 @@ export interface SlideEdit {
   stats?: Record<string, number>;
   /** Ausgewählte Mitglieder (nur bei Folien mit pickPeople) */
   people?: string[];
+  /** Eigener Look dieser Folie (Standard: Look der Story) */
+  look?: StoryLook;
+  /** Hochgeladenes Bild (nur bei Folien, für die canHaveImage gilt) */
+  image?: string;
 }
 export type StoryEdits = Record<string, SlideEdit>;
+
+/** Eintrag in StoryEdits für die ganze Story (Look) — kein Folien-Schlüssel */
+export const STORY_WIDE = "story";
+
+/** Alle hochgeladenen Bilder einer Story (zum Aufräumen beim Speichern) */
+export function storyImages(edits: StoryEdits): string[] {
+  return Object.values(edits).map(e => e.image).filter((x): x is string => !!x);
+}
 
 export const STORY_TITLE_MAX = 80;
 export const STORY_TEXT_MAX = 170;
@@ -58,6 +72,8 @@ export function sanitizeEdits(raw: unknown): StoryEdits {
     if (title) edit.title = title;
     if (text) edit.text = text;
     if (v.hidden === true) edit.hidden = true;
+    if (isStoryLook(v.look)) edit.look = v.look;
+    if (isStoryImageUrl(v.image)) edit.image = v.image;
     if (v.stats && typeof v.stats === "object" && !Array.isArray(v.stats)) {
       const stats = Object.entries(v.stats as Record<string, unknown>)
         .filter((e): e is [string, number] => e[0].length <= 60 && typeof e[1] === "number" && Number.isFinite(e[1]) && e[1] >= 0 && e[1] < 1e8)

@@ -4,11 +4,11 @@
 export type AdminRole = "user" | "moderator" | "admin";
 
 /** Schlüssel der offenen Aufgaben, die als Zähler an Menüpunkten hängen */
-export type AdminCountKey = "eventActions" | "eventApprovals" | "serverApplications" | "gameSuggestions" | "jobDisputes" | "studioClips";
+export type AdminCountKey = "serverApplications" | "gameSuggestions" | "jobDisputes" | "studioClips";
 export type AdminCounts = Record<AdminCountKey, number>;
 
 export const EMPTY_COUNTS: AdminCounts = {
-  eventActions: 0, eventApprovals: 0, serverApplications: 0, gameSuggestions: 0, jobDisputes: 0, studioClips: 0,
+  serverApplications: 0, gameSuggestions: 0, jobDisputes: 0, studioClips: 0,
 };
 
 export type AdminNavChild = { href: string; label: string };
@@ -37,16 +37,14 @@ export type AdminNavGroup = { key: string; label: string | null; items: AdminNav
 const JOBS = "/admin/community-jobs";
 
 /*
- * Tagesarbeit oben, selten genutzte Einstellungen unten. Die Event-Verwaltung liegt nicht mehr im
- * Admin-Bereich, sondern unter Events → "Verwalten" (/events/verwalten) — der Punkt hier führt dorthin.
+ * Tagesarbeit oben, selten genutzte Einstellungen unten. Alles rund um Events (auch
+ * Freigaben und offene Abschlüsse) liegt nicht im Admin-Bereich, sondern unter Events → "Verwalten" (/events/verwalten).
  */
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "start", label: null, items: [
       { key: "overview", href: "/admin", label: "Übersicht", icon: "LayoutDashboard", minRole: "moderator", exact: true,
-        counts: ["eventActions", "eventApprovals", "serverApplications", "gameSuggestions", "jobDisputes", "studioClips"], keywords: ["dashboard", "aufgaben"] },
-      { key: "events", href: "/events/verwalten", label: "Events verwalten", icon: "CalendarDays", minRole: "moderator",
-        counts: ["eventActions", "eventApprovals"], keywords: ["turnier", "freigabe", "abschluss", "eventreihe", "saison"] },
+        counts: ["serverApplications", "gameSuggestions", "jobDisputes", "studioClips"], keywords: ["dashboard", "aufgaben"] },
     ],
   },
   {

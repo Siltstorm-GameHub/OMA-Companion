@@ -1,13 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** Admin-Übersicht: eine offene Aufgabe mit Wartezeit und direktem Button (Öffnen, Abschließen, Prüfen). */
-export default function AdminInboxRow({ href, title, hint, action, icon, since, late = false }: {
+/** Admin-Übersicht: eine offene Aufgabe mit Wartezeit und direktem Button (Prüfen, Ansehen, Antworten). */
+export default function AdminInboxRow({ href, title, hint, action, icon, since }: {
   href: string; title: string; hint: string; action: string; icon: ReactNode;
   /** z.B. "seit 3 Tagen" */
   since?: string | null;
-  /** Wartet schon zu lange → Wartezeit rot */
-  late?: boolean;
 }) {
   return (
     <li>
@@ -18,7 +16,7 @@ export default function AdminInboxRow({ href, title, hint, action, icon, since, 
           {hint && <span className="block truncate text-xs text-gray-500">{hint}</span>}
         </span>
         {since && (
-          <span className={`hidden sm:block shrink-0 text-xs tabular-nums ${late ? "font-semibold text-red-300" : "text-gray-500"}`}>{since}</span>
+          <span className="hidden sm:block shrink-0 text-xs tabular-nums text-gray-500">{since}</span>
         )}
         <span className="shrink-0 rounded-lg border border-line-strong bg-line px-2.5 py-1 text-xs font-semibold text-gray-200 group-hover:bg-line group-hover:text-white">
           {action}

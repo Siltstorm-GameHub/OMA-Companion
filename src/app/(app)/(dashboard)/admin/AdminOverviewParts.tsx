@@ -1,20 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarClock, Clapperboard, ChevronRight, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } from "@/components/icons";
-import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
-import { berlinDayDiff } from "@/lib/event-display";
+import { Clapperboard, ChevronRight, Flag, Gamepad2, Server } from "@/components/icons";
+import { formatBerlinDate } from "@/lib/time";
 import { sinceLabel, NOTABLE_LABELS, type NotableTx, type PulseValue } from "@/lib/admin-overview";
-import type { InboxItem, InboxTone, UpcomingEvent } from "@/lib/admin-inbox";
+import type { InboxItem, InboxTone } from "@/lib/admin-inbox";
 import AdminInboxRow from "./AdminInboxRow";
 
 /* Bausteine der Admin-Übersicht (admin/page.tsx) — ohne eigene Datenabfragen, damit sie sich
  * auch mit Beispieldaten ansehen lassen. */
 
-const ICONS = { CalendarClock, Clapperboard, Flag, Gamepad2, Server, Trophy, UserCheck, Vote } as const;
+const ICONS = { Clapperboard, Flag, Gamepad2, Server } as const;
 const TONES: Record<InboxTone, string> = {
-  amber: "text-amber-300 bg-amber-500/10 border-amber-500/20",
   teal: "text-primary-fg bg-primary/10 border-primary/20",
-  blue: "text-sky-300 bg-sky-500/10 border-sky-500/20",
   red: "text-red-300 bg-red-500/10 border-red-500/20",
   violet: "text-primary-fg bg-primary-soft border-primary/40",
 };
@@ -32,59 +29,15 @@ export function Panel({ title, right, children, className = "" }: { title: React
   );
 }
 
-export function InboxList({ label, items, now }: { label: string; items: InboxItem[]; now: Date }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="mt-2">
-      <p className="text-xs font-semibold text-gray-500">{label}</p>
-      <ul className="divide-y divide-line">
-        {items.map((t) => {
-          const I = ICONS[t.icon as keyof typeof ICONS] ?? CalendarClock;
-          return (
-            <AdminInboxRow key={t.key} href={t.href} title={t.title} hint={t.hint} action={t.action}
-              since={t.since ? sinceLabel(t.since, now) : null} late={!!t.late}
-              icon={<span className={`w-8 h-8 rounded-lg border flex items-center justify-center ${TONES[t.tone]}`}><I className="w-4 h-4" /></span>} />
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function whenLabel(d: Date, now: Date) {
-  const diff = berlinDayDiff(now, d);
-  const time = formatBerlinDateTime(d, { hour: "2-digit", minute: "2-digit" });
-  if (diff === 0) return `Heute ${time}`;
-  if (diff === 1) return `Morgen ${time}`;
-  return `${formatBerlinDate(d, { weekday: "short" })} ${time}`;
-}
-
-export function UpcomingList({ events, now }: { events: UpcomingEvent[]; now: Date }) {
-  if (events.length === 0) return <p className="mt-2 text-sm text-gray-500">In den nächsten 48 Stunden steht kein Event an.</p>;
+export function InboxList({ items, now }: { items: InboxItem[]; now: Date }) {
   return (
     <ul className="mt-1 divide-y divide-line">
-      {events.map((e) => {
-        const empty = e.players === 0;
-        const full = e.maxPlayers != null && e.players >= e.maxPlayers;
+      {items.map((t) => {
+        const I = ICONS[t.icon as keyof typeof ICONS] ?? Flag;
         return (
-          <li key={e.id}>
-            <Link href={`/events/verwalten/${e.id}`} className="group flex items-center gap-3 py-2">
-              <span className="w-[5.5rem] shrink-0 text-xs text-gray-500 tabular-nums">{whenLabel(e.startAt, now)}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-gray-200 group-hover:text-white">{e.title}</span>
-                {(e.awaitingApproval || e.notAnnounced) && (
-                  <span className="block text-xs text-amber-300/90">
-                    {e.awaitingApproval ? "wartet noch auf Freigabe" : "nicht im Discord angekündigt"}
-                  </span>
-                )}
-              </span>
-              <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-                empty ? "bg-amber-500/15 text-amber-300" : full ? "bg-primary/15 text-primary-fg" : "bg-line text-gray-300"
-              }`} title="Anmeldungen als Spieler">
-                {empty ? "0 Anm." : e.maxPlayers ? `${e.players}/${e.maxPlayers}` : e.players}
-              </span>
-            </Link>
-          </li>
+          <AdminInboxRow key={t.key} href={t.href} title={t.title} hint={t.hint} action={t.action}
+            since={t.since ? sinceLabel(t.since, now) : null}
+            icon={<span className={`w-8 h-8 rounded-lg border flex items-center justify-center ${TONES[t.tone]}`}><I className="w-4 h-4" /></span>} />
         );
       })}
     </ul>

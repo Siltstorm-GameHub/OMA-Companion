@@ -1,6 +1,7 @@
 import { fmt, plural } from "@/lib/news/templates";
 import type { NewsPerson, NewsSlide } from "@/lib/news/types";
-import type { StoryEdits } from "./types";
+import { lookFallbackImage } from "./looks";
+import { STORY_WIDE, type StoryEdits } from "./types";
 
 /**
  * Folien der OMA Stories (reine Funktionen, getestet in stories.test.ts). Texte richten sich an Leute, die uns
@@ -144,21 +145,32 @@ export const PICK_PEOPLE_SLIDES = new Set(["anfang"]);
 /** Folien, die immer dabei sind */
 export const LOCKED_SLIDES = new Set(["cover", "outro"]);
 
+/** Folien ohne Zahlen, Liste oder Personen haben Platz für ein eigenes Bild. */
+export function canHaveImage(s: NewsSlide): boolean {
+  return !s.stats?.length && !s.items?.length && !s.people?.length && s.value === undefined;
+}
+
 /** Legt die Anpassungen der Admins über die Vorlage. `people`: zustimmende Mitglieder nach ID. */
 export function applyEdits(slides: NewsSlide[], edits: StoryEdits, people: Map<string, NewsPerson>, opts: { withHidden?: boolean } = {}): NewsSlide[] {
   return slides
     .filter(s => opts.withHidden || LOCKED_SLIDES.has(s.key) || !edits[s.key]?.hidden)
-    .map(s => {
-      const e = edits[s.key];
-      if (!e) return s;
+    .map(original => {
+      const e = edits[original.key] ?? {};
+      const look = e.look ?? edits[STORY_WIDE]?.look ?? "klassisch";
+      const s: NewsSlide = look === "klassisch" ? original : { ...original, look };
       const picked = PICK_PEOPLE_SLIDES.has(s.key) ? (e.people ?? []).map(id => people.get(id)).filter((p): p is NewsPerson => !!p) : [];
-      return {
+      const out: NewsSlide = {
         ...s,
         ...(e.title ? { title: e.title } : {}),
         ...(e.text ? { text: e.text } : {}),
         ...(e.stats && s.stats ? { stats: s.stats.map(x => ({ ...x, value: e.stats![x.label] ?? x.value })) } : {}),
         ...(picked.length > 0 ? { people: picked } : {}),
       };
+      if (canHaveImage(out)) {
+        if (e.image) return { ...out, image: e.image, ownImage: true };
+        if (!out.image && !out.faces?.length) return { ...out, image: lookFallbackImage(look, s.key) };
+      }
+      return out;
     });
 }
 

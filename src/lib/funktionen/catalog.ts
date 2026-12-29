@@ -104,8 +104,7 @@ export const FEATURES: FeatureDef[] = [
       "- Daumen auf deine Kommentare zählen auch: je 5 Daumen ein Punkt, höchstens einer pro Woche.\n" +
       "- Ab 4 Punkten bist du Silber, ab 10 Gold, ab 18 Platin. Bist du eine Weile weniger aktiv, kann die Stufe wieder sinken.\n\n" +
       "**Was es bringt**\n" +
-      "- Einen passenden **Profilrahmen** und **Titel** — freigeschaltet bleibt immer die höchste Stufe, die du je erreicht hast.\n" +
-      "- Eine **Discord-Rolle** in der Farbe deiner aktuellen Stufe.",
+      "- Einen passenden **Profilrahmen** und **Titel** — freigeschaltet bleibt immer die höchste Stufe, die du je erreicht hast.",
   },
 
   // ── Events ──────────────────────────────────────────────────────────────────

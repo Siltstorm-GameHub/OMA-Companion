@@ -8,6 +8,7 @@ import { BRAND_LOGO } from "@/lib/brand";
 import { getCosmeticOf } from "@/lib/cosmetics/catalog";
 import { getFrameRing } from "@/lib/cosmetics/frame-style";
 import { NEWS_FORMATS, type NewsFormat, type NewsPerson, type NewsSlide } from "@/lib/news/types";
+import "@/components/stories/looks.css";
 import NewsSlideCanvas from "./NewsSlideCanvas";
 import { ringWidth, StaticLookAvatar } from "./look-avatar";
 

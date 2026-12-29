@@ -2,7 +2,6 @@ import { prisma } from "./prisma";
 import type { ScoreBreakdown } from "./score-engine";
 import { COIN_PREFIX } from "./points";
 import { getCommunityJob } from "./community-jobs";
-import { syncReputationDiscordRole } from "./discord-roles";
 import { getAppEraStart } from "./app-era";
 import {
   getEffectiveCommunityJobs, getPayoutTiers, getVoteBonusTiers,
@@ -14,20 +13,10 @@ import {
 import { getPayoutCandidates, getRecentJobContributors, listKnownCoaches } from "./community-job-access";
 import { COMMUNITY_JOBS } from "./community-jobs";
 
-/** Setzt die Discord-Ansehens-Rolle nach dem gespeicherten Stand — Fehler dürfen nie etwas blockieren. */
-export async function syncReputationRoleForUser(userId: string): Promise<{ ok: boolean; error?: string }> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId }, select: { discordId: true, reputationLevel: true, reputationPoints: true },
-  }).catch(() => null);
-  if (!user) return { ok: false, error: "User nicht gefunden" };
-  return syncReputationDiscordRole(user.discordId, user.reputationPoints > 0 ? user.reputationLevel : null)
-    .catch(() => ({ ok: false, error: "Discord-Fehler" }));
-}
-
 /**
  * Community-Jobs, Server-Seite — offenes Modell: Jeder User darf alle Jobs ausüben,
  * es gibt keine Bewerbung, Mitgliedschaft oder Verträge mehr. Hier liegen Katalog,
- * Wochengehalt je Job und das Ansehen pro User (Profilrahmen, Discord-Rolle).
+ * Wochengehalt je Job und das Ansehen pro User (Profilrahmen, Titel).
  *
  * `computeRawScore` ist bewusst pluggable: Phase 1 hat noch keine Content-Modelle
  * (JobReport etc.), spätere Phasen registrieren hier ihre echte Score-Berechnung
@@ -254,7 +243,7 @@ export async function runWeeklyPayout(referenceDate: Date = new Date()): Promise
  * Die Stufe kann steigen UND sinken. Vom Team gesetzte Stufen bleiben bis zum Ablauf des
  * Overrides unverändert. Läuft im täglichen Payout-Cron NACH dem Wochen-Payout.
  */
-export async function runReputationUpdate(referenceDate: Date = new Date()): Promise<{ updated: number; rolesSynced: number }> {
+export async function runReputationUpdate(referenceDate: Date = new Date()): Promise<{ updated: number }> {
   const windowEnd = getWeekBounds(referenceDate).weekStart; // nur abgeschlossene Wochen
   const windowStart = new Date(windowEnd.getTime() - BADGE_WINDOW_WEEKS * 7 * 86_400_000);
   // Nach einem selektiven Reset zählt nichts von davor (lib/app-era.ts) — sonst stellen die erhalten
@@ -312,7 +301,7 @@ export async function runReputationUpdate(referenceDate: Date = new Date()): Pro
   }
 
   const userIds = [...new Set([...weekly.keys(), ...previouslyRated.map(u => u.id)])];
-  let updated = 0, rolesSynced = 0;
+  let updated = 0;
   for (const userId of userIds) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -331,13 +320,8 @@ export async function runReputationUpdate(referenceDate: Date = new Date()): Pro
       data: { reputationLevel: level, reputationPeakLevel: peak, reputationPoints: points },
     });
     updated++;
-    // Discord-Rolle nur anfassen, wenn sich Stufe oder "aktiv ja/nein" geändert hat.
-    if (level !== user.reputationLevel || (points > 0) !== (user.reputationPoints > 0)) {
-      await syncReputationRoleForUser(userId);
-      rolesSynced++;
-    }
   }
-  return { updated, rolesSynced };
+  return { updated };
 }
 
 /** Admin setzt das Ansehen eines Users von Hand (gilt 4 Wochen, dann übernimmt wieder die Berechnung). */
@@ -349,7 +333,6 @@ export async function adminSetReputationLevel(userId: string, level: number): Pr
     where: { id: userId },
     data: { reputationLevel: level, reputationPeakLevel: Math.max(user.reputationPeakLevel, level), reputationOverrideUntil: addDays(new Date(), 28) },
   });
-  await syncReputationRoleForUser(userId);
   return { ok: true };
 }
 

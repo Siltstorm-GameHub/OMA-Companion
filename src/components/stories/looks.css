@@ -1,0 +1,9 @@
+/* Schriften der OMA-Stories-Looks. Der Browser lädt eine Datei erst, wenn eine Folie sie benutzt.
+ * Namen und Dateien wie in lib/stories/looks.ts (LOOK_FONTS). */
+@font-face { font-family: "OMA Plakat"; src: url("/fonts/stories/anton.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Fotoalbum"; src: url("/fonts/stories/gochi-hand.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Comic"; src: url("/fonts/stories/bangers.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Sammelkarte"; src: url("/fonts/stories/passion-one-bold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Eintrittskarte"; src: url("/fonts/stories/alfa-slab-one.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Arcade"; src: url("/fonts/stories/press-start-2p.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "OMA Text"; src: url("/fonts/stories/geist.ttf") format("truetype"); font-display: block; }

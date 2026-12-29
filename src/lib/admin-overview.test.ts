@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { coinsAwarded, isLate, notableKind, notableTransactions, pulse, sinceLabel } from "./admin-overview";
+import { coinsAwarded, notableKind, notableTransactions, pulse, sinceLabel } from "./admin-overview";
 
 const NOW = new Date("2026-11-16T12:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -13,11 +13,6 @@ describe("Admin-Übersicht", () => {
     assert.equal(sinceLabel(ago(5 * H), NOW), "seit 5 Std");
     assert.equal(sinceLabel(ago(30 * H), NOW), "seit 1 Tag");
     assert.equal(sinceLabel(ago(80 * H), NOW), "seit 3 Tagen");
-  });
-
-  test("überfällig ab 2 Tagen", () => {
-    assert.equal(isLate(ago(47 * H), NOW), false);
-    assert.equal(isLate(ago(48 * H), NOW), true);
   });
 
   test("auffällige Buchungen", () => {

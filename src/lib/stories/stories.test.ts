@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import type { NewsPerson } from "@/lib/news/types";
 import { isGuestAllowedPath } from "@/lib/guest-access";
 import { applyEdits, buildCaptions, buildWirSlides, buildYearSlides, type WirData, type YearData } from "./story-slides";
-import { parseEdits, parseStorySlug, sanitizeEdits, storySlugs, STORY_TEXT_MAX } from "./types";
+import { countLines, fitText } from "./fit-text";
+import { LOOK_FONTS, LOOK_TEXT_FONT } from "./looks";
+import { parseEdits, parseStorySlug, sanitizeEdits, storyImages, storySlugs, STORY_TEXT_MAX, STORY_WIDE } from "./types";
 
 const wir: WirData = { events: 12, players: 18, gameCount: 5, games: [{ name: "Rocket League", events: 4, image: null }] };
 const year: YearData = {
@@ -75,4 +78,39 @@ test("Begleittexte nutzen die angepassten Folien", () => {
   assert.match(c.instagram, /• 120 Events/);
   assert.equal(c.youtubeTitle, "Was für ein Jahr | Old Masters Allies");
   assert.match(c.youtubeText, /oma-app\.de\/wir/);
+});
+
+test("Look: gilt für die ganze Story, einzelne Folien dürfen abweichen", () => {
+  const out = applyEdits(buildWirSlides(wir), { [STORY_WIDE]: { look: "plakat" }, spiele: { look: "arcade" }, outro: { look: "klassisch" } }, new Map());
+  const look = (k: string) => out.find(s => s.key === k)!.look;
+  assert.deepEqual([look("cover"), look("spiele"), look("outro")], ["plakat", "arcade", undefined]);
+  assert.ok(applyEdits(buildWirSlides(wir), {}, new Map()).every(s => !s.look));
+});
+
+const IMG = "https://abc123.public.blob.vercel-storage.com/story-image/123e4567-e89b-42d3-a456-426614174000.webp";
+
+test("Eigenes Bild: nur auf Folien ohne Zahlen, Liste oder Personen", () => {
+  const out = applyEdits(buildWirSlides(wir), { cover: { image: IMG }, zahlen: { image: IMG } }, new Map());
+  assert.equal(out.find(s => s.key === "cover")!.image, IMG);
+  assert.notEqual(out.find(s => s.key === "zahlen")!.image, IMG);
+  // Fotoalbum braucht ein Bild und nimmt sonst eins mit Logo
+  assert.match(applyEdits(buildWirSlides(wir), { [STORY_WIDE]: { look: "fotoalbum" } }, new Map())[0].image!, /^\/event-covers\/logo-/);
+});
+
+test("Look und Bild werden geprüft: nur bekannte Looks, nur Bilder aus unserem Speicher", () => {
+  const e = sanitizeEdits({ story: { look: "comic" }, cover: { look: "neon", image: "https://example.com/x.webp" }, outro: { image: IMG } });
+  assert.deepEqual(e, { story: { look: "comic" }, outro: { image: IMG } });
+  assert.deepEqual(storyImages(e), [IMG]);
+});
+
+test("Alle Schriften der Looks liegen bereit", () => {
+  for (const font of [...Object.values(LOOK_FONTS), LOOK_TEXT_FONT]) assert.ok(existsSync(`public/fonts/stories/${font.file}`), font.file);
+});
+
+test("Schriftgröße: passt in Breite und Zeilen, auch bei langen Wörtern", () => {
+  const o = { width: 900, max: 200, lines: 2, em: 0.5 };
+  assert.equal(fitText("Kurz", o), 200);
+  const long = "Eine ganz schön lange Überschrift für diese Folie";
+  assert.ok(countLines(long, 900, fitText(long, o), 0.5) <= 2);
+  assert.ok(fitText("Donaudampfschifffahrtsgesellschaft", o) * 0.5 * 34 <= 900);
 });

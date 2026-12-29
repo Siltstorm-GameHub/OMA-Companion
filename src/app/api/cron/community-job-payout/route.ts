@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 
   const startedAt = Date.now();
   const payout = await step("payout", () => runWeeklyPayout());
-  // Direkt nach dem Payout, damit die neue Woche schon ins Ansehen (Profilrahmen, Discord-Rolle) einfließt.
+  // Direkt nach dem Payout, damit die neue Woche schon ins Ansehen (Profilrahmen, Titel) einfließt.
   const badges = await step("badges", () => runReputationUpdate());
   const coachReminders = await step("coachReminders", () => runCoachSessionReminders());
   const ideas = await step("ideas", () => closeExpiredIdeas());

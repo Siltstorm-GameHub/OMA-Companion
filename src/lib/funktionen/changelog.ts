@@ -30,6 +30,18 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29", feature: "rewind", kind: "fix",
+    text: "In OMA Rewind und Dein Replay siehst du beim Ansehen als Story wieder den Fortschritt und die Knöpfe zum Teilen und Schließen. Sie waren von der Kopfzeile verdeckt.",
+  },
+  {
+    date: "2026-12-29", feature: "events-verwalten", kind: "update",
+    text: "In der Eventliste unter „Verwalten“ siehst du jetzt, wenn ein anstehendes Event noch nicht im Discord angekündigt ist.",
+  },
+  {
+    date: "2026-12-29", feature: "ansehen", kind: "update",
+    text: "Für dein Ansehen gibt es keine Discord-Rolle mehr. Profilrahmen und Titel bleiben dir wie gewohnt.",
+  },
+  {
     date: "2026-12-29", feature: "wer-wir-sind", kind: "neu",
     text: "Auf der neuen Seite „Wer wir sind“ stellen wir unsere Community vor. Sie ist ohne Anmeldung sichtbar, also schick sie gern weiter, wenn jemand fragt, was OMA eigentlich ist.",
   },

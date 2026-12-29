@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- wird auch von Satori (next/og) gerendert */
 import type { ReactNode } from "react";
+import LookCanvas from "@/components/stories/LookCanvas";
 import { BRAND } from "@/lib/brand";
 import { lookTitle, nameStyle, StaticLookAvatar } from "./look-avatar";
 import { NEWS_BRAND, NEWS_FORMATS, type NewsFormat, type NewsItem, type NewsPerson, type NewsSlide } from "@/lib/news/types";
@@ -119,7 +120,7 @@ export default function NewsSlideCanvas({
 
   // 4:5 hat Platz für drei Listenzeilen
   const body = slideBody(post && slide.items ? { ...slide, items: slide.items.slice(0, 3) } : slide, portrait, a, renderValue, av, satori);
-  const imageCard = slide.image && !body && (slide.kind === "clip" || slide.kind === "report" || slide.kind === "cover")
+  const imageCard = slide.image && !body && (slide.ownImage || slide.kind === "clip" || slide.kind === "report" || slide.kind === "cover")
     ? (
       <div {...a("in", { display: "flex", width: portrait ? 920 : 820, height: portrait ? 518 : 462, borderRadius: 36, overflow: "hidden", border: `3px solid ${hexA(accent, 0.5)}`, boxShadow: `0 30px 80px ${hexA(accent, 0.25)}` })}>
         <img src={slide.image} alt="" width={portrait ? 920 : 820} height={portrait ? 518 : 462} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -136,6 +137,10 @@ export default function NewsSlideCanvas({
     </div>
   ) : null;
   const side = milestoneCard ?? body ?? imageCard;
+
+  if (slide.look) {
+    return <LookCanvas slide={slide} look={slide.look} format={format} height={size.height} logo={logo} animate={animate} showCta={showCta} position={position} footer={footer} renderValue={renderValue} renderAvatar={av} />;
+  }
 
   const cta = showCta && slide.cta ? (
     <div {...a("in", { display: "flex", alignItems: "center", padding: portrait ? "22px 40px" : "18px 34px", borderRadius: 999, fontSize: portrait ? 34 : 28, fontWeight: 800, color: "#06080f", background: accent })}>

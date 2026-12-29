@@ -5,18 +5,18 @@ import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { loadAdminInbox } from "@/lib/admin-inbox";
 import { notableTransactions } from "@/lib/admin-overview";
-import { CalendarPlus, ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
+import { ChevronDown, Coins, Megaphone, Zap } from "@/components/icons";
 import ActivityFeed from "./ActivityFeed";
 import WanderpocalRecomputeButton from "./WanderpocalRecomputeButton";
 import DatabaseExportButton from "./DatabaseExportButton";
 import RewardRecalcPanel from "./RewardRecalcPanel";
-import { InboxList, NotableList, Panel, PulseGrid, RunningList, UpcomingList } from "./AdminOverviewParts";
+import { InboxList, NotableList, Panel, PulseGrid, RunningList } from "./AdminOverviewParts";
 
 /**
- * Admin → Übersicht. Oben die Aufgaben in zwei Stufen mit Wartezeit: "Dringend" (Turniere,
- * Umfragephasen, vorbei und nicht abgeschlossen) und "Prüfen" (Freigaben, Bewerbungen, Vorschläge,
- * Einsprüche — einzeln mit Namen). Darunter die nächsten 48 Stunden, der Puls der Community (7 Tage
- * gegenüber Vorwoche), was gerade läuft, auffällige Buchungen und Schnellaktionen.
+ * Admin → Übersicht. Oben die offenen Aufgaben mit Wartezeit (Bewerbungen, Vorschläge, Feedback,
+ * Einsprüche, Clips — einzeln mit Namen). Darunter der Puls der Community (7 Tage gegenüber Vorwoche),
+ * was gerade läuft, auffällige Buchungen und Schnellaktionen. Aufgaben rund um Events stehen bewusst
+ * nicht hier, sondern unter Events → "Verwalten" (/events/verwalten).
  * Quelle der Aufgaben ist dieselbe wie für die Zähler in der Seitenleiste (lib/admin-inbox.ts).
  */
 const SHARE_KIND_LABEL: Record<string, string> = {
@@ -45,13 +45,11 @@ export default async function AdminPage() {
   const shareCount = (action: string[], kind?: string) =>
     shareStats.filter(r => action.includes(r.action) && (!kind || r.kind === kind)).reduce((n, r) => n + r._count._all, 0);
   const shareKinds = [...new Set(shareStats.map(r => r.kind))].sort((a, b) => shareCount(["share", "download", "copy"], b) - shareCount(["share", "download", "copy"], a));
-  const { urgent, review, upcoming, running, pulse } = inbox;
+  const { review, running, pulse } = inbox;
   const notable = notableTransactions(recentActivity);
-  const openCount = urgent.length + review.filter((r) => !r.key.startsWith("more-")).length;
-  const urgentCount = urgent.length;
+  const openCount = review.filter((r) => !r.key.startsWith("more-")).length;
 
   const quick = [
-    { href: "/events/verwalten/neu", label: "Event anlegen", icon: CalendarPlus, show: true },
     { href: "/admin/daily-message", label: "Mitteilung senden", icon: Megaphone, show: isAdmin },
     { href: "/admin/users", label: "Münzen buchen", icon: Coins, show: isAdmin },
   ].filter((q) => q.show);
@@ -63,39 +61,29 @@ export default async function AdminPage() {
         <p className="text-xs text-gray-500 mt-0.5">
           {openCount === 0
             ? "Gerade nichts zu tun."
-            : `${openCount} ${openCount === 1 ? "Aufgabe" : "Aufgaben"} offen${urgentCount > 0 ? `, davon ${urgentCount} dringend` : ""}`}
+            : `${openCount} ${openCount === 1 ? "Aufgabe" : "Aufgaben"} offen`}
         </p>
       </div>
 
       {/* ── Zu erledigen ── */}
       <Panel title="Zu erledigen">
-        {urgent.length === 0 && review.length === 0 ? (
-          <p className="mt-2 text-sm text-gray-400">Alle Events, Freigaben und Meldungen sind erledigt.</p>
-        ) : (
-          <>
-            <InboxList label="Dringend" items={urgent} now={now} />
-            <InboxList label="Prüfen" items={review} now={now} />
-          </>
-        )}
+        {review.length === 0
+          ? <p className="mt-2 text-sm text-gray-400">Alle Bewerbungen, Vorschläge und Meldungen sind erledigt.</p>
+          : <InboxList items={review} now={now} />}
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2 items-start">
-        <Panel title="Nächste 48 Stunden" right={<Link href="/events/verwalten" className="text-xs text-primary hover:text-primary-fg">Alle Events →</Link>}>
-          <UpcomingList events={upcoming} now={now} />
-        </Panel>
         <Panel title={<>Puls der Community <span className="font-normal text-gray-500">· 7 Tage, ggü. Vorwoche</span></>}>
           <PulseGrid pulse={pulse} />
         </Panel>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
         <Panel title="Läuft gerade">
           <RunningList items={running} now={now} />
         </Panel>
-        <Panel title={<>Auffällige Buchungen <span className="font-normal text-gray-500">· 7 Tage</span></>}>
-          <NotableList items={notable} />
-        </Panel>
       </div>
+
+      <Panel title={<>Auffällige Buchungen <span className="font-normal text-gray-500">· 7 Tage</span></>}>
+        <NotableList items={notable} />
+      </Panel>
 
       {/* ── Teilbare Bildkarten (lib/share-card) ── */}
       <Panel title={<>Geteilte Bildkarten <span className="font-normal text-gray-500">· 30 Tage</span></>}

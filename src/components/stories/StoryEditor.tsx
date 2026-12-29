@@ -9,16 +9,32 @@ import { FIELD_CLASSES } from "@/components/ui/field-styles";
 import { Eye, EyeOff } from "@/components/icons";
 import ScaledSlide from "@/components/news/ScaledSlide";
 import { NEWS_FORMATS, type NewsFormat, type NewsPerson, type NewsSlide } from "@/lib/news/types";
-import { applyEdits, LOCKED_SLIDES, PICK_PEOPLE_SLIDES } from "@/lib/stories/story-slides";
-import { STORY_PEOPLE_MAX, STORY_TEXT_MAX, STORY_TITLE_MAX, type SlideEdit, type StoryEdits } from "@/lib/stories/types";
+import { applyEdits, canHaveImage, LOCKED_SLIDES, PICK_PEOPLE_SLIDES } from "@/lib/stories/story-slides";
+import { STORY_LOOKS, type StoryLook } from "@/lib/stories/looks";
+import { STORY_PEOPLE_MAX, STORY_TEXT_MAX, STORY_TITLE_MAX, STORY_WIDE, type SlideEdit, type StoryEdits } from "@/lib/stories/types";
 import StoryExport from "./StoryExport";
 
 const FORMATS: { key: NewsFormat; label: string }[] = [
   { key: "portrait", label: "9:16" }, { key: "post", label: "4:5" }, { key: "landscape", label: "16:9" },
 ];
 
+/** Ab dieser Größe wird schon im Browser verkleinert (Upload-Grenze 4 MB, Handyfotos liegen oft darüber) */
+const SHRINK_ABOVE = 3_500_000;
+
+async function shrink(file: File): Promise<Blob> {
+  if (file.size <= SHRINK_ABOVE) return file;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error("Bild konnte nicht verkleinert werden"))), "image/jpeg", 0.9));
+}
+
 /**
- * Editor einer OMA Story: Folie wählen, Text und Zahlen anpassen, ausblenden, veröffentlichen, exportieren.
+ * Editor einer OMA Story: Folie wählen, Look, Bild, Text und Zahlen anpassen, ausblenden, veröffentlichen, exportieren.
  * Leere Felder bedeuten: Text aus der Vorlage, der sich mit den Daten mitändert.
  */
 export default function StoryEditor({ slug, template, initialEdits, initialPublished, members, notes }: {
@@ -37,6 +53,7 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
   const [published, setPublished] = useState(initialPublished);
   const [saving, setSaving] = useState<"save" | "publish" | null>(null);
   const [key, setKey] = useState(template[0].key);
+  const [uploading, setUploading] = useState(false);
   const [format, setFormat] = useState<NewsFormat>("portrait");
 
   const people = useMemo(() => new Map(members.map(m => [m.id, m])), [members]);
@@ -49,6 +66,8 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
   const edit = edits[base.key] ?? {};
   const isHidden = (k: string) => !!edits[k]?.hidden;
   const size = NEWS_FORMATS[format];
+  const storyLook: StoryLook = edits[STORY_WIDE]?.look ?? "klassisch";
+  const storyLookInfo = STORY_LOOKS.find(l => l.id === storyLook)!;
 
   function change(patch: Partial<SlideEdit>, k = base.key) {
     setEdits(prev => {
@@ -56,6 +75,8 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
       if (!next.title) delete next.title;
       if (!next.text) delete next.text;
       if (!next.hidden) delete next.hidden;
+      if (!next.look) delete next.look;
+      if (!next.image) delete next.image;
       if (!next.people?.length) delete next.people;
       if (next.stats && Object.keys(next.stats).length === 0) delete next.stats;
       const { [k]: _old, ...rest } = prev;
@@ -69,6 +90,24 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
     const n = Number(raw);
     if (raw.trim() === "" || !Number.isFinite(n) || n < 0) delete stats[label]; else stats[label] = Math.round(n);
     change({ stats });
+  }
+
+  async function uploadImage(file: File) {
+    const target = base.key;
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", await shrink(file), file.name);
+      form.append("kind", "story-image");
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.url) throw new Error(data?.error ?? "Hochladen fehlgeschlagen");
+      change({ image: data.url }, target);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Hochladen fehlgeschlagen");
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function patch(body: { edits?: StoryEdits; published?: boolean }, what: "save" | "publish"): Promise<boolean> {
@@ -103,8 +142,8 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={save} loading={saving === "save"} disabled={!dirty || !!saving}>Speichern</Button>
-        <Button variant="secondary" onClick={togglePublished} loading={saving === "publish"} disabled={!!saving}>
+        <Button onClick={save} loading={saving === "save"} disabled={!dirty || !!saving || uploading}>Speichern</Button>
+        <Button variant="secondary" onClick={togglePublished} loading={saving === "publish"} disabled={!!saving || uploading}>
           {published ? "Zurückziehen" : "In der App veröffentlichen"}
         </Button>
         <p className="text-sm text-muted">
@@ -117,6 +156,19 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
       <ul className="space-y-1.5 rounded-card border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-fg">
         {notes.map(n => <li key={n}>{n}</li>)}
       </ul>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-fg">Look der Story</legend>
+        <div className="flex flex-wrap gap-2">
+          {STORY_LOOKS.map(l => (
+            <button key={l.id} type="button" aria-pressed={storyLook === l.id} onClick={() => change({ look: l.id === "klassisch" ? undefined : l.id }, STORY_WIDE)}
+              className={`min-h-11 rounded-control border px-4 text-sm font-semibold ${storyLook === l.id ? "border-primary bg-primary-soft text-primary-fg" : "border-line bg-surface-2 text-fg hover:border-primary/50"}`}>
+              {l.name}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted">{storyLookInfo.fits}</p>
+      </fieldset>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,20rem)]">
         <ol aria-label="Folien" className="h-fit divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
@@ -149,6 +201,27 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
             <textarea className={`${FIELD_CLASSES} py-2.5`} rows={4} value={edit.text ?? ""} placeholder={base.text ?? "Kein Text"} maxLength={STORY_TEXT_MAX}
               onChange={e => change({ text: e.target.value })} />
           </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold text-fg">Look dieser Folie</span>
+            <select className={`${FIELD_CLASSES} min-h-11`} value={edit.look ?? ""} onChange={e => change({ look: (e.target.value || undefined) as StoryLook | undefined })}>
+              <option value="">Wie die Story ({storyLookInfo.name})</option>
+              {STORY_LOOKS.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+          {canHaveImage(current) && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-fg">Eigenes Bild</legend>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-control border border-line bg-surface-2 px-4 text-sm font-semibold text-fg focus-within:border-primary hover:border-primary/50 ${uploading ? "pointer-events-none opacity-50" : ""}`}>
+                  {uploading ? "Lädt hoch …" : edit.image ? "Bild ersetzen" : "Bild hochladen"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploading}
+                    onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadImage(f); }} />
+                </label>
+                {edit.image && <Button variant="secondary" onClick={() => change({ image: undefined })} disabled={uploading}>Bild entfernen</Button>}
+              </div>
+              <p className="text-xs text-muted">Sind auf dem Bild Personen oder Namen zu erkennen, brauchst du vorher ihr Okay. Das gilt auch für Namen in Screenshots.</p>
+            </fieldset>
+          )}
           {base.stats && (
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold text-fg">Zahlen</legend>

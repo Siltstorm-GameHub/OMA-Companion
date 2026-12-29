@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell, Briefcase, CalendarDays, ChevronDown, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
+  Bell, Briefcase, ChevronDown, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
   Megaphone, Search, Server, Shield, ShoppingBag, Tv2, Users, X,
 } from "@/components/icons";
 import { usePolling } from "@/lib/usePolling";
@@ -14,7 +14,7 @@ import {
 } from "@/lib/admin-nav";
 
 const ICONS = {
-  Bell, Briefcase, CalendarDays, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
+  Bell, Briefcase, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
   Megaphone, Server, Shield, ShoppingBag, Tv2, Users,
 } as const;
 
@@ -122,7 +122,7 @@ function SearchBox({ groups, counts, inputRef, onNavigate }: {
  * Admin-Navigation: Seitenleiste nach Aufgaben gruppiert (Übersicht · Twitch & Clips · Community ·
  * Inhalte · Einstellungen) mit Zählern offener Aufgaben und Schnellsuche (Strg+K). Auf dem Handy ein
  * Menü-Button mit dem aktuellen Seitennamen. Die Event-Verwaltung liegt unter /events/verwalten
- * (Punkt "Events verwalten"). Struktur und Rechte: lib/admin-nav.ts.
+ * (Events → "Verwalten"), nicht hier. Struktur und Rechte: lib/admin-nav.ts.
  */
 export default function AdminNav({ role, placement = "page" }: {
   role: string;
@@ -172,7 +172,7 @@ export default function AdminNav({ role, placement = "page" }: {
 
   if (!isStaff) return null;
   const total = itemCount({ key: "all", href: "", label: "", icon: "", minRole: "moderator",
-    counts: ["eventActions", "eventApprovals", "serverApplications", "gameSuggestions", "jobDisputes"] }, counts);
+    counts: ["serverApplications", "gameSuggestions", "jobDisputes"] }, counts);
 
   // Desktop: Liste in der App-Seitenleiste (components/shell/Sidebar.tsx)
   if (placement === "sidebar") {

@@ -7,7 +7,8 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import { APPROVAL_PENDING, APPROVAL_REJECTED, getCreatorUsage, pendingApprovalEventWhere } from "@/lib/community-events";
 import { getCommunityLimits } from "@/lib/community-event-limits";
-import { seriesProgress } from "@/lib/event-manage";
+import { missingAnnouncement, seriesProgress } from "@/lib/event-manage";
+import { getNotificationRule } from "@/lib/notify-dispatch";
 import { MODE_LABEL, describeSchedule, parseSchedule } from "@/lib/series-schedule";
 import { eventPayout } from "@/lib/placement-rewards";
 import { parseEventKind } from "@/lib/event-placement";
@@ -62,7 +63,8 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
 
   const eventSelect = {
     id: true, title: true, status: true, startAt: true, endAt: true, game: true, maxPlayers: true,
-    tournamentStatus: true, hidden: true, approvalStatus: true, completionData: true, seriesId: true,
+    tournamentStatus: true, hidden: true, approvalStatus: true, completionData: true, seriesId: true, discordMessageId: true,
+    series: { select: { hidden: true, approvalStatus: true } },
     polls: { orderBy: { endAt: "desc" as const }, take: 1, select: { endAt: true } },
     createdBy: { select: { name: true, username: true } },
     registrationRequests: { where: { status: "pending" }, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } },
@@ -131,6 +133,11 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
   const seriesInfo = new Map<string, { id: string; name: string; icon: string | null; index: number; total: number }>();
   for (const s of series) s.events.forEach((e, i) => seriesInfo.set(e.id, { id: s.id, name: s.name, icon: s.icon, index: i + 1, total: s.events.length }));
 
+  const now = new Date();
+  // Ist der Kanal-Post für neue Events abgeschaltet, fehlt die Ankündigung absichtlich (lib/event-publish.ts)
+  const newEventRule = await getNotificationRule("event_new");
+  const announceEnabled = !newEventRule || newEventRule.discordChanEnabled;
+
   const toDTO = (e: (typeof openEvents)[number]): ManageEventDTO => ({
     id: e.id, title: e.title, status: e.status, startAt: e.startAt.toISOString(), endAt: e.endAt?.toISOString() ?? null,
     game: e.game, maxPlayers: e.maxPlayers, players: e._count.registrations, tournamentStatus: e.tournamentStatus,
@@ -141,9 +148,9 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
     goal: goalById.get(e.id) ?? null,
     pollEndsAt: e.status === "umfrage" ? e.polls[0]?.endAt?.toISOString() ?? null : null,
     openRequests: e.registrationRequests[0] ? { count: e._count.registrationRequests, since: e.registrationRequests[0].createdAt.toISOString() } : null,
+    notAnnounced: announceEnabled && missingAnnouncement(e, now),
   });
 
-  const now = new Date();
   // Laufende Saisons, deren nächste Saison schon vorbereitet ist (lib/series-planned-season.ts)
   const activeGroupIds = series.map(s => s.groupId).filter((g): g is string => !!g);
   const plannedGroups = new Set(activeGroupIds.length > 0

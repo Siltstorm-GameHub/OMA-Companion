@@ -100,6 +100,7 @@ function EventTags({ ev, status }: { ev: ManageEvent; status: string }) {
       {ev.approvalStatus === "pending" && <Tag tone="amber" title="Discord-Ankündigung und Push erst nach der Freigabe">Freigabe offen</Tag>}
       {ev.approvalStatus === "rejected" && <Tag tone="rose" title="Von einem Mod nicht freigegeben">Abgelehnt</Tag>}
       {ev.hidden && ev.approvalStatus !== "rejected" && <Tag tone="rose">Ausgeblendet</Tag>}
+      {ev.notAnnounced && <Tag tone="amber" title="Für dieses Event gibt es noch keine Ankündigung im Discord">Nicht im Discord angekündigt</Tag>}
       {status !== "Anmeldung offen" && <Tag tone={status === "Läuft" ? "teal" : "gray"}>{status}</Tag>}
       {ev.goal && (
         <Tag tone={ev.goal.reached ? "teal" : ev.goal.settled ? "rose" : "gray"}

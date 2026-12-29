@@ -1,0 +1,11 @@
+Schriften für die Looks der OMA Stories (App und Folienbilder), alle unter der SIL Open Font License 1.1.
+TTF statt WOFF2, weil die Bilderzeugung (next/og) kein WOFF2 lesen kann.
+Quelle: https://github.com/google/fonts (Ordner ofl), Geist aus next/og. Lizenztext: https://openfontlicense.org
+
+anton.ttf              Anton (Plakat)
+press-start-2p.ttf     Press Start 2P (Arcade)
+gochi-hand.ttf         Gochi Hand (Fotoalbum)
+bangers.ttf            Bangers (Comic)
+passion-one-bold.ttf   Passion One (Sammelkarte)
+alfa-slab-one.ttf      Alfa Slab One (Eintrittskarte)
+geist.ttf              Geist (kleine Texte)

@@ -6,6 +6,8 @@
  * Querformat (Stream-Overlay, YouTube) gesetzt, siehe components/news/NewsSlideCanvas.tsx.
  */
 
+import type { DrawnLook } from "@/lib/stories/looks";
+
 export type NewsSlideKind =
   | "cover" | "numbers" | "winners" | "trophy" | "ranking" | "clip" | "record" | "spotlight"
   | "report" | "poll" | "game" | "outlook" | "personal" | "outro"
@@ -86,6 +88,10 @@ export interface NewsSlide {
   score: number;
   /** Nur für Mitglieder (persönliche Folien) — fehlt in der öffentlichen Fassung. */
   memberOnly?: boolean;
+  /** OMA Stories: eigener Look (lib/stories/looks.ts) — fehlt beim klassischen Design */
+  look?: DrawnLook;
+  /** OMA Stories: `image` wurde für diese Folie hochgeladen und gehört groß ins Bild */
+  ownImage?: boolean;
   /** Marke in der Kopfzeile (Standard: rewind) */
   series?: NewsSeries;
 }

@@ -9,8 +9,6 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-/** Ab so langer Wartezeit gilt ein vorbeigegangenes, nicht abgeschlossenes Event als überfällig */
-export const OVERDUE_LATE_MS = 2 * DAY;
 /** Ab diesem Betrag (Münzen, ohne Shop-Käufe) gilt eine Buchung als auffällig */
 export const NOTABLE_AMOUNT = 1000;
 
@@ -21,10 +19,6 @@ export function sinceLabel(since: Date | string, now: Date = new Date()): string
   if (ms < DAY) return `seit ${Math.floor(ms / HOUR)} Std`;
   const d = Math.floor(ms / DAY);
   return `seit ${d} ${d === 1 ? "Tag" : "Tagen"}`;
-}
-
-export function isLate(since: Date | string, now: Date = new Date(), limitMs = OVERDUE_LATE_MS): boolean {
-  return now.getTime() - new Date(since).getTime() >= limitMs;
 }
 
 export type NotableKind = "korrektur" | "manuell" | "gross";

@@ -1,7 +1,6 @@
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import SyncMembersButton from "./SyncMembersButton";
-import SyncDiscordRolesButton from "./SyncDiscordRolesButton";
 import AdminUsersClient from "./AdminUsersClient";
 import type { AdminUserRow } from "@/lib/admin-users";
 
@@ -44,9 +43,8 @@ export default async function AdminUsersPage() {
       users={users}
       meId={me.id}
       syncTools={<>
-        <p className="text-xs text-gray-500">Mitglieder und Ansehens-Rollen mit dem Discord-Server abgleichen.</p>
+        <p className="text-xs text-gray-500">Mitglieder mit dem Discord-Server abgleichen.</p>
         <SyncMembersButton />
-        <SyncDiscordRolesButton />
       </>}
     />
   );

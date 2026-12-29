@@ -69,6 +69,7 @@ const KINDS = {
   "match-proof":         { minRole: "user",      maxBytes: 4_000_000 }, // Ergebnis-Nachweis (Screenshots) für Match-Meldungen
   "registration-proof":  { minRole: "user",      maxBytes: 4_000_000 }, // Nachweis zur Anmeldung (lib/registration-requests.ts)
   "feedback-shot":       { minRole: "user",      maxBytes: 6_000_000 }, // Screenshots zu Feedback auf /funktionen
+  "story-image":         { minRole: "admin",     maxBytes: 4_000_000 }, // Eigene Bilder in OMA Stories (Admin → OMA Stories)
   "community-job-asset": { minRole: "user",      maxBytes: 6_000_000 }, // Fotograf-Uploads (Clips-Standbild/Collage/Screenshot/Banner/Grafik)
 } as const;
 
@@ -136,8 +137,8 @@ export async function POST(req: NextRequest) {
   // Nachweis-Screenshots verkleinern (max. 1920 px, WebP): spart auf dem kostenlosen
   // Blob-Kontingent ca. 80–90 % Speicher, Text/Scoreboards bleiben gut lesbar.
   // Team-Cover ebenso (max. 1600 px) — Captains laden oft Handyfotos in voller Größe hoch.
-  if (kind === "match-proof" || kind === "registration-proof" || kind === "team-cover") {
-    const edge = kind === "team-cover" ? 1600 : 1920;
+  if (kind === "match-proof" || kind === "registration-proof" || kind === "team-cover" || kind === "story-image") {
+    const edge = kind === "team-cover" || kind === "story-image" ? 1600 : 1920;
     try {
       body = await sharp(Buffer.from(await file.arrayBuffer()))
         .rotate()

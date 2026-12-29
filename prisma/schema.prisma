@@ -22,7 +22,7 @@ model User {
   coachSpecialties        String[]  @default([]) // Community-Job Coach: Spezialgebiete (Spiele/Sprachen), max. 6 Tags
   reputationLevel         Int       @default(1) // Ansehen 1–4 (Bronze/Silber/Gold/Platin) aus der Gesamtleistung aller Community-Jobs, wöchentlich neu berechnet
   reputationPeakLevel     Int       @default(1) // höchste je erreichte Ansehens-Stufe
-  reputationPoints        Int       @default(0) // Punkte im Ansehens-Fenster (8 Wochen) — 0 = zuletzt nicht aktiv, dann keine Discord-Rolle
+  reputationPoints        Int       @default(0) // Punkte im Ansehens-Fenster (8 Wochen) — 0 = zuletzt nicht aktiv
   reputationOverrideUntil DateTime? // Admin hat die Stufe von Hand gesetzt — der Wochen-Cron lässt sie bis dahin unverändert
   contentDigestSentAt     DateTime? // letzte tägliche Sammel-Benachrichtigung (Daumen/Ergänzungen/Kommentare auf eigene Beiträge)
   points                  Int       @default(0) // Münzen (Shop-Währung)

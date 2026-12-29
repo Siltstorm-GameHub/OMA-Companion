@@ -22,7 +22,8 @@ describe("Admin-Menü", () => {
     assert.deepEqual(keys("admin"), all);
     assert.equal(new Set(all).size, all.length);
     assert.equal(ADMIN_NAV[ADMIN_NAV.length - 1].key, "settings");
-    assert.equal(items.events.href, "/events/verwalten");
+    // Events werden nur unter Events → "Verwalten" verwaltet
+    assert.ok(!ADMIN_NAV.some((g) => g.items.some((i) => i.href.startsWith("/events"))));
   });
 
   test("Aktiver Punkt: längster passender Pfad, Übersicht nur exakt", () => {
@@ -40,10 +41,10 @@ describe("Admin-Menü", () => {
   });
 
   test("Zähler je Punkt, Übersicht summiert", () => {
-    const counts = { ...EMPTY_COUNTS, eventActions: 2, eventApprovals: 1, gameSuggestions: 3 };
-    assert.equal(itemCount(items.events, counts), 3);
+    const counts = { ...EMPTY_COUNTS, serverApplications: 2, gameSuggestions: 3 };
+    assert.equal(itemCount(items.servers, counts), 2);
     assert.equal(itemCount(items.games, counts), 3);
-    assert.equal(itemCount(items.overview, counts), 6);
+    assert.equal(itemCount(items.overview, counts), 5);
     assert.equal(itemCount(items.squads, counts), 0);
   });
 
