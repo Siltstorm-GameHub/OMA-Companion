@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
+import OriginalStamp from "@/components/OriginalStamp";
 import { At, Box, Col } from "@/components/stories/parts";
 import type { Palette } from "@/lib/content/styles";
 import type { ContentSlide, SlideText } from "@/lib/content/types";
@@ -100,7 +101,7 @@ export const glow = (c: Ctx) => (
   </>
 );
 const HEX = (cx: number, cy: number, r: number) => [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y]) => `${(cx + x * r).toFixed(1)},${(cy + y * r).toFixed(1)}`).join(" ");
-/** OMA Originals: Waben nach dem Sechseck im Logo, Rahmen mit gekappten Ecken und das Siegel „OMA Original“ */
+/** OMA Originals: Waben nach dem Sechseck im Logo, Rahmen mit gekappten Ecken und der Stempel „Original“ */
 export const honeycomb = (c: Ctx) => {
   const H = c.H, r = 118, dx = r * 1.732, cells: [number, number, number][] = [];
   for (let y = 0; y * r * 1.5 < H + r; y++) for (let x = 0; x < 7; x++) {
@@ -116,11 +117,7 @@ export const honeycomb = (c: Ctx) => {
         {cells.map(([cx, cy, o], i) => <polygon key={i} points={HEX(cx, cy, r - 7)} fill={c.p.hi} fillOpacity={o * 0.75} stroke={c.p.a} strokeOpacity={o * 0.6} strokeWidth={3} />)}
         <polygon points={`${m + k},${m} ${x2 - k},${m} ${x2},${m + k} ${x2},${y2 - k} ${x2 - k},${y2} ${m + k},${y2} ${m},${y2 - k} ${m},${m + k}`} fill="none" stroke={c.p.b} strokeWidth={6} />
       </svg>
-      <At x={1016 - 322} y={top} w={322} h={92} style={{ alignItems: "center", justifyContent: "center", gap: 16 }}>
-        <svg width={322} height={92} viewBox="0 0 322 92" style={{ position: "absolute", left: 0, top: 0 }}><polygon points="26,3 296,3 319,46 296,89 26,89 3,46" fill={c.p.bg} stroke={c.p.b} strokeWidth={5} /></svg>
-        <svg width={38} height={43} viewBox="0 0 100 112" style={{ position: "relative" }}><polygon points="50,4 95,30 95,82 50,108 5,82 5,30" fill="#9b1c24" stroke="#f4f5f5" strokeWidth={9} strokeLinejoin="round" /></svg>
-        <Box style={{ position: "relative", fontFamily: family("plakat"), fontSize: 38, lineHeight: 1.2, color: c.p.ink, whiteSpace: "nowrap" }}>OMA ORIGINAL</Box>
-      </At>
+      <At x={1016 - 320} y={top - 16} w={320} h={134}><OriginalStamp width={320} color={c.p.b} /></At>
     </>
   );
 };

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { OmaOriginalSeal } from "@/components/OmaOriginalMark";
+import OriginalStamp from "@/components/OriginalStamp";
 import { Button } from "@/components/ui/Button";
 import type { StockRow } from "@/lib/content/autopilot";
 import { SERIES, withKeys, type SeriesId } from "@/lib/content/series";
@@ -60,7 +60,7 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
                     <ScaledSeries series={s.series} slide={s.slides[0]} format="post" position={{ index: 0, total: s.slides.length }} settings={settings} className="w-28 shrink-0 self-start rounded-control" />
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div>
-                        {s.original && <OmaOriginalSeal className="mb-2" />}
+                        {s.original && <OriginalStamp width={128} className="mb-2 text-primary-fg" />}
                         <p className="text-xs text-muted">{def.name} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
                         <h3 className="break-words text-sm font-bold text-fg">{s.title}</h3>
                         <p className="mt-1 text-sm text-muted">{s.why}</p>
