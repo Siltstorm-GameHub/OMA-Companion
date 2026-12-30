@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode } from "react";
 import { At, Box, Col, LogoDisc, Panel, Pic } from "@/components/stories/parts";
 import type { Palette, StyleId } from "@/lib/content/styles";
 import { countLines } from "@/lib/stories/fit-text";
-import { bevel, BLK, bold, EM, family, NIGHT, Pixels, slant, stars, W, Win, type Ctx, type Drawing, type FontId } from "./kit";
+import { bevel, BLK, bold, EM, family, glow, honeycomb, NIGHT, Pixels, Plate, slant, stars, W, Win, type Ctx, type Drawing, type FontId } from "./kit";
 import type { Plain } from "./plain";
 import { RetroScene } from "./RetroScenes";
 
@@ -12,7 +12,7 @@ import { RetroScene } from "./RetroScenes";
  */
 type Kind = "kicker" | "title" | "pic" | "text" | "row" | "option" | "button" | "foot";
 /** Kasten um einen Baustein: Innenabstand und Aussehen */
-interface Deco { px?: number; py?: number; w?: number; right?: boolean; dots?: string; hug?: boolean; style?: CSSProperties; color?: string; accent?: string }
+interface Deco { px?: number; py?: number; w?: number; right?: boolean; dots?: string; plate?: { fill: string; line: string }; hug?: boolean; style?: CSSProperties; color?: string; accent?: string }
 interface Skin {
   title: FontId; main: FontId; body: FontId;
   titleMax: number; mainMax: number; bodyMax: number;
@@ -61,7 +61,7 @@ function blocks(x: Plain, k: Skin, w: number, p: Palette, logo: string): Block[]
       el: s => {
         const { h, node } = inner(iw, s, d), bh = h + pad(s) * 2;
         const body = <Col style={{ position: "relative", ...(d.hug ? {} : { width: bw }), height: bh, padding: `0 ${px}px`, justifyContent: "center", ...(d.color ? { color: d.color } : {}), ...d.style }}>
-          {d.dots && <At x={0} y={0} w={bw}><Panel w={bw} h={bh} fill={d.dots} /></At>}{node}
+          {d.dots && <At x={0} y={0} w={bw}><Panel w={bw} h={bh} fill={d.dots} /></At>}{d.plate && <Plate w={bw} h={bh} fill={d.plate.fill} line={d.plate.line} />}{node}
         </Col>;
         return <Box style={{ width: w, justifyContent: d.right ? "flex-end" : k.center || d.hug ? (k.center ? "center" : "flex-start") : "flex-start" }}>{body}</Box>;
       },
@@ -147,6 +147,21 @@ function flow(x: Plain, k: Skin, w: number, h: number, p: Palette, logo: string)
 type Frame = Omit<Drawing, "draw"> & { draw: (c: Ctx, x: Plain) => ReactNode };
 const BUBBLE = 44;
 const FRAMES: Record<StyleId, (x: Plain) => Frame> = {
+  klassisch: () => ({
+    bg: "bg", ink: "ink", back: glow,
+    draw: ({ p, h, logo }, x) => {
+      const card = { background: p.paper, border: "3px solid rgba(255,255,255,0.12)", borderRadius: 34 };
+      return flow(x, { title: "text", main: "text", body: "text", titleMax: 124, mainMax: 60, bodyMax: 50, accent: p.a, gap: 32, titleStyle: { textShadow: `3px 0 0 ${p.ink}` }, picStyle: { borderRadius: 36 },
+        deco: (kind, i) => kind === "row" ? { px: 40, py: 28, style: { ...card, borderLeft: `14px solid ${p.a}` } } : kind === "option" ? { px: 40, py: 38, color: i ? p.pInk : p.aInk, accent: i ? p.a : p.aInk, style: i ? card : { background: p.a, borderRadius: 34 } }
+          : kind === "button" ? { color: p.aInk, style: { background: p.a, border: "none", borderRadius: 52 } } : undefined }, W, h, p, logo).node;
+    },
+  }),
+  original: () => ({
+    bg: "bg", ink: "ink", back: honeycomb,
+    draw: ({ p, h, logo }, x) => flow(x, { title: "plakat", main: "plakat", body: "text", titleMax: 210, mainMax: 88, bodyMax: 54, accent: p.b, gap: 36, picStyle: { border: `8px solid ${p.b}` },
+      deco: (kind, i) => kind === "row" ? { px: 46, py: 28, plate: { fill: p.paper, line: i % 2 ? p.b : p.a } } : kind === "option" ? { px: 46, py: 38, color: i ? p.pInk : p.aInk, accent: i ? p.b : p.aInk, plate: { fill: i ? p.paper : p.a, line: p.b } }
+        : kind === "button" ? { color: p.aInk, style: { background: p.a, border: `6px solid ${p.b}` } } : undefined }, W, h - 20, p, logo).node,
+  }),
   chat: () => ({
     bg: "bg", ink: "ink",
     draw: ({ p, h, logo }, x) => {

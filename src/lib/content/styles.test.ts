@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanStockEdit, resolveStock, STOCK, stockHash } from "./autopilot";
 import { SERIES, withKeys } from "./series";
-import { applyLooks, cleanLook, NATIVE_STYLE, ownLook, paletteOf, parseLooks, STYLES, withLook, type Look } from "./styles";
+import { applyLooks, cleanLook, NATIVE_STYLE, ORIGINAL_LOOK, ownLook, paletteOf, parseLooks, STYLES, withLook, type Look } from "./styles";
 import { sanitizeSlides } from "./types";
 
 const comic: Look = { look: "comic", tone: "lila" };
@@ -25,6 +25,12 @@ test("jede Serie hat eine Stilrichtung, jede Stilrichtung vier Farben mit lesbar
       for (const [a, b] of pairs) assert.ok(contrast(a, b) >= 4, `${s.id}/${t.id}: ${a} auf ${b} = ${contrast(a, b).toFixed(2)}`);
     }
   }
+});
+
+test("OMA Originals: das Design gibt es und es geht der Voreinstellung der Serie vor", () => {
+  assert.deepEqual(cleanLook(ORIGINAL_LOOK), ORIGINAL_LOOK);
+  const slides = withKeys(withLook(SERIES.find(s => s.id === "komm")!.start, ORIGINAL_LOOK));
+  assert.deepEqual(ownLook(applyLooks("komm", slides, { komm: comic })), ORIGINAL_LOOK);
 });
 
 test("cleanLook: Unbekanntes fällt weg, eine unbekannte Farbe wird zur ersten", () => {

@@ -4,7 +4,7 @@ import { LOOK_FONTS, LOOK_TEXT_FONT } from "@/lib/stories/looks";
 import type { SeriesId } from "@/lib/content/series";
 import { cleanLook, NATIVE_STYLE, nativeLook, paletteOf, type Palette, type StyleId } from "@/lib/content/styles";
 import { seriesById, type ContentSlide, type SlideText } from "@/lib/content/types";
-import { bevel, BLK, bold, CONTENT_SIZES, EM, family, NIGHT, Para, Pixels, sizeOf, slant, stars, T, TEXT, W, Win, WinButton, type ContentFormat, type Ctx, type Drawing, type FontId } from "./kit";
+import { bevel, BLK, bold, CONTENT_SIZES, EM, family, glow, honeycomb, NIGHT, Para, Pixels, sizeOf, slant, stars, T, TEXT, W, Win, WinButton, type ContentFormat, type Ctx, type Drawing, type FontId } from "./kit";
 import { plainOf } from "./plain";
 import { RetroScene } from "./RetroScenes";
 import { styleDrawing } from "./StyleDrawings";
@@ -384,6 +384,7 @@ const regel: Drawing = {
 // ── Schlussbild: in jeder Serie gleich aufgebaut, Farben und Schrift der Serie ────────────────────────────────
 type End = Pick<Drawing, "bg" | "ink" | "back"> & { font: FontId };
 const END: Record<StyleId, End> = {
+  klassisch: { bg: "bg", ink: "ink", font: "text", back: glow }, original: { bg: "bg", ink: "ink", font: "plakat", back: honeycomb },
   chat: { bg: "bg", ink: "ink", font: "text" }, rechner: { bg: "bg", ink: "ink", font: "text" }, comic: { bg: "hi", ink: "ink", font: "comic" }, arcade: { bg: "bg", ink: "hi", font: "arcade", back: stars },
   tafel: { bg: "bg", ink: "ink", font: "fotoalbum", back: board.back }, plakat: { bg: "a", ink: "aInk", font: "plakat" }, fotoalbum: { bg: "bg", ink: "ink", font: "fotoalbum" }, sammelkarte: { bg: "bg", ink: "ink", font: "sammelkarte" },
   eintrittskarte: { bg: "bg", ink: "ink", font: "eintrittskarte" }, schild: { bg: "bg", ink: "ink", font: "eintrittskarte", back: door.back },
@@ -392,11 +393,11 @@ const outro = (series: SeriesId, style: StyleId, link: string): Drawing => {
   const end: End = series === "gratis" && style === "plakat" ? { ...END.plakat, bg: "bg", ink: "a" } : END[style];
   return {
     ...end,
-    draw: ({ f, logo }) => (
+    draw: ({ f, logo, p }) => (
       <Col style={{ width: W, alignItems: "center" }}>
         <LogoDisc src={logo} size={500} />
         <T font={end.font} text={f.satz} max={end.font === "text" ? 100 : 136} lines={2} center lh={1.15} style={{ marginTop: 44 }} />
-        <Box style={{ background: NIGHT, color: "#ffffff", borderRadius: 50, height: 100, padding: "0 56px", alignItems: "center", fontFamily: TEXT, fontSize: 42, marginTop: 50 }}>{link}</Box>
+        <Box style={{ ...(style === "klassisch" || style === "original" ? { background: p.b, color: p.bInk } : { background: NIGHT, color: "#ffffff" }), borderRadius: 50, height: 100, padding: "0 56px", alignItems: "center", fontFamily: TEXT, fontSize: 42, marginTop: 50 }}>{link}</Box>
       </Col>
     ),
   };

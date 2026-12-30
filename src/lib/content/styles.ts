@@ -21,6 +21,18 @@ const tone = (id: string, name: string, p: Palette): Tone => ({ id, name, p });
 
 /** Die erste Farbvariante ist jeweils die ursprüngliche */
 export const STYLES = [
+  { id: "klassisch", name: "Standard", tones: [
+    tone("tuerkis", "Türkis", { bg: "#0a0a10", ink: "#f4f4fa", a: "#2dd4bf", aInk: "#062a26", b: "#2dd4bf", bInk: "#062a26", paper: "#191927", pInk: "#f4f4fa", hi: "#1c5f5c" }),
+    tone("violett", "Violett", { bg: "#0c0914", ink: "#f4f4fa", a: "#a78bfa", aInk: "#1a0f38", b: "#a78bfa", bInk: "#1a0f38", paper: "#1c182b", pInk: "#f4f4fa", hi: "#4c3a94" }),
+    tone("gold", "Gold", { bg: "#0e0b08", ink: "#f8f5ee", a: "#fbbf24", aInk: "#2a1a02", b: "#fbbf24", bInk: "#2a1a02", paper: "#211c15", pInk: "#f8f5ee", hi: "#6e4f12" }),
+    tone("rot", "Rot", { bg: "#10080b", ink: "#faf3f5", a: "#fb7185", aInk: "#340a14", b: "#fb7185", bInk: "#340a14", paper: "#24161b", pInk: "#faf3f5", hi: "#7a2236" }),
+  ] },
+  { id: "original", name: "OMA Originals", tones: [
+    tone("logo", "Rot und Türkis", { bg: "#14070a", ink: "#ffffff", a: "#9b1c24", aInk: "#ffffff", b: "#2dd4bf", bInk: "#062a26", paper: "#2a0f14", pInk: "#ffffff", hi: "#5e1219" }),
+    tone("gala", "Schwarz und Gold", { bg: "#0b0a08", ink: "#fff8e6", a: "#e3b64c", aInk: "#1f1604", b: "#e3b64c", bInk: "#1f1604", paper: "#211c10", pInk: "#fff8e6", hi: "#57431a" }),
+    tone("tanne", "Tannengrün und Gold", { bg: "#06170f", ink: "#fff8e6", a: "#a8232c", aInk: "#ffffff", b: "#ecc668", bInk: "#1f1604", paper: "#0f2c1f", pInk: "#fff8e6", hi: "#1d5a3c" }),
+    tone("nachtblau", "Nachtblau und Cyan", { bg: "#080d22", ink: "#ffffff", a: "#4338ca", aInk: "#ffffff", b: "#67e8f9", bInk: "#08233a", paper: "#141c40", pInk: "#ffffff", hi: "#2a2f7e" }),
+  ] },
   { id: "chat", name: "Gruppenchat", tones: [
     tone("flieder", "Flieder", { bg: "#dcd3f2", ink: "#14161f", a: "#2dd4bf", aInk: "#14161f", b: "#6a3fb0", bInk: "#0b5e54", paper: WHITE, pInk: "#14161f", hi: "#efeaf9" }),
     tone("nacht", "Nacht", { bg: "#161a2b", ink: "#f2f3fa", a: "#2dd4bf", aInk: "#0c1a1a", b: "#b9a5ff", bInk: "#0a463f", paper: "#2a3048", pInk: "#f2f3fa", hi: "#2a3048" }),
@@ -107,6 +119,9 @@ export const ownLook = (slides: Pick<ContentSlide, "look" | "tone">[]): Look | n
 export function withLook<S extends Pick<ContentSlide, "look" | "tone">>(slides: S[], l: Look | null): S[] {
   return slides.map(s => { const { look: _l, tone: _t, ...rest } = s; void _l; void _t; return { ...rest, ...(l ?? {}) } as S; });
 }
+
+/** Beiträge zu OMA Originals bekommen von selbst dieses Design, vor der Voreinstellung der Serie */
+export const ORIGINAL_LOOK: Look = { look: "original", tone: "logo" };
 
 /** Voreinstellung je Serie (BotConfig): gilt für alle Ideen der Serie ohne eigene Wahl */
 export const LOOKS_KEY = "content_looks";

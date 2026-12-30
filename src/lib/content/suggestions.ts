@@ -3,6 +3,7 @@ import { getGameCoverUrlAsync } from "@/lib/game-cover-server";
 import type { DiscoverItem } from "@/lib/games/deck-plan";
 import { getDiscoverItems } from "@/lib/games/discover";
 import { visibleEvent } from "@/lib/news/monthly-data";
+import { isOmaOriginal } from "@/lib/oma-original";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
 import { upcomingOccasions } from "./occasions";
 import { resolveStock, stockRow, type StockRow } from "./autopilot";
@@ -10,7 +11,7 @@ import { variant } from "./captions";
 import { pickThemes } from "./pick";
 import { withKeys, type SeriesId } from "./series";
 import { getSeriesLooks } from "./service";
-import { applyLooks } from "./styles";
+import { applyLooks, ORIGINAL_LOOK, withLook } from "./styles";
 import { isContentImage, seriesById, type ContentSlide } from "./types";
 
 /**
@@ -29,6 +30,8 @@ export interface Suggestion {
   hashtags: string;
   /** Vorlage im Textvorrat, wenn es eine gibt: lässt sich dauerhaft ändern */
   stock?: StockRow;
+  /** Gehört zu einem OMA Original: bekommt dessen Design statt das der Serie */
+  original?: boolean;
 }
 
 type Raw = Omit<ContentSlide, "key">;
@@ -42,7 +45,7 @@ const weekday = (d: Date) => formatBerlinDate(d, { weekday: "long" });
 
 const clock = (d: Date) => formatBerlinTime(d, { hour: "2-digit", minute: "2-digit" });
 
-const eventSelect = { id: true, title: true, game: true, startAt: true, coverImageUrl: true, maxPlayers: true, _count: { select: { registrations: { where: { role: "player" } } } } } as const;
+const eventSelect = { id: true, title: true, game: true, startAt: true, coverImageUrl: true, maxPlayers: true, omaOriginal: true, series: { select: { omaOriginal: true, fixedGame: true } }, _count: { select: { registrations: { where: { role: "player" } } } } } as const;
 
 async function communitySuggestions(now: Date): Promise<Suggestion[]> {
   const [next, past] = await Promise.all([
@@ -51,12 +54,13 @@ async function communitySuggestions(now: Date): Promise<Suggestion[]> {
   ]);
   const cover = async (e: { coverImageUrl: string | null; game: string | null }) => pic(e.coverImageUrl ?? (e.game ? await getGameCoverUrlAsync(e.game).catch(() => null) : null));
   const steps = seriesById("komm")!.start[1];
+  const branded = (e: Parameters<typeof isOmaOriginal>[0], s: Suggestion): Suggestion => (isOmaOriginal(e) ? { ...s, original: true, slides: withLook(s.slides, ORIGINAL_LOOK) } : s);
   return Promise.all([
-    ...next.map(async e => make("community", `event:${e.id}`, "komm", e.title, `Startet ${weekday(e.startAt)}, ${formatBerlinDate(e.startAt, { day: "numeric", month: "long" })}.`, [
-      { layout: "karte", ...(await cover(e)), f: { titel: cut(e.title, 40), termin: `${weekday(e.startAt)}, ${clock(e.startAt)} Uhr`, text: `${e.game && !e.title.includes(e.game) ? `Gespielt wird ${cut(e.game, 30)}.\n` : ""}Eintritt frei. Können nicht nötig.` } }, steps])),
-    ...past.map(async e => make("community", `rueckblick:${e.id}`, "sowars", e.title, `War ${weekday(e.startAt)}. Ergänze, was lustig war.`, [
+    ...next.map(async e => branded(e, make("community", `event:${e.id}`, "komm", e.title, `Startet ${weekday(e.startAt)}, ${formatBerlinDate(e.startAt, { day: "numeric", month: "long" })}.`, [
+      { layout: "karte", ...(await cover(e)), f: { titel: cut(e.title, 40), termin: `${weekday(e.startAt)}, ${clock(e.startAt)} Uhr`, text: `${e.game && !e.title.includes(e.game) ? `Gespielt wird ${cut(e.game, 30)}.\n` : ""}Eintritt frei. Können nicht nötig.` } }, steps]))),
+    ...past.map(async e => branded(e, make("community", `rueckblick:${e.id}`, "sowars", e.title, `War ${weekday(e.startAt)}. Ergänze, was lustig war.`, [
       { layout: "event", ...(await cover(e)), f: { titel: cut(e.title, 30), satz: [e._count.registrations > 0 ? `${e._count.registrations} dabei` : "", e.game ?? ""].filter(Boolean).join(", ").slice(0, 60) } },
-      { layout: "zahlen", f: {}, rows: [{ wert: e._count.registrations > 0 ? String(e._count.registrations) : "?", text: "dabei" }, { wert: "?", text: "Lacher" }, { wert: "?", text: "Pannen" }, { wert: "0", text: "Leute mit Druck" }] }])),
+      { layout: "zahlen", f: {}, rows: [{ wert: e._count.registrations > 0 ? String(e._count.registrations) : "?", text: "dabei" }, { wert: "?", text: "Lacher" }, { wert: "?", text: "Pannen" }, { wert: "0", text: "Leute mit Druck" }] }]))),
   ]);
 }
 

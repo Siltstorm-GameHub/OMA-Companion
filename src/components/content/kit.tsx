@@ -92,4 +92,41 @@ export function Pixels({ id, h, color }: { id: string; h: number; color: string 
 }
 const STARS = [[0.08, 0.06], [0.91, 0.11], [0.48, 0.03], [0.03, 0.52], [0.975, 0.76], [0.02, 0.88], [0.65, 0.965], [0.97, 0.36]];
 export const stars = (c: Ctx) => <>{STARS.map(([x, y], i) => <At key={i} x={x * 1080} y={y * c.H} w={14} h={14} style={{ background: c.p.pInk }} />)}</>;
+/** Standard-Design: dunkler Grund mit Farbschein, oben eine Linie in der Akzentfarbe */
+export const glow = (c: Ctx) => (
+  <>
+    <At x={0} y={0} w={1080} h={c.H} style={{ background: `linear-gradient(155deg, ${c.p.hi} 0%, ${c.p.bg} 46%, ${c.p.bg} 72%, ${c.p.paper} 100%)` }} />
+    <At x={0} y={0} w={1080} h={14} style={{ background: c.p.a }} />
+  </>
+);
+const HEX = (cx: number, cy: number, r: number) => [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y]) => `${(cx + x * r).toFixed(1)},${(cy + y * r).toFixed(1)}`).join(" ");
+/** OMA Originals: Waben nach dem Sechseck im Logo, Rahmen mit gekappten Ecken und das Siegel „OMA Original“ */
+export const honeycomb = (c: Ctx) => {
+  const H = c.H, r = 118, dx = r * 1.732, cells: [number, number, number][] = [];
+  for (let y = 0; y * r * 1.5 < H + r; y++) for (let x = 0; x < 7; x++) {
+    const cx = x * dx + (y % 2 ? dx / 2 : 0), cy = y * r * 1.5, d = Math.abs(cx / 1080 + cy / H - 1);
+    // Kräftig nur in den Ecken oben rechts und unten links, hinter dem Text bleibt es ruhig
+    const o = Math.abs(cx / 1080 - cy / H) * 0.75 - d * 0.35;
+    if (o > 0.12) cells.push([cx, cy, Math.min(0.9, o)]);
+  }
+  const m = 26, k = 60, x2 = 1080 - m, y2 = H - m, top = c.P ? 262 : 62;
+  return (
+    <>
+      <svg width={1080} height={H} viewBox={`0 0 1080 ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>
+        {cells.map(([cx, cy, o], i) => <polygon key={i} points={HEX(cx, cy, r - 7)} fill={c.p.hi} fillOpacity={o * 0.75} stroke={c.p.a} strokeOpacity={o * 0.6} strokeWidth={3} />)}
+        <polygon points={`${m + k},${m} ${x2 - k},${m} ${x2},${m + k} ${x2},${y2 - k} ${x2 - k},${y2} ${m + k},${y2} ${m},${y2 - k} ${m},${m + k}`} fill="none" stroke={c.p.b} strokeWidth={6} />
+      </svg>
+      <At x={1016 - 322} y={top} w={322} h={92} style={{ alignItems: "center", justifyContent: "center", gap: 16 }}>
+        <svg width={322} height={92} viewBox="0 0 322 92" style={{ position: "absolute", left: 0, top: 0 }}><polygon points="26,3 296,3 319,46 296,89 26,89 3,46" fill={c.p.bg} stroke={c.p.b} strokeWidth={5} /></svg>
+        <svg width={38} height={43} viewBox="0 0 100 112" style={{ position: "relative" }}><polygon points="50,4 95,30 95,82 50,108 5,82 5,30" fill="#9b1c24" stroke="#f4f5f5" strokeWidth={9} strokeLinejoin="round" /></svg>
+        <Box style={{ position: "relative", fontFamily: family("plakat"), fontSize: 38, lineHeight: 1.2, color: c.p.ink, whiteSpace: "nowrap" }}>OMA ORIGINAL</Box>
+      </At>
+    </>
+  );
+};
+/** Platte mit gekappten Ecken, liegt hinter dem Inhalt */
+export function Plate({ w, h, fill, line, k = 30 }: { w: number; h: number; fill: string; line: string; k?: number }) {
+  const m = 3, x2 = w - m, y2 = h - m;
+  return <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0 }}><polygon points={`${m + k},${m} ${x2 - k},${m} ${x2},${m + k} ${x2},${y2 - k} ${x2 - k},${y2} ${m + k},${y2} ${m},${y2 - k} ${m},${m + k}`} fill={fill} stroke={line} strokeWidth={6} /></svg>;
+}
 export const slant = (color: keyof Palette, post: number, portrait: number, rot: number) => function Slant(c: Ctx) { return <At x={-250} y={c.H * (c.P ? portrait : post)} w={1700} h={c.H} rot={rot} style={{ background: c.p[color] }} />; };

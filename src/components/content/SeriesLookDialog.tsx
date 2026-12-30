@@ -30,7 +30,7 @@ export default function SeriesLookDialog({ series, slide, current, settings, onC
         <p className="text-sm text-muted">Gilt ab jetzt für alle Ideen dieser Serie, die kein eigenes Design haben. Beiträge, die du schon angelegt hast, bleiben, wie sie sind.</p>
         <StylePicker series={series} slide={slide} value={look} onChange={setLook} settings={settings} />
         <div className="flex flex-wrap justify-end gap-2">
-          {(look.look !== base.look || look.tone !== base.tone) && <Button size="lg" variant="ghost" className="mr-auto" disabled={busy} onClick={() => setLook(base)}>Original wählen</Button>}
+          {(look.look !== base.look || look.tone !== base.tone) && <Button size="lg" variant="ghost" className="mr-auto" disabled={busy} onClick={() => setLook(base)}>Zurück zur Vorgabe</Button>}
           <Button size="lg" variant="ghost" disabled={busy} onClick={onClose}>Abbrechen</Button>
           <Button size="lg" loading={busy} onClick={save}>Speichern</Button>
         </div>

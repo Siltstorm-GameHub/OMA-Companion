@@ -19,7 +19,7 @@ export default function StylePicker({ series, slide, value, onChange, settings }
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-fg">1. Stilrichtung</legend>
         <div role="radiogroup" aria-label="Stilrichtung" className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
-          {STYLES.map(s => card(s.id, s.id === value.look, s.name, s.id === NATIVE_STYLE[series] ? "Original" : "", s.id === value.look ? value : { look: s.id, tone: s.tones[0].id }))}
+          {STYLES.map(s => card(s.id, s.id === value.look, s.name, s.id === NATIVE_STYLE[series] ? "Vorgabe der Serie" : s.id === "original" ? "Mit Siegel" : "", s.id === value.look ? value : { look: s.id, tone: s.tones[0].id }))}
         </div>
       </fieldset>
       <fieldset className="space-y-2">
@@ -28,6 +28,7 @@ export default function StylePicker({ series, slide, value, onChange, settings }
           {tones.map(t => card(t.id, t.id === value.tone, t.name, "", { look: value.look, tone: t.id }))}
         </div>
       </fieldset>
+      {value.look === "original" && <p className="text-sm text-muted">Trägt das Siegel „OMA Original“. Nimm es nur für eure eigenen Events und Reihen. Beiträge zu Originals bekommen es von selbst.</p>}
       {series === "weisst" && value.look !== NATIVE_STYLE[series] && <p className="text-sm text-muted">Dateiname, Fenstertitel, Uhrzeit und Eingabefeld gibt es nur beim alten Rechner. In dieser Stilrichtung fallen sie weg.</p>}
     </div>
   );

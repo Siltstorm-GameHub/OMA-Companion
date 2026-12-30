@@ -59,14 +59,14 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
                     <ScaledSeries series={s.series} slide={s.slides[0]} format="post" position={{ index: 0, total: s.slides.length }} settings={settings} className="w-28 shrink-0 self-start rounded-control" />
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div>
-                        <p className="text-xs text-muted">{def.name} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
+                        <p className="text-xs text-muted">{def.name}{s.original ? " · OMA Original" : ""} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
                         <h3 className="break-words text-sm font-bold text-fg">{s.title}</h3>
                         <p className="mt-1 text-sm text-muted">{s.why}</p>
                       </div>
                       <div className="mt-auto flex flex-wrap gap-1">
                         <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
                         {s.stock && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setEditing(s.stock!)} aria-label={`Vorlage „${s.title}“ ändern`}>Vorlage ändern</Button>}
-                        {!s.stock && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setStyling({ series: s.series, slide: s.slides[0] })} aria-label={`Design der Serie „${def.name}“ ändern`}>Design der Serie</Button>}
+                        {!s.stock && !s.original && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setStyling({ series: s.series, slide: s.slides[0] })} aria-label={`Design der Serie „${def.name}“ ändern`}>Design der Serie</Button>}
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "spaeter")} aria-label={`„${s.title}“ später zeigen`}>Später</Button>
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "weg")} aria-label={`„${s.title}“ entfernen`}>Entfernen</Button>
                       </div>
