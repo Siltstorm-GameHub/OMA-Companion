@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element -- wird auch von Satori (next/og) gerendert */
 import { type CSSProperties, type ReactNode } from "react";
 import type { AvatarFn } from "@/components/news/NewsSlideCanvas";
 import { NEWS_FORMATS, type NewsFormat, type NewsItem, type NewsSlide } from "@/lib/news/types";
+import { At, Box, Burst, Col, Panel, Pic } from "./parts";
 import { countLines, fitText } from "@/lib/stories/fit-text";
 import { LOOK_FONTS, LOOK_TEXT_FONT, type DrawnLook } from "@/lib/stories/looks";
 
@@ -52,18 +52,6 @@ const fmt = (n: number) => n.toLocaleString("de-DE");
 const TEXT = `'${LOOK_TEXT_FONT.name}', sans-serif`;
 const digits = (v: number) => fmt(v).length;
 
-/** Kasten mit display:flex — Satori verlangt das überall */
-function Box({ children, style }: { children?: ReactNode; style?: CSSProperties }) {
-  return <div style={{ display: "flex", ...style }}>{children}</div>;
-}
-const Col = ({ children, style }: { children?: ReactNode; style?: CSSProperties }) => <Box style={{ flexDirection: "column", ...style }}>{children}</Box>;
-const At = ({ x, y, w, h, rot, children, style }: { x: number; y: number; w: number; h?: number; rot?: number; children?: ReactNode; style?: CSSProperties }) => (
-  <Box style={{ position: "absolute", left: x, top: y, width: w, ...(h === undefined ? {} : { height: h }), ...(rot ? { transform: `rotate(${rot}deg)` } : {}), ...style }}>{children}</Box>
-);
-const Pic = ({ src, w, h, style }: { src: string; w: number; h: number; style?: CSSProperties }) => (
-  <img src={src} alt="" width={Math.round(w)} height={Math.round(h)} style={{ width: Math.round(w), height: Math.round(h), objectFit: "cover", flexShrink: 0, ...style }} />
-);
-
 /** Text, der sich in Breite × Zeilen einpasst */
 function Fit({ c, text, width, max, lines, min, em, style }: { c: Ctx; text: string; width: number; max: number; lines: number; min?: number; em?: number; style?: CSSProperties }) {
   const size = fitText(text, { width, max, lines, min, em: em ?? c.em });
@@ -92,19 +80,6 @@ function cells(n: number, w: number, h: number, gap: number, maxH = 9999, cols =
   });
 }
 const bottom = (cs: { y: number; h: number }[]) => Math.max(...cs.map(r => r.y + r.h));
-
-/** Zackenstern als Vektor */
-function Burst({ w, h, fill, stroke, points = 16, inner = 0.76, line = 10 }: { w: number; h: number; fill: string; stroke?: string; points?: number; inner?: number; line?: number }) {
-  const pts = Array.from({ length: points * 2 }, (_, i) => {
-    const a = (i * Math.PI) / points, r = i % 2 ? inner : 1;
-    return `${(w / 2 + r * (w / 2 - line) * Math.sin(a)).toFixed(1)},${(h / 2 - r * (h / 2 - line) * Math.cos(a)).toFixed(1)}`;
-  }).join(" ");
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0 }}>
-      <polygon points={pts} fill={fill} stroke={stroke ?? fill} strokeWidth={stroke ? line : 0} strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 /** Einblenden in der App. Feste Komponenten, damit die Animation beim Neuzeichnen (Zeitleiste) nicht neu startet. */
 const Still = ({ children }: { children: ReactNode; n?: number }) => <Box>{children}</Box>;
@@ -269,19 +244,6 @@ const fotoalbum: Look = {
 
 // ── Comic ─────────────────────────────────────────────────────────────────────────────────────────────────
 const YEL = "#ffe14d", COM = ["#ef4e4e", YEL, TEAL, "#8fc7ff"], BLK = "#111111";
-/** Rasterpunkte: runde Striche der Länge null, das zeichnen Browser und Bildexport gleich */
-function Panel({ w, h, fill, children }: { w: number; h: number; fill: string; children?: ReactNode }) {
-  const iw = Math.round(w - 20), ih = Math.round(h - 20);
-  const rows = Array.from({ length: Math.ceil(ih / 30) }, (_, i) => `M14 ${14 + i * 30}H${iw}`).join("");
-  return (
-    <Box style={{ position: "relative", width: w, height: h, border: `10px solid ${BLK}`, background: fill, overflow: "hidden" }}>
-      <svg width={iw} height={ih} viewBox={`0 0 ${iw} ${ih}`} style={{ position: "absolute", left: 0, top: 0 }}>
-        <path d={rows} stroke="#000000" strokeOpacity={0.14} strokeWidth={14} strokeLinecap="round" strokeDasharray="0.01 30" fill="none" />
-      </svg>
-      <Box style={{ position: "relative", width: iw, height: ih, alignItems: "center", justifyContent: "center" }}>{children}</Box>
-    </Box>
-  );
-}
 const comic: Look = {
   em: 0.45, upper: true, titleMax: 100,
   colors: () => ({ bg: "#ffffff", ink: BLK, soft: "#333333" }),

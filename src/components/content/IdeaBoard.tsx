@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/Button";
+import { SERIES, withKeys, type SeriesId } from "@/lib/content/series";
+import type { Suggestion, SuggestionKind } from "@/lib/content/suggestions";
+import type { ContentSettings } from "@/lib/content/types";
+import { contentApi, messageOf } from "./api";
+import ScaledSeries from "./ScaledSeries";
+
+const KINDS: { id: SuggestionKind; label: string }[] = [
+  { id: "community", label: "Aus der Community" }, { id: "spiele", label: "Aus Spieleshops und Spieleliste" }, { id: "anlass", label: "Anlässe" }, { id: "thema", label: "Passt immer" },
+];
+
+export default function IdeaBoard({ suggestions, settings, day }: { suggestions: Suggestion[]; settings: ContentSettings; day: string | null }) {
+  const router = useRouter();
+  const [gone, setGone] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function create(key: string, body: Record<string, unknown>) {
+    setBusy(key);
+    try {
+      const { id } = await contentApi<{ id: string }>("", "POST", { ...body, ...(day ? { day } : {}) });
+      router.push(`/admin/redaktion/${id}`);
+    } catch (err) { toast.error(messageOf(err)); setBusy(null); }
+  }
+  async function choose(key: string, action: "weg" | "spaeter") {
+    setGone(g => [...g, key]);
+    const back = () => setGone(g => g.filter(k => k !== key));
+    try {
+      await contentApi("/ideas", "POST", { key, action });
+      toast.success(action === "weg" ? "Vorschlag entfernt" : "Kommt in zwei Wochen wieder", {
+        action: { label: "Rückgängig", onClick: () => { contentApi("/ideas", "POST", { key, action: "zurueck" }).then(back, err => toast.error(messageOf(err))); } },
+      });
+    } catch (err) { back(); toast.error(messageOf(err)); }
+  }
+
+  return (
+    <div className="space-y-8">
+      {KINDS.map(k => {
+        const list = suggestions.filter(s => s.kind === k.id && !gone.includes(s.key));
+        if (!list.length) return null;
+        return (
+          <section key={k.id} aria-labelledby={`ideen-${k.id}`} className="space-y-3">
+            <h2 id={`ideen-${k.id}`} className="text-lg font-bold text-fg">{k.label}</h2>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {list.map(s => {
+                const def = SERIES.find(x => x.id === s.series)!;
+                return (
+                  <li key={s.key} className="flex gap-3 rounded-card border border-line bg-surface p-3">
+                    <ScaledSeries series={s.series} slide={s.slides[0]} format="post" position={{ index: 0, total: s.slides.length }} settings={settings} className="w-28 shrink-0 self-start rounded-control" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <div>
+                        <p className="text-xs text-muted">{def.name} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
+                        <h3 className="break-words text-sm font-bold text-fg">{s.title}</h3>
+                        <p className="mt-1 text-sm text-muted">{s.why}</p>
+                      </div>
+                      <div className="mt-auto flex flex-wrap gap-1">
+                        <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
+                        <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "spaeter")} aria-label={`„${s.title}“ später zeigen`}>Später</Button>
+                        <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "weg")} aria-label={`„${s.title}“ entfernen`}>Entfernen</Button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+
+      <section aria-labelledby="serien" className="space-y-3">
+        <h2 id="serien" className="text-lg font-bold text-fg">Mit eigenem Inhalt starten</h2>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {SERIES.map(s => {
+            const slides = withKeys(s.start);
+            return (
+              <li key={s.id} className="flex gap-3 rounded-card border border-line bg-surface p-3">
+                <ScaledSeries series={s.id as SeriesId} slide={slides[0]} format="post" position={{ index: 0, total: slides.length }} settings={settings} className="w-28 shrink-0 self-start rounded-control" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <h3 className="text-sm font-bold text-fg">{s.name}</h3>
+                  <p className="text-sm text-muted">{s.about}</p>
+                  <div className="mt-auto"><Button size="sm" variant="secondary" loading={busy === s.id} disabled={!!busy} onClick={() => create(s.id, { series: s.id })} aria-label={`Beitrag in „${s.name}“ anlegen`}>Anlegen</Button></div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}

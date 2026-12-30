@@ -13,7 +13,7 @@ import { recordSlideVideo, SLIDE_SECONDS } from "./slide-video";
  * Rund 5 s je Folie; der Tab muss beim Erstellen geöffnet bleiben.
  * Das Video ist stumm; Musik kommt beim Hochladen aus der Musikbibliothek von Instagram/TikTok/YouTube.
  */
-export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}`, fileBase = `oma-rewind-${slug}`, note }: {
+export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}`, fileBase = `oma-rewind-${slug}`, note, formats = ["portrait", "landscape"] }: {
   slug: string;
   slideCount: number;
   /** Bild-URL einer Folie (Standard: Bildroute der Ausgabe) */
@@ -22,6 +22,8 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
   fileBase?: string;
   /** Hinweis zum Inhalt (Standard: öffentliche Fassung von Rewind) */
   note?: string;
+  /** Angebotene Formate */
+  formats?: ("portrait" | "landscape")[];
 }) {
   const [busy, setBusy] = useState<NewsFormat | null>(null);
   const [status, setStatus] = useState("");
@@ -64,7 +66,7 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
         {slideCount} Folien · ca. {seconds} Sekunden · ohne Ton (Musik beim Hochladen hinzufügen). {note ?? "Öffentliche Fassung: ohne „Dein Monat“, wer Bildkarten abgeschaltet hat, erscheint als „Mitglied“."}
       </p>
       <div className="flex flex-wrap gap-2">
-        {(["portrait", "landscape"] as const).map(f => (
+        {formats.map(f => (
           <button key={f} type="button" disabled={!!busy} onClick={() => run(f)}
             className="inline-flex items-center gap-2 rounded-control border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-fg hover:border-primary/50 disabled:opacity-50">
             {busy === f ? <Loader2 className="size-4 animate-spin" /> : f === "portrait" ? <Smartphone className="size-4" /> : <Monitor className="size-4" />}

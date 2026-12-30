@@ -3365,6 +3365,39 @@ model CommunityStory {
   updatedAt   DateTime  @updatedAt
 }
 
+/// Beitrag der Social-Media-Redaktion (Admin → Social Media). Serien und Folienaufbau: lib/content/series.ts.
+/// Freigegeben mit Termin = geplant. Gepostet wird von Hand (Übergabe ans Handy).
+model ContentPost {
+  id           String    @id @default(cuid())
+  series       String // Schlüssel aus lib/content/series.ts
+  episode      Int? // Folgennummer, wird bei der Freigabe vergeben
+  title        String // Arbeitstitel im Redaktionsplan
+  slidesJson   String // JSON: ContentSlide[] (lib/content/types.ts)
+  caption      String    @default("")
+  hashtags     String    @default("")
+  peopleIds    String[]  @default([]) // gezeigte oder genannte Mitglieder, brauchen User.officialMediaConsentAt
+  scheduledAt  DateTime?
+  approvedAt   DateTime? // null = Entwurf. Inhaltliche Änderungen heben die Freigabe auf
+  approvedById String?
+  assigneeId   String? // wer postet und erinnert wird (null = wer den Beitrag angelegt hat)
+  remindedAt   DateTime?
+  publishedAt  DateTime? // von Hand als gepostet markiert
+  publishedUrl String?
+  sourceKey    String?   @unique // Vorschlag, aus dem der Beitrag entstanden ist (lib/content/suggestions.ts)
+  createdById  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([scheduledAt])
+}
+
+/// Verworfene oder verschobene Vorschläge der Social-Media-Redaktion.
+model ContentIdeaChoice {
+  key       String    @id
+  until     DateTime? // null = verworfen, sonst bis dahin ausgeblendet
+  updatedAt DateTime  @updatedAt
+}
+
 /// Wer eine Monatsausgabe geöffnet bzw. bis zum Ende angesehen hat (Belohnung einmal je Ausgabe).
 model NewsIssueView {
   id          String    @id @default(cuid())

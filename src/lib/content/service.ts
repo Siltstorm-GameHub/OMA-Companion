@@ -1,0 +1,97 @@
+import { del } from "@vercel/blob";
+import type { ContentPost } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { resolveStoreId } from "@/lib/blob-store";
+import { notifyUsers } from "@/lib/notify-dispatch";
+import { isStoryImageUrl } from "@/lib/stories/looks";
+import { formatBerlinDateTime } from "@/lib/time";
+import type { PlanPost } from "./plan";
+import { DEFAULT_SETTINGS, HANDLE_KEY, parseSlides, slideImages, type ContentSettings, type ContentSlide } from "./types";
+
+/** Datenzugriff der Social-Media-Redaktion. Rechte (nur Admins) prüfen die Aufrufer. */
+
+export async function getContentSettings(): Promise<ContentSettings> {
+  const row = await prisma.botConfig.findUnique({ where: { key: HANDLE_KEY } }).catch(() => null);
+  try {
+    const v = JSON.parse(row?.value ?? "{}") as Partial<ContentSettings>;
+    return { handle: v.handle || DEFAULT_SETTINGS.handle, link: v.link || DEFAULT_SETTINGS.link };
+  } catch { return DEFAULT_SETTINGS; }
+}
+
+export interface MemberOption { id: string; name: string; consent: boolean }
+export async function contentMembers(): Promise<{ options: MemberOption[]; names: { id: string; names: string[] }[] }> {
+  const rows = await prisma.user.findMany({
+    where: { deletedAt: null }, select: { id: true, name: true, username: true, twitchLogin: true, officialMediaConsentAt: true }, orderBy: { name: "asc" },
+  });
+  return {
+    options: rows.map(u => ({ id: u.id, name: u.name ?? u.username ?? "Mitglied", consent: !!u.officialMediaConsentAt })),
+    names: rows.map(u => ({ id: u.id, names: [u.name, u.username, u.twitchLogin].filter((n): n is string => !!n) })),
+  };
+}
+
+/** Je Beitrag die Namen der gezeigten Mitglieder ohne Einwilligung (auch zurückgezogen oder Konto gelöscht) */
+export async function blockedPeople(posts: { id: string; peopleIds: string[] }[]): Promise<Map<string, string[]>> {
+  const ids = [...new Set(posts.flatMap(p => p.peopleIds))];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, username: true, deletedAt: true, officialMediaConsentAt: true } }) : [];
+  const byId = new Map(users.map(u => [u.id, u]));
+  return new Map(posts.map(p => [p.id, p.peopleIds.flatMap(id => {
+    const u = byId.get(id);
+    if (u?.officialMediaConsentAt && !u.deletedAt) return [];
+    return [!u || u.deletedAt ? "einem gelöschten Mitglied" : u.name ?? u.username ?? "einem Mitglied"];
+  })]));
+}
+
+export async function planPosts(): Promise<(PlanPost & { episode: number | null; assigneeId: string | null })[]> {
+  const rows = await prisma.contentPost.findMany({
+    select: { id: true, series: true, title: true, episode: true, scheduledAt: true, approvedAt: true, publishedAt: true, peopleIds: true, assigneeId: true }, orderBy: { updatedAt: "desc" },
+  });
+  const blocked = await blockedPeople(rows);
+  return rows.map(({ peopleIds: _p, ...r }) => { void _p; return { ...r, blocked: blocked.get(r.id) ?? [] }; });
+}
+
+/** Nächste Folgennummer einer Serie */
+export async function nextEpisode(series: string): Promise<number> {
+  const top = await prisma.contentPost.aggregate({ where: { series }, _max: { episode: true } });
+  return (top._max.episode ?? 0) + 1;
+}
+
+export const postSlides = (p: Pick<ContentPost, "series" | "slidesJson">): ContentSlide[] => parseSlides(p.series, p.slidesJson);
+
+/** Hochgeladene Bilder löschen, die kein Beitrag mehr benutzt (Fehlschlag ist unkritisch) */
+export async function dropUnusedImages(before: ContentSlide[], after: ContentSlide[]): Promise<void> {
+  const kept = new Set(slideImages(after));
+  const candidates = [...new Set(slideImages(before))].filter(u => isStoryImageUrl(u) && !kept.has(u));
+  const unused: string[] = [];
+  for (const u of candidates) if (!(await prisma.contentPost.count({ where: { slidesJson: { contains: u } } }))) unused.push(u);
+  if (!unused.length) return;
+  const storeId = resolveStoreId();
+  await del(unused, storeId ? { storeId } : undefined).catch(err => console.warn("[redaktion] Bild nicht gelöscht:", err));
+}
+
+/** Erinnerungen gehen im Takt des Crons (alle 10 Minuten) raus, höchstens so viel vor dem Termin */
+const LEAD_MS = 10 * 60_000;
+
+/** Freigegebene Beiträge, deren Termin da ist: einmal die zuständige Person erinnern. */
+export async function sendDueReminders(now = new Date()): Promise<{ sent: number }> {
+  const due = await prisma.contentPost.findMany({
+    where: { approvedAt: { not: null }, publishedAt: null, remindedAt: null, scheduledAt: { lte: new Date(now.getTime() + LEAD_MS), gte: new Date(now.getTime() - 86_400_000) } },
+  });
+  if (!due.length) return { sent: 0 };
+  const [blocked, admins] = await Promise.all([blockedPeople(due), prisma.user.findMany({ where: { role: "admin", deletedAt: null }, select: { id: true } })]);
+  const adminIds = admins.map(a => a.id);
+  let sent = 0;
+  for (const p of due) {
+    // Erst markieren, dann schicken: zwei gleichzeitige Läufe erinnern so nicht doppelt
+    const claimed = await prisma.contentPost.updateMany({ where: { id: p.id, remindedAt: null }, data: { remindedAt: now } });
+    if (!claimed.count) continue;
+    const who = p.assigneeId ?? p.createdById;
+    const stop = blocked.get(p.id) ?? [];
+    await notifyUsers(adminIds.includes(who) ? [who] : adminIds, "admin", {
+      title: stop.length ? "Beitrag bitte nicht posten" : "Zeit zum Posten",
+      body: stop.length ? `„${p.title}“: Es fehlt die Einwilligung von ${stop.join(", ")}.` : `„${p.title}“ ist für ${formatBerlinDateTime(p.scheduledAt!, { dateStyle: "short", timeStyle: "short" })} geplant. Bilder und Text liegen bereit.`,
+      url: `/admin/redaktion/${p.id}/posten`,
+    });
+    sent++;
+  }
+  return { sent };
+}

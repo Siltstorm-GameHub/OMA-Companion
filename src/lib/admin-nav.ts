@@ -76,8 +76,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "content", label: "Inhalte", items: [
       { key: "games", href: "/admin/spiele", label: "Spieleliste", icon: "Gamepad2", minRole: "moderator", counts: ["gameSuggestions"], keywords: ["vorschlag"] },
       { key: "servers", href: "/admin/servers", label: "Gameserver", icon: "Server", minRole: "moderator", counts: ["serverApplications"], keywords: ["bewerbung"] },
-      { key: "stories", href: "/admin/stories", label: "OMA Stories", icon: "Megaphone", minRole: "admin",
-        keywords: ["social media", "instagram", "tiktok", "youtube", "wer wir sind", "jahr", "video", "vorstellung"] },
+      { key: "social", href: "/admin/redaktion", label: "Social Media", icon: "Megaphone", minRole: "admin", alsoActive: ["/admin/stories"],
+        keywords: ["instagram", "tiktok", "youtube", "redaktionsplan", "beitrag", "reel", "oma stories", "wer wir sind", "jahr", "video", "vorstellung"],
+        children: [
+          { href: "/admin/redaktion", label: "Redaktionsplan" },
+          { href: "/admin/redaktion/ideen", label: "Ideen" },
+          { href: "/admin/stories", label: "OMA Stories" },
+        ] },
       { key: "messages", href: "/admin/daily-message", label: "Mitteilungen & Umfragen", icon: "Megaphone", minRole: "admin", keywords: ["tagesnachricht"] },
     ],
   },

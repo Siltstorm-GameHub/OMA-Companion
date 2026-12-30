@@ -12,26 +12,12 @@ import { NEWS_FORMATS, type NewsFormat, type NewsPerson, type NewsSlide } from "
 import { applyEdits, canHaveImage, LOCKED_SLIDES, PICK_PEOPLE_SLIDES } from "@/lib/stories/story-slides";
 import { STORY_LOOKS, type StoryLook } from "@/lib/stories/looks";
 import { STORY_PEOPLE_MAX, STORY_TEXT_MAX, STORY_TITLE_MAX, STORY_WIDE, type SlideEdit, type StoryEdits } from "@/lib/stories/types";
+import { shrinkImage } from "@/lib/shrink-image";
 import StoryExport from "./StoryExport";
 
 const FORMATS: { key: NewsFormat; label: string }[] = [
   { key: "portrait", label: "9:16" }, { key: "post", label: "4:5" }, { key: "landscape", label: "16:9" },
 ];
-
-/** Ab dieser Größe wird schon im Browser verkleinert (Upload-Grenze 4 MB, Handyfotos liegen oft darüber) */
-const SHRINK_ABOVE = 3_500_000;
-
-async function shrink(file: File): Promise<Blob> {
-  if (file.size <= SHRINK_ABOVE) return file;
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error("Bild konnte nicht verkleinert werden"))), "image/jpeg", 0.9));
-}
 
 /**
  * Editor einer OMA Story: Folie wählen, Look, Bild, Text und Zahlen anpassen, ausblenden, veröffentlichen, exportieren.
@@ -97,7 +83,7 @@ export default function StoryEditor({ slug, template, initialEdits, initialPubli
     setUploading(true);
     try {
       const form = new FormData();
-      form.append("file", await shrink(file), file.name);
+      form.append("file", await shrinkImage(file), file.name);
       form.append("kind", "story-image");
       const res = await fetch("/api/upload", { method: "POST", body: form });
       const data = await res.json().catch(() => null);
