@@ -12,10 +12,7 @@ export default async function AdminOmageddonGoalsPage() {
   const [goals, taken] = await Promise.all([listSpecialGoals(), getCommunityUnlocks()]);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-fg sm:text-2xl">Special-Ziele für OMAgeddon</h1>
-        <p className="mt-1 text-sm text-muted">Hier legst du fest, was die Community zusammen schaffen muss und was sie damit freischaltet. Veröffentlichte Ziele stehen auf der Übersicht, bei den Events und auf dem Startbildschirm von OMAgeddon. Es zählen Endlos-Modus, Wochenlauf und alle offenen Kampagnen. Die Monatsziele für OMA Blocks und OMAgeddon entstehen von selbst.</p>
-      </div>
+      <p className="text-sm text-muted">Hier legst du fest, was die Community zusammen schaffen muss und was sie damit freischaltet. Veröffentlichte Ziele stehen auf der Übersicht, bei den Events und auf dem Startbildschirm von OMAgeddon. Es zählen Endlos-Modus, Wochenlauf und alle offenen Kampagnen. Die Monatsziele für OMA Blocks und OMAgeddon entstehen von selbst.</p>
       <SpecialGoalAdmin
         now={toDatetimeLocalBerlin(new Date())}
         metrics={SPECIAL_METRICS}

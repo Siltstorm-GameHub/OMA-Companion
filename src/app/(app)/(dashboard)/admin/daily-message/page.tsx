@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/roles";
 import { DailyMessagePanel } from "./DailyMessagePanel";
 import { DailyPollPanel } from "./DailyPollPanel";
+import BroadcastPanel from "./BroadcastPanel";
 
 export default async function DailyMessageAdminPage() {
   await requireRole("admin");
@@ -63,6 +64,13 @@ export default async function DailyMessageAdminPage() {
           🗳️ Umfragen (Banner)
         </h2>
         <DailyPollPanel polls={serializedPolls} events={events.map(e => ({ ...e, startAt: e.startAt.toISOString() }))} />
+      </section>
+      <section>
+        <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1">
+          📣 Einmalige Nachricht
+        </h2>
+        <p className="mb-4 text-sm text-muted">Geht sofort raus, an alle oder an ausgewählte Mitglieder: in der App, als Push oder über Discord.</p>
+        <BroadcastPanel />
       </section>
     </div>
   );

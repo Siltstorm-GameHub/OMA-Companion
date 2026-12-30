@@ -7,11 +7,13 @@ import { Send, X, Check, Bell, MessageSquare } from "@/components/icons";
 import Image from "next/image";
 import { PAGE_LINKS } from "@/lib/page-links";
 import DiscordChannelSelect from "@/components/DiscordChannelSelect";
+import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 type UserResult = { id: string; name: string | null; username: string | null; image: string | null };
 type SendResult  = { ok: boolean; sent?: Record<string, number>; error?: string };
 
 export default function BroadcastPanel() {
+  const { confirm, ConfirmDialogElement } = useConfirm();
   const [mode, setMode]             = useState<"all" | "user">("all");
   const [selectedUsers, setSelected] = useState<UserResult[]>([]);
   const [query, setQuery]           = useState("");
@@ -89,6 +91,12 @@ export default function BroadcastPanel() {
 
   async function send() {
     if (!canSend) return;
+    // An alle lässt sich nicht zurückholen, ein Discord-Kanal ist für alle dort sichtbar
+    if (mode === "all" || channels.discordChannel) {
+      const via = [channels.inApp && "In-App", channels.push && "Push", channels.discordDm && "Discord-DM", channels.discordChannel && "Discord-Kanal"].filter(Boolean).join(", ");
+      const to = mode === "all" ? "alle Mitglieder" : selectedUsers.length === 1 ? "ein ausgewähltes Mitglied" : `${selectedUsers.length} ausgewählte Mitglieder`;
+      if (!(await confirm({ title: "Nachricht jetzt senden?", description: `„${title.trim()}“ geht an ${to} (${via}). Das lässt sich nicht zurücknehmen.`, confirmLabel: "Senden" }))) return;
+    }
     setLoading(true);
     setResult(null);
     try {
@@ -120,6 +128,7 @@ export default function BroadcastPanel() {
   return (
     <div className="surface p-5 space-y-4"
       style={{ border: "1px solid color-mix(in srgb, var(--color-primary) 15%, transparent)", boxShadow: "0 4px 20px rgba(0,0,0,0.4)" }}>
+      {ConfirmDialogElement}
       <h2 className="text-sm font-semibold text-white flex items-center gap-2">
         <Send className="w-4 h-4 text-primary" />
         Nachricht senden

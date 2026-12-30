@@ -22,13 +22,10 @@ export default async function AdminOmageddonPage() {
   }));
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-fg sm:text-2xl">OMAgeddon-Feedback</h1>
-        <p className="mt-1 text-sm text-muted">
-          Was Mitglieder nach einem Lauf antippen und schreiben. Nur Admins sehen diese Seite.
-          {total > rows.length && ` Gezeigt werden die neuesten ${rows.length} von ${total} Rückmeldungen.`}
-        </p>
-      </div>
+      <p className="text-sm text-muted">
+        Was Mitglieder nach einem Lauf antippen und schreiben. Nur Admins sehen diese Seite.
+        {total > rows.length && ` Gezeigt werden die neuesten ${rows.length} von ${total} Rückmeldungen.`}
+      </p>
       <OmageddonFeedbackReport entries={entries} />
       <p className="flex flex-wrap gap-4 text-xs text-subtle">
         <span className="inline-flex items-center gap-1"><ThumbsUp size={12} /> gefallen</span>

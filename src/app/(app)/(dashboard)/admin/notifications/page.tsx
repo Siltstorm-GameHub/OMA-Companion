@@ -1,7 +1,6 @@
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import NotificationRulesPanel from "./NotificationRulesPanel";
-import BroadcastPanel from "./BroadcastPanel";
 import { ensureDefaultNotificationRules } from "@/lib/notification-rules-ensure";
 import { ruleNotificationType } from "@/lib/notify-dispatch";
 import { PREF_CATEGORIES, PREF_KEY } from "@/lib/notification-prefs";
@@ -62,13 +61,6 @@ export default async function AdminNotificationsPage() {
           </div>
         )}
         <NotificationRulesPanel initial={rules} newsChannelId={newsChannelId} emojis={emojis} />
-      </section>
-
-      <section>
-        <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">
-          📣 Ad-hoc-Nachricht senden
-        </h2>
-        <BroadcastPanel />
       </section>
     </div>
   );

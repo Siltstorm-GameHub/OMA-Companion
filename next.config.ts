@@ -71,9 +71,9 @@ const nextConfig: NextConfig = {
       { source: "/battle-cards/:path+", destination: "/games", permanent: true },
       { source: "/oma-quest/:path*", destination: "/games", permanent: true },
       { source: "/dnd/:path*", destination: "/games", permanent: true },
-      { source: "/admin/gems", destination: "/admin/minigames", permanent: true },
-      { source: "/admin/gems/:path+", destination: "/admin/minigames", permanent: true },
-      { source: "/admin/battle-cards/:path*", destination: "/admin/minigames", permanent: true },
+      { source: "/admin/gems", destination: "/admin", permanent: true },
+      { source: "/admin/gems/:path+", destination: "/admin", permanent: true },
+      { source: "/admin/battle-cards/:path*", destination: "/admin", permanent: true },
       // Bis 2026-11 lag die Event-Verwaltung im Admin-Bereich — jetzt Events → Reiter "Verwalten".
       // Alte Links (Discord-Posts, Benachrichtigungen, Lesezeichen) leiten weiter.
       { source: "/admin/events", destination: "/events/verwalten", permanent: true },

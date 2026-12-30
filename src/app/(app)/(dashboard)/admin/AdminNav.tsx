@@ -59,7 +59,7 @@ function NavList({ groups, pathname, counts, onNavigate }: { groups: AdminNavGro
               return (
                 <li key={i.key}>
                   <ItemLink item={i} active={isActive} count={itemCount(i, counts)} onNavigate={onNavigate} />
-                  {/* Unterseiten (z.B. OMAgeddon) klappen auf, sobald der Punkt aktiv ist */}
+                  {/* Unterseiten (z.B. Social Media) klappen auf, sobald der Punkt aktiv ist */}
                   {isActive && i.children && (
                     <ul className="mt-0.5 mb-1 ml-[1.15rem] border-l border-line pl-2 space-y-0.5">
                       {i.children.map((c) => {

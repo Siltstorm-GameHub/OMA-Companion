@@ -54,13 +54,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         keywords: ["highlight", "clip des monats", "clip des jahres", "abstimmung", "oma hub studio", "freigabe", "galerie", "upload", "overlay", "stream", "twitch", "kanal"] },
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
       { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
-      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
-        children: [
-          { href: "/admin/omageddon", label: "Feedback" },
-          { href: "/admin/omageddon/ziele", label: "Special-Ziele" },
-          { href: "/games/omageddon/workshop", label: "Werkstatt" },
-          { href: "/admin/omageddon/neustart", label: "Neustart" },
-        ] },
+      { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"] },
     ],
   },
   {
@@ -75,7 +69,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: "/admin/redaktion/geteilt", label: "Geteilte Karten" },
           { href: "/admin/stories", label: "OMA Stories" },
         ] },
-      { key: "messages", href: "/admin/daily-message", label: "Mitteilungen & Umfragen", icon: "Megaphone", minRole: "admin", keywords: ["tagesnachricht"] },
+      { key: "messages", href: "/admin/daily-message", label: "Mitteilungen & Umfragen", icon: "Megaphone", minRole: "admin", keywords: ["tagesnachricht", "banner", "ad-hoc", "nachricht senden", "push", "rundmail"] },
     ],
   },
   {

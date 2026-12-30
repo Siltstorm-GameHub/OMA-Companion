@@ -35,8 +35,8 @@ describe("Admin-Menü", () => {
   });
 
   test("Unterseiten eines Punkts", () => {
-    assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon")?.label, "Feedback");
-    assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon/neustart")?.label, "Neustart");
+    assert.equal(activeAdminChild(items.social, "/admin/redaktion")?.label, "Redaktionsplan");
+    assert.equal(activeAdminChild(items.social, "/admin/redaktion/geteilt")?.label, "Geteilte Karten");
     assert.equal(activeAdminChild(items.clips, "/admin/clips/partner"), null);
   });
 
