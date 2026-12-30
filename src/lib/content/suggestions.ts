@@ -5,7 +5,7 @@ import { getDiscoverItems } from "@/lib/games/discover";
 import { visibleEvent } from "@/lib/news/monthly-data";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
 import { upcomingOccasions } from "./occasions";
-import { resolveStock } from "./autopilot";
+import { resolveStock, stockRow, type StockRow } from "./autopilot";
 import { variant } from "./captions";
 import { pickThemes } from "./pick";
 import { withKeys, type SeriesId } from "./series";
@@ -25,6 +25,8 @@ export interface Suggestion {
   slides: ContentSlide[];
   caption: string;
   hashtags: string;
+  /** Vorlage im Textvorrat, wenn es eine gibt: lässt sich dauerhaft ändern */
+  stock?: StockRow;
 }
 
 type Raw = Omit<ContentSlide, "key">;
@@ -112,18 +114,19 @@ export async function getSuggestions(now = new Date()): Promise<{ list: Suggesti
     prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(),
   ]);
   // Eigene Fassungen aus dem Textvorrat gelten auch hier
-  const stock = new Map(resolveStock(stockRows).map(e => [e.item.key, e.item]));
+  const stock = new Map(resolveStock(stockRows).map(e => [e.item.key, e]));
+  const template = (key: string) => { const e = stock.get(key); return e ? { stock: stockRow(e, false) } : {}; };
   const done = new Set([...posts.flatMap(p => p.sourceKey ?? []), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]);
   const lastUsed = new Map<string, number>();
   for (const p of posts) lastUsed.set(p.series, Math.max(lastUsed.get(p.series) ?? 0, (p.publishedAt ?? p.scheduledAt ?? p.createdAt).getTime()));
 
   const occasions = upcomingOccasions(getBerlinDateParts(now)).map(o => {
-    const item = stock.get(`anlass:${o.occasion.id}`)!;
-    return make("anlass", o.key, item.series, item.title, `${o.occasion.name}: ${o.inDays === 0 ? "heute" : o.inDays === 1 ? "morgen" : `am ${o.date.day}.${o.date.month}., in ${o.inDays} Tagen`}.`, item.slides, item);
+    const item = stock.get(`anlass:${o.occasion.id}`)!.item;
+    return { ...make("anlass", o.key, item.series, item.title, `${o.occasion.name}: ${o.inDays === 0 ? "heute" : o.inDays === 1 ? "morgen" : `am ${o.date.day}.${o.date.month}., in ${o.inDays} Tagen`}.`, item.slides, item), ...template(item.key) };
   });
   const themes = pickThemes(done, lastUsed).map(t => {
-    const item = stock.get(`thema:${t.id}`), text = item ?? (t.caption ? { caption: t.caption, hashtags: seriesById(t.series)!.hashtags } : undefined);
-    return make("thema", `thema:${t.id}`, t.series, item?.title ?? t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", item?.slides ?? t.slides, text);
+    const item = stock.get(`thema:${t.id}`)?.item, text = item ?? (t.caption ? { caption: t.caption, hashtags: seriesById(t.series)!.hashtags } : undefined);
+    return { ...make("thema", `thema:${t.id}`, t.series, item?.title ?? t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", item?.slides ?? t.slides, text), ...template(`thema:${t.id}`) };
   });
   return { list: [...community, ...free, ...menu, ...birthdays, ...occasions, ...themes].filter(s => !done.has(s.key)), failed };
 }

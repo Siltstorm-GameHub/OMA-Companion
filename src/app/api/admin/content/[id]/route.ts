@@ -17,7 +17,7 @@ const SENDING = "Der Beitrag geht gerade an Instagram. Versuche es in ein paar M
 
 /**
  * Beitrag ändern. Inhalt (title, slides, caption, hashtags, peopleIds), Planung (scheduledAt als Berliner Ortszeit, assigneeId),
- * Freigabe (approved), Kanäle (channels, done: { channel, on }, publishedUrl) und Instagram (instagram, retryInstagram). Geänderter Inhalt hebt die Freigabe auf.
+ * Freigabe (approved), Kanäle (channels, done: { channel, on, planned }, publishedUrl) und Instagram (instagram, retryInstagram). Geänderter Inhalt hebt die Freigabe auf.
  * Wer an einem Beitrag des Autopiloten etwas ändert, macht ihn zu einem eigenen.
  */
 export async function PATCH(req: Request, { params }: Params) {
@@ -88,7 +88,7 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   if (body.approved === false) { data.approvedAt = null; data.approvedById = null; data.auto = false; }
-  const done = body.done as { channel?: unknown; on?: unknown } | undefined;
+  const done = body.done as { channel?: unknown; on?: unknown; planned?: unknown } | undefined;
   const channel = done ? cleanChannels([done.channel])[0] : undefined;
   if (done && (!channel || typeof done.on !== "boolean")) return fail("Kanal nicht gefunden");
   if (body.approved === true || done?.on === true) {
@@ -109,7 +109,9 @@ export async function PATCH(req: Request, { params }: Params) {
     const now = done!.on ? cleanChannels([...before, channel]) : before.filter(c => c !== channel);
     if (done!.on && (!post.approvedAt || contentChanged)) return fail("Der Beitrag ist noch nicht freigegeben.", 409);
     data.doneOn = now;
-    data.publishedAt = now.length ? post.publishedAt ?? new Date() : null;
+    // In der App des Kanals vorgeplant: Der Beitrag erscheint dort erst zum Termin
+    const later = done!.planned === true && post.scheduledAt && post.scheduledAt > new Date() ? post.scheduledAt : new Date();
+    data.publishedAt = now.length ? post.publishedAt ?? later : null;
     if (!now.length) data.publishedUrl = null;
     if (done!.on && !channels.includes(channel)) data.channels = cleanChannels([...channels, channel]);
   }

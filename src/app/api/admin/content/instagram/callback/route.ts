@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   };
   if (q.get("error")) return back("abgebrochen");
   const [state, userId] = (req.cookies.get(IG_STATE_COOKIE)?.value ?? "").split("|");
-  const user = await contentAdmin(), app = igApp(), code = q.get("code");
+  const user = await contentAdmin(), app = await igApp(), code = q.get("code");
   if (!user || !app || !code || !state || q.get("state") !== state || userId !== user.id) return back("fehler");
   try { await saveIgLogin(await igLogin(app, code, igRedirectUri())); return back("verbunden"); }
   catch (err) { console.error("[redaktion] Instagram-Anmeldung:", err instanceof Error ? err.message : err); return back("fehler"); }

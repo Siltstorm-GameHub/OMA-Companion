@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
-import { At, Box, Burst, Col, Panel, Pic } from "@/components/stories/parts";
+import { At, Box, Burst, Col, LogoDisc, Panel, Pic } from "@/components/stories/parts";
 import { RetroScene } from "./RetroScenes";
 import type { ContentSlide, SlideText } from "@/lib/content/types";
 import { seriesById } from "@/lib/content/types";
@@ -185,7 +185,7 @@ const moment: Drawing = {
       <Box style={{ position: "relative", width: W, height: h }}>
         <Panel w={W} h={ph} fill={TEAL}>
           {s.image ? <Pic src={s.image} w={W - 20} h={ph - 20} style={{ position: "absolute", left: 0, top: 0 }} />
-            : <Box style={{ position: "relative", width: 700, height: 560, marginTop: -90, alignItems: "center", justifyContent: "center" }}><Burst w={700} h={560} fill="#ffffff" stroke={BLK} /><Pic src={logo} w={270} h={270} style={{ borderRadius: 135, position: "relative" }} /></Box>}
+            : <Box style={{ position: "relative", width: 700, height: 560, marginTop: -90, alignItems: "center", justifyContent: "center" }}><Burst w={700} h={560} fill="#ffffff" stroke={BLK} /><Pic src={logo} w={270} h={270} style={{ position: "relative" }} /></Box>}
         </Panel>
         {f.knall && <At x={392} y={ph - 195} w={560} h={380} style={{ alignItems: "center", justifyContent: "center" }}>
           <Burst w={560} h={380} fill={YEL} stroke={BLK} points={14} /><T font="comic" text={f.knall} w={360} max={94} lines={2} center style={{ position: "relative" }} />
@@ -421,7 +421,7 @@ const ticket: Drawing = {
     const w = 920, ih = Math.round((h - 20) * 0.42), th = h - 20;
     return (
       <Col style={{ position: "relative", width: w, height: th, margin: "0 16px", background: CREAM, color: RED, borderRadius: 44, overflow: "hidden", transform: "rotate(-1.5deg)" }}>
-        {s.image ? <Pic src={s.image} w={w} h={ih} /> : <Box style={{ width: w, height: ih, alignItems: "center", justifyContent: "center" }}><Pic src={logo} w={260} h={260} style={{ borderRadius: 130 }} /></Box>}
+        {s.image ? <Pic src={s.image} w={w} h={ih} /> : <Box style={{ width: w, height: ih, alignItems: "center", justifyContent: "center" }}><LogoDisc src={logo} size={300} /></Box>}
         <Col style={{ height: th - ih, borderTop: `10px dashed ${RED}`, padding: "0 56px", justifyContent: "center", gap: 26 }}>
           <T font="eintrittskarte" text={f.titel} w={808} max={104} lines={2} lh={1.05} /><T font="eintrittskarte" text={f.termin} w={808} max={60} /><Para text={f.text} w={808} h={200} max={43} />
         </Col>
@@ -478,8 +478,7 @@ const outro = (series: SeriesId, link: string): Drawing => ({
   ...END[series],
   draw: ({ f, logo }) => (
     <Col style={{ width: W, alignItems: "center" }}>
-      <svg width={300} height={140} viewBox="0 0 150 70"><g fill="none" stroke={END[series].ink} strokeWidth={13} strokeLinecap="round" strokeLinejoin="round"><path d="M62 66L40 38L14 32M40 38L44 8M24 34L16 10" /><path d="M88 66L110 38L136 32M110 38L106 8M126 34L134 10" /></g></svg>
-      <Pic src={logo} w={420} h={420} style={{ borderRadius: 210, background: "#ffffff", marginTop: -14 }} />
+      <LogoDisc src={logo} size={500} />
       <T font={END[series].font} text={f.satz} max={END[series].font === "text" ? 100 : 136} lines={2} center lh={1.15} style={{ marginTop: 44 }} />
       <Box style={{ background: NIGHT, color: "#ffffff", borderRadius: 50, height: 100, padding: "0 56px", alignItems: "center", fontFamily: TEXT, fontSize: 42, marginTop: 50 }}>{link}</Box>
     </Col>
@@ -502,6 +501,8 @@ export default function SeriesCanvas({ series, slide, format, logo, episode, pos
   position: { index: number; total: number }; handle: string; link: string;
 }) {
   const { width, height: H } = CONTENT_SIZES[format];
+  // Das @ zeigt, dass es der Name auf den Kanälen ist
+  const account = `@${handle.replace(/^@/, "")}`;
   const P = format === "portrait", id = `${series}:${slide.layout}`;
   const d = slide.layout === "schluss" ? outro(series, link) : DRAWINGS[id];
   const top = P ? 390 : 190, h = P ? 1170 : 1040;
@@ -512,16 +513,16 @@ export default function SeriesCanvas({ series, slide, format, logo, episode, pos
   return (
     <div style={{ width, height: H, position: "relative", display: "flex", overflow: "hidden", background: d.bg, color: d.ink, fontFamily: TEXT }}>
       {d.back?.(c)}
-      {desk && taskbar(c, handle)}
+      {desk && taskbar(c, account)}
       <Col style={{ position: "absolute", left: 64, top, width: W, height: h, justifyContent: "center" }}>{d.draw(c)}</Col>
       <Box style={{ position: "absolute", left: 64, top: P ? 262 : 62, height: 92, background: NIGHT, borderRadius: 46, boxShadow: "0 0 0 5px #ffffff", alignItems: "center", gap: 20, padding: "0 34px 0 8px", fontSize: 40, color: "#ffffff" }}>
-        <Pic src={logo} w={76} h={76} style={{ borderRadius: 38, background: "#ffffff" }} />
+        <LogoDisc src={logo} size={76} />
         <Box style={{ whiteSpace: "nowrap", textShadow: "1px 0 0 #ffffff" }}>{seriesById(series)!.name}</Box>
         {episode !== null && <Box style={{ fontFamily: family("plakat"), color: TEAL }}>{`#${episode}`}</Box>}
       </Box>
       {!desk && (
         <Box style={{ position: "absolute", left: 64, top: P ? 1590 : 1258, width: W, justifyContent: "space-between", fontSize: 34, color: FOOT_INK[id] ?? d.ink }}>
-          <Box>{handle}</Box><Box>{right}</Box>
+          <Box>{account}</Box><Box>{right}</Box>
         </Box>
       )}
     </div>

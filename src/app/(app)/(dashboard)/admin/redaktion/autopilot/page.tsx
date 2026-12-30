@@ -8,6 +8,7 @@ import PauseCard from "@/components/content/PauseCard";
 import { pauseEnd, stockLeft } from "@/lib/content/autopilot";
 import { getAutopilot, loadStock } from "@/lib/content/autopilot-run";
 import { igAccount, igApp, igRedirectUri } from "@/lib/content/instagram-account";
+import { getContentSettings } from "@/lib/content/service";
 import { formatBerlinDate, toDatetimeLocalBerlin } from "@/lib/time";
 
 const LONG = { day: "numeric", month: "long", year: "numeric" } as const;
@@ -15,7 +16,7 @@ const LONG = { day: "numeric", month: "long", year: "numeric" } as const;
 /** Autopilot: feste Posting-Tage, Pause und Instagram-Konto. Die Texte liegen auf der Seite „Textvorrat“. */
 export default async function AutopilotPage({ searchParams }: { searchParams: Promise<{ instagram?: string }> }) {
   await requireRole("admin");
-  const [{ instagram }, auto, stock, account] = await Promise.all([searchParams, getAutopilot(), loadStock(), igAccount()]);
+  const [{ instagram }, auto, stock, account, app, settings] = await Promise.all([searchParams, getAutopilot(), loadStock(), igAccount(), igApp(), getContentSettings()]);
   const now = new Date(), left = stockLeft(stock.approved, stock.used), weeks = Math.floor(left / auto.days.length);
   const fresh = stock.entries.filter(e => e.state === "neu").length, pause = pauseEnd(auto, now);
   // Mittags gerechnet, damit die Zeitumstellung keinen Tag verschiebt
@@ -36,7 +37,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
         <ChevronRight className="size-4 shrink-0 text-muted" />
       </Link>
       {!pause && <PauseCard until={null} min={inDays(1)} suggested={inDays(7)} />}
-      <InstagramCard ready={!!igApp()} redirectUri={igRedirectUri()} result={instagram} account={account ? { username: account.username, valid: account.valid, until: formatBerlinDate(account.expiresAt, LONG) } : null} />
+      <InstagramCard appId={app?.id ?? null} settings={settings} redirectUri={igRedirectUri()} result={instagram} account={account ? { username: account.username, valid: account.valid, until: formatBerlinDate(account.expiresAt, LONG) } : null} />
     </div>
   );
 }

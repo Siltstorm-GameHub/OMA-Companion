@@ -40,7 +40,7 @@ export default async function RedaktionPage({ searchParams }: { searchParams: Pr
     return {
       id: p.id, series: p.series as SeriesId, title: p.title, first: p.first, count: p.count, day: local?.slice(0, 10) ?? null, time: local?.slice(11, 16) ?? null,
       dot: p.blocked.length || failed ? "bg-danger" : open.length ? "bg-amber-500" : DOT[status],
-      status: p.blocked.length ? "Einwilligung fehlt" : failed ? "Instagram fehlgeschlagen" : open.length ? `Fehlt: ${channelLabels(open)}` : p.auto && status === "geplant" ? "Autopilot" : STATUS_LABELS[status],
+      status: p.blocked.length ? "Einwilligung fehlt" : failed ? "Instagram fehlgeschlagen" : open.length ? `Fehlt: ${channelLabels(open)}` : p.auto && status === "geplant" ? "Autopilot" : p.publishedAt && p.publishedAt > now ? "Vorgeplant" : STATUS_LABELS[status],
       movable: !p.publishedAt && p.igState !== "laeuft", auto: p.auto,
     };
   });

@@ -266,7 +266,7 @@ const comic: Look = {
       <Col style={{ gap: 28 }}>
         <c.In>{burst(bigW, bigH)}</c.In>
         <Box style={{ gap: 28 }}>
-          <c.In><Panel w={picW} h={low} fill="#ef4e4e">{c.s.image ? <Pic src={c.s.image} w={picW - 20} h={low - 20} style={{ position: "absolute", left: 0, top: 0 }} /> : <Pic src={c.logo} w={210} h={210} style={{ borderRadius: 105 }} />}</Panel></c.In>
+          <c.In><Panel w={picW} h={low} fill="#ef4e4e">{c.s.image ? <Pic src={c.s.image} w={picW - 20} h={low - 20} style={{ position: "absolute", left: 0, top: 0 }} /> : <Pic src={c.logo} w={210} h={210} />}</Panel></c.In>
           <c.In><Box style={{ width: c.hw - 28 - picW, height: low, border: `10px solid ${BLK}`, background: "#ffd9a8", padding: "0 26px", alignItems: "center" }}>{caption ? <Small text={c.s.text!} size={fitText(c.s.text!, { width: c.hw - 110 - picW, max: c.post ? 31 : 40, lines: c.post ? 5 : 6, em: 0.52 })} /> : <Box style={{ fontSize: 64 }}>Old Masters Allies</Box>}</Box></c.In>
         </Box>
       </Col>
@@ -415,7 +415,7 @@ const eintrittskarte: Look = {
       <c.In><Col style={{ position: "relative", width: w, height: h, background: CREAM, color: WINE, borderRadius: 40, overflow: "hidden", transform: "rotate(-1.5deg)" }}>
         {img ? <Pic src={img} w={w} h={line} /> : (
           <Col style={{ height: line, alignItems: "center", justifyContent: "center", gap: 40 }}>
-            <Pic src={c.logo} w={c.post ? 170 : 240} h={c.post ? 170 : 240} style={{ borderRadius: 120 }} />{title(w - 120, c.post ? 130 : 180)}
+            <Pic src={c.logo} w={c.post ? 170 : 240} h={c.post ? 170 : 240} />{title(w - 120, c.post ? 130 : 180)}
           </Col>
         )}
         <Col style={{ height: h - line, borderTop: `10px dashed ${WINE}`, alignItems: "center", justifyContent: "center", padding: "0 60px", gap: 30 }}>
@@ -426,11 +426,11 @@ const eintrittskarte: Look = {
       </Col></c.In>
     );
     const sw = img ? 780 : 480;
-    return <c.In><Ticket c={c} w={w} h={h} stubW={sw} rot={-1} stub={img ? <Pic src={img} w={sw - 8} h={h} /> : <Pic src={c.logo} w={300} h={300} style={{ borderRadius: 150 }} />}>
+    return <c.In><Ticket c={c} w={w} h={h} stubW={sw} rot={-1} stub={img ? <Pic src={img} w={sw - 8} h={h} /> : <Pic src={c.logo} w={300} h={300} />}>
       <Col style={{ width: w - sw, height: h, justifyContent: "center", padding: "0 80px", gap: 36 }}>{title(w - sw - 160, c.s.faces?.length ? 110 : 150)}{text(w - sw - 160, 240, false)}{faces(c, WINE)}</Col>
     </Ticket></c.In>;
   },
-  value: c => <c.In><Ticket c={c} w={c.bw} h={420} stubW={250} rot={-2} stub={<Pic src={c.logo} w={170} h={170} style={{ borderRadius: 85 }} />}><Box style={{ flex: 1, alignItems: "center", justifyContent: "center", fontSize: Math.min(280, (c.bw - 330) / (digits(c.s.value!) * 0.68)) }}>{c.num(c.s.value!)}</Box></Ticket></c.In>,
+  value: c => <c.In><Ticket c={c} w={c.bw} h={420} stubW={250} rot={-2} stub={<Pic src={c.logo} w={170} h={170} />}><Box style={{ flex: 1, alignItems: "center", justifyContent: "center", fontSize: Math.min(280, (c.bw - 330) / (digits(c.s.value!) * 0.68)) }}>{c.num(c.s.value!)}</Box></Ticket></c.In>,
   stats: c => {
     const list = c.s.stats!.slice(0, 5), cs = cells(list.length, c.bw, c.bh, 30, 240, 1);
     return <Col style={{ gap: 30 }}>{list.map((x, i) => <c.In key={i} n={i + 2}><Ticket c={c} w={c.bw} h={cs[i].h} stubW={c.bw * 0.44} rot={i % 2 ? 0.8 : -0.8} stub={<Box style={{ fontSize: Math.min(cs[i].h * 0.62, (c.bw * 0.36) / (digits(x.value) * 0.68)), lineHeight: 1 }}>{c.num(x.value)}</Box>}><Box style={{ alignItems: "center", paddingLeft: 40 }}><Fit c={c} text={x.label} width={c.bw * 0.56 - 70} max={56} lines={2} /></Box></Ticket></c.In>)}</Col>;
@@ -547,7 +547,7 @@ export default function LookCanvas({ slide: s, look: id, format, height, logo, a
       {plakatPhoto && P && <Box style={{ position: "absolute", left: 0, top: 0, width: W, height: 300, background: "linear-gradient(to bottom, rgba(0,0,0,0.75), rgba(0,0,0,0))" }} />}
       <Col style={{ position: "relative", flex: 1, padding: `${top}px ${pad}px ${base}px` }}>
         <Box style={{ alignItems: "center", gap: 22, height: 90, color: headInk }}>
-          <Pic src={logo} w={80} h={80} style={{ borderRadius: 40 }} />
+          <Pic src={logo} w={80} h={80} />
           <Box style={{ fontSize: id === "arcade" ? 26 : id === "eintrittskarte" ? 34 : 42, lineHeight: 1.1 }}>Old Masters Allies</Box>
         </Box>
         {P ? (

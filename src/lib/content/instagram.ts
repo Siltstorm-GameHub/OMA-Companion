@@ -37,8 +37,9 @@ async function call(fetch: Fetch, url: string, init: RequestInit, sicher = true)
 
 const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 
-export function igAuthorizeUrl(clientId: string, redirect: string, state: string): string {
-  return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: "code", scope: IG_SCOPES.join(","), state })}`;
+/** fresh: Instagram fragt die Anmeldung neu ab, sonst käme beim Kontowechsel gleich wieder das alte Konto */
+export function igAuthorizeUrl(clientId: string, redirect: string, state: string, fresh = false): string {
+  return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: "code", scope: IG_SCOPES.join(","), state, ...(fresh ? { force_reauth: "true" } : {}) })}`;
 }
 
 export interface IgLogin { igId: string; username: string; accountType: string; token: string; expiresAt: Date }

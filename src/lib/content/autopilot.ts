@@ -7,7 +7,7 @@ import { OCCASIONS, upcomingOccasions, type Occasion } from "./occasions";
 import { variant } from "./captions";
 import { normalizeHashtags } from "./plan";
 import { CAPTION_MAX, HASHTAGS_MAX, sanitizeSlides, seriesById, TITLE_MAX, type ContentSlide } from "./types";
-import type { SeriesId } from "./series";
+import { withKeys, type SeriesId } from "./series";
 import { THEMES } from "./themes";
 
 type Raw = Omit<ContentSlide, "key">;
@@ -82,6 +82,12 @@ export function resolveStock(rows: { key: string; hash: string; ok: boolean; edi
     return { item, edited: !!edit, state: !r || r.hash !== stockHash(item) ? "neu" : r.ok ? "frei" : "gestrichen" };
   });
 }
+
+/** Ein Thema des Vorrats für die Oberfläche */
+export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; hashtags: string; slides: ContentSlide[]; state: StockState; edited: boolean; planned: boolean; occasion: string | null }
+export const stockRow = ({ item: i, state, edited }: StockEntry, planned: boolean): StockRow => ({
+  key: i.key, hash: stockHash(i), series: i.series, title: i.title, caption: i.caption, hashtags: i.hashtags, slides: withKeys(i.slides), state, edited, planned, occasion: i.occasion?.name ?? null,
+});
 
 // ── Planung ───────────────────────────────────────────────────────────────────────────────────────────────
 export interface AutoPost { id: string; series: string; sourceKey: string | null; scheduledAt: Date | null; publishedAt: Date | null; auto: boolean; previewedAt: Date | null }

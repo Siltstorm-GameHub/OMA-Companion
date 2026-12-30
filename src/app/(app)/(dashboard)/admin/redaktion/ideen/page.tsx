@@ -18,7 +18,7 @@ export default async function IdeenPage({ searchParams }: { searchParams: Promis
       <div className="space-y-2">
         <Link href="/admin/redaktion" className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hover:text-fg"><ArrowLeft className="size-4" /> Redaktionsplan</Link>
         <PageHeader title={day ? `Beitrag für ${formatBerlinDate(new Date(`${day}T12:00:00Z`), { weekday: "long", day: "numeric", month: "long" })}` : "Ideen"}
-          description="Übernimm einen Vorschlag und passe ihn an, oder starte eine Serie mit eigenem Inhalt." />
+          description="„Übernehmen“ legt einen Beitrag an, den du frei anpassen kannst. „Vorlage ändern“ ändert den Text dauerhaft und gibt ihn auch für den Autopiloten frei. Oder starte eine Serie mit eigenem Inhalt." />
       </div>
       {failed.length > 0 && <p className="rounded-card border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-fg">Gerade nicht erreichbar: {failed.join(", ")}. Die übrigen Vorschläge sind vollständig.</p>}
       <IdeaBoard suggestions={list} settings={settings} day={day} />

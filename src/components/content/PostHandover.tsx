@@ -17,14 +17,18 @@ import type { ContentFormat } from "./SeriesCanvas";
 const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: "Beitrag 4:5" }, { key: "portrait", label: "Story oder Reel 9:16" }];
 type Loaded = { format: ContentFormat; items: { file: File; url: string }[] } | { format: ContentFormat; error: string };
 
-export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, channels, done, publishedUrl, instagram }: {
+export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, channels, done, ahead, upcoming, publishedUrl, instagram }: {
   id: string; slideCount: number; defaultFormat: ContentFormat;
   /** Änderungszeit, damit nach einer Bearbeitung neue Bilder geladen werden */
   version: number;
   /** Serie mit Umfrage-Sticker */
   poll: boolean; captions: Caption[];
   /** Wo der Beitrag erscheinen soll und wo er schon steht */
-  channels: ChannelId[]; done: ChannelId[]; publishedUrl: string;
+  channels: ChannelId[]; done: ChannelId[];
+  /** In der App des Kanals vorgeplant, noch nicht erschienen */
+  ahead: boolean;
+  /** Der Termin liegt noch vor uns */
+  upcoming: boolean; publishedUrl: string;
   /** Stand des automatischen Postens, null = nicht versucht */
   instagram: { state: "fertig" | "laeuft" | "fehler"; error: string | null } | null;
 }) {
@@ -63,7 +67,11 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
   const items = current && "items" in current ? current.items : null;
   const canShare = !!items && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: items.map(i => i.file) });
 
+  // Instagram übernimmt beim Teilen nur die Bilder, der Text liegt darum schon in der Zwischenablage
+  const shareText = captions.find(t => t.channel === left[0]?.id && t.key === left[0].id)?.text ?? "";
   async function share() {
+    // Nicht abwarten: Teilen geht nur direkt nach dem Tippen
+    if (shareText) void navigator.clipboard?.writeText(shareText).then(() => toast.success("Text kopiert. Füge ihn beim Posten ein."), () => toast.error("Der Text ließ sich nicht kopieren. Kopiere ihn weiter unten."));
     try { await navigator.share({ files: items!.map(i => i.file) }); }
     catch (err) { if (!(err instanceof DOMException && err.name === "AbortError")) toast.error("Teilen hat nicht geklappt. Speichere die Bilder stattdessen."); }
   }
@@ -106,10 +114,10 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
               {items.map((it, i) => <li key={it.url} className="shrink-0"><img src={it.url} alt={`Bild ${i + 1} von ${items.length}`} className="h-72 w-auto rounded-control border border-line" /></li>)}
             </ul>
             <div className="flex flex-wrap gap-2">
-              {canShare && <Button size="lg" icon={<Send className="size-4" />} onClick={share}>Teilen</Button>}
+              {canShare && <Button size="lg" icon={<Send className="size-4" />} onClick={share}>{shareText ? "Text kopieren und Bilder teilen" : "Bilder teilen"}</Button>}
               <Button size="lg" variant={canShare ? "secondary" : "primary"} icon={<Download className="size-4" />} onClick={download}>{items.length === 1 ? "Bild speichern" : "Alle Bilder speichern"}</Button>
             </div>
-            <p className="text-sm text-muted">{canShare ? "Über „Teilen“ landen die Bilder direkt in der App oder in deinen Fotos. " : ""}{poll ? "Setz beim Posten den Umfrage-Sticker auf das Bild." : ""}</p>
+            <p className="text-sm text-muted">{canShare ? "Beim Teilen wählst du die App oder speicherst die Bilder in deinen Fotos. " : ""}{poll ? "Setz beim Posten den Umfrage-Sticker auf das Bild." : ""}</p>
           </>
         )}
         <details className="rounded-card border border-line bg-surface p-4">
@@ -121,14 +129,15 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
       <section aria-labelledby="posten" className="space-y-3">
         <div>
           <h2 id="posten" className="text-lg font-bold text-fg">2. Posten und abhaken</h2>
-          <p className="text-sm text-muted" aria-live="polite">{!left.length ? "Überall gepostet." : done.length ? `Fehlt noch: ${left.map(c => c.label).join(", ")}` : "Hake jeden Kanal ab, sobald der Beitrag dort steht."}</p>
+          <p className="text-sm text-muted" aria-live="polite">{!left.length ? (ahead ? "Überall vorgeplant." : "Überall gepostet.") : done.length ? `Fehlt noch: ${left.map(c => c.label).join(", ")}` : "Hake jeden Kanal ab, sobald der Beitrag dort steht."}</p>
+          {upcoming && left.length > 0 && <p className="mt-1 text-sm text-muted">Du kannst den Beitrag auch jetzt schon in der App des Kanals für den Termin einplanen. Tipp dann auf „Ist vorgeplant“.</p>}
         </div>
         <ul className="space-y-3">
           {CHANNELS.filter(c => channels.includes(c.id)).map(c => {
             const ready = done.includes(c.id);
             return (
               <li key={c.id} className="space-y-3 rounded-card border border-line bg-surface p-4">
-                <h3 className="flex items-center gap-2 font-bold text-fg">{c.label}{ready && <span className="inline-flex items-center gap-1 text-sm font-semibold text-success"><Check className="size-4" /> Gepostet</span>}</h3>
+                <h3 className="flex items-center gap-2 font-bold text-fg">{c.label}{ready && <span className="inline-flex items-center gap-1 text-sm font-semibold text-success"><Check className="size-4" /> {ahead ? "Vorgeplant" : "Gepostet"}</span>}</h3>
                 {!ready && captions.filter(t => t.channel === c.id).map(t => (
                   <div key={t.key} className="space-y-1 rounded-control bg-surface-2 p-3">
                     <div className="flex items-center justify-between gap-2">
@@ -139,10 +148,11 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
                   </div>
                 ))}
                 <div className="flex flex-wrap gap-2">
-                  {ready ? <Button size="lg" variant="ghost" loading={busy === c.id} disabled={!!busy} onClick={() => mark(c.id, { done: { channel: c.id, on: false } }, "Zurückgenommen")} aria-label={`Auf ${c.label} doch nicht gepostet`}>Doch nicht gepostet</Button> : (
+                  {ready ? <Button size="lg" variant="ghost" loading={busy === c.id} disabled={!!busy} onClick={() => mark(c.id, { done: { channel: c.id, on: false } }, "Zurückgenommen")} aria-label={`Auf ${c.label} doch nicht gepostet`}>{ahead ? "Doch nicht vorgeplant" : "Doch nicht gepostet"}</Button> : (
                     <>
                       <a href={c.href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "lg")}>{c.label} öffnen</a>
                       <Button size="lg" loading={busy === c.id} disabled={!!busy || (c.id === "instagram" && instagram?.state === "laeuft")} onClick={() => mark(c.id, { done: { channel: c.id, on: true } }, `Auf ${c.label} abgehakt`)} aria-label={`Auf ${c.label} gepostet`}>Ist gepostet</Button>
+                      {upcoming && <Button size="lg" variant="secondary" disabled={!!busy || (c.id === "instagram" && instagram?.state === "laeuft")} onClick={() => mark(c.id, { done: { channel: c.id, on: true, planned: true } }, `Auf ${c.label} als vorgeplant abgehakt`)} aria-label={`Auf ${c.label} vorgeplant`}>Ist vorgeplant</Button>}
                       {channels.length > 1 && <Button size="lg" variant="ghost" disabled={!!busy} onClick={() => mark(`weg-${c.id}`, { channels: channels.filter(x => x !== c.id) }, `${c.label} ist für diesen Beitrag raus`)} aria-label={`Auf ${c.label} nicht posten`}>Hier nicht posten</Button>}
                     </>
                   )}

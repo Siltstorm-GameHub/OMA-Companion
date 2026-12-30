@@ -16,7 +16,13 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
   await requireRole("admin");
   const post = await prisma.contentPost.findUnique({ where: { id: (await params).id } });
   if (!post || !isSeriesId(post.series)) notFound();
-  const [settings, blockedMap] = await Promise.all([getContentSettings(), blockedPeople([post])]);
+  const now = new Date();
+  const [settings, blockedMap, next] = await Promise.all([
+    getContentSettings(), blockedPeople([post]),
+    // Zum Durcharbeiten: der nächste freigegebene Beitrag nach diesem
+    prisma.contentPost.findFirst({ where: { id: { not: post.id }, approvedAt: { not: null }, publishedAt: null, scheduledAt: { gt: post.scheduledAt ?? now } }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true } }),
+  ]);
+  const ahead = !!post.publishedAt && post.publishedAt > now;
   const blocked = blockedMap.get(post.id)!;
   const def = seriesById(post.series)!;
   const channels = channelsOf(post);
@@ -24,7 +30,7 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
   const done = post.publishedAt && !post.doneOn.length ? channels : cleanChannels(post.doneOn);
   // Automatisch auf Instagram geht 4:5; ist das erledigt, fehlen nur noch die Hochkant-Kanäle
   const format = done.includes("instagram") && done.length < channels.length ? "portrait" : post.instagram ? "post" : def.format;
-  const when = post.publishedAt ? `Gepostet am ${formatBerlinDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" })}`
+  const when = post.publishedAt ? `${ahead ? "Vorgeplant für" : "Gepostet am"} ${formatBerlinDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" })}`
     : post.scheduledAt ? `Geplant für ${formatBerlinDateTime(post.scheduledAt, { dateStyle: "medium", timeStyle: "short" })}` : "Ohne Termin";
   return (
     <div className="max-w-3xl space-y-6">
@@ -44,9 +50,10 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
         </div>
       ) : (
         <PostHandover id={post.id} slideCount={postSlides(post).length} defaultFormat={format} version={post.updatedAt.getTime()} poll={post.series === "entscheide"}
-          captions={postCaptions(post, settings.link)} channels={channels} done={done} publishedUrl={post.publishedUrl ?? ""}
+          captions={postCaptions(post, settings.link)} channels={channels} done={done} ahead={ahead} upcoming={!!post.scheduledAt && post.scheduledAt > now} publishedUrl={post.publishedUrl ?? ""}
           instagram={post.igState === "fertig" || post.igState === "laeuft" || igFailed(post) ? { state: post.igState as "fertig" | "laeuft" | "fehler", error: post.igError } : null} />
       )}
+      {next && <Link href={`/admin/redaktion/${next.id}/posten`} className={buttonClasses("secondary", "lg")}>Nächster Beitrag: {next.title} ({formatBerlinDateTime(next.scheduledAt!, { weekday: "short", day: "numeric", month: "numeric" })})</Link>}
     </div>
   );
 }

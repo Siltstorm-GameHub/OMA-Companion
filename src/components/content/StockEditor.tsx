@@ -7,12 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { FIELD_CLASSES } from "@/components/ui/field-styles";
 import { Modal } from "@/components/ui/Modal";
+import type { StockRow } from "@/lib/content/autopilot";
 import { OUTRO } from "@/lib/content/series";
 import { CAPTION_MAX, HASHTAGS_MAX, seriesById, TITLE_MAX, type ContentSettings, type ContentSlide } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import { FieldInput, input } from "./fields";
 import ScaledSeries from "./ScaledSeries";
-import type { StockRow } from "./StockBoard";
 
 /** Texte eines Themas im Vorrat ändern. Aufbau und Anzahl der Bilder bleiben. */
 export default function StockEditor({ row, settings, onClose }: { row: StockRow; settings: ContentSettings; onClose: () => void }) {

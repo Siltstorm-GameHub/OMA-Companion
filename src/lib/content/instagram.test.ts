@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { igLogin, igPrepare, igPublish, InstagramError, parseIg, type Fetch } from "./instagram";
+import { cleanIgApp } from "./instagram-account";
+import { igAuthorizeUrl, igLogin, igPrepare, igPublish, InstagramError, parseIg, type Fetch } from "./instagram";
 
 const access = { igId: "17841400000000001", token: "geheim" };
 type Call = { url: string; body: Record<string, unknown> | null };
@@ -56,4 +57,17 @@ test("Anmeldung: Antworten mit und ohne data-Hülle, fehlendes Recht wird gemeld
   const l = await igLogin({ id: "1", secret: "s" }, "code#_", "https://x/cb", ok.deps.fetch);
   assert.deepEqual([l.igId, l.username, l.token], ["17841400000000001", "oma", "lang"]);
   await assert.rejects(igLogin({ id: "1", secret: "s" }, "code", "https://x/cb", run("instagram_business_basic").deps.fetch), /Veröffentlichen fehlt/);
+});
+
+test("Kontowechsel erzwingt eine neue Anmeldung, die erste nicht", () => {
+  assert.equal(new URL(igAuthorizeUrl("1", "https://a.b/c", "s", true)).searchParams.get("force_reauth"), "true");
+  assert.equal(new URL(igAuthorizeUrl("1", "https://a.b/c", "s")).searchParams.has("force_reauth"), false);
+});
+
+test("Zugangsdaten der Meta-App: Leerzeichen weg, Vertauschtes und Unvollständiges fällt auf", () => {
+  const secret = "0123456789abcdef0123456789abcdef";
+  assert.deepEqual(cleanIgApp(" 1234567890 ", ` ${secret}\n`), { id: "1234567890", secret });
+  assert.match(cleanIgApp(secret, "1234567890") as string, /App-ID/);
+  assert.match(cleanIgApp("1234567890", "••••••••") as string, /App-Secret/);
+  assert.match(cleanIgApp(undefined, undefined) as string, /App-ID/);
 });

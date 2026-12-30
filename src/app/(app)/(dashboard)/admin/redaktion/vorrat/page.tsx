@@ -2,19 +2,16 @@ import Link from "next/link";
 import { requireRole } from "@/lib/roles";
 import { ArrowLeft } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
-import StockBoard, { type StockRow } from "@/components/content/StockBoard";
-import { stockHash } from "@/lib/content/autopilot";
+import StockBoard from "@/components/content/StockBoard";
+import { stockRow } from "@/lib/content/autopilot";
 import { loadStock } from "@/lib/content/autopilot-run";
-import { withKeys } from "@/lib/content/series";
 import { getContentSettings } from "@/lib/content/service";
 
 /** Textvorrat: Themen freigeben, streichen und umschreiben. Daraus postet der Autopilot. */
 export default async function VorratPage() {
   await requireRole("admin");
   const [stock, settings] = await Promise.all([loadStock(), getContentSettings()]);
-  const rows: StockRow[] = stock.entries.map(({ item: i, state, edited }) => ({
-    key: i.key, hash: stockHash(i), series: i.series, title: i.title, caption: i.caption, hashtags: i.hashtags, slides: withKeys(i.slides), state, edited, planned: stock.used.has(i.key), occasion: i.occasion?.name ?? null,
-  }));
+  const rows = stock.entries.map(e => stockRow(e, stock.used.has(e.item.key)));
   return (
     <div className="space-y-6">
       <div className="space-y-2">

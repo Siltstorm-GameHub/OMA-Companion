@@ -4,15 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { igRefresh, type IgAccess, type IgLogin } from "./instagram";
 
 /** Verbundenes Instagram-Konto der Community. Das Zugriffstoken liegt AES-256-GCM-verschlüsselt (Schlüssel aus AUTH_SECRET) in BotConfig. */
-const KEY = "content_instagram";
+const KEY = "content_instagram", APP_KEY = "content_instagram_app";
 export const IG_STATE_COOKIE = "oma_ig_state";
 /** Muss in der Meta-App als Weiterleitungsadresse eingetragen sein */
 export const igRedirectUri = () => `${appBaseUrl()}/api/admin/content/instagram/callback`;
-export function igApp(): { id: string; secret: string } | null {
-  const id = process.env.INSTAGRAM_APP_ID?.trim(), secret = process.env.INSTAGRAM_APP_SECRET?.trim();
-  return id && secret ? { id, secret } : null;
-}
-
 interface Stored { igId: string; username: string; accountType: string; sealed: string; expiresAt: string; refreshedAt: string; warnedAt?: string }
 export interface IgAccount { username: string; accountType: string; expiresAt: Date; valid: boolean }
 
@@ -33,6 +28,29 @@ export function unsealToken(value: string): string | null {
     d.setAuthTag(tag);
     return Buffer.concat([d.update(data), d.final()]).toString("utf8") || null;
   } catch { return null; }
+}
+
+export interface IgApp { id: string; secret: string }
+/** Eingegebene Zugangsdaten prüfen; Rückgabe ist die Meldung für den Admin oder die bereinigten Werte */
+export function cleanIgApp(id: unknown, secret: unknown): IgApp | string {
+  const a = typeof id === "string" ? id.trim() : "", b = typeof secret === "string" ? secret.trim() : "";
+  if (!/^\d{8,25}$/.test(a)) return "Die App-ID besteht nur aus Ziffern. Kopiere die „Instagram App ID“, nicht den Namen der App.";
+  if (!/^[a-f0-9]{32}$/i.test(b)) return "Das App-Secret hat 32 Zeichen aus Ziffern und den Buchstaben a bis f. Klick bei Meta erst auf „Anzeigen“ und kopiere es dann.";
+  return { id: a, secret: b };
+}
+/** Zugangsdaten der Meta-App: auf der Autopilot-Seite eingetragen, sonst aus der Umgebung */
+export async function igApp(): Promise<IgApp | null> {
+  const row = await prisma.botConfig.findUnique({ where: { key: APP_KEY } });
+  if (row) try {
+    const v = JSON.parse(row.value) as { id?: unknown; sealed?: unknown }, secret = typeof v.sealed === "string" ? unsealToken(v.sealed) : null;
+    if (typeof v.id === "string" && secret) return { id: v.id, secret };
+  } catch { /* unlesbar = nicht eingetragen */ }
+  const id = process.env.INSTAGRAM_APP_ID?.trim(), secret = process.env.INSTAGRAM_APP_SECRET?.trim();
+  return id && secret ? { id, secret } : null;
+}
+export async function saveIgApp(app: IgApp): Promise<void> {
+  const value = JSON.stringify({ id: app.id, sealed: sealToken(app.secret) });
+  await prisma.botConfig.upsert({ where: { key: APP_KEY }, create: { key: APP_KEY, value }, update: { value } });
 }
 
 async function load(): Promise<Stored | null> {

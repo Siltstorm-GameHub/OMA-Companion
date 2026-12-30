@@ -15,6 +15,14 @@ export const Pic = ({ src, w, h, style }: { src: string; w: number; h: number; s
   <img src={src} alt="" width={Math.round(w)} height={Math.round(h)} style={{ width: Math.round(w), height: Math.round(h), objectFit: "cover", flexShrink: 0, ...style }} />
 );
 
+/**
+ * Unser Logo auf weißer Scheibe. Das Logo bleibt immer unverändert: nichts davor, nichts daran, kein Beschnitt.
+ * Seine Pinselstriche reichen über den Kreis hinaus, darum liegt es verkleinert in der Scheibe.
+ */
+export const LogoDisc = ({ src, size, style }: { src: string; size: number; style?: CSSProperties }) => (
+  <div style={{ display: "flex", width: size, height: size, borderRadius: size / 2, background: "#ffffff", alignItems: "center", justifyContent: "center", flexShrink: 0, ...style }}><Pic src={src} w={size * 0.84} h={size * 0.84} /></div>
+);
+
 /** Zackenstern als Vektor */
 export function Burst({ w, h, fill, stroke, points = 16, inner = 0.76, line = 10 }: { w: number; h: number; fill: string; stroke?: string; points?: number; inner?: number; line?: number }) {
   const pts = Array.from({ length: points * 2 }, (_, i) => {

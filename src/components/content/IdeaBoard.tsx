@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import type { StockRow } from "@/lib/content/autopilot";
 import { SERIES, withKeys, type SeriesId } from "@/lib/content/series";
 import type { Suggestion, SuggestionKind } from "@/lib/content/suggestions";
 import type { ContentSettings } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import ScaledSeries from "./ScaledSeries";
+import StockEditor from "./StockEditor";
 
 const KINDS: { id: SuggestionKind; label: string }[] = [
   { id: "community", label: "Aus der Community" }, { id: "spiele", label: "Aus Spieleshops und Spieleliste" }, { id: "anlass", label: "Anlässe" }, { id: "thema", label: "Passt immer" },
@@ -17,6 +19,7 @@ const KINDS: { id: SuggestionKind; label: string }[] = [
 export default function IdeaBoard({ suggestions, settings, day }: { suggestions: Suggestion[]; settings: ContentSettings; day: string | null }) {
   const router = useRouter();
   const [gone, setGone] = useState<string[]>([]);
+  const [editing, setEditing] = useState<StockRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function create(key: string, body: Record<string, unknown>) {
@@ -59,6 +62,7 @@ export default function IdeaBoard({ suggestions, settings, day }: { suggestions:
                       </div>
                       <div className="mt-auto flex flex-wrap gap-1">
                         <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
+                        {s.stock && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setEditing(s.stock!)} aria-label={`Vorlage „${s.title}“ ändern`}>Vorlage ändern</Button>}
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "spaeter")} aria-label={`„${s.title}“ später zeigen`}>Später</Button>
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "weg")} aria-label={`„${s.title}“ entfernen`}>Entfernen</Button>
                       </div>
@@ -70,6 +74,8 @@ export default function IdeaBoard({ suggestions, settings, day }: { suggestions:
           </section>
         );
       })}
+
+      {editing && <StockEditor key={editing.key} row={editing} settings={settings} onClose={() => setEditing(null)} />}
 
       <section aria-labelledby="serien" className="space-y-3">
         <h2 id="serien" className="text-lg font-bold text-fg">Mit eigenem Inhalt starten</h2>

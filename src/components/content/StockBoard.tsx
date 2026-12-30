@@ -4,14 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
-import type { StockState } from "@/lib/content/autopilot";
-import { OUTRO, type SeriesId } from "@/lib/content/series";
-import { seriesById, type ContentSettings, type ContentSlide } from "@/lib/content/types";
+import type { StockRow, StockState } from "@/lib/content/autopilot";
+import { OUTRO } from "@/lib/content/series";
+import { seriesById, type ContentSettings } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import ScaledSeries from "./ScaledSeries";
 import StockEditor from "./StockEditor";
 
-export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; hashtags: string; slides: ContentSlide[]; state: StockState; edited: boolean; planned: boolean; occasion: string | null }
 const VIEWS: { id: StockState; label: string }[] = [{ id: "neu", label: "Neu" }, { id: "frei", label: "Freigegeben" }, { id: "gestrichen", label: "Gestrichen" }];
 const OCCASION = "anlaesse";
 
