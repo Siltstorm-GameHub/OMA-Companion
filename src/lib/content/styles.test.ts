@@ -39,6 +39,7 @@ test("cleanLook: Unbekanntes fällt weg, eine unbekannte Farbe wird zur ersten",
   assert.deepEqual(cleanLook({ look: "comic", tone: "x" }), { look: "comic", tone: "tuerkis" });
   assert.deepEqual(parseLooks(JSON.stringify({ kennst: comic, fremd: comic, haus: { look: "x" } })), { kennst: comic });
   assert.deepEqual(parseLooks("kaputt"), {});
+  assert.deepEqual(parseLooks(JSON.stringify({ original: comic })), { original: comic });
 });
 
 test("das Design steht nach der Prüfung auf jeder Folie und geht auf das Schlussbild über", () => {

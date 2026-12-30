@@ -120,16 +120,19 @@ export function withLook<S extends Pick<ContentSlide, "look" | "tone">>(slides: 
   return slides.map(s => { const { look: _l, tone: _t, ...rest } = s; void _l; void _t; return { ...rest, ...(l ?? {}) } as S; });
 }
 
-/** Beiträge zu OMA Originals bekommen von selbst dieses Design, vor der Voreinstellung der Serie */
+/** Vorgabe für Beiträge zu OMA Originals, geht der Voreinstellung der Serie vor. Änderbar wie bei einer Serie, Schlüssel „original“. */
 export const ORIGINAL_LOOK: Look = { look: "original", tone: "logo" };
 
 /** Voreinstellung je Serie (BotConfig): gilt für alle Ideen der Serie ohne eigene Wahl */
 export const LOOKS_KEY = "content_looks";
-export type SeriesLooks = Partial<Record<SeriesId, Look>>;
+export type LookKey = SeriesId | "original";
+export type SeriesLooks = Partial<Record<LookKey, Look>>;
+export const isLookKey = (v: unknown): v is LookKey => v === "original" || (typeof v === "string" && Object.hasOwn(NATIVE_STYLE, v));
+export const baseLook = (key: LookKey): Look => (key === "original" ? ORIGINAL_LOOK : nativeLook(key));
 export function parseLooks(json: string | null | undefined): SeriesLooks {
   let v: Record<string, unknown> = {};
   try { v = JSON.parse(json ?? "{}") ?? {}; } catch { /* unlesbar = keine Voreinstellung */ }
-  return Object.fromEntries((Object.keys(NATIVE_STYLE) as SeriesId[]).flatMap(id => { const l = cleanLook(v[id]); return l ? [[id, l]] : []; }));
+  return Object.fromEntries([...(Object.keys(NATIVE_STYLE) as SeriesId[]), "original" as const].flatMap(id => { const l = cleanLook(v[id]); return l ? [[id, l]] : []; }));
 }
 /** Folien ohne eigene Wahl bekommen die Voreinstellung ihrer Serie */
 export const applyLooks = <S extends Pick<ContentSlide, "look" | "tone">>(series: SeriesId, slides: S[], looks: SeriesLooks): S[] => (ownLook(slides) || !looks[series] ? slides : withLook(slides, looks[series]!));

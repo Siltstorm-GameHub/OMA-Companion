@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { OmaOriginalSeal } from "@/components/OmaOriginalMark";
 import { Button } from "@/components/ui/Button";
 import type { StockRow } from "@/lib/content/autopilot";
 import { SERIES, withKeys, type SeriesId } from "@/lib/content/series";
 import type { Suggestion, SuggestionKind } from "@/lib/content/suggestions";
-import { applyLooks, type SeriesLooks } from "@/lib/content/styles";
+import { applyLooks, type LookKey, type SeriesLooks } from "@/lib/content/styles";
 import type { ContentSettings, ContentSlide } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import ScaledSeries from "./ScaledSeries";
@@ -22,7 +23,7 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
   const router = useRouter();
   const [gone, setGone] = useState<string[]>([]);
   const [editing, setEditing] = useState<StockRow | null>(null);
-  const [styling, setStyling] = useState<{ series: SeriesId; slide: ContentSlide } | null>(null);
+  const [styling, setStyling] = useState<{ series: SeriesId; lookKey: LookKey; slide: ContentSlide } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function create(key: string, body: Record<string, unknown>) {
@@ -55,18 +56,19 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
               {list.map(s => {
                 const def = SERIES.find(x => x.id === s.series)!;
                 return (
-                  <li key={s.key} className="flex gap-3 rounded-card border border-line bg-surface p-3">
+                  <li key={s.key} className={`flex gap-3 rounded-card border p-3 ${s.original ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}>
                     <ScaledSeries series={s.series} slide={s.slides[0]} format="post" position={{ index: 0, total: s.slides.length }} settings={settings} className="w-28 shrink-0 self-start rounded-control" />
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div>
-                        <p className="text-xs text-muted">{def.name}{s.original ? " · OMA Original" : ""} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
+                        {s.original && <OmaOriginalSeal className="mb-2" />}
+                        <p className="text-xs text-muted">{def.name} · {s.slides.length === 1 ? "1 Bild" : `${s.slides.length} Bilder`}</p>
                         <h3 className="break-words text-sm font-bold text-fg">{s.title}</h3>
                         <p className="mt-1 text-sm text-muted">{s.why}</p>
                       </div>
                       <div className="mt-auto flex flex-wrap gap-1">
                         <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
                         {s.stock && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setEditing(s.stock!)} aria-label={`Vorlage „${s.title}“ ändern`}>Vorlage ändern</Button>}
-                        {!s.stock && !s.original && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setStyling({ series: s.series, slide: s.slides[0] })} aria-label={`Design der Serie „${def.name}“ ändern`}>Design der Serie</Button>}
+                        {!s.stock && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setStyling({ series: s.series, lookKey: s.original ? "original" : s.series, slide: s.slides[0] })} aria-label={s.original ? "Design der OMA Originals ändern" : `Design der Serie „${def.name}“ ändern`}>{s.original ? "Design der Originals" : "Design der Serie"}</Button>}
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "spaeter")} aria-label={`„${s.title}“ später zeigen`}>Später</Button>
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "weg")} aria-label={`„${s.title}“ entfernen`}>Entfernen</Button>
                       </div>
@@ -80,7 +82,7 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
       })}
 
       {editing && <StockEditor key={editing.key} row={editing} settings={settings} onClose={() => setEditing(null)} />}
-      {styling && <SeriesLookDialog key={styling.series} series={styling.series} slide={styling.slide} current={looks[styling.series]} settings={settings} onClose={() => setStyling(null)} />}
+      {styling && <SeriesLookDialog key={styling.lookKey} series={styling.series} lookKey={styling.lookKey} slide={styling.slide} current={looks[styling.lookKey]} settings={settings} onClose={() => setStyling(null)} />}
 
       <section aria-labelledby="serien" className="space-y-3">
         <div>
@@ -96,7 +98,7 @@ export default function IdeaBoard({ suggestions, settings, day, looks }: { sugge
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <h3 className="text-sm font-bold text-fg">{s.name}</h3>
                   <p className="text-sm text-muted">{s.about}</p>
-                  <div className="mt-auto flex flex-wrap gap-1"><Button size="sm" variant="secondary" loading={busy === s.id} disabled={!!busy} onClick={() => create(s.id, { series: s.id })} aria-label={`Beitrag in „${s.name}“ anlegen`}>Anlegen</Button><Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setStyling({ series: s.id, slide: slides[0] })} aria-label={`Design der Serie „${s.name}“ ändern`}>Design ändern</Button></div>
+                  <div className="mt-auto flex flex-wrap gap-1"><Button size="sm" variant="secondary" loading={busy === s.id} disabled={!!busy} onClick={() => create(s.id, { series: s.id })} aria-label={`Beitrag in „${s.name}“ anlegen`}>Anlegen</Button><Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setStyling({ series: s.id, lookKey: s.id, slide: slides[0] })} aria-label={`Design der Serie „${s.name}“ ändern`}>Design ändern</Button></div>
                 </div>
               </li>
             );

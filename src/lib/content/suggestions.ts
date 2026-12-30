@@ -11,7 +11,7 @@ import { variant } from "./captions";
 import { pickThemes } from "./pick";
 import { withKeys, type SeriesId } from "./series";
 import { getSeriesLooks } from "./service";
-import { applyLooks, ORIGINAL_LOOK, withLook } from "./styles";
+import { applyLooks, ORIGINAL_LOOK, withLook, type SeriesLooks } from "./styles";
 import { isContentImage, seriesById, type ContentSlide } from "./types";
 
 /**
@@ -47,14 +47,15 @@ const clock = (d: Date) => formatBerlinTime(d, { hour: "2-digit", minute: "2-dig
 
 const eventSelect = { id: true, title: true, game: true, startAt: true, coverImageUrl: true, maxPlayers: true, omaOriginal: true, series: { select: { omaOriginal: true, fixedGame: true } }, _count: { select: { registrations: { where: { role: "player" } } } } } as const;
 
-async function communitySuggestions(now: Date): Promise<Suggestion[]> {
+async function communitySuggestions(now: Date, looks: Promise<SeriesLooks>): Promise<Suggestion[]> {
   const [next, past] = await Promise.all([
     prisma.event.findMany({ where: { ...visibleEvent, squadId: null, status: "open", startAt: { gt: new Date(now.getTime() + 0.5 * DAY), lt: new Date(now.getTime() + 14 * DAY) } }, select: eventSelect, orderBy: { startAt: "asc" }, take: 4 }),
     prisma.event.findMany({ where: { ...visibleEvent, completedAt: { not: null }, startAt: { gt: new Date(now.getTime() - 10 * DAY), lt: now } }, select: eventSelect, orderBy: { startAt: "desc" }, take: 3 }),
   ]);
   const cover = async (e: { coverImageUrl: string | null; game: string | null }) => pic(e.coverImageUrl ?? (e.game ? await getGameCoverUrlAsync(e.game).catch(() => null) : null));
   const steps = seriesById("komm")!.start[1];
-  const branded = (e: Parameters<typeof isOmaOriginal>[0], s: Suggestion): Suggestion => (isOmaOriginal(e) ? { ...s, original: true, slides: withLook(s.slides, ORIGINAL_LOOK) } : s);
+  const originalLook = (await looks).original ?? ORIGINAL_LOOK;
+  const branded = (e: Parameters<typeof isOmaOriginal>[0], s: Suggestion): Suggestion => (isOmaOriginal(e) ? { ...s, original: true, slides: withLook(s.slides, originalLook) } : s);
   return Promise.all([
     ...next.map(async e => branded(e, make("community", `event:${e.id}`, "komm", e.title, `Startet ${weekday(e.startAt)}, ${formatBerlinDate(e.startAt, { day: "numeric", month: "long" })}.`, [
       { layout: "karte", ...(await cover(e)), f: { titel: cut(e.title, 40), termin: `${weekday(e.startAt)}, ${clock(e.startAt)} Uhr`, text: `${e.game && !e.title.includes(e.game) ? `Gespielt wird ${cut(e.game, 30)}.\n` : ""}Eintritt frei. Können nicht nötig.` } }, steps]))),
@@ -111,13 +112,14 @@ async function anniversaries(now: Date): Promise<Suggestion[]> {
 export async function getSuggestions(now = new Date()): Promise<{ list: Suggestion[]; failed: string[] }> {
   const failed: string[] = [];
   const safe = (name: string, load: Promise<Suggestion[]>) => load.catch(err => { console.error(`[redaktion] Vorschläge: ${name}`, err); failed.push(name); return [] as Suggestion[]; });
+  const seriesLooks = getSeriesLooks();
   const [community, free, menu, birthdays, posts, choices, stockRows, looks] = await Promise.all([
-    safe("Community", communitySuggestions(now)),
+    safe("Community", communitySuggestions(now, seriesLooks)),
     safe("Gratis-Spiele", getDiscoverItems().then(items => freeGames(items, now))),
     safe("Spieleliste", listMenu(now)),
     safe("Spielegeburtstage", anniversaries(now)),
     prisma.contentPost.findMany({ select: { sourceKey: true, series: true, scheduledAt: true, publishedAt: true, createdAt: true } }),
-    prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(), getSeriesLooks(),
+    prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(), seriesLooks,
   ]);
   // Eigene Fassungen aus dem Textvorrat gelten auch hier
   const stock = new Map(resolveStock(stockRows, looks).map(e => [e.item.key, e]));
