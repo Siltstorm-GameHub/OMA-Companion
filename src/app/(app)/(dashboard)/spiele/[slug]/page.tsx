@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
+import { hasRight } from "@/lib/extra-rights";
 import { prisma } from "@/lib/prisma";
 import { getGameDetail, listSimilarGames, onlineAmong } from "@/lib/games/service";
 import { getPageScreenshots } from "@/lib/games/card-extras";
@@ -69,7 +70,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
   const member = approved && !!user;
   const [serverFit, openTip, similar, online, nextCount] = await Promise.all([
     // OMA-Server: server-tauglich? Zusagen ("Ich wäre dabei")
-    member ? getGameServerFit(game, { id: user.id, isModerator }) : null,
+    member ? getGameServerFit(game, { id: user.id, isModerator: isModerator || hasRight(user, "servers") }) : null,
     // Offene Empfehlung für den GameSwipe-Drop der Woche?
     member ? prisma.gameTip.findFirst({ where: { gameId: game.id, status: { in: ["pending", "approved"] } }, select: { status: true } }) : null,
     listSimilarGames(game, user?.id),

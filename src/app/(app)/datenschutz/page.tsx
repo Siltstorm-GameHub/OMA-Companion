@@ -58,7 +58,7 @@ export default function DatenschutzPage() {
           (nur für Admins sichtbar)
         </li>
         <li>Zeitpunkt deiner letzten Aktivität (für den Online-Status)</li>
-        <li>Spenden in den Community-Pool (Betrag und Monat; nur für Admins sichtbar)</li>
+        <li>Spenden in den Community-Pool (Betrag und Monat; nur für Admins und den Kassenwart sichtbar)</li>
       </ul>
 
       <h3>Freiwillige Profilangaben</h3>
@@ -236,6 +236,8 @@ export default function DatenschutzPage() {
         <Link href="/profile?tab=settings#account">Profil unter „Konto &amp; Daten“</Link>: Dort lädst du alle gespeicherten
         Daten herunter oder löschst dein Konto. Beim Löschen werden alle persönlichen Angaben entfernt;
         Turnierergebnisse und Beiträge bleiben für die Community anonym als „Gelöschtes Mitglied“ erhalten.
+        Damit dich der Abgleich mit dem Discord-Server nicht wieder anlegt, speichern wir einen Fingerabdruck deiner
+        Discord-ID (einen Hashwert, nicht die ID selbst). Er wird gelöscht, sobald du dich wieder anmeldest.
         Für alles andere schreib uns an <LegalValue value={LEGAL.email} />.
       </p>
     </LegalPage>

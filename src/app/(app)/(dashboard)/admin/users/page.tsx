@@ -2,16 +2,18 @@ import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import AdminUsersClient from "./AdminUsersClient";
 import type { AdminUserRow } from "@/lib/admin-users";
+import { MEMBER_SYNC_KEY, parseMemberSyncRun } from "@/lib/member-sync-status";
 
 export default async function AdminUsersPage() {
   const me = await requireRole("admin");
 
+  const lastSync = await prisma.botConfig.findUnique({ where: { key: MEMBER_SYNC_KEY } });
   const rawUsers = await prisma.user.findMany({
     // Auf eigenen Wunsch gelöschte (anonymisierte) Konten gehören nicht mehr in die Verwaltung
     where: { deletedAt: null },
     select: {
       id: true, name: true, username: true, email: true,
-      image: true, role: true, points: true, rankPoints: true,
+      image: true, role: true, extraRights: true, points: true, rankPoints: true,
       discordId: true, createdAt: true, lastLoginAt: true, leftServerAt: true,
       _count: { select: { eventRegistrations: true } },
       // Nur prüfen ob irgendein Account existiert (kein access_token laden)
@@ -27,6 +29,7 @@ export default async function AdminUsersPage() {
     email: u.email,
     image: u.image,
     role: u.role,
+    extraRights: u.extraRights,
     points: u.points,
     rankPoints: u.rankPoints,
     discordId: u.discordId,
@@ -38,6 +41,6 @@ export default async function AdminUsersPage() {
   }));
 
   return (
-    <AdminUsersClient users={users} meId={me.id} />
+    <AdminUsersClient users={users} meId={me.id} lastSync={parseMemberSyncRun(lastSync?.value)} />
   );
 }

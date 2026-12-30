@@ -38,6 +38,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-30", feature: "events-verwalten", kind: "update",
+    title: "Kandidaten von Umfragen ausschließen",
+    text: "Bei deinen eigenen Events kannst du jetzt einzelne Mitglieder aus einer laufenden Umfrage nehmen, ohne sie für das ganze Event zu disqualifizieren. Schon abgegebene Stimmen für sie fallen weg, und wer so abgestimmt hat, kann neu wählen.",
+  },
+  {
+    date: "2026-12-30", feature: "profil", kind: "fix",
+    title: "Gelöschte Konten bleiben gelöscht",
+    text: "Löschst du dein Konto und bleibst auf dem Discord-Server, tauchst du nicht mehr von allein wieder in der App auf. Ein neues, leeres Konto gibt es nur, wenn du dich selbst wieder anmeldest.",
+  },
+  {
     date: "2026-12-30", feature: "funktionen", kind: "update",
     title: "Funktionen-Seite mit Bildern und weniger Text",
     text: "Die Seite „Funktionen“ ist übersichtlicher: Neuerungen sind nach Wochen sortiert und zeigen erst nur eine kurze Überschrift. Tipp sie an, um mehr zu lesen. Unter „Entdecken“ findest du alle Funktionen nach Bereichen und Antworten auf häufige Fragen.",

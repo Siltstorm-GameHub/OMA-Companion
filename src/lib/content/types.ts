@@ -3,6 +3,7 @@
  * Eine Folie besteht aus einem Aufbau (layout) der Serie und dessen Textfeldern; welche es gibt, steht in series.ts.
  */
 import { SERIES, type SeriesId } from "./series";
+import { ownLook, withLook } from "./styles";
 
 export type SlideText = Record<string, string>;
 
@@ -13,6 +14,9 @@ export interface ContentSlide {
   /** Wiederholte Einträge (Nachrichten, Spiele, Schritte …); ein Bild steht unter `image` */
   rows?: SlideText[];
   image?: string;
+  /** Gewählte Stilrichtung und Farbe (styles.ts), auf allen Folien gleich. Fehlt = Design der Serie */
+  look?: string;
+  tone?: string;
 }
 
 export const SLIDES_MAX = 10;
@@ -78,7 +82,8 @@ export function sanitizeSlides(series: SeriesId, raw: unknown): ContentSlide[] {
     if (layout.image && isContentImage(s.image)) slide.image = s.image;
     out.push(slide);
   }
-  return out;
+  const look = ownLook(raw.filter(r => r && typeof r === "object"));
+  return look ? withLook(out, look) : out;
 }
 
 export function parseSlides(series: string, json: string | null | undefined): ContentSlide[] {

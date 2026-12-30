@@ -1,11 +1,14 @@
 "use client";
-// Gleicht die Mitgliederliste mit dem Discord-Server ab. Das Ergebnis steht als eigene Zeile
+// Gleicht die Mitgliederliste mit dem Discord-Server ab (läuft auch jeden Montag von selbst, api/cron/member-sync).
+// Der letzte Lauf bzw. das Ergebnis steht als eigene Zeile
 // unter der Suchleiste (das Eltern-Element ist flex-wrap).
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "@/components/icons";
+import { relativeSince } from "@/lib/admin-users";
+import { memberSyncSummary, type MemberSyncRun } from "@/lib/member-sync-status";
 
-export default function SyncMembersButton() {
+export default function SyncMembersButton({ lastRun, now }: { lastRun: MemberSyncRun | null; now: number }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const router = useRouter();
@@ -17,16 +20,7 @@ export default function SyncMembersButton() {
       const res = await fetch("/api/admin/sync-members", { method: "POST" });
       const data = await res.json();
       if (data.success) {
-        const parts = [
-          `✅ ${data.total} Mitglieder`,
-          `${data.created} neu`,
-          `${data.updated} aktualisiert`,
-          data.merged > 0 ? `${data.merged} zusammengeführt` : null,
-          data.fixed  > 0 ? `${data.fixed} repariert`        : null,
-          data.markedLeft     > 0 ? `${data.markedLeft} als ausgetreten markiert` : null,
-          data.markedReturned > 0 ? `${data.markedReturned} zurückgekehrt`        : null,
-        ].filter(Boolean).join(" · ");
-        setResult(parts);
+        setResult(`✅ ${memberSyncSummary(data)}`);
         router.refresh();
       } else {
         setResult(`❌ ${data.error ?? "Abgleich fehlgeschlagen"}`);
@@ -46,6 +40,15 @@ export default function SyncMembersButton() {
         {loading ? "Gleicht ab …" : "Discord abgleichen"}
       </button>
       <p role="status" className={result ? "basis-full text-xs text-gray-400" : "sr-only"}>{result}</p>
+      {!result && (
+        <p className={`basis-full text-xs ${lastRun && !lastRun.ok ? "text-warning" : "text-gray-500"}`}>
+          {!lastRun
+            ? "Der Abgleich läuft jeden Montagmorgen automatisch."
+            : lastRun.ok
+              ? `Zuletzt ${lastRun.source === "auto" ? "automatisch" : "von Hand"} abgeglichen: ${relativeSince(lastRun.at, now)} · ${memberSyncSummary(lastRun.counts)}`
+              : `Letzter Abgleich fehlgeschlagen (${relativeSince(lastRun.at, now)}): ${lastRun.error}`}
+        </p>
+      )}
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { formatFixed } from "@/lib/format-number";
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
 // Admin: alle Spenden mit Beträgen
 export async function GET() {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const donations = await prisma.donation.findMany({
     include: { user: { select: { id: true, name: true, image: true } } },
     orderBy: [{ year: "desc" }, { month: "desc" }, { createdAt: "desc" }],
@@ -15,7 +15,7 @@ export async function GET() {
 
 // Admin: Spende eintragen
 export async function POST(req: NextRequest) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { userId, amount, month, year, note } = await req.json();
 
   if (!userId || !amount || !month || !year) {

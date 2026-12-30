@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { getStudioUser } from "@/lib/studio/auth";
+import { hasRight, type ExtraRight } from "@/lib/extra-rights";
 
 export type Role = "user" | "moderator" | "admin";
 
@@ -25,7 +26,7 @@ export async function getSessionUser() {
   // deletedAt: gelöschte Konten (src/lib/account-deletion.ts) gelten als nicht eingeloggt
   const user = await prisma.user.findFirst({
     where: { id: session.user.id, deletedAt: null },
-    select: { id: true, name: true, username: true, email: true, image: true, role: true, points: true, rankPoints: true },
+    select: { id: true, name: true, username: true, email: true, image: true, role: true, extraRights: true, points: true, rankPoints: true },
   });
   return user;
 }
@@ -43,6 +44,14 @@ export async function requireRole(minRole: Role) {
   if (!hasMinRole(user.role, minRole)) {
     redirect("/dashboard?error=unauthorized");
   }
+  return user;
+}
+
+/** Wie requireRole, aber für ein Zusatzrecht (lib/extra-rights.ts), z.B. den Kassenwart. */
+export async function requireRight(right: ExtraRight) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  if (!hasRight(user, right)) redirect("/dashboard?error=unauthorized");
   return user;
 }
 

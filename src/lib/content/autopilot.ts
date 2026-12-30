@@ -8,6 +8,7 @@ import { variant } from "./captions";
 import { normalizeHashtags } from "./plan";
 import { CAPTION_MAX, HASHTAGS_MAX, sanitizeSlides, seriesById, TITLE_MAX, type ContentSlide } from "./types";
 import { withKeys, type SeriesId } from "./series";
+import { applyLooks, nativeLook, ownLook, withLook, type Look, type SeriesLooks } from "./styles";
 import { THEMES } from "./themes";
 
 type Raw = Omit<ContentSlide, "key">;
@@ -51,14 +52,14 @@ export const STOCK: StockItem[] = (() => {
   return [...THEMES.filter(t => AUTO_SERIES.has(t.series)).map(t => add(`thema:${t.id}`, t)), ...OCCASIONS.map(o => add(`anlass:${o.id}`, o, o))];
 })();
 
-/** Kurze Prüfsumme der Fassung (FNV-1a), damit geänderte Texte neu freigegeben werden müssen */
+/** Kurze Prüfsumme der Fassung (FNV-1a), damit geänderte Texte neu freigegeben werden müssen. Stilrichtung und Farbe zählen nicht mit. */
 export function stockHash(i: Pick<StockItem, "title" | "slides" | "caption" | "hashtags">): string {
   let a = 0x811c9dc5, b = 0x1000193;
-  for (const c of JSON.stringify([i.title, i.slides, i.caption, i.hashtags])) { const n = c.codePointAt(0)!; a = Math.imul(a ^ n, 0x01000193) >>> 0; b = Math.imul(b ^ n, 0x5bd1e995) >>> 0; }
+  for (const c of JSON.stringify([i.title, withLook(i.slides, null), i.caption, i.hashtags])) { const n = c.codePointAt(0)!; a = Math.imul(a ^ n, 0x01000193) >>> 0; b = Math.imul(b ^ n, 0x5bd1e995) >>> 0; }
   return a.toString(36) + b.toString(36);
 }
 
-/** Eigene Fassung eines Themas: Texte geändert, Aufbau und Anzahl der Folien bleiben */
+/** Eigene Fassung eines Themas: Texte oder Design geändert, Aufbau und Anzahl der Folien bleiben */
 export type StockEdit = Pick<StockItem, "title" | "slides" | "caption" | "hashtags">;
 export function cleanStockEdit(item: StockItem, raw: unknown): StockEdit | null {
   const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -70,23 +71,24 @@ export function cleanStockEdit(item: StockItem, raw: unknown): StockEdit | null 
 }
 
 export type StockState = "neu" | "frei" | "gestrichen";
-export interface StockEntry { item: StockItem; state: StockState; edited: boolean }
+export interface StockEntry { item: StockItem; state: StockState; edited: boolean; /** Eigenes Design des Themas, null = wie die Serie */ own: Look | null; /** Design der Serie */ base: Look }
 /** Vorrat mit eigenen Fassungen und Entscheidungen */
-export function resolveStock(rows: { key: string; hash: string; ok: boolean; editJson?: string | null }[]): StockEntry[] {
+export function resolveStock(rows: { key: string; hash: string; ok: boolean; editJson?: string | null }[], looks: SeriesLooks = {}): StockEntry[] {
   const byKey = new Map(rows.map(r => [r.key, r]));
   return STOCK.map(base => {
     const r = byKey.get(base.key);
     let edit: StockEdit | null = null;
     if (r?.editJson) try { edit = cleanStockEdit(base, JSON.parse(r.editJson)); } catch { /* unlesbar = Fassung aus dem Code */ }
     const item = edit ? { ...base, ...edit } : base;
-    return { item, edited: !!edit, state: !r || r.hash !== stockHash(item) ? "neu" : r.ok ? "frei" : "gestrichen" };
+    const own = ownLook(item.slides);
+    return { item: { ...item, slides: applyLooks(item.series, item.slides, looks) }, own, base: looks[item.series] ?? nativeLook(item.series), edited: !!edit, state: !r || r.hash !== stockHash(item) ? "neu" : r.ok ? "frei" : "gestrichen" };
   });
 }
 
 /** Ein Thema des Vorrats für die Oberfläche */
-export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; hashtags: string; slides: ContentSlide[]; state: StockState; edited: boolean; planned: boolean; occasion: string | null }
-export const stockRow = ({ item: i, state, edited }: StockEntry, planned: boolean): StockRow => ({
-  key: i.key, hash: stockHash(i), series: i.series, title: i.title, caption: i.caption, hashtags: i.hashtags, slides: withKeys(i.slides), state, edited, planned, occasion: i.occasion?.name ?? null,
+export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; hashtags: string; slides: ContentSlide[]; state: StockState; edited: boolean; planned: boolean; occasion: string | null; own: Look | null; base: Look }
+export const stockRow = ({ item: i, state, edited, own, base }: StockEntry, planned: boolean): StockRow => ({
+  key: i.key, hash: stockHash(i), series: i.series, title: i.title, caption: i.caption, hashtags: i.hashtags, slides: withKeys(i.slides), state, edited, planned, occasion: i.occasion?.name ?? null, own, base,
 });
 
 // ── Planung ───────────────────────────────────────────────────────────────────────────────────────────────

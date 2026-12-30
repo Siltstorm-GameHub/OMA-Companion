@@ -8,7 +8,7 @@
  * vorhanden — alles andere bekommt einen neuen sinnvollen Default.
  */
 import { prisma } from "@/lib/prisma";
-import { EVENT_PERSONAL_RULES, NEWS_RULES, QUEST_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
+import { EVENT_PERSONAL_RULES, NEWS_RULES, QUEST_RULES, SERVER_RULES, type RuleSeed } from "@/lib/notification-rule-defaults";
 
 // Typ und die persönlichen Event-Meldungen (Check-in, Auslosung, …) liegen in src/lib, damit
 // notify-dispatch.ts sie auch ohne Seed-Lauf als Standard nutzen kann.
@@ -722,6 +722,7 @@ const RULES: RuleSeed[] = [
   ...EVENT_PERSONAL_RULES,
   ...QUEST_RULES,
   ...NEWS_RULES,
+  ...SERVER_RULES,
 ];
 
 async function main() {

@@ -12,7 +12,7 @@ import { Check, Copy, Download, Loader2, Send } from "@/components/icons";
 import type { Caption } from "@/lib/content/plan";
 import { CHANNELS, type ChannelId } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
-import type { ContentFormat } from "./SeriesCanvas";
+import type { ContentFormat } from "./kit";
 
 const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: "Beitrag 4:5" }, { key: "portrait", label: "Story oder Reel 9:16" }];
 type Loaded = { format: ContentFormat; items: { file: File; url: string }[] } | { format: ContentFormat; error: string };

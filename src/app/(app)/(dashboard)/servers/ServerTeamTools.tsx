@@ -1,5 +1,5 @@
 "use client";
-// Werkzeuge fürs Team (Mods/Admins) auf der Gameserver-Seite: Server anlegen und je Server-Karte
+// Werkzeuge fürs Team (Serverwarte und Admins) auf der Gameserver-Seite: Server anlegen und je Server-Karte
 // Bewerbungen, Bearbeiten, Online-Status und Löschen. Mitglieder sehen davon nichts, die API prüft die Rolle.
 import Link from "next/link";
 import { useState } from "react";

@@ -36,7 +36,6 @@ export default function CompletePolls({ ctx }: { ctx: EventComplete }) {
             <LivePollsPanel
               eventId={eventId}
               isAdmin={isAdmin}
-              isMod={isMod}
               readOnly={isFinishedSummary}
               registeredUsers={registeredUsers}
               spectatorUsers={spectatorUsers}

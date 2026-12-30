@@ -5,7 +5,8 @@ import { BRAND_LOGO } from "@/lib/brand";
 import type { SeriesId } from "@/lib/content/series";
 import type { ContentSettings, ContentSlide } from "@/lib/content/types";
 import "@/components/stories/looks.css";
-import SeriesCanvas, { CONTENT_SIZES, type ContentFormat } from "./SeriesCanvas";
+import { CONTENT_SIZES, type ContentFormat } from "./kit";
+import SeriesCanvas from "./SeriesCanvas";
 
 /** Folie der Redaktion in der App, auf die verfügbare Breite skaliert */
 export default function ScaledSeries({ series, slide, format, episode = null, position, settings, className = "" }: {

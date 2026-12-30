@@ -5,7 +5,7 @@ import { filterCounts, relativeSince, visibleUsers, type AdminUserRow } from "./
 const NOW = new Date("2026-11-16T12:00:00Z").getTime();
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 const u = (id: string, o: Partial<AdminUserRow> = {}): AdminUserRow => ({
-  id, name: null, username: id, email: null, image: null, role: "user", points: 0, rankPoints: 0,
+  id, name: null, username: id, email: null, image: null, role: "user", extraRights: [], points: 0, rankPoints: 0,
   discordId: null, hasLogin: true, createdAt: daysAgo(400), lastLoginAt: daysAgo(1), leftServerAt: null, eventCount: 0, ...o,
 });
 

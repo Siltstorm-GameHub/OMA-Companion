@@ -43,6 +43,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/member-sync",
+      "schedule": "15 4 * * 1"
+    },
+    {
       "path": "/api/cron/discord-activity-summary",
       "schedule": "0 17 * * *"
     },

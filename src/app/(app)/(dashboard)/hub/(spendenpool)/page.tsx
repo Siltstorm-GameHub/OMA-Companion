@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { Settings2 } from "@/components/icons";
 import { buttonClasses } from "@/components/ui/button-styles";
-import { getSessionUser, hasMinRole } from "@/lib/roles";
+import { getSessionUser } from "@/lib/roles";
+import { hasRight } from "@/lib/extra-rights";
 import type { Metadata } from "next";
 import DonationPoolView, { type PoolDonor } from "@/components/support/DonationPoolView";
 import { allocatePool, averageMonthlyDonations, buildLedger, donorStreak } from "@/lib/donation-pool";
@@ -77,7 +78,7 @@ export default async function HubDonationsPage() {
 
   return (
     <>
-      {user && hasMinRole(user.role, "moderator") && (
+      {user && hasRight(user, "treasurer") && (
         <div className="mx-auto mb-3 flex max-w-5xl justify-end">
           <Link href="/hub/spendenpool/verwalten" className={buttonClasses("outline", "sm")}><Settings2 className="size-4" /> Verwalten</Link>
         </div>

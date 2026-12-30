@@ -11,13 +11,15 @@ import { Modal } from "@/components/ui/Modal";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "@/components/icons";
 import { findMembers, STATUS_LABELS, postStatus } from "@/lib/content/plan";
 import { OUTRO, type SeriesId } from "@/lib/content/series";
+import { cleanLook, lookLabel, nativeLook, ownLook, withLook } from "@/lib/content/styles";
 import { CAPTION_MAX, HASHTAGS_MAX, seriesById, SLIDES_MAX, slideText, TITLE_MAX, type ChannelId, type ContentSettings, type ContentSlide, type SlideText } from "@/lib/content/types";
 import type { MemberOption } from "@/lib/content/service";
 import { shrinkImage } from "@/lib/shrink-image";
 import { contentApi, messageOf } from "./api";
 import { ChannelPicker, FieldInput, input } from "./fields";
 import ScaledSeries from "./ScaledSeries";
-import type { ContentFormat } from "./SeriesCanvas";
+import StylePicker from "./StylePicker";
+import type { ContentFormat } from "./kit";
 
 interface Content { title: string; slides: ContentSlide[]; caption: string; hashtags: string; peopleIds: string[] }
 interface EditorPost extends Content { id: string; series: SeriesId; episode: number | null; scheduledAt: string; assigneeId: string; approved: boolean; published: boolean; updatedAt: string; auto: boolean; instagram: boolean; channels: ChannelId[] }
@@ -80,6 +82,7 @@ export default function PostEditor({ post, instagramOn, nextEpisode, settings, m
   const index = Math.max(0, c.slides.findIndex(s => s.key === key));
   const slide = c.slides[index];
   const layout = def.layouts.find(l => l.id === slide.layout)!;
+  const look = cleanLook(slide) ?? nativeLook(post.series);
   const locked = state.published;
   const status = postStatus({ approvedAt: state.approved && !contentDirty, scheduledAt: plan.scheduledAt, publishedAt: state.published });
   const episode = state.episode ?? nextEpisode;
@@ -111,7 +114,7 @@ export default function PostEditor({ post, instagramOn, nextEpisode, settings, m
     };
     // Neue Folien kommen vor das Schlussbild
     const at = c.slides.at(-1)?.layout === OUTRO.id ? c.slides.length - 1 : c.slides.length;
-    setC(p => ({ ...p, slides: [...p.slides.slice(0, at), slideNew, ...p.slides.slice(at)] }));
+    setC(p => ({ ...p, slides: [...p.slides.slice(0, at), ...withLook([slideNew], ownLook(p.slides)), ...p.slides.slice(at)] }));
     setKey(slideNew.key);
   }
 
@@ -211,6 +214,14 @@ export default function PostEditor({ post, instagramOn, nextEpisode, settings, m
               <Button size="lg" variant="ghost" disabled={c.slides.length === 1} onClick={() => { setC({ ...c, slides: c.slides.filter(s => s.key !== slide.key) }); setKey(c.slides[index ? index - 1 : 1].key); }}>Folie entfernen</Button>
             </div>
           </section>
+
+          <details className="rounded-card border border-line bg-surface p-4">
+            <summary className="min-h-9 cursor-pointer text-lg font-bold text-fg">Design: {lookLabel(look)}</summary>
+            <div className="mt-3 space-y-4">
+              <p className="text-sm text-muted">Gilt für alle Folien dieses Beitrags. Die Vorlage bleibt, wie sie ist.</p>
+              <StylePicker series={post.series} slide={slide.layout === OUTRO.id ? c.slides[0] : slide} value={look} onChange={l => setC(p => ({ ...p, slides: withLook(p.slides, l) }))} settings={settings} />
+            </div>
+          </details>
 
           <section aria-labelledby="folie" className="space-y-4 rounded-card border border-line bg-surface p-4">
             <h2 id="folie" className="text-lg font-bold text-fg">{layout.name}</h2>

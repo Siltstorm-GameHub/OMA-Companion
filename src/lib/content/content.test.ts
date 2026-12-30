@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DRAWN_SCENES } from "@/components/content/RetroScenes";
+import { PLAIN_KEYS } from "@/components/content/plain";
 import { DRAWN } from "@/components/content/SeriesCanvas";
 import { easter, OCCASIONS, upcomingOccasions } from "./occasions";
 import { pickThemes } from "./pick";
@@ -29,6 +30,7 @@ function assertFits(series: (typeof SERIES)[number]["id"], slides: Omit<ContentS
 test("jeder Aufbau hat eine Zeichnung und umgekehrt", () => {
   const defined = SERIES.flatMap(s => s.layouts.filter(l => l.id !== OUTRO.id).map(l => `${s.id}:${l.id}`));
   assert.deepEqual([...DRAWN].sort(), defined.sort());
+  assert.deepEqual([...PLAIN_KEYS].sort(), defined);
   assert.equal(SERIES.length, 11);
 });
 

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { id } = await params;
   const { title, description, amount, interval, nextDueAt, active } = await req.json();
   if (interval !== undefined && interval !== "monthly" && interval !== "yearly") {
@@ -25,7 +25,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 /** Löscht die Position; bereits bezahlte Ausgaben bleiben im Kassenbuch (fixedCostId → null). */
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { id } = await params;
   await prisma.poolFixedCost.delete({ where: { id } });
   return NextResponse.json({ ok: true });

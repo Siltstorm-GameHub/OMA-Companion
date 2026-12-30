@@ -9,6 +9,8 @@ import { resolveStock, stockRow, type StockRow } from "./autopilot";
 import { variant } from "./captions";
 import { pickThemes } from "./pick";
 import { withKeys, type SeriesId } from "./series";
+import { getSeriesLooks } from "./service";
+import { applyLooks } from "./styles";
 import { isContentImage, seriesById, type ContentSlide } from "./types";
 
 /**
@@ -105,16 +107,16 @@ async function anniversaries(now: Date): Promise<Suggestion[]> {
 export async function getSuggestions(now = new Date()): Promise<{ list: Suggestion[]; failed: string[] }> {
   const failed: string[] = [];
   const safe = (name: string, load: Promise<Suggestion[]>) => load.catch(err => { console.error(`[redaktion] Vorschläge: ${name}`, err); failed.push(name); return [] as Suggestion[]; });
-  const [community, free, menu, birthdays, posts, choices, stockRows] = await Promise.all([
+  const [community, free, menu, birthdays, posts, choices, stockRows, looks] = await Promise.all([
     safe("Community", communitySuggestions(now)),
     safe("Gratis-Spiele", getDiscoverItems().then(items => freeGames(items, now))),
     safe("Spieleliste", listMenu(now)),
     safe("Spielegeburtstage", anniversaries(now)),
     prisma.contentPost.findMany({ select: { sourceKey: true, series: true, scheduledAt: true, publishedAt: true, createdAt: true } }),
-    prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(),
+    prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(), getSeriesLooks(),
   ]);
   // Eigene Fassungen aus dem Textvorrat gelten auch hier
-  const stock = new Map(resolveStock(stockRows).map(e => [e.item.key, e]));
+  const stock = new Map(resolveStock(stockRows, looks).map(e => [e.item.key, e]));
   const template = (key: string) => { const e = stock.get(key); return e ? { stock: stockRow(e, false) } : {}; };
   const done = new Set([...posts.flatMap(p => p.sourceKey ?? []), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]);
   const lastUsed = new Map<string, number>();
@@ -128,5 +130,5 @@ export async function getSuggestions(now = new Date()): Promise<{ list: Suggesti
     const item = stock.get(`thema:${t.id}`)?.item, text = item ?? (t.caption ? { caption: t.caption, hashtags: seriesById(t.series)!.hashtags } : undefined);
     return { ...make("thema", `thema:${t.id}`, t.series, item?.title ?? t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", item?.slides ?? t.slides, text), ...template(`thema:${t.id}`) };
   });
-  return { list: [...community, ...free, ...menu, ...birthdays, ...occasions, ...themes].filter(s => !done.has(s.key)), failed };
+  return { list: [...community, ...free, ...menu, ...birthdays, ...occasions, ...themes].filter(s => !done.has(s.key)).map(s => ({ ...s, slides: applyLooks(s.series, s.slides, looks) })), failed };
 }

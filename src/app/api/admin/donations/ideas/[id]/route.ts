@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { id } = await params;
   await prisma.poolIdea.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { id } = await params;
   const { title, description, estimatedCost } = await req.json();
   const idea = await prisma.poolIdea.update({

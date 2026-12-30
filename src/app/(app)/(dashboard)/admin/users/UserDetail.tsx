@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { NumberInput } from "@/components/ui/NumberInput";
 import UserPointsHistoryModal from "@/components/UserPointsHistoryModal";
 import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
+import { EXTRA_RIGHTS, type ExtraRight } from "@/lib/extra-rights";
 import { ROLE_INFO, displayName, relativeSince, type AdminUserRow } from "@/lib/admin-users";
 
 type Tx = { id: string; amount: number; reason: string; createdAt: string };
@@ -30,6 +31,8 @@ export default function UserDetail({ user, meId, now, onBack, onRoleChanged }: {
   const [txs, setTxs] = useState<Tx[] | null>(null);
   const [reload, setReload] = useState(0);
   const [roleBusy, setRoleBusy] = useState(false);
+  const [rights, setRights] = useState(user.extraRights);
+  const [rightBusy, setRightBusy] = useState(false);
   const [mode, setMode] = useState<"add" | "sub">("add");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -71,6 +74,33 @@ export default function UserDetail({ user, meId, now, onBack, onRoleChanged }: {
       router.refresh();
     } finally {
       setRoleBusy(false);
+    }
+  }
+
+  async function toggleRight(key: ExtraRight, label: string, info: string) {
+    const on = rights.includes(key);
+    const ok = await confirm({
+      title: on ? `${name} ist nicht mehr ${label}` : `${name} wird ${label}`,
+      description: on ? `Das Zusatzrecht „${label}“ wird entzogen. Die Rolle bleibt.` : info,
+      confirmLabel: on ? "Recht entziehen" : `Zum ${label} machen`,
+    });
+    if (!ok) return;
+    const next = on ? rights.filter(r => r !== key) : [...rights, key];
+    setRightBusy(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, extraRights: next }),
+      });
+      if (!res.ok) { toast.error("Zusatzrecht konnte nicht geändert werden"); return; }
+      setRights(next);
+      toast.success(on ? `${name} ist nicht mehr ${label}` : `${name} ist jetzt ${label}`);
+      router.refresh();
+    } catch {
+      toast.error("Zusatzrecht konnte nicht geändert werden");
+    } finally {
+      setRightBusy(false);
     }
   }
 
@@ -158,6 +188,28 @@ export default function UserDetail({ user, meId, now, onBack, onRoleChanged }: {
         <p className="text-xs text-gray-500">
           {isMe ? "Deine eigene Rolle kannst du nicht ändern — so sperrst du dich nicht versehentlich aus." : ROLE_INFO[user.role]?.rights}
         </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold text-gray-400">Zusatzrechte</p>
+        {user.role === "admin" ? (
+          <p className="text-xs text-gray-500">Admins haben alle Zusatzrechte ({EXTRA_RIGHTS.map(r => r.label).join(", ")}).</p>
+        ) : EXTRA_RIGHTS.map(r => {
+          const on = rights.includes(r.key);
+          return (
+            <button key={r.key} type="button" role="switch" aria-checked={on} disabled={rightBusy}
+              onClick={() => toggleRight(r.key, r.label, r.rights)}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors disabled:opacity-50 ${
+                on ? "bg-primary/15 ring-1 ring-primary/30" : "border border-line hover:bg-line"
+              }`}>
+              <span className="min-w-0 flex-1">
+                <span className={`block text-xs font-semibold ${on ? "text-teal-200" : "text-gray-300"}`}>{r.label}</span>
+                <span className="block text-xs text-gray-500">{r.rights}</span>
+              </span>
+              <span className={`shrink-0 text-xs font-semibold ${on ? "text-teal-200" : "text-gray-500"}`}>{on ? "An" : "Aus"}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="space-y-1.5">

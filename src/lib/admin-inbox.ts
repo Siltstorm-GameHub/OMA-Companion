@@ -42,9 +42,10 @@ function tournamentWhere(now: Date) {
   };
 }
 
-export async function loadAdminCounts(): Promise<AdminCounts> {
+/** canServers: Server-Aufgaben nur für Serverwarte und Admins (lib/extra-rights.ts) */
+export async function loadAdminCounts(canServers: boolean): Promise<AdminCounts> {
   const [servers, games, gameTips, studioClips] = await Promise.all([
-    countPendingApplications(),
+    canServers ? countPendingApplications() : 0,
     prisma.game.count({ where: { status: "PENDING" } }),
     prisma.gameTip.count({ where: { status: "pending" } }),
     prisma.studioClip.count({ where: { status: "pending" } }),
@@ -102,11 +103,11 @@ const who = (u: { name: string | null; username: string | null } | null) => u?.u
  * Übersicht: was zu prüfen ist (Bewerbungen, Spiel-Vorschläge, Empfehlungen, Feedback, Clips) mit
  * Wartezeit, der Wochen-Puls und was gerade läuft.
  */
-export async function loadAdminInbox(now: Date, isAdmin: boolean) {
+export async function loadAdminInbox(now: Date, isAdmin: boolean, canServers: boolean) {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   const twoWeeksAgo = new Date(now.getTime() - 14 * DAY_MS);
   // Server-Kandidaten mit genug Zusagen — parallel zu den übrigen Abfragen
-  const readyServersP = getReadyServerCandidates().catch(err => { console.error("[admin] Server-Kandidaten", err); return []; });
+  const readyServersP = !canServers ? Promise.resolve([]) : getReadyServerCandidates().catch(err => { console.error("[admin] Server-Kandidaten", err); return []; });
   // Feedback von /funktionen, das auf das Team wartet (neue Meldungen und neue Antworten von Mitgliedern)
   const feedbackWhere = FEEDBACK_TODO_WHERE;
   const feedbackP = Promise.all([
@@ -122,9 +123,9 @@ export async function loadAdminInbox(now: Date, isAdmin: boolean) {
     monthly, yearly, dailyPolls,
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
-    loadAdminCounts(),
+    loadAdminCounts(canServers),
     prisma.serverApplication.findMany({
-      where: { status: "pending" }, orderBy: { appliedAt: "asc" }, take: MAX_PER_KIND,
+      where: { status: "pending" }, orderBy: { appliedAt: "asc" }, take: canServers ? MAX_PER_KIND : 0,
       select: { id: true, appliedAt: true, server: { select: { id: true, name: true } }, user: { select: { name: true, username: true } } },
     }),
     prisma.game.findMany({

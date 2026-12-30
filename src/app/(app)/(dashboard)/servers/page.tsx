@@ -1,4 +1,5 @@
-import { getSessionUser, hasMinRole } from "@/lib/roles";
+import { getSessionUser } from "@/lib/roles";
+import { hasRight } from "@/lib/extra-rights";
 import { AreaHeader, Stat } from "@/components/games/look";
 import { Check, Server, Users } from "@/components/icons";
 import { getServersWithAdminCounts, getVisibleServers } from "@/lib/gameservers";
@@ -12,11 +13,11 @@ import GamesSectionTabs from "@/components/games/GamesSectionTabs";
 export default async function ServersPage() {
   const me = await getSessionUser();
   const userId = me?.id;
-  const isModerator = !!me && hasMinRole(me.role, "moderator");
+  const canManage = !!me && hasRight(me, "servers");
   const [servers, candidates, managed] = await Promise.all([
     getVisibleServers(userId), getServerCandidates(userId),
-    // Mods verwalten Server und Bewerbungen direkt hier. Enthält Zugangsdaten — nie an Mitglieder geben.
-    isModerator ? getServersWithAdminCounts() : undefined,
+    // Serverwarte und Admins verwalten Server und Bewerbungen direkt hier. Enthält Zugangsdaten — nie an Mitglieder geben.
+    canManage ? getServersWithAdminCounts() : undefined,
   ]);
 
   const online = servers.filter((s) => s.online).length;
@@ -31,7 +32,7 @@ export default async function ServersPage() {
         <p className="mt-3 max-w-xl text-sm text-white/85">Frag einen Zugang an. Sobald das Team zustimmt, findest du hier dauerhaft Adresse und Passwort.</p>
       </AreaHeader>
 
-      {isModerator && <NewServer />}
+      {canManage && <NewServer />}
 
       {servers.length === 0 ? (
         <EmptyState

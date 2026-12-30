@@ -77,7 +77,9 @@ export default function AccountDataSection() {
                     Name, Bild, Discord- und Twitch-Verknüpfung, Geburtstag, Profiltexte und
                     Push-Abos werden entfernt; Münzen, Rang-Punkte und Karten verfallen. Turnierergebnisse und
                     Beiträge bleiben für die Community erhalten, erscheinen aber nur noch als „Gelöschtes Mitglied“.
-                    Meldest du dich später erneut an, startest du mit einem neuen, leeren Konto.
+                    Bleibst du auf dem Discord-Server, legen wir dich nicht wieder an. Dafür merken wir uns nur einen
+                    Fingerabdruck deiner Discord-ID. Meldest du dich später selbst wieder an, startest du mit einem
+                    neuen, leeren Konto.
                   </p>
                 </div>
               </div>

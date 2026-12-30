@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { hasRight } from "@/lib/extra-rights";
 import { loadAdminInbox } from "@/lib/admin-inbox";
 import { notableTransactions } from "@/lib/admin-overview";
 import { ChevronDown } from "@/components/icons";
@@ -24,7 +25,7 @@ export default async function AdminPage() {
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
   const [inbox, recentActivity] = await Promise.all([
-    loadAdminInbox(now, isAdmin),
+    loadAdminInbox(now, isAdmin, hasRight(me, "servers")),
     prisma.pointTransaction.findMany({
       where: { createdAt: { gte: sevenDaysAgo } },
       orderBy: { createdAt: "desc" },

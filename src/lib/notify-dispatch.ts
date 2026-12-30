@@ -79,6 +79,7 @@ const RULE_TYPE: Record<string, NotificationType> = {
   game_vote_rules:    "event_personal",
   game_new_cards:     "game",
   server_waitlisted:  "server",
+  server_application_new: "server",
   server_waitlist_promoted: "server",
   poll_reward:        "points",
   // Community-Board & Jobs (ohne festes Präfix; der Rest über BOARD_PREFIXES)

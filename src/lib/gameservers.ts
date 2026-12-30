@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { dispatchNotification } from "@/lib/notify-dispatch";
+import type { ExtraRight } from "@/lib/extra-rights";
 
 export type TrafficLight = "green" | "yellow" | "red";
 
@@ -25,8 +26,25 @@ export async function countWaitlistedApplications(serverId?: string): Promise<nu
   return prisma.serverApplication.count({ where: { status: "waitlisted", ...(serverId ? { serverId } : {}) } });
 }
 
+/** Neue Bewerbung an die Serverwarte melden; gibt es (außer der Person selbst) keine, an die Admins. */
+export async function notifyServerManagers(server: { id: string; name: string }, applicantId: string): Promise<void> {
+  const active = { deletedAt: null, leftServerAt: null, id: { not: applicantId } };
+  const [applicant, managers] = await Promise.all([
+    prisma.user.findUnique({ where: { id: applicantId }, select: { username: true, name: true } }),
+    prisma.user.findMany({ where: { ...active, extraRights: { has: "servers" satisfies ExtraRight } }, select: { id: true } }),
+  ]);
+  const to = managers.length > 0 ? managers : await prisma.user.findMany({ where: { ...active, role: "admin" }, select: { id: true } });
+  if (to.length === 0) return;
+  await dispatchNotification("server_application_new", {
+    users: to.map((u) => u.id),
+    placeholders: { "{serverName}": server.name, "{userName}": applicant?.username ?? applicant?.name ?? "Jemand" },
+    urlOverride: `/servers/${server.id}/bewerbungen`,
+    replaceUnread: true,
+  });
+}
+
 // Rückt die älteste Warteliste-Bewerbung eines Servers zu "pending" auf, sobald ein Slot frei
-// wird (z.B. nach Entzug einer Freigabe). Kein Auto-Approve — ein Moderator muss weiterhin
+// wird (z.B. nach Entzug einer Freigabe). Kein Auto-Approve — ein Serverwart muss weiterhin
 // manuell genehmigen, konsistent mit dem übrigen Freigabe-Flow bei Gameservern.
 export async function promoteNextWaitlisted(serverId: string): Promise<boolean> {
   const next = await prisma.serverApplication.findFirst({
@@ -56,7 +74,7 @@ export async function promoteWaitlistedIntoFreeSlots(serverId: string): Promise<
 }
 
 // Server-Liste fürs Team inkl. Ampel und Anzahl offener Bewerbungen.
-// Wird sowohl von /api/admin/servers als auch von der /servers-Seite (SSR, nur für Mods/Admins) verwendet.
+// Wird sowohl von /api/admin/servers als auch von der /servers-Seite (SSR, nur für Serverwarte und Admins) verwendet.
 export async function getServersWithAdminCounts() {
   const servers = await prisma.gameServer.findMany({ orderBy: { createdAt: "desc" } });
   return Promise.all(

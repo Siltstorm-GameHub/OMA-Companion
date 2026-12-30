@@ -5,8 +5,9 @@ import { getDiscoverItems } from "@/lib/games/discover";
 import { notifyUsers } from "@/lib/notify-dispatch";
 import { formatBerlinTime } from "@/lib/time";
 import { berlinDay, LOW_WEEKS, parseAutopilot, planAutopilot, stockLeft, resolveStock, type AutopilotSettings, type StockEntry, type StockItem } from "./autopilot";
-import { withKeys } from "./series";
-import { adminIds, nextEpisode } from "./service";
+import { OUTRO, withKeys } from "./series";
+import { adminIds, getSeriesLooks, nextEpisode } from "./service";
+import { applyLooks } from "./styles";
 import { freeGames, gameKey } from "./suggestions";
 import { seriesById } from "./types";
 
@@ -28,10 +29,10 @@ export async function clearAutoPosts(where: Prisma.ContentPostWhereInput = {}): 
 }
 
 export async function loadStock(now = new Date()): Promise<{ entries: StockEntry[]; approved: StockItem[]; used: Set<string> }> {
-  const [rows, posts, choices] = await Promise.all([
-    prisma.contentStock.findMany(), prisma.contentPost.findMany({ where: { sourceKey: { not: null } }, select: { sourceKey: true } }), prisma.contentIdeaChoice.findMany(),
+  const [rows, posts, choices, looks] = await Promise.all([
+    prisma.contentStock.findMany(), prisma.contentPost.findMany({ where: { sourceKey: { not: null } }, select: { sourceKey: true } }), prisma.contentIdeaChoice.findMany(), getSeriesLooks(),
   ]);
-  const entries = resolveStock(rows);
+  const entries = resolveStock(rows, looks);
   return { entries, approved: entries.filter(e => e.state === "frei").map(e => e.item), used: new Set([...posts.map(p => p.sourceKey!), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]) };
 }
 
@@ -39,17 +40,17 @@ export async function runAutopilot(now = new Date(), loadGames: () => Promise<Di
   const settings = await getAutopilot();
   if (!settings.on || !settings.byId) return { created: 0, removed: 0 };
   const byId = settings.byId;
-  const [posts, stock, choices, items] = await Promise.all([
+  const [posts, stock, choices, items, looks] = await Promise.all([
     prisma.contentPost.findMany({ select: { id: true, series: true, sourceKey: true, scheduledAt: true, publishedAt: true, auto: true, previewedAt: true } }),
     loadStock(now), prisma.contentIdeaChoice.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } }),
-    settings.games ? loadGames().catch(err => { console.error("[redaktion] Autopilot: Gratis-Spiele", err); return [] as DiscoverItem[]; }) : [],
+    settings.games ? loadGames().catch(err => { console.error("[redaktion] Autopilot: Gratis-Spiele", err); return [] as DiscoverItem[]; }) : [], getSeriesLooks(),
   ]);
   // Ein Spiel, das schon einmal dran war, kommt nicht in anderer Zusammenstellung wieder
   const shown = new Set([...posts.flatMap(p => p.sourceKey ?? []), ...choices.map(c => c.key)].filter(k => k.startsWith("gratis:")).flatMap(k => k.slice(7).split("+")));
   const games = items.filter(i => i.freeUntil && !shown.has(gameKey(i)));
   const { create, remove } = planAutopilot({
     now, settings, posts, approved: stock.approved, used: new Set(choices.map(c => c.key)),
-    free: at => { const s = freeGames(games, at)[0]; return s ? { sourceKey: s.key, series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags } : null; },
+    free: at => { const s = freeGames(games, at)[0]; return s ? { sourceKey: s.key, series: s.series, title: s.title, slides: applyLooks(s.series, s.slides.filter(x => x.layout !== OUTRO.id), looks), caption: s.caption, hashtags: s.hashtags } : null; },
   });
   const removed = remove.length ? await clearAutoPosts({ id: { in: remove }, previewedAt: null }) : 0;
   let created = 0;

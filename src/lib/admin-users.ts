@@ -10,6 +10,7 @@ export type AdminUserRow = {
   email: string | null;
   image: string | null;
   role: string;
+  extraRights: string[];
   points: number;
   rankPoints: number;
   discordId: string | null;
@@ -40,7 +41,7 @@ export const USER_SORTS: { key: UserSort; label: string }[] = [
 
 export const ROLE_INFO: Record<string, { label: string; rights: string }> = {
   user: { label: "Mitglied", rights: "Normale Rechte: eigene Events im Rahmen der Limits, Ergebnisse melden, Shop." },
-  moderator: { label: "Moderator", rights: "Verwaltet alle Events, moderiert Community-Board, Clips und Spieleliste. Keine Einstellungen, Rollen oder Münzen." },
+  moderator: { label: "Moderator", rights: "Verwaltet alle Events, moderiert Community-Board, Clips und Spieleliste. Keine Einstellungen, Rollen, Münzen, Gameserver oder Spendenpool." },
   admin: { label: "Admin", rights: "Voller Zugriff: Rollen, Münzen, Shop, Benachrichtigungen und alle Einstellungen." },
 };
 
@@ -51,7 +52,7 @@ const DAY = 86_400_000;
 export function matchesFilter(u: AdminUserRow, f: UserFilter, now: number): boolean {
   switch (f) {
     case "all": return true;
-    case "team": return u.role === "moderator" || u.role === "admin";
+    case "team": return u.role === "moderator" || u.role === "admin" || u.extraRights.length > 0;
     case "active": return !u.leftServerAt && !!u.lastLoginAt && now - new Date(u.lastLoginAt).getTime() <= 30 * DAY;
     case "never": return !u.hasLogin && !u.leftServerAt;
     case "left": return !!u.leftServerAt;

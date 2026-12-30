@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import SeriesCanvas, { CONTENT_SIZES, seriesFonts, type ContentFormat } from "@/components/content/SeriesCanvas";
+import { CONTENT_SIZES, type ContentFormat } from "@/components/content/kit";
+import SeriesCanvas, { slideFonts } from "@/components/content/SeriesCanvas";
 import { loadLogoDataUri } from "@/lib/og";
 import { loadImage } from "@/lib/share-card/assets";
 import type { SeriesId } from "./series";
@@ -16,7 +17,7 @@ export async function renderContentSlide({ series, slides, index, format, episod
     loadImage(raw.image ?? null),
     Promise.all((raw.rows ?? []).map(async r => { const { image: src, ...rest } = r; const img = src ? await loadImage(src) : null; return img ? { ...rest, image: img } : rest; })),
     loadLogoDataUri(),
-    Promise.all(seriesFonts(series).map(async f => ({ name: f.name, data: await readFile(join(process.cwd(), "public", "fonts", "stories", f.file)), weight: 400 as const, style: "normal" as const }))),
+    Promise.all(slideFonts(series, raw).map(async f => ({ name: f.name, data: await readFile(join(process.cwd(), "public", "fonts", "stories", f.file)), weight: 400 as const, style: "normal" as const }))),
   ]);
   const slide: ContentSlide = { ...raw, image: image ?? undefined, ...(raw.rows ? { rows } : {}) };
   return new ImageResponse(

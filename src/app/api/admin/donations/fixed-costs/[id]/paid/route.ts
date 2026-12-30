@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { advanceDueDate } from "@/lib/donation-pool";
 import { formatBerlinDate } from "@/lib/time";
@@ -9,7 +9,7 @@ import { formatBerlinDate } from "@/lib/time";
  * die nächste Fälligkeit um ein Intervall weiter.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const cost = await prisma.poolFixedCost.findUnique({ where: { id } });

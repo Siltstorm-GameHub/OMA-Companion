@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { getServersWithAdminCounts, trafficLight } from "@/lib/gameservers";
 import { pickServerFields, validateServerInput } from "@/lib/gameserver-input";
 import { onServerCreated } from "@/lib/games/server-candidates-server";
 
 export async function GET() {
-  await requireRole("moderator");
+  await requireRight("servers");
   return NextResponse.json(await getServersWithAdminCounts());
 }
 
 export async function POST(req: NextRequest) {
-  const admin = await requireRole("moderator");
+  const admin = await requireRight("servers");
   const body = await req.json().catch(() => null);
 
   const result = validateServerInput(pickServerFields(body));

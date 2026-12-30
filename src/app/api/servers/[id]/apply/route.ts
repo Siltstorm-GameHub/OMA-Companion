@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { countOccupiedSlots } from "@/lib/gameservers";
+import { countOccupiedSlots, notifyServerManagers } from "@/lib/gameservers";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -46,6 +46,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       users: [userId],
       placeholders: { "{serverName}": server.name },
     }).catch(() => {});
+  } else {
+    await notifyServerManagers(server, userId).catch((err) => console.error("[servers] Serverwarte benachrichtigen", err));
   }
 
   return NextResponse.json(application, { status: 201 });

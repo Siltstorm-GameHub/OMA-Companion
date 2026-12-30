@@ -8,6 +8,8 @@ import {
   USER_FILTERS, USER_SORTS, ROLE_INFO, displayName, filterCounts, relativeSince, visibleUsers,
   type AdminUserRow, type UserFilter, type UserSort,
 } from "@/lib/admin-users";
+import { EXTRA_RIGHTS } from "@/lib/extra-rights";
+import type { MemberSyncRun } from "@/lib/member-sync-status";
 import SyncMembersButton from "./SyncMembersButton";
 import UserDetail from "./UserDetail";
 
@@ -16,9 +18,10 @@ const ROLE_TONE: Record<string, string> = {
   moderator: "bg-violet-500/15 text-violet-300",
 };
 
-export default function AdminUsersClient({ users: initial, meId }: {
+export default function AdminUsersClient({ users: initial, meId, lastSync }: {
   users: AdminUserRow[];
   meId: string;
+  lastSync: MemberSyncRun | null;
 }) {
   // Zeitpunkt einmal festhalten (Render bleibt rein)
   const [now] = useState(() => Date.now());
@@ -47,7 +50,7 @@ export default function AdminUsersClient({ users: initial, meId }: {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
           )}
         </label>
-        <SyncMembersButton />
+        <SyncMembersButton lastRun={lastSync} now={now} />
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -97,6 +100,9 @@ export default function AdminUsersClient({ users: initial, meId }: {
                           {u.role === "moderator" ? "Mod" : ROLE_INFO[u.role].label}
                         </span>
                       )}
+                      {u.role !== "admin" && EXTRA_RIGHTS.filter(r => u.extraRights.includes(r.key)).map(r => (
+                        <span key={r.key} className="shrink-0 rounded-md bg-primary/15 px-1.5 py-0.5 text-xs font-semibold text-teal-200">{r.label}</span>
+                      ))}
                       {u.leftServerAt && <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">Ausgetreten</span>}
                       <span className="w-14 shrink-0 text-right text-xs tabular-nums text-gray-300">{u.points.toLocaleString("de-DE")}</span>
                     </button>

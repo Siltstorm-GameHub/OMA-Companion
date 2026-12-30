@@ -3,8 +3,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { contentAdmin, fail } from "@/lib/content/guard";
 import { normalizeHashtags } from "@/lib/content/plan";
-import { getContentSettings } from "@/lib/content/service";
+import { getContentSettings, getSeriesLooks } from "@/lib/content/service";
 import { withKeys } from "@/lib/content/series";
+import { applyLooks } from "@/lib/content/styles";
 import { fromDatetimeLocalBerlin } from "@/lib/time";
 import { CAPTION_MAX, HASHTAGS_MAX, isSeriesId, sanitizeSlides, seriesById, TITLE_MAX } from "@/lib/content/types";
 
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || !isSeriesId(body.series)) return fail("Serie nicht gefunden");
   const def = seriesById(body.series)!;
-  const slides = Array.isArray(body.slides) ? sanitizeSlides(def.id, body.slides) : withKeys(def.start);
+  const slides = Array.isArray(body.slides) ? sanitizeSlides(def.id, body.slides) : applyLooks(def.id, withKeys(def.start), await getSeriesLooks());
   if (slides.length === 0) return fail("Der Beitrag hat keine Folien");
   const sourceKey = typeof body.sourceKey === "string" && body.sourceKey.length <= 200 ? body.sourceKey : null;
   let scheduledAt: Date | null = null;

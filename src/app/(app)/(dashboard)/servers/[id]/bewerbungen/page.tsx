@@ -2,15 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import ApplicationsManager from "./ApplicationsManager";
 
 export const metadata = { title: "Bewerbungen · Gameserver | OMA" };
 
-/** Bewerbungen für einen Gameserver (nur Mods/Admins): annehmen, ablehnen, Zugang entziehen. */
+/** Bewerbungen für einen Gameserver (nur Serverwarte und Admins): annehmen, ablehnen, Zugang entziehen. */
 export default async function ServerApplicationsPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("servers");
   const { id: serverId } = await params;
 
   const server = await prisma.gameServer.findUnique({ where: { id: serverId } });

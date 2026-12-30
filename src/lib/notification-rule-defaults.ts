@@ -261,6 +261,19 @@ export const NEWS_RULES: RuleSeed[] = [
 ];
 
 /** Quests und Monatsziel (lib/quests.ts, lib/month-goal-service.ts) — Cron /api/cron/quests, täglich morgens. */
+export const SERVER_RULES: RuleSeed[] = [
+  {
+    key: "server_application_new",
+    label: "Neue Gameserver-Bewerbung",
+    description: "Wenn sich jemand für einen Gameserver bewirbt und auf eine Entscheidung wartet. Geht an alle Serverwarte, gibt es keine, an die Admins.",
+    category: "system",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false, discordChanEnabled: false,
+    titleTemplate: "🖥️ Neue Bewerbung: {serverName}",
+    bodyTemplate: "{userName} möchte auf „{serverName}“ mitspielen.",
+    urlTemplate: "/servers",
+  },
+];
+
 export const QUEST_RULES: RuleSeed[] = [
   {
     key: "quest_week_new",
@@ -306,5 +319,5 @@ export const QUEST_RULES: RuleSeed[] = [
 
 /** Standardwert einer Regel (persönliche Event-Meldungen und Community-News oben). */
 export function defaultRule(key: string): RuleSeed | null {
-  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? NEWS_RULES.find(r => r.key === key) ?? QUEST_RULES.find(r => r.key === key) ?? null;
+  return EVENT_PERSONAL_RULES.find(r => r.key === key) ?? NEWS_RULES.find(r => r.key === key) ?? QUEST_RULES.find(r => r.key === key) ?? SERVER_RULES.find(r => r.key === key) ?? null;
 }

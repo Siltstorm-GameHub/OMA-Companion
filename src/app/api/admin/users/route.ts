@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
+import { parseExtraRights } from "@/lib/extra-rights";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -18,7 +19,16 @@ export async function GET() {
 
 export async function PATCH(req: NextRequest) {
   const me = await requireRole("admin");
-  const { userId, role } = await req.json();
+  const { userId, role, extraRights } = await req.json();
+
+  // Zusatzrechte (z.B. Kassenwart) — unabhängig von der Rolle
+  if (extraRights !== undefined) {
+    const rights = parseExtraRights(extraRights);
+    if (!rights) return NextResponse.json({ error: "Ungültiges Zusatzrecht" }, { status: 400 });
+    const user = await prisma.user.update({ where: { id: userId }, data: { extraRights: rights }, select: { id: true, extraRights: true } });
+    return NextResponse.json(user);
+  }
+
   if (!["user", "moderator", "admin"].includes(role)) {
     return NextResponse.json({ error: "Ungültige Rolle" }, { status: 400 });
   }

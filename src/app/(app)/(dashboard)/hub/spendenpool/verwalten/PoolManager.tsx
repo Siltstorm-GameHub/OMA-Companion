@@ -54,7 +54,7 @@ const TABS = [
   { key: "goals", label: "Ziele" },
 ] as const;
 
-/** Pflege des Spendenpools (nur Mods/Admins, /hub/spendenpool/verwalten). */
+/** Pflege des Spendenpools (nur Kassenwart und Admins, /hub/spendenpool/verwalten). */
 export default function PoolManager({
   donations: initial,
   users,

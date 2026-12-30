@@ -18,6 +18,7 @@ model User {
   discordId               String?   @unique
   username                String?
   role                    String    @default("user") // user | moderator | admin
+  extraRights             String[]  @default([]) // Zusatzrechte neben der Rolle, z.B. "treasurer" = Kassenwart (lib/extra-rights.ts)
   coachAvailableUntil     DateTime? // Community-Job Coach: "Ich helfe gerade" bis zu diesem Zeitpunkt
   coachSpecialties        String[]  @default([]) // Community-Job Coach: Spezialgebiete (Spiele/Sprachen), max. 6 Tags
   reputationLevel         Int       @default(1) // Ansehen 1–4 (Bronze/Silber/Gold/Platin) aus der Gesamtleistung aller Community-Jobs, wöchentlich neu berechnet
@@ -1381,6 +1382,13 @@ model PointTransaction {
   reason    String
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id])
+}
+
+/// Sperrliste: Wer sein Konto gelöscht hat, wird vom Discord-Abgleich und vom Bot nicht neu angelegt
+/// (lib/deleted-members.ts). Bewusst nur der Fingerabdruck, ohne Datum und ohne User — ein Zeitpunkt
+/// ließe sich mit deletedAt auf das anonymisierte Konto zurückführen.
+model DeletedDiscordMember {
+  hash String @id
 }
 
 // ── Bot-Konfiguration ────────────────────────────────────────────────────────

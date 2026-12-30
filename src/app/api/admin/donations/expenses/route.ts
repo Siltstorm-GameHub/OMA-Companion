@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const expenses = await prisma.poolExpense.findMany({
     orderBy: { date: "desc" },
   });
@@ -11,7 +11,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  await requireRole("moderator");
+  await requireRight("treasurer");
   const { title, description, amount, date } = await req.json();
 
   if (!title || !amount || !date) {

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("servers");
   const { id: serverId } = await params;
 
   const applications = await prisma.serverApplication.findMany({

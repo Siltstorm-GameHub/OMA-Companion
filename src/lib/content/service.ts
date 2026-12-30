@@ -6,6 +6,7 @@ import { notifyUsers } from "@/lib/notify-dispatch";
 import { isStoryImageUrl } from "@/lib/stories/looks";
 import { formatBerlinDateTime } from "@/lib/time";
 import type { PlanPost } from "./plan";
+import { LOOKS_KEY, parseLooks, type SeriesLooks } from "./styles";
 import { cleanChannels, DEFAULT_SETTINGS, HANDLE_KEY, parseSlides, slideImages, type ContentSettings, type ContentSlide } from "./types";
 
 /** Datenzugriff der Social-Media-Redaktion. Rechte (nur Admins) prüfen die Aufrufer. */
@@ -17,6 +18,9 @@ export async function getContentSettings(): Promise<ContentSettings> {
     return { handle: v.handle || DEFAULT_SETTINGS.handle, link: v.link || DEFAULT_SETTINGS.link, channels: cleanChannels(v.channels).length ? cleanChannels(v.channels) : DEFAULT_SETTINGS.channels };
   } catch { return DEFAULT_SETTINGS; }
 }
+
+/** Gewähltes Design je Serie, nur wo es vom Original abweicht */
+export const getSeriesLooks = async (): Promise<SeriesLooks> => parseLooks((await prisma.botConfig.findUnique({ where: { key: LOOKS_KEY } }))?.value);
 
 export const adminIds = async () => (await prisma.user.findMany({ where: { role: "admin", deletedAt: null }, select: { id: true } })).map(a => a.id);
 

@@ -1,0 +1,34 @@
+"use client";
+
+import type { SeriesId } from "@/lib/content/series";
+import { NATIVE_STYLE, styleById, STYLES, withLook, type Look } from "@/lib/content/styles";
+import type { ContentSettings, ContentSlide } from "@/lib/content/types";
+import ScaledSeries from "./ScaledSeries";
+
+/** Design in zwei Schritten wählen: erst die Stilrichtung, dann die Farbe. Gezeigt wird jede Wahl an der eigenen Folie. */
+export default function StylePicker({ series, slide, value, onChange, settings }: { series: SeriesId; slide: ContentSlide; value: Look; onChange: (l: Look) => void; settings: ContentSettings }) {
+  const tones = styleById(value.look).tones;
+  const card = (key: string, on: boolean, label: string, note: string, look: Look) => (
+    <button key={key} type="button" role="radio" aria-checked={on} onClick={() => onChange(look)} className={`overflow-hidden rounded-control border-2 bg-surface-2 text-left ${on ? "border-primary" : "border-line hover:border-primary/50"}`}>
+      <ScaledSeries series={series} slide={withLook([slide], look)[0]} format="post" position={{ index: 0, total: 1 }} settings={settings} className="pointer-events-none" />
+      <span className="block px-2 py-1.5 text-xs font-semibold text-fg">{label}{note && <span className="block font-normal text-muted">{note}</span>}</span>
+    </button>
+  );
+  return (
+    <div className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-fg">1. Stilrichtung</legend>
+        <div role="radiogroup" aria-label="Stilrichtung" className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
+          {STYLES.map(s => card(s.id, s.id === value.look, s.name, s.id === NATIVE_STYLE[series] ? "Original" : "", s.id === value.look ? value : { look: s.id, tone: s.tones[0].id }))}
+        </div>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-fg">2. Farbe</legend>
+        <div role="radiogroup" aria-label="Farbe" className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
+          {tones.map(t => card(t.id, t.id === value.tone, t.name, "", { look: value.look, tone: t.id }))}
+        </div>
+      </fieldset>
+      {series === "weisst" && value.look !== NATIVE_STYLE[series] && <p className="text-sm text-muted">Dateiname, Fenstertitel, Uhrzeit und Eingabefeld gibt es nur beim alten Rechner. In dieser Stilrichtung fallen sie weg.</p>}
+    </div>
+  );
+}

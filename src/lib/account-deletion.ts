@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { fingerprintsFor } from "@/lib/deleted-members";
 import { recomputeGameAggregates } from "@/lib/games/service";
 
 export const DELETED_USER_NAME = "Gelöschtes Mitglied";
@@ -15,19 +16,24 @@ export const DELETE_CONFIRM_PHRASE = "LÖSCHEN";
  * zurück bleibt ein namenloser Platzhalter "Gelöschtes Mitglied".
  *
  * Danach ist die Discord-Verknüpfung weg: Ein erneuter Login legt ein neues,
- * leeres Konto an. Bestehende JWT-Sessions werden in src/auth.ts über
+ * leeres Konto an. Abgleich und Bot tun das nicht, dafür sorgt die Sperrliste
+ * (lib/deleted-members.ts). Bestehende JWT-Sessions werden in src/auth.ts über
  * `deletedAt` ungültig.
  */
 export async function anonymizeUser(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { discordId: true, deletedAt: true },
+    select: { discordId: true, deletedAt: true, accounts: { where: { provider: "discord" }, select: { providerAccountId: true } } },
   });
   if (!user || user.deletedAt) return;
 
   const ratedGames = await prisma.gameReaction.findMany({ where: { userId }, select: { gameId: true } });
 
+  const discordIds = [user.discordId, ...user.accounts.map(a => a.providerAccountId)].filter((id): id is string => !!id);
+  const fingerprints = await fingerprintsFor(discordIds);
+
   await prisma.$transaction([
+    prisma.deletedDiscordMember.createMany({ data: fingerprints, skipDuplicates: true }),
     // Login-Verknüpfungen und Geräte
     prisma.account.deleteMany({ where: { userId } }),
     prisma.session.deleteMany({ where: { userId } }),
@@ -62,6 +68,7 @@ export async function anonymizeUser(userId: string): Promise<void> {
         image: null,
         discordId: null,
         role: "user",
+        extraRights: [],
         points: 0,
         rankPoints: 0,
         twitchLogin: null,

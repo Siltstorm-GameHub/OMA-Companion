@@ -197,5 +197,7 @@ export const SERIES: SeriesDef[] = SERIES_BASE.map(s => ({ ...s, layouts: [...s.
 
 /** Folien mit Schlüsseln versehen; Karussells enden mit dem Schlussbild. */
 export function withKeys(slides: Omit<ContentSlide, "key">[], outro = slides.length > 1): ContentSlide[] {
-  return [...slides, ...(outro ? [OUTRO_START] : [])].map((s, i) => ({ ...s, key: `f${i + 1}` }));
+  // Das Schlussbild übernimmt Stilrichtung und Farbe
+  const { look, tone } = slides[0] ?? {};
+  return [...slides, ...(outro ? [{ ...OUTRO_START, ...(look ? { look, tone } : {}) }] : [])].map((s, i) => ({ ...s, key: `f${i + 1}` }));
 }

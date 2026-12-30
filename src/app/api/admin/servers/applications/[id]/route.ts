@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { countOccupiedSlots, promoteNextWaitlisted } from "@/lib/gameservers";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requireRole("moderator");
+  const admin = await requireRight("servers");
   const { id } = await params;
   const body = (await req.json()) as { action?: "approve" | "deny" | "revoke"; adminNote?: string };
 

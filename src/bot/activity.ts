@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isDeletedMember } from "@/lib/deleted-members";
 import { awardPoints, everAwarded } from "@/lib/points";
 import { DISCORD_VOICE_MAX_HOURS } from "@/lib/reward-rules";
 import { updateQuestProgress } from "@/lib/quests";
@@ -113,6 +114,8 @@ export async function trackVoice(
 /** Platzhalter-User für ein Discord-Mitglied anlegen (wie der Admin-Mitglieder-Sync); beim ersten Login verschmilzt er mit dem OAuth-User. */
 async function createStubUser(discordId: string, username: string, avatar?: string | null) {
   try {
+    // Konto selbst gelöscht: erst ein eigener Login legt wieder eins an
+    if (await isDeletedMember(discordId)) return null;
     const user = await prisma.user.create({ data: { discordId, username, name: username, image: avatar ?? null } });
     const account = await prisma.account.findUnique({ where: { provider_providerAccountId: { provider: "discord", providerAccountId: discordId } } });
     if (!account) await prisma.account.create({ data: { userId: user.id, type: "oauth", provider: "discord", providerAccountId: discordId } });

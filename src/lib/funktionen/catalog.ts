@@ -168,6 +168,7 @@ export const FEATURES: FeatureDef[] = [
       "Mehrere Regeln werden miteinander multipliziert, und bei Auswahlen kann der Faktor je Statistik verschieden sein. " +
       "Auf der Verwaltungsseite einer Reihe stehen unter den Terminen auch ihre **vergangenen Saisons**. " +
       "In den Absprachen auf der Eventseite startest du über den Knopf neben dem Nachrichtenfeld eine **Umfrage** für alle Angemeldeten. " +
+      "Läuft nach dem Event eine Siegerumfrage, etwa zum MVP, kannst du einzelne Mitglieder davon ausschließen. " +
       "Im Reiter **Overlay** gibst du einem Event oder einer ganzen Reihe einen eigenen Look fürs OBS-Overlay der Streamer – bei OMA Originals auch eines der exklusiven Original-Designs.",
     steps: ["„Verwalten“ öffnen und „Neues Event“ wählen", "Spiel, Termin und Format festlegen", "Teilnehmer einchecken und Ergebnisse bestätigen", "Event abschließen — Belohnungen gehen automatisch raus"],
   },

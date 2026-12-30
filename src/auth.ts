@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Discord from "next-auth/providers/discord";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
+import { liftDeletedMember } from "@/lib/deleted-members";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -69,6 +70,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // ── Initialer Login (user & account sind nur beim ersten JWT-Aufruf gesetzt) ──
       if (user && account?.provider === "discord") {
         const discordId = account.providerAccountId;
+
+        // Früher gelöscht und jetzt selbst wieder angemeldet → von der Sperrliste nehmen
+        await liftDeletedMember(discordId).catch((err) => console.error("[AUTH] Sperrliste:", err));
 
         // ── Duplikat-Erkennung & Merge ────────────────────────────────────────
         try {

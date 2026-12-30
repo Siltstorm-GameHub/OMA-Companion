@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, hasMinRole } from "@/lib/roles";
+import { hasRight } from "@/lib/extra-rights";
 import { setServerCapable } from "@/lib/games/server-candidates-server";
 
 /**
@@ -16,7 +17,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug
   if (typeof body?.value !== "boolean") return NextResponse.json({ error: "value muss ja/nein sein" }, { status: 400 });
 
   try {
-    const r = await setServerCapable({ id: user.id, isModerator: hasMinRole(user.role, "moderator") }, slug, body.value);
+    const r = await setServerCapable({ id: user.id, isModerator: hasMinRole(user.role, "moderator") || hasRight(user, "servers") }, slug, body.value);
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     return NextResponse.json({ serverCapable: r.serverCapable, source: r.source });
   } catch (err) {

@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole, hasMinRole } from "@/lib/roles";
+import { requireEventManager, hasMinRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // Moderatoren dürfen Kandidaten ausschließen; alles andere (Zeiten, Stimmen nachtragen/entfernen,
-  // Gewinner) bleibt Admins vorbehalten.
-  const user = await requireRole("moderator");
+  // Wer das Event verwaltet (Ersteller, Mods, Admins), darf Kandidaten ausschließen; alles andere (Zeiten,
+  // Stimmen nachtragen/entfernen, Gewinner) bleibt Admins vorbehalten.
   const { id: pollId } = await params;
 
   const poll = await prisma.eventPoll.findUnique({ where: { id: pollId } });
   if (!poll) return NextResponse.json({ error: "Umfrage nicht gefunden" }, { status: 404 });
+  const user = await requireEventManager(poll.eventId);
 
   const body = await req.json() as {
     startAt?: string;
@@ -28,6 +28,10 @@ export async function PATCH(
   const onlyExclusion = Object.keys(body).every(k => k === "excludedUserIds");
   if (!onlyExclusion && !hasMinRole(user.role, "admin")) {
     return NextResponse.json({ error: "Nur Admins dürfen diese Änderung vornehmen" }, { status: 403 });
+  }
+  // Nach der Auszahlung würde der Ausschluss nur noch Stimmen löschen, die schon gezählt haben
+  if (poll.rewardsPaid && !hasMinRole(user.role, "moderator")) {
+    return NextResponse.json({ error: "Die Umfrage ist schon ausgewertet" }, { status: 409 });
   }
 
   const updateData: Record<string, unknown> = {};

@@ -39,7 +39,6 @@ type Props = {
   /** Stimmen einsehen/nachtragen/entfernen — nur Admins */
   isAdmin: boolean;
   /** Kandidaten ausschließen — Moderatoren und Admins */
-  isMod: boolean;
   /** Event ist bereits vollständig abgeschlossen ("finished") — nur noch Ergebnis-Übersicht,
    * keine Stimmen-/Kandidaten-Verwaltung mehr (die ist nur während der Umfragephase sinnvoll). */
   readOnly?: boolean;
@@ -161,12 +160,12 @@ function AddVoteForm({
   );
 }
 
-export default function LivePollsPanel({ eventId, isAdmin, isMod, readOnly = false, registeredUsers, spectatorUsers, allUsers }: Props) {
+export default function LivePollsPanel({ eventId, isAdmin, readOnly = false, registeredUsers, spectatorUsers, allUsers }: Props) {
   const [polls, setPolls] = useState<PublicPoll[] | null>(null);
   const [adminPolls, setAdminPolls] = useState<Record<string, AdminPoll>>({});
   const [savingFor, setSavingFor] = useState<string | null>(null);
   const canManage = isAdmin && !readOnly;
-  const canExclude = isMod && !readOnly;
+  const canExclude = !readOnly;
 
   const userById = useMemo(() => new Map(allUsers.map(u => [u.id, u])), [allUsers]);
   // Muss oberhalb der frühen Returns stehen: nach einem bedingten return darf kein Hook folgen.
@@ -336,7 +335,7 @@ export default function LivePollsPanel({ eventId, isAdmin, isMod, readOnly = fal
                 </div>
               )}
 
-              {/* Moderator/Admin: Kandidaten von der Umfrage ausschließen (Klick auf den Namen) */}
+              {/* Alle, die das Event verwalten: Kandidaten von der Umfrage ausschließen (Klick auf den Namen) */}
               {canExclude && candidatePool.length > 0 && (
                 <div className="rounded-control border border-danger/30 bg-danger-soft p-2.5 space-y-2">
                   <div className="flex items-start gap-1.5">

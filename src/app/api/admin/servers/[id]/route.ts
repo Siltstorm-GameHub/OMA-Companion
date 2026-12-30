@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/roles";
+import { requireRight } from "@/lib/roles";
 import { countOccupiedSlots, countPendingApplications, promoteWaitlistedIntoFreeSlots, trafficLight } from "@/lib/gameservers";
 import { pickServerFields, validateServerInput } from "@/lib/gameserver-input";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("servers");
   const { id } = await params;
   const body = await req.json().catch(() => null);
 
@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole("moderator");
+  await requireRight("servers");
   const { id } = await params;
   await prisma.gameServer.delete({ where: { id } });
   return NextResponse.json({ ok: true });
