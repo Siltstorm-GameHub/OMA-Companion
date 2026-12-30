@@ -3381,7 +3381,7 @@ model ContentPost {
   approvedById String?
   assigneeId   String? // wer postet und erinnert wird (null = wer den Beitrag angelegt hat)
   remindedAt   DateTime?
-  publishedAt  DateTime? // von Hand als gepostet markiert
+  publishedAt  DateTime? // auf dem ersten Kanal erschienen, danach ist der Inhalt gesperrt
   publishedUrl String?
   sourceKey    String?   @unique // Vorschlag, aus dem der Beitrag entstanden ist (lib/content/suggestions.ts)
   // Vom Autopiloten angelegt und seitdem unverändert (lib/content/autopilot.ts). Wer etwas ändert, macht ihn zu einem eigenen Beitrag
@@ -3389,6 +3389,9 @@ model ContentPost {
   previewedAt  DateTime? // Vorschau am Tag davor verschickt
   // Automatisch auf Instagram posten (lib/content/instagram-publish.ts)
   instagram    Boolean   @default(false)
+  // Wo der Beitrag erscheinen soll und wo er schon steht: instagram | tiktok | youtube (leer = alle Kanäle)
+  channels     String[]  @default([])
+  doneOn       String[]  @default([])
   igState      String? // null = noch nicht versucht | laeuft | fertig | fehler
   igStartedAt  DateTime?
   igAttempts   Int       @default(0)
@@ -3407,6 +3410,7 @@ model ContentStock {
   key       String   @id // "thema:<id>" oder "anlass:<id>"
   hash      String // Fassung des Texts. Ändert er sich, ist eine neue Freigabe nötig
   ok        Boolean // true = freigegeben, false = gestrichen
+  editJson  String? // eigene Fassung (StockEdit in lib/content/autopilot.ts), gilt statt der im Code
   byId      String
   updatedAt DateTime @updatedAt
 }

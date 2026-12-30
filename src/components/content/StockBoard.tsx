@@ -9,8 +9,9 @@ import { OUTRO, type SeriesId } from "@/lib/content/series";
 import { seriesById, type ContentSettings, type ContentSlide } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import ScaledSeries from "./ScaledSeries";
+import StockEditor from "./StockEditor";
 
-export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; slides: ContentSlide[]; state: StockState; planned: boolean; occasion: string | null }
+export interface StockRow { key: string; hash: string; series: SeriesId; title: string; caption: string; hashtags: string; slides: ContentSlide[]; state: StockState; edited: boolean; planned: boolean; occasion: string | null }
 const VIEWS: { id: StockState; label: string }[] = [{ id: "neu", label: "Neu" }, { id: "frei", label: "Freigegeben" }, { id: "gestrichen", label: "Gestrichen" }];
 const OCCASION = "anlaesse";
 
@@ -20,6 +21,7 @@ export default function StockBoard({ rows, settings }: { rows: StockRow[]; setti
   const count = (s: StockState) => rows.filter(r => r.state === s).length;
   const [view, setView] = useState<StockState>(count("neu") ? "neu" : "frei");
   const [tab, setTab] = useState<string | null>(null);
+  const [editing, setEditing] = useState<StockRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const inView = rows.filter(r => r.state === view);
@@ -42,15 +44,11 @@ export default function StockBoard({ rows, settings }: { rows: StockRow[]; setti
 
   const chip = (on: boolean) => `min-h-11 shrink-0 rounded-control border px-3 text-sm font-semibold ${on ? "border-primary bg-primary text-primary-ink" : "border-line bg-surface-2 text-muted hover:text-fg"}`;
   return (
-    <section aria-labelledby="vorrat" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 id="vorrat" className="text-lg font-bold text-fg">Textvorrat</h2>
-          <p className="text-sm text-muted">Streiche, was nicht zu euch passt, und gib den Rest gesammelt frei. Nur Freigegebenes wird gepostet.</p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Stand" className="flex flex-wrap gap-2">{VIEWS.map(v => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={chip(view === v.id)}>{v.label} ({count(v.id)})</button>)}</div>
         {view === "neu" && inView.length > 0 && <Button size="lg" loading={busy === "alle"} disabled={!!busy} onClick={() => decide("alle", inView, true)}>{inView.length === 1 ? "Freigeben" : `Alle ${inView.length} freigeben`}</Button>}
       </div>
-      <div role="group" aria-label="Stand" className="flex flex-wrap gap-2">{VIEWS.map(v => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={chip(view === v.id)}>{v.label} ({count(v.id)})</button>)}</div>
       {current ? (
         <>
           <div role="group" aria-label="Serie" className="flex gap-2 overflow-x-auto pb-1">{tabs.map(t => <button key={t.id} type="button" aria-pressed={t.id === current.id} onClick={() => setTab(t.id)} className={chip(t.id === current.id)}>{t.label} ({t.n})</button>)}</div>
@@ -64,9 +62,11 @@ export default function StockBoard({ rows, settings }: { rows: StockRow[]; setti
                   <div className="flex gap-2">{shown.map(({ s, i }) => <ScaledSeries key={s.key} series={r.series} slide={s} format="post" position={{ index: i, total: r.slides.length }} settings={settings} className={`rounded-control ${shown.length > 1 ? "min-w-0 flex-1" : "mx-auto w-2/3"}`} />)}</div>
                   <div>
                     <h3 className="break-words text-sm font-bold text-fg">{r.title}</h3>
-                    <p className="text-sm text-muted">{r.occasion ? `${r.occasion} · ` : ""}{r.planned ? "Schon eingeplant · " : ""}Text: {r.caption}</p>
+                    <p className="text-sm text-muted">{r.occasion ? `${r.occasion} · ` : ""}{r.planned ? "Schon eingeplant · " : ""}{r.edited ? "Von euch geändert · " : ""}Text: {r.caption}</p>
+                    <p className="break-words text-xs text-subtle">{r.hashtags}</p>
                   </div>
-                  <div className="mt-auto">
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <Button size="lg" variant="secondary" disabled={!!busy} onClick={() => setEditing(r)} aria-label={`„${r.title}“ ändern`}>Ändern</Button>
                     {r.state !== "gestrichen" && <Button size="lg" variant="ghost" loading={busy === r.key} disabled={!!busy} onClick={() => decide(r.key, [r], false)} aria-label={`„${r.title}“ streichen`}>Streichen</Button>}
                     {r.state === "gestrichen" && <Button size="lg" variant="secondary" loading={busy === r.key} disabled={!!busy} onClick={() => decide(r.key, [r], true)} aria-label={`„${r.title}“ doch freigeben`}>Doch freigeben</Button>}
                   </div>
@@ -76,6 +76,7 @@ export default function StockBoard({ rows, settings }: { rows: StockRow[]; setti
           </ul>
         </>
       ) : <p className="text-sm text-muted">{view === "neu" ? "Alles entschieden. Neue Themen erscheinen hier, sobald welche dazukommen." : view === "frei" ? "Noch ist nichts freigegeben." : "Bisher ist nichts gestrichen."}</p>}
-    </section>
+      {editing && <StockEditor key={editing.key} row={editing} settings={settings} onClose={() => setEditing(null)} />}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { feedbackCounts, syncChangelogFixes } from "@/lib/funktionen/feedback";
 import { listWorkInProgress } from "@/lib/funktionen/work";
 import FunktionenClient from "./FunktionenClient";
+import { parseTab } from "./tabs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Funktionen | OMA" };
@@ -15,7 +16,8 @@ export const metadata = { title: "Funktionen | OMA" };
  * Änderungsprotokoll (lib/funktionen/changelog.ts, von Claude Code gepflegt), "Jetzt in Arbeit" (Team)
  * und je Funktion Feedback (Probleme, Wünsche, Fragen, Lob — lib/funktionen/feedback.ts).
  */
-export default async function FunktionenPage() {
+export default async function FunktionenPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  const { tab } = await searchParams;
   const user = await getSessionUser();
   if (!user) notFound();
   await syncChangelogFixes().catch((err) => console.error("[funktionen] Abgleich fehlgeschlagen", err));
@@ -26,9 +28,9 @@ export default async function FunktionenPage() {
       <BoardSectionNav active="roadmap" />
       <PageHeader
         title={<span className="flex items-center gap-2"><Sparkles className="size-6 text-primary" /> Funktionen</span>}
-        description="Alles, was die App kann, was sich zuletzt getan hat — und dein Feedback dazu."
+        description="Was neu ist und was die App alles kann."
       />
-      <FunktionenClient counts={counts} work={work} isTeam={hasMinRole(user.role, "moderator")} />
+      <FunktionenClient initialTab={parseTab(tab)} counts={counts} work={work} isTeam={hasMinRole(user.role, "moderator")} />
     </div>
   );
 }

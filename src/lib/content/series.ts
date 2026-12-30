@@ -41,6 +41,13 @@ export const SYMBOLS = [
   { value: "sonne", label: "Sonne" }, { value: "schwert", label: "Schwert" }, { value: "tasse", label: "Tasse" }, { value: "pokal", label: "Pokal" },
 ];
 
+/** Zeichnungen in components/content/RetroScenes.tsx */
+export const SCENES = [
+  { value: "lan", label: "LAN-Party" }, { value: "diskette", label: "Disketten" }, { value: "zettel", label: "Notizzettel" }, { value: "modul", label: "Konsole mit Modul" }, { value: "fernseher", label: "Kleiner Fernseher" },
+  { value: "telefon", label: "Telefon und Modem" }, { value: "cd", label: "CD und Hülle" }, { value: "auto", label: "Heimfahrt im Auto" }, { value: "rechner", label: "Rechner mit Chat" }, { value: "heft", label: "Zeitschrift" },
+  { value: "regal", label: "Regal in der Videothek" }, { value: "sommer", label: "Sommerferien" },
+];
+
 const SERIES_BASE: SeriesDef[] = [
   {
     id: "kennst", name: "Kennst du das?", style: "Gruppenchat", format: "portrait",
@@ -60,13 +67,14 @@ const SERIES_BASE: SeriesDef[] = [
     about: "Erinnerungen von LAN-Party bis Ladebildschirm, mit eigenen alten Fotos oder gezeichnet.",
     hashtags: "#retrogaming #lanparty #nostalgie #gaming", caption: "Was ist deine Erinnerung daran?",
     layouts: [
-      { id: "fehler", name: "Bild mit Fehlermeldung", image: "Altes Foto (sonst gezeichnete LAN-Party)", fields: [
+      { id: "fehler", name: "Bild mit Fehlermeldung", image: "Altes Foto (sonst die Zeichnung)", fields: [
+        { key: "motiv", label: "Zeichnung", max: 12, options: SCENES },
         t("datei", "Dateiname des Bildes", 24), t("titel", "Meldung", 40), t("text", "Rückfrage", 80, true), t("ja", "Linker Knopf", 14), t("nein", "Rechter Knopf", 14), t("uhr", "Uhrzeit", 5)] },
       { id: "frage", name: "Ladebalken und Frage", fields: [
         t("fenster", "Fenstertitel oben", 24), t("titel", "Ladetext", 40), t("zeile1", "Zeile 1", 40), t("zeile2", "Zeile 2", 40), t("frage", "Frage", 60, true), t("eingabe", "Text im Eingabefeld", 30), t("uhr", "Uhrzeit", 5)] },
     ],
     start: [
-      { layout: "fehler", f: { datei: "LAN_2003.bmp", titel: "Monitor wiegt 20 Kilo.", text: "Trotzdem in den dritten Stock tragen?", ja: "Ja", nein: "Jammern", uhr: "18:30" } },
+      { layout: "fehler", f: { motiv: "lan", datei: "LAN_2003.bmp", titel: "Monitor wiegt 20 Kilo.", text: "Trotzdem in den dritten Stock tragen?", ja: "Ja", nein: "Jammern", uhr: "18:30" } },
       { layout: "frage", f: { fenster: "Netzwerk", titel: "Mitspieler werden gesucht …", zeile1: "Verbleibende Zeit: 2 Stunden", zeile2: "Fehlend: ein Kabel, 3 Meter", frage: "Was war dein erstes LAN-Spiel?", eingabe: "Antwort hier eingeben", uhr: "03:00" } },
     ],
   },

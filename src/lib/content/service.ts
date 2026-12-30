@@ -6,7 +6,7 @@ import { notifyUsers } from "@/lib/notify-dispatch";
 import { isStoryImageUrl } from "@/lib/stories/looks";
 import { formatBerlinDateTime } from "@/lib/time";
 import type { PlanPost } from "./plan";
-import { DEFAULT_SETTINGS, HANDLE_KEY, parseSlides, slideImages, type ContentSettings, type ContentSlide } from "./types";
+import { cleanChannels, DEFAULT_SETTINGS, HANDLE_KEY, parseSlides, slideImages, type ContentSettings, type ContentSlide } from "./types";
 
 /** Datenzugriff der Social-Media-Redaktion. Rechte (nur Admins) prüfen die Aufrufer. */
 
@@ -14,7 +14,7 @@ export async function getContentSettings(): Promise<ContentSettings> {
   const row = await prisma.botConfig.findUnique({ where: { key: HANDLE_KEY } }).catch(() => null);
   try {
     const v = JSON.parse(row?.value ?? "{}") as Partial<ContentSettings>;
-    return { handle: v.handle || DEFAULT_SETTINGS.handle, link: v.link || DEFAULT_SETTINGS.link };
+    return { handle: v.handle || DEFAULT_SETTINGS.handle, link: v.link || DEFAULT_SETTINGS.link, channels: cleanChannels(v.channels).length ? cleanChannels(v.channels) : DEFAULT_SETTINGS.channels };
   } catch { return DEFAULT_SETTINGS; }
 }
 
@@ -43,12 +43,12 @@ export async function blockedPeople(posts: { id: string; peopleIds: string[] }[]
   })]));
 }
 
-export async function planPosts(): Promise<(PlanPost & { episode: number | null; assigneeId: string | null; auto: boolean })[]> {
+export async function planPosts(): Promise<(PlanPost & { episode: number | null; assigneeId: string | null; auto: boolean; channels: string[]; doneOn: string[]; first: ContentSlide | null; count: number })[]> {
   const rows = await prisma.contentPost.findMany({
-    select: { id: true, series: true, title: true, episode: true, scheduledAt: true, approvedAt: true, publishedAt: true, peopleIds: true, assigneeId: true, auto: true, igState: true }, orderBy: { updatedAt: "desc" },
+    select: { id: true, series: true, title: true, episode: true, scheduledAt: true, approvedAt: true, publishedAt: true, peopleIds: true, assigneeId: true, auto: true, igState: true, channels: true, doneOn: true, slidesJson: true, instagram: true }, orderBy: { updatedAt: "desc" },
   });
   const blocked = await blockedPeople(rows);
-  return rows.map(({ peopleIds: _p, ...r }) => { void _p; return { ...r, blocked: blocked.get(r.id) ?? [] }; });
+  return rows.map(({ peopleIds: _p, slidesJson, ...r }) => { void _p; const slides = parseSlides(r.series, slidesJson); return { ...r, blocked: blocked.get(r.id) ?? [], first: slides[0] ?? null, count: slides.length }; });
 }
 
 /** Nächste Folgennummer einer Serie */
@@ -74,7 +74,7 @@ export async function dropUnusedImages(before: ContentSlide[], after: ContentSli
 const LEAD_MS = 10 * 60_000;
 
 /** Freigegebene Beiträge, deren Termin da ist: einmal die zuständige Person erinnern. */
-export async function sendDueReminders(now = new Date(), instagramOn = false): Promise<{ sent: number }> {
+export async function sendDueReminders(now = new Date(), instagramOn = false, paused = false): Promise<{ sent: number }> {
   const due = await prisma.contentPost.findMany({
     where: { approvedAt: { not: null }, publishedAt: null, remindedAt: null, scheduledAt: { lte: new Date(now.getTime() + LEAD_MS), gte: new Date(now.getTime() - 86_400_000) },
       // Was die App selbst postet, braucht keine Erinnerung; nach einem Fehlschlag gibt es dafür eine eigene Meldung
@@ -90,8 +90,8 @@ export async function sendDueReminders(now = new Date(), instagramOn = false): P
     const who = p.assigneeId ?? p.createdById;
     const stop = blocked.get(p.id) ?? [];
     await notifyUsers(admins.includes(who) ? [who] : admins, "admin", {
-      title: stop.length ? "Beitrag bitte nicht posten" : "Zeit zum Posten",
-      body: stop.length ? `„${p.title}“: Es fehlt die Einwilligung von ${stop.join(", ")}.` : `„${p.title}“ ist für ${formatBerlinDateTime(p.scheduledAt!, { dateStyle: "short", timeStyle: "short" })} geplant. Bilder und Text liegen bereit.`,
+      title: stop.length ? "Beitrag bitte nicht posten" : paused ? "Beitrag während der Pause" : "Zeit zum Posten",
+      body: stop.length ? `„${p.title}“: Es fehlt die Einwilligung von ${stop.join(", ")}.` : paused ? `„${p.title}“ war für jetzt geplant. Wegen der Pause postet die App nichts von selbst.` : `„${p.title}“ ist für ${formatBerlinDateTime(p.scheduledAt!, { dateStyle: "short", timeStyle: "short" })} geplant. Bilder und Text liegen bereit.`,
       url: `/admin/redaktion/${p.id}/posten`,
     });
     sent++;

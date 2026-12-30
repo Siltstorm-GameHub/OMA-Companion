@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { contentAdmin, fail } from "@/lib/content/guard";
+import { normalizeHashtags } from "@/lib/content/plan";
+import { getContentSettings } from "@/lib/content/service";
 import { withKeys } from "@/lib/content/series";
 import { fromDatetimeLocalBerlin } from "@/lib/time";
-import { CAPTION_MAX, isSeriesId, sanitizeSlides, seriesById, TITLE_MAX } from "@/lib/content/types";
+import { CAPTION_MAX, HASHTAGS_MAX, isSeriesId, sanitizeSlides, seriesById, TITLE_MAX } from "@/lib/content/types";
 
-/** Neuer Beitrag, leer aus der Startfassung der Serie oder aus einem Vorschlag. Body: { series, title?, slides?, caption?, sourceKey?, day? } */
+/** Neuer Beitrag, leer aus der Startfassung der Serie oder aus einem Vorschlag. Body: { series, title?, slides?, caption?, hashtags?, sourceKey?, day? } */
 export async function POST(req: Request) {
   const user = await contentAdmin();
   if (!user) return fail("Keine Berechtigung", 403);
@@ -21,12 +23,14 @@ export async function POST(req: Request) {
     try { scheduledAt = fromDatetimeLocalBerlin(`${body.day}T18:00`); } catch { return fail("Ungültiges Datum"); }
     if (Number.isNaN(scheduledAt.getTime())) return fail("Ungültiges Datum");
   }
+  const { channels } = await getContentSettings();
   try {
     const post = await prisma.contentPost.create({
       data: {
         series: def.id, title: (typeof body.title === "string" ? body.title.trim().slice(0, TITLE_MAX) : "") || def.name,
         slidesJson: JSON.stringify(slides), caption: typeof body.caption === "string" ? body.caption.slice(0, CAPTION_MAX) : def.caption,
-        hashtags: def.hashtags, sourceKey, scheduledAt, instagram: def.format === "post", createdById: user.id, assigneeId: user.id,
+        hashtags: typeof body.hashtags === "string" ? normalizeHashtags(body.hashtags.slice(0, HASHTAGS_MAX)) : def.hashtags, sourceKey, scheduledAt,
+        channels, instagram: def.format === "post" && channels.includes("instagram"), createdById: user.id, assigneeId: user.id,
       },
       select: { id: true },
     });

@@ -30,22 +30,21 @@ describe("Admin-Menü", () => {
     const g = visibleAdminNav("admin");
     assert.equal(activeAdminItem(g, "/admin")?.key, "overview");
     assert.equal(activeAdminItem(g, "/admin/omageddon/ziele")?.key, "omageddon");
-    assert.equal(activeAdminItem(g, "/admin/partners")?.key, "partners");
+    assert.equal(activeAdminItem(g, "/admin/clips/partner")?.key, "clips");
     assert.equal(activeAdminItem(g, "/admin/sharks"), null);
   });
 
   test("Unterseiten eines Punkts", () => {
     assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon")?.label, "Feedback");
     assert.equal(activeAdminChild(items.omageddon, "/admin/omageddon/neustart")?.label, "Neustart");
-    assert.equal(activeAdminChild(items.squads, "/admin/squads"), null);
+    assert.equal(activeAdminChild(items.clips, "/admin/clips/partner"), null);
   });
 
   test("Zähler je Punkt, Übersicht summiert", () => {
-    const counts = { ...EMPTY_COUNTS, serverApplications: 2, gameSuggestions: 3 };
-    assert.equal(itemCount(items.servers, counts), 2);
-    assert.equal(itemCount(items.games, counts), 3);
-    assert.equal(itemCount(items.overview, counts), 5);
-    assert.equal(itemCount(items.squads, counts), 0);
+    const counts = { ...EMPTY_COUNTS, serverApplications: 2, gameSuggestions: 3, gameTips: 1 };
+    assert.equal(itemCount(items.clips, { ...counts, studioClips: 4 }), 4);
+    assert.equal(itemCount(items.overview, counts), 6);
+    assert.equal(itemCount(items.feedback, counts), 0);
   });
 
   test("Schnellsuche über Namen und Suchbegriffe, Umlaute egal", () => {
@@ -53,7 +52,7 @@ describe("Admin-Menü", () => {
     assert.deepEqual(searchAdminNav(g, "glucksrad").map((i) => i.key), ["shop"]);
     assert.deepEqual(searchAdminNav(g, "minigames"), []); // Seite „OMA Blocks“ entfernt, Werte fest
     assert.ok(searchAdminNav(g, "umfrage").some((i) => i.key === "messages"));
-    assert.ok(searchAdminNav(g, "twitch").some((i) => i.key === "partners"));
+    assert.ok(searchAdminNav(g, "twitch").some((i) => i.key === "clips"));
     assert.deepEqual(searchAdminNav(g, "  "), []);
   });
 });

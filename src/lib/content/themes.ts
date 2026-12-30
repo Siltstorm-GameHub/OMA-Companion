@@ -18,9 +18,9 @@ const word = (id: string, begriff: string, eigentlich: string, bei_uns: string, 
     { layout: "begriff", f: { begriff, satz: "Was es wirklich heißt" } },
     { layout: "bedeutung", f: { oben: "Im Wörterbuch", eigentlich, unten: "Bei uns", bei_uns, satz } }] });
 
-const pc = (id: string, title: string, error: [string, string, string, string, string, string], question?: [string, string, string, string, string]): Theme => ({
+const pc = (id: string, motiv: string, title: string, error: [string, string, string, string, string, string], question?: [string, string, string, string, string]): Theme => ({
   id: `pc-${id}`, series: "weisst", title, slides: [
-    { layout: "fehler", f: { datei: error[0], titel: error[1], text: error[2], ja: error[3], nein: error[4], uhr: error[5] } },
+    { layout: "fehler", f: { motiv, datei: error[0], titel: error[1], text: error[2], ja: error[3], nein: error[4], uhr: error[5] } },
     ...(question ? [{ layout: "frage", f: { fenster: question[0], titel: question[1], zeile1: question[2], zeile2: question[3], frage: question[4], eingabe: "Antwort hier eingeben", uhr: "23:59" } }] : [])] });
 
 const vote = (id: string, a: string, symbolA: string, b: string, symbolB: string, caption?: string): Theme =>
@@ -65,13 +65,13 @@ export const THEMES: Theme[] = [
   word("crossplay", "Crossplay", "Zusammen spielen auf verschiedenen Geräten", "Einer am PC, einer im Bügelzimmer.", "Hauptsache, alle sind dabei."),
 
   // Weißt du noch?
-  pc("monitor", "Der Monitor auf der Treppe", ["LAN_2003.bmp", "Monitor wiegt 20 Kilo.", "Trotzdem in den dritten Stock tragen?", "Ja", "Jammern", "18:30"], ["Netzwerk", "Mitspieler werden gesucht …", "Verbleibende Zeit: 2 Stunden", "Fehlend: ein Kabel, 3 Meter", "Was war dein erstes LAN-Spiel?"]),
-  pc("telefon", "Mama telefoniert", ["Modem.bmp", "Verbindung getrennt.", "Jemand hat den Hörer abgenommen. Schreien?", "Ja", "Laut ja", "17:45"], ["Einwahl", "Verbindung wird hergestellt …", "Geräusch: unvergesslich", "Kosten: fragt lieber nicht", "Wer hat bei euch immer telefoniert?"]),
-  pc("cd", "CD 3 von 4", ["Installation.bmp", "Bitte CD 3 einlegen.", "CD 3 liegt bei einem Freund. Trotzdem weiter?", "Hoffen", "Hinfahren", "15:20"], ["Installation", "Dateien werden kopiert …", "Fertig: 99 Prozent", "Seit: gestern", "Welches Spiel hatte die meisten CDs?"]),
-  pc("memory", "Speicherkarte voll", ["Spielstand.bmp", "Speicherkarte voll.", "Welchen Spielstand vom Bruder löschen?", "Alle", "Den besten", "14:05"], ["Speicherkarte", "Freier Platz wird gesucht …", "Gefunden: keiner", "Beste Ausrede: war schon so", "Welchen Spielstand hast du verloren?"]),
-  pc("anleitung", "Die Anleitung im Auto lesen", ["Heimfahrt.bmp", "Spiel gekauft. Noch 40 Minuten Fahrt.", "Anleitung auf der Rückbank lesen?", "Ja", "Zweimal", "16:30"]),
-  pc("demo", "Die Demo-CD", ["Demo-CD.bmp", "Die Demo ist zu Ende.", "Level 1 zum hundertsten Mal spielen?", "Ja", "Natürlich", "15:00"], ["Heft-CD", "Inhalt wird gelesen …", "Demos: 12", "Durchgespielt: alle, oft", "Welche Demo hast du geliebt?"]),
-  pc("splitscreen", "Nicht auf meinen Bildschirm gucken", ["Splitscreen.bmp", "Du schaust auf meine Bildschirmhälfte!", "Schummelei zugeben?", "Nein", "Niemals", "19:10"]),
+  pc("monitor", "lan", "Der Monitor auf der Treppe", ["LAN_2003.bmp", "Monitor wiegt 20 Kilo.", "Trotzdem in den dritten Stock tragen?", "Ja", "Jammern", "18:30"], ["Netzwerk", "Mitspieler werden gesucht …", "Verbleibende Zeit: 2 Stunden", "Fehlend: ein Kabel, 3 Meter", "Was war dein erstes LAN-Spiel?"]),
+  pc("telefon", "telefon", "Mama telefoniert", ["Modem.bmp", "Verbindung getrennt.", "Jemand hat den Hörer abgenommen. Schreien?", "Ja", "Laut ja", "17:45"], ["Einwahl", "Verbindung wird hergestellt …", "Geräusch: unvergesslich", "Kosten: fragt lieber nicht", "Wer hat bei euch immer telefoniert?"]),
+  pc("cd", "cd", "CD 3 von 4", ["Installation.bmp", "Bitte CD 3 einlegen.", "CD 3 liegt bei einem Freund. Trotzdem weiter?", "Hoffen", "Hinfahren", "15:20"], ["Installation", "Dateien werden kopiert …", "Fertig: 99 Prozent", "Seit: gestern", "Welches Spiel hatte die meisten CDs?"]),
+  pc("memory", "modul", "Speicherkarte voll", ["Spielstand.bmp", "Speicherkarte voll.", "Welchen Spielstand vom Bruder löschen?", "Alle", "Den besten", "14:05"], ["Speicherkarte", "Freier Platz wird gesucht …", "Gefunden: keiner", "Beste Ausrede: war schon so", "Welchen Spielstand hast du verloren?"]),
+  pc("anleitung", "auto", "Die Anleitung im Auto lesen", ["Heimfahrt.bmp", "Spiel gekauft. Noch 40 Minuten Fahrt.", "Anleitung auf der Rückbank lesen?", "Ja", "Zweimal", "16:30"]),
+  pc("demo", "cd", "Die Demo-CD", ["Demo-CD.bmp", "Die Demo ist zu Ende.", "Level 1 zum hundertsten Mal spielen?", "Ja", "Natürlich", "15:00"], ["Heft-CD", "Inhalt wird gelesen …", "Demos: 12", "Durchgespielt: alle, oft", "Welche Demo hast du geliebt?"]),
+  pc("splitscreen", "fernseher", "Nicht auf meinen Bildschirm gucken", ["Splitscreen.bmp", "Du schaust auf meine Bildschirmhälfte!", "Schummelei zugeben?", "Nein", "Niemals", "19:10"]),
 
   // Entscheide dich
   vote("couch", "Couch-Koop", "pad", "Online", "netz"),
@@ -178,16 +178,16 @@ export const THEMES: Theme[] = [
   word("multitask", "Multitasking", "Mehrere Dinge gleichzeitig erledigen", "Zocken und auf die Waschmaschine hören.", "Profis erkennen den Schleudergang."),
 
   // Weißt du noch?
-  pc("disk", "Diskette beschriften", ["Diskette.bmp", "Diskette ist voll.", "Hausaufgaben löschen und Platz für ein Spiel machen?", "Ja", "Sofort", "16:00"], ["Diskette", "Daten werden gelesen …", "Geräusch: beruhigend", "Größe: 1,44 MB", "Was war auf deiner Lieblingsdiskette?"]),
-  pc("cheats", "Der Zettel mit den Cheats", ["Cheats.txt", "Cheat-Code erkannt.", "Trotzdem behaupten, du hättest es allein geschafft?", "Klar", "Immer", "17:15"], ["Notizzettel", "Codes werden gesucht …", "Quelle: Schulhof", "Funktioniert: manchmal", "Welchen Cheat kannst du heute noch auswendig?"]),
-  pc("pusten", "Ins Modul pusten", ["Modul.bmp", "Spiel startet nicht.", "Kräftig ins Modul pusten?", "Pusten", "Fester pusten", "14:30"], ["Reparatur", "Kontakte werden gereinigt …", "Methode: Atemluft", "Nutzen: nie bewiesen", "Welches Spiel musstest du immer anpusten?"]),
-  pc("roehre", "Der kleine Fernseher", ["Kinderzimmer.bmp", "Bildschirmgröße: ein Schuhkarton", "Zu viert davorsetzen?", "Ja", "Rutsch mal", "15:45"], ["Fernseher", "Kanal wird gesucht …", "Abstand laut Mama: zu nah", "Abstand laut uns: genau richtig", "Was lief bei euch auf dem kleinen Fernseher?"]),
-  pc("icq", "Das Geräusch im Messenger", ["Messenger.bmp", "Neue Nachricht!", "So tun, als wärst du nicht die ganze Zeit online?", "Ja", "Bin kurz weg", "19:20"], ["Kontaktliste", "Freunde werden geladen …", "Online: alle", "Hausaufgaben: später", "Welchen Spitznamen hattest du damals?"]),
-  pc("kabel", "Ein Meter zu kurz", ["Controllerkabel.bmp", "Kabel zu kurz.", "Konsole vom Regal reißen?", "Nein", "Zu spät", "18:05"], ["Kabel", "Länge wird gemessen …", "Vorhanden: 2 Meter", "Benötigt: 3 Meter", "Was hat bei euch ein Kabel gekostet?"]),
-  pc("heft", "Die Komplettlösung", ["Loesungsheft.bmp", "Du steckst fest.", "Zum Kiosk radeln und das Heft mit der Lösung kaufen?", "Ja", "Nur blättern", "16:50"], ["Zeitschrift", "Seite wird gesucht …", "Seite 74: Lösung, Teil 1", "Teil 2: nächsten Monat", "An welcher Stelle hast du ewig festgehangen?"]),
-  pc("videothek", "Leihspiel am Wochenende", ["Videothek.bmp", "Ausgeliehen bis Montag.", "Spiel in zwei Tagen durchspielen?", "Ja", "Ohne Schlaf", "17:30"], ["Leihfrist", "Zeit wird berechnet …", "Übrig: ein Wochenende", "Spielstand vom Vorgänger: vorhanden", "Welches Spiel hast du dir am häufigsten geliehen?"]),
-  pc("drucker", "Kopierschutz im Handbuch", ["Handbuch.bmp", "Bitte Wort 3 auf Seite 12 eingeben.", "Handbuch in der ganzen Wohnung suchen?", "Seufzen", "Suchen", "15:10"], ["Abfrage", "Eingabe wird geprüft …", "Versuch: 3 von 3", "Handbuch: beim Kumpel", "Hast du deine alten Handbücher noch?"]),
-  pc("sommer", "Sommerferien 1999", ["Sommerferien.bmp", "Noch 41 Tage Ferien.", "Alle vor dem Bildschirm verbringen?", "Ja", "Mit Eis", "10:00"], ["Ferienplan", "Pläne werden geladen …", "Termine: keine", "Sonnenbrand: auch keiner", "Welches Spiel war dein Sommer?"]),
+  pc("disk", "diskette", "Diskette beschriften", ["Diskette.bmp", "Diskette ist voll.", "Hausaufgaben löschen und Platz für ein Spiel machen?", "Ja", "Sofort", "16:00"], ["Diskette", "Daten werden gelesen …", "Geräusch: beruhigend", "Größe: 1,44 MB", "Was war auf deiner Lieblingsdiskette?"]),
+  pc("cheats", "zettel", "Der Zettel mit den Cheats", ["Cheats.txt", "Cheat-Code erkannt.", "Trotzdem behaupten, du hättest es allein geschafft?", "Klar", "Immer", "17:15"], ["Notizzettel", "Codes werden gesucht …", "Quelle: Schulhof", "Funktioniert: manchmal", "Welchen Cheat kannst du heute noch auswendig?"]),
+  pc("pusten", "modul", "Ins Modul pusten", ["Modul.bmp", "Spiel startet nicht.", "Kräftig ins Modul pusten?", "Pusten", "Fester pusten", "14:30"], ["Reparatur", "Kontakte werden gereinigt …", "Methode: Atemluft", "Nutzen: nie bewiesen", "Welches Spiel musstest du immer anpusten?"]),
+  pc("roehre", "fernseher", "Der kleine Fernseher", ["Kinderzimmer.bmp", "Bildschirmgröße: ein Schuhkarton", "Zu viert davorsetzen?", "Ja", "Rutsch mal", "15:45"], ["Fernseher", "Kanal wird gesucht …", "Abstand laut Mama: zu nah", "Abstand laut uns: genau richtig", "Was lief bei euch auf dem kleinen Fernseher?"]),
+  pc("icq", "rechner", "Das Geräusch im Messenger", ["Messenger.bmp", "Neue Nachricht!", "So tun, als wärst du nicht die ganze Zeit online?", "Ja", "Bin kurz weg", "19:20"], ["Kontaktliste", "Freunde werden geladen …", "Online: alle", "Hausaufgaben: später", "Welchen Spitznamen hattest du damals?"]),
+  pc("kabel", "modul", "Ein Meter zu kurz", ["Controllerkabel.bmp", "Kabel zu kurz.", "Konsole vom Regal reißen?", "Nein", "Zu spät", "18:05"], ["Kabel", "Länge wird gemessen …", "Vorhanden: 2 Meter", "Benötigt: 3 Meter", "Was hat bei euch ein Kabel gekostet?"]),
+  pc("heft", "heft", "Die Komplettlösung", ["Loesungsheft.bmp", "Du steckst fest.", "Zum Kiosk radeln und das Heft mit der Lösung kaufen?", "Ja", "Nur blättern", "16:50"], ["Zeitschrift", "Seite wird gesucht …", "Seite 74: Lösung, Teil 1", "Teil 2: nächsten Monat", "An welcher Stelle hast du ewig festgehangen?"]),
+  pc("videothek", "regal", "Leihspiel am Wochenende", ["Videothek.bmp", "Ausgeliehen bis Montag.", "Spiel in zwei Tagen durchspielen?", "Ja", "Ohne Schlaf", "17:30"], ["Leihfrist", "Zeit wird berechnet …", "Übrig: ein Wochenende", "Spielstand vom Vorgänger: vorhanden", "Welches Spiel hast du dir am häufigsten geliehen?"]),
+  pc("drucker", "heft", "Kopierschutz im Handbuch", ["Handbuch.bmp", "Bitte Wort 3 auf Seite 12 eingeben.", "Handbuch in der ganzen Wohnung suchen?", "Seufzen", "Suchen", "15:10"], ["Abfrage", "Eingabe wird geprüft …", "Versuch: 3 von 3", "Handbuch: beim Kumpel", "Hast du deine alten Handbücher noch?"]),
+  pc("sommer", "sommer", "Sommerferien 1999", ["Sommerferien.bmp", "Noch 41 Tage Ferien.", "Alle vor dem Bildschirm verbringen?", "Ja", "Mit Eis", "10:00"], ["Ferienplan", "Pläne werden geladen …", "Termine: keine", "Sonnenbrand: auch keiner", "Welches Spiel war dein Sommer?"]),
 
   // Entscheide dich
   vote("snack", "Tee", "tasse", "Kakao", "herz", "Was gehört zur Decke auf dem Sofa?"),

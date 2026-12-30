@@ -34,7 +34,7 @@ export default function AutopilotForm({ initial, approved }: { initial: Values; 
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 id="autopilot" className="text-lg font-bold text-fg">Autopilot ist {saved.on ? "an" : "aus"}</h2>
-          <p className="text-sm text-muted">{saved.on ? "Er plant zwei Wochen im Voraus. Am Tag vor jedem Beitrag bekommst du eine Vorschau." : approved > 0 ? "Schalte ihn ein, dann plant er sofort die nächsten zwei Wochen." : "Gib zuerst unten Themen frei. Ohne sie kann er nur Gratis-Spiele posten."}</p>
+          <p className="text-sm text-muted">{saved.on ? "Er plant zwei Wochen im Voraus. Am Tag vor jedem Beitrag bekommst du eine Vorschau." : approved > 0 ? "Schalte ihn ein, dann plant er sofort die nächsten zwei Wochen." : "Gib zuerst im Textvorrat Themen frei. Ohne sie kann er nur Gratis-Spiele posten."}</p>
         </div>
         <Button size="lg" variant={saved.on ? "secondary" : "primary"} loading={busy === "toggle"} disabled={!!busy} onClick={() => save({ ...v, on: !saved.on }, "toggle")}>{saved.on ? "Ausschalten" : "Einschalten"}</Button>
       </div>

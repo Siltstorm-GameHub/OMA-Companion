@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell, Briefcase, ChevronDown, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
-  Megaphone, Search, Server, Shield, ShoppingBag, Tv2, Users, X,
+  Bell, Briefcase, ChevronDown, Clapperboard, Gamepad2, LayoutDashboard, LayoutGrid,
+  Megaphone, Search, ShoppingBag, Users, X,
 } from "@/components/icons";
 import { usePolling } from "@/lib/usePolling";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -14,8 +14,8 @@ import {
 } from "@/lib/admin-nav";
 
 const ICONS = {
-  Bell, Briefcase, Clapperboard, Download, Gamepad2, Handshake, Heart, LayoutDashboard, LayoutGrid,
-  Megaphone, Server, Shield, ShoppingBag, Tv2, Users,
+  Bell, Briefcase, Clapperboard, Gamepad2, LayoutDashboard, LayoutGrid,
+  Megaphone, ShoppingBag, Users,
 } as const;
 
 function Icon({ name, className }: { name: string; className?: string }) {
@@ -119,7 +119,7 @@ function SearchBox({ groups, counts, inputRef, onNavigate }: {
 }
 
 /**
- * Admin-Navigation: Seitenleiste nach Aufgaben gruppiert (Übersicht · Twitch & Clips · Community ·
+ * Admin-Navigation: Seitenleiste nach Aufgaben gruppiert (Übersicht · Community ·
  * Inhalte · Einstellungen) mit Zählern offener Aufgaben und Schnellsuche (Strg+K). Auf dem Handy ein
  * Menü-Button mit dem aktuellen Seitennamen. Die Event-Verwaltung liegt unter /events/verwalten
  * (Events → "Verwalten"), nicht hier. Struktur und Rechte: lib/admin-nav.ts.
@@ -172,7 +172,7 @@ export default function AdminNav({ role, placement = "page" }: {
 
   if (!isStaff) return null;
   const total = itemCount({ key: "all", href: "", label: "", icon: "", minRole: "moderator",
-    counts: ["serverApplications", "gameSuggestions"] }, counts);
+    counts: ["serverApplications", "gameSuggestions", "gameTips", "studioClips"] }, counts);
 
   // Desktop: Liste in der App-Seitenleiste (components/shell/Sidebar.tsx)
   if (placement === "sidebar") {

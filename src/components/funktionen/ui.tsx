@@ -3,9 +3,10 @@ import {
   Award, Bell, BookOpen, Briefcase, CalendarDays, CalendarPlus, CheckSquare, Clapperboard, Coins, Crown, Download,
   Gamepad2, Gem, Gift, Handshake, Heart, History, Home, ImagePlus, Lightbulb, Megaphone, MessageSquare, Monitor,
   Puzzle, Radio, Repeat, Server, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, Tv2, User, Users, Vote, Wand2,
-  Wrench, Info,
+  Wrench, Info, ChevronDown,
 } from "@/components/icons";
 import type { FeatureIcon as FeatureIconName } from "@/lib/funktionen/catalog";
+import type { ReactNode } from "react";
 import type { ChangelogKind } from "@/lib/funktionen/changelog";
 
 const ICONS: Record<FeatureIconName, typeof Award> = {
@@ -46,4 +47,18 @@ export function formatDay(iso: string): string {
 
 export function formatMonth(iso: string): string {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "Europe/Berlin" });
+}
+
+/** Aufklappbare Zeile (natives details — geht auch ohne JavaScript) */
+export function FoldRow({ title, aside, children, className = "" }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <details className={`group/fold ${className}`}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2.5 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 text-sm font-semibold text-fg">{title}</span>
+        {aside && <span className="shrink-0 text-xs text-subtle">{aside}</span>}
+        <ChevronDown className="size-4 shrink-0 text-subtle transition-transform group-open/fold:rotate-180" />
+      </summary>
+      {children}
+    </details>
+  );
 }

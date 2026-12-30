@@ -4,11 +4,11 @@
 export type AdminRole = "user" | "moderator" | "admin";
 
 /** Schlüssel der offenen Aufgaben, die als Zähler an Menüpunkten hängen */
-export type AdminCountKey = "serverApplications" | "gameSuggestions" | "studioClips";
+export type AdminCountKey = "serverApplications" | "gameSuggestions" | "gameTips" | "studioClips";
 export type AdminCounts = Record<AdminCountKey, number>;
 
 export const EMPTY_COUNTS: AdminCounts = {
-  serverApplications: 0, gameSuggestions: 0, studioClips: 0,
+  serverApplications: 0, gameSuggestions: 0, gameTips: 0, studioClips: 0,
 };
 
 export type AdminNavChild = { href: string; label: string };
@@ -37,29 +37,22 @@ export type AdminNavGroup = { key: string; label: string | null; items: AdminNav
 /*
  * Tagesarbeit oben, selten genutzte Einstellungen unten. Alles rund um Events (auch
  * Freigaben und offene Abschlüsse) liegt nicht im Admin-Bereich, sondern unter Events → "Verwalten" (/events/verwalten);
- * moderiert wird das Community-Board unter /community-board/moderation.
+ * moderiert wird das Community-Board unter /community-board/moderation, Teams direkt auf der Team-Seite (/teams),
+ * Gameserver samt Bewerbungen unter /servers, die Spieleliste unter /spiele/verwalten,
+ * Spendenpool und Downloads im OMA Hub (/hub/spendenpool/verwalten, /hub/downloads/verwalten).
  */
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "start", label: null, items: [
       { key: "overview", href: "/admin", label: "Übersicht", icon: "LayoutDashboard", minRole: "moderator", exact: true,
-        counts: ["serverApplications", "gameSuggestions", "studioClips"], keywords: ["dashboard", "aufgaben"] },
-    ],
-  },
-  {
-    key: "twitch", label: "Twitch & Clips", items: [
-      { key: "votes", href: "/admin/highlight-clips", label: "Abstimmungen", icon: "Clapperboard", minRole: "moderator",
-        keywords: ["highlight", "clip des monats", "clip des jahres"] },
-      { key: "studio-clips", href: "/admin/studio-clips", label: "Clips aus der App", icon: "Clapperboard", minRole: "moderator", counts: ["studioClips"],
-        keywords: ["oma hub studio", "freigabe", "galerie", "upload"] },
-      { key: "overlay", href: "/admin/overlay-clips", label: "Overlay-Clips", icon: "Tv2", minRole: "moderator", keywords: ["stream"] },
-      { key: "partners", href: "/admin/partners", label: "Partner", icon: "Handshake", minRole: "moderator", keywords: ["twitch", "kanal"] },
+        counts: ["serverApplications", "gameSuggestions", "gameTips", "studioClips"], keywords: ["dashboard", "aufgaben"] },
     ],
   },
   {
     key: "community", label: "Community", items: [
+      { key: "clips", href: "/admin/clips", label: "Clips & Partner", icon: "Clapperboard", minRole: "moderator", counts: ["studioClips"],
+        keywords: ["highlight", "clip des monats", "clip des jahres", "abstimmung", "oma hub studio", "freigabe", "galerie", "upload", "overlay", "stream", "twitch", "kanal"] },
       { key: "users", href: "/admin/users", label: "Nutzer & Rollen", icon: "Users", minRole: "admin", keywords: ["mitglieder", "münzen", "rollen"] },
-      { key: "squads", href: "/admin/squads", label: "Teams", icon: "Shield", minRole: "moderator" },
       { key: "feedback", href: "/admin/feedback", label: "Feedback", icon: "Megaphone", minRole: "moderator", keywords: ["funktionen", "problem", "wunsch", "frage", "bug"] },
       { key: "omageddon", href: "/admin/omageddon", label: "OMAgeddon", icon: "Gamepad2", minRole: "admin", keywords: ["spiel", "rückmeldung", "feedback", "arena", "special", "community-ziel", "freischaltung", "neustart", "zurücksetzen", "workshop", "werkstatt", "kampagne", "geschichte"],
         children: [
@@ -68,20 +61,18 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: "/games/omageddon/workshop", label: "Werkstatt" },
           { href: "/admin/omageddon/neustart", label: "Neustart" },
         ] },
-      { key: "donations", href: "/admin/donations", label: "Spendenpool", icon: "Heart", minRole: "moderator", keywords: ["spende", "fixkosten"] },
-      { key: "downloads", href: "/admin/downloads", label: "Downloads", icon: "Download", minRole: "moderator", keywords: ["hub", "wallpaper", "setup", "dateien"] },
     ],
   },
   {
     key: "content", label: "Inhalte", items: [
-      { key: "games", href: "/admin/spiele", label: "Spieleliste", icon: "Gamepad2", minRole: "moderator", counts: ["gameSuggestions"], keywords: ["vorschlag"] },
-      { key: "servers", href: "/admin/servers", label: "Gameserver", icon: "Server", minRole: "moderator", counts: ["serverApplications"], keywords: ["bewerbung"] },
       { key: "social", href: "/admin/redaktion", label: "Social Media", icon: "Megaphone", minRole: "admin", alsoActive: ["/admin/stories"],
         keywords: ["instagram", "tiktok", "youtube", "redaktionsplan", "beitrag", "reel", "oma stories", "wer wir sind", "jahr", "video", "vorstellung"],
         children: [
           { href: "/admin/redaktion", label: "Redaktionsplan" },
           { href: "/admin/redaktion/ideen", label: "Ideen" },
           { href: "/admin/redaktion/autopilot", label: "Autopilot" },
+          { href: "/admin/redaktion/vorrat", label: "Textvorrat" },
+          { href: "/admin/redaktion/geteilt", label: "Geteilte Karten" },
           { href: "/admin/stories", label: "OMA Stories" },
         ] },
       { key: "messages", href: "/admin/daily-message", label: "Mitteilungen & Umfragen", icon: "Megaphone", minRole: "admin", keywords: ["tagesnachricht"] },

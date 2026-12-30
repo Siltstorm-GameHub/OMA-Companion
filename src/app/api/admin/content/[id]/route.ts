@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { contentAdmin, fail } from "@/lib/content/guard";
-import { normalizeHashtags, openPlaceholders, postCaptions } from "@/lib/content/plan";
-import { blockedPeople, dropUnusedImages, getContentSettings, nextEpisode, postSlides } from "@/lib/content/service";
-import { CAPTION_MAX, HASHTAGS_MAX, sanitizeSlides, TITLE_MAX } from "@/lib/content/types";
+import { normalizeHashtags, channelsOf, instagramTextProblem, openPlaceholders } from "@/lib/content/plan";
+import { pauseEnd } from "@/lib/content/autopilot";
+import { getAutopilot } from "@/lib/content/autopilot-run";
+import { blockedPeople, dropUnusedImages, nextEpisode, postSlides } from "@/lib/content/service";
+import { CAPTION_MAX, cleanChannels, HASHTAGS_MAX, sanitizeSlides, TITLE_MAX } from "@/lib/content/types";
 import type { SeriesId } from "@/lib/content/series";
 import { fromDatetimeLocalBerlin } from "@/lib/time";
 
@@ -15,7 +17,7 @@ const SENDING = "Der Beitrag geht gerade an Instagram. Versuche es in ein paar M
 
 /**
  * Beitrag ändern. Inhalt (title, slides, caption, hashtags, peopleIds), Planung (scheduledAt als Berliner Ortszeit, assigneeId),
- * Freigabe (approved), Erledigt (published, publishedUrl) und Instagram (instagram, retryInstagram). Geänderter Inhalt hebt die Freigabe auf.
+ * Freigabe (approved), Kanäle (channels, done: { channel, on }, publishedUrl) und Instagram (instagram, retryInstagram). Geänderter Inhalt hebt die Freigabe auf.
  * Wer an einem Beitrag des Autopiloten etwas ändert, macht ihn zu einem eigenen.
  */
 export async function PATCH(req: Request, { params }: Params) {
@@ -49,7 +51,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const contentChanged = (data.title !== undefined && data.title !== post.title) || (data.caption !== undefined && data.caption !== post.caption)
     || (data.hashtags !== undefined && data.hashtags !== post.hashtags) || (slides !== null && JSON.stringify(slides) !== JSON.stringify(before))
     || (data.peopleIds !== undefined && peopleIds.join() !== [...post.peopleIds].sort().join());
-  if (contentChanged && post.publishedAt) return fail("Der Beitrag ist schon gepostet. Nimm „Ist gepostet“ zurück, um ihn zu ändern.", 409);
+  if (contentChanged && post.publishedAt) return fail("Der Beitrag ist schon gepostet. Nimm „Ist gepostet“ auf allen Kanälen zurück, um ihn zu ändern.", 409);
   if (contentChanged) { data.approvedAt = null; data.approvedById = null; data.auto = false; }
 
   if (body.scheduledAt === null || body.scheduledAt === "") data.scheduledAt = null;
@@ -71,28 +73,46 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   if (typeof body.instagram === "boolean" && body.instagram !== post.instagram) data.instagram = body.instagram;
+  let channels = channelsOf(post);
+  if (body.channels !== undefined) {
+    channels = cleanChannels(body.channels);
+    if (!channels.length) return fail("Wähle mindestens einen Kanal");
+    data.channels = channels;
+  }
+  if (data.instagram === true && !channels.includes("instagram")) return fail("Instagram ist für diesen Beitrag nicht ausgewählt.");
+  if (!channels.includes("instagram") && post.instagram) data.instagram = false;
   if (body.retryInstagram === true) {
-    if (post.igState !== "fehler" || !post.approvedAt || post.publishedAt) return fail("Hier gibt es nichts zu wiederholen.", 409);
+    if (post.igState !== "fehler" || !post.approvedAt || post.doneOn.includes("instagram")) return fail("Hier gibt es nichts zu wiederholen.", 409);
+    if (pauseEnd(await getAutopilot(), new Date())) return fail("Während der Pause postet die App nichts. Beende sie unter „Autopilot“ oder poste selbst.", 409);
     Object.assign(data, IG_RESET, { instagram: true, scheduledAt: new Date() });
   }
 
   if (body.approved === false) { data.approvedAt = null; data.approvedById = null; data.auto = false; }
-  if (body.approved === true || body.published === true) {
+  const done = body.done as { channel?: unknown; on?: unknown } | undefined;
+  const channel = done ? cleanChannels([done.channel])[0] : undefined;
+  if (done && (!channel || typeof done.on !== "boolean")) return fail("Kanal nicht gefunden");
+  if (body.approved === true || done?.on === true) {
     const blocked = (await blockedPeople([{ id: post.id, peopleIds }])).get(post.id)!;
     if (blocked.length) return fail(`Es fehlt die Einwilligung von ${blocked.join(", ")}.`, 409);
   }
   if (body.approved === true) {
     if (openPlaceholders(slides ?? before)) return fail("Im Beitrag stehen noch Fragezeichen als Platzhalter. Trag dort etwas ein.", 409);
-    const text = postCaptions({ title: "", caption: (data.caption as string | undefined) ?? post.caption, hashtags: (data.hashtags as string | undefined) ?? post.hashtags }, (await getContentSettings()).link).find(c => c.key === "instagram")!.text;
-    if ((body.instagram ?? post.instagram) && (text.length > 2200 || (text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30)) return fail("Für Instagram ist der Text zu lang: höchstens 2200 Zeichen mit Hashtags und 30 Hashtags.", 409);
+    const problem = (body.instagram ?? post.instagram) ? instagramTextProblem((data.caption as string | undefined) ?? post.caption, (data.hashtags as string | undefined) ?? post.hashtags) : null;
+    if (problem) return fail(problem, 409);
     data.approvedAt = new Date();
     data.approvedById = user.id;
     if (post.episode === null) data.episode = await nextEpisode(post.series);
   }
-  if (body.published === true) {
-    if (!post.approvedAt || contentChanged) return fail("Der Beitrag ist noch nicht freigegeben.", 409);
-    data.publishedAt = post.publishedAt ?? new Date();
-  } else if (body.published === false) { data.publishedAt = null; data.publishedUrl = null; }
+  if (channel) {
+    // Früher pauschal abgehakt: gilt für alle Kanäle des Beitrags
+    const before = post.publishedAt && !post.doneOn.length ? channels : cleanChannels(post.doneOn);
+    const now = done!.on ? cleanChannels([...before, channel]) : before.filter(c => c !== channel);
+    if (done!.on && (!post.approvedAt || contentChanged)) return fail("Der Beitrag ist noch nicht freigegeben.", 409);
+    data.doneOn = now;
+    data.publishedAt = now.length ? post.publishedAt ?? new Date() : null;
+    if (!now.length) data.publishedUrl = null;
+    if (done!.on && !channels.includes(channel)) data.channels = cleanChannels([...channels, channel]);
+  }
   if (typeof body.publishedUrl === "string") {
     const url = body.publishedUrl.trim();
     if (url && !/^https:\/\/\S{4,500}$/.test(url)) return fail("Der Link muss mit https:// anfangen");
@@ -101,10 +121,10 @@ export async function PATCH(req: Request, { params }: Params) {
   if (Object.keys(data).length === 0) return fail("Nichts zu ändern");
 
   // Mit der gelesenen Fassung abgleichen: So geht keine gleichzeitige Änderung verloren
-  const done = await prisma.contentPost.updateMany({ where: { id: post.id, updatedAt: post.updatedAt }, data });
-  if (!done.count) return fail("Jemand anderes hat den Beitrag gerade geändert. Lade die Seite neu.", 409);
+  const saved = await prisma.contentPost.updateMany({ where: { id: post.id, updatedAt: post.updatedAt }, data });
+  if (!saved.count) return fail("Jemand anderes hat den Beitrag gerade geändert. Lade die Seite neu.", 409);
   if (slides) await dropUnusedImages(before, slides);
-  const after = await prisma.contentPost.findUniqueOrThrow({ where: { id: post.id }, select: { updatedAt: true, approvedAt: true, publishedAt: true, episode: true, hashtags: true, title: true, instagram: true } });
+  const after = await prisma.contentPost.findUniqueOrThrow({ where: { id: post.id }, select: { updatedAt: true, approvedAt: true, publishedAt: true, episode: true, hashtags: true, title: true, instagram: true, channels: true } });
   return NextResponse.json(after);
 }
 

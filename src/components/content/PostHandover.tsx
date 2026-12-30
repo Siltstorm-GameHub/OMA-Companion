@@ -8,21 +8,23 @@ import NewsVideoExport from "@/components/news/NewsVideoExport";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { FIELD_CLASSES } from "@/components/ui/field-styles";
-import { Copy, Download, Loader2, Send } from "@/components/icons";
+import { Check, Copy, Download, Loader2, Send } from "@/components/icons";
 import type { Caption } from "@/lib/content/plan";
+import { CHANNELS, type ChannelId } from "@/lib/content/types";
 import { contentApi, messageOf } from "./api";
 import type { ContentFormat } from "./SeriesCanvas";
 
 const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: "Beitrag 4:5" }, { key: "portrait", label: "Story oder Reel 9:16" }];
-const APPS = [{ label: "Instagram", href: "https://www.instagram.com/" }, { label: "TikTok", href: "https://www.tiktok.com/upload" }, { label: "YouTube Studio", href: "https://studio.youtube.com/" }];
 type Loaded = { format: ContentFormat; items: { file: File; url: string }[] } | { format: ContentFormat; error: string };
 
-export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, published, publishedUrl, instagram }: {
+export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, channels, done, publishedUrl, instagram }: {
   id: string; slideCount: number; defaultFormat: ContentFormat;
   /** Änderungszeit, damit nach einer Bearbeitung neue Bilder geladen werden */
   version: number;
   /** Serie mit Umfrage-Sticker */
-  poll: boolean; captions: Caption[]; published: boolean; publishedUrl: string;
+  poll: boolean; captions: Caption[];
+  /** Wo der Beitrag erscheinen soll und wo er schon steht */
+  channels: ChannelId[]; done: ChannelId[]; publishedUrl: string;
   /** Stand des automatischen Postens, null = nicht versucht */
   instagram: { state: "fertig" | "laeuft" | "fehler"; error: string | null } | null;
 }) {
@@ -31,7 +33,8 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [link, setLink] = useState(publishedUrl);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const left = CHANNELS.filter(c => channels.includes(c.id) && !done.includes(c.id));
   const slideUrl = (i: number, f: string) => `/api/admin/content/${id}/slide?i=${i}&format=${f}&v=${version}`;
 
   // Die Bilder liegen schon bereit, bevor jemand auf „Teilen“ tippt: Handys erlauben das Teilen nur direkt nach dem Tippen
@@ -71,11 +74,11 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
     try { await navigator.clipboard.writeText(text); toast.success("Text kopiert"); }
     catch { toast.error("Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn von Hand."); }
   }
-  async function mark(body: Record<string, unknown>, done: string) {
-    setBusy(true);
-    try { await contentApi(`/${id}`, "PATCH", body); toast.success(done); if (body.published === false) setLink(""); router.refresh(); }
+  async function mark(what: string, body: Record<string, unknown>, message: string) {
+    setBusy(what);
+    try { await contentApi(`/${id}`, "PATCH", body); toast.success(message); router.refresh(); }
     catch (err) { toast.error(messageOf(err)); }
-    finally { setBusy(false); }
+    finally { setBusy(null); }
   }
 
   return (
@@ -84,7 +87,7 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
         <div role="status" className={`space-y-3 rounded-card border p-4 text-sm text-fg ${instagram.state === "fehler" ? "border-danger/40 bg-danger-soft" : "border-line bg-surface"}`}>
           <p>{instagram.state === "fertig" ? <><strong>Auf Instagram gepostet.</strong> {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="underline">Beitrag ansehen</a>}</>
             : instagram.state === "laeuft" ? <strong>Der Beitrag geht gerade an Instagram.</strong> : <><strong>Instagram hat nicht geklappt.</strong> {instagram.error}</>}</p>
-          {instagram.state === "fehler" && !published && <Button size="lg" variant="secondary" loading={busy} onClick={() => mark({ retryInstagram: true }, "Wird in den nächsten 10 Minuten noch einmal versucht")}>Noch einmal versuchen</Button>}
+          {instagram.state === "fehler" && <Button size="lg" variant="secondary" loading={busy === "retry"} disabled={!!busy} onClick={() => mark("retry", { retryInstagram: true }, "Wird in den nächsten 10 Minuten noch einmal versucht")}>Noch einmal versuchen</Button>}
         </div>
       )}
       <section aria-labelledby="bilder" className="space-y-3">
@@ -115,35 +118,50 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
         </details>
       </section>
 
-      <section aria-labelledby="texte" className="space-y-3">
-        <h2 id="texte" className="text-lg font-bold text-fg">2. Text</h2>
+      <section aria-labelledby="posten" className="space-y-3">
+        <div>
+          <h2 id="posten" className="text-lg font-bold text-fg">2. Posten und abhaken</h2>
+          <p className="text-sm text-muted" aria-live="polite">{!left.length ? "Überall gepostet." : done.length ? `Fehlt noch: ${left.map(c => c.label).join(", ")}` : "Hake jeden Kanal ab, sobald der Beitrag dort steht."}</p>
+        </div>
         <ul className="space-y-3">
-          {captions.map(t => (
-            <li key={t.key} className="space-y-2 rounded-card border border-line bg-surface p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-fg">{t.label}</h3>
-                <Button size="lg" variant="secondary" icon={<Copy className="size-4" />} onClick={() => copy(t.text)} aria-label={`${t.label} kopieren`}>Kopieren</Button>
-              </div>
-              <p className="whitespace-pre-line break-words text-sm text-muted">{t.text || "Kein Text"}</p>
-            </li>
-          ))}
+          {CHANNELS.filter(c => channels.includes(c.id)).map(c => {
+            const ready = done.includes(c.id);
+            return (
+              <li key={c.id} className="space-y-3 rounded-card border border-line bg-surface p-4">
+                <h3 className="flex items-center gap-2 font-bold text-fg">{c.label}{ready && <span className="inline-flex items-center gap-1 text-sm font-semibold text-success"><Check className="size-4" /> Gepostet</span>}</h3>
+                {!ready && captions.filter(t => t.channel === c.id).map(t => (
+                  <div key={t.key} className="space-y-1 rounded-control bg-surface-2 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-fg">{t.label}</h4>
+                      <Button size="lg" variant="secondary" icon={<Copy className="size-4" />} onClick={() => copy(t.text)} aria-label={`${c.label}: ${t.label} kopieren`}>Kopieren</Button>
+                    </div>
+                    <p className="whitespace-pre-line break-words text-sm text-muted">{t.text || "Kein Text"}</p>
+                  </div>
+                ))}
+                <div className="flex flex-wrap gap-2">
+                  {ready ? <Button size="lg" variant="ghost" loading={busy === c.id} disabled={!!busy} onClick={() => mark(c.id, { done: { channel: c.id, on: false } }, "Zurückgenommen")} aria-label={`Auf ${c.label} doch nicht gepostet`}>Doch nicht gepostet</Button> : (
+                    <>
+                      <a href={c.href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "lg")}>{c.label} öffnen</a>
+                      <Button size="lg" loading={busy === c.id} disabled={!!busy || (c.id === "instagram" && instagram?.state === "laeuft")} onClick={() => mark(c.id, { done: { channel: c.id, on: true } }, `Auf ${c.label} abgehakt`)} aria-label={`Auf ${c.label} gepostet`}>Ist gepostet</Button>
+                      {channels.length > 1 && <Button size="lg" variant="ghost" disabled={!!busy} onClick={() => mark(`weg-${c.id}`, { channels: channels.filter(x => x !== c.id) }, `${c.label} ist für diesen Beitrag raus`)} aria-label={`Auf ${c.label} nicht posten`}>Hier nicht posten</Button>}
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
-      <section aria-labelledby="posten" className="space-y-3">
-        <h2 id="posten" className="text-lg font-bold text-fg">3. Posten</h2>
-        <div className="flex flex-wrap gap-2">{APPS.map(a => <a key={a.label} href={a.href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "lg")}>{a.label} öffnen</a>)}</div>
-      </section>
-
-      <section aria-labelledby="fertig" className="space-y-3">
-        <h2 id="fertig" className="text-lg font-bold text-fg">4. Abhaken</h2>
-        <label className="block space-y-1.5"><span className="text-sm font-semibold text-fg">Link zum Beitrag (wenn du magst)</span>
-          <input type="url" inputMode="url" className={`${FIELD_CLASSES} min-h-11`} placeholder="https://" value={link} maxLength={500} onChange={e => setLink(e.target.value)} /></label>
-        <div className="flex flex-wrap gap-2">
-          <Button size="lg" loading={busy} onClick={() => mark(published ? { publishedUrl: link } : { published: true, publishedUrl: link }, published ? "Link gespeichert" : "Als gepostet markiert")}>{published ? "Link speichern" : "Ist gepostet"}</Button>
-          {published && <Button size="lg" variant="ghost" disabled={busy} onClick={() => mark({ published: false }, "Zurückgenommen")}>Doch nicht gepostet</Button>}
-        </div>
-      </section>
+      {done.length > 0 && (
+        <section aria-labelledby="link" className="space-y-3">
+          <h2 id="link" className="text-lg font-bold text-fg">Link zum Beitrag</h2>
+          <div className="flex flex-wrap gap-2">
+            <input type="url" inputMode="url" aria-labelledby="link" className={`${FIELD_CLASSES} min-h-11 min-w-0 flex-1 basis-60`} placeholder="https://" value={link} maxLength={500} onChange={e => setLink(e.target.value)} />
+            <Button size="lg" variant="secondary" loading={busy === "link"} disabled={!!busy || link === publishedUrl} onClick={() => mark("link", { publishedUrl: link }, "Link gespeichert")}>Speichern</Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

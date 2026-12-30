@@ -58,7 +58,7 @@ export default function IdeaBoard({ suggestions, settings, day }: { suggestions:
                         <p className="mt-1 text-sm text-muted">{s.why}</p>
                       </div>
                       <div className="mt-auto flex flex-wrap gap-1">
-                        <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
+                        <Button size="sm" loading={busy === s.key} disabled={!!busy} onClick={() => create(s.key, { series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags, sourceKey: s.key })} aria-label={`„${s.title}“ übernehmen`}>Übernehmen</Button>
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "spaeter")} aria-label={`„${s.title}“ später zeigen`}>Später</Button>
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => choose(s.key, "weg")} aria-label={`„${s.title}“ entfernen`}>Entfernen</Button>
                       </div>

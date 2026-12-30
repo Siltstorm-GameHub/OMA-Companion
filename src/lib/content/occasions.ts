@@ -50,7 +50,7 @@ export const OCCASIONS: Occasion[] = [
   { id: "vatertag", name: "Vatertag", on: afterEaster(39), series: "kennst", title: "Vatertag", slides: [
     chat("Vatertag", ["Papa von zwei", "09:12", "Heute darf ich zocken, solange ich will."], ["Frühschicht", "09:13", "Und wie lange ist das?"], ["Papa von zwei", "09:41", "War schön mit euch."])] },
   { id: "freundschaft", name: "Tag der Freundschaft", on: fixed(7, 30), series: "weisst", title: "Freunde aus dem Netz", slides: [
-    { layout: "fehler", f: { datei: "Freundesliste.txt", titel: "Zuletzt online: vor 11 Jahren", text: "Trotzdem noch in der Freundesliste behalten?", ja: "Natürlich", nein: "Für immer", uhr: "20:00" } }], caption: "Schreib der Person heute mal wieder." },
+    { layout: "fehler", f: { motiv: "rechner", datei: "Freundesliste.txt", titel: "Zuletzt online: vor 11 Jahren", text: "Trotzdem noch in der Freundesliste behalten?", ja: "Natürlich", nein: "Für immer", uhr: "20:00" } }], caption: "Schreib der Person heute mal wieder." },
   { id: "winterzeit", name: "Umstellung auf Winterzeit", on: lastSunday(10), series: "kennst", title: "Eine Stunde geschenkt", slides: [
     chat("Zeitumstellung", ["Papa von zwei", "02:50", "Gleich bekommen wir eine Stunde geschenkt!"], ["Frühschicht", "02:51", "Zum Schlafen."], ["Papa von zwei", "02:52", "Zum was?"])] },
   { id: "halloween", name: "Halloween", on: fixed(10, 31), series: "reicht", title: "Gruselkarte", slides: [

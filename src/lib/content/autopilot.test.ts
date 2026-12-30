@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { berlinDay, DEFAULT_AUTOPILOT, GROUPS, parseAutopilot, planAutopilot, STOCK, stockHash, stockStates, type AutoPost, type Planned } from "./autopilot";
+import { berlinDay, DEFAULT_AUTOPILOT, GROUPS, parseAutopilot, cleanStockEdit, pauseEnd, planAutopilot, resolveStock, STOCK, stockHash, type AutoPost, type Planned } from "./autopilot";
 import { openPlaceholders } from "./plan";
 import { sanitizeSlides } from "./types";
 import { withKeys } from "./series";
@@ -58,7 +58,7 @@ test("Anlass kommt an seinem Tag und verdrängt nur Automatisches", () => {
 });
 
 test("Gratis-Spiele: nächster Platz, höchstens einmal je Woche, nur solange sie laufen", () => {
-  const free = (at: Date) => (at < new Date("2027-01-14T16:00:00Z") ? { sourceKey: "gratis:1", series: "gratis" as const, title: "Gratis", slides: [], caption: "" } : null);
+  const free = (at: Date) => (at < new Date("2027-01-14T16:00:00Z") ? { sourceKey: "gratis:1", series: "gratis" as const, title: "Gratis", slides: [], caption: "", hashtags: "" } : null);
   const auto = asPosts(plan().create), on = { ...settings, games: true };
   const r = plan({ posts: auto, settings: on, free });
   assert.equal(r.create.filter(c => c.series === "gratis").length, 1);
@@ -77,7 +77,7 @@ test("nur Freigegebenes, Verworfenes fehlt, leerer Vorrat plant nichts", () => {
 
 test("Freigabe gilt nur für die gesehene Fassung", () => {
   const [a, b, c] = STOCK;
-  const states = stockStates([{ key: a.key, hash: stockHash(a), ok: true }, { key: b.key, hash: "alt", ok: true }, { key: c.key, hash: stockHash(c), ok: false }]);
+  const states = new Map(resolveStock([{ key: a.key, hash: stockHash(a), ok: true }, { key: b.key, hash: "alt", ok: true }, { key: c.key, hash: stockHash(c), ok: false }]).map(e => [e.item.key, e.state]));
   assert.deepEqual([a, b, c, STOCK[3]].map(i => states.get(i.key)), ["frei", "neu", "gestrichen", "neu"]);
   assert.equal(new Set(STOCK.map(stockHash)).size, STOCK.length);
 });
@@ -85,4 +85,37 @@ test("Freigabe gilt nur für die gesehene Fassung", () => {
 test("Einstellungen: Unsinn fällt auf die Voreinstellung zurück", () => {
   assert.deepEqual(parseAutopilot("kaputt"), DEFAULT_AUTOPILOT);
   assert.deepEqual(parseAutopilot(JSON.stringify({ on: true, days: [5, 9, 1, 1], time: "25:00" })), { ...DEFAULT_AUTOPILOT, on: true, days: [1, 5] });
+});
+
+test("Begleittexte und Hashtags wechseln sich ab", () => {
+  for (const series of new Set(STOCK.map(i => i.series))) {
+    const list = STOCK.filter(i => i.series === series && !i.occasion);
+    if (list.length < 3) continue;
+    assert.ok(new Set(list.map(i => i.caption)).size >= 3, series);
+    assert.ok(new Set(list.map(i => i.hashtags)).size >= 3, series);
+    const top = Math.max(...[...new Set(list.map(i => i.caption))].map(c => list.filter(i => i.caption === c).length));
+    assert.ok(top <= Math.ceil(list.length / 3), `${series}: ein Text kommt ${top}-mal vor`);
+  }
+});
+
+test("Pause: nichts vor dem Ende, schon Geplantes fällt weg, danach geht es weiter", () => {
+  const pausedUntil = "2027-01-17T23:00:00.000Z", paused = { ...settings, pausedUntil }; // 18.01. in Berlin
+  const auto = asPosts(plan().create);
+  const r = plan({ settings: paused, posts: auto });
+  assert.deepEqual(r.remove.map(id => berlinDay(auto.find(p => p.id === id)!.scheduledAt!)).sort(), ["2027-01-11", "2027-01-13", "2027-01-15"]);
+  assert.deepEqual(days(plan({ settings: paused }).create), ["2027-01-18", "2027-01-20", "2027-01-22"]);
+  assert.ok(pauseEnd(paused, now));
+  assert.equal(pauseEnd(paused, new Date("2027-01-18T00:00:00Z")), null);
+});
+
+test("eigene Fassung: gilt statt der im Code, braucht den gleichen Aufbau", () => {
+  const a = STOCK.find(i => i.slides[0].rows)!, slides = a.slides.map((s, i) => (i ? s : { ...s, rows: s.rows!.map((r, j) => (j ? r : { ...r, text: "Neu geschrieben" })) }));
+  const edit = cleanStockEdit(a, { title: " Neu ", slides: withKeys(slides).slice(0, slides.length), caption: "Hallo", hashtags: "zocken" })!;
+  assert.equal(edit.title, "Neu");
+  assert.equal(edit.hashtags, "#zocken");
+  const e = resolveStock([{ key: a.key, hash: stockHash(edit), ok: true, editJson: JSON.stringify(edit) }]).find(x => x.item.key === a.key)!;
+  assert.deepEqual([e.state, e.edited, e.item.title, e.item.slides[0].rows![0].text], ["frei", true, "Neu", "Neu geschrieben"]);
+  assert.equal(cleanStockEdit(a, { ...edit, slides: [] }), null);
+  assert.equal(cleanStockEdit(a, { ...edit, title: "" }), null);
+  assert.equal(resolveStock([{ key: a.key, hash: "x", ok: true, editJson: "kaputt" }]).find(x => x.item.key === a.key)!.edited, false);
 });

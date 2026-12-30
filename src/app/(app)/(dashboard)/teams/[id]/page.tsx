@@ -10,6 +10,7 @@ import TeamHeader from "@/components/teams/TeamHeader";
 import TeamMembershipActions, { type MyTeamState } from "@/components/teams/TeamMembershipActions";
 import TeamRoster from "@/components/teams/TeamRoster";
 import TeamManagePanel from "@/components/teams/TeamManagePanel";
+import TeamVisibility from "@/components/teams/TeamVisibility";
 import TeamForm from "@/components/teams/TeamForm";
 import TeamHistory from "@/components/teams/TeamHistory";
 import TeamEventList from "@/components/teams/TeamEventList";
@@ -137,6 +138,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                 teamId={team.id}
                 inviteCode={team.inviteCode}
                 memberIds={team.memberships.map(m => m.userId)}
+                canAddDirectly={isModerator}
                 requests={openRequests}
                 invites={team.joinRequests.filter(r => r.kind === "invite")}
               />
@@ -152,11 +154,16 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                   name: team.name, game: team.game ?? "", description: team.description ?? "", icon: team.icon ?? "",
                   joinMode: normalizeJoinMode(team.joinMode), coverImageUrl: team.coverImageUrl ?? "",
                 }} />
-                {isModerator && (
-                  <p className="mt-3 text-xs text-subtle">
-                    Sichtbarkeit: <Link href={`/admin/squads/${team.id}`} className="text-primary-fg hover:underline">Admin-Bereich</Link>
-                  </p>
-                )}
+              </div>
+            </section>
+          )}
+          {isModerator && (
+            <section aria-labelledby="team-visibility" className="space-y-3">
+              <h2 id="team-visibility" className="text-base font-extrabold text-fg flex items-center gap-2">
+                <EyeOff className="w-4 h-4 text-primary-fg" /> Sichtbarkeit
+              </h2>
+              <div className="rounded-card border border-line bg-surface p-4 sm:p-5">
+                <TeamVisibility teamId={team.id} hidden={team.hidden} />
               </div>
             </section>
           )}

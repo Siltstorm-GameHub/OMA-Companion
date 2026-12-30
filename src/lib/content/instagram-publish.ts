@@ -6,11 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { resolveStoreId } from "@/lib/blob-store";
 import { notifyUsers } from "@/lib/notify-dispatch";
 import { igPermalink, igPrepare, igPublish, igStatus, InstagramError, type IgAccess, type IgImage } from "./instagram";
+import { getAutopilot } from "./autopilot-run";
 import { igAccess } from "./instagram-account";
-import { openPlaceholders, postCaptions } from "./plan";
+import { channelsOf, openPlaceholders, postCaptions } from "./plan";
 import { adminIds, blockedPeople, getContentSettings, postSlides } from "./service";
 import { renderContentSlide } from "./slide-image";
-import { slideText } from "./types";
+import { channelLabels, slideText } from "./types";
 import type { SeriesId } from "./series";
 
 /**
@@ -23,6 +24,9 @@ const MAX_LATE_MS = 6 * HOUR;
 const STUCK_MS = 12 * 60_000;
 const MAX_ATTEMPTS = 3;
 const MAX_PER_RUN = 2;
+
+/** Freigegeben, soll auf Instagram und steht dort noch nicht. Auf anderen Kanälen darf der Beitrag schon sein. */
+const OPEN = { instagram: true, approvedAt: { not: null }, igState: null, NOT: { doneOn: { has: "instagram" } }, OR: [{ publishedAt: null }, { doneOn: { isEmpty: false } }] };
 
 export interface PublishDeps {
   access: () => Promise<IgAccess | null>;
@@ -57,12 +61,15 @@ const liveDeps: PublishDeps = {
 };
 
 const DONE = "Auf Instagram gepostet";
-const doneText = (p: ContentPost) => `„${p.title}“ ist auf Instagram. Für TikTok und YouTube liegen Bilder und Text bereit.`;
+const doneText = (p: ContentPost) => {
+  const open = channelsOf(p).filter(c => c !== "instagram" && !p.doneOn.includes(c));
+  return `„${p.title}“ ist auf Instagram.${open.length ? ` Es fehlt noch: ${channelLabels(open)}. Bilder und Text liegen bereit.` : ""}`;
+};
 
 export async function publishDue(now = new Date(), deps: PublishDeps = liveDeps): Promise<{ posted: number; failed: number }> {
   let posted = 0, failed = 0;
   const finish = async (p: ContentPost, url: string | null) => {
-    await prisma.contentPost.update({ where: { id: p.id }, data: { igState: "fertig", igError: null, publishedAt: p.publishedAt ?? new Date(), publishedUrl: p.publishedUrl ?? url } });
+    await prisma.contentPost.update({ where: { id: p.id }, data: { igState: "fertig", igError: null, doneOn: { push: "instagram" }, publishedAt: p.publishedAt ?? new Date(), publishedUrl: p.publishedUrl ?? url } });
     posted++;
     await deps.notify(p, DONE, doneText(p));
   };
@@ -82,13 +89,16 @@ export async function publishDue(now = new Date(), deps: PublishDeps = liveDeps)
   }
   if (!access) return { posted, failed };
 
+  // In der Pause geht nichts von selbst raus, und danach wird nichts nachgeholt
+  const { pausedUntil } = await getAutopilot(), pause = pausedUntil ? Date.parse(pausedUntil) : 0;
+  if (pause > now.getTime()) return { posted, failed };
   const due = await prisma.contentPost.findMany({
-    where: { instagram: true, approvedAt: { not: null }, publishedAt: null, igState: null, scheduledAt: { lte: now, gte: new Date(now.getTime() - MAX_LATE_MS) } }, orderBy: { scheduledAt: "asc" }, take: MAX_PER_RUN,
+    where: { ...OPEN, scheduledAt: { lte: now, gte: new Date(Math.max(now.getTime() - MAX_LATE_MS, pause)) } }, orderBy: { scheduledAt: "asc" }, take: MAX_PER_RUN,
   });
   for (const found of due) {
     // Belegen, solange der Beitrag noch genau so freigegeben ist, wie er gelesen wurde: Zwei Läufe posten nicht doppelt, eine Änderung stoppt ihn
     const claimed = await prisma.contentPost.updateMany({
-      where: { id: found.id, updatedAt: found.updatedAt, approvedAt: { not: null }, publishedAt: null, igState: null }, data: { igState: "laeuft", igStartedAt: new Date(), igAttempts: { increment: 1 }, igContainer: null, igError: null },
+      where: { id: found.id, updatedAt: found.updatedAt, ...OPEN }, data: { igState: "laeuft", igStartedAt: new Date(), igAttempts: { increment: 1 }, igContainer: null, igError: null },
     });
     if (!claimed.count) continue;
     const p = await prisma.contentPost.findUniqueOrThrow({ where: { id: found.id } });

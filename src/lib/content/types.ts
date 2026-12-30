@@ -21,8 +21,18 @@ export const TITLE_MAX = 80;
 export const HASHTAGS_MAX = 300;
 export const HANDLE_KEY = "content_settings";
 
-export interface ContentSettings { handle: string; link: string }
-export const DEFAULT_SETTINGS: ContentSettings = { handle: "oldmastersallies", link: "oma-app.de/wir" };
+export const CHANNELS = [
+  { id: "instagram", label: "Instagram", href: "https://www.instagram.com/" }, { id: "tiktok", label: "TikTok", href: "https://www.tiktok.com/upload" }, { id: "youtube", label: "YouTube", href: "https://studio.youtube.com/" },
+] as const;
+export type ChannelId = (typeof CHANNELS)[number]["id"];
+const CHANNEL_IDS: ChannelId[] = CHANNELS.map(c => c.id);
+/** Nur bekannte Kanäle, in fester Reihenfolge, ohne Doppelte */
+export const cleanChannels = (v: unknown): ChannelId[] => (Array.isArray(v) ? CHANNEL_IDS.filter(c => v.includes(c)) : []);
+export const channelLabels = (ids: ChannelId[]) => CHANNELS.filter(c => ids.includes(c.id)).map(c => c.label).join(", ");
+
+/** channels: wo ihr üblicherweise postet, Vorauswahl für neue Beiträge */
+export interface ContentSettings { handle: string; link: string; channels: ChannelId[] }
+export const DEFAULT_SETTINGS: ContentSettings = { handle: "oldmastersallies", link: "oma-app.de/wir", channels: CHANNEL_IDS };
 
 /** Die Bildroute lädt Bilder selbst — darum nur aus unserem Speicher, von den Spieleshops oder aus public/. */
 const IMAGE_HOSTS = [/\.public\.blob\.vercel-storage\.com$/, /\.steamstatic\.com$/, /\.epicgames\.com$/, /^images\.igdb\.com$/];

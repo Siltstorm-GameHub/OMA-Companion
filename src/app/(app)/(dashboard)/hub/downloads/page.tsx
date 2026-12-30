@@ -3,10 +3,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { buttonClasses } from "@/components/ui/button-styles";
+import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { EmptyStateBox } from "@/components/hub/EmptyStateBox";
 import FileIcon from "@/components/hub/FileIcon";
 import WallpaperGallery from "@/components/hub/WallpaperGallery";
-import { ChevronRight, Download, Wand2 } from "@/components/icons";
+import { ChevronRight, Download, Settings2, Wand2 } from "@/components/icons";
 import { HUB_DOWNLOAD_CATEGORIES, formatBytes, groupWallpaperMotifs, isImageMime, isNewDownload, studioFormat } from "@/lib/hub-downloads";
 import { formatBerlinDate } from "@/lib/time";
 
@@ -14,23 +16,31 @@ export const metadata: Metadata = { title: "Downloads | OMA Hub" };
 
 /** OMA Hub → Downloads: Hintergrundbilder, Setup-Dateien und weitere Assets des Teams. */
 export default async function HubDownloadsPage() {
-  const items = await prisma.hubDownload.findMany({
-    where: { published: true },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-  });
+  const [user, items] = await Promise.all([
+    getSessionUser(),
+    prisma.hubDownload.findMany({
+      where: { published: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    }),
+  ]);
 
   const sections = HUB_DOWNLOAD_CATEGORIES.map((c) => ({ ...c, items: items.filter((i) => i.category === c.key) }))
     .filter((s) => s.items.length > 0);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <header className="space-y-1">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
         <div className="flex items-center gap-2 text-primary">
           <Download className="size-5" />
           <span className="text-xs font-semibold uppercase tracking-widest">OMA Downloads</span>
         </div>
         <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">Digitale Assets</h1>
         <p className="text-sm text-muted">Hintergrundbilder, Setup-Dateien und mehr — kostenlos für die Community.</p>
+        </div>
+        {user && hasMinRole(user.role, "moderator") && (
+          <Link href="/hub/downloads/verwalten" className={buttonClasses("outline", "sm")}><Settings2 className="size-4" /> Verwalten</Link>
+        )}
       </header>
 
       {/* Teaser: eigenes Wallpaper bauen */}

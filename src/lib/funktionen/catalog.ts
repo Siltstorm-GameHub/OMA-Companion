@@ -7,14 +7,15 @@
  * Slugs nie umbenennen — Feedback in der Datenbank hängt daran (FeatureFeedback.feature).
  */
 
+/** color und image geben jedem Bereich sein eigenes Gesicht (Banner auf /funktionen, Kopf der Detailseiten) */
 export const FEATURE_AREAS = [
-  { key: "grundlagen", label: "So funktioniert OMA" },
-  { key: "events", label: "Events" },
-  { key: "community", label: "Community" },
-  { key: "games", label: "Games" },
-  { key: "streaming", label: "Streaming" },
-  { key: "hub", label: "OMA Hub" },
-  { key: "profil", label: "Profil und App" },
+  { key: "grundlagen", label: "So funktioniert OMA", tagline: "Punkte und Münzen einfach erklärt", color: "#fbbf24", image: "/funktionen/muenzen.webp" },
+  { key: "events", label: "Events", tagline: "Mitspielen, tippen, selbst leiten", color: "#fb7185", image: "/funktionen/events.webp" },
+  { key: "community", label: "Community", tagline: "Clips, Beiträge und Rangliste", color: "#fb923c", image: "/funktionen/community.webp" },
+  { key: "games", label: "Games", tagline: "Spielen, sammeln, Münzen verdienen", color: "#a78bfa", image: "/game-covers/omageddon.jpg" },
+  { key: "streaming", label: "Streaming", tagline: "Dein Stream im OMA-Look", color: "#38bdf8", image: "/funktionen/streaming.webp" },
+  { key: "hub", label: "OMA Hub", tagline: "Unterstützen, einkaufen, herunterladen", color: "#facc15", image: "/funktionen/hub.webp" },
+  { key: "profil", label: "Profil und App", tagline: "Deine Erfolge und Einstellungen", color: "#2dd4bf", image: "/funktionen/pokale.webp" },
 ] as const;
 
 export type FeatureArea = (typeof FEATURE_AREAS)[number]["key"];
@@ -36,7 +37,14 @@ export interface FeatureDef {
   icon: FeatureIcon;
   /** Ein Satz für die Kachel */
   summary: string;
-  /** Ausführliche Vorstellung (Markdown, MarkdownLite) */
+  /** Eigenes Bild (Pfad unter /public), sonst das des Bereichs */
+  image?: string;
+  /** Als Frage oben unter „Entdecken“ zeigen */
+  question?: string;
+  /**
+   * Ausführliche Vorstellung (Markdown, MarkdownLite). Absätze, die mit "**Überschrift:**" beginnen,
+   * werden auf der Detailseite zu aufklappbaren Abschnitten (sections.ts).
+   */
   body: string;
   /** "So geht's" — kurze Schritte */
   steps?: string[];
@@ -54,6 +62,7 @@ export const FEATURES: FeatureDef[] = [
   // ── So funktioniert OMA ─────────────────────────────────────────────────────
   {
     slug: "rang-punkte", kind: "guide", area: "grundlagen", title: "Rang-Punkte und Rangliste", icon: "Trophy",
+    image: "/funktionen/rangliste.webp", question: "Wie funktioniert die Rangliste?",
     summary: "Wofür es Rang-Punkte gibt und wie die Rangliste entsteht.",
     href: "/leaderboard", routes: ["/leaderboard"],
     body:
@@ -70,6 +79,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "muenzen", kind: "guide", area: "grundlagen", title: "Münzen", icon: "Coins",
+    image: "/funktionen/muenzen.webp", question: "Wie bekomme ich Münzen?",
     summary: "Wie du Münzen verdienst und wofür du sie ausgeben kannst.",
     href: "/points", routes: ["/points"],
     body:
@@ -92,6 +102,7 @@ export const FEATURES: FeatureDef[] = [
   // ── Events ──────────────────────────────────────────────────────────────────
   {
     slug: "events", kind: "feature", area: "events", title: "Events", icon: "CalendarDays",
+    question: "Wie mache ich bei einem Event mit?",
     summary: "Alle kommenden Events finden und dich mit einem Klick anmelden.",
     href: "/events", routes: ["/events"],
     body:
@@ -105,6 +116,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "turniere", kind: "feature", area: "events", title: "Turniere und Ergebnisse", icon: "Swords",
+    question: "Wie melde ich mein Ergebnis?",
     summary: "Turnierbaum, Gruppen, Matches und Ergebnisse jedes Events.",
     href: "/events", routes: ["/tournament"],
     body:
@@ -161,6 +173,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "teams", kind: "feature", area: "events", title: "Teams", icon: "Users",
+    image: "/funktionen/teams.webp", question: "Wie gründe ich ein Team?",
     summary: "Feste Teams mit Lineup gründen und gemeinsam bei Events antreten.",
     href: "/teams", routes: ["/teams"], since: "2026-12-11",
     body:
@@ -171,6 +184,7 @@ export const FEATURES: FeatureDef[] = [
   // ── Community ───────────────────────────────────────────────────────────────
   {
     slug: "rangliste", kind: "feature", area: "community", title: "Rangliste", icon: "Crown",
+    image: "/funktionen/rangliste.webp",
     summary: "Wer bei OMA vorne liegt — gesamt und in diesem Monat.",
     href: "/leaderboard", routes: [],
     body: "Die Rangliste sortiert alle Mitglieder nach Rang-Punkten, mit Monatswertung, Trend und Medaillen für Podiumsplätze. Wie die Punkte entstehen, steht unter „Rang-Punkte und Rangliste“.",
@@ -204,6 +218,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "clips", kind: "feature", area: "community", title: "Clips", icon: "Clapperboard",
+    image: "/funktionen/clips.webp",
     summary: "Die besten Clips der Community, mit Clip des Monats und des Jahres.",
     href: "/clip-galerie", routes: ["/clip-galerie", "/clip-des-monats", "/clip-des-jahres", "/community-board/clip"],
     body: "Reiche deine besten Momente ein. Jeden Monat wählt die Community den Clip des Monats, am Ende des Clip-Jahres den Clip des Jahres. In der Galerie bleiben alle Sieger sichtbar. " +
@@ -211,6 +226,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "rewind", kind: "feature", area: "community", title: "OMA Rewind", icon: "History",
+    image: "/funktionen/rewind.webp",
     summary: "Der Monatsrückblick der Community — und dein persönliches Replay der Woche.",
     href: "/rewind", routes: ["/rewind", "/replay"], since: "2026-12-17",
     body: "OMA Rewind fasst jeden Monat zusammen, was in der Community los war. Montags bis mittwochs gibt es dazu **Dein Replay** mit deiner persönlichen Woche. Wer eine Ausgabe bis zum Ende ansieht, bekommt 10 Münzen. Wer vorkommt, erscheint mit seinem Profildesign. Teilen geht als einzelne Folie, als Bilderserie mit allen Folien oder als Video (Hochformat für Reels und Storys, Querformat für YouTube).",
@@ -244,6 +260,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "blocks", kind: "feature", area: "games", title: "OMA Blocks", icon: "Puzzle",
+    image: "/game-covers/oma-blocks.jpg",
     summary: "Das Puzzlespiel der Community — solo oder im Duell.",
     href: "/games/blocks", routes: ["/games/blocks"],
     body: "Spiele OMA Blocks allein oder im Versus gegen andere. Oben siehst du, wie viele Punkte dir bis zu deinem Bestwert, zum nächsten Platz der Monatsrangliste oder zum nächsten Monatsziel fehlen. Am Handy spielst du mit den Knöpfen oder wischst auf dem Feld: seitlich bewegt, tippen dreht, runter lässt fallen, hoch hält den Stein. Im Versus schicken volle Linien den anderen graue Reihen, und wer zuletzt übrig ist, gewinnt. Die Runde startet, sobald im Raum alle „Bereit“ gedrückt haben. Du kannst auch nur zuschauen, bei offenen Räumen, mit einem Raumcode und bei Turnieren. Bis zu 20 Leute können pro Raum zuschauen. Wer streamt, kopiert sich auf der Versus-Seite einen Link für OBS. Es gibt Ranglisten, Blocks-Events und Belohnungen. In Turnieren bekommst du in jeder Runde Punkte nach deinem Platz. Oben auf der Turnierseite steht, wie es für dich steht und was dir fürs Finale fehlt. Ab Januar 2027 habt ihr jeden Monat ein gemeinsames **Community-Ziel**, zum Beispiel Reihen abräumen. Dafür zählen gewertete Solo-Runden. Bei 50, 75 und 100 % bekommen alle 25, 25 und 50 Münzen, die mitgemacht haben. Beim Spielen läuft eigene Musik, die mit dem Level schneller und voller wird und antreibt, wenn dein Feld fast voll ist. Lautstärke von Musik und Effekten stellst du in der Pause oder in den Einstellungen ein.",
@@ -291,6 +308,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "quests", kind: "feature", area: "games", title: "Quests", icon: "CheckSquare",
+    image: "/funktionen/quests.webp",
     summary: "Jede Woche fünf Aufgaben für Münzen, dazu ein gemeinsames Ziel im Monat.",
     href: "/quests", routes: ["/quests"], membersOnly: true,
     body:
@@ -303,6 +321,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "shop", kind: "feature", area: "games", title: "Shop und Glücksrad", icon: "ShoppingBag",
+    image: "/funktionen/muenzen.webp",
     summary: "Münzen gegen Profilrahmen, Auren, Titel und mehr tauschen.",
     href: "/shop", routes: ["/shop"], membersOnly: true,
     body: "Im Shop gibst du Münzen für die Optik deines Profils aus: Rahmen, Auren, Hintergründe, Titel und Namensfarben. Einige Artikel schaltest du nur über Erfolge frei. Einmal am Tag drehst du oben das **Glücksrad**. Tippst du einen Artikel an, siehst du ihn an deinem Profil, bevor du kaufst.",
@@ -311,6 +330,7 @@ export const FEATURES: FeatureDef[] = [
   // ── Streaming ───────────────────────────────────────────────────────────────
   {
     slug: "obs-overlay", kind: "feature", area: "streaming", title: "OBS-Overlay", icon: "Tv2",
+    question: "Wie kommt das Overlay in OBS?",
     summary: "Deine OMA-Stats, Events und Alerts live im Stream.",
     href: "/profile/overlay", routes: ["/profile/overlay"], membersOnly: true,
     body:
@@ -352,12 +372,14 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "downloads", kind: "feature", area: "hub", title: "Downloads", icon: "Download",
+    image: "/funktionen/wallpaper.webp",
     summary: "Wallpaper, Setup-Dateien, OMA Hub Studio und das Stream-Deck-Plugin.",
     href: "/hub/downloads", routes: ["/hub/downloads"], since: "2026-12-05",
     body: "Alles zum Herunterladen an einem Ort. Bei Wallpapern wählst du erst das Motiv und dann das Format: 4K, Ultrawide oder fürs Handy.",
   },
   {
     slug: "wallpaper-studio", kind: "feature", area: "hub", title: "Wallpaper-Studio", icon: "Wand2",
+    image: "/funktionen/wallpaper.webp",
     summary: "Dein Profilbild und dein Name mitten in einem OMA-Motiv.",
     href: "/hub/wallpaper", routes: ["/hub/wallpaper"], since: "2026-12-05",
     body: "Mach aus deinem Profilbild und deinem Namen ein eigenes Hintergrundbild für Desktop oder Handy, ein Banner für Twitch und Discord oder ein Pausenbild für deinen Stream. Auch dein ganzes Team oder ein gewonnenes Event passt darauf, und zu Zeiten wie Weihnachten oder Halloween gibt es eigene Motive. Du findest das Studio im OMA Hub unter Downloads. Dein Bild bleibt auf deinem Gerät und wird nicht hochgeladen.",
@@ -387,6 +409,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "jahresrueckblick", kind: "feature", area: "profil", title: "Jahresrückblick", icon: "Sparkles",
+    image: "/funktionen/rewind.webp",
     summary: "Dein OMA-Jahr als Story zum Teilen.",
     href: "/profile/rueckblick", routes: ["/profile/rueckblick"], membersOnly: true,
     body: "Zum Jahreswechsel fasst der Rückblick dein Jahr bei OMA zusammen — Events, Erfolge, Lieblingsspiele — als Story, die du teilen kannst.",
@@ -403,10 +426,12 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "funktionen", kind: "feature", area: "profil", title: "Funktionen und Feedback", icon: "Lightbulb",
-    summary: "Diese Seite: alle Funktionen, was sich getan hat — und dein Feedback dazu.",
+    summary: "Diese Seite: Neues, alle Funktionen und dein Feedback dazu.",
     href: "/funktionen", routes: ["/funktionen"], since: "2026-12-17",
     body:
-      "Hier steht alles, was die App kann, und was sich zuletzt geändert hat. Zu jeder Funktion kannst du **Probleme melden**, " +
+      "Unter **Neu** siehst du Woche für Woche, was sich geändert hat. Tipp eine Zeile an, um mehr zu lesen. Unter **Entdecken** steht alles, was die App kann, " +
+      "und unter **In Arbeit** findest du, was als Nächstes kommt. Die Suche findet Funktionen und Neuerungen.\n\n" +
+      "**Feedback:** Zu jeder Funktion kannst du **Probleme melden**, " +
       "**Wünsche** äußern, **Fragen** stellen oder einfach **Lob** dalassen. Hast du eine Idee für etwas ganz Neues, wünsch sie dir unter „Neue Funktion“. " +
       "Antwortet das Team oder ändert sich der Status, zum Beispiel auf „Bestätigt“ oder „Geplant“, bekommst du Bescheid. Das gilt auch, wenn du „Ich auch“ geklickt hast.",
   },
@@ -419,6 +444,15 @@ export const FEATURE_NEW_DAYS = 30;
 
 export function featureBySlug(slug: string): FeatureDef | undefined {
   return FEATURES.find((f) => f.slug === slug);
+}
+
+export function featureArea(key: FeatureArea) {
+  return FEATURE_AREAS.find((a) => a.key === key)!;
+}
+
+/** Bild einer Funktion: eigenes oder das ihres Bereichs */
+export function featureImage(f: FeatureDef): string {
+  return f.image ?? featureArea(f.area).image;
 }
 
 export function isFeedbackTarget(slug: string): boolean {

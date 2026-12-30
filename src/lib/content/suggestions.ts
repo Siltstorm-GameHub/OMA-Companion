@@ -5,6 +5,8 @@ import { getDiscoverItems } from "@/lib/games/discover";
 import { visibleEvent } from "@/lib/news/monthly-data";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
 import { upcomingOccasions } from "./occasions";
+import { resolveStock } from "./autopilot";
+import { variant } from "./captions";
 import { pickThemes } from "./pick";
 import { withKeys, type SeriesId } from "./series";
 import { isContentImage, seriesById, type ContentSlide } from "./types";
@@ -22,11 +24,12 @@ export interface Suggestion {
   why: string;
   slides: ContentSlide[];
   caption: string;
+  hashtags: string;
 }
 
 type Raw = Omit<ContentSlide, "key">;
-const make = (kind: SuggestionKind, key: string, series: SeriesId, title: string, why: string, slides: Raw[], caption?: string): Suggestion => ({
-  key, kind, series, title: title.slice(0, 80), why, slides: withKeys(slides), caption: caption ?? seriesById(series)!.caption,
+const make = (kind: SuggestionKind, key: string, series: SeriesId, title: string, why: string, slides: Raw[], text?: { caption: string; hashtags: string }): Suggestion => ({
+  key, kind, series, title: title.slice(0, 80), why, slides: withKeys(slides), ...(text ? { caption: text.caption, hashtags: text.hashtags } : variant(series, [...key].reduce((n, c) => n + c.charCodeAt(0), 0), seriesById(series)!)),
 });
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
 const pic = (u: string | null | undefined) => (isContentImage(u) ? { image: u } : {});
@@ -93,27 +96,34 @@ async function anniversaries(now: Date): Promise<Suggestion[]> {
   if (!g) return [];
   const age = year - g.releaseYear!;
   return [make("spiele", `geburtstag:${g.id}:${year}`, "weisst", `${g.name} wird ${age}`, `Laut Spieleliste ${g.releaseYear} erschienen. Prüfe das Jahr: Bei Neuauflagen steht dort oft das spätere.`, [
-    { layout: "fehler", f: { datei: "Geburtstag.bmp", titel: `${g.name} wird ${age}.`, text: "Und du hast es am ersten Tag gespielt?", ja: "Klar", nein: "Psst", uhr: "20:00" } },
+    { layout: "fehler", f: { motiv: "modul", datei: "Geburtstag.bmp", titel: `${g.name} wird ${age}.`, text: "Und du hast es am ersten Tag gespielt?", ja: "Klar", nein: "Psst", uhr: "20:00" } },
     { layout: "frage", f: { fenster: "Kalender", titel: "Jahre werden gezählt …", zeile1: `Erschienen: ${g.releaseYear}`, zeile2: "Gefühlt: letzte Woche", frage: `Woran denkst du bei ${g.name}?`, eingabe: "Antwort hier eingeben", uhr: "23:59" } }])];
 }
 
 export async function getSuggestions(now = new Date()): Promise<{ list: Suggestion[]; failed: string[] }> {
   const failed: string[] = [];
   const safe = (name: string, load: Promise<Suggestion[]>) => load.catch(err => { console.error(`[redaktion] Vorschläge: ${name}`, err); failed.push(name); return [] as Suggestion[]; });
-  const [community, free, menu, birthdays, posts, choices] = await Promise.all([
+  const [community, free, menu, birthdays, posts, choices, stockRows] = await Promise.all([
     safe("Community", communitySuggestions(now)),
     safe("Gratis-Spiele", getDiscoverItems().then(items => freeGames(items, now))),
     safe("Spieleliste", listMenu(now)),
     safe("Spielegeburtstage", anniversaries(now)),
     prisma.contentPost.findMany({ select: { sourceKey: true, series: true, scheduledAt: true, publishedAt: true, createdAt: true } }),
-    prisma.contentIdeaChoice.findMany(),
+    prisma.contentIdeaChoice.findMany(), prisma.contentStock.findMany(),
   ]);
+  // Eigene Fassungen aus dem Textvorrat gelten auch hier
+  const stock = new Map(resolveStock(stockRows).map(e => [e.item.key, e.item]));
   const done = new Set([...posts.flatMap(p => p.sourceKey ?? []), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]);
   const lastUsed = new Map<string, number>();
   for (const p of posts) lastUsed.set(p.series, Math.max(lastUsed.get(p.series) ?? 0, (p.publishedAt ?? p.scheduledAt ?? p.createdAt).getTime()));
 
-  const occasions = upcomingOccasions(getBerlinDateParts(now)).map(o => make("anlass", o.key, o.occasion.series, o.occasion.title,
-    `${o.occasion.name}: ${o.inDays === 0 ? "heute" : o.inDays === 1 ? "morgen" : `am ${o.date.day}.${o.date.month}., in ${o.inDays} Tagen`}.`, o.occasion.slides, o.occasion.caption));
-  const themes = pickThemes(done, lastUsed).map(t => make("thema", `thema:${t.id}`, t.series, t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", t.slides, t.caption));
+  const occasions = upcomingOccasions(getBerlinDateParts(now)).map(o => {
+    const item = stock.get(`anlass:${o.occasion.id}`)!;
+    return make("anlass", o.key, item.series, item.title, `${o.occasion.name}: ${o.inDays === 0 ? "heute" : o.inDays === 1 ? "morgen" : `am ${o.date.day}.${o.date.month}., in ${o.inDays} Tagen`}.`, item.slides, item);
+  });
+  const themes = pickThemes(done, lastUsed).map(t => {
+    const item = stock.get(`thema:${t.id}`), text = item ?? (t.caption ? { caption: t.caption, hashtags: seriesById(t.series)!.hashtags } : undefined);
+    return make("thema", `thema:${t.id}`, t.series, item?.title ?? t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", item?.slides ?? t.slides, text);
+  });
   return { list: [...community, ...free, ...menu, ...birthdays, ...occasions, ...themes].filter(s => !done.has(s.key)), failed };
 }

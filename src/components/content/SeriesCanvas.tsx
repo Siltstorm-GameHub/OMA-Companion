@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { At, Box, Burst, Col, Panel, Pic } from "@/components/stories/parts";
+import { RetroScene } from "./RetroScenes";
 import type { ContentSlide, SlideText } from "@/lib/content/types";
 import { seriesById } from "@/lib/content/types";
 import type { SeriesId } from "@/lib/content/series";
@@ -129,27 +130,6 @@ const taskbar = (c: Ctx, handle: string) => {
     </Box>
   );
 };
-/** Gezeichnete LAN-Party, solange kein eigenes Foto hochgeladen ist */
-function LanParty({ w, h }: { w: number; h: number }) {
-  const crt = (x: number, screen: ReactNode) => (
-    <g transform={`translate(${x} 196)`}>
-      <path d="M0 14Q0 0 14 0H246Q260 0 260 14V186Q260 200 246 200H14Q0 200 0 186Z" fill="#e2d8bf" /><rect x="24" y="22" width="212" height="146" rx="16" fill="#12201f" />
-      {screen}<rect x="206" y="178" width="24" height="10" rx="5" fill={TEAL} /><path d="M80 200H180L204 232H56Z" fill="#c8bc9e" />
-    </g>
-  );
-  return (
-    <svg width={w} height={h} viewBox="0 0 760 620" preserveAspectRatio="xMidYMid slice">
-      <rect width="760" height="620" fill="#274450" /><circle cx="380" cy="60" r="250" fill="#f1c56a" opacity="0.22" />
-      <path d="M380 0V56" stroke="#111111" strokeWidth="6" /><path d="M330 92Q380 20 430 92Z" fill="#e08a4f" />
-      <rect y="420" width="760" height="200" fill="#8a5a35" /><rect y="420" width="760" height="16" fill="#a87045" />
-      {crt(40, <g><path d="M44 140L96 84L128 112L168 60L216 140Z" fill={TEAL} /><circle cx="70" cy="58" r="13" fill={YEL} /></g>)}
-      {crt(452, <g><rect x="44" y="118" width="172" height="14" fill="#ef4e4e" /><rect x="116" y="76" width="26" height="42" fill={YEL} /><rect x="56" y="50" width="48" height="12" fill="#ffffff" /></g>)}
-      <path d="M170 430C240 540 330 470 390 560S560 600 590 430" fill="none" stroke="#1c1c22" strokeWidth="13" /><path d="M340 436C360 520 460 520 700 600" fill="none" stroke="#ef4e4e" strokeWidth="9" />
-      <g transform="translate(322 330)"><rect width="42" height="92" rx="7" fill="#2f9e58" /><rect y="28" width="42" height="28" fill="#ffffff" /><rect x="56" y="18" width="42" height="74" rx="7" fill="#d23c3c" /><rect x="56" y="42" width="42" height="22" fill="#ffffff" /></g>
-      <g transform="translate(228 520)"><ellipse cx="70" cy="34" rx="110" ry="30" fill="#f6efe0" /><path d="M4 30L70 4L136 30L70 48Z" fill="#f0b23c" /><circle cx="62" cy="26" r="8" fill="#c43a2c" /><circle cx="92" cy="30" r="8" fill="#c43a2c" /></g>
-    </svg>
-  );
-}
 const DESK = { bg: "#0b7f7c", ink: "#ffffff" };
 const fehler: Drawing = {
   ...DESK,
@@ -159,7 +139,7 @@ const fehler: Drawing = {
       <Box style={{ position: "relative", width: W, height: h }}>
         <Win x={0} y={0} w={860} h={h1} title={f.datei}>
           <Box style={{ margin: 12, width: 824, height: h1 - 104, overflow: "hidden", ...bevel(5, true) }}>
-            {s.image ? <Pic src={s.image} w={814} h={h1 - 114} /> : <LanParty w={814} h={h1 - 114} />}
+            {s.image ? <Pic src={s.image} w={814} h={h1 - 114} /> : <RetroScene scene={f.motiv} w={814} h={h1 - 114} />}
           </Box>
         </Win>
         <Win x={66} y={y2} w={886} h={530} title="Achtung">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Clapperboard, ChevronRight, Flag, Gamepad2, Server } from "@/components/icons";
+import { Clapperboard, ChevronRight, Flag, Flame, Gamepad2, Server } from "@/components/icons";
 import { formatBerlinDate } from "@/lib/time";
 import { sinceLabel, NOTABLE_LABELS, type NotableTx, type PulseValue } from "@/lib/admin-overview";
 import type { InboxItem, InboxTone } from "@/lib/admin-inbox";
@@ -9,7 +9,7 @@ import AdminInboxRow from "./AdminInboxRow";
 /* Bausteine der Admin-Übersicht (admin/page.tsx) — ohne eigene Datenabfragen, damit sie sich
  * auch mit Beispieldaten ansehen lassen. */
 
-const ICONS = { Clapperboard, Flag, Gamepad2, Server } as const;
+const ICONS = { Clapperboard, Flag, Flame, Gamepad2, Server } as const;
 const TONES: Record<InboxTone, string> = {
   teal: "text-primary-fg bg-primary/10 border-primary/20",
   red: "text-red-300 bg-red-500/10 border-red-500/20",
@@ -89,7 +89,7 @@ export function NotableList({ items }: { items: NotableTx[] }) {
   );
 }
 
-export function RunningList({ items, now }: { items: { key: string; title: string; endsAt: Date; href: string }[]; now: Date }) {
+export function RunningList({ items, now }: { items: { key: string; title: string; endsAt: Date; href: string | null }[]; now: Date }) {
   if (items.length === 0) return <p className="mt-2 text-sm text-gray-500">Keine Abstimmung und keine Umfrage aktiv.</p>;
   const left = (d: Date) => {
     const min = Math.floor((d.getTime() - now.getTime()) / 60000);
@@ -102,11 +102,18 @@ export function RunningList({ items, now }: { items: { key: string; title: strin
     <ul className="mt-1 divide-y divide-line">
       {items.map((r) => (
         <li key={r.key}>
-          <Link href={r.href} className="group flex items-center gap-3 py-2 text-sm">
-            <span className="flex-1 truncate text-gray-200 group-hover:text-white">{r.title}</span>
-            <span className="shrink-0 text-xs text-gray-500">{left(r.endsAt)}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-600 group-hover:text-gray-300" />
-          </Link>
+          {r.href ? (
+            <Link href={r.href} className="group flex items-center gap-3 py-2 text-sm">
+              <span className="flex-1 truncate text-gray-200 group-hover:text-white">{r.title}</span>
+              <span className="shrink-0 text-xs text-gray-500">{left(r.endsAt)}</span>
+              <ChevronRight className="w-3.5 h-3.5 text-gray-600 group-hover:text-gray-300" />
+            </Link>
+          ) : (
+            <div className="flex items-center gap-3 py-2 text-sm">
+              <span className="flex-1 truncate text-gray-200">{r.title}</span>
+              <span className="shrink-0 text-xs text-gray-500">{left(r.endsAt)}</span>
+            </div>
+          )}
         </li>
       ))}
     </ul>

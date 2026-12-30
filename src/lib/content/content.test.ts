@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DRAWN_SCENES } from "@/components/content/RetroScenes";
 import { DRAWN } from "@/components/content/SeriesCanvas";
 import { easter, OCCASIONS, upcomingOccasions } from "./occasions";
 import { pickThemes } from "./pick";
-import { findMembers, normalizeHashtags, planNotes, postCaptions, postStatus, type PlanPost } from "./plan";
-import { OUTRO, SERIES, withKeys } from "./series";
+import { findMembers, normalizeHashtags, openChannels, planNotes, postCaptions, postStatus, type PlanPost } from "./plan";
+import { OUTRO, SCENES, SERIES, withKeys } from "./series";
 import { THEMES } from "./themes";
-import { isContentImage, sanitizeSlides, SLIDES_MAX, type ContentSlide } from "./types";
+import { cleanChannels, isContentImage, sanitizeSlides, SLIDES_MAX, type ContentSlide } from "./types";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
@@ -117,3 +118,13 @@ test("Namen werden als ganze Wörter gefunden", () => {
   assert.deepEqual(findMembers("Den KLEIN machen, mit örtel.", members), ["1", "2"]);
   assert.deepEqual(findMembers("Kleinigkeit, kl, Vörtel", members), []);
 });
+
+test("Kanäle: was noch fehlt, alte Beiträge gelten als erledigt", () => {
+  const at = new Date();
+  assert.deepEqual(openChannels({ channels: [], doneOn: ["instagram"], publishedAt: at }), ["tiktok", "youtube"]);
+  assert.deepEqual(openChannels({ channels: ["instagram"], doneOn: ["instagram"], publishedAt: at }), []);
+  assert.deepEqual(openChannels({ channels: [], doneOn: [], publishedAt: at }), []);
+  assert.deepEqual(cleanChannels(["youtube", "quatsch", "instagram", "youtube"]), ["instagram", "youtube"]);
+});
+
+test("jede Zeichnung ist wählbar und jede Auswahl gezeichnet", () => assert.deepEqual(SCENES.map(s => s.value).sort(), [...DRAWN_SCENES].sort()));

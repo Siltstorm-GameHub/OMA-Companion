@@ -84,6 +84,22 @@ const nextConfig: NextConfig = {
       { source: "/admin/series/:id/:path+", destination: "/events/verwalten/reihen/:id/:path+", permanent: true },
       // Community-Jobs gibt es seit 2026-12 nicht mehr — moderiert wird direkt im Community-Board.
       { source: "/admin/community-jobs/:path*", destination: "/community-board/moderation", permanent: true },
+      // Bis 2026-12 gab es eine eigene Team-Verwaltung im Admin-Bereich — jetzt auf der Team-Seite.
+      { source: "/admin/squads", destination: "/teams", permanent: true },
+      { source: "/admin/squads/:id", destination: "/teams/:id", permanent: true },
+      // Bis 2026-12 lag die Gameserver-Verwaltung im Admin-Bereich — jetzt auf der Gameserver-Seite.
+      { source: "/admin/servers", destination: "/servers", permanent: true },
+      { source: "/admin/servers/:id/applications", destination: "/servers/:id/bewerbungen", permanent: true },
+      // Bis 2026-12 lag die Pflege der Spieleliste im Admin-Bereich — jetzt bei der Spieleliste.
+      { source: "/admin/spiele", destination: "/spiele/verwalten", permanent: true },
+      // Bis 2026-12 vier einzelne Admin-Seiten — jetzt Reiter unter "Clips & Partner".
+      { source: "/admin/studio-clips", destination: "/admin/clips", permanent: true },
+      { source: "/admin/highlight-clips", destination: "/admin/clips/abstimmungen", permanent: true },
+      { source: "/admin/overlay-clips", destination: "/admin/clips/overlay", permanent: true },
+      { source: "/admin/partners", destination: "/admin/clips/partner", permanent: true },
+      // Bis 2026-12 lag die Pflege von Spendenpool und Downloads im Admin-Bereich — jetzt im OMA Hub.
+      { source: "/admin/donations", destination: "/hub/spendenpool/verwalten", permanent: true },
+      { source: "/admin/downloads", destination: "/hub/downloads/verwalten", permanent: true },
       // Bis 2026-11 lagen Spendenpool und Fanshop unter /donations — jetzt OMA Hub (Bot-Posts, Lesezeichen).
       { source: "/donations", destination: "/hub", permanent: true },
     ];

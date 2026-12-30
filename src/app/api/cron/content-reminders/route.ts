@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runAutopilot, sendPreviews } from "@/lib/content/autopilot-run";
+import { pauseEnd } from "@/lib/content/autopilot";
+import { getAutopilot, runAutopilot, sendPreviews } from "@/lib/content/autopilot-run";
 import { igAccess, keepIgAlive } from "@/lib/content/instagram-account";
 import { publishDue } from "@/lib/content/instagram-publish";
 import { adminIds, sendDueReminders } from "@/lib/content/service";
@@ -21,7 +22,10 @@ export async function GET(req: NextRequest) {
     await step("Autopilot", () => runAutopilot(now));
   }
   const previews = await step("Vorschau", () => sendPreviews(now));
-  const reminders = await step("Erinnerungen", async () => sendDueReminders(now, !!(await igAccess(now))));
+  const reminders = await step("Erinnerungen", async () => {
+    const paused = !!pauseEnd(await getAutopilot(), now);
+    return sendDueReminders(now, !paused && !!(await igAccess(now)), paused);
+  });
   const instagram = await step("Instagram", () => publishDue(now));
   return NextResponse.json({ ...previews, ...reminders, ...instagram, failed }, { status: failed.length ? 500 : 200 });
 }

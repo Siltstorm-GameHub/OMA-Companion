@@ -20,9 +20,11 @@ function Avatar({ u }: { u: U }) {
 
 /** Verwaltung für Captain/Co-Captains: Anfragen, Einladungen, Einladungslink. Das Roster selbst: TeamRoster. */
 export default function TeamManagePanel({
-  teamId, requests, invites, inviteCode, memberIds,
+  teamId, requests, invites, inviteCode, memberIds, canAddDirectly = false,
 }: {
   teamId: string; requests: Pending[]; invites: Pending[]; inviteCode: string | null; memberIds: string[];
+  /** Mods/Admins: ohne Einladung direkt aufnehmen */
+  canAddDirectly?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,6 +82,7 @@ export default function TeamManagePanel({
 
       <div className="space-y-2">
         <h3 className="text-sm font-bold text-fg">Mitspieler einladen</h3>
+        {canAddDirectly && <p className="text-xs text-subtle">Als Mod kannst du Mitglieder auch ohne Einladung direkt hinzufügen.</p>}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Name suchen …" aria-label="Mitglied suchen"
@@ -97,6 +100,12 @@ export default function TeamManagePanel({
                   <Button size="sm" variant="secondary" loading={busy === `i-${u.id}`} disabled={!!busy} icon={<UserPlus className="size-3.5" />}
                     onClick={async () => { if (await call(`i-${u.id}`, `/api/teams/${teamId}/invites`, "POST", { userId: u.id }, `${userName(u)} eingeladen`)) setQuery(""); }}>
                     Einladen
+                  </Button>
+                )}
+                {canAddDirectly && !memberIds.includes(u.id) && (
+                  <Button size="sm" loading={busy === `m-${u.id}`} disabled={!!busy}
+                    onClick={async () => { if (await call(`m-${u.id}`, `/api/teams/${teamId}/members`, "POST", { userId: u.id }, `${userName(u)} ist jetzt im Team`)) setQuery(""); }}>
+                    Hinzufügen
                   </Button>
                 )}
               </div>

@@ -4,7 +4,7 @@ import type { DiscoverItem } from "@/lib/games/deck-plan";
 import { getDiscoverItems } from "@/lib/games/discover";
 import { notifyUsers } from "@/lib/notify-dispatch";
 import { formatBerlinTime } from "@/lib/time";
-import { berlinDay, LOW_WEEKS, parseAutopilot, planAutopilot, STOCK, stockLeft, stockStates, type AutopilotSettings, type StockItem, type StockState } from "./autopilot";
+import { berlinDay, LOW_WEEKS, parseAutopilot, planAutopilot, stockLeft, resolveStock, type AutopilotSettings, type StockEntry, type StockItem } from "./autopilot";
 import { withKeys } from "./series";
 import { adminIds, nextEpisode } from "./service";
 import { freeGames, gameKey } from "./suggestions";
@@ -27,12 +27,12 @@ export async function clearAutoPosts(where: Prisma.ContentPostWhereInput = {}): 
   return (await prisma.contentPost.deleteMany({ where: { ...where, auto: true, publishedAt: null, igState: null } })).count;
 }
 
-export async function loadStock(now = new Date()): Promise<{ states: Map<string, StockState>; approved: StockItem[]; used: Set<string> }> {
+export async function loadStock(now = new Date()): Promise<{ entries: StockEntry[]; approved: StockItem[]; used: Set<string> }> {
   const [rows, posts, choices] = await Promise.all([
     prisma.contentStock.findMany(), prisma.contentPost.findMany({ where: { sourceKey: { not: null } }, select: { sourceKey: true } }), prisma.contentIdeaChoice.findMany(),
   ]);
-  const states = stockStates(rows);
-  return { states, approved: STOCK.filter(i => states.get(i.key) === "frei"), used: new Set([...posts.map(p => p.sourceKey!), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]) };
+  const entries = resolveStock(rows);
+  return { entries, approved: entries.filter(e => e.state === "frei").map(e => e.item), used: new Set([...posts.map(p => p.sourceKey!), ...choices.filter(c => !c.until || c.until > now).map(c => c.key)]) };
 }
 
 export async function runAutopilot(now = new Date(), loadGames: () => Promise<DiscoverItem[]> = getDiscoverItems): Promise<{ created: number; removed: number }> {
@@ -49,15 +49,15 @@ export async function runAutopilot(now = new Date(), loadGames: () => Promise<Di
   const games = items.filter(i => i.freeUntil && !shown.has(gameKey(i)));
   const { create, remove } = planAutopilot({
     now, settings, posts, approved: stock.approved, used: new Set(choices.map(c => c.key)),
-    free: at => { const s = freeGames(games, at)[0]; return s ? { sourceKey: s.key, series: s.series, title: s.title, slides: s.slides, caption: s.caption } : null; },
+    free: at => { const s = freeGames(games, at)[0]; return s ? { sourceKey: s.key, series: s.series, title: s.title, slides: s.slides, caption: s.caption, hashtags: s.hashtags } : null; },
   });
   const removed = remove.length ? await clearAutoPosts({ id: { in: remove }, previewedAt: null }) : 0;
   let created = 0;
   for (const c of create) {
     try {
       await prisma.contentPost.create({ data: {
-        series: c.series, title: c.title, slidesJson: JSON.stringify(withKeys(c.slides)), caption: c.caption, hashtags: seriesById(c.series)!.hashtags, sourceKey: c.sourceKey,
-        scheduledAt: c.at, approvedAt: now, approvedById: byId, createdById: byId, assigneeId: byId, auto: true, instagram: true,
+        series: c.series, title: c.title, slidesJson: JSON.stringify(withKeys(c.slides)), caption: c.caption, hashtags: c.hashtags, sourceKey: c.sourceKey,
+        scheduledAt: c.at, approvedAt: now, approvedById: byId, createdById: byId, assigneeId: byId, auto: true, instagram: true, channels: ["instagram"], // sonst bliebe dreimal pro Woche Handarbeit offen
       } });
       created++;
     } catch (err) {
@@ -73,7 +73,7 @@ export async function runAutopilot(now = new Date(), loadGames: () => Promise<Di
     const row = await prisma.botConfig.findUnique({ where: { key: KEY } });
     const same = row && JSON.stringify(parseAutopilot(row.value)) === JSON.stringify(settings);
     const noted = same ? await prisma.botConfig.updateMany({ where: { key: KEY, value: row.value }, data: { value: JSON.stringify({ ...settings, lowAt: now.toISOString() }) } }) : { count: 0 };
-    if (noted.count) await notifyUsers(await receivers(byId), "admin", { title: "Social Media: Vorrat wird knapp", body: `Es sind noch ${left} freigegebene Themen übrig. Gib neue frei, damit weiter regelmäßig etwas erscheint.`, url: "/admin/redaktion/autopilot" });
+    if (noted.count) await notifyUsers(await receivers(byId), "admin", { title: "Social Media: Vorrat wird knapp", body: `Es sind noch ${left} freigegebene Themen übrig. Gib neue frei, damit weiter regelmäßig etwas erscheint.`, url: "/admin/redaktion/vorrat" });
   }
   return { created, removed };
 }

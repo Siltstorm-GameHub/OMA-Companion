@@ -149,10 +149,11 @@ export default function GameListClient({ games: loaded, faces, openAdd, pendingC
         {swipe && <button type="button" onClick={() => { setView("swipe"); window.scrollTo(0, 0); }} className={go}><Copy className="size-4" /> Wischen</button>}
         <Link href="/spiele/gruppe" className={side}><Users className="size-4" /> <span>Was zocken<span className="max-sm:sr-only"> wir</span>?</span></Link>
         <button type="button" onClick={() => setAddOpen(true)} className={`${side} max-sm:hidden`}><Plus className="size-4" /> Spiel hinzufügen</button>
+        {isModerator && <Link href="/spiele/verwalten" className={side}><ShieldCheck className="size-4" /> Verwalten</Link>}
       </div>
 
       {isModerator && pendingCount > 0 && (
-        <Link href="/admin/spiele" className="flex items-center gap-2 rounded-control border border-warning/30 bg-warning-soft px-3 py-2.5 text-xs text-warning transition-colors hover:border-warning/50">
+        <Link href="/spiele/verwalten" className="flex items-center gap-2 rounded-control border border-warning/30 bg-warning-soft px-3 py-2.5 text-xs text-warning transition-colors hover:border-warning/50">
           <ShieldCheck className="size-4" />
           {pendingCount} {pendingCount === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf Freischaltung →
         </Link>
@@ -163,7 +164,7 @@ export default function GameListClient({ games: loaded, faces, openAdd, pendingC
           <Gamepad2 className="size-8 text-subtle" />
           <p className="font-semibold text-fg">Die Spieleliste ist noch leer</p>
           <button type="button" onClick={() => setAddOpen(true)} className={go}><Plus className="size-4" /> Erstes Spiel hinzufügen</button>
-          {isModerator && <p className="text-sm text-muted">Oder übernimm alle Spiele aus Events und Profilen im <Link href="/admin/spiele" className="font-bold text-primary-fg">Admin-Bereich</Link>.</p>}
+          {isModerator && <p className="text-sm text-muted">Oder übernimm alle Spiele aus Events und Profilen unter <Link href="/spiele/verwalten" className="font-bold text-primary-fg">Verwalten</Link>.</p>}
         </div>
       ) : (
         <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_15.5rem] xl:items-start xl:gap-5">

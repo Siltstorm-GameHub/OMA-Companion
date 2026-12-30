@@ -6,7 +6,7 @@ import { announceWanderpokalHandovers } from "@/lib/wanderpokal-announce";
 export interface RecomputeOptions {
   /**
    * Gerade abgeschlossenes Event: Hat es einen Wanderpokal den Besitzer wechseln lassen, geht eine
-   * Meldung raus (Regel "wanderpokal_changed"). Ohne Angabe (Neuberechnung von Hand, nach Rücksetzen
+   * Meldung raus (Regel "wanderpokal_changed"). Ohne Angabe (nach Bearbeiten, Rücksetzen
    * oder Löschen) wird nichts gemeldet.
    */
   announceForEventId?: string;

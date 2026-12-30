@@ -43,14 +43,16 @@ function tournamentWhere(now: Date) {
 }
 
 export async function loadAdminCounts(): Promise<AdminCounts> {
-  const [servers, games, studioClips] = await Promise.all([
+  const [servers, games, gameTips, studioClips] = await Promise.all([
     countPendingApplications(),
     prisma.game.count({ where: { status: "PENDING" } }),
+    prisma.gameTip.count({ where: { status: "pending" } }),
     prisma.studioClip.count({ where: { status: "pending" } }),
   ]);
   return {
     serverApplications: servers,
     gameSuggestions: games,
+    gameTips,
     studioClips,
   };
 }
@@ -87,7 +89,8 @@ export type InboxItem = {
   /** Seit wann es ansteht (Wartezeit) — null, wenn unbekannt oder nicht sinnvoll */
   since: Date | null;
 };
-export type RunningItem = { key: string; title: string; endsAt: Date; href: string };
+/** href null = nur zur Ansicht (die Seite dahinter darf diese Rolle nicht öffnen) */
+export type RunningItem = { key: string; title: string; endsAt: Date; href: string | null };
 export type AdminPulse = { activeMembers: PulseValue; newMembers: PulseValue; participations: PulseValue; coinsAwarded: PulseValue };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -96,10 +99,10 @@ const MAX_PER_KIND = 5;
 const who = (u: { name: string | null; username: string | null } | null) => u?.username ?? u?.name ?? "Unbekannt";
 
 /**
- * Übersicht: was zu prüfen ist (Bewerbungen, Spiel-Vorschläge, Feedback, Clips) mit
+ * Übersicht: was zu prüfen ist (Bewerbungen, Spiel-Vorschläge, Empfehlungen, Feedback, Clips) mit
  * Wartezeit, der Wochen-Puls und was gerade läuft.
  */
-export async function loadAdminInbox(now: Date = new Date()) {
+export async function loadAdminInbox(now: Date, isAdmin: boolean) {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   const twoWeeksAgo = new Date(now.getTime() - 14 * DAY_MS);
   // Server-Kandidaten mit genug Zusagen — parallel zu den übrigen Abfragen
@@ -115,18 +118,22 @@ export async function loadAdminInbox(now: Date = new Date()) {
   ]).catch(err => { console.error("[admin] Feedback", err); return [[], 0] as const; });
 
   const [
-    counts, applications, games,
+    counts, applications, games, tips,
     monthly, yearly, dailyPolls,
     activeNow, activePrev, newNow, newPrev, partNow, partPrev, txNow, txPrev,
   ] = await Promise.all([
     loadAdminCounts(),
     prisma.serverApplication.findMany({
       where: { status: "pending" }, orderBy: { appliedAt: "asc" }, take: MAX_PER_KIND,
-      select: { id: true, appliedAt: true, server: { select: { name: true } }, user: { select: { name: true, username: true } } },
+      select: { id: true, appliedAt: true, server: { select: { id: true, name: true } }, user: { select: { name: true, username: true } } },
     }),
     prisma.game.findMany({
       where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
-      select: { id: true, name: true, createdAt: true, addedBy: { select: { name: true, username: true } } },
+      select: { id: true, slug: true, name: true, createdAt: true, addedBy: { select: { name: true, username: true } } },
+    }),
+    prisma.gameTip.findMany({
+      where: { status: "pending" }, orderBy: { createdAt: "asc" }, take: MAX_PER_KIND,
+      select: { id: true, note: true, createdAt: true, game: { select: { name: true } }, by: { select: { name: true, username: true } } },
     }),
     prisma.monthlyClipContest.findMany({ where: { status: "voting" }, orderBy: { votingEndsAt: "asc" }, select: { id: true, month: true, year: true, votingEndsAt: true } }),
     prisma.yearlyClipContest.findMany({ where: { status: "voting" }, orderBy: { votingEndsAt: "asc" }, select: { id: true, year: true, votingEndsAt: true } }),
@@ -150,20 +157,27 @@ export async function loadAdminInbox(now: Date = new Date()) {
     if (total > shown) review.push({ key: `more-${label}`, tone: "teal", icon, title: `+${total - shown} weitere ${label}`, hint: "", href, action: "Alle", since: null });
   };
   for (const a of applications) review.push({
-    key: `sa-${a.id}`, tone: "teal", icon: "Server", href: "/admin/servers", since: a.appliedAt, action: "Prüfen",
+    key: `sa-${a.id}`, tone: "teal", icon: "Server", href: `/servers/${a.server.id}/bewerbungen`, since: a.appliedAt, action: "Prüfen",
     title: `Gameserver-Bewerbung: ${a.server.name}`, hint: `von ${who(a.user)}`,
   });
-  more(applications.length, counts.serverApplications, "Bewerbungen", "/admin/servers", "Server");
-  for (const c of (await readyServersP).slice(0, MAX_PER_KIND)) review.push({
+  more(applications.length, counts.serverApplications, "Bewerbungen", "/servers", "Server");
+  const readyServers = await readyServersP;
+  for (const c of readyServers.slice(0, MAX_PER_KIND)) review.push({
     key: `sc-${c.id}`, tone: "violet", icon: "Server", href: "/servers#kandidaten", since: null, action: "Ansehen",
     title: `Server-Kandidat bereit: ${c.name}`,
     hint: `${plural(c.regular + c.casual, "Zusage", "Zusagen")}, davon ${c.regular} regelmäßig · Server einrichten oder als nicht tauglich markieren`,
   });
+  more(Math.min(readyServers.length, MAX_PER_KIND), readyServers.length, "Server-Kandidaten", "/servers#kandidaten", "Server");
   for (const g of games) review.push({
-    key: `g-${g.id}`, tone: "teal", icon: "Gamepad2", href: "/admin/spiele", since: g.createdAt, action: "Prüfen",
+    key: `g-${g.id}`, tone: "teal", icon: "Gamepad2", href: `/spiele/${g.slug}/bearbeiten`, since: g.createdAt, action: "Prüfen",
     title: `Spiel vorgeschlagen: ${g.name}`, hint: g.addedBy ? `von ${who(g.addedBy)}` : "für die Spieleliste freischalten",
   });
-  more(games.length, counts.gameSuggestions, "Vorschläge", "/admin/spiele", "Gamepad2");
+  more(games.length, counts.gameSuggestions, "Vorschläge", "/spiele/verwalten", "Gamepad2");
+  for (const t of tips) review.push({
+    key: `tip-${t.id}`, tone: "teal", icon: "Flame", href: "/spiele/verwalten?ansicht=gameswipe", since: t.createdAt, action: "Prüfen",
+    title: `Für den Drop empfohlen: ${t.game.name}`, hint: `von ${who(t.by)}${t.note ? ` · „${t.note}“` : ""}`,
+  });
+  more(tips.length, counts.gameTips, "Empfehlungen", "/spiele/verwalten?ansicht=gameswipe", "Flame");
   const [feedback, feedbackCount] = await feedbackP;
   const FEEDBACK_LABEL: Record<string, string> = { problem: "Problem", question: "Frage", wish: "Wunsch", praise: "Lob" };
   for (const f of feedback) review.push({
@@ -176,15 +190,15 @@ export async function loadAdminInbox(now: Date = new Date()) {
   if (counts.studioClips > 0) {
     const oldestClip = await prisma.studioClip.findFirst({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
     review.push({
-      key: "studio-clips", tone: "teal", icon: "Clapperboard", href: "/admin/studio-clips", since: oldestClip?.createdAt ?? null, action: "Prüfen",
+      key: "studio-clips", tone: "teal", icon: "Clapperboard", href: "/admin/clips", since: oldestClip?.createdAt ?? null, action: "Prüfen",
       title: plural(counts.studioClips, "Clip aus der App", "Clips aus der App"), hint: "Für Galerie und Clip des Monats freigeben",
     });
   }
 
   const running: RunningItem[] = [
-    ...monthly.map((c) => ({ key: `m-${c.id}`, title: `Clip des Monats · ${c.month}/${c.year}`, endsAt: c.votingEndsAt, href: "/admin/highlight-clips" })),
-    ...yearly.map((c) => ({ key: `y-${c.id}`, title: `Clip des Jahres · ${c.year}`, endsAt: c.votingEndsAt, href: "/admin/highlight-clips" })),
-    ...dailyPolls.map((p) => ({ key: `d-${p.id}`, title: `Umfrage: ${p.title}`, endsAt: p.endDate, href: "/admin/daily-message" })),
+    ...monthly.map((c) => ({ key: `m-${c.id}`, title: `Clip des Monats · ${c.month}/${c.year}`, endsAt: c.votingEndsAt, href: "/admin/clips/abstimmungen" })),
+    ...yearly.map((c) => ({ key: `y-${c.id}`, title: `Clip des Jahres · ${c.year}`, endsAt: c.votingEndsAt, href: "/admin/clips/abstimmungen" })),
+    ...dailyPolls.map((p) => ({ key: `d-${p.id}`, title: `Umfrage: ${p.title}`, endsAt: p.endDate, href: isAdmin ? "/admin/daily-message" : null })),
   ].sort((a, b) => a.endsAt.getTime() - b.endsAt.getTime());
 
   const pulseData: AdminPulse = {
@@ -194,5 +208,8 @@ export async function loadAdminInbox(now: Date = new Date()) {
     coinsAwarded: pulse(coinsAwarded(txNow), coinsAwarded(txPrev)),
   };
 
-  return { review, running, pulse: pulseData, counts };
+  // Alles, was wartet, auch was in der Liste nur als „+3 weitere“ steht
+  const openCount = Object.values(counts).reduce((s, n) => s + n, 0) + feedbackCount + readyServers.length;
+
+  return { review, running, pulse: pulseData, openCount };
 }

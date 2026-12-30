@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button-styles";
 import GameCover from "@/components/GameCover";
 import ApplyButton from "./ApplyButton";
@@ -28,7 +28,7 @@ type Server = {
   password?: string | null;
 };
 
-export default function ServerCard({ server }: { server: Server }) {
+export default function ServerCard({ server, children }: { server: Server; /** Werkzeuge fürs Team */ children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { online, occupied, maxSlots, available } = server;
   const approved = server.myStatus === "approved" && !!server.host;
@@ -67,6 +67,7 @@ export default function ServerCard({ server }: { server: Server }) {
         ) : (
           <ApplyButton serverId={server.id} status={server.myStatus} isFull={available <= 0} waitlistPosition={server.waitlistPosition} />
         )}
+        {children}
       </div>
     </article>
   );

@@ -5,7 +5,7 @@
  *           → vorab signierte Blob-URL (nur dieser Pfad, nur dieser Typ, Größe begrenzt — erzwingt Vercel Blob)
  *  2. App:  PUT <uploadUrl> mit der Datei (geht direkt zu Vercel Blob, nicht durch unsere Functions)
  *  3. App:  POST /api/studio/clips { videoUrl, thumbnailUrl, title, … } → Eintrag mit status "pending"
- *  4. Mod:  /admin/studio-clips → freigeben oder ablehnen (abgelehnte Dateien werden gelöscht)
+ *  4. Mod:  /admin/clips → freigeben oder ablehnen (abgelehnte Dateien werden gelöscht)
  *  5. Freigegebene Clips erscheinen in der Galerie und (wenn gewünscht) im nächsten Clip des Monats.
  *
  *  Alternativ (spart Speicher): Der Clip liegt auf dem YouTube-Kanal des Mitglieds (öffentlich oder nicht gelistet).

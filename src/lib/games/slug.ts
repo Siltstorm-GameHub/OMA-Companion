@@ -50,7 +50,7 @@ export function gameKeysMatch(a: string, b: string): boolean {
 }
 
 /** Pfade unter /spiele, die keine Spiel-Slugs sein dürfen */
-export const RESERVED_GAME_SLUGS = new Set(["finde", "neu", "gruppe"]);
+export const RESERVED_GAME_SLUGS = new Set(["finde", "neu", "gruppe", "verwalten"]);
 
 export function gameSlug(name: string): string {
   const slug = baseNormalize(name)

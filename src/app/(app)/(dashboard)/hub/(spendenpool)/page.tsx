@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
+import Link from "next/link";
+import { Settings2 } from "@/components/icons";
+import { buttonClasses } from "@/components/ui/button-styles";
+import { getSessionUser, hasMinRole } from "@/lib/roles";
 import type { Metadata } from "next";
 import DonationPoolView, { type PoolDonor } from "@/components/support/DonationPoolView";
 import { allocatePool, averageMonthlyDonations, buildLedger, donorStreak } from "@/lib/donation-pool";
@@ -10,8 +13,8 @@ export const metadata: Metadata = { title: "Spendenpool | OMA Hub" };
 /** OMA Hub → Reiter Spendenpool (früher /donations; alte Links leiten per next.config hierher). */
 export default async function HubDonationsPage() {
   const now = new Date();
-  const [session, monthlyGroups, donorGroups, expenses, ideas, fixedCosts] = await Promise.all([
-    auth(),
+  const [user, monthlyGroups, donorGroups, expenses, ideas, fixedCosts] = await Promise.all([
+    getSessionUser(),
     // Monatssummen (Beträge nur aggregiert, nie je Person)
     prisma.donation.groupBy({
       by: ["year", "month"],
@@ -24,7 +27,7 @@ export default async function HubDonationsPage() {
     prisma.poolIdea.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.poolFixedCost.findMany({ where: { active: true }, orderBy: { nextDueAt: "asc" } }),
   ]);
-  const myId = session?.user?.id ?? null;
+  const myId = user?.id ?? null;
 
   const donorsPerMonth = new Map<string, number>();
   const entriesByUser = new Map<string, { year: number; month: number }[]>();
@@ -72,5 +75,14 @@ export default async function HubDonationsPage() {
     currentMonth: getBerlinDateParts(now).month,
   };
 
-  return <DonationPoolView data={data} />;
+  return (
+    <>
+      {user && hasMinRole(user.role, "moderator") && (
+        <div className="mx-auto mb-3 flex max-w-5xl justify-end">
+          <Link href="/hub/spendenpool/verwalten" className={buttonClasses("outline", "sm")}><Settings2 className="size-4" /> Verwalten</Link>
+        </div>
+      )}
+      <DonationPoolView data={data} />
+    </>
+  );
 }

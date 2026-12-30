@@ -113,6 +113,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
       {!approved && (
         <p className="rounded-control border border-warning/20 bg-warning-soft px-3 py-2.5 text-sm text-warning">
           {game.status === "PENDING" ? "Wartet auf Freischaltung durch das Team. Danach erscheint das Spiel in der Liste." : "Ausgeblendet, nur für das Team sichtbar."}
+          {isModerator && <> <Link href={`/spiele/${game.slug}/bearbeiten`} className="font-bold underline underline-offset-2">Prüfen und freischalten</Link></>}
         </p>
       )}
 
@@ -120,7 +121,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
       <div className="flex flex-col gap-3.5 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start xl:gap-5">
         <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3.5">
             <GameHero slug={game.slug} name={game.name} coverUrl={game.coverUrl} steamAppId={game.steamAppId} planUrl={planUrl}
-              editUrl={isModerator ? `/admin/spiele?edit=${game.id}` : null}
+              editUrl={isModerator ? `/spiele/${game.slug}/bearbeiten` : null}
               facts={<>{facts.length > 0 && <p>{facts.join(", ")}</p>}{about && <p className="text-white/80">{about}</p>}</>}>
               {(price || steamUrl || own || game.subscriptions.length > 0) && (
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 max-sm:w-full">

@@ -1,5 +1,5 @@
 /** Redaktionsplan: Status, Hinweise und Begleittexte. Reine Funktionen, client-sicher. */
-import { seriesById, type ContentSlide } from "./types";
+import { CHANNELS, cleanChannels, seriesById, type ChannelId, type ContentSlide } from "./types";
 
 export type PostStatus = "entwurf" | "frei" | "geplant" | "gepostet";
 export const STATUS_LABELS: Record<PostStatus, string> = { entwurf: "Entwurf", frei: "Freigegeben", geplant: "Geplant", gepostet: "Gepostet" };
@@ -10,6 +10,12 @@ export function postStatus(p: { approvedAt: unknown; scheduledAt: unknown; publi
   return p.scheduledAt ? "geplant" : "frei";
 }
 
+interface OnChannels { channels: string[]; doneOn: string[]; publishedAt: unknown }
+/** Kanäle eines Beitrags; ältere Beiträge ohne Angabe gelten für alle */
+export const channelsOf = (p: Pick<OnChannels, "channels">): ChannelId[] => (p.channels.length ? cleanChannels(p.channels) : CHANNELS.map(c => c.id));
+/** Wo ein schon erschienener Beitrag noch fehlt (ältere, pauschal abgehakte Beiträge gelten als erledigt) */
+export const openChannels = (p: OnChannels): ChannelId[] => (p.publishedAt && p.doneOn.length ? channelsOf(p).filter(c => !p.doneOn.includes(c)) : []);
+
 export interface PlanPost {
   id: string; series: string; title: string;
   scheduledAt: Date | null; approvedAt: Date | null; publishedAt: Date | null;
@@ -17,7 +23,11 @@ export interface PlanPost {
   blocked: string[];
   /** Stand beim automatischen Posten auf Instagram */
   igState?: string | null;
+  instagram?: boolean;
+  doneOn?: string[];
 }
+/** Automatisches Posten ist gescheitert und der Beitrag fehlt dort noch */
+export const igFailed = (p: Pick<PlanPost, "igState" | "instagram" | "doneOn">) => p.igState === "fehler" && p.instagram !== false && !p.doneOn?.includes("instagram");
 export interface PlanNote { level: "wichtig" | "hinweis"; text: string; postId?: string }
 
 const DAY = 86_400_000;
@@ -28,7 +38,7 @@ const when = (p: PlanPost) => p.publishedAt ?? p.scheduledAt;
 const quote = (p: PlanPost) => `„${p.title}“`;
 
 /** Was im Plan auffällt: fehlende Einwilligung, verpasste oder nicht freigegebene Termine, Lücken, Wiederholungen, zu viel Eigenes. */
-export function planNotes(posts: PlanPost[], now: Date): PlanNote[] {
+export function planNotes(posts: PlanPost[], now: Date, pausedUntil: Date | null = null): PlanNote[] {
   const notes: PlanNote[] = [];
   const t = now.getTime();
   const open = posts.filter(p => !p.publishedAt);
@@ -38,8 +48,9 @@ export function planNotes(posts: PlanPost[], now: Date): PlanNote[] {
       ? `${quote(p)} ist gepostet, aber ohne Einwilligung von ${names}. Lösche den Beitrag auf euren Kanälen.`
       : `${quote(p)} zeigt oder nennt ${names} ohne Einwilligung und kann so nicht raus.` });
   }
+  for (const p of posts) if (igFailed(p)) notes.push({ level: "wichtig", postId: p.id, text: `${quote(p)} ließ sich nicht automatisch auf Instagram posten.` });
   for (const p of open) {
-    if (p.igState === "fehler") { notes.push({ level: "wichtig", postId: p.id, text: `${quote(p)} ließ sich nicht automatisch auf Instagram posten.` }); continue; }
+    if (igFailed(p)) continue;
     if (!p.scheduledAt) continue;
     const left = p.scheduledAt.getTime() - t;
     if (left < -3 * 3_600_000 && p.approvedAt) notes.push({ level: "wichtig", postId: p.id, text: `${quote(p)} sollte schon raus sein. Hast du ihn gepostet?` });
@@ -58,7 +69,7 @@ export function planNotes(posts: PlanPost[], now: Date): PlanNote[] {
 
   // Lücken: vom letzten Beitrag bzw. von heute bis zum Ende der nächsten zwei Wochen
   const last = dated.filter(p => p.publishedAt).at(-1);
-  let from = Math.max(t, last ? when(last)!.getTime() : 0);
+  let from = Math.max(t, last ? when(last)!.getTime() : 0, pausedUntil?.getTime() ?? 0);
   const end = t + LOOKAHEAD_DAYS * DAY;
   for (const next of [...dated.filter(p => !p.publishedAt).map(p => when(p)!.getTime()).filter(x => x < end), end]) {
     if (next - from >= GAP_DAYS * DAY) {
@@ -88,16 +99,16 @@ export function normalizeHashtags(raw: string): string {
   }).map(x => `#${x}`).join(" ");
 }
 
-export interface Caption { key: string; label: string; text: string }
+export interface Caption { key: string; channel: ChannelId; label: string; text: string }
 /** Begleittexte je Plattform. Links sind bei Instagram und TikTok nicht anklickbar, bei YouTube schon. */
 export function postCaptions(p: { title: string; caption: string; hashtags: string }, link: string): Caption[] {
   const text = p.caption.trim(), tags = normalizeHashtags(p.hashtags);
   const join = (...parts: string[]) => parts.filter(Boolean).join("\n\n");
   return [
-    { key: "instagram", label: "Instagram", text: join(text, tags) },
-    { key: "tiktok", label: "TikTok", text: join(text, tags) },
-    { key: "youtube-titel", label: "YouTube: Titel", text: p.title.slice(0, 100) },
-    { key: "youtube", label: "YouTube: Beschreibung", text: join(text, `https://${link}`, tags) },
+    { key: "instagram", channel: "instagram", label: "Text", text: join(text, tags) },
+    { key: "tiktok", channel: "tiktok", label: "Text", text: join(text, tags) },
+    { key: "youtube-titel", channel: "youtube", label: "Titel", text: p.title.slice(0, 100) },
+    { key: "youtube", channel: "youtube", label: "Beschreibung", text: join(text, `https://${link}`, tags) },
   ];
 }
 
@@ -118,3 +129,9 @@ export function findMembers(text: string, members: NamedMember[]): string[] {
 
 /** Steht irgendwo nur ein Fragezeichen? Vorschläge setzen es dort, wo eine Zahl fehlt. */
 export const openPlaceholders = (slides: ContentSlide[]) => slides.some(s => [...Object.values(s.f), ...(s.rows ?? []).flatMap(r => Object.values(r))].some(v => v.trim() === "?"));
+
+/** Passt der Text bei Instagram? null = ja */
+export function instagramTextProblem(caption: string, hashtags: string): string | null {
+  const text = postCaptions({ title: "", caption, hashtags }, "").find(c => c.key === "instagram")!.text;
+  return text.length > 2200 || (text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30 ? "Für Instagram ist der Text zu lang: höchstens 2200 Zeichen mit Hashtags und 30 Hashtags." : null;
+}

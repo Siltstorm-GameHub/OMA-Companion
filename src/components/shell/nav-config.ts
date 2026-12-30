@@ -71,7 +71,7 @@ export const BOARD_SUBNAV: NavChild[] = [
 
 /** Unterseiten des OMA Hubs (Seitenleiste; am Handy: components/hub/HubSectionNav) */
 export const HUB_SUBNAV: NavChild[] = [
-  { href: "/hub", label: "Spendenpool", exact: true },
+  { href: "/hub", label: "Spendenpool", exact: true, alsoActiveOn: ["/hub/spendenpool"] },
   { href: "/hub/fanshop", label: "Fanshop" },
   // Das Wallpaper-Studio hat keinen eigenen Eintrag: Die Downloads-Seite verlinkt groß darauf.
   { href: "/hub/downloads", label: "Downloads", alsoActiveOn: ["/hub/wallpaper"] },

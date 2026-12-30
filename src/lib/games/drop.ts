@@ -216,7 +216,7 @@ export interface AdminTip {
   game: { slug: string; name: string; coverUrl: string | null };
 }
 
-/** Offene und freigegebene Tipps sowie die zuletzt gelaufenen (für /admin/spiele). */
+/** Offene und freigegebene Tipps sowie die zuletzt gelaufenen (für /spiele/verwalten). */
 export async function listTipsForAdmin(): Promise<AdminTip[]> {
   const rows = await prisma.gameTip.findMany({
     where: { OR: [{ status: { in: ["pending", "approved"] } }, { status: "used", createdAt: { gte: new Date(Date.now() - 60 * DAY) } }] },

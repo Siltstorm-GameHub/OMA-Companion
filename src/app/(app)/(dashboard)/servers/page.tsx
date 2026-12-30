@@ -1,17 +1,23 @@
-import { auth } from "@/auth";
+import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { AreaHeader, Stat } from "@/components/games/look";
 import { Check, Server, Users } from "@/components/icons";
-import { getVisibleServers } from "@/lib/gameservers";
+import { getServersWithAdminCounts, getVisibleServers } from "@/lib/gameservers";
 import { getServerCandidates } from "@/lib/games/server-candidates-server";
 import ServerList from "./ServerList";
+import { NewServer } from "./ServerTeamTools";
 import ServerCandidates from "./ServerCandidates";
 import { EmptyState } from "@/components/EmptyState";
 import GamesSectionTabs from "@/components/games/GamesSectionTabs";
 
 export default async function ServersPage() {
-  const session = await auth();
-  const userId = session?.user?.id;
-  const [servers, candidates] = await Promise.all([getVisibleServers(userId), getServerCandidates(userId)]);
+  const me = await getSessionUser();
+  const userId = me?.id;
+  const isModerator = !!me && hasMinRole(me.role, "moderator");
+  const [servers, candidates, managed] = await Promise.all([
+    getVisibleServers(userId), getServerCandidates(userId),
+    // Mods verwalten Server und Bewerbungen direkt hier. Enthält Zugangsdaten — nie an Mitglieder geben.
+    isModerator ? getServersWithAdminCounts() : undefined,
+  ]);
 
   const online = servers.filter((s) => s.online).length;
   // Offene Server haben keine begrenzten Plätze und zählen hier nicht mit
@@ -25,6 +31,8 @@ export default async function ServersPage() {
         <p className="mt-3 max-w-xl text-sm text-white/85">Frag einen Zugang an. Sobald das Team zustimmt, findest du hier dauerhaft Adresse und Passwort.</p>
       </AreaHeader>
 
+      {isModerator && <NewServer />}
+
       {servers.length === 0 ? (
         <EmptyState
           type="gameserver"
@@ -32,7 +40,7 @@ export default async function ServersPage() {
           description="Sobald das Team einen Community-Server einrichtet, taucht er hier auf."
         />
       ) : (
-        <ServerList servers={servers} />
+        <ServerList servers={servers} managed={managed} />
       )}
 
       <ServerCandidates candidates={candidates} canInterest={!!userId} />

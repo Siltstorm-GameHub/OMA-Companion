@@ -4,7 +4,7 @@
  * Datenbank-Traffic (Supabase-Egress): Der Pool umfasst Tausende Spiele und wächst täglich. Home, Quests
  * und Games brauchen ihn bei jedem Aufruf (offene Karten zählen, Stapel planen) — ungecacht waren das
  * mehrere MB je Seitenaufruf. Die Daten ändern sich aber nur durch die Crons (game-pool, game-trends,
- * game-discover, game-list-sync) und die Knöpfe unter /admin/spiele; die leeren den Cache danach.
+ * game-discover, game-list-sync) und die Knöpfe unter /spiele/verwalten; die leeren den Cache danach.
  *
  * Gzip, weil der Next-Data-Cache höchstens 2 MB je Eintrag annimmt (größere würden still nie gecacht).
  */

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ArrowLeft } from "@/components/icons";
 import PostEditor from "@/components/content/PostEditor";
 import { contentMembers, getContentSettings, nextEpisode, postSlides } from "@/lib/content/service";
+import { channelsOf } from "@/lib/content/plan";
 import { igAccount } from "@/lib/content/instagram-account";
 import { withKeys } from "@/lib/content/series";
 import { isSeriesId, seriesById } from "@/lib/content/types";
@@ -31,7 +32,7 @@ export default async function BeitragPage({ params }: { params: Promise<{ id: st
         post={{
           id: post.id, series: post.series, episode: post.episode, title: post.title, slides, caption: post.caption, hashtags: post.hashtags, peopleIds: post.peopleIds,
           scheduledAt: post.scheduledAt ? toDatetimeLocalBerlin(post.scheduledAt) : "", assigneeId: post.assigneeId ?? post.createdById,
-          approved: !!post.approvedAt, published: !!post.publishedAt, updatedAt: post.updatedAt.toISOString(), auto: post.auto && !!post.approvedAt && !post.publishedAt, instagram: post.instagram,
+          approved: !!post.approvedAt, published: !!post.publishedAt, updatedAt: post.updatedAt.toISOString(), auto: post.auto && !!post.approvedAt && !post.publishedAt, instagram: post.instagram, channels: channelsOf(post),
         }}
         instagramOn={!!instagram?.valid} nextEpisode={upcoming} settings={settings} members={members.options} names={members.names}
         admins={admins.map(a => ({ id: a.id, name: a.name ?? a.username ?? "Admin" }))}

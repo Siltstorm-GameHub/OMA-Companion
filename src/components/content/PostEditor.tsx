@@ -10,36 +10,20 @@ import { FIELD_CLASSES } from "@/components/ui/field-styles";
 import { Modal } from "@/components/ui/Modal";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "@/components/icons";
 import { findMembers, STATUS_LABELS, postStatus } from "@/lib/content/plan";
-import { OUTRO, type Field, type SeriesId } from "@/lib/content/series";
-import { CAPTION_MAX, HASHTAGS_MAX, seriesById, SLIDES_MAX, slideText, TITLE_MAX, type ContentSettings, type ContentSlide, type SlideText } from "@/lib/content/types";
+import { OUTRO, type SeriesId } from "@/lib/content/series";
+import { CAPTION_MAX, HASHTAGS_MAX, seriesById, SLIDES_MAX, slideText, TITLE_MAX, type ChannelId, type ContentSettings, type ContentSlide, type SlideText } from "@/lib/content/types";
 import type { MemberOption } from "@/lib/content/service";
 import { shrinkImage } from "@/lib/shrink-image";
 import { contentApi, messageOf } from "./api";
+import { ChannelPicker, FieldInput, input } from "./fields";
 import ScaledSeries from "./ScaledSeries";
 import type { ContentFormat } from "./SeriesCanvas";
 
 interface Content { title: string; slides: ContentSlide[]; caption: string; hashtags: string; peopleIds: string[] }
-interface EditorPost extends Content { id: string; series: SeriesId; episode: number | null; scheduledAt: string; assigneeId: string; approved: boolean; published: boolean; updatedAt: string; auto: boolean; instagram: boolean }
-interface Saved { updatedAt: string; approvedAt: string | null; publishedAt: string | null; episode: number | null; hashtags: string; title: string; instagram: boolean }
+interface EditorPost extends Content { id: string; series: SeriesId; episode: number | null; scheduledAt: string; assigneeId: string; approved: boolean; published: boolean; updatedAt: string; auto: boolean; instagram: boolean; channels: ChannelId[] }
+interface Saved { updatedAt: string; approvedAt: string | null; publishedAt: string | null; episode: number | null; hashtags: string; title: string; instagram: boolean; channels: ChannelId[] }
 
 const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: "Beitrag 4:5" }, { key: "portrait", label: "Story 9:16" }];
-const input = `${FIELD_CLASSES} min-h-11`;
-
-function FieldInput({ field, value, onChange }: { field: Field; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-semibold text-fg">{field.label}</span>
-      {field.options ? (
-        <select className={input} value={value || field.options[0].value} onChange={e => onChange(e.target.value)}>{field.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-      ) : field.multiline ? (
-        <textarea className={`${FIELD_CLASSES} py-2.5`} rows={3} maxLength={field.max} value={value} onChange={e => onChange(e.target.value)} />
-      ) : (
-        <input className={input} maxLength={field.max} value={value} onChange={e => onChange(e.target.value)} />
-      )}
-    </label>
-  );
-}
-
 function ImageField({ label, image, onChange, onBusy }: { label: string; image?: string; onChange: (url: string | undefined) => void; onBusy: (busy: boolean) => void }) {
   const [uploading, setUploading] = useState(false);
   async function upload(file: File) {
@@ -77,13 +61,15 @@ export default function PostEditor({ post, instagramOn, nextEpisode, settings, m
 }) {
   const router = useRouter();
   const def = seriesById(post.series)!;
+  // Was automatisch auf Instagram geht, erscheint immer im Format 4:5
+  const usual = (instagram: boolean): ContentFormat => (instagram ? "post" : def.format);
   const [c, setC] = useState<Content>({ title: post.title, slides: post.slides, caption: post.caption, hashtags: post.hashtags, peopleIds: post.peopleIds });
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(c));
   const [state, setState] = useState({ approved: post.approved, published: post.published, updatedAt: post.updatedAt, episode: post.episode });
-  const [plan, setPlan] = useState({ scheduledAt: post.scheduledAt, assigneeId: post.assigneeId, instagram: post.instagram });
+  const [plan, setPlan] = useState({ scheduledAt: post.scheduledAt, assigneeId: post.assigneeId, instagram: post.instagram, channels: post.channels });
   const [savedPlan, setSavedPlan] = useState(plan);
   const [key, setKey] = useState(post.slides[0]?.key ?? "");
-  const [format, setFormat] = useState<ContentFormat>(def.format);
+  const [format, setFormat] = useState<ContentFormat>(usual(post.instagram));
   const [busy, setBusy] = useState<string | null>(null);
   const [uploads, setUploads] = useState(0);
   const [auto, setAuto] = useState(post.auto);
@@ -197,8 +183,9 @@ export default function PostEditor({ post, instagramOn, nextEpisode, settings, m
             {!admins.some(a => a.id === plan.assigneeId) && <option value={plan.assigneeId}>Kein Admin mehr</option>}
             {admins.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></label>
-        <label className="flex min-h-11 items-start gap-2 text-sm text-fg sm:col-span-3"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--color-primary)]" disabled={locked} checked={plan.instagram} onChange={e => setPlan({ ...plan, instagram: e.target.checked })} />
-          <span>Zum Termin automatisch auf Instagram posten <span className="block text-muted">{!instagramOn ? "Dafür muss unter „Autopilot“ das Instagram-Konto verbunden sein. Bis dahin bekommst du eine Erinnerung." : post.series === "entscheide" ? "Als normaler Beitrag, abgestimmt wird in den Kommentaren. Für eine Story mit Umfrage lass das Häkchen weg." : "Als normaler Beitrag im Format 4:5. Storys postest du selbst."}</span></span></label>
+        <div className="sm:col-span-3"><ChannelPicker disabled={locked} value={plan.channels} onChange={channels => { const instagram = plan.instagram && channels.includes("instagram"); setPlan({ ...plan, channels, instagram }); if (instagram !== plan.instagram) setFormat(usual(instagram)); }} /></div>
+        {plan.channels.includes("instagram") && <label className="flex min-h-11 items-start gap-2 text-sm text-fg sm:col-span-3"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--color-primary)]" disabled={locked} checked={plan.instagram} onChange={e => { setPlan({ ...plan, instagram: e.target.checked }); setFormat(usual(e.target.checked)); }} />
+          <span>Zum Termin automatisch auf Instagram posten <span className="block text-muted">{!instagramOn ? "Dafür muss unter „Autopilot“ das Instagram-Konto verbunden sein. Bis dahin bekommst du eine Erinnerung." : post.series === "entscheide" ? "Als normaler Beitrag, abgestimmt wird in den Kommentaren. Für eine Story mit Umfrage lass das Häkchen weg." : "Als normaler Beitrag im Format 4:5. Storys postest du selbst."}</span></span></label>}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">

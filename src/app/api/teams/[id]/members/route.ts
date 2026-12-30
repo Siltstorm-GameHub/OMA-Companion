@@ -1,7 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTeamActor, notifyTeamUsers, requireCaptain, requireLead, teamErrorResponse, TeamError } from "@/lib/teams";
+import { addTeamMember, getTeamActor, notifyTeamUsers, requireCaptain, requireLead, teamErrorResponse, TeamError } from "@/lib/teams";
 import { normalizeTeamRole, TEAM_ROLE_LABELS } from "@/lib/teams-shared";
+
+/** Mitglied ohne Einladung direkt aufnehmen (nur Mod/Admin). body: { userId } — Captains laden ein (…/invites). */
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const actor = await getTeamActor(id);
+    if (!actor.isModerator) throw new TeamError("Nur Mods können Mitglieder direkt hinzufügen", 403);
+    const { userId } = await req.json().catch(() => ({}));
+    if (typeof userId !== "string" || !userId) throw new TeamError("userId fehlt");
+    const target = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true } });
+    if (!target) throw new TeamError("User nicht gefunden", 404);
+    await addTeamMember(id, userId, { self: false });
+    await notifyTeamUsers([userId], { title: "Willkommen im Team", body: `Du bist jetzt Mitglied von „${actor.squad.name}“.`, url: `/teams/${id}` });
+    return NextResponse.json({ ok: true }, { status: 201 });
+  } catch (err) {
+    return teamErrorResponse(err);
+  }
+}
 
 /**
  * Rolle ändern (nur Captain bzw. Mod/Admin). body: { userId, role }

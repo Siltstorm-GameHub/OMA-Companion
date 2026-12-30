@@ -49,7 +49,7 @@ export default function TeamRoster({
   async function setRole(m: RosterMember, role: string) {
     if (role === "captain" && !(await confirm({
       title: "Captain übergeben",
-      description: `${userName(m.user)} wird Captain. Du bleibst als Co-Captain im Team.`,
+      description: `${userName(m.user)} wird Captain. ${members.some(x => x.userId === meId && x.role === "captain") ? "Du bleibst" : "Der bisherige Captain bleibt"} als Co-Captain im Team.`,
     }))) return;
     setBusy(m.userId);
     const res = await teamRequest(`/api/teams/${teamId}/members`, "PATCH", { userId: m.userId, role });

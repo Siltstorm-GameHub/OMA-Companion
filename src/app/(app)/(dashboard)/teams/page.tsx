@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Plus } from "@/components/icons";
+import { EyeOff, Plus } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { EmptyState } from "@/components/EmptyState";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser } from "@/lib/roles";
+import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { MAX_TEAMS_PER_USER } from "@/lib/teams-shared";
 import TeamCard, { type TeamCardData } from "@/components/teams/TeamCard";
 import TeamInvitesList from "@/components/teams/TeamInvitesList";
@@ -35,7 +35,8 @@ function toCard(t: TeamRow, myRole?: string): TeamCardData {
 
 export default async function TeamsPage() {
   const me = await getSessionUser();
-  const [teams, myMemberships, myPending] = await Promise.all([
+  const isModerator = !!me && hasMinRole(me.role, "moderator");
+  const [teams, myMemberships, myPending, hiddenTeams] = await Promise.all([
     prisma.squad.findMany({ where: { hidden: false }, orderBy: { name: "asc" }, include: teamInclude }),
     me ? prisma.squadMembership.findMany({ where: { userId: me.id }, select: { squadId: true, role: true } }) : Promise.resolve([]),
     me
@@ -48,11 +49,13 @@ export default async function TeamsPage() {
           },
         })
       : Promise.resolve([]),
+    // Ausgeblendete Teams können nur Mods öffnen — für sie stehen sie unten in einem eigenen Abschnitt
+    isModerator ? prisma.squad.findMany({ where: { hidden: true }, orderBy: { name: "asc" }, include: teamInclude }) : Promise.resolve([]),
   ]);
 
   const myRoles = new Map(myMemberships.map(m => [m.squadId, m.role]));
   const mine = (await (myMemberships.length
-    ? prisma.squad.findMany({ where: { id: { in: [...myRoles.keys()] } }, orderBy: { name: "asc" }, include: teamInclude })
+    ? prisma.squad.findMany({ where: { id: { in: [...myRoles.keys()] }, hidden: false }, orderBy: { name: "asc" }, include: teamInclude })
     : Promise.resolve([]))).map(t => toCard(t, myRoles.get(t.id)));
   const others = teams.filter(t => !myRoles.has(t.id)).map(t => toCard(t));
   const atLimit = myMemberships.length >= MAX_TEAMS_PER_USER;
@@ -80,7 +83,7 @@ export default async function TeamsPage() {
       {mine.length > 0 && (
         <section aria-labelledby="my-teams" className="space-y-3">
           <h2 id="my-teams" className="text-base font-extrabold text-fg">
-            Meine Teams <span className="text-sm font-semibold text-subtle">{mine.length} / {MAX_TEAMS_PER_USER}</span>
+            Meine Teams <span className="text-sm font-semibold text-subtle">{myMemberships.length} / {MAX_TEAMS_PER_USER}</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {mine.map(t => <TeamCard key={t.id} team={t} />)}
@@ -98,6 +101,18 @@ export default async function TeamsPage() {
           </div>
         )}
       </section>
+
+      {hiddenTeams.length > 0 && (
+        <section aria-labelledby="hidden-teams" className="space-y-3">
+          <h2 id="hidden-teams" className="flex items-center gap-2 text-base font-extrabold text-fg">
+            <EyeOff className="size-4 text-subtle" /> Ausgeblendete Teams <span className="text-sm font-semibold text-subtle">{hiddenTeams.length}</span>
+          </h2>
+          <p className="text-xs text-subtle">Nur Mods sehen diesen Abschnitt. Einblenden geht im Team unter „Verwaltung“.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {hiddenTeams.map(t => <TeamCard key={t.id} team={toCard(t, myRoles.get(t.id))} />)}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

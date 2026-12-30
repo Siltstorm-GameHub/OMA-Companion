@@ -1,4 +1,4 @@
-/** Auswertung der geteilten Bildkarten für die Admin-Übersicht: welche Art und welche Folien gut ankommen. */
+/** Auswertung der geteilten Bildkarten für Social Media → Geteilte Karten: welche Art und welche Folien gut ankommen. */
 import { SHARE_VARIANTS, type ShareVariant } from "./kinds";
 
 export interface ShareUsageRow { variant: string | null; pages: string | null }

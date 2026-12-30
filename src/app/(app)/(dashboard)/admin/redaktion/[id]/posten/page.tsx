@@ -6,9 +6,9 @@ import { ArrowLeft } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClasses } from "@/components/ui/button-styles";
 import PostHandover from "@/components/content/PostHandover";
-import { postCaptions } from "@/lib/content/plan";
+import { channelsOf, igFailed, postCaptions } from "@/lib/content/plan";
 import { blockedPeople, getContentSettings, postSlides } from "@/lib/content/service";
-import { isSeriesId, seriesById } from "@/lib/content/types";
+import { cleanChannels, isSeriesId, seriesById } from "@/lib/content/types";
 import { formatBerlinDateTime } from "@/lib/time";
 
 /** Übergabe zum Posten, fürs Handy gebaut: Bilder teilen oder speichern, Text kopieren, abhaken. */
@@ -19,6 +19,11 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
   const [settings, blockedMap] = await Promise.all([getContentSettings(), blockedPeople([post])]);
   const blocked = blockedMap.get(post.id)!;
   const def = seriesById(post.series)!;
+  const channels = channelsOf(post);
+  // Früher pauschal abgehakt: gilt für alle Kanäle
+  const done = post.publishedAt && !post.doneOn.length ? channels : cleanChannels(post.doneOn);
+  // Automatisch auf Instagram geht 4:5; ist das erledigt, fehlen nur noch die Hochkant-Kanäle
+  const format = done.includes("instagram") && done.length < channels.length ? "portrait" : post.instagram ? "post" : def.format;
   const when = post.publishedAt ? `Gepostet am ${formatBerlinDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" })}`
     : post.scheduledAt ? `Geplant für ${formatBerlinDateTime(post.scheduledAt, { dateStyle: "medium", timeStyle: "short" })}` : "Ohne Termin";
   return (
@@ -38,9 +43,9 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
           <Link href={`/admin/redaktion/${post.id}`} className={buttonClasses("primary", "lg")}>Ansehen und freigeben</Link>
         </div>
       ) : (
-        <PostHandover id={post.id} slideCount={postSlides(post).length} defaultFormat={def.format} version={post.updatedAt.getTime()} poll={post.series === "entscheide"}
-          captions={postCaptions(post, settings.link)} published={!!post.publishedAt} publishedUrl={post.publishedUrl ?? ""}
-          instagram={post.igState === "fertig" || post.igState === "laeuft" || post.igState === "fehler" ? { state: post.igState, error: post.igError } : null} />
+        <PostHandover id={post.id} slideCount={postSlides(post).length} defaultFormat={format} version={post.updatedAt.getTime()} poll={post.series === "entscheide"}
+          captions={postCaptions(post, settings.link)} channels={channels} done={done} publishedUrl={post.publishedUrl ?? ""}
+          instagram={post.igState === "fertig" || post.igState === "laeuft" || igFailed(post) ? { state: post.igState as "fertig" | "laeuft" | "fehler", error: post.igError } : null} />
       )}
     </div>
   );

@@ -55,8 +55,8 @@ export async function promoteWaitlistedIntoFreeSlots(serverId: string): Promise<
   }
 }
 
-// Server-Liste für die Admin-Verwaltung inkl. Ampel und Anzahl offener Bewerbungen.
-// Wird sowohl von /api/admin/servers als auch von der /admin/servers-Seite (SSR) verwendet.
+// Server-Liste fürs Team inkl. Ampel und Anzahl offener Bewerbungen.
+// Wird sowohl von /api/admin/servers als auch von der /servers-Seite (SSR, nur für Mods/Admins) verwendet.
 export async function getServersWithAdminCounts() {
   const servers = await prisma.gameServer.findMany({ orderBy: { createdAt: "desc" } });
   return Promise.all(
