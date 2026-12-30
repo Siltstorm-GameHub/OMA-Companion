@@ -3384,6 +3384,16 @@ model ContentPost {
   publishedAt  DateTime? // von Hand als gepostet markiert
   publishedUrl String?
   sourceKey    String?   @unique // Vorschlag, aus dem der Beitrag entstanden ist (lib/content/suggestions.ts)
+  // Vom Autopiloten angelegt und seitdem unverändert (lib/content/autopilot.ts). Wer etwas ändert, macht ihn zu einem eigenen Beitrag
+  auto         Boolean   @default(false)
+  previewedAt  DateTime? // Vorschau am Tag davor verschickt
+  // Automatisch auf Instagram posten (lib/content/instagram-publish.ts)
+  instagram    Boolean   @default(false)
+  igState      String? // null = noch nicht versucht | laeuft | fertig | fehler
+  igStartedAt  DateTime?
+  igAttempts   Int       @default(0)
+  igContainer  String? // Vorbereiteter Beitrag bei Instagram, klärt nach einem Abbruch, ob er schon draußen ist
+  igError      String?
   createdById  String
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -3392,6 +3402,15 @@ model ContentPost {
 }
 
 /// Verworfene oder verschobene Vorschläge der Social-Media-Redaktion.
+// Textvorrat des Autopiloten: Themen und Anlässe stehen im Code, hier nur die Entscheidung je Fassung
+model ContentStock {
+  key       String   @id // "thema:<id>" oder "anlass:<id>"
+  hash      String // Fassung des Texts. Ändert er sich, ist eine neue Freigabe nötig
+  ok        Boolean // true = freigegeben, false = gestrichen
+  byId      String
+  updatedAt DateTime @updatedAt
+}
+
 model ContentIdeaChoice {
   key       String    @id
   until     DateTime? // null = verworfen, sonst bis dahin ausgeblendet

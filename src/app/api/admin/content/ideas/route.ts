@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   if (!(await contentAdmin())) return fail("Keine Berechtigung", 403);
   const body = (await req.json().catch(() => null)) as { key?: unknown; action?: unknown } | null;
   const key = body?.key;
-  if (typeof key !== "string" || !/^(event|rueckblick|gratis|liste|anlass|thema):.{1,190}$/.test(key)) return fail("Vorschlag nicht gefunden");
+  if (typeof key !== "string" || !/^(event|rueckblick|gratis|liste|geburtstag|anlass|thema):.{1,190}$/.test(key)) return fail("Vorschlag nicht gefunden");
   if (body?.action === "zurueck") await prisma.contentIdeaChoice.deleteMany({ where: { key } });
   else if (body?.action === "weg" || body?.action === "spaeter") {
     const until = body.action === "weg" ? null : new Date(Date.now() + LATER_DAYS * 86_400_000);

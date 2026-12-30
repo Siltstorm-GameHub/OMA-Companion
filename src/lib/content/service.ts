@@ -18,6 +18,8 @@ export async function getContentSettings(): Promise<ContentSettings> {
   } catch { return DEFAULT_SETTINGS; }
 }
 
+export const adminIds = async () => (await prisma.user.findMany({ where: { role: "admin", deletedAt: null }, select: { id: true } })).map(a => a.id);
+
 export interface MemberOption { id: string; name: string; consent: boolean }
 export async function contentMembers(): Promise<{ options: MemberOption[]; names: { id: string; names: string[] }[] }> {
   const rows = await prisma.user.findMany({
@@ -41,9 +43,9 @@ export async function blockedPeople(posts: { id: string; peopleIds: string[] }[]
   })]));
 }
 
-export async function planPosts(): Promise<(PlanPost & { episode: number | null; assigneeId: string | null })[]> {
+export async function planPosts(): Promise<(PlanPost & { episode: number | null; assigneeId: string | null; auto: boolean })[]> {
   const rows = await prisma.contentPost.findMany({
-    select: { id: true, series: true, title: true, episode: true, scheduledAt: true, approvedAt: true, publishedAt: true, peopleIds: true, assigneeId: true }, orderBy: { updatedAt: "desc" },
+    select: { id: true, series: true, title: true, episode: true, scheduledAt: true, approvedAt: true, publishedAt: true, peopleIds: true, assigneeId: true, auto: true, igState: true }, orderBy: { updatedAt: "desc" },
   });
   const blocked = await blockedPeople(rows);
   return rows.map(({ peopleIds: _p, ...r }) => { void _p; return { ...r, blocked: blocked.get(r.id) ?? [] }; });
@@ -72,13 +74,14 @@ export async function dropUnusedImages(before: ContentSlide[], after: ContentSli
 const LEAD_MS = 10 * 60_000;
 
 /** Freigegebene Beiträge, deren Termin da ist: einmal die zuständige Person erinnern. */
-export async function sendDueReminders(now = new Date()): Promise<{ sent: number }> {
+export async function sendDueReminders(now = new Date(), instagramOn = false): Promise<{ sent: number }> {
   const due = await prisma.contentPost.findMany({
-    where: { approvedAt: { not: null }, publishedAt: null, remindedAt: null, scheduledAt: { lte: new Date(now.getTime() + LEAD_MS), gte: new Date(now.getTime() - 86_400_000) } },
+    where: { approvedAt: { not: null }, publishedAt: null, remindedAt: null, scheduledAt: { lte: new Date(now.getTime() + LEAD_MS), gte: new Date(now.getTime() - 86_400_000) },
+      // Was die App selbst postet, braucht keine Erinnerung; nach einem Fehlschlag gibt es dafür eine eigene Meldung
+      ...(instagramOn ? { instagram: false } : { igState: null }) },
   });
   if (!due.length) return { sent: 0 };
-  const [blocked, admins] = await Promise.all([blockedPeople(due), prisma.user.findMany({ where: { role: "admin", deletedAt: null }, select: { id: true } })]);
-  const adminIds = admins.map(a => a.id);
+  const [blocked, admins] = await Promise.all([blockedPeople(due), adminIds()]);
   let sent = 0;
   for (const p of due) {
     // Erst markieren, dann schicken: zwei gleichzeitige Läufe erinnern so nicht doppelt
@@ -86,7 +89,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent: number
     if (!claimed.count) continue;
     const who = p.assigneeId ?? p.createdById;
     const stop = blocked.get(p.id) ?? [];
-    await notifyUsers(adminIds.includes(who) ? [who] : adminIds, "admin", {
+    await notifyUsers(admins.includes(who) ? [who] : admins, "admin", {
       title: stop.length ? "Beitrag bitte nicht posten" : "Zeit zum Posten",
       body: stop.length ? `„${p.title}“: Es fehlt die Einwilligung von ${stop.join(", ")}.` : `„${p.title}“ ist für ${formatBerlinDateTime(p.scheduledAt!, { dateStyle: "short", timeStyle: "short" })} geplant. Bilder und Text liegen bereit.`,
       url: `/admin/redaktion/${p.id}/posten`,

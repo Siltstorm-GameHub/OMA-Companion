@@ -19,8 +19,8 @@ import ScaledSeries from "./ScaledSeries";
 import type { ContentFormat } from "./SeriesCanvas";
 
 interface Content { title: string; slides: ContentSlide[]; caption: string; hashtags: string; peopleIds: string[] }
-interface EditorPost extends Content { id: string; series: SeriesId; episode: number | null; scheduledAt: string; assigneeId: string; approved: boolean; published: boolean; updatedAt: string }
-interface Saved { updatedAt: string; approvedAt: string | null; publishedAt: string | null; episode: number | null; hashtags: string; title: string }
+interface EditorPost extends Content { id: string; series: SeriesId; episode: number | null; scheduledAt: string; assigneeId: string; approved: boolean; published: boolean; updatedAt: string; auto: boolean; instagram: boolean }
+interface Saved { updatedAt: string; approvedAt: string | null; publishedAt: string | null; episode: number | null; hashtags: string; title: string; instagram: boolean }
 
 const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: "Beitrag 4:5" }, { key: "portrait", label: "Story 9:16" }];
 const input = `${FIELD_CLASSES} min-h-11`;
@@ -70,20 +70,23 @@ function ImageField({ label, image, onChange, onBusy }: { label: string; image?:
 }
 
 /** Editor eines Beitrags. Die Felder kommen aus der Serienbeschreibung (lib/content/series.ts). */
-export default function PostEditor({ post, nextEpisode, settings, members, names, admins }: {
-  post: EditorPost; nextEpisode: number; settings: ContentSettings; members: MemberOption[]; names: { id: string; names: string[] }[]; admins: { id: string; name: string }[];
+export default function PostEditor({ post, instagramOn, nextEpisode, settings, members, names, admins }: {
+  post: EditorPost;
+  /** Instagram-Konto ist verbunden */
+  instagramOn: boolean; nextEpisode: number; settings: ContentSettings; members: MemberOption[]; names: { id: string; names: string[] }[]; admins: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const def = seriesById(post.series)!;
   const [c, setC] = useState<Content>({ title: post.title, slides: post.slides, caption: post.caption, hashtags: post.hashtags, peopleIds: post.peopleIds });
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(c));
   const [state, setState] = useState({ approved: post.approved, published: post.published, updatedAt: post.updatedAt, episode: post.episode });
-  const [plan, setPlan] = useState({ scheduledAt: post.scheduledAt, assigneeId: post.assigneeId });
+  const [plan, setPlan] = useState({ scheduledAt: post.scheduledAt, assigneeId: post.assigneeId, instagram: post.instagram });
   const [savedPlan, setSavedPlan] = useState(plan);
   const [key, setKey] = useState(post.slides[0]?.key ?? "");
   const [format, setFormat] = useState<ContentFormat>(def.format);
   const [busy, setBusy] = useState<string | null>(null);
   const [uploads, setUploads] = useState(0);
+  const [auto, setAuto] = useState(post.auto);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const contentDirty = JSON.stringify(c) !== savedJson;
@@ -145,6 +148,13 @@ export default function PostEditor({ post, nextEpisode, settings, members, names
     finally { setBusy(null); }
   }
 
+  async function stop() {
+    if (!(await send("stop", { approved: false, scheduledAt: null }, "Gestoppt. Der Beitrag liegt jetzt als Entwurf ohne Termin im Plan."))) return;
+    setAuto(false);
+    const clear = (p: typeof plan) => ({ ...p, scheduledAt: "" });
+    setPlan(clear); setSavedPlan(clear);
+  }
+
   async function remove() {
     setBusy("delete");
     try { await contentApi(`/${post.id}`, "DELETE"); toast.success("Beitrag gelöscht"); router.push("/admin/redaktion"); router.refresh(); }
@@ -169,6 +179,12 @@ export default function PostEditor({ post, nextEpisode, settings, members, names
           {dirty && <p className="text-sm text-muted">{contentDirty && state.approved ? "Mit dem Speichern erlischt die Freigabe." : "Noch nicht gespeichert"}</p>}
         </div>
         {locked && <p className="text-sm text-muted">Dieser Beitrag ist gepostet und darum gesperrt. Unter „Zum Posten“ kannst du das zurücknehmen.</p>}
+        {auto && !dirty && (
+          <div className="flex flex-wrap items-center gap-3 rounded-card border border-primary/40 bg-surface p-4">
+            <p className="min-w-0 flex-1 text-sm text-fg"><strong>Vom Autopiloten geplant.</strong> Wenn du nichts tust, läuft er wie geplant. Änderst du Text oder Bild, gib ihn danach neu frei.</p>
+            <Button size="lg" variant="secondary" loading={busy === "stop"} disabled={off} onClick={stop}>Stoppen</Button>
+          </div>
+        )}
       </header>
 
       <section aria-label="Planung" className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
@@ -181,6 +197,8 @@ export default function PostEditor({ post, nextEpisode, settings, members, names
             {!admins.some(a => a.id === plan.assigneeId) && <option value={plan.assigneeId}>Kein Admin mehr</option>}
             {admins.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></label>
+        <label className="flex min-h-11 items-start gap-2 text-sm text-fg sm:col-span-3"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--color-primary)]" disabled={locked} checked={plan.instagram} onChange={e => setPlan({ ...plan, instagram: e.target.checked })} />
+          <span>Zum Termin automatisch auf Instagram posten <span className="block text-muted">{!instagramOn ? "Dafür muss unter „Autopilot“ das Instagram-Konto verbunden sein. Bis dahin bekommst du eine Erinnerung." : post.series === "entscheide" ? "Als normaler Beitrag, abgestimmt wird in den Kommentaren. Für eine Story mit Umfrage lass das Häkchen weg." : "Als normaler Beitrag im Format 4:5. Storys postest du selbst."}</span></span></label>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">

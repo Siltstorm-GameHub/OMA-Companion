@@ -2,17 +2,21 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { contentAdmin, fail } from "@/lib/content/guard";
-import { normalizeHashtags } from "@/lib/content/plan";
-import { blockedPeople, dropUnusedImages, nextEpisode, postSlides } from "@/lib/content/service";
+import { normalizeHashtags, openPlaceholders, postCaptions } from "@/lib/content/plan";
+import { blockedPeople, dropUnusedImages, getContentSettings, nextEpisode, postSlides } from "@/lib/content/service";
 import { CAPTION_MAX, HASHTAGS_MAX, sanitizeSlides, TITLE_MAX } from "@/lib/content/types";
 import type { SeriesId } from "@/lib/content/series";
 import { fromDatetimeLocalBerlin } from "@/lib/time";
 
 type Params = { params: Promise<{ id: string }> };
 
+const IG_RESET = { igState: null, igAttempts: 0, igContainer: null, igError: null };
+const SENDING = "Der Beitrag geht gerade an Instagram. Versuche es in ein paar Minuten noch einmal.";
+
 /**
  * Beitrag ändern. Inhalt (title, slides, caption, hashtags, peopleIds), Planung (scheduledAt als Berliner Ortszeit, assigneeId),
- * Freigabe (approved) und Erledigt (published, publishedUrl). Geänderter Inhalt hebt die Freigabe auf.
+ * Freigabe (approved), Erledigt (published, publishedUrl) und Instagram (instagram, retryInstagram). Geänderter Inhalt hebt die Freigabe auf.
+ * Wer an einem Beitrag des Autopiloten etwas ändert, macht ihn zu einem eigenen.
  */
 export async function PATCH(req: Request, { params }: Params) {
   const user = await contentAdmin();
@@ -21,6 +25,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!post) return fail("Beitrag nicht gefunden", 404);
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return fail("Nichts zu ändern");
+  if (post.igState === "laeuft") return fail(SENDING, 409);
   if (typeof body.updatedAt === "string" && body.updatedAt !== post.updatedAt.toISOString()) {
     return fail("Jemand anderes hat den Beitrag inzwischen geändert. Lade die Seite neu.", 409);
   }
@@ -45,7 +50,7 @@ export async function PATCH(req: Request, { params }: Params) {
     || (data.hashtags !== undefined && data.hashtags !== post.hashtags) || (slides !== null && JSON.stringify(slides) !== JSON.stringify(before))
     || (data.peopleIds !== undefined && peopleIds.join() !== [...post.peopleIds].sort().join());
   if (contentChanged && post.publishedAt) return fail("Der Beitrag ist schon gepostet. Nimm „Ist gepostet“ zurück, um ihn zu ändern.", 409);
-  if (contentChanged) { data.approvedAt = null; data.approvedById = null; }
+  if (contentChanged) { data.approvedAt = null; data.approvedById = null; data.auto = false; }
 
   if (body.scheduledAt === null || body.scheduledAt === "") data.scheduledAt = null;
   else if (typeof body.scheduledAt === "string") {
@@ -54,19 +59,32 @@ export async function PATCH(req: Request, { params }: Params) {
     if (Number.isNaN(at.getTime())) return fail("Ungültiger Termin");
     data.scheduledAt = at;
   }
-  if (data.scheduledAt !== undefined && (data.scheduledAt as Date | null)?.getTime() !== post.scheduledAt?.getTime()) data.remindedAt = null;
+  if (data.scheduledAt !== undefined && (data.scheduledAt as Date | null)?.getTime() !== post.scheduledAt?.getTime()) {
+    data.remindedAt = null;
+    data.auto = false;
+    if (post.igState === "fehler") Object.assign(data, IG_RESET);
+  }
   if (typeof body.assigneeId === "string") {
     const who = await prisma.user.findFirst({ where: { id: body.assigneeId, role: "admin", deletedAt: null }, select: { id: true } });
     if (!who) return fail("Nur Admins können posten");
     data.assigneeId = who.id;
   }
 
-  if (body.approved === false) { data.approvedAt = null; data.approvedById = null; }
+  if (typeof body.instagram === "boolean" && body.instagram !== post.instagram) data.instagram = body.instagram;
+  if (body.retryInstagram === true) {
+    if (post.igState !== "fehler" || !post.approvedAt || post.publishedAt) return fail("Hier gibt es nichts zu wiederholen.", 409);
+    Object.assign(data, IG_RESET, { instagram: true, scheduledAt: new Date() });
+  }
+
+  if (body.approved === false) { data.approvedAt = null; data.approvedById = null; data.auto = false; }
   if (body.approved === true || body.published === true) {
     const blocked = (await blockedPeople([{ id: post.id, peopleIds }])).get(post.id)!;
     if (blocked.length) return fail(`Es fehlt die Einwilligung von ${blocked.join(", ")}.`, 409);
   }
   if (body.approved === true) {
+    if (openPlaceholders(slides ?? before)) return fail("Im Beitrag stehen noch Fragezeichen als Platzhalter. Trag dort etwas ein.", 409);
+    const text = postCaptions({ title: "", caption: (data.caption as string | undefined) ?? post.caption, hashtags: (data.hashtags as string | undefined) ?? post.hashtags }, (await getContentSettings()).link).find(c => c.key === "instagram")!.text;
+    if ((body.instagram ?? post.instagram) && (text.length > 2200 || (text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30)) return fail("Für Instagram ist der Text zu lang: höchstens 2200 Zeichen mit Hashtags und 30 Hashtags.", 409);
     data.approvedAt = new Date();
     data.approvedById = user.id;
     if (post.episode === null) data.episode = await nextEpisode(post.series);
@@ -86,7 +104,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const done = await prisma.contentPost.updateMany({ where: { id: post.id, updatedAt: post.updatedAt }, data });
   if (!done.count) return fail("Jemand anderes hat den Beitrag gerade geändert. Lade die Seite neu.", 409);
   if (slides) await dropUnusedImages(before, slides);
-  const after = await prisma.contentPost.findUniqueOrThrow({ where: { id: post.id }, select: { updatedAt: true, approvedAt: true, publishedAt: true, episode: true, hashtags: true, title: true } });
+  const after = await prisma.contentPost.findUniqueOrThrow({ where: { id: post.id }, select: { updatedAt: true, approvedAt: true, publishedAt: true, episode: true, hashtags: true, title: true, instagram: true } });
   return NextResponse.json(after);
 }
 
@@ -94,7 +112,11 @@ export async function DELETE(_req: Request, { params }: Params) {
   if (!(await contentAdmin())) return fail("Keine Berechtigung", 403);
   const post = await prisma.contentPost.findUnique({ where: { id: (await params).id } });
   if (!post) return fail("Beitrag nicht gefunden", 404);
-  await prisma.contentPost.delete({ where: { id: post.id } });
+  // Mit Bedingung löschen, damit ein gerade beginnender Versand nicht ins Leere läuft
+  const gone = await prisma.contentPost.deleteMany({ where: { id: post.id, OR: [{ igState: null }, { igState: { not: "laeuft" } }] } });
+  if (!gone.count) return fail(SENDING, 409);
+  // Sonst plant der Autopilot dasselbe Thema gleich wieder ein
+  if (post.auto && post.sourceKey) await prisma.contentIdeaChoice.upsert({ where: { key: post.sourceKey }, create: { key: post.sourceKey }, update: { until: null } });
   await dropUnusedImages(postSlides(post), []);
   return NextResponse.json({ ok: true });
 }

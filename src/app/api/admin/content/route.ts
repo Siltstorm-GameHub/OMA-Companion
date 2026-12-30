@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       data: {
         series: def.id, title: (typeof body.title === "string" ? body.title.trim().slice(0, TITLE_MAX) : "") || def.name,
         slidesJson: JSON.stringify(slides), caption: typeof body.caption === "string" ? body.caption.slice(0, CAPTION_MAX) : def.caption,
-        hashtags: def.hashtags, sourceKey, scheduledAt, createdById: user.id, assigneeId: user.id,
+        hashtags: def.hashtags, sourceKey, scheduledAt, instagram: def.format === "post", createdById: user.id, assigneeId: user.id,
       },
       select: { id: true },
     });

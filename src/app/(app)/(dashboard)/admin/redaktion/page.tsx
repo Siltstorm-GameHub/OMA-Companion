@@ -5,6 +5,7 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { ChevronLeft, ChevronRight, Lightbulb, Plus } from "@/components/icons";
 import SettingsForm from "@/components/content/SettingsForm";
 import { planNotes, postStatus, STATUS_LABELS, type PostStatus } from "@/lib/content/plan";
+import { getAutopilot, loadStock } from "@/lib/content/autopilot-run";
 import { getContentSettings, planPosts } from "@/lib/content/service";
 import { seriesById } from "@/lib/content/types";
 import { formatBerlinDate, formatBerlinTime, getBerlinDateParts } from "@/lib/time";
@@ -22,7 +23,8 @@ export default async function RedaktionPage({ searchParams }: { searchParams: Pr
   const today = getBerlinDateParts(now);
   const m = /^(20\d{2})-(0[1-9]|1[0-2])$/.exec(monat ?? "");
   const [year, month] = m ? [Number(m[1]), Number(m[2])] : [today.year, today.month];
-  const [posts, settings] = await Promise.all([planPosts(), getContentSettings()]);
+  const [posts, settings, auto, stock] = await Promise.all([planPosts(), getContentSettings(), getAutopilot(), loadStock()]);
+  const fresh = [...stock.states.values()].filter(x => x === "neu").length;
   const notes = planNotes(posts, now);
 
   const byDay = new Map<string, typeof posts>();
@@ -42,10 +44,10 @@ export default async function RedaktionPage({ searchParams }: { searchParams: Pr
     const status = postStatus(p), at = p.publishedAt ?? p.scheduledAt;
     return (
       <Link key={p.id} href={`/admin/redaktion/${p.id}`} className="flex min-h-11 items-start gap-2 rounded-control bg-surface-2 px-2 py-1.5 hover:bg-surface-3">
-        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.blocked.length ? "bg-danger" : DOT[status]}`} aria-hidden />
+        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.blocked.length || p.igState === "fehler" ? "bg-danger" : DOT[status]}`} aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block break-words text-xs font-semibold text-fg">{p.title}</span>
-          <span className="block text-xs text-muted">{withTime && at ? `${formatBerlinTime(at, { hour: "2-digit", minute: "2-digit" })} · ` : `${seriesById(p.series)?.name ?? p.series} · `}{p.blocked.length ? "Einwilligung fehlt" : STATUS_LABELS[status]}</span>
+          <span className="block text-xs text-muted">{withTime && at ? `${formatBerlinTime(at, { hour: "2-digit", minute: "2-digit" })} · ` : `${seriesById(p.series)?.name ?? p.series} · `}{p.blocked.length ? "Einwilligung fehlt" : p.igState === "fehler" ? "Instagram fehlgeschlagen" : p.auto && status === "geplant" ? "Autopilot" : STATUS_LABELS[status]}</span>
         </span>
       </Link>
     );
@@ -53,8 +55,17 @@ export default async function RedaktionPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Redaktionsplan" description="Was wann auf Instagram, TikTok und YouTube erscheint. Zum Termin bekommst du eine Erinnerung mit Bildern und Text."
+      <PageHeader title="Redaktionsplan" description="Was wann auf Instagram, TikTok und YouTube erscheint. Was nicht automatisch rausgeht, bekommst du zum Termin als Erinnerung."
         actions={<Link href="/admin/redaktion/ideen" className={buttonClasses("primary", "lg")}><Lightbulb className="size-4" /> Neuer Beitrag</Link>} />
+
+      <Link href="/admin/redaktion/autopilot" className="flex min-h-14 items-center gap-3 rounded-card border border-line bg-surface p-4 hover:border-primary/50">
+        <span className={`size-2.5 shrink-0 rounded-full ${auto.on ? "bg-success" : "bg-surface-3"}`} aria-hidden />
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="block font-bold text-fg">Autopilot ist {auto.on ? "an" : "aus"}</span>
+          <span className="block text-muted">{fresh ? `${fresh === 1 ? "Ein neues Thema wartet" : `${fresh} neue Themen warten`} auf deine Freigabe.` : auto.on ? "Er füllt die nächsten zwei Wochen aus dem Textvorrat." : "Er kann regelmäßig fertige Beiträge für euch posten."}</span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted" />
+      </Link>
 
       {notes.length > 0 && (
         <section aria-label="Hinweise" className="rounded-card border border-line bg-surface p-4">

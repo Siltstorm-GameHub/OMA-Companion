@@ -39,7 +39,8 @@ export default async function PostenPage({ params }: { params: Promise<{ id: str
         </div>
       ) : (
         <PostHandover id={post.id} slideCount={postSlides(post).length} defaultFormat={def.format} version={post.updatedAt.getTime()} poll={post.series === "entscheide"}
-          captions={postCaptions(post, settings.link)} published={!!post.publishedAt} publishedUrl={post.publishedUrl ?? ""} />
+          captions={postCaptions(post, settings.link)} published={!!post.publishedAt} publishedUrl={post.publishedUrl ?? ""}
+          instagram={post.igState === "fertig" || post.igState === "laeuft" || post.igState === "fehler" ? { state: post.igState, error: post.igError } : null} />
       )}
     </div>
   );

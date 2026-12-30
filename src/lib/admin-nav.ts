@@ -81,6 +81,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         children: [
           { href: "/admin/redaktion", label: "Redaktionsplan" },
           { href: "/admin/redaktion/ideen", label: "Ideen" },
+          { href: "/admin/redaktion/autopilot", label: "Autopilot" },
           { href: "/admin/stories", label: "OMA Stories" },
         ] },
       { key: "messages", href: "/admin/daily-message", label: "Mitteilungen & Umfragen", icon: "Megaphone", minRole: "admin", keywords: ["tagesnachricht"] },

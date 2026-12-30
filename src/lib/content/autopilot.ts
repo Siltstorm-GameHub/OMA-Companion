@@ -1,0 +1,136 @@
+/**
+ * Autopilot der Social-Media-Redaktion: füllt feste Wochentage aus dem freigegebenen Textvorrat. Reine Funktionen, client-sicher;
+ * Datenbank und Versand stehen in autopilot-run.ts.
+ */
+import { fromDatetimeLocalBerlin, getBerlinDateParts } from "@/lib/time";
+import { OCCASIONS, upcomingOccasions, type Occasion } from "./occasions";
+import { seriesById, type ContentSlide } from "./types";
+import type { SeriesId } from "./series";
+import { THEMES } from "./themes";
+
+type Raw = Omit<ContentSlide, "key">;
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+
+/** Reihum je Posting-Tag: wiedererkennen, nützlich oder typisch OMA, mitreden */
+export const GROUPS: readonly (readonly SeriesId[])[] = [["kennst", "erklaert"], ["reicht", "haus"], ["weisst", "stapel", "entscheide"]];
+const AUTO_SERIES = new Set<SeriesId>(GROUPS.flat());
+
+export interface AutopilotSettings { on: boolean; days: number[]; time: string; games: boolean; byId: string | null; lowAt: string | null }
+export const DEFAULT_AUTOPILOT: AutopilotSettings = { on: false, days: [1, 3, 5], time: "18:00", games: true, byId: null, lowAt: null };
+/** Mo = 1 … So = 7 */
+export const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] as const;
+
+export function parseAutopilot(json: string | null | undefined): AutopilotSettings {
+  let v: Partial<AutopilotSettings> = {};
+  try { v = JSON.parse(json ?? "{}") ?? {}; } catch { /* unlesbar = Voreinstellung */ }
+  const days = Array.isArray(v.days) ? [...new Set(v.days.filter(d => Number.isInteger(d) && d >= 1 && d <= 7))].sort() : [];
+  return {
+    on: v.on === true, days: days.length ? days : DEFAULT_AUTOPILOT.days, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time ?? "") ? v.time! : DEFAULT_AUTOPILOT.time,
+    games: v.games !== false, byId: typeof v.byId === "string" ? v.byId : null, lowAt: typeof v.lowAt === "string" ? v.lowAt : null,
+  };
+}
+
+// ── Vorrat ────────────────────────────────────────────────────────────────────────────────────────────────
+export interface StockItem { key: string; series: SeriesId; title: string; slides: Raw[]; caption: string; occasion?: Occasion }
+/** Alles, was der Autopilot posten darf, sobald es freigegeben ist. Serien, die eigene Bilder oder Erlebnisse brauchen, fehlen. */
+export const STOCK: StockItem[] = [
+  ...THEMES.filter(t => AUTO_SERIES.has(t.series)).map(t => ({ key: `thema:${t.id}`, series: t.series, title: t.title, slides: t.slides, caption: t.caption ?? seriesById(t.series)!.caption })),
+  ...OCCASIONS.map(o => ({ key: `anlass:${o.id}`, series: o.series, title: o.title, slides: o.slides, caption: o.caption ?? seriesById(o.series)!.caption, occasion: o })),
+];
+
+/** Kurze Prüfsumme der Fassung (FNV-1a), damit geänderte Texte neu freigegeben werden müssen */
+export function stockHash(i: Pick<StockItem, "title" | "slides" | "caption">): string {
+  let a = 0x811c9dc5, b = 0x1000193;
+  for (const c of JSON.stringify([i.title, i.slides, i.caption])) { const n = c.codePointAt(0)!; a = Math.imul(a ^ n, 0x01000193) >>> 0; b = Math.imul(b ^ n, 0x5bd1e995) >>> 0; }
+  return a.toString(36) + b.toString(36);
+}
+export type StockState = "neu" | "frei" | "gestrichen";
+export function stockStates(rows: { key: string; hash: string; ok: boolean }[]): Map<string, StockState> {
+  const byKey = new Map(rows.map(r => [r.key, r]));
+  return new Map(STOCK.map(i => { const r = byKey.get(i.key); return [i.key, r?.hash !== stockHash(i) ? "neu" : r.ok ? "frei" : "gestrichen"]; }));
+}
+
+// ── Planung ───────────────────────────────────────────────────────────────────────────────────────────────
+export interface AutoPost { id: string; series: string; sourceKey: string | null; scheduledAt: Date | null; publishedAt: Date | null; auto: boolean; previewedAt: Date | null }
+export interface Planned { sourceKey: string; series: SeriesId; title: string; slides: Raw[]; caption: string; at: Date }
+export const HORIZON_DAYS = 14;
+/** So viel Vorlauf braucht ein neuer automatischer Beitrag, damit die Vorschau einen Tag vorher rausgehen kann */
+export const LEAD_MS = 25 * HOUR;
+const GAMES_WITHIN_DAYS = 7;
+const GAMES_PAUSE_DAYS = 6;
+
+export const berlinDay = (d: Date) => { const p = getBerlinDateParts(d); return new Date(Date.UTC(p.year, p.month - 1, p.day)).toISOString().slice(0, 10); };
+
+/**
+ * Was der Autopilot anlegen und wegnehmen soll. Eigene Beiträge gehen vor: Liegt an einem Tag einer, weicht der automatische
+ * (solange seine Vorschau noch nicht raus ist) und sein Thema kommt später wieder dran.
+ */
+export function planAutopilot({ now, settings, posts, approved, used, free }: {
+  now: Date; settings: AutopilotSettings; posts: AutoPost[];
+  /** Freigegebener Vorrat */
+  approved: StockItem[];
+  /** Verworfene oder zurückgestellte Vorschläge (Schlüssel), nicht verplanen */
+  used: Set<string>;
+  /** Gratis-Spiele, die zum Zeitpunkt noch laufen */
+  free: (at: Date) => Omit<Planned, "at"> | null;
+}): { create: Planned[]; remove: string[] } {
+  const create: Planned[] = [], remove = new Set<string>();
+  const min = now.getTime() + LEAD_MS;
+  const at = (p: AutoPost) => p.publishedAt ?? p.scheduledAt;
+  const movable = (p: AutoPost) => p.auto && !p.publishedAt && !p.previewedAt && !!p.scheduledAt && p.scheduledAt.getTime() > now.getTime();
+  const live = () => posts.filter(p => !remove.has(p.id));
+  const onDay = (day: string) => live().filter(p => at(p) && berlinDay(at(p)!) === day);
+
+  for (const p of posts.filter(movable)) if (onDay(berlinDay(p.scheduledAt!)).some(o => !o.auto)) remove.add(p.id);
+
+  const taken = (key: string) => used.has(key) || live().some(p => p.sourceKey === key) || create.some(c => c.sourceKey === key);
+  const busy = (day: string) => onDay(day).length > 0 || create.some(c => berlinDay(c.at) === day);
+  const slotAt = (day: string) => fromDatetimeLocalBerlin(`${day}T${settings.time}`);
+
+  // Anlässe an ihrem Tag; ein gewöhnlicher automatischer Beitrag weicht dafür
+  for (const o of upcomingOccasions(getBerlinDateParts(now), HORIZON_DAYS)) {
+    const item = approved.find(i => i.key === `anlass:${o.occasion.id}`);
+    const day = new Date(Date.UTC(o.date.year, o.date.month - 1, o.date.day)).toISOString().slice(0, 10), when = slotAt(day);
+    if (!item || when.getTime() < min || taken(o.key)) continue;
+    const there = onDay(day);
+    if (there.some(p => !movable(p)) || create.some(c => berlinDay(c.at) === day)) continue;
+    there.forEach(p => remove.add(p.id));
+    create.push({ sourceKey: o.key, series: item.series, title: item.title, slides: item.slides, caption: item.caption, at: when });
+  }
+
+  const today = Date.parse(`${berlinDay(now)}T00:00:00Z`);
+  const slots = Array.from({ length: HORIZON_DAYS + 1 }, (_, i) => new Date(today + i * DAY)).flatMap(d => {
+    const order = settings.days.indexOf(d.getUTCDay() || 7), day = d.toISOString().slice(0, 10);
+    return order >= 0 && slotAt(day).getTime() >= min ? [{ day, at: slotAt(day), group: GROUPS[order % GROUPS.length] }] : [];
+  });
+
+  // Gratis-Spiele laufen ab, darum nehmen sie den nächsten passenden Platz
+  const lastGames = Math.max(0, ...live().filter(p => p.series === "gratis" && at(p)).map(p => at(p)!.getTime()));
+  if (settings.games) for (const s of slots) {
+    if (s.at.getTime() > now.getTime() + GAMES_WITHIN_DAYS * DAY) break;
+    if (Math.abs(s.at.getTime() - lastGames) < GAMES_PAUSE_DAYS * DAY || create.some(c => berlinDay(c.at) === s.day)) continue;
+    const there = onDay(s.day);
+    if (there.some(p => !movable(p) || p.sourceKey?.startsWith("anlass:"))) continue;
+    const game = free(s.at);
+    if (!game || taken(game.sourceKey)) continue;
+    there.forEach(p => remove.add(p.id));
+    create.push({ ...game, at: s.at });
+    break;
+  }
+
+  for (const s of slots) {
+    if (busy(s.day)) continue;
+    const lastUse = (series: string) => Math.max(0, ...live().filter(p => p.series === series && at(p)).map(p => at(p)!.getTime()), ...create.filter(c => c.series === series).map(c => c.at.getTime()));
+    const pick = (group: readonly SeriesId[]) => [...group].sort((a, b) => lastUse(a) - lastUse(b)).map(series => approved.find(i => !i.occasion && i.series === series && !taken(i.key))).find(Boolean);
+    const item = pick(s.group) ?? pick(GROUPS.flat());
+    if (!item) break;
+    create.push({ sourceKey: item.key, series: item.series, title: item.title, slides: item.slides, caption: item.caption, at: s.at });
+  }
+  return { create, remove: [...remove] };
+}
+
+/** Freigegebene Themen (ohne Anlässe), die noch nicht verplant sind */
+export const stockLeft = (approved: StockItem[], used: Set<string>) => approved.filter(i => !i.occasion && !used.has(i.key)).length;
+/** Ab so vielen Wochen Restvorrat meldet sich die App */
+export const LOW_WEEKS = 4;

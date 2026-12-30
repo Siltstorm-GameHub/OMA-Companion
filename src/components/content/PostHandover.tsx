@@ -17,12 +17,14 @@ const FORMATS: { key: ContentFormat; label: string }[] = [{ key: "post", label: 
 const APPS = [{ label: "Instagram", href: "https://www.instagram.com/" }, { label: "TikTok", href: "https://www.tiktok.com/upload" }, { label: "YouTube Studio", href: "https://studio.youtube.com/" }];
 type Loaded = { format: ContentFormat; items: { file: File; url: string }[] } | { format: ContentFormat; error: string };
 
-export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, published, publishedUrl }: {
+export default function PostHandover({ id, slideCount, defaultFormat, version, poll, captions, published, publishedUrl, instagram }: {
   id: string; slideCount: number; defaultFormat: ContentFormat;
   /** Änderungszeit, damit nach einer Bearbeitung neue Bilder geladen werden */
   version: number;
   /** Serie mit Umfrage-Sticker */
   poll: boolean; captions: Caption[]; published: boolean; publishedUrl: string;
+  /** Stand des automatischen Postens, null = nicht versucht */
+  instagram: { state: "fertig" | "laeuft" | "fehler"; error: string | null } | null;
 }) {
   const router = useRouter();
   const [format, setFormat] = useState(defaultFormat);
@@ -78,6 +80,13 @@ export default function PostHandover({ id, slideCount, defaultFormat, version, p
 
   return (
     <div className="space-y-8">
+      {instagram && (
+        <div role="status" className={`space-y-3 rounded-card border p-4 text-sm text-fg ${instagram.state === "fehler" ? "border-danger/40 bg-danger-soft" : "border-line bg-surface"}`}>
+          <p>{instagram.state === "fertig" ? <><strong>Auf Instagram gepostet.</strong> {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="underline">Beitrag ansehen</a>}</>
+            : instagram.state === "laeuft" ? <strong>Der Beitrag geht gerade an Instagram.</strong> : <><strong>Instagram hat nicht geklappt.</strong> {instagram.error}</>}</p>
+          {instagram.state === "fehler" && !published && <Button size="lg" variant="secondary" loading={busy} onClick={() => mark({ retryInstagram: true }, "Wird in den nächsten 10 Minuten noch einmal versucht")}>Noch einmal versuchen</Button>}
+        </div>
+      )}
       <section aria-labelledby="bilder" className="space-y-3">
         <h2 id="bilder" className="text-lg font-bold text-fg">1. Bilder</h2>
         <div role="radiogroup" aria-label="Format" className="flex w-fit gap-1 rounded-control border border-line bg-surface-2 p-1">

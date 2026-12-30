@@ -34,6 +34,9 @@ const pile = (id: string, title: string, frage: string, boxes: string[], beichte
     { layout: "stapel", f: { frage }, rows: boxes.map(text => ({ text })) },
     ...(beichte ? [{ layout: "beichte", f: { titel: beichte[0] }, rows: beichte[1].map(text => ({ text })) }] : [])] });
 
+const rule = (nummer: number, regel: string, zusatz: string): Theme =>
+  ({ id: `haus-${nummer}`, series: "haus", title: `§ ${nummer} ${regel.replace(/\n/g, " ")}`.slice(0, 80), slides: [{ layout: "regel", f: { nummer: String(nummer), regel, zusatz } }] });
+
 export const THEMES: Theme[] = [
   // Kennst du das?
   chat("runde", "Nur eine Runde", "Feierabend-Runde", [[A, "20:02", "Nur eine Runde."], [B, "22:58", "Okay, eine noch."], [A, "00:14", "Letzte. Wirklich."], [B, "00:47", "Jetzt ist es auch egal."]]),
@@ -108,4 +111,121 @@ export const THEMES: Theme[] = [
     { layout: "schritte", f: {}, rows: [{ titel: "Discord beitreten", text: "Hallo sagen reicht" }, { titel: "Umschauen", text: "Mikro ist kein Muss" }, { titel: "Mitmachen", text: "Oder erst mal nur zuhören" }] }] },
   { id: "komm-fuerwen", series: "komm", title: "Für wen wir da sind", slides: [
     { layout: "karte", f: { titel: "Zocken ohne Druck", termin: "Für Erwachsene mit Alltag", text: "Job, Kinder, Rücken: kennen wir.\nGespielt wird, wenn es passt." } }] },
+
+  // ── Vorrat vom 30.12.2026 ───────────────────────────────────────────────────────────────────────────────
+  // Hausordnung
+  rule(1, "Familie geht vor.", "Auch mitten in der Runde."),
+  rule(2, "Niemand muss gut sein.", "Gut gelaunt reicht."),
+  rule(3, "Wer weg muss, muss weg.", "Eine Begründung brauchen wir nicht."),
+  rule(4, "Wer schlecht spielt, spielt richtig.", "Wir haben das jahrelang geübt."),
+  rule(5, "Fragen darf man immer.", "Auch die Frage, welcher Knopf das noch mal war."),
+  rule(6, "Mikro ist kein Muss.", "Tippen geht. Schweigen auch."),
+  rule(7, "Zuschauen zählt als Mitmachen.", "Popcorn bitte selbst mitbringen."),
+  rule(8, "Müde ist eine gültige Ausrede.", "Die Uhrzeit spielt keine Rolle."),
+  rule(9, "Geschrien wird nur vor Lachen.", "Alles andere macht der Endgegner."),
+  rule(10, "Wer gewinnt, prahlt höchstens fünf Minuten.", "Wer verliert, darf Ausreden erfinden."),
+  rule(11, "Auf Leicht spielen ist erlaubt.", "Ist ja schließlich Feierabend."),
+  rule(12, "Einschlafen im Voice-Chat ist erlaubt.", "Schnarchen wird kommentiert."),
+  rule(13, "Haustiere dürfen mitreden.", "Meistens haben sie recht."),
+  rule(14, "Neue werden begrüßt, nicht getestet.", "Eine Aufnahmeprüfung gibt es nicht."),
+  rule(15, "Kinderstimmen im Hintergrund sind Musik.", "Meistens Schlagzeug."),
+  rule(16, "Keiner spielt allein, der nicht will.", "Einfach fragen. Fragen kostet nichts."),
+  rule(17, "Der Rücken entscheidet, wann Schluss ist.", "Einspruch zwecklos."),
+  rule(18, "Drei Monate weg? Schön, dass du da bist.", "Erklären musst du nichts."),
+  rule(19, "Alte Geschichten dürfen wiederholt werden.", "Wir haben sie sowieso vergessen."),
+  rule(20, "Es ist nur ein Spiel.", "Außer bei Minigolf."),
+
+  // Kennst du das?
+  chat("anleitung", "Tutorial übersprungen", "Neues Spiel", [[A, "20:10", "Tutorial überspringe ich."], [A, "20:14", "Wie springt man?"], [B, "20:15", "Das kam im Tutorial."]]),
+  chat("snack", "Kurz was holen", "Runde 2", [[B, "21:00", "Hole kurz Chips."], [A, "21:01", "Beeil dich, es geht los!"], [B, "21:09", "Hab gekocht."]]),
+  chat("passwort", "Passwort vergessen", "Nach langer Pause", [[A, "20:00", "Logge mich nur schnell ein."], [A, "20:11", "Passwort falsch."], [A, "20:19", "Neues darf nicht das alte sein."], [B, "20:20", "Dann kennst du es ja jetzt."]]),
+  chat("paket", "Neue Grafikkarte", "Aufrüsten", [[B, "17:00", "Neue Grafikkarte ist da!"], [A, "17:01", "Und, was spielst du?"], [B, "19:30", "Kartenspiele. Wie vorher."]]),
+  chat("speichern", "Nicht gespeichert", "Drei Stunden später", [[A, "22:40", "Ich hab doch gespeichert, oder?"], [B, "22:41", "Hast du?"], [A, "22:43", "Ich geh ins Bett."]]),
+  chat("schwierig", "Schwierigkeitsgrad", "Endgegner", [[A, "20:30", "Ich spiele auf Schwer."], [A, "21:15", "Auf Normal ist die Geschichte schöner."], [A, "21:50", "Leicht hat auch seinen Reiz."]]),
+  chat("map", "Links oder rechts", "Orientierung", [[B, "20:22", "Gegner links!"], [A, "20:22", "Wessen links?"], [B, "20:23", "Schon gut."]]),
+  chat("wecker", "Morgen früh raus", "Sonntagabend", [[B, "21:30", "Muss morgen um fünf raus."], [A, "21:31", "Dann nur eine Runde?"], [B, "01:12", "Lohnt sich jetzt auch nicht mehr."]]),
+  chat("couch", "Die Decke", "Winterabend", [[A, "19:50", "Decke, Tee, Controller. Perfekt."], [A, "19:51", "Fernbedienung liegt drüben."], [A, "20:20", "Ich schau jetzt das Menü an."]]),
+  chat("ladezeit", "Kurz die Augen zu", "Ladebildschirm", [[B, "22:15", "Lädt noch."], [B, "22:16", "Ich mach kurz die Augen zu."], [A, "06:30", "Guten Morgen."]]),
+  chat("sammeln", "Nebenaufgaben", "Offene Welt", [[A, "20:00", "Heute mach ich die Hauptgeschichte."], [A, "23:10", "Habe 14 Pilze und ein Haus."], [B, "23:11", "Und die Geschichte?"], [A, "23:12", "Welche Geschichte?"]]),
+  chat("kopfhoerer", "Kopfhörer auf", "Familienleben", [[B, "20:10", "Hat jemand was gesagt?"], [A, "20:11", "Bei uns nicht."], [B, "20:12", "Dann war es meine Familie."]]),
+  chat("steuerung", "Y und Z", "Steuerung", [[A, "20:40", "Drück Y!"], [B, "20:41", "Welches Y? Controller oder Tastatur?"], [A, "20:42", "Zu spät."]]),
+  chat("brueder", "Der zweite Controller", "Geständnis", [[B, "20:05", "Mein Bruder durfte früher immer mitspielen."], [A, "20:06", "Nett von dir."], [B, "20:07", "Der Controller war nicht eingesteckt."]]),
+  chat("rabatt", "Zum halben Preis", "Vernunft", [[A, "12:00", "Spiel kostet nur noch die Hälfte!"], [B, "12:01", "Hast du Zeit dafür?"], [A, "12:02", "Ich hab halb so viel Geld ausgegeben."]]),
+  chat("regen", "Schönes Wetter", "Samstag", [[A, "14:00", "Draußen sind 25 Grad."], [B, "14:01", "Schön. Rollo runter?"], [A, "14:01", "Ist schon unten."]]),
+  chat("neffe", "Der Nachwuchs", "Familienbesuch", [[A, "15:00", "Ich zeig dem Neffen mal, wie das geht."], [A, "15:20", "Er hat mir gezeigt, wie das geht."]]),
+  chat("neustart", "Aus und wieder an", "Technikabend", [[B, "20:00", "Ton geht nicht."], [A, "20:01", "Neu gestartet?"], [B, "20:01", "Natürlich."], [B, "20:09", "Jetzt geht er. Frag nicht."]]),
+
+  // OMA erklärt
+  word("buff", "Buff", "Etwas wird stärker gemacht", "Zweiter Kaffee.", "Wirkt etwa vierzig Minuten."),
+  word("boss", "Endboss", "Der letzte und stärkste Gegner", "Spannbettlaken.", "Bisher ungeschlagen."),
+  word("cooldown", "Cooldown", "Wartezeit, bis etwas wieder bereit ist", "Mittagsschlaf.", "Nicht abkürzbar."),
+  word("quest", "Quest", "Eine Aufgabe im Spiel", "„Bringst du auf dem Rückweg Milch mit?“", "Belohnung: Hausfrieden."),
+  word("sidequest", "Sidequest", "Eine Aufgabe neben der Hauptgeschichte", "Nur kurz in den Baumarkt.", "Dauer: ein Samstag."),
+  word("inventar", "Inventar", "Alles, was die Spielfigur bei sich trägt", "Die Schublade mit den Kabeln.", "Man weiß nie, wann man sie braucht."),
+  word("checkpoint", "Checkpoint", "Punkt, an dem es nach einem Fehler weitergeht", "Das Sofa.", "Auf dem Weg ins Bett."),
+  word("npc", "NPC", "Figur, die der Computer steuert", "Wir alle vor dem ersten Kaffee.", "Hat genau drei Sätze."),
+  word("patch", "Patch", "Eine Aktualisierung, die Fehler behebt", "Wärmepflaster.", "Behebt nichts, hilft aber."),
+  word("bug", "Bug", "Ein Fehler im Spiel", "Meine Schuld war das nicht.", "Nie. In all den Jahren."),
+  word("teamplay", "Teamplay", "Zusammen auf ein Ziel hinarbeiten", "Einer spielt, vier geben Tipps.", "Durcheinander."),
+  word("skill", "Skill", "Können in einem Spiel", "Hatten wir mal. Kurz.", "Es war ein Dienstag."),
+  word("meta", "Meta", "Die zurzeit stärkste Spielweise", "Was wir gerade nicht spielen.", "Und trotzdem Spaß haben."),
+  word("ragequit", "Ragequit", "Wütend das Spiel verlassen", "Der Akku war leer.", "Ehrlich. Schon wieder."),
+  word("clutch", "Clutch", "Allein noch die Runde retten", "Den letzten Parkplatz bekommen.", "Darüber reden wir heute noch."),
+  word("esports", "E-Sport", "Wettkampf auf hohem Niveau", "Aufstehen ohne Geräusche.", "Gelingt uns selten."),
+  word("dlc", "DLC", "Zusatzinhalt zum Herunterladen", "Nachschlag.", "Den nehmen wir immer."),
+  word("early", "Early Access", "Ein unfertiges Spiel schon vorab spielen", "Vor dem Essen in den Topf greifen.", "Schmeckt schon ganz gut."),
+  word("hitbox", "Hitbox", "Bereich, in dem ein Treffer zählt", "Der kleine Zeh und die Bettkante.", "Größer, als man denkt."),
+  word("multitask", "Multitasking", "Mehrere Dinge gleichzeitig erledigen", "Zocken und auf die Waschmaschine hören.", "Profis erkennen den Schleudergang."),
+
+  // Weißt du noch?
+  pc("disk", "Diskette beschriften", ["Diskette.bmp", "Diskette ist voll.", "Hausaufgaben löschen und Platz für ein Spiel machen?", "Ja", "Sofort", "16:00"], ["Diskette", "Daten werden gelesen …", "Geräusch: beruhigend", "Größe: 1,44 MB", "Was war auf deiner Lieblingsdiskette?"]),
+  pc("cheats", "Der Zettel mit den Cheats", ["Cheats.txt", "Cheat-Code erkannt.", "Trotzdem behaupten, du hättest es allein geschafft?", "Klar", "Immer", "17:15"], ["Notizzettel", "Codes werden gesucht …", "Quelle: Schulhof", "Funktioniert: manchmal", "Welchen Cheat kannst du heute noch auswendig?"]),
+  pc("pusten", "Ins Modul pusten", ["Modul.bmp", "Spiel startet nicht.", "Kräftig ins Modul pusten?", "Pusten", "Fester pusten", "14:30"], ["Reparatur", "Kontakte werden gereinigt …", "Methode: Atemluft", "Nutzen: nie bewiesen", "Welches Spiel musstest du immer anpusten?"]),
+  pc("roehre", "Der kleine Fernseher", ["Kinderzimmer.bmp", "Bildschirmgröße: ein Schuhkarton", "Zu viert davorsetzen?", "Ja", "Rutsch mal", "15:45"], ["Fernseher", "Kanal wird gesucht …", "Abstand laut Mama: zu nah", "Abstand laut uns: genau richtig", "Was lief bei euch auf dem kleinen Fernseher?"]),
+  pc("icq", "Das Geräusch im Messenger", ["Messenger.bmp", "Neue Nachricht!", "So tun, als wärst du nicht die ganze Zeit online?", "Ja", "Bin kurz weg", "19:20"], ["Kontaktliste", "Freunde werden geladen …", "Online: alle", "Hausaufgaben: später", "Welchen Spitznamen hattest du damals?"]),
+  pc("kabel", "Ein Meter zu kurz", ["Controllerkabel.bmp", "Kabel zu kurz.", "Konsole vom Regal reißen?", "Nein", "Zu spät", "18:05"], ["Kabel", "Länge wird gemessen …", "Vorhanden: 2 Meter", "Benötigt: 3 Meter", "Was hat bei euch ein Kabel gekostet?"]),
+  pc("heft", "Die Komplettlösung", ["Loesungsheft.bmp", "Du steckst fest.", "Zum Kiosk radeln und das Heft mit der Lösung kaufen?", "Ja", "Nur blättern", "16:50"], ["Zeitschrift", "Seite wird gesucht …", "Seite 74: Lösung, Teil 1", "Teil 2: nächsten Monat", "An welcher Stelle hast du ewig festgehangen?"]),
+  pc("videothek", "Leihspiel am Wochenende", ["Videothek.bmp", "Ausgeliehen bis Montag.", "Spiel in zwei Tagen durchspielen?", "Ja", "Ohne Schlaf", "17:30"], ["Leihfrist", "Zeit wird berechnet …", "Übrig: ein Wochenende", "Spielstand vom Vorgänger: vorhanden", "Welches Spiel hast du dir am häufigsten geliehen?"]),
+  pc("drucker", "Kopierschutz im Handbuch", ["Handbuch.bmp", "Bitte Wort 3 auf Seite 12 eingeben.", "Handbuch in der ganzen Wohnung suchen?", "Seufzen", "Suchen", "15:10"], ["Abfrage", "Eingabe wird geprüft …", "Versuch: 3 von 3", "Handbuch: beim Kumpel", "Hast du deine alten Handbücher noch?"]),
+  pc("sommer", "Sommerferien 1999", ["Sommerferien.bmp", "Noch 41 Tage Ferien.", "Alle vor dem Bildschirm verbringen?", "Ja", "Mit Eis", "10:00"], ["Ferienplan", "Pläne werden geladen …", "Termine: keine", "Sonnenbrand: auch keiner", "Welches Spiel war dein Sommer?"]),
+
+  // Entscheide dich
+  vote("snack", "Tee", "tasse", "Kakao", "herz", "Was gehört zur Decke auf dem Sofa?"),
+  vote("tagnacht", "Sonntag früh", "sonne", "Freitagnacht", "mond", "Wann zockst du am liebsten?"),
+  vote("neualt", "Neues Spiel", "sonne", "Alter Liebling", "herz", "Etwas Neues anfangen oder zum zehnten Mal das alte?"),
+  vote("story", "Geschichte", "tasse", "Action", "schwert"),
+  vote("karte", "Karte offen", "netz", "Einfach loslaufen", "sonne", "Und wer hat sich trotzdem verlaufen?"),
+  vote("sammeln", "Alles sammeln", "pokal", "Schnell durch", "schwert", "Hundert Prozent oder Abspann?"),
+  vote("disc", "Disc im Regal", "pokal", "Download", "netz"),
+  vote("chat", "Mikro an", "netz", "Nur tippen", "pad"),
+  vote("heimlich", "Schleichen", "mond", "Reinrennen", "schwert", "Am Ende rennen sowieso alle."),
+  vote("tier", "Pferd", "sonne", "Schnellreise", "netz", "Landschaft genießen oder sofort da sein?"),
+  vote("dialog", "Alles lesen", "tasse", "Wegdrücken", "schwert", "Und worum ging es dann eigentlich?"),
+  vote("rolle", "Magie", "mond", "Schwert", "schwert"),
+  vote("gemuet", "Bauernhof", "sonne", "Weltraum", "mond", "Wo geht es nach Feierabend hin?"),
+
+  // Reicht für heute
+  menu("bauen", "Karte für Bauherren", "Baustelle", [["Vorspeise", "Minecraft", "1 Std.", "Ein Haus geht immer"], ["Für Zahnradfreunde", "Factorio", "Open End", "Vorsicht, macht satt und süchtig"], ["Deftig", "Satisfactory", "2 Std.", "Fließbänder in Soße"]]),
+  menu("meer", "Karte vom Meer", "Fischkarte", [["Fang des Tages", "Sea of Thieves", "2 Std.", "Segeln, singen, untergehen"], ["Vom Floß", "Raft", "2 Std.", "Hai inklusive"], ["Leichte Kost", "DREDGE", "1 Std.", "Angeln, leicht gruselig, für einen"]]),
+  menu("weltall", "Karte aus dem All", "Bordküche", [["Für den Tisch", "Astroneer", "2 Std.", "Zusammen fremde Planeten umgraben"], ["Scharf gewürzt", "Helldivers 2", "40 Min.", "Vorsicht, die eigenen Leute"], ["Für einen allein", "Outer Wilds", "2 Std.", "Bitte nichts vorher nachlesen"]]),
+  menu("wohnzimmer", "Karte fürs Wohnzimmer", "Sofakarte", [["Fingerfood", "Ultimate Chicken Horse", "30 Min.", "Fallen bauen, selbst reinfallen"], ["Vom Grill", "Gang Beasts", "20 Min.", "Prügeln wie Götterspeise"], ["Für die Runde", "Heave Ho", "30 Min.", "Festhalten, nicht loslassen"]]),
+  menu("zuzweit2", "Noch eine Karte für zwei", "Zweiertisch", [["Mit viel Gefühl", "Unravel Two", "1 Std.", "Zwei Wollknäuel, ein Faden"], ["Großes Kino", "A Way Out", "2 Std.", "Ausbruch nur zu zweit"], ["Pikant", "Cuphead", "30 Min.", "Schön anzusehen, schwer zu kauen"]]),
+  menu("ruhe", "Karte zum Runterkommen", "Schonkost", [["Klare Brühe", "Mini Metro", "20 Min.", "Linien ziehen, durchatmen"], ["Hausgemacht", "Unpacking", "1 Std.", "Fremde Kisten, eigene Ruhe"], ["Süßspeise", "A Short Hike", "1 Std.", "Ein Berg, kein Muskelkater"]]),
+  menu("ueberleben", "Karte für Überlebende", "Notvorrat", [["Nordisch", "Valheim", "2 Std.", "Met brauen, Troll verärgern"], ["Aus dem Garten", "Grounded", "2 Std.", "Spinnen in Originalgröße"], ["Resteessen", "Don’t Starve Together", "1 Std.", "Der Name ist Programm"]]),
+  menu("party", "Karte für viele", "Großer Tisch", [["Zum Reden", "Among Us", "20 Min.", "Vertrauen ist aus"], ["Mit Stift", "Gartic Phone", "30 Min.", "Malen kann hier keiner"], ["Bunte Platte", "Jackbox Party Packs", "45 Min.", "Das Handy ist der Controller"]]),
+  menu("nochmal", "Karte für „nur noch eine“", "Nachschlag", [["Häppchen", "Vampire Survivors", "30 Min.", "Mehr als laufen musst du nicht"], ["Mit Karten", "Slay the Spire", "1 Std.", "Noch ein Versuch, dann Schluss"], ["Feurig", "Hades", "40 Min.", "Sterben gehört zum Menü"]]),
+  menu("fahren", "Karte für unterwegs", "Raststätte", [["Lange Strecke", "Euro Truck Simulator 2", "Open End", "Radio an, Blinker links"], ["Schlammig", "SnowRunner", "2 Std.", "Eine Lieferung, ein Abend"], ["Schnelle Nummer", "Mario Kart 8 Deluxe", "20 Min.", "Freundschaften auf eigene Gefahr"]]),
+  menu("klassiker", "Karte nach Großmutters Art", "Omas Klassiker", [["Seit Jahren beliebt", "Left 4 Dead 2", "1 Std.", "Zu viert durch die Zombies"], ["Immer frisch", "Tetris", "10 Min.", "Der lange Stein kommt gleich"], ["Aus dem Tontopf", "Terraria", "2 Std.", "Graben, bis es dunkel wird"]]),
+
+  // Stapel der Schande
+  pile("bundle", "Im Bündel mitgekauft", "Welches Spiel kennst du nur aus deiner Bibliothek?", ["War im Bündel dabei", "Gratis mitgenommen", "Noch nie gestartet", "Wie heißt das hier?", "Sieht aber gut aus"]),
+  pile("rollenspiel", "Das lange Rollenspiel", "Bei welchem Spiel hast du nach zehn Stunden aufgehört?", ["Das ist erst der Prolog", "Figur erstellt: 3 Std.", "Pferd benannt", "Hauptquest vergessen"], ["Zwischenstand", ["Spielzeit: 10 Stunden", "Fortschritt: 4 Prozent", "Neue Figur angefangen", "Zweites Kapitel sehen"]]),
+  pile("neustart", "Schon dreimal angefangen", "Welches Spiel fängst du immer wieder von vorn an?", ["Anfang: auswendig", "Mitte: nie gesehen", "Ende: ein Gerücht", "Neuer Versuch: im Urlaub"]),
+  pile("familie", "Fürs Kind gekauft", "Welches Spiel hast du „fürs Kind“ gekauft?", ["Ab 6 Jahren", "Spielt jetzt der Papa", "Das Kind wollte ein Pony", "Bestzeit: Papa"]),
+  pile("urlaub", "Für den Urlaub geplant", "Was wolltest du im letzten Urlaub endlich spielen?", ["Eingepackt: 6 Spiele", "Gespielt: Uno", "Akku: leer", "Ladekabel: zu Hause"], ["Urlaubsbilanz", ["Konsole mitgenommen", "Konsole getragen", "Konsole zurückgebracht", "Konsole eingeschaltet"]]),
+  pile("vorbestellt", "Vorbestellt und vergessen", "Welches Spiel musstest du unbedingt am ersten Tag haben?", ["Vorbestellt mit Bonus", "Extra Urlaub genommen", "Update: 80 GB", "Danach war Montag"]),
+  pile("regal", "Noch in Folie", "Welches Spiel steht bei dir noch in Folie im Regal?", ["Wertanlage, sagt er", "Folie: unversehrt", "Preisschild: noch in Mark", "Nicht anfassen!"]),
+  pile("koop", "Allein geht es nicht weiter", "Welches Koop-Spiel wartet noch auf den zweiten Spieler?", ["Mitspieler: verhindert", "Termin: nächsten Monat", "Letzter Stand: 2022", "Wir machen das noch!"], ["Koop-Plan", ["Spiel gekauft: beide", "Termin gesucht: oft", "Kapitel 1 geschafft", "Kapitel 2 schaffen"]]),
+  pile("handy", "Nur für die Bahn", "Welches Handyspiel hat dich am meisten Zeit gekostet?", ["Nur für die Bahn", "Haltestelle verpasst", "Level 1.204", "Kein Problem, ehrlich"]),
+  pile("retro", "Der alte Karton", "Welches Spiel würdest du sofort vom Dachboden holen?", ["Karton: Weihnachten?", "Doch Spiele!", "Ein Controller klebt", "Netzteil fehlt"]),
 ];

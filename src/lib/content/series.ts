@@ -1,5 +1,5 @@
 /**
- * Die zehn Serien der Social-Media-Redaktion: Zweck, Folienaufbau mit Feldern und Startfassung.
+ * Die Serien der Social-Media-Redaktion: Zweck, Folienaufbau mit Feldern und Startfassung.
  * Gezeichnet werden sie in components/content/SeriesCanvas.tsx, der Editor baut seine Felder aus dieser Liste.
  * Neue Felder brauchen keinen weiteren Eingriff, neue Aufbauten eine Zeichnung. Client-sicher.
  */
@@ -14,7 +14,7 @@ export interface Layout {
   /** Beschriftung des Bildfelds; fehlt = kein Bild */
   image?: string;
 }
-export type SeriesId = "kennst" | "weisst" | "klein" | "entscheide" | "reicht" | "erklaert" | "stapel" | "sowars" | "gratis" | "komm";
+export type SeriesId = "kennst" | "weisst" | "klein" | "entscheide" | "reicht" | "erklaert" | "stapel" | "sowars" | "gratis" | "komm" | "haus";
 export interface SeriesDef {
   id: SeriesId;
   name: string;
@@ -174,6 +174,13 @@ const SERIES_BASE: SeriesDef[] = [
       { layout: "karte", f: { titel: "Name des Events", termin: "Freitag, 20 Uhr", text: "Eintritt frei. Können nicht nötig.\nAufhören, wann du willst." } },
       { layout: "schritte", f: {}, rows: [{ titel: "Discord beitreten", text: "Hallo sagen reicht" }, { titel: "Abends reinkommen", text: "Mikro ist kein Muss" }, { titel: "Mitspielen", text: "Zuschauen geht auch" }] },
     ],
+  },
+  {
+    id: "haus", name: "Hausordnung", style: "Schild", format: "post",
+    about: "Eine Regel pro Beitrag. Zeigt Fremden, wie es bei euch zugeht, ganz ohne Event.",
+    hashtags: "#gaming #community #zocken #gamerlife", caption: "Welche Regel fehlt noch?",
+    layouts: [{ id: "regel", name: "Regel", fields: [t("nummer", "Nummer", 3), t("regel", "Regel", 70, true), t("zusatz", "Zusatz in klein", 80)] }],
+    start: [{ layout: "regel", f: { nummer: "1", regel: "Familie geht vor.", zusatz: "Auch mitten in der Runde." } }],
   },
 ];
 

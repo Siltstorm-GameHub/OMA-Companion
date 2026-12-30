@@ -19,8 +19,8 @@ const nextConfig: NextConfig = {
   // event-lifecycle) importieren: vorher hing "/*" die ~20-40 MB nativen Binaries an JEDE
   // Function und sprengte fast das Free-Plan-Limit "Functions Storage". Neue Routen, die eine
   // dieser Libs importieren, hier ergänzen (discord-events fällt ohne sharp auf "kein Cover" zurück).
-  outputFileTracingIncludes: Object.fromEntries(
-    [
+  outputFileTracingIncludes: Object.fromEntries([
+    ...[
       // Seiten (event-lifecycle veröffentlicht fällige Events lazy beim Rendern)
       "/admin/events", "/admin/events/*", "/admin/series/*", "/dashboard", "/events", "/tournament/*",
       // API
@@ -29,8 +29,10 @@ const nextConfig: NextConfig = {
       "/api/discord/cover/*", "/api/discord/podium/*",
       "/api/events", "/api/events/series", "/api/sync", "/api/upload",
     // public/event-covers, public/game-covers: Vorlagen-Cover und Titelbilder eigener Spiele, die branded-cover.ts für Discord von der Platte liest
-    ].map((route) => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/event-covers/**/*", "public/game-covers/**/*"]]),
-  ),
+    ].map((route) => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/event-covers/**/*", "public/game-covers/**/*"]] as const),
+    // Social-Media-Redaktion: Folien als Bild zeichnen (Schriften, Logo) und für Instagram in JPEG wandeln (lib/content)
+    ...["/api/cron/content-reminders", "/api/admin/content/*/slide"].map(route => [route, ["node_modules/sharp/**/*", "node_modules/@img/**/*", "public/fonts/stories/**/*", "public/brand/logo-256.png", "public/event-covers/**/*", "public/game-covers/**/*"]] as const),
+  ]),
   // Gegenstück dazu: Dateien, die keine Function zur Laufzeit von der Platte liest, die das Tracing
   // aber trotzdem einpackt (zählt bei Vercel als "Function Storage", je Deployment erneut).
   //  - public/…: share-card/assets.ts und branded-cover.ts lesen Bilder über einen erst zur Laufzeit

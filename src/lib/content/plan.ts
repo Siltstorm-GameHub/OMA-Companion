@@ -1,5 +1,5 @@
 /** Redaktionsplan: Status, Hinweise und Begleittexte. Reine Funktionen, client-sicher. */
-import { seriesById } from "./types";
+import { seriesById, type ContentSlide } from "./types";
 
 export type PostStatus = "entwurf" | "frei" | "geplant" | "gepostet";
 export const STATUS_LABELS: Record<PostStatus, string> = { entwurf: "Entwurf", frei: "Freigegeben", geplant: "Geplant", gepostet: "Gepostet" };
@@ -15,6 +15,8 @@ export interface PlanPost {
   scheduledAt: Date | null; approvedAt: Date | null; publishedAt: Date | null;
   /** Gezeigte Mitglieder ohne Einwilligung */
   blocked: string[];
+  /** Stand beim automatischen Posten auf Instagram */
+  igState?: string | null;
 }
 export interface PlanNote { level: "wichtig" | "hinweis"; text: string; postId?: string }
 
@@ -37,6 +39,7 @@ export function planNotes(posts: PlanPost[], now: Date): PlanNote[] {
       : `${quote(p)} zeigt oder nennt ${names} ohne Einwilligung und kann so nicht raus.` });
   }
   for (const p of open) {
+    if (p.igState === "fehler") { notes.push({ level: "wichtig", postId: p.id, text: `${quote(p)} ließ sich nicht automatisch auf Instagram posten.` }); continue; }
     if (!p.scheduledAt) continue;
     const left = p.scheduledAt.getTime() - t;
     if (left < -3 * 3_600_000 && p.approvedAt) notes.push({ level: "wichtig", postId: p.id, text: `${quote(p)} sollte schon raus sein. Hast du ihn gepostet?` });
@@ -112,3 +115,6 @@ export function findMembers(text: string, members: NamedMember[]): string[] {
     return false;
   })).map(m => m.id);
 }
+
+/** Steht irgendwo nur ein Fragezeichen? Vorschläge setzen es dort, wo eine Zahl fehlt. */
+export const openPlaceholders = (slides: ContentSlide[]) => slides.some(s => [...Object.values(s.f), ...(s.rows ?? []).flatMap(r => Object.values(r))].some(v => v.trim() === "?"));

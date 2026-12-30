@@ -53,6 +53,7 @@ async function communitySuggestions(now: Date): Promise<Suggestion[]> {
   ]);
 }
 
+export const gameKey = (i: Pick<DiscoverItem, "steamAppId" | "igdbId" | "name">) => String(i.steamAppId ?? i.igdbId ?? i.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
 const STORES = { epic: "Epic Games", steam: "Steam" } as const;
 /** Gratis-Aktionen: höchstens zwei je Beitrag, die mit der kürzesten Frist zuerst */
 export function freeGames(items: DiscoverItem[], now: Date): Suggestion[] {
@@ -62,7 +63,7 @@ export function freeGames(items: DiscoverItem[], now: Date): Suggestion[] {
   const first = list[0].freeUntil ? new Date(list[0].freeUntil) : null;
   const until = (i: DiscoverItem) => (i.freeUntil ? `bis ${formatBerlinDate(new Date(i.freeUntil), { weekday: "short", day: "numeric", month: "numeric" })}, ${clock(new Date(i.freeUntil))} Uhr` : "Frist im Shop prüfen");
   const players = (i: DiscoverItem) => (i.modes.includes("coop") ? "Für: einen Abend zusammen" : i.modes.includes("pvp") ? "Für: ein paar Runden gegeneinander" : "Für: einen ruhigen Abend allein");
-  const key = list.map(i => i.steamAppId ?? i.igdbId ?? i.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")).join("+");
+  const key = list.map(gameKey).join("+");
   return [make("spiele", `gratis:${key}`, "gratis", `Gratis: ${list.map(i => i.name).join(" und ")}`, first ? `Nur ${until(list[0])}.` : "Gerade kostenlos.", [
     { layout: "aufmacher", f: { gross: "0 €", satz: `${list.length === 1 ? "Ein Spiel" : "Zwei Spiele"},\n${first ? `bis ${weekday(first)}` : "nur für kurze Zeit"}` } },
     { layout: "spiele", f: {}, rows: list.map(i => ({ titel: cut(i.name, 40), wo: `${STORES[i.store!]} · ${until(i)}`, fuer: players(i), ...(pic(i.coverUrl) as { image?: string }) })) }])];
@@ -84,13 +85,26 @@ async function listMenu(now: Date): Promise<Suggestion[]> {
   return [make("spiele", `liste:${week}`, "reicht", `Tageskarte: ${rows[0].spiel}`, "Koop-Spiele, die bei euch beliebt sind, nach Dauer sortiert.", [{ layout: "karte", f: { titel: "Tageskarte" }, rows }])];
 }
 
+/** Runde Geburtstage aus der Spieleliste, jede Woche ein anderer. Nur als Vorschlag: Bei Neuauflagen kennt die Liste oft das spätere Jahr. */
+async function anniversaries(now: Date): Promise<Suggestion[]> {
+  const { year } = getBerlinDateParts(now), ages = [10, 15, 20, 25, 30, 35, 40];
+  const games = (await prisma.game.findMany({ where: { status: "APPROVED", releaseYear: { in: ages.map(a => year - a) } }, select: { id: true, name: true, releaseYear: true }, orderBy: [{ inCount: "desc" }, { name: "asc" }], take: 40 })).filter(g => g.name.length <= 24);
+  const g = games[Math.floor(now.getTime() / (7 * DAY)) % Math.max(1, games.length)];
+  if (!g) return [];
+  const age = year - g.releaseYear!;
+  return [make("spiele", `geburtstag:${g.id}:${year}`, "weisst", `${g.name} wird ${age}`, `Laut Spieleliste ${g.releaseYear} erschienen. Prüfe das Jahr: Bei Neuauflagen steht dort oft das spätere.`, [
+    { layout: "fehler", f: { datei: "Geburtstag.bmp", titel: `${g.name} wird ${age}.`, text: "Und du hast es am ersten Tag gespielt?", ja: "Klar", nein: "Psst", uhr: "20:00" } },
+    { layout: "frage", f: { fenster: "Kalender", titel: "Jahre werden gezählt …", zeile1: `Erschienen: ${g.releaseYear}`, zeile2: "Gefühlt: letzte Woche", frage: `Woran denkst du bei ${g.name}?`, eingabe: "Antwort hier eingeben", uhr: "23:59" } }])];
+}
+
 export async function getSuggestions(now = new Date()): Promise<{ list: Suggestion[]; failed: string[] }> {
   const failed: string[] = [];
   const safe = (name: string, load: Promise<Suggestion[]>) => load.catch(err => { console.error(`[redaktion] Vorschläge: ${name}`, err); failed.push(name); return [] as Suggestion[]; });
-  const [community, free, menu, posts, choices] = await Promise.all([
+  const [community, free, menu, birthdays, posts, choices] = await Promise.all([
     safe("Community", communitySuggestions(now)),
     safe("Gratis-Spiele", getDiscoverItems().then(items => freeGames(items, now))),
     safe("Spieleliste", listMenu(now)),
+    safe("Spielegeburtstage", anniversaries(now)),
     prisma.contentPost.findMany({ select: { sourceKey: true, series: true, scheduledAt: true, publishedAt: true, createdAt: true } }),
     prisma.contentIdeaChoice.findMany(),
   ]);
@@ -101,5 +115,5 @@ export async function getSuggestions(now = new Date()): Promise<{ list: Suggesti
   const occasions = upcomingOccasions(getBerlinDateParts(now)).map(o => make("anlass", o.key, o.occasion.series, o.occasion.title,
     `${o.occasion.name}: ${o.inDays === 0 ? "heute" : o.inDays === 1 ? "morgen" : `am ${o.date.day}.${o.date.month}., in ${o.inDays} Tagen`}.`, o.occasion.slides, o.occasion.caption));
   const themes = pickThemes(done, lastUsed).map(t => make("thema", `thema:${t.id}`, t.series, t.title, lastUsed.has(t.series) ? "Passt immer." : "Diese Serie gab es noch nicht.", t.slides, t.caption));
-  return { list: [...community, ...free, ...menu, ...occasions, ...themes].filter(s => !done.has(s.key)), failed };
+  return { list: [...community, ...free, ...menu, ...birthdays, ...occasions, ...themes].filter(s => !done.has(s.key)), failed };
 }

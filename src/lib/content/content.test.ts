@@ -28,7 +28,7 @@ function assertFits(series: (typeof SERIES)[number]["id"], slides: Omit<ContentS
 test("jeder Aufbau hat eine Zeichnung und umgekehrt", () => {
   const defined = SERIES.flatMap(s => s.layouts.filter(l => l.id !== OUTRO.id).map(l => `${s.id}:${l.id}`));
   assert.deepEqual([...DRAWN].sort(), defined.sort());
-  assert.equal(SERIES.length, 10);
+  assert.equal(SERIES.length, 11);
 });
 
 test("Startfassungen, Themen und Anlässe passen in die Felder", () => {

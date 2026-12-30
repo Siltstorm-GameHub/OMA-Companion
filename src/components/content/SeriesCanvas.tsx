@@ -467,11 +467,32 @@ const schritte: Drawing = {
   },
 };
 
+// ── Schild an der Haustür ─────────────────────────────────────────────────────────────────────────────────
+const DOOR = "#2f4a3e";
+const door = { bg: DOOR, ink: CREAM, back: (c: Ctx) => <>{[180, 360, 540, 720, 900].map(x => <At key={x} x={x - 4} y={0} w={8} h={c.H} style={{ background: "rgba(0,0,0,0.22)" }} />)}</> };
+const regel: Drawing = {
+  ...door,
+  draw: ({ f }) => {
+    const sh = 950, screw = (x: number, y: number) => <At x={x} y={y} w={34} h={34} style={{ borderRadius: 17, background: "#b9ad94", alignItems: "center", justifyContent: "center" }}><Box style={{ width: 24, height: 5, background: "#6d6350", transform: "rotate(-35deg)" }} /></At>;
+    return (
+      <Col style={{ position: "relative", width: 900, height: sh, margin: "0 26px", background: CREAM, color: INK, borderRadius: 40, padding: 26, boxShadow: "0 22px 44px rgba(0,0,0,0.4)" }}>
+        <Col style={{ width: 848, height: sh - 52, border: `8px solid ${RED}`, borderRadius: 26, alignItems: "center", justifyContent: "center" }}>
+          <T font="eintrittskarte" text="Hausordnung" w={640} max={54} center />
+          <T font="eintrittskarte" text={`§ ${f.nummer}`} w={700} max={170} center lh={1.15} style={{ color: RED }} />
+          <T font="plakat" text={f.regel} w={730} max={90} lines={4} center lh={1.16} style={{ marginTop: 10 }} />
+          <T font="text" text={f.zusatz} w={700} max={42} lines={2} center lh={1.3} style={{ marginTop: 30 }} />
+        </Col>
+        {screw(52, 52)}{screw(814, 52)}{screw(52, sh - 86)}{screw(814, sh - 86)}
+      </Col>
+    );
+  },
+};
+
 // ── Schlussbild: in jeder Serie gleich aufgebaut, Farben und Schrift der Serie ────────────────────────────────
 const END: Record<SeriesId, { bg: string; ink: string; font: FontId; back?: Drawing["back"] }> = {
   kennst: { bg: CHAT, ink: "#14161f", font: "text" }, weisst: { bg: DESK.bg, ink: "#ffffff", font: "text" }, klein: { bg: YEL, ink: BLK, font: "comic" },
   entscheide: { bg: SPACE, ink: YEL, font: "arcade", back: stars }, reicht: { bg: board.bg, ink: CHALK, font: "fotoalbum", back: board.back }, erklaert: { bg: TEAL, ink: NIGHT, font: "plakat" },
-  stapel: { bg: CORK, ink: INK, font: "fotoalbum" }, sowars: { bg: "#123f5c", ink: "#ffffff", font: "sammelkarte" }, gratis: { bg: NIGHT, ink: TEAL, font: "plakat" }, komm: { bg: PINKBG, ink: RED, font: "eintrittskarte" },
+  stapel: { bg: CORK, ink: INK, font: "fotoalbum" }, sowars: { bg: "#123f5c", ink: "#ffffff", font: "sammelkarte" }, gratis: { bg: NIGHT, ink: TEAL, font: "plakat" }, komm: { bg: PINKBG, ink: RED, font: "eintrittskarte" }, haus: { bg: DOOR, ink: CREAM, font: "eintrittskarte", back: door.back },
 };
 const outro = (series: SeriesId, link: string): Drawing => ({
   ...END[series],
@@ -488,7 +509,7 @@ const outro = (series: SeriesId, link: string): Drawing => ({
 const DRAWINGS: Record<string, Drawing> = {
   "kennst:chat": chat, "weisst:fehler": fehler, "weisst:frage": frage, "klein:moment": moment, "klein:erklaerung": erklaerung, "entscheide:wahl": wahl, "entscheide:ergebnis": ergebnis,
   "reicht:karte": karte, "reicht:gericht": gericht, "erklaert:begriff": begriff, "erklaert:bedeutung": bedeutung, "stapel:stapel": stapel, "stapel:beichte": beichte,
-  "sowars:event": event, "sowars:foto": foto, "sowars:zahlen": zahlen, "gratis:aufmacher": aufmacher, "gratis:spiele": spiele, "komm:karte": ticket, "komm:schritte": schritte,
+  "sowars:event": event, "sowars:foto": foto, "sowars:zahlen": zahlen, "gratis:aufmacher": aufmacher, "gratis:spiele": spiele, "komm:karte": ticket, "komm:schritte": schritte, "haus:regel": regel,
 };
 /** Alle gezeichneten Aufbauten (für den Test: jeder Aufbau aus series.ts braucht eine Zeichnung) */
 export const DRAWN = Object.keys(DRAWINGS);
