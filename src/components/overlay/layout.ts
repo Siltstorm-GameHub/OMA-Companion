@@ -199,13 +199,14 @@ export type StreamerOverlayConfig = {
   sceneTransitions: boolean;
 };
 
-export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, introText: null, outroText: null };
+export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, mature: true, introText: null, outroText: null };
 
 export function sanitizeClipConfig(raw: unknown, base: ClipSceneConfig = DEFAULT_CLIP_CONFIG): ClipSceneConfig {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   return {
     source: CLIP_SOURCES.includes(r.source as ClipSource) ? r.source as ClipSource : base.source,
     muted: typeof r.muted === "boolean" ? r.muted : base.muted,
+    mature: typeof r.mature === "boolean" ? r.mature : base.mature,
     introText: "introText" in r ? sanitizePauseText(r.introText) : base.introText,
     outroText: "outroText" in r ? sanitizePauseText(r.outroText) : base.outroText,
   };

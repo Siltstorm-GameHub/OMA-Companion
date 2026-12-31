@@ -88,7 +88,7 @@ export async function overlayControlState(userId: string) {
 
   // Wie viele Clips der Loop gerade hat — damit leere Clip-Szenen in der Steuerung erklärbar sind.
   const [clips, eventReason, eventOptions] = await Promise.all([
-    getOverlayClips(userId, stored.config.clips.source).catch(() => []),
+    getOverlayClips(userId, stored.config.clips).catch(() => []),
     // Ohne Turniermodus: erklären, warum (läuft etwas, bei dem der User nicht dabei/nicht live ist?)
     payload.mode === "profile" ? explainStreamerEventMode(userId).catch(() => null) : Promise.resolve(null),
     // Laufende Events, bei denen der User dabei ist — mehrere = Auswahl in der Live-Steuerung.

@@ -38,6 +38,12 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-31", feature: "obs-overlay", kind: "update",
+    title: "Clips aus Spielen ab 18 laufen mit",
+    text: "Clips aus Spielen ab 18 können jetzt im Overlay laufen, ohne dass Twitch einen Alters-Hinweis davorsetzt. Ob dein Overlay sie zeigt, entscheidest du selbst. Damit deine eigenen dabei sind, melde dich einmal neu mit Twitch an.",
+    details: "Der Schalter **Clips ab 18 zeigen** steht unter **Szenen** bei Intro · Clips · Outro und ist anfangs an. Den Link zur Anmeldung findest du in den Overlay-Einstellungen unter **Mehr** bei deinen Clips. Das gilt auch für Kanäle mit einer Inhaltskennzeichnung. Ohne neue Anmeldung bleiben diese Clips wie bisher draußen, alle anderen laufen unverändert. Einzelne Clips kannst du weiterhin ausschließen.",
+  },
+  {
     date: "2026-12-31", feature: "rang-punkte", kind: "update",
     title: "Erst ab 3 Teilnehmenden",
     text: "Rang-Punkte gibt es bei allen Events nur noch, wenn mindestens 3 Leute mitgespielt haben. Münzen und Tabellenpunkte bekommst du weiterhin immer. Schon abgeschlossene Events ändern sich nicht.",

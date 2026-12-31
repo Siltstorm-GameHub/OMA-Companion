@@ -27,7 +27,7 @@ export default function ClipLoopView({
 }: { variant: Variant; userId: string; token: string; payload: StreamerOverlayPayload }) {
   const { streamer, lite, clips: config } = payload;
   // Im Outro jede Zwischenkarte groß: kurz vor Schluss zählt der Hinweis auf die App mehr als Tempo.
-  const loop = useClipLoop({ userId, token, clipSkip: payload.clipSkip, alwaysFullCard: variant === "outro", enabled: payload.clipLayout.player });
+  const loop = useClipLoop({ userId, token, mature: config.mature, clipSkip: payload.clipSkip, alwaysFullCard: variant === "outro", enabled: payload.clipLayout.player });
   const countdownUntil = variant === "intro" ? payload.countdownUntil : null;
 
   const headline = variant === "intro" ? config.introText ?? DEFAULT_INTRO_TEXT

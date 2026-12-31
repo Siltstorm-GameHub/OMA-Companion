@@ -12,14 +12,14 @@ type Data = { clips: AdminClip[]; labelledChannels: { login: string; labels: str
 
 const RESTRICTION_LABEL: Record<Exclude<Restriction, null>, string> = {
   blocked: "Ausgeschlossen",
-  channel: "Kanal gekennzeichnet",
-  game: "Spiel ab 18",
+  channel: "Kanal gekennzeichnet – wartet auf Twitch-Anmeldung des Inhabers",
+  game: "Spiel ab 18 – wartet auf Twitch-Anmeldung des Inhabers",
 };
 
 /**
  * Moderation des Community-Clip-Loops (Intro-/Clip-/Outro-Szenen der OBS-Overlays): alle Clips
- * der teilnehmenden Kanäle. Clips lassen sich einzeln ausschließen, Spiele als "ab 18" sperren —
- * deren Clips zeigt Twitch im Player nur hinter einem Alters-Hinweis.
+ * der teilnehmenden Kanäle. Clips lassen sich einzeln ausschließen, Spiele als "ab 18" eintragen —
+ * deren Clips laufen nur mit Freigabe des Kanalinhabers (lib/overlay-clip-rules.ts).
  */
 export default function OverlayClipsAdmin() {
   const [data, setData] = useState<Data | null>(null);
@@ -70,8 +70,8 @@ export default function OverlayClipsAdmin() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted">
-        Clips im Community-Clip-Loop der OBS-Overlays (Intro, Clip-Pause, Outro). Es laufen Clips aller Mitglieder,
-        die sich nicht abgemeldet haben. Ausgeschlossene Clips laufen bei niemandem mehr.
+        Clips im Community-Clip-Loop der OBS-Overlays (Intro, Clip-Pause, Outro). Alle Clips von Mitgliedern, die sich
+        nicht abgemeldet haben, sind erlaubt. Schließt du einen Clip aus, läuft er bei niemandem mehr.
       </p>
 
       {data === null ? (
@@ -84,23 +84,24 @@ export default function OverlayClipsAdmin() {
               <ShieldAlert className="w-3.5 h-3.5" /> Spiele ab 18
             </h2>
             <p className="text-xs text-gray-500">
-              Clips dieser Spiele zeigt Twitch nur hinter einem Alters-Hinweis – im Stream wäre nur der Hinweis zu sehen,
-              deshalb laufen sie nicht. Spiele werden automatisch erkannt, sobald ein Community-Kanal sie streamt; über
-              „Spiel sperren“ an einem Clip kannst du sie auch selbst eintragen.
+              Die Liste sperrt nichts, sie hilft nur beim Erkennen: Clips dieser Spiele sind erlaubt, und jeder Streamer
+              entscheidet selbst, ob er sie in seinem Overlay zeigt. Weil Twitch davor einen Alters-Hinweis setzt, muss sich
+              der Kanalinhaber einmal neu mit Twitch angemeldet haben, erst dann können sie laufen. Spiele werden erkannt,
+              sobald ein Community-Kanal sie streamt. Fehlt eins, trägst du es über „Ab 18“ an einem Clip ein.
             </p>
             {data.matureGames.length === 0 ? (
-              <p className="text-xs text-gray-500">Noch keine Spiele gesperrt.</p>
+              <p className="text-xs text-gray-500">Noch keine Spiele eingetragen.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {data.matureGames.map(g => (
-                  <span key={g.gameId} className="flex items-center gap-1.5 text-xs pl-2.5 pr-1 py-1 rounded-lg border border-rose-500/30 bg-rose-500/5 text-rose-200">
+                  <span key={g.gameId} className="flex items-center gap-1.5 text-xs pl-2.5 pr-1 py-1 rounded-lg border border-line text-gray-200">
                     {g.name}
-                    <span className="text-xs text-rose-200/50">{g.source === "admin" ? "manuell" : "automatisch"}</span>
+                    <span className="text-xs text-gray-500">{g.source === "admin" ? "manuell" : "automatisch"}</span>
                     <button
                       onClick={() => put({ gameId: g.gameId, mature: false }, `game-${g.gameId}`)}
                       disabled={busy === `game-${g.gameId}`}
-                      title="Sperre aufheben"
-                      className="p-0.5 rounded hover:bg-rose-500/20 disabled:opacity-50"
+                      title="Eintrag entfernen"
+                      className="p-0.5 rounded hover:bg-white/10 disabled:opacity-50"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -110,7 +111,7 @@ export default function OverlayClipsAdmin() {
             )}
             {data.labelledChannels.length > 0 && (
               <p className="text-xs text-gray-500">
-                Ausgelassen wegen Inhaltskennzeichnung des Kanals:{" "}
+                Kanäle mit Inhaltskennzeichnung, deren Twitch-Anmeldung noch fehlt:{" "}
                 <span className="text-gray-300">{data.labelledChannels.map(c => c.login).join(", ")}</span>
               </p>
             )}
@@ -127,7 +128,7 @@ export default function OverlayClipsAdmin() {
             </label>
           </div>
           <p className="text-xs text-gray-500">
-            {data.clips.length} Clips von {channels} {channels === 1 ? "Kanal" : "Kanälen"} · {data.clips.filter(c => !c.restriction).length} laufen im Loop
+            {data.clips.length} Clips von {channels} {channels === 1 ? "Kanal" : "Kanälen"} · {data.clips.filter(c => !c.restriction).length} können laufen
           </p>
 
           {filtered.length === 0 ? (
@@ -135,7 +136,7 @@ export default function OverlayClipsAdmin() {
           ) : (
             <ul className="space-y-1.5">
               {filtered.map(c => (
-                <li key={c.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-3 rounded-xl border px-2.5 py-2 ${c.restriction ? "border-rose-500/20 bg-rose-500/5" : "border-line"}`}>
+                <li key={c.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-3 rounded-xl border px-2.5 py-2 ${c.restriction === "blocked" ? "border-rose-500/20 bg-rose-500/5" : "border-line"}`}>
                   {c.thumbnailUrl
                     // eslint-disable-next-line @next/next/no-img-element -- Twitch-Vorschaubild, externe Quelle
                     ? <img src={c.thumbnailUrl} alt="" className="w-24 aspect-video rounded-md object-cover shrink-0 bg-black/40" />
@@ -145,17 +146,18 @@ export default function OverlayClipsAdmin() {
                     <span className="block text-xs text-gray-500">
                       {c.channel} · {c.views.toLocaleString("de-DE")} Aufrufe · {c.durationSec} s{c.game ? ` · ${c.game}` : ""}
                     </span>
-                    {c.restriction && <span className="block text-xs text-rose-300">{RESTRICTION_LABEL[c.restriction]}</span>}
+                    {c.direct && <span className="block text-xs text-gray-400">Ab 18 – läuft bei allen, die Clips ab 18 zeigen</span>}
+                    {c.restriction && <span className={`block text-xs ${c.restriction === "blocked" ? "text-rose-300" : "text-amber-300"}`}>{RESTRICTION_LABEL[c.restriction]}</span>}
                   </a>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {c.gameId && c.restriction !== "game" && (
+                    {c.gameId && c.restriction !== "game" && !c.direct && (
                       <button
                         onClick={() => put({ gameId: c.gameId, gameName: c.game, mature: true }, `game-${c.gameId}`)}
                         disabled={busy === `game-${c.gameId}`}
-                        title="Alle Clips dieses Spiels aus dem Loop nehmen (Alters-Hinweis bei Twitch)"
+                        title="Spiel als ab 18 eintragen, wenn Twitch bei seinen Clips einen Alters-Hinweis zeigt"
                         className="flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-line text-gray-400 hover:text-rose-300 hover:border-rose-400/40 disabled:opacity-50 max-lg:min-h-10"
                       >
-                        <ShieldAlert className="w-3.5 h-3.5" /> Spiel sperren
+                        <ShieldAlert className="w-3.5 h-3.5" /> Ab 18
                       </button>
                     )}
                     <button

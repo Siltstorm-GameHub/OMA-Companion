@@ -93,9 +93,11 @@ describe("Overlay-Layout", () => {
 
   test("Clip-Szenen: Standard, Teil-Update, ungültige Werte", () => {
     assert.deepEqual(parseStreamerConfig(null).clips, DEFAULT_CLIP_CONFIG);
-    assert.deepEqual(parseStreamerConfig('{"clips":{"source":"game","muted":false}}').clips, { source: "game", muted: false, introText: null, outroText: null });
+    assert.deepEqual(parseStreamerConfig('{"clips":{"source":"game","muted":false}}').clips, { source: "game", muted: false, mature: true, introText: null, outroText: null });
+    assert.equal(sanitizeClipConfig({ mature: false }).mature, false);
+    assert.equal(sanitizeClipConfig({ source: "game" }, { ...DEFAULT_CLIP_CONFIG, mature: false }).mature, false);
     const base = sanitizeClipConfig({ source: "recent", introText: "  Los   gehts " });
-    assert.deepEqual(base, { source: "recent", muted: true, introText: "Los gehts", outroText: null });
+    assert.deepEqual(base, { source: "recent", muted: true, mature: true, introText: "Los gehts", outroText: null });
     assert.deepEqual(sanitizeClipConfig({ source: "quatsch", outroText: "Tschüss" }, base), { ...base, outroText: "Tschüss" });
     assert.equal(sanitizeClipConfig({ introText: "" }, base).introText, null);
   });

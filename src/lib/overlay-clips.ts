@@ -1,5 +1,6 @@
+import { CLIP_VIDEO_SCOPE, clipStatus, type ClipRestriction } from "@/lib/overlay-clip-rules";
 import { prisma } from "@/lib/prisma";
-import { getBroadcasterClips, getChannelInfos, getTwitchGameNames, getTwitchUsers } from "@/lib/twitch";
+import { getBroadcasterClips, getChannelInfos, getClipVideoUrl, getTwitchGameNames, getTwitchUsers } from "@/lib/twitch";
 import { sameGame } from "@/lib/game-match";
 import { createCache, getCommunityLive } from "@/lib/overlay-state";
 import type { ClipSource, OverlayClip } from "@/components/overlay/types";
@@ -8,16 +9,18 @@ import type { ClipSource, OverlayClip } from "@/components/overlay/types";
  * Community-Clip-Loop der OBS-Overlays (Szenen intro/clips/outro des festen Streamer-Links).
  *
  * Die Clips bleiben bei Twitch und laufen im Overlay über den offiziellen Clip-Player (Einbettung
- * ist von Twitch ausdrücklich vorgesehen) — es wird nichts heruntergeladen oder neu geschnitten.
+ * ist von Twitch ausdrücklich vorgesehen) — es wird nichts gespeichert oder neu geschnitten.
  * Im Pool landen alle Community-Kanäle außer denen, deren Inhaber sich abgemeldet haben
  * (User.overlayClipsOptOut), abzüglich der Clips, die der Inhaber selbst oder Moderatoren
  * ausgeschlossen haben (OverlayClipBlock).
  *
  * Alters-Hinweis: Clips mit Inhaltskennzeichnung zeigt der Twitch-Player erst nach einem Klick —
  * im Loop wäre nur der Hinweis zu sehen. Twitch nennt die Kennzeichnung nicht je Clip, deshalb:
- *   - Kanäle mit eigener Kennzeichnung (z.B. "ProfanityVulgarity") fallen ganz heraus,
+ *   - Kanäle mit eigener Kennzeichnung (z.B. "ProfanityVulgarity") fallen heraus,
  *   - Spiele ab 18 (automatische Kennzeichnung "MatureGame", sobald ein Community-Kanal sie
- *     streamt) werden in OverlayMatureGame gemerkt; Moderatoren können Spiele auch selbst sperren.
+ *     streamt) werden in OverlayMatureGame gemerkt; Moderatoren können Spiele auch selbst eintragen.
+ * Ausnahme: Hat der Inhaber sich mit Twitch angemeldet und das Recht CLIP_VIDEO_SCOPE erteilt, gibt Twitch
+ * uns die Video-Adresse („Get Clips Download“) und das Overlay spielt den Clip selbst ab (`direct`).
  *
  * Last: Twitch wird pro Kanal höchstens alle CHANNEL_TTL_MS gefragt, der zusammengesetzte Pool
  * ist für alle Overlays derselbe.
@@ -44,13 +47,15 @@ type ClipPool = {
   labelledChannels: Map<string, string[]>;
 };
 
-/** Warum ein Clip nicht im Loop läuft (null = läuft). */
-export type ClipRestriction = "blocked" | "channel" | "game" | null;
+/** Video-Adressen laufen bei Twitch ab — nur kurz merken, damit mehrere Overlays nicht einzeln fragen. */
+const VIDEO_TTL_MS = 2 * 60_000;
 
 const channelCache = createCache<OverlayClip[]>();
 const poolCache = createCache<ClipPool>();
 const blockCache = createCache<Set<string>>();
 const matureCache = createCache<Map<string, { name: string; source: string }>>();
+const directCache = createCache<Map<string, string>>();
+const videoCache = createCache<string | null>();
 const broadcasterIdCache = new Map<string, string>();
 
 /** Clips eines Kanals der letzten LOOKBACK_DAYS Tage, unabhängig von Zustimmung und Sperren. */
@@ -140,6 +145,32 @@ export function getMatureGames(): Promise<Map<string, { name: string; source: st
   });
 }
 
+/** Kanäle, deren Inhaber das Abspielen als Video erlaubt haben (Login → Twitch-User-ID). */
+function getDirectChannels(): Promise<Map<string, string>> {
+  return directCache.get("all", BLOCKS_TTL_MS, async () => {
+    const rows = await prisma.twitchBroadcaster.findMany({
+      where: { scopes: { contains: CLIP_VIDEO_SCOPE } }, select: { login: true, twitchUserId: true },
+    });
+    return new Map(rows.map(r => [r.login.toLowerCase(), r.twitchUserId]));
+  });
+}
+
+/** Alles, was über einen Clip entscheidet (siehe clipStatus). */
+async function loadRules() {
+  const [pool, blocked, matureGames, directChannels] = await Promise.all([getClipPool(), getBlockedClipIds(), getMatureGames(), getDirectChannels()]);
+  return { pool, blocked, matureGames, directChannels, labelledChannels: pool.labelledChannels };
+}
+
+/** Video-Adresse eines Clips, den das Overlay selbst abspielt — null = darf nicht oder Twitch liefert keine. */
+export async function getDirectClipVideo(clipId: string): Promise<string | null> {
+  const rules = await loadRules();
+  const clip = rules.pool.clips.find(c => c.id === clipId);
+  const broadcasterId = clip && rules.directChannels.get(clip.channelLogin);
+  if (!clip || !broadcasterId || !clipStatus(clip, rules).direct) return null;
+  return videoCache.get(clipId, VIDEO_TTL_MS, () => getClipVideoUrl(broadcasterId, clipId));
+}
+
+export function invalidateDirectChannels() { directCache.delete("all"); }
 /** Nach Zustimmung oder Sperre: nächster Abruf baut Pool bzw. Sperrlisten neu. */
 export function invalidateClipPool() { poolCache.delete("all"); }
 export function invalidateClipBlocks() { blockCache.delete("all"); }
@@ -150,24 +181,17 @@ export async function getClipPoolWithRestrictions(): Promise<{
   clips: (OverlayClip & { restriction: ClipRestriction })[];
   labelledChannels: { login: string; labels: string[] }[];
 }> {
-  const [pool, blocked, mature] = await Promise.all([getClipPool(), getBlockedClipIds(), getMatureGames()]);
+  const rules = await loadRules();
   return {
-    clips: pool.clips.map(c => ({ ...c, restriction: restrictionOf(c, pool, blocked, mature) })),
-    labelledChannels: [...pool.labelledChannels].map(([login, labels]) => ({ login, labels })),
+    clips: rules.pool.clips.map(c => ({ ...c, ...clipStatus(c, rules) })),
+    labelledChannels: [...rules.pool.labelledChannels].filter(([login]) => !rules.directChannels.has(login)).map(([login, labels]) => ({ login, labels })),
   };
 }
 
 /** Restriktion eines einzelnen Clips (z.B. für die eigenen Clips auf der Profilseite). */
 export async function getClipRestrictions(clips: OverlayClip[]): Promise<Map<string, ClipRestriction>> {
-  const [pool, blocked, mature] = await Promise.all([getClipPool(), getBlockedClipIds(), getMatureGames()]);
-  return new Map(clips.map(c => [c.id, restrictionOf(c, pool, blocked, mature)]));
-}
-
-function restrictionOf(clip: OverlayClip, pool: ClipPool, blocked: Set<string>, mature: Map<string, unknown>): ClipRestriction {
-  if (blocked.has(clip.id)) return "blocked";
-  if (pool.labelledChannels.has(clip.channelLogin)) return "channel";
-  if (clip.gameId && mature.has(clip.gameId)) return "game";
-  return null;
+  const rules = await loadRules();
+  return new Map(clips.map(c => [c.id, clipStatus(c, rules).restriction]));
 }
 
 /**
@@ -177,11 +201,15 @@ function restrictionOf(clip: OverlayClip, pool: ClipPool, blocked: Set<string>, 
  *   - recent: neueste (letzte 30 Tage, sonst die neuesten überhaupt),
  *   - game:   passend zum Spiel, das der Streamer gerade auf Twitch spielt — zu wenige oder nicht
  *             live → wie "top".
+ * `mature: false` lässt Clips mit Alters-Hinweis weg (Einstellung „Clips ab 18 zeigen“).
  * Die Reihenfolge mischt das Overlay selbst (jede OBS-Quelle anders).
  */
-export async function getOverlayClips(userId: string, source: ClipSource): Promise<OverlayClip[]> {
-  const [pool, blocked, mature] = await Promise.all([getClipPool(), getBlockedClipIds(), getMatureGames()]);
-  const clips = pool.clips.filter(c => restrictionOf(c, pool, blocked, mature) === null);
+export async function getOverlayClips(userId: string, { source, mature }: { source: ClipSource; mature: boolean }): Promise<OverlayClip[]> {
+  const rules = await loadRules();
+  const clips = rules.pool.clips.flatMap(c => {
+    const { restriction, direct } = clipStatus(c, rules);
+    return restriction || (direct && !mature) ? [] : [direct ? { ...c, direct } : c];
+  });
   const byViews = () => [...clips].sort((a, b) => b.views - a.views);
 
   if (source === "all") return clips.slice(0, ALL_LIMIT);

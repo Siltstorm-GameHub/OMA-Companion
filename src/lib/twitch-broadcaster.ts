@@ -1,3 +1,4 @@
+import { CLIP_VIDEO_SCOPE } from "@/lib/overlay-clip-rules";
 import type { ModAction } from "@/lib/studio/chat";
 import { STREAM_KEY_SCOPE, hasStreamKeyScope, streamKeyFromTwitch, type StreamKeyResult } from "@/lib/studio/stream-key";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
@@ -25,6 +26,8 @@ export const BROADCASTER_SCOPES = [
   "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:manage:broadcast", "user:write:chat",
   // Moderieren aus OMA Hub Studio (Nachricht löschen, Timeout, Bann) – im eigenen Kanal und dort, wo der Streamer Mod ist
   "moderator:manage:chat_messages", "moderator:manage:banned_users",
+  // Clips ab 18 im Overlay ohne Alters-Hinweis: nur Video-Adressen abrufen (lib/overlay-clips.ts), ein reines Leserecht gibt es nicht
+  CLIP_VIDEO_SCOPE,
 ];
 export const BROADCASTER_STATE_COOKIE = "oma_twitch_bc_state";
 

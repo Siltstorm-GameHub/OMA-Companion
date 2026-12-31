@@ -129,12 +129,13 @@ export default function StreamerOverlaySettings({
   const [pauseBackground, setPauseBackground] = useState(initialPauseBackground);
   const [clipSource, setClipSource] = useState<ClipSource>(initialClips.source);
   const [clipsMuted, setClipsMuted] = useState(initialClips.muted);
+  const [clipsMature, setClipsMature] = useState(initialClips.mature);
   const [introText, setIntroText] = useState(initialClips.introText ?? "");
   const [outroText, setOutroText] = useState(initialClips.outroText ?? "");
   // Automatisch gespeichert (wie Layout und Alerts) — Texte erst kurz nach dem Tippen.
   const saveStatus = useOverlayAutoSave({
     pauseText: pauseText.trim() || null, lite, sceneTransitions, togetherHint, pauseBackground,
-    clips: { source: clipSource, muted: clipsMuted, introText: introText.trim() || null, outroText: outroText.trim() || null },
+    clips: { source: clipSource, muted: clipsMuted, mature: clipsMature, introText: introText.trim() || null, outroText: outroText.trim() || null },
   });
   // Rahmen-Ebene: der Stil steht unter „Aussehen“, Format/Name/Socials unter „Szenen“ — ein Stand, ein Speicherer.
   const [frames, setFrames] = useState<FrameConfig>(initialFrames);
@@ -445,7 +446,7 @@ export default function StreamerOverlaySettings({
                   <div>
                     <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium mb-1">
                       <Clapperboard className="w-3.5 h-3.5 text-teal-300" /> Welche Community-Clips?
-                      <HelpTip text="Laufen über den offiziellen Twitch-Player, dazwischen eine Karte mit OMA-Logo und Link zur App. Clips mit Alters-Hinweis von Twitch werden ausgelassen; einen einzelnen Clip überspringst du in der Live-Steuerung." />
+                      <HelpTip text="Zwischen den Clips erscheint eine Karte mit OMA-Logo und Link zur App. Einen einzelnen Clip überspringst du in der Live-Steuerung." />
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1.5">
                       {CLIP_SOURCE_OPTIONS.map(o => (
@@ -464,6 +465,16 @@ export default function StreamerOverlaySettings({
                       ))}
                     </div>
                   </div>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" checked={clipsMature} onChange={e => setClipsMature(e.target.checked)} className="accent-teal-400 mt-1" />
+                    <span>
+                      <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium"><Clapperboard className="w-3.5 h-3.5 text-teal-300" /> Clips ab 18 zeigen</span>
+                      <span className="block text-xs text-gray-500">
+                        Clips aus Spielen ab 18 und von Kanälen mit Inhaltskennzeichnung. Sie laufen ohne den Alters-Hinweis von Twitch.
+                        Schalte das aus, wenn solche Clips nicht zu deinem Stream passen.
+                      </span>
+                    </span>
+                  </label>
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input type="checkbox" checked={!clipsMuted} onChange={e => setClipsMuted(!e.target.checked)} className="accent-teal-400 mt-1" />
                     <span>
@@ -519,7 +530,7 @@ export default function StreamerOverlaySettings({
               <CommunityChatSettings value={communityChat} onChange={setCommunityChat} members={communityMembers} />
             </div>
 
-            <MyClipsPanel />
+            <MyClipsPanel embedded={embedded} />
 
             {(!embedded || otherEvents.length > 0) && (
               <div className="glass rounded-2xl p-5 space-y-4">

@@ -17,6 +17,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   const stored = await getStreamerConfig(userId);
   if (!stored?.token || stored.token !== token) return NextResponse.json({ error: "Invalid token" }, { status: 403 });
 
-  const clips = await getOverlayClips(userId, stored.config.clips.source);
+  const clips = await getOverlayClips(userId, stored.config.clips);
   return NextResponse.json({ clips }, { headers: { "Cache-Control": "no-store" } });
 }

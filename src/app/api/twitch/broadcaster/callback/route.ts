@@ -1,3 +1,4 @@
+import { invalidateDirectChannels } from "@/lib/overlay-clips";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/roles";
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
   await claimPendingClipRewards(me.id).catch(() => {});
   invalidateOverlayUser(me.id);
   invalidateTwitchOverlay(me.id);
+  invalidateDirectChannels();
   // Echtzeit-Ereignisse (nur mit öffentlicher HTTPS-Adresse) — sonst greift die Abfrage.
   await ensureEventSub(me.id).catch(() => false);
   return back("verbunden");

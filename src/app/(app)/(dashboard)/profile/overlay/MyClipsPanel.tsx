@@ -8,15 +8,17 @@ import type { OverlayClip } from "@/components/overlay/types";
 type MyClip = OverlayClip & { blocked: boolean; restriction: "blocked" | "channel" | "game" | null };
 
 const RESTRICTION_NOTE = {
-  channel: "läuft nicht: dein Kanal hat bei Twitch eine Inhaltskennzeichnung (Alters-Hinweis im Player)",
-  game: "läuft nicht: Spiel ab 18 (Twitch zeigt nur einen Alters-Hinweis)",
+  channel: "läuft noch nicht: dein Kanal hat bei Twitch eine Inhaltskennzeichnung",
+  game: "läuft noch nicht: Spiel ab 18",
 } as const;
+
+const TWITCH_LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=mehr")}`;
 
 /**
  * Zustimmung zum Community-Clip-Loop und Ausschluss einzelner eigener Clips (z.B. mit Musik).
  * Speichert sofort — unabhängig vom Speichern-Knopf der übrigen Overlay-Einstellungen.
  */
-export default function MyClipsPanel() {
+export default function MyClipsPanel({ embedded = false }: { /** In der Desktop-App: Twitch-Anmeldung im Browser öffnen. */ embedded?: boolean }) {
   const [optIn, setOptIn] = useState<boolean | null>(null);
   const [clips, setClips] = useState<MyClip[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export default function MyClipsPanel() {
     }
   }
 
+  const gated = clips.filter(c => c.restriction === "channel" || c.restriction === "game").length;
   const visible = showAll ? clips : clips.slice(0, 8);
 
   return (
@@ -79,7 +82,8 @@ export default function MyClipsPanel() {
               </span>
               <span className="block text-xs text-gray-500">
                 Dann zeigen die Intro-, Clip- und Outro-Szenen anderer Streamer auch Clips deines Twitch-Kanals –
-                gute Werbung für deinen Kanal. Abspielen läuft über den offiziellen Twitch-Player, Aufrufe zählen bei dir.
+                gute Werbung für deinen Kanal. Normalerweise läuft dafür der Twitch-Player, nur Clips mit Alters-Hinweis spielt
+                das Overlay direkt ab.
               </span>
             </span>
           </label>
@@ -89,6 +93,15 @@ export default function MyClipsPanel() {
               <p className="text-xs text-gray-500">Auf deinem Kanal gibt es in den letzten 90 Tagen noch keine Clips.</p>
             ) : (
               <div>
+                {gated > 0 && (
+                  <p className="mb-3 rounded-xl border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-xs text-gray-300">
+                    {gated === 1 ? "Ein Clip läuft" : `${gated} Clips laufen`} noch nicht, weil Twitch davor einen Alters-Hinweis zeigt.{" "}
+                    <a href={TWITCH_LOGIN_URL} {...(embedded ? { target: "_blank", rel: "noreferrer" } : {})} className="text-teal-300 underline underline-offset-2 hover:text-teal-200">
+                      Einmal mit Twitch anmelden
+                    </a>
+                    , dann laufen sie im Overlay ohne Hinweis. Twitch nennt das Recht „Clips verwalten“ – wir spielen damit nur deine Clips ab.
+                  </p>
+                )}
                 <p className="text-xs text-gray-500 mb-2">
                   Einzelne Clips ausschließen – z.B. wenn darin Musik läuft oder du ihn nicht zeigen möchtest:
                 </p>
@@ -114,7 +127,7 @@ export default function MyClipsPanel() {
                         }`}
                       >
                         {busy === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : c.blocked ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        {c.blocked ? "Ausgeschlossen" : "Läuft im Loop"}
+                        {c.blocked ? "Ausgeschlossen" : c.restriction ? "Erlaubt" : "Läuft im Loop"}
                       </button>
                     </li>
                   ))}

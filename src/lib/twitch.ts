@@ -43,6 +43,22 @@ export async function getTwitchUser(login: string): Promise<TwitchUser | null> {
   return data.data[0] ?? null;
 }
 
+/** Video-Adresse eines Clips (Helix „Get Clips Download“, läuft ab). Nur möglich, wenn der Kanalinhaber unserer
+ *  Twitch-App das Recht channel:manage:clips erteilt hat — sonst null. */
+export async function getClipVideoUrl(broadcasterId: string, clipId: string): Promise<string | null> {
+  const token = await getAppAccessToken();
+  const q = new URLSearchParams({ editor_id: broadcasterId, broadcaster_id: broadcasterId, clip_id: clipId });
+  const res = await fetch(`https://api.twitch.tv/helix/clips/downloads?${q}`, {
+    headers: { "Client-ID": TWITCH_CLIENT_ID, Authorization: `Bearer ${token}` }, cache: "no-store",
+  });
+  if (!res.ok) {
+    console.error("[twitch] Get Clips Download", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    return null;
+  }
+  const data = (await res.json()) as { data?: { clip_id: string; landscape_download_url: string | null }[] };
+  return data.data?.find(d => d.clip_id === clipId)?.landscape_download_url ?? null;
+}
+
 // Löst viele Logins in gebündelten Requests auf (Helix erlaubt bis zu 100 login-Parameter pro Aufruf)
 export async function getTwitchUsers(logins: string[]): Promise<TwitchUser[]> {
   if (logins.length === 0) return [];

@@ -43,7 +43,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
   // Sonst leere Pause: Clips automatisch in die Mitte, damit nicht nur der Titel steht.
   const nothingElse = PAUSE_SLOTS.every(s => slotNodes[s].length === 0);
   const showClips = widgets.clips || nothingElse;
-  const loop = useClipLoop({ userId, token, clipSkip: payload.clipSkip, enabled: showClips });
+  const loop = useClipLoop({ userId, token, mature: payload.clips.mature, clipSkip: payload.clipSkip, enabled: showClips });
 
   const title = (
       <div style={{ width: CENTER_W, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>

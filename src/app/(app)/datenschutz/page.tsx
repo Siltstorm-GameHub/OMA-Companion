@@ -201,7 +201,8 @@ export default function DatenschutzPage() {
         </li>
         <li>
           <strong>Twitch</strong> (USA) — eingebettete Streams und Clips werden direkt von Twitch geladen; dabei
-          erhält Twitch deine IP-Adresse. Live-Status wird über die Twitch-Schnittstelle abgefragt. Bei „Zusammen
+          erhält Twitch deine IP-Adresse. Bist du als Streamer mit Twitch angemeldet, rufen wir für deine Clips ab 18 die
+          Video-Adresse bei Twitch ab, damit Overlays sie abspielen können; gespeichert wird das Video nicht. Live-Status wird über die Twitch-Schnittstelle abgefragt. Bei „Zusammen
           ansehen“ wird der Chat der gezeigten Kanäle direkt von deinem Browser bei Twitch abgerufen. Meldest du
           dich dort freiwillig mit Twitch an, um mitzuschreiben, erhalten wir von Twitch deinen Twitch-Namen und
           ein Zugangs-Token, das ausschließlich das Senden von Chat-Nachrichten in deinem Namen erlaubt. Es wird

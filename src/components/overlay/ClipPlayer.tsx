@@ -9,7 +9,8 @@ import type { OverlayClip } from "./types";
 /**
  * Community-Clip-Loop zum Einbauen: Takt (Karte → Clip → Karte …), Player, Zwischenkarten und
  * Clip-Info. Genutzt von den Clip-Szenen (Intro/Clips/Outro) und vom Baustein "Community-Clips"
- * der Pausen-Szene. Die Clips bleiben bei Twitch und laufen über den offiziellen Clip-Player.
+ * der Pausen-Szene. Die Clips bleiben bei Twitch und laufen über den offiziellen Clip-Player — außer
+ * `direct`-Clips (Spiele ab 18): die spielt das Overlay als Video ab, die Adresse kommt kurz vorher.
  */
 
 /** Große Logo-Karte — nur vor jedem FULL_CARD_EVERY-ten Clip, sonst eine kurze Überleitung. */
@@ -18,6 +19,10 @@ const SHORT_CARD_MS = 2500;
 export const FULL_CARD_EVERY = 3;
 /** Puffer, bis der Twitch-Player geladen hat und losspielt — sonst wird das Clip-Ende abgeschnitten. */
 const CLIP_LOAD_BUFFER_MS = 2500;
+/** So lange darf ein direkt abgespieltes Video hängen, bis der Loop weitergeht (normal endet es selbst). */
+const VIDEO_SLACK_MS = 8000;
+/** Video-Adresse kommt nicht: danach Clip überspringen. */
+const VIDEO_WAIT_MS = 10_000;
 /** Clip-Liste regelmäßig neu holen (neue Clips, Sperren, geänderte Quelle). */
 const REFRESH_MS = 15 * 60_000;
 
@@ -26,15 +31,23 @@ export type ClipLoop = {
   current: OverlayClip | null;
   phase: "card" | "clip";
   index: number;
+  /** Nummer des laufenden Durchgangs (siehe useClipLoop). */
+  run: number;
   host: string | null;
   /** Diese Karte ist die große Logo-Karte (sonst die kurze Überleitung). */
   fullCard: boolean;
+  /** Video-Adresse des aktuellen Clips, wenn er direkt abgespielt wird — sonst null (Twitch-Player). */
+  videoUrl: string | null;
+  /** Direkt abgespieltes Video ist zu Ende oder lädt nicht. */
+  next: () => void;
 };
 
 export function useClipLoop({
-  userId, token, clipSkip, enabled = true, alwaysFullCard = false,
+  userId, token, clipSkip, mature = true, enabled = true, alwaysFullCard = false,
 }: {
   userId: string; token: string; clipSkip: number | null;
+  /** false = keine Clips mit Alters-Hinweis. Umschalten lädt die Liste sofort neu. */
+  mature?: boolean;
   /** false = nichts laden (Baustein ist in der Szene gerade nicht zu sehen). */
   enabled?: boolean;
   /** Jede Zwischenkarte groß (z.B. im Outro). */
@@ -43,6 +56,8 @@ export function useClipLoop({
   const [clips, setClips] = useState<OverlayClip[]>([]);
   const [host, setHost] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
+  /** Zählt jedes Weiterspringen. Anders als `index` bleibt er beim Neuladen der Liste gleich — ein laufendes Video läuft weiter. */
+  const [run, setRun] = useState(0);
   const [phase, setPhase] = useState<"card" | "clip">("card");
   const clipsRef = useRef<OverlayClip[]>([]);
   const currentIdRef = useRef<string | null>(null);
@@ -58,7 +73,7 @@ export function useClipLoop({
         if (!res.ok) return;
         const data = (await res.json()) as { clips: OverlayClip[] };
         if (cancelled) return;
-        const merged = mergeClips(clipsRef.current, data.clips);
+        const merged = mergeClips(clipsRef.current, mature ? data.clips : data.clips.filter(c => !c.direct));
         clipsRef.current = merged;
         setHost(window.location.hostname);
         setClips(merged);
@@ -68,7 +83,7 @@ export function useClipLoop({
     void load();
     const t = setInterval(load, REFRESH_MS);
     return () => { cancelled = true; clearInterval(t); };
-  }, [userId, token, enabled]);
+  }, [userId, token, enabled, mature]);
 
   const current = clips.length ? clips[index % clips.length] : null;
   useEffect(() => { currentIdRef.current = current?.id ?? null; }, [current?.id]);
@@ -79,10 +94,27 @@ export function useClipLoop({
   if (clipSkip !== seenSkip) {
     setSeenSkip(clipSkip);
     setIndex(i => i + 1);
+    setRun(r => r + 1);
     setPhase("card");
   }
 
   const fullCard = alwaysFullCard || index % FULL_CARD_EVERY === 0;
+
+  // Direkt abgespielte Clips: Video-Adresse während der Zwischenkarte holen (je Durchlauf neu, sie läuft ab).
+  const directId = current?.direct ? current.id : null;
+  const [video, setVideo] = useState<{ run: number; id: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (!directId) return;
+    let cancelled = false;
+    const q = new URLSearchParams({ token, clip: directId });
+    fetch(`/api/overlay/streamer/${userId}/clips/video?${q}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() as Promise<{ url: string }> : null))
+      .catch(() => null)
+      .then(data => { if (!cancelled) setVideo({ run, id: directId, url: data?.url ?? null }); });
+    return () => { cancelled = true; };
+  }, [directId, run, userId, token]);
+  const loaded = video && video.id === directId && video.run === run ? video : null;
+  const videoState = !directId ? "none" : !loaded ? "pending" : loaded.url ? "ready" : "failed";
 
   // Taktgeber. Abhängig von ID/Dauer statt vom Objekt: ein Abgleich der Liste startet den
   // laufenden Takt nicht neu.
@@ -90,15 +122,20 @@ export function useClipLoop({
   const currentDuration = current?.durationSec ?? 0;
   useEffect(() => {
     if (!currentId) return;
-    const ms = phase === "card" ? (fullCard ? CARD_MS : SHORT_CARD_MS) : currentDuration * 1000 + CLIP_LOAD_BUFFER_MS;
+    const playable = videoState === "none" || videoState === "ready";
+    const ms = phase === "clip" ? currentDuration * 1000 + (videoState === "none" ? CLIP_LOAD_BUFFER_MS : VIDEO_SLACK_MS)
+      : videoState === "pending" ? VIDEO_WAIT_MS
+      : fullCard ? CARD_MS : SHORT_CARD_MS;
     const t = setTimeout(() => {
-      if (phase === "card") setPhase("clip");
-      else { setIndex(i => i + 1); setPhase("card"); }
+      // Ohne Video-Adresse gar nicht erst starten — weiter mit dem nächsten Clip.
+      if (phase === "card" && playable) setPhase("clip");
+      else { setIndex(i => i + 1); setRun(r => r + 1); setPhase("card"); }
     }, ms);
     return () => clearTimeout(t);
-  }, [phase, currentId, currentDuration, fullCard]);
+  }, [phase, currentId, currentDuration, fullCard, videoState, run]);
 
-  return { clips, current, phase, index, host, fullCard };
+  const next = () => { setIndex(i => i + 1); setRun(r => r + 1); setPhase("card"); };
+  return { clips, current, phase, index, run, host, fullCard, videoUrl: loaded?.url ?? null, next };
 }
 
 /** Player-Fläche: läuft ein Clip, der Twitch-Player — sonst die Zwischenkarte. */
@@ -120,7 +157,9 @@ export function ClipScreen({
         border: "1px solid rgba(var(--oma-accent-rgb, 94,234,212),0.28)", boxShadow: "0 0 60px rgba(var(--oma-accent-rgb, 20,184,166),0.18), 0 20px 60px rgba(0,0,0,0.55)",
       }}
     >
-      {phase === "clip" && current && host ? (
+      {phase === "clip" && current?.direct && loop.videoUrl ? (
+        <DirectVideo key={`${current.id}-${loop.run}`} url={loop.videoUrl} muted={muted} width={width} height={height} onDone={loop.next} />
+      ) : phase === "clip" && current && host && !current.direct ? (
         <iframe
           key={current.id}
           title={current.title}
@@ -136,6 +175,23 @@ export function ClipScreen({
         <NextCard key={`next-${index}`} next={current} countdownUntil={countdownUntil} k={k} />
       )}
     </div>
+  );
+}
+
+/** Clip als Video statt im Twitch-Player. In OBS darf Ton sofort laufen, im normalen Browser nur stumm. */
+function DirectVideo({ url, muted, width, height, onDone }: { url: string; muted: boolean; width: number; height: number; onDone: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.muted = muted;
+    el.play().catch((e: unknown) => {
+      if (e instanceof DOMException && e.name === "NotAllowedError") { el.muted = true; el.play().catch(() => {}); }
+    });
+  }, [muted, url]);
+  return (
+    <video ref={ref} src={url} width={width} height={height} playsInline preload="auto" onEnded={onDone} onError={onDone}
+      style={{ display: "block", width, height, objectFit: "contain", background: "#000" }} />
   );
 }
 

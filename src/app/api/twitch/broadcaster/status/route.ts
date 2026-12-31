@@ -1,3 +1,4 @@
+import { invalidateDirectChannels } from "@/lib/overlay-clips";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/roles";
@@ -38,5 +39,6 @@ export async function DELETE() {
   if (!me) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   await disconnectBroadcaster(me.id);
   invalidateTwitchOverlay(me.id);
+  invalidateDirectChannels();
   return NextResponse.json({ connected: false });
 }

@@ -343,14 +343,18 @@ export type ClipSceneConfig = {
   source: ClipSource;
   /** Clips stumm abspielen — schützt vor Problemen mit Musik in fremden Clips. */
   muted: boolean;
+  /** Clips mit Alters-Hinweis (Spiele ab 18, gekennzeichnete Kanäle) im eigenen Overlay zeigen, Standard an. */
+  mature: boolean;
   /** Eigener Text der Intro- bzw. Outro-Szene, null = Standardtext. */
   introText: string | null;
   outroText: string | null;
 };
 
-/** Ein Clip im Community-Clip-Loop (Twitch-Clip, eingebettet über den offiziellen Player). */
+/** Ein Clip im Community-Clip-Loop (Twitch-Clip, normal über den offiziellen Player eingebettet). */
 export type OverlayClip = {
   id: string;
+  /** Der Twitch-Player zeigte nur den Alters-Hinweis, der Kanal erlaubt aber das Abspielen als Video. */
+  direct?: boolean;
   title: string;
   /** Anzeigename und Login des Kanals, auf dem der Clip entstand. */
   channel: string;
