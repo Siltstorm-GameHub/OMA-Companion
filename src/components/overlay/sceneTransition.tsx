@@ -9,6 +9,8 @@
  * - Einflug: Kacheln (`data-oma-tile`) fliegen von ihrer Seite herein — beim Laden, nach einem Übergang und
  *   sobald OBS die Szene der Quelle aktiv schaltet (Ereignis `obsSourceActiveChanged` der Browserquelle).
  *   Solange die Szene in OBS nicht aktiv ist, bleiben die Kacheln unsichtbar, damit sie nicht aufblitzen.
+ * - OMA Hub Studio lädt das Overlay mit `studio=1` und legt seinen eigenen Übergang über das GANZE Bild (auch Kamera
+ *   und Spiel). Dort entfällt die Blende hier, der Einflug bleibt. In OBS ändert sich nichts.
  *   Bewegt wird über `translate`/`scale` statt `transform`, damit Position und Größe der Kacheln unberührt bleiben.
  */
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +30,9 @@ export const TRANSITION_TIMING: Record<TransitionVariant, { swap: number; total:
   glitch: { swap: 500, total: 1000 }, blocks: { swap: 500, total: 1000 },
   pixel: { swap: 560, total: 1200 }, fade: { swap: 300, total: 600 },
 };
+
+/** Läuft das Overlay im OMA Hub Studio? Dann blendet das Studio selbst über (siehe oben). */
+export const drivenByStudio = (search: string) => new URLSearchParams(search).get("studio") === "1";
 
 export function transitionVariant(preset: ThemePresetKey | undefined, lite: boolean): TransitionVariant {
   if (lite) return "fade";
@@ -177,7 +182,7 @@ export function useSceneSwitch<T extends string>(target: T, enabled: boolean, va
     goal.current = target;
     timers.current.forEach(clearTimeout);
     const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
-    if (!enabled) {
+    if (!enabled || drivenByStudio(window.location.search)) {
       at(0, () => { setRun(null); setShown(target); swapCb.current?.(); });
       return;
     }

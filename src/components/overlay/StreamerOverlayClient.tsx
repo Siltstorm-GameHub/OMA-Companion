@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { SceneTransitionLayer, SceneTransitionStyles, transitionVariant, useSceneSwitch, useTileEntrance } from "./sceneTransition";
 import EventOverlayView from "./EventOverlayView";
 import ProfileOverlayView from "./ProfileOverlayView";
@@ -46,6 +46,9 @@ export default function StreamerOverlayClient({
   const rootRef = useRef<HTMLDivElement>(null);
   const playEntrance = useTileEntrance(rootRef, motionOn);
   const { shown: active, run } = useSceneSwitch(target, motionOn, transitionVariant(payload.theme?.preset, payload.lite), playEntrance);
+
+  // Gezeigte Szene am Dokument: OMA Hub Studio wartet darauf, bevor es seinen Übergang wieder öffnet.
+  useEffect(() => { if (!preview) document.documentElement.dataset.omaScene = active; }, [active, preview]);
 
   // Design (Stil-Vorlage + eigene Regler) als CSS-Variablen — alle Kacheln darunter lesen sie.
   const themeStyle = themeCssVars(payload.theme ?? DEFAULT_THEME) as React.CSSProperties;
