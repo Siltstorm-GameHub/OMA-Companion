@@ -5,7 +5,7 @@ import PointsInfographic from "@/components/PointsInfographic";
 import CoinIcon from "@/components/CoinIcon";
 import { Modal } from "@/components/ui/Modal";
 import {
-  DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS, SPECIAL_BONUS_FACTOR,
+  DISCORD_VOICE_HOUR_COINS, DISCORD_VOICE_MAX_HOURS, NO_WINNER_PARTICIPATION_RANK_POINTS, RANK_POINTS_MIN_HINT, SPECIAL_BONUS_FACTOR,
   participationCoinsFor, voteRewardFor,
 } from "@/lib/reward-rules";
 
@@ -26,6 +26,7 @@ const NOTES: string[] = [
   "Der Umfragesieg wird je gewonnener Umfrage ausgezahlt.",
   "Den Saisonbonus einer Reihe legen Admins für Platz 1 bis 3 fest. Die Werte stehen auf der Seite der Reihe.",
   "Nachrichten und Reaktionen auf Discord geben keine Münzen.",
+  RANK_POINTS_MIN_HINT,
   "Wer ausgeschlossen wird oder nicht erscheint, bekommt für das Event nichts.",
 ];
 

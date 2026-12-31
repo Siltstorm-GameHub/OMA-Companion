@@ -10,6 +10,7 @@ import AnnouncementPreview from "./AnnouncementPreview";
 import { useDiscordChannelName } from "@/components/DiscordChannelSelect";
 import type { EventWizard } from "../useEventWizard";
 import { gateSummary } from "@/lib/registration-gate";
+import { reportGraceLabel } from "@/lib/report-grace";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
 
 // ── Step 4 (Event): Zusammenfassung ───────────────────────────────────────────
@@ -31,6 +32,7 @@ export default function StepEventSummary({ w }: { w: EventWizard }) {
         <div className="space-y-1 text-sm text-fg/90">
           {startAt && <p>📅 {formatBerlinDateTime(fromDatetimeLocalBerlin(startAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
           {endAt && <p>⏹️ Ende: {formatBerlinDateTime(fromDatetimeLocalBerlin(endAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
+          {w.isChallengeEvent && <p>⏳ Challenge · Ergebnisse melden: {reportGraceLabel(w.reportGraceHours)}{w.autoComplete && !w.isCommunity ? " · wird automatisch abgeschlossen" : ""}</p>}
           {game && <p>🎮 {game}{genreCfg ? ` · ${genreCfg.label}` : ""}</p>}
           {w.teamMode ? <p>👥 Teams: {teamModeLabel({ teamSize: Number(w.teamSize) || null, teamMaxRoster: Number(w.teamMaxRoster) || null })}{maxPlayers ? `, max. ${maxPlayers} Teams` : ""}</p> : maxPlayers && <p>👥 Max. {maxPlayers} Spieler</p>}
           {spectatorMode && <p>👁️ Zuschauer-Modus aktiv</p>}

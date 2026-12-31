@@ -63,6 +63,8 @@ export interface Props {
   /** Gewinner-Stat der Eventreihe — Vergleich im Gewinner-Stat-Kasten, falls abweichend */
   seriesWinnerStatField?: string | null;
   userStats: Record<string, Record<string, number>>;
+  /** Runden-Formate: wer laut Runden mitgespielt hat (alle anderen gelten beim Abschluss als nicht da), sonst null */
+  playedIds?: string[] | null;
   format: string | null;
   /** Kombinierter Ø-Wert pro Runde (über alle Stat-Felder) je Spieler — nur bei format "avg_stats" */
   userAvgScore: Record<string, number>;
@@ -117,18 +119,6 @@ export function Avatar({ u, size = 6 }: { u: User; size?: number }) {
       {userName(u)[0]?.toUpperCase()}
     </div>
   );
-}
-/** Build ranked groups from a flat order + set of users tied with the entry above them */
-export function computeGroups(order: string[], tiedAbove: Set<string>): string[][] {
-  const groups: string[][] = [];
-  for (const uid of order) {
-    if (tiedAbove.has(uid) && groups.length > 0) {
-      groups[groups.length - 1].push(uid);
-    } else {
-      groups.push([uid]);
-    }
-  }
-  return groups;
 }
 /** Gleiche Platzierungsgruppen (Reihenfolge innerhalb eines Gleichstands egal)? */
 export function sameGroups(a: string[][], b: string[][]): boolean {

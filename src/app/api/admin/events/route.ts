@@ -9,8 +9,10 @@ import { parseEventKind } from "@/lib/event-placement";
 import { requireEventManager, hasMinRole, getCaptainedSquadIds, canManageSeries } from "@/lib/roles";
 import { isPresetCover } from "@/lib/event-cover-presets";
 import { prisma } from "@/lib/prisma";
+import { sanitizeReportGrace } from "@/lib/report-grace";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { publishEvent } from "@/lib/event-publish";
+import { HOLD_MANUAL } from "@/lib/challenge";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
 import { deleteEventRecord } from "@/lib/delete-event";
 import { dispatchNotification } from "@/lib/notify-dispatch";
@@ -251,6 +253,14 @@ export async function PATCH(req: NextRequest) {
   if (losing.count > 0 && !isSettleDecision(openRequests)) return NextResponse.json(settleQuestion(losing.count), { status: 409 });
   const settleOpen = () => (losing.count > 0 && isSettleDecision(openRequests) ? settleRequests(losing.eventIds, openRequests, currentUser.id) : Promise.resolve());
 
+  // Challenge: Meldefrist nach dem Ende (lib/report-grace.ts)
+  if ("reportGraceHours" in data) data.reportGraceHours = sanitizeReportGrace(data.reportGraceHours);
+  // Automatischer Abschluss: den Schalter setzen nur Mods; Halt und Prüfzeit laufen über [id]/auto-complete und den Cron
+  delete data.autoCompleteHold;
+  delete data.autoCompleteNoticeAt;
+  if (!isModerator) delete data.autoComplete;
+  else if ("autoComplete" in data) data.autoComplete = typeof data.autoComplete === "boolean" ? data.autoComplete : null;
+
   // Anmeldeschluss (optional, vor dem Start)
   if ("registrationClosesAt" in data) {
     const at = data.registrationClosesAt ? new Date(data.registrationClosesAt) : null;
@@ -277,6 +287,8 @@ export async function PATCH(req: NextRequest) {
     const revertsPastGamePhase = data.status === "active" || data.status === "open";
     if (current?.completionData && current.status !== data.status && revertsPastGamePhase) {
       await revertEventCompletion(eventId, { includeBaseRewards: true });
+      // Bewusst wieder geöffnet: nicht gleich automatisch neu abschließen
+      data.autoCompleteHold = HOLD_MANUAL;
     }
   }
 

@@ -27,9 +27,9 @@ export class TeamEntryError extends Error {
 const EVENT_SELECT = {
   id: true, title: true, status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true,
   registrationLocked: true, registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true,
-  format: true, completionData: true, createdById: true, checkInEnabled: true,
+  format: true, game: true, reportGraceHours: true, completionData: true, createdById: true, checkInEnabled: true,
   teamMode: true, teamSize: true, teamMaxRoster: true, maxTeams: true,
-  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true, createdById: true } },
+  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true, scheduleJson: true, fixedGame: true, createdById: true } },
 } as const;
 
 type Actor = { id: string; role: string };

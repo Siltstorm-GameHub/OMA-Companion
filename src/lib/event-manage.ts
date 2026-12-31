@@ -27,6 +27,12 @@ export type ManageEvent = {
   series: { id: string; name: string; icon: string | null; index: number; total: number } | null;
   /** Ersteller bei Community-Events (für Mods), sonst null */
   createdBy: string | null;
+  /** Challenge: Meldefrist nach dem Ende (lib/challenge.ts) — fehlt = keine */
+  reportUntil?: Date | null;
+  /** Challenge: Zeitpunkt des automatischen Abschlusses (lib/challenge.ts) — fehlt = wird von Hand abgeschlossen */
+  autoCompleteAt?: Date | null;
+  /** Automatischer Abschluss steht: warum — fehlt = läuft */
+  autoHold?: string | null;
   /** Community-Ziel (eigen oder von der Reihe): Fortschritt in %, erreicht, abgerechnet — fehlt = kein Ziel */
   goal?: { percent: number; reached: boolean; settled: boolean } | null;
   /** Umfragephase: Ende der (letzten) Umfrage — fehlt = unbekannt */
@@ -71,9 +77,30 @@ export function leftLabel(until: Date, now: Date): string {
 /** Braucht dieses Event gerade eine Handlung? (Turnier, Umfragephase, vorbei und nicht abgeschlossen) */
 export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction | null {
   if (CLOSED.includes(e.status)) return null;
+  // Challenge vorbei, aber Teilnehmer dürfen noch melden: nicht drängen, bis die Meldefrist um ist
+  const reportUntil = isPeriodEvent(e) && isEnded(e, now) && e.status !== "umfrage" ? e.reportUntil ?? null : null;
+  if (reportUntil && reportUntil > now) {
+    return {
+      kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since: e.endAt, late: false,
+      label: `Challenge vorbei, Ergebnisse können noch gemeldet werden (${leftLabel(reportUntil, now)})`,
+    };
+  }
+  // Automatischer Abschluss: Prüfzeit läuft (nichts drängt) oder er steht und braucht jemanden
+  if (reportUntil && e.autoCompleteAt) {
+    if (!e.autoHold) {
+      return {
+        kind: "complete", button: "Ansehen", href: `/events/verwalten/${e.id}`, since: null, late: false,
+        label: e.autoCompleteAt > now ? `Prüfzeit, wird automatisch abgeschlossen (${leftLabel(e.autoCompleteAt, now)})` : "Wird in Kürze automatisch abgeschlossen",
+      };
+    }
+    return {
+      kind: "complete", button: "Ansehen", href: `/events/verwalten/${e.id}`, since: reportUntil, late: isLate(reportUntil, now),
+      label: `Automatischer Abschluss angehalten: ${e.autoHold}`,
+    };
+  }
   // Turnier, aber vorbei und kein einziges Match gespielt: abschließen ("Fand nicht statt")
   if ((e.tournamentStatus === "active" || e.tournamentStatus === "pending") && e.playedMatches === 0 && isEnded(e, now)) {
-    const since = e.endAt ?? e.startAt;
+    const since = reportUntil ?? e.endAt ?? e.startAt;
     return {
       kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since, late: isLate(since, now),
       label: "Vorbei, kein Match eingetragen",
@@ -82,7 +109,7 @@ export function actionFor(e: ManageEvent, now: Date = new Date()): ManageAction 
   // Dauer-Event nach dem Ende des Zeitraums: Ergebnisse stehen, der Abschluss fehlt
   if ((e.tournamentStatus === "active" || e.tournamentStatus === "pending") && isPeriodEvent(e) && isEnded(e, now)) {
     return {
-      kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since: e.endAt, late: isLate(e.endAt!, now),
+      kind: "complete", button: "Abschließen", href: `/events/verwalten/${e.id}/complete`, since: reportUntil ?? e.endAt, late: isLate(reportUntil ?? e.endAt!, now),
       label: "Zeitraum vorbei, noch nicht abgeschlossen",
     };
   }

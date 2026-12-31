@@ -3,8 +3,8 @@ import { participationCoinsFor, participationRankPointsFor, PLACEMENT_RANK_PLACE
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import EventCompleteClient from "./EventCompleteClient";
-import { applyEventStatOverride, computeTurnierpunkte, eventPointsActive, resolveRankStatField, TURNIERPUNKTE_STAT } from "@/lib/series-event-points";
-import { computeAvgTotals, resolveAvgDirection, resolveAvgPlacement } from "@/lib/avg-stats";
+import { playedUserIds, resolveEventRanking } from "@/lib/event-ranking";
+import { isPeriodEvent } from "@/lib/event-period";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
 
@@ -144,45 +144,6 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
   const registeredUsers = allUsers.filter(u => playerIds.has(u.id));
   const spectatorUsers  = allUsers.filter(u => spectatorIds.has(u.id));
 
-  // Pre-compute userStats server-side to avoid sending raw match data to client
-  const userStats: Record<string, Record<string, number>> = {};
-  for (const match of event.matches) {
-    for (const entry of match.entries) {
-      if (!entry.userId || !entry.statsJson) continue;
-      let parsed: Record<string, number> = {};
-      try { parsed = JSON.parse(entry.statsJson); } catch { continue; }
-      if (!userStats[entry.userId]) userStats[entry.userId] = {};
-      for (const [field, val] of Object.entries(parsed)) {
-        // Interne Felder ("_team" = "A"/"B") und Nicht-Zahlen überspringen — sonst entsteht NaN
-        if (field.startsWith("_") || !Number.isFinite(Number(val))) continue;
-        userStats[entry.userId][field] = (userStats[entry.userId][field] ?? 0) + Number(val);
-      }
-    }
-  }
-
-  // Tournament stat fields
-  const tournamentStatFields: string[] = (() => {
-    if (!event.statFields) return [];
-    try { return JSON.parse(event.statFields) as string[]; } catch { return []; }
-  })();
-
-  // Für "Durchschnittswerte" (avg_stats): kombinierter Durchschnitt pro Runde über alle Stat-Felder
-  // (nicht die Summe) je Spieler — Grundlage für die Gewinner-Ermittlung "höchster/niedrigster Ø".
-  // Gleiche Regeln wie Turnierseite/Abschluss-Route, siehe avg-stats.ts (nur gespielte Runden,
-  // nicht eingetragene Felder zählen nicht als 0).
-  const userAvgScore: Record<string, number> = {};
-  // Mit "Endplatzierung tracken" zusätzlich der Ø Platz — der entscheidet dann (siehe avg-stats.ts)
-  const avgPlacement = event.format === "avg_stats" && resolveAvgPlacement(event.statConfigJson);
-  const userAvgPlace: Record<string, number> | null = avgPlacement ? {} : null;
-  if (event.format === "avg_stats") {
-    for (const [uid, t] of computeAvgTotals(event.matches, tournamentStatFields, avgPlacement)) {
-      if (t.combined !== null) userAvgScore[uid] = t.combined;
-      if (userAvgPlace && t.placement !== null) userAvgPlace[uid] = t.placement;
-    }
-  }
-  // Vorbelegung "höchster/niedrigster Ø gewinnt" aus den Turnier-Einstellungen des Events
-  const defaultAvgDirection = resolveAvgDirection(null, event.statConfigJson);
-
   // Reine Reihen-Konfiguration (KEIN applyEventStatOverride!) — wird 1:1 als seriesStatConfig-Prop an
   // den Client durchgereicht und bestimmt dort u.a. die Optionen im Dropdown "Sieg in Reihentabelle
   // tracken als …" (seriesStatFields in EventCompleteClient.tsx). Dort sollen ausschließlich die
@@ -192,67 +153,12 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
     try { return event.series?.seriesStatConfig ? JSON.parse(event.series.seriesStatConfig) : null; } catch { return null; }
   })();
 
-  // Mit der Event-eigenen statConfigJson zusammengeführte Konfiguration — ausschließlich für die
-  // Eventpunkte-Berechnung (Sieger-Ermittlung dieses einzelnen Events), siehe computeTurnierpunkte.
-  // NIE als seriesStatConfig-Prop verwenden (s.o.).
-  const turnierpunkteCfg: SeriesStatConfig = applyEventStatOverride(
-    rawSeriesStatConfig ?? { participationPoints: 0, stats: [] }, event.statConfigJson,
-  );
-
-  // Eventpunkte-Vorschau je User (Stats × Punkte-pro-Stat + Platzierungspunkte, siehe
-  // computeTurnierpunkte) — als zusätzliche, auswählbare "Gewinner-Stat"-Option (winnerStatField),
-  // damit bei coop_stats-Events der Sieger auch nach der berechneten Gesamtpunktzahl dieses Events
-  // statt nach einem einzelnen rohen Stat-Feld bestimmt werden kann. KEINE Tabellenpunkte — die bleiben
-  // ausschließlich Sache der Eventreihen-Einstellungen (Teilnahme, Sieger-Ziel-Feld, …); der so
-  // ermittelte Sieger erhält seine Tabellenpunkte ganz normal über den bestehenden Weg. Direkt in
-  // userStats injiziert, damit die bestehende Sortier-/Anzeige-Logik (userStats[uid]?.[winnerStatField])
-  // sie ohne weitere Änderungen mitbenutzt.
-  // Geben alle Stats 0 Punkte, wäre "Eventpunkte" für alle 0 (alle gleichauf) — dann nicht anbieten,
-  // die Platzierung kommt direkt aus dem Sieger-Stat (z.B. "Erfolgreiche Schüsse").
-  // Ebenso nicht, wenn laut Sieger-Ermittlung ein anderer Stat entscheidet (eventPointsActive).
-  const hasTurnierpunkteOption = eventPointsActive(turnierpunkteCfg, {
-    statFields: tournamentStatFields,
-    seriesEventConfigJson: event.seriesEventConfigJson,
-    seriesCfg: rawSeriesStatConfig as { winnerStatField?: string; defaultWinnerStatField?: string } | null,
-    completionData: event.completionData,
-  });
-  if (hasTurnierpunkteOption) {
-    const turnierpunkteByUser = computeTurnierpunkte(event.matches, turnierpunkteCfg, event.format ?? undefined);
-    for (const uid of Object.keys(userStats)) {
-      userStats[uid][TURNIERPUNKTE_STAT] = turnierpunkteByUser[uid] ?? 0;
-    }
-  }
-  const winnerStatFieldOptions = hasTurnierpunkteOption ? [...tournamentStatFields, TURNIERPUNKTE_STAT] : tournamentStatFields;
-
-  // Vorbelegung des Gewinner-Stats: Event-eigene Einstellung (Reiter "Reihe" im Event) → Sieger-
-  // Ermittlung der Reihe (winnerStatField, Wizard/Reihen-Einstellungen) → Altfeld defaultWinnerStatField.
-  // Vorher wurde nur das Altfeld gelesen, die Sieger-Ermittlung der Reihe kam beim Abschluss nie an.
-  // Für den Gewinner-Stat-Kasten der Abschluss-Seite: woher die Vorbelegung stammt und welchen Stat
-  // die Reihe vorsieht (Vergleich, falls beides auseinanderläuft — häufige Ursache falscher Platzierungen)
-  const seriesCfgForWinner = rawSeriesStatConfig as { winnerStatField?: string; defaultWinnerStatField?: string } | null;
-  const eventCfgForWinner = (() => {
-    try { return event.seriesEventConfigJson ? JSON.parse(event.seriesEventConfigJson) as { winnerStatField?: string } : null; }
-    catch { return null; }
-  })();
-  const seriesWinnerStatField = [seriesCfgForWinner?.winnerStatField, seriesCfgForWinner?.defaultWinnerStatField]
-    .find((f): f is string => !!f && winnerStatFieldOptions.includes(f)) ?? null;
-  const winnerStatSource: "event" | "series" | "auto" =
-    eventCfgForWinner?.winnerStatField && winnerStatFieldOptions.includes(eventCfgForWinner.winnerStatField) ? "event"
-      : seriesWinnerStatField ? "series" : "auto";
-
-  const defaultWinnerStatField = (() => {
-    const eventCfg = eventCfgForWinner;
-    const seriesCfg = seriesCfgForWinner;
-    const candidates = [eventCfg?.winnerStatField, seriesCfg?.winnerStatField, seriesCfg?.defaultWinnerStatField];
-    return candidates.find((f): f is string => !!f && winnerStatFieldOptions.includes(f))
-      // Keine gültige Voreinstellung (z.B. "Eventpunkte" ohne Eventpunkte, umbenanntes Feld): gleiche
-      // Regel wie die Sortierung der Endtabelle auf der Eventseite — mit Eventpunkten nach diesen,
-      // sonst nach dem passenden echten Stat (bzw. dem ersten Stat-Feld).
-      ?? (hasTurnierpunkteOption
-        ? TURNIERPUNKTE_STAT
-        : resolveRankStatField(tournamentStatFields, event.seriesEventConfigJson, seriesCfg))
-      ?? "";
-  })();
+  // Werte, Eventpunkte und Vorbelegung des Gewinner-Stats — dieselbe Quelle wie der automatische Abschluss
+  // (lib/event-ranking.ts). Eventpunkte bestimmen nur den Sieger dieses Events, nie die Tabellenpunkte.
+  const {
+    statFields: tournamentStatFields, userStats, userAvgScore, userAvgPlace, defaultAvgDirection,
+    winnerStatFieldOptions, defaultWinnerStatField, winnerStatSource, seriesWinnerStatField,
+  } = resolveEventRanking({ ...event, seriesStatConfig: rawSeriesStatConfig });
 
   // Aktueller Dominion-Streak je registriertem User, VOR diesem Event — aus der Reihen-Rohtabelle
   // (seriesStandingsJson), damit Moderatoren beim Ausfüllen sehen, wer bereits auf eine Serie
@@ -377,6 +283,7 @@ export default async function AdminEventCompletePage({ params }: { params: Promi
       winnerStatSource={winnerStatSource}
       seriesWinnerStatField={seriesWinnerStatField}
       userStats={userStats}
+      playedIds={event.format === "coop_stats" || event.format === "avg_stats" ? [...playedUserIds(event.matches, isPeriodEvent(event))] : null}
       format={event.format}
       userAvgScore={userAvgScore}
       userAvgPlace={userAvgPlace}

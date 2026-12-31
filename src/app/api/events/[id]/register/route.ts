@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { joinRunningRound } from "@/lib/tournaments/late-join";
 import { registerForEvent, switchToSpectator, unregisterFromEvent } from "@/lib/event-registration";
 
@@ -26,7 +27,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Nachmeldung nach dem Start (nur Zeitraum-Events): Spieler gleich in die laufende Runde aufnehmen,
   // damit er sofort Ergebnisse melden kann (nur Punktewertung/Durchschnittswerte, siehe late-join.ts)
-  if (role === "player") await joinRunningRound(eventId, userId);
+  if (role === "player") {
+    await joinRunningRound(eventId, userId);
+    // Challenge-Reihe: auch für die schon angelegten nächsten Runden (lib/series-carry.ts)
+    await carryToLaterRounds(eventId, [userId]);
+  }
   return NextResponse.json({ ok: true, role: result.role, converted: result.result === "converted" }, { status: 201 });
 }
 

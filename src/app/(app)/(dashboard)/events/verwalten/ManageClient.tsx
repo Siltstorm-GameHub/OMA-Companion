@@ -20,8 +20,8 @@ import { remainingLabel } from "@/lib/event-period";
 import { formatBerlinDate } from "@/lib/time";
 import { RejectControl } from "./ApprovalBanner";
 
-export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt" | "pollEndsAt" | "openRequests"> & {
-  startAt: string; endAt: string | null; pollEndsAt?: string | null; openRequests?: { count: number; since: string } | null;
+export type ManageEventDTO = Omit<ManageEvent, "startAt" | "endAt" | "reportUntil" | "autoCompleteAt" | "pollEndsAt" | "openRequests"> & {
+  startAt: string; endAt: string | null; reportUntil?: string | null; autoCompleteAt?: string | null; pollEndsAt?: string | null; openRequests?: { count: number; since: string } | null;
 };
 export type ManageSeriesDTO = {
   id: string; name: string; icon: string | null; hidden: boolean; awaitingApproval: boolean; rejected: boolean;
@@ -351,7 +351,7 @@ export default function ManageClient({ isStaff, nowIso, events, series, approval
   const [showArchived, setShowArchived] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null, pollEndsAt: e.pollEndsAt ? new Date(e.pollEndsAt) : null, openRequests: e.openRequests ? { ...e.openRequests, since: new Date(e.openRequests.since) } : null }));
+  const all: ManageEvent[] = events.map((e) => ({ ...e, startAt: new Date(e.startAt), endAt: e.endAt ? new Date(e.endAt) : null, reportUntil: e.reportUntil ? new Date(e.reportUntil) : null, autoCompleteAt: e.autoCompleteAt ? new Date(e.autoCompleteAt) : null, pollEndsAt: e.pollEndsAt ? new Date(e.pollEndsAt) : null, openRequests: e.openRequests ? { ...e.openRequests, since: new Date(e.openRequests.since) } : null }));
   const q = query.trim().toLowerCase();
   const found = all.filter((e) => matchesQuery(e, query));
   // Freigaben (nur Mods): am Event bzw. an der Reihe

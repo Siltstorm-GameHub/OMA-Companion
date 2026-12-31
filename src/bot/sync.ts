@@ -5,6 +5,7 @@ import { FORMAT_LABELS } from "@/lib/event-placeholders";
 import { effectiveGate } from "@/lib/registration-gate";
 import { GATE_SELECT } from "@/lib/registration-gate-select";
 import { isApprovedFor } from "@/lib/event-registration";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { createBareRequest, withdrawRequest } from "@/lib/registration-requests";
 
 // Turnier-Start-Nachricht mit Erwähnung der Teilnehmer — Regel "event_tournament_started" (Admin →
@@ -105,6 +106,7 @@ export async function syncAttendee(
         create: { userId: user.id, eventId: event.id },
         update: {},
       });
+      await carryToLaterRounds(event.id, [user.id]);
       console.log(`  ✅ ${user.name ?? discordUserId} → Event "${event.title}" angemeldet (Discord)`);
     } else {
       await prisma.eventRegistration.deleteMany({

@@ -71,6 +71,7 @@ export const FEATURES: FeatureDef[] = [
       "**So bekommst du Rang-Punkte**\n" +
       "- **Turniere:** Platz 1 bis 10 bekommen 10 bis 1 Rang-Punkte. Bei geteilten Plätzen bekommen alle den Wert des besseren Platzes.\n" +
       "- **Mitmachen:** Bei Events ohne Sieger — und bei Spieleabenden und Trainings — gibt es 1 Rang-Punkt fürs Mitspielen.\n" +
+      "- **Mindestens 3:** Haben weniger als 3 Leute mitgespielt, gibt es für das Event keine Rang-Punkte. Münzen und Tabellenpunkte gibt es trotzdem.\n" +
       "- **Umfragen:** Wirst du bei einer Turnier-Umfrage zum Sieger gewählt, gibt es 3 Rang-Punkte. Bei Turnier-Reihen können es auch weniger oder keine sein.\n" +
       "- **Specials:** Bei Special-Events zählt alles doppelt.\n" +
       "- **Eventreihen:** Jeder Termin zählt wie ein eigenes Event. Für die Endtabelle kann es einen Saisonbonus geben.\n" +
@@ -109,7 +110,7 @@ export const FEATURES: FeatureDef[] = [
       "In der Eventliste stehen alle Turniere, Spieleabende, Trainings und Specials der Community. " +
       "Du siehst Spiel, Termin, freie Plätze und wer schon dabei ist, und meldest dich direkt an. " +
       "Vor dem Start erinnern dich die App und der Discord-Bot.\n\n" +
-      "Events mit dem Label **Spiel, wann du willst** haben keinen festen Termin: Du suchst dir innerhalb des Zeitraums selbst aus, wann du spielst, und meldest dein Ergebnis bei Wertungs-Events mit Screenshot. Einsteigen kannst du auch noch, wenn das Event schon läuft.\n\n" +
+      "Events mit dem Label **Challenge** haben keinen festen Termin: Du suchst dir innerhalb des Zeitraums selbst aus, wann du spielst, und meldest dein Ergebnis mit Screenshot. Einsteigen und melden kannst du auch noch nach dem Ende, bis die Challenge abgeschlossen wird oder die Meldefrist vorbei ist. Bis wann das geht, steht auf der Eventseite.\n\n" +
       "Bei manchen Turnieren und Specials bestätigt der Veranstalter jede Anmeldung, auf Wunsch mit Screenshot, zum Beispiel von deinem Rang im Spiel. " +
       "Dann schickst du eine Anfrage, siehst auf der Eventseite ihren Stand und bekommst Bescheid, sobald darüber entschieden ist. Einen festen Platz hast du erst mit der Bestätigung.",
     steps: ["Event in der Liste antippen", "„Anmelden“ drücken", "Vor dem Start einchecken", "Mitspielen und Ergebnisse ansehen"],
@@ -162,6 +163,8 @@ export const FEATURES: FeatureDef[] = [
       "Beim Abschluss werden Münzen und Rang-Punkte nach festen Regeln automatisch verteilt, egal wer das Event angelegt hat. " +
       "Bei Turnieren und Specials mit Siegern kannst du **Anmeldungen bestätigen** lassen und dafür einen Screenshot, den Namen oder den Rang im Spiel verlangen. Offene Anmeldungen siehst du beim Verwalten in den Kacheln; du prüfst sie im Reiter „Teilnehmer“, einzeln oder mehrere auf einmal. " +
       "Bei Reihen gilt eine Bestätigung für die ganze Saison oder nur für den einzelnen Termin. " +
+      "Bei Challenges und Challenge-Reihen stellst du eine **Meldefrist** ein: Bis dahin können Teilnehmer nach dem Ende noch einsteigen und Ergebnisse melden, höchstens 5 Tage lang. " +
+      "Mods können dort auch **Automatisch abschließen** einschalten: Nach der Meldefrist bleiben 48 Stunden zum Prüfen, dann verteilt die App die Belohnungen. Ergebnisse zählen dann nur mit Screenshot, und du kannst jederzeit anhalten oder selbst abschließen. " +
       "Das **Genre** legt fest, für welchen Wanderpokal das Event zählt: Es ist aus den Spielgenres vorausgewählt, wenn es eindeutig passt, sonst wählst du es selbst. " +
       "Bei Reihen mit festem Spiel gilt es für alle Termine; ohne festes Spiel zählen entweder alle Termine für Community, oder jeder Termin wird einzeln zugeordnet. " +
       "Im Skill-Index-Modus kannst du **Multiplikatoren** für die Punkte einrichten. Bei Reihen mit festem Spiel zählen sie auch in der Reihentabelle. Wovon sie abhängen, legst du frei fest: eine Auswahl (Rolle, Schwierigkeitsgrad, Charakter), eine erreichte Zahl (Wellen, Level) oder Ja/Nein. " +

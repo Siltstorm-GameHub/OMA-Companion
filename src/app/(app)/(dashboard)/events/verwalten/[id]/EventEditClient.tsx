@@ -8,6 +8,7 @@ import { LIFECYCLE_STEPS } from "@/lib/event-manage";
 import { HeaderMenu, SNAPSHOT_TAB, type EventEditProps, type TabKey } from "./edit-shared";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { useEventEdit } from "./useEventEdit";
+import AutoCompleteCard from "./AutoCompleteCard";
 import TabDetails from "./TabDetails";
 import TabRewards from "./TabRewards";
 import TabSchedule from "./TabSchedule";
@@ -21,7 +22,7 @@ import OverlayLookCard from "@/components/overlay/OverlayLookCard";
 export default function EventEditClient(props: EventEditProps) {
   const ctx = useEventEdit(props);
   const { event, isSeriesEvent, loading, activeTab, setActiveTab, ConfirmDialogElement, dirty, changedCount, discardChanges, handleSave, isUpcoming, canDelete, deleteEvent, tabs, bracketTournament, step, statusLine, nextStep, backHref,
-    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart, settleElement } = ctx;
+    formSnapshot, savedSnapshot, playerCount, checkInEnabled, checkedInIds, registeredIds, relTime, savedStart, settleElement, autoInfo } = ctx;
   const overview = props.overview ?? null;
   const openRequestCount = (overview?.requests ?? []).filter(r => r.status === "pending").length;
 
@@ -108,6 +109,7 @@ export default function EventEditClient(props: EventEditProps) {
             </li>
           ))}
         </ol>
+        {autoInfo && <AutoCompleteCard eventId={event.id} {...autoInfo} />}
         <div className="flex items-center gap-3 flex-wrap">
           <p className="flex-1 min-w-0 text-xs text-muted">{statusLine}</p>
           {nextStep && (nextStep.href ? (

@@ -7,6 +7,8 @@ import { MAX_POLLS_PER_EVENT } from "@/lib/reward-rules";
 import { goalAllowance, ruleCategory } from "@/lib/event-rules-guard";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
+import AutoCompleteField from "@/components/events/AutoCompleteField";
+import ReportGraceField from "@/components/events/ReportGraceField";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
 import StatFieldEditor from "@/components/StatFieldEditor";
 import PollVoteRewardFields from "@/components/PollVoteRewardFields";
@@ -49,6 +51,12 @@ export default function StepRewards({ w }: { w: EventWizard }) {
               <p className="text-xs text-subtle mt-1">
                 Diese Werte trägst du (oder tragen die Teilnehmer per Screenshot) im Reiter „Spielplan“ ein. Eine Platzierung gibt es weiterhin nicht.
               </p>
+              {w.isChallengeEvent && (
+                <div className="mt-3 space-y-3">
+                  <ReportGraceField value={w.reportGraceHours} onChange={w.setReportGraceHours} endAt={w.endDate} />
+                  {!w.isCommunity && <AutoCompleteField value={w.autoComplete} onChange={w.setAutoComplete} />}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -83,6 +83,8 @@ export async function POST(req: NextRequest) {
   // nur die Reihe (z.B. "Keine feste Regel" ohne ersten Termin).
   const schedule = rawBody.schedule ? sanitizeSchedule(rawBody.schedule) : null;
   if (rawBody.schedule && !schedule) return NextResponse.json({ error: "Ablaufart oder erster Termin fehlt" }, { status: 400 });
+  // Automatischer Abschluss der Runden: nur Mods
+  if (schedule && !isModerator) schedule.autoComplete = false;
   const scheduleError = schedule ? scheduleProblem(schedule) : null;
   if (scheduleError) return NextResponse.json({ error: scheduleError }, { status: 400 });
   // Ohne Regel ist der erste Termin optional — dann legt die Reihe noch keinen Termin an

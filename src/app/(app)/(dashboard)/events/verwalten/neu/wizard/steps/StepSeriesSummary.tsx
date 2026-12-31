@@ -4,6 +4,7 @@ import { isBlocksGame } from "@/lib/oma-original";
 import { GENRES } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import { formatBerlinDateTime } from "@/lib/time";
+import { reportGraceLabel } from "@/lib/report-grace";
 import { MODE_LABEL, TERM_LABEL, describeSchedule } from "@/lib/series-schedule";
 import { CATEGORIES, FORMATS } from "../shared";
 import type { EventWizard } from "../useEventWizard";
@@ -59,6 +60,7 @@ export default function StepSeriesSummary({ w }: { w: EventWizard }) {
           )}
           {eventType === "tournament" && <p>⚔️ Format: {FORMATS.find(f => f.value === seriesFormat)?.label}</p>}
           <p>🔄 {describeSchedule(schedule)}</p>
+          {schedule.mode === "runden" && <p>⏳ Ergebnisse melden: {reportGraceLabel(schedule.reportGraceHours)}{schedule.autoComplete ? " · Runden werden automatisch abgeschlossen" : ""}</p>}
           {firstCreated && <p>📅 {schedule.mode === "runden" ? "Erste Runde" : "Erster Termin"}: {formatBerlinDateTime(schedule.anchorAt, { dateStyle: "medium", timeStyle: "short" })}</p>}
           {schedule.rhythm && <p>📋 Immer {schedule.aheadCount === 1 ? (schedule.mode === "runden" ? "die nächste Runde" : "der nächste Termin") : `die nächsten ${schedule.aheadCount} ${term.many}`} im Voraus angelegt{schedule.carryParticipants ? " · Teilnehmer werden übernommen" : ""}</p>}
           {schedule.rhythm && schedule.end.type !== "none" && <p>⏹️ Ende: {schedule.end.type === "date" ? formatBerlinDateTime(schedule.end.at, { dateStyle: "medium" }) : `nach ${schedule.end.count} ${term.many}`}</p>}

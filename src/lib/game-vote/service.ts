@@ -7,6 +7,7 @@
 
 import { VOTE_COINS } from "@/lib/reward-rules";
 import { prisma } from "@/lib/prisma";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { COIN_PREFIX } from "@/lib/points";
 import { dispatchNotification } from "@/lib/notify-dispatch";
 import { ensurePlayerRegistration } from "@/lib/event-registration";
@@ -369,6 +370,7 @@ export async function castBallot(
       const open = await createBareRequest(userId, eventId, "", { notify: false });
       return { ok: true, registration: open ? "approval" : "closed", candidateIds: ids };
     }
+    if (reg.result === "registered") await carryToLaterRounds(eventId, [userId]);
     registration = reg.result === "blocked"
       ? (["full", "locked", "squad"].includes(reg.block.reason) ? reg.block.reason as "full" | "locked" | "squad" : "closed")
       : reg.result;

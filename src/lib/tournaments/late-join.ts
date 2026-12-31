@@ -1,10 +1,12 @@
 // Nachmeldung bei Zeitraum-Events (> 24 h, lib/event-period.ts) in Punktewertung/Durchschnittswerten:
 // Wer sich nach dem Start anmeldet, wird automatisch Turnier-Teilnehmer und in die laufende Runde
 // aufgenommen — so kann er sofort eigene Ergebnisse melden (Ergebnis-Meldungen setzen einen Eintrag
-// in der Runde voraus). "Laufende Runde": die neueste als "läuft gerade" markierte Runde, sonst die
+// in der Runde voraus). Bei Challenges (lib/challenge.ts) gilt das auch noch nach dem Ende, solange
+// Ergebnisse gemeldet werden dürfen. "Laufende Runde": die neueste als "läuft gerade" markierte Runde, sonst die
 // Runde mit der höchsten Nummer.
 
 import { prisma } from "@/lib/prisma";
+import { CHALLENGE_SELECT, isChallenge, lateJoinOpen } from "@/lib/challenge";
 import { isPeriodEvent } from "@/lib/event-period";
 import { isStatFormat, supportsMatchWin } from "@/lib/tournaments/stat-rounds";
 
@@ -18,8 +20,8 @@ export function pickCurrentRound<T extends { id: string; position: number; start
 
 /** Nach dem Anmelden: läuft das Zeitraum-Event schon, den Spieler gleich in die laufende Runde aufnehmen. */
 export async function joinRunningRound(eventId: string, userId: string, now = new Date()): Promise<void> {
-  const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { startAt: true, endAt: true, format: true } });
-  if (ev && isPeriodEvent(ev) && ev.endAt && ev.endAt > now && ev.startAt <= now) {
+  const ev = await prisma.event.findUnique({ where: { id: eventId }, select: CHALLENGE_SELECT });
+  if (ev && isPeriodEvent(ev) && ev.startAt <= now && lateJoinOpen(ev, now)) {
     await addLateJoinerToCurrentRound(eventId, userId, ev.format);
   }
 }
@@ -30,17 +32,21 @@ export async function joinRunningRound(eventId: string, userId: string, now = ne
  */
 export async function addLateJoinerToCurrentRound(eventId: string, userId: string, format: string | null | undefined): Promise<void> {
   // Gleiche Formate wie Match Win: Punktewertung (coop_stats) und Durchschnittswerte (avg_stats) —
-  // in Challenge-Reihen (ein Match je Runde) alle Wertungsformate
+  // in Challenges alle Wertungsformate, bei Freier Wertung außerhalb einer Reihe nur, wenn es genau ein
+  // Match gibt (sonst entscheidet der Verwalter, in welches der Nachzügler gehört)
+  let onlySingleMatch = false;
   if (!supportsMatchWin(format)) {
     if (!isStatFormat(format)) return;
-    const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { series: { select: { scheduleMode: true } } } }).catch(() => null);
-    if (ev?.series?.scheduleMode !== "runden") return;
+    const ev = await prisma.event.findUnique({ where: { id: eventId }, select: CHALLENGE_SELECT }).catch(() => null);
+    if (!ev || !isChallenge(ev)) return;
+    onlySingleMatch = ev.series?.scheduleMode !== "runden";
   }
   try {
     const rounds = await prisma.match.findMany({
       where: { eventId },
       select: { id: true, position: true, startedAt: true, entries: { where: { userId }, select: { id: true } } },
     });
+    if (onlySingleMatch && rounds.length !== 1) return;
     const round = pickCurrentRound(rounds);
     if (!round || round.entries.length > 0) return;
 

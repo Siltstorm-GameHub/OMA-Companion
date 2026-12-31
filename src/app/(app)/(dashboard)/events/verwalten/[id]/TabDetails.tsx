@@ -27,7 +27,17 @@ import { CATEGORIES, STATUS_OPTIONS, STATUS_STYLES, inputCls, labelCls, STATUS_L
 import type { EventEdit } from "./useEventEdit";
 import TeamModeFields from "@/components/teams/TeamModeFields";
 import RegistrationGateFields from "@/components/events/RegistrationGateFields";
+import AutoCompleteField from "@/components/events/AutoCompleteField";
+import ReportGraceField from "@/components/events/ReportGraceField";
+import { canAutoComplete, isChallenge } from "@/lib/challenge";
+import { parseSchedule } from "@/lib/series-schedule";
 import { parseGate } from "@/lib/registration-gate";
+
+/** Eingabe eines datetime-local-Felds als Datum, null bei leerer oder unvollständiger Eingabe */
+function localDate(v: string): Date | null {
+  if (!v) return null;
+  try { const d = fromDatetimeLocalBerlin(v); return isNaN(d.getTime()) ? null : d; } catch { return null; }
+}
 
 function ChannelName({ id }: { id: string }) {
   return <>{useDiscordChannelName(id) ?? "Kanal der Reihe"}</>;
@@ -38,6 +48,12 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
   const { registrationClosesAt, setRegistrationClosesAt, event, squads, isModerator, status, loading, undoCompletion, title, setTitle, description, setDescription, rules, setRules, game, setGame, genre, setGenre, category, setCategory, startAt, setStartAt, endAt, setEndAt, maxPlayers, setMaxPlayers, discordChannelId, setDiscordChannelId, propagateTitleDesc, setPropagateTitleDesc, isBlocksEvent, blocks, setBlocks, blocksKindLocked, blocksLockedReason, titleDescChanged, previewParticipationCoins, eventKind, setEventKind, kindLocked, tmtFormat, setTmtFormat, tmtPlayHomeAway, setTmtPlayHomeAway, tmtLoading, hasTournament, hidden, setHidden, registrationLocked, setRegistrationLocked, spectatorMode, setSpectatorMode, omaOriginal, setOmaOriginal, squadId, setSquadId, twitchClipUrl, setTwitchClipUrl, coverImageUrl, setCoverImageUrl, allPartners, selectedPartnerIds, setSelectedPartnerIds, partnersLoaded, partnersOpen, setPartnersOpen, seriesGame, seriesDiscord, pickStatus, saveTmtSettings, isUpcoming, isSeriesEvent, playerCount, selectedPartners, backHref } = ctx;
   // Feste Regeln (lib/event-rules-guard.ts): Eventtyp = Kategorie, Team-Events immer Training,
   // Turnier immer mit Sieger, Zuschauer nur bei Special
+  const startDate = localDate(startAt);
+  const challengeInput = startDate && {
+    startAt: startDate, endAt: localDate(endAt), format: event.format, game: game || null, teamMode: ctx.teamMode, series: event.series ?? null,
+  };
+  const challenge = !!challengeInput && isChallenge(challengeInput);
+  const autoCapable = !!challengeInput && canAutoComplete(challengeInput);
   const teamBound = !!(squadId || event.series?.squadId);
   const ruleCat = ruleCategory(category, teamBound);
   // Mitglieder: von einem Mod ausgeblendet → nicht selbst einblendbar; wartet auf Freigabe → keine Ankündigung
@@ -211,7 +227,15 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
                   teamSize={ctx.teamSize} setTeamSize={ctx.setTeamSize} teamMaxRoster={ctx.teamMaxRoster} setTeamMaxRoster={ctx.setTeamMaxRoster}
                   locked={ctx.teamModeLocked} inputCls={inputCls} labelCls={labelCls} />
               )}
-              <DateHints scheduleMode={event.series?.scheduleMode ?? null} slotIndex={event.slotIndex ?? null} startAt={startAt} endAt={endAt} />
+              <DateHints scheduleMode={event.series?.scheduleMode ?? null} slotIndex={event.slotIndex ?? null} startAt={startAt} endAt={endAt} challenge={challenge} />
+              {challenge && (
+                <ReportGraceField value={ctx.reportGraceHours} onChange={ctx.setReportGraceHours} endAt={localDate(endAt)}
+                  inherited={event.series?.scheduleMode === "runden" ? parseSchedule(event.series.scheduleJson)?.reportGraceHours ?? null : undefined} />
+              )}
+              {isModerator && autoCapable && (
+                <AutoCompleteField value={ctx.autoComplete} onChange={ctx.setAutoComplete}
+                  inherited={event.series?.scheduleMode === "runden" ? parseSchedule(event.series.scheduleJson)?.autoComplete === true : undefined} />
+              )}
               {isSeriesEvent && event.series?.scheduleMode && (
                 <p className="text-xs text-subtle">Spieler-Limit legst du in der Reihe fest (<Link href={`/events/verwalten/reihen/${event.series!.id}?tab=schedule`} className="text-primary-fg hover:underline">Reiter „Termine“ → Vorlage</Link>).</p>
               )}
@@ -416,7 +440,7 @@ export default function TabDetails({ ctx }: { ctx: EventEdit }) {
  * Was eine Datumsänderung hier bewirkt — sonst passiert es still: Runden ziehen die Nachbar-Runde mit,
  * feste Termine behalten ihren Platz in der Regel, Termine über 24 Std. gelten als Zeitraum-Event.
  */
-function DateHints({ scheduleMode, slotIndex, startAt, endAt }: { scheduleMode: string | null; slotIndex: number | null; startAt: string; endAt: string }) {
+function DateHints({ scheduleMode, slotIndex, startAt, endAt, challenge }: { scheduleMode: string | null; slotIndex: number | null; startAt: string; endAt: string; challenge: boolean }) {
   let longerThanDay = false;
   try {
     longerThanDay = !!startAt && !!endAt && fromDatetimeLocalBerlin(endAt).getTime() - fromDatetimeLocalBerlin(startAt).getTime() > 24 * 60 * 60 * 1000;
@@ -430,7 +454,9 @@ function DateHints({ scheduleMode, slotIndex, startAt, endAt }: { scheduleMode: 
     hints.push("Sondertermin außerhalb der Regel — die übrigen Termine bleiben unberührt.");
   }
   if (longerThanDay && scheduleMode !== "runden") {
-    hints.push("Länger als 24 Std.: Das ist ein Zeitraum-Event — Anmeldung bis zum Ende offen, Anzeige mit Restlaufzeit statt „Live“.");
+    hints.push(challenge
+      ? "Länger als 24 Std. mit Wertungsformat: Das ist eine Challenge — jeder spielt, wann er will, und meldet sein Ergebnis selbst."
+      : "Länger als 24 Std.: Das ist ein Zeitraum-Event — Anmeldung bis zum Ende offen, Anzeige mit Restlaufzeit statt „Live“.");
   }
   if (hints.length === 0) return null;
   return (

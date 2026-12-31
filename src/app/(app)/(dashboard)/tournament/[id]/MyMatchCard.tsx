@@ -15,7 +15,7 @@ import type { UpcomingMatch } from "./NextMatches";
 const uname = (u: { name: string | null; username: string | null }) => u.username ?? u.name ?? "?";
 
 export default function MyMatchCard({
-  match, report, submission, eventId, userId, statFields, locked, startAt, nextHint, statStep = "1", scoreFactors, pointsCfg,
+  match, report, submission, eventId, userId, statFields, locked, lockedText, proofRequired = false, startAt, nextHint, statStep = "1", scoreFactors, pointsCfg,
 }: {
   /** Multiplikator-Regeln und Punkte-Konfiguration, siehe MatchForm */
   scoreFactors?: ScoreFactor[];
@@ -30,6 +30,10 @@ export default function MyMatchCard({
   /** "0.01" bei Durchschnittswerten (2 Nachkommastellen) */
   statStep?: string;
   locked: boolean;
+  /** Warum gesperrt, siehe MatchForm */
+  lockedText?: string;
+  /** Ergebnisse zählen nur mit Screenshot, siehe MatchForm */
+  proofRequired?: boolean;
   startAt?: string;
   /** z. B. "Der Sieger trifft im Finale auf Fritzi oder Hanna" */
   nextHint?: string | null;
@@ -87,10 +91,12 @@ export default function MyMatchCard({
             scoreFactors={scoreFactors}
             pointsCfg={pointsCfg}
             locked={locked}
+            lockedText={lockedText}
+            proofRequired={proofRequired}
             beforeSubmit={guardEarly}
             bare
           />
-          {!locked && <ReportHint isDuel={report.isDuel} />}
+          {!locked && <ReportHint isDuel={report.isDuel} proofRequired={proofRequired} />}
         </div>
       )}
     </section>

@@ -18,6 +18,7 @@ import { joinWaitlist } from "@/lib/event-waitlist";
 import { eventManagerIds } from "@/lib/event-managers";
 import { dispatchNotification, fillPlaceholders, getNotificationRule } from "@/lib/notify-dispatch";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { joinRunningRound } from "@/lib/tournaments/late-join";
 import { parseScreenshotUrls } from "@/lib/tournaments/matchSubmissions";
 import { GATE_SELECT } from "@/lib/registration-gate-select";
@@ -285,6 +286,7 @@ async function approveOne(eventId: string, title: string, userId: string, review
       waitlisted = true;
     } else {
       await joinRunningRound(eventId, userId);
+      await carryToLaterRounds(eventId, [userId]);
     }
   } catch (err) {
     await restore(before).catch(() => {});

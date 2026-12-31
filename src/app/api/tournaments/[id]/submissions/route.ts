@@ -21,6 +21,7 @@ import {
 } from "@/lib/tournaments/matchSubmissions";
 import { notifyManagersOfSubmission } from "@/lib/tournaments/submissionNotifications";
 import { isChallengeSeriesEvent } from "@/lib/series-schedule-server";
+import { autoCompletes, CHALLENGE_SELECT, formatReportDeadline, reportDeadline, reportDeadlinePassed } from "@/lib/challenge";
 import { getStudioUser } from "@/lib/studio/auth";
 import { recordCalibrationUse } from "@/lib/studio/calibration";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
@@ -78,8 +79,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       entries: { select: { userId: true, statsJson: true } },
       event: { select: {
-        tournamentStatus: true, status: true, completionData: true, game: true,
-        format: true, seriesId: true, statFields: true, statConfigJson: true, seriesEventConfigJson: true, series: { select: { seriesStatConfig: true } },
+        ...CHALLENGE_SELECT, tournamentStatus: true, status: true,
+        seriesId: true, statFields: true, statConfigJson: true, seriesEventConfigJson: true, series: { select: { ...CHALLENGE_SELECT.series.select, seriesStatConfig: true } },
       } },
     },
   });
@@ -115,6 +116,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { error: "Die aktive Eventphase ist abgeschlossen — Ergebnisse können nicht mehr geändert werden" },
       { status: 409 },
     );
+  }
+
+  // Challenge: nach der Meldefrist tragen nur noch die Verwalter Ergebnisse ein (lib/challenge.ts)
+  const deadline = reportDeadline(match.event);
+  if (deadline && reportDeadlinePassed(match.event) && !(await canManageEvent(user, eventId))) {
+    return NextResponse.json({ error: `Ergebnisse konntest du bis ${formatReportDeadline(deadline)} Uhr melden, die Frist ist vorbei.` }, { status: 409 });
+  }
+
+  // Automatischer Abschluss: ohne Screenshot würde die Meldung am Ende verworfen — gleich sagen
+  if (!hasProof && !isConfirm && autoCompletes(match.event)) {
+    return NextResponse.json({ error: "Bei dieser Challenge zählt dein Ergebnis nur mit Screenshot. Bitte lade einen hoch." }, { status: 400 });
   }
 
   const existing = await prisma.matchResultSubmission.findUnique({

@@ -10,6 +10,7 @@ import { getCommunityLimits } from "@/lib/community-event-limits";
 import { APPROVAL_APPROVED, assertCreatorQuota, CreatorLimitError, initialApprovalStatus } from "@/lib/community-events";
 import { parseTeamModeFields } from "@/lib/teams-shared";
 import { parseTermTemplate, seriesInheritKeys, templateTeamFields } from "@/lib/series-term-template";
+import { sanitizeReportGrace } from "@/lib/report-grace";
 import { sanitizeCheckInMinutes } from "@/lib/checkin";
 import { parseTournamentTemplate, templateEventFields } from "@/lib/series-seasons";
 import { VALID_FORMAT_VALUES } from "@/lib/tournament-formats";
@@ -312,6 +313,8 @@ export async function POST(req: NextRequest) {
       ...teamFields,
       rules: eventRules,
       registrationClosesAt: registrationClosesDate,
+      reportGraceHours: sanitizeReportGrace(body.reportGraceHours),
+      autoComplete: isModerator && typeof body.autoComplete === "boolean" ? body.autoComplete : null,
       type:            eventType,
       seriesId:        seriesId || createdSeriesId,
       // Ankündigungskanal legen nur Mods fest (Community-Events landen im Standardkanal)

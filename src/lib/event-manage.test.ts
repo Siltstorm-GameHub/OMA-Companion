@@ -79,6 +79,20 @@ describe("Verwalten: Dauer-Events und Umfragen", () => {
     assert.equal(actionFor(long, NOW), null);
     assert.deepEqual(groupManageEvents([long], NOW).rows.map((r) => [r.phase, r.tasks.length]), [["running", 0]]);
     // endet in 5 Std → Spielplan mit Restzeit
+    // Challenge mit Meldefrist: nach dem Ende erst drängen, wenn auch die Frist um ist
+    const waiting = { tournamentStatus: "active", startAt: at(-200), endAt: at(-60), playedMatches: 1 };
+    const grace = actionFor(ev({ ...waiting, reportUntil: at(12) }), NOW);
+    assert.equal(grace?.late, false);
+    assert.match(grace!.label, /noch gemeldet werden \(noch 12 Std\)/);
+    assert.equal(actionFor(ev({ ...waiting, reportUntil: at(-12) }), NOW)?.late, false);
+    assert.equal(actionFor(ev(waiting), NOW)?.late, true);
+    // Automatischer Abschluss: Prüfzeit drängt nicht, angehalten steht der Grund da
+    const review = { ...waiting, reportUntil: at(-60), autoCompleteAt: at(10) };
+    assert.match(actionFor(ev(review), NOW)!.label, /automatisch abgeschlossen \(noch 10 Std\)/);
+    assert.equal(actionFor(ev(review), NOW)?.late, false);
+    const held = actionFor(ev({ ...review, autoHold: "Kein Wert" }), NOW);
+    assert.match(held!.label, /angehalten: Kein Wert/);
+    assert.equal(held?.late, true);
     const soon = actionFor(ev({ tournamentStatus: "active", startAt: at(-48), endAt: at(5) }), NOW);
     assert.equal(soon?.button, "Spielplan");
     assert.match(soon?.label ?? "", /Runde endet bald \(noch 5 Std\)/);

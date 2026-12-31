@@ -13,7 +13,7 @@
 //   - Ausgezahlte Beträge stehen in goalStateJson.paid: "Neu auswerten" (reevaluateGoal) und das Löschen
 //     eines Events buchen genau diese zurück (revertGoalRewards).
 //
-// Ende des Zeitraums (Event.endAt vorbei oder Spielphase abgeschlossen; Runden einer Challenge-Reihe erst
+// Ende des Zeitraums (Event.endAt vorbei oder Spielphase abgeschlossen; Challenges erst
 // mit dem Abschluss, damit nachgereichte Ergebnisse noch zählen): einmalige Abrechnung
 // (settledAt/settledReached). Ausgelöst vom Cron event-reminders (settleEndedGoals) und vom Abschluss.
 //   - Ø-Ziele (goal.mode "avg") können wieder fallen — sie melden keine Zwischenstufen und werden erst
@@ -37,6 +37,7 @@ import {
   type CommunityGoal,
   type CommunityGoalProgress,
 } from "@/lib/community-goal";
+import { CHALLENGE_SELECT, isChallenge } from "@/lib/challenge";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { capValue, withTeamLimits } from "@/lib/captain-reward-limits";
 import { rewardEventTypeOfEvent } from "@/lib/reward-rules";
@@ -93,8 +94,8 @@ export function evaluateGoal(
 }
 
 /**
- * Ist der Zeitraum eines Ziels vorbei? Ende (endAt) erreicht oder Spielphase abgeschlossen. Runden einer
- * Challenge-Reihe (challenge = true) erst mit dem Abschluss — dort dürfen Ergebnisse nach dem Ende des
+ * Ist der Zeitraum eines Ziels vorbei? Ende (endAt) erreicht oder Spielphase abgeschlossen. Challenges
+ * (challenge = true, lib/challenge.ts) erst mit dem Abschluss — dort dürfen Ergebnisse nach dem Ende des
  * Zeitraums nachgereicht werden und sollen noch zählen.
  */
 export function goalDue(ev: { endAt: Date | string | null; completionData: string | null }, now = Date.now(), challenge = false): boolean {
@@ -136,14 +137,14 @@ export async function checkCommunityGoal(eventId: string, opts: { silent?: boole
     const peek = await prisma.event.findUnique({
       where: { id: eventId },
       select: {
-        format: true, statConfigJson: true, status: true, endAt: true, completionData: true, goalStateJson: true,
-        series: { select: { tournamentTemplateJson: true, scheduleMode: true } },
+        ...CHALLENGE_SELECT, statConfigJson: true, status: true, goalStateJson: true,
+        series: { select: { ...CHALLENGE_SELECT.series.select, tournamentTemplateJson: true } },
       },
     });
     // Eigenes oder von der Reihe geerbtes Ziel (lib/event-goal.ts)
     const peekGoal = peek ? resolveEventGoal(peek).goal : null;
     if (!peek || !peekGoal) return;
-    const due = goalDue(peek, Date.now(), peek.series?.scheduleMode === "runden");
+    const due = goalDue(peek, Date.now(), isChallenge(peek));
     // Ø-Ziel: live nur anzeigen, abgerechnet wird am Ende des Zeitraums
     if (isAvgGoal(peekGoal) && !due) return;
     // Beendete Events: nur noch die einmalige Abrechnung
@@ -290,12 +291,12 @@ export async function settleEndedGoals(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const candidates = await prisma.event.findMany({
     where: { endAt: { lte: now, gte: since }, ...mayHaveGoalWhere },
-    select: { id: true, format: true, statConfigJson: true, goalStateJson: true, series: { select: { tournamentTemplateJson: true, scheduleMode: true } } },
+    select: { ...CHALLENGE_SELECT, id: true, statConfigJson: true, goalStateJson: true, series: { select: { ...CHALLENGE_SELECT.series.select, tournamentTemplateJson: true } } },
   });
   let settled = 0;
   for (const ev of candidates) {
-    // Challenge-Runden rechnet erst der Abschluss ab (Ergebnisse dürfen nachgereicht werden)
-    if (ev.series?.scheduleMode === "runden") continue;
+    // Challenges rechnet erst der Abschluss ab (Ergebnisse dürfen nachgereicht werden)
+    if (isChallenge(ev)) continue;
     if (!resolveEventGoal(ev).goal || parseGoalState(ev.goalStateJson).settledAt) continue;
     await checkCommunityGoal(ev.id);
     settled++;

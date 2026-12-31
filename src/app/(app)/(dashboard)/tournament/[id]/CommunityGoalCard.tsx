@@ -32,7 +32,10 @@ export default function CommunityGoalCard({
   rewardCoins,
   settled = null,
   streak = null,
+  settlesOnCompletion = false,
 }: {
+  /** Challenge: abgerechnet wird mit dem Abschluss, nicht am Ende des Zeitraums (lib/challenge.ts) */
+  settlesOnCompletion?: boolean;
   /** Geschaffte Zyklen in Folge inkl. diesem (nur Eventreihen mit Serien-Bonus, sobald erreicht) */
   streak?: number | null;
   /** Ergebnis der Abrechnung am Ende des Zeitraums (null = noch offen) */
@@ -71,7 +74,7 @@ export default function CommunityGoalCard({
           {avg && goal.title && <p className="text-xs text-muted mt-0.5">{goalTargetLabel(goal)}</p>}
           {avg && !settled && (
             <p className="text-xs text-subtle mt-0.5">
-              Zwischenstand — abgerechnet wird am Ende des Zeitraums
+              Zwischenstand — abgerechnet wird {settlesOnCompletion ? "mit dem Abschluss der Challenge" : "am Ende des Zeitraums"}
               {progress.missingParticipants > 0 && ` · noch ${progress.missingParticipants} Teilnehmer mit Werten nötig`}
             </p>
           )}

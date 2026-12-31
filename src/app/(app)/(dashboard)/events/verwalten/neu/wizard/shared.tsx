@@ -179,6 +179,10 @@ export type EventTemplate = {
   matchWinPoints?: number;
   /** Skill-Index: Multiplikator-Regeln, siehe lib/score-factor.ts */
   scoreFactors?: ScoreFactor[];
+  /** Challenge: Meldefrist in Stunden nach dem Ende (lib/report-grace.ts) */
+  reportGraceHours?: number | null;
+  /** Challenge: automatisch abschließen (nur Mods) */
+  autoComplete?: boolean | null;
   /** Regelwerk und eigenes Bild des Originals */
   rules?: string;
   coverImageUrl?: string;

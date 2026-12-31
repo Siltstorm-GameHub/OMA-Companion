@@ -26,6 +26,8 @@ export const EVENT_CARD_INCLUDE = {
       seriesStatConfig: true, placementRewardsJson: true,
       // Reihen mit Terminplanung: in Übersichten nur der nächste Termin (lib/series-schedule.ts → showsOnlyNextTerm)
       scheduleMode: true, cycleConfigJson: true,
+      // Meldefrist einer Challenge-Reihe (lib/challenge.ts)
+      scheduleJson: true,
     },
   },
   createdBy: { select: { username: true, name: true } },

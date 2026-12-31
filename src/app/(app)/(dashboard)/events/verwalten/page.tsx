@@ -8,6 +8,7 @@ import { syncDueEventActivations } from "@/lib/event-lifecycle";
 import { APPROVAL_PENDING, APPROVAL_REJECTED, getCreatorUsage, pendingApprovalEventWhere } from "@/lib/community-events";
 import { getCommunityLimits } from "@/lib/community-event-limits";
 import { missingAnnouncement, seriesProgress } from "@/lib/event-manage";
+import { autoCompleteAt, CHALLENGE_SELECT, holdState, reportDeadline } from "@/lib/challenge";
 import { getNotificationRule } from "@/lib/notify-dispatch";
 import { MODE_LABEL, describeSchedule, parseSchedule } from "@/lib/series-schedule";
 import { eventPayout } from "@/lib/placement-rewards";
@@ -64,7 +65,8 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
   const eventSelect = {
     id: true, title: true, status: true, startAt: true, endAt: true, game: true, maxPlayers: true,
     tournamentStatus: true, hidden: true, approvalStatus: true, completionData: true, seriesId: true, discordMessageId: true,
-    series: { select: { hidden: true, approvalStatus: true } },
+    format: true, teamMode: true, reportGraceHours: true, autoComplete: true, autoCompleteHold: true, autoCompleteNoticeAt: true,
+    series: { select: { hidden: true, approvalStatus: true, ...CHALLENGE_SELECT.series.select } },
     polls: { orderBy: { endAt: "desc" as const }, take: 1, select: { endAt: true } },
     createdBy: { select: { name: true, username: true } },
     registrationRequests: { where: { status: "pending" }, orderBy: { createdAt: "asc" as const }, take: 1, select: { createdAt: true } },
@@ -145,6 +147,9 @@ export default async function EventsManagePage({ searchParams }: { searchParams:
     playedMatches: e._count.matches,
     series: seriesInfo.get(e.id) ?? null,
     createdBy: isStaff && e.approvalStatus ? who(e.createdBy) : null,
+    reportUntil: reportDeadline(e)?.toISOString() ?? null,
+    autoCompleteAt: autoCompleteAt(e)?.toISOString() ?? null,
+    autoHold: e.autoCompleteHold && holdState(e.autoCompleteHold, now).kind !== "busy" ? holdState(e.autoCompleteHold, now).text : null,
     goal: goalById.get(e.id) ?? null,
     pollEndsAt: e.status === "umfrage" ? e.polls[0]?.endAt?.toISOString() ?? null : null,
     openRequests: e.registrationRequests[0] ? { count: e._count.registrationRequests, since: e.registrationRequests[0].createdAt.toISOString() } : null,

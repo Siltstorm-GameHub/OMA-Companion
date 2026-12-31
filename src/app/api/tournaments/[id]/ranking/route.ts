@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { eventPayout, payoutForPlace } from "@/lib/placement-rewards";
+import { capRankPoints, rankPointsAllowed } from "@/lib/reward-rules";
 import { avgHeadline, compareAvgTotals, computeAvgTotals, resolveAvgRanking } from "@/lib/avg-stats";
 import { GROUP_KNOCKOUT_FORMAT, computeLeagueStandings, groupKnockoutRanking, leagueMemberIds } from "@/lib/tournaments/groupStage";
 
@@ -133,10 +134,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   // Reihen-Termin: Platzierungs-Bonus je Event (die Endwertung der Reihe zahlt erst der Reihen-Abschluss)
   const payout = eventPayout(event);
+  // Rang-Punkte erst ab 3 Teilnehmenden (lib/reward-rules.ts); im Team-Modus stehen hier Teams, abgeschlossene Events unverändert
+  const withRankPoints = event.teamMode || !!event.completionData || rankPointsAllowed(ranking.length);
   const result = ranking.map((r, i) => {
     const placement = i + 1;
     // Vorschau der Belohnung, die der Event-Abschluss für diesen Platz auszahlen würde
-    const { coins, rankPoints: rankPts } = payoutForPlace(payout, placement);
+    const { coins, rankPoints: rankPts } = capRankPoints(payoutForPlace(payout, placement), withRankPoints);
     const user    = userMap.get(r.userId);
     return {
       placement,

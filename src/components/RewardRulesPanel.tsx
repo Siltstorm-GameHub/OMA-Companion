@@ -7,7 +7,7 @@ import CoinIcon from "@/components/CoinIcon";
 import RankPointsIcon from "@/components/RankPointsIcon";
 import { NumberInput } from "@/components/ui/NumberInput";
 import {
-  MAX_POLLS_PER_EVENT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
+  MAX_POLLS_PER_EVENT, RANK_POINTS_MIN_HINT, participationCoinsFor, participationRankPointsFor, rewardsPlacement, PLACEMENT_RANK_PLACES,
   REWARD_EVENT_TYPE_LABEL, SPECIAL_BONUS_FACTOR, SPECIAL_LIMITS,
   hasWinnerFor, placementRewardFor, pollWinnerRewardFor, rewardEventTypeOf, seasonBonusAllowed, seasonBonusPayout, spectatorRewardFor, voteRewardFor,
   POLL_WINNER_COINS, POLL_WINNER_RANK_POINTS,
@@ -75,6 +75,7 @@ export default function RewardRulesPanel(p: RewardRulesPanelProps) {
           Die Werte gelten für alle Events dieses Typs und werden beim Abschluss automatisch ausgezahlt.
           {isSpecial ? " Bei Specials sind einzelne Werte einstellbar (siehe unten)." : editPollWinner ? " Bei Turnier-Reihen kannst du die Belohnung für Umfragesieger senken (siehe unten)." : " Sie lassen sich nicht ändern."}
         </p>
+        <p className="mt-1 text-xs text-subtle">{RANK_POINTS_MIN_HINT}</p>
         {isSpecial && (
           <p className="mt-1.5 text-xs font-semibold text-amber-300">
             ⭐ Special-Bonus: Alle Münzen und Rang-Punkte werden beim Auszahlen ×{SPECIAL_BONUS_FACTOR} genommen — auch die eingestellten Werte.

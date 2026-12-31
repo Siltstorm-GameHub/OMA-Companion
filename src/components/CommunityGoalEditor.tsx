@@ -155,7 +155,7 @@ export default function CommunityGoalEditor({
               : value.scope === "solo" ? "Belohnt wird jeder, der die Marke selbst erreicht."
               : "Belohnt wird jeder, der etwas beigetragen hat, sobald alle zusammen die Marke erreichen."}
             {avg
-              ? " Ausgezahlt wird am Ende des Zeitraums, wenn der Durchschnitt dann passt."
+              ? " Ausgezahlt wird am Ende des Zeitraums (bei einer Challenge mit dem Abschluss), wenn der Durchschnitt dann passt."
               : " Bei 25 %, 50 %, 75 % und 100 % bekommen alle Teilnehmer eine Meldung."}
           </p>
           <div>
@@ -167,7 +167,7 @@ export default function CommunityGoalEditor({
           {needsEndHint && (
             <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.07] px-3 py-2 text-xs text-amber-200">
               Das Event hat kein Ende. Dann wird {avg ? "das Durchschnitts-Ziel" : "der Endstand"} erst beim Abschluss des Events
-              abgerechnet. Mit einem Enddatum (Grunddaten) passiert das automatisch zum Schluss des Zeitraums.
+              abgerechnet. Mit einem Enddatum (Grunddaten) passiert das automatisch zum Schluss des Zeitraums, bei einer Challenge weiterhin mit dem Abschluss.
             </p>
           )}
 
@@ -219,7 +219,7 @@ export default function CommunityGoalEditor({
                   {avg && (
                     <p className="text-xs text-gray-500 mt-1.5">
                       Je Teilnehmer zählt der Ø seiner Einträge, daraus wird der gemeinsame Ø gebildet. Jeder zählt gleich viel,
-                      egal wie oft er meldet. Abgerechnet wird am Ende des Zeitraums.
+                      egal wie oft er meldet. Abgerechnet wird am Ende des Zeitraums, bei einer Challenge mit dem Abschluss.
                     </p>
                   )}
                 </div>
@@ -243,7 +243,7 @@ export default function CommunityGoalEditor({
                 <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer select-none">
                   <input type="checkbox" checked={value.announceResult} onChange={e => set({ announceResult: e.target.checked })} className="rounded mt-0.5" />
                   <span>
-                    Endstand am Ende des Zeitraums melden
+                    Endstand melden, wenn abgerechnet wird
                     <span className="block text-xs text-gray-500">Auch wenn das Ziel verfehlt wurde („Knapp verfehlt, uns fehlten 4 %“).</span>
                   </span>
                 </label>

@@ -7,6 +7,7 @@
 // erreicht, bekommt jeder mit mindestens `minContribution` die Belohnung. Idempotent über finalizedAt.
 
 import { prisma } from "@/lib/prisma";
+import { rankPointsAllowed } from "@/lib/reward-rules";
 import { notifyUsers } from "@/lib/notify-dispatch";
 import { COIN_PREFIX, RANK_PREFIX } from "@/lib/points";
 
@@ -154,13 +155,15 @@ export async function finalizeDueBlocksChallenges(now: Date = new Date()): Promi
 
     const qualified = list.filter((r) => r.value >= Math.max(1, c.minContribution));
     const unit = METRIC_LABEL[metric];
+    // Rang-Punkte wie bei allen Events erst ab 3 Teilnehmenden (lib/reward-rules.ts)
+    const rankPoints = rankPointsAllowed(list.filter((r) => r.value > 0).length) ? c.rewardRankPoints : 0;
     for (const r of qualified) {
-      if (succeeded) await payReward(r.userId, c.rewardCoins, c.rewardRankPoints, `OMA Blocks Challenge: ${event.title}`);
+      if (succeeded) await payReward(r.userId, c.rewardCoins, rankPoints, `OMA Blocks Challenge: ${event.title}`);
       await notifyUsers([r.userId], "event_personal", {
         title: succeeded ? `Challenge geschafft: ${event.title}` : `Challenge knapp verfehlt: ${event.title}`,
         body: succeeded
           ? `Die Community hat ${total.toLocaleString("de-DE")} ${unit} geschafft — dein Beitrag: ${r.value.toLocaleString("de-DE")}.` +
-            (c.rewardCoins || c.rewardRankPoints ? ` Deine Belohnung: ${rewardText(c.rewardCoins, c.rewardRankPoints)}.` : "")
+            (c.rewardCoins || rankPoints ? ` Deine Belohnung: ${rewardText(c.rewardCoins, rankPoints)}.` : "")
           : `${total.toLocaleString("de-DE")} von ${c.goal.toLocaleString("de-DE")} ${unit} — danke für deine ${r.value.toLocaleString("de-DE")}!`,
         url: `/tournament/${event.id}`,
       });

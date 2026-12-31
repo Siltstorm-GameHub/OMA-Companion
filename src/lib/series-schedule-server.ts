@@ -5,7 +5,8 @@
 // angelegt und angekündigt. Ausgelöst vom täglichen Cron (event-reminders), beim Anlegen der Reihe und
 // beim Speichern der Planung. Reihen ohne Ablaufart (alte Planung, noch nicht umgestellt) bekommen
 // bewusst keine neuen Termine, bis die Ablaufart in den Reihen-Einstellungen festgelegt ist.
-// Abgeschlossen werden Termine weiter vom Admin (Prüfung der Meldungen, Sieger, Auszahlung).
+// Abgeschlossen werden Termine von den Verwaltern, Runden auf Wunsch automatisch (lib/challenge-auto-complete.ts).
+// Wer erst nach dem Anlegen einer Runde einsteigt, kommt über lib/series-carry.ts in die schon angelegten.
 
 import { prisma } from "@/lib/prisma";
 import { parseSchedule, planUpcoming } from "@/lib/series-schedule";

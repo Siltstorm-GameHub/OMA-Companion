@@ -147,8 +147,12 @@ function SubmissionTimeline({ s }: { s: MySubmission }) {
   );
 }
 
+const LOCKED_TEXT = "Die aktive Eventphase ist abgeschlossen — keine Änderungen mehr möglich.";
+
+const PROOF_REQUIRED_TEXT = "Hier zählt ein Ergebnis nur mit Screenshot. Bitte lade einen hoch.";
+
 export function MatchForm({
-  eventId, m, subject, s, statFields, locked, beforeSubmit, bare = false, statStep = "1", scoreFactors = [], pointsCfg = null,
+  eventId, m, subject, s, statFields, locked, lockedText = LOCKED_TEXT, proofRequired = false, beforeSubmit, bare = false, statStep = "1", scoreFactors = [], pointsCfg = null,
 }: {
   /** Multiplikator-Regeln (z.B. Rolle, Wellen), die der Spieler wählen muss, und die Eventpunkte-Konfiguration für die Vorschau */
   scoreFactors?: ScoreFactor[];
@@ -164,6 +168,10 @@ export function MatchForm({
   s: MySubmission | null;
   statFields: string[];
   locked: boolean;
+  /** Warum gesperrt (Standard: Eventphase abgeschlossen), z. B. Meldefrist einer Challenge vorbei */
+  lockedText?: string;
+  /** Ergebnisse zählen nur mit Screenshot (Challenge mit automatischem Abschluss) */
+  proofRequired?: boolean;
 }) {
   const router = useRouter();
   const initialStats: Record<string, number> = s?.statsJson ? JSON.parse(s.statsJson) : {};
@@ -243,6 +251,7 @@ export function MatchForm({
   async function submit() {
     if (askAdvancer && m.leg !== 2 && !advancerId) return toast.error("Gleichstand im K.O.-Spiel: bitte angeben, wer nach Elfmeterschießen weiterkommt");
     if (factorError) return toast.error(factorError);
+    if (proofRequired && urls.length === 0) return toast.error(PROOF_REQUIRED_TEXT);
     if (!(await beforeSubmit())) return;
     setBusy(true);
     try {
@@ -370,7 +379,7 @@ export function MatchForm({
         </div>
       )}
 
-      {locked && <p className="text-xs text-subtle">Die aktive Eventphase ist abgeschlossen — keine Änderungen mehr möglich.</p>}
+      {locked && <p className="text-xs text-subtle">{lockedText}</p>}
       {!locked && (s?.status === "approved" || s?.status === "corrected") && !open && (
         <p className="text-xs text-subtle">Bis zum Abschluss der aktiven Eventphase kannst du die Meldung korrigieren — sie wird dann erneut von einem Verwalter geprüft.</p>
       )}
@@ -450,11 +459,12 @@ export function MatchForm({
               )}
             </Step>
 
-            <Step n={2} title="Nachweis (optional, max. 4)" done={urls.length > 0}>
+            <Step n={2} title={proofRequired ? "Screenshot (nötig, max. 4)" : "Nachweis (optional, max. 4)"} done={urls.length > 0}>
               <ProofUploader value={urls} onChange={setUrls} />
               <p className="text-xs text-muted">
                 {urls.length > 0
                   ? "Mit Screenshot ist das Ergebnis sofort sichtbar."
+                  : proofRequired ? PROOF_REQUIRED_TEXT
                   : m.isDuel
                     ? "Ohne Screenshot zählt es erst, wenn dein Gegner bestätigt oder ein Verwalter es prüft."
                     : "Ohne Screenshot zählt es erst, wenn ein Verwalter es geprüft hat."}
@@ -475,7 +485,7 @@ export function MatchForm({
                 disabled={busy}
                 className="w-full sm:w-auto min-h-11 px-5 rounded-control bg-primary hover:bg-primary-hover text-primary-ink text-sm font-bold disabled:opacity-50"
               >
-                {busy ? "Sende…" : s ? "Meldung aktualisieren" : urls.length > 0 ? "Ergebnis senden" : "Ohne Screenshot senden"}
+                {busy ? "Sende…" : s ? "Meldung aktualisieren" : urls.length > 0 || proofRequired ? "Ergebnis senden" : "Ohne Screenshot senden"}
               </button>
             </div>
           </div>
@@ -486,20 +496,22 @@ export function MatchForm({
 }
 
 /** Kurzer Hinweis zum Melden, Details zum Aufklappen. Einen Gegner, der bestätigt, gibt es nur im 1v1. */
-export function ReportHint({ isDuel }: { isDuel: boolean }) {
+export function ReportHint({ isDuel, proofRequired = false }: { isDuel: boolean; proofRequired?: boolean }) {
+  // Challenge mit automatischem Abschluss: es braucht keine Prüfung, damit ein Ergebnis zählt
+  const final = proofRequired ? "wenn die Challenge abgeschlossen wird oder ein Verwalter es vorher geprüft hat" : "wenn ein Verwalter es geprüft hat";
   return (
     <details className="text-xs text-subtle group">
       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         {isDuel
           ? "Mit Screenshot ist es sofort sichtbar, ohne erst nach Bestätigung. Bestätigt dein Gegner, gilt es sofort, sonst prüft ein Verwalter."
-          : "Mit Screenshot ist es sofort sichtbar. Endgültig gilt es, sobald ein Verwalter es geprüft hat."}{" "}
+          : `Mit Screenshot ist es sofort sichtbar. Endgültig gilt es, ${final}.`}{" "}
         <span className="text-primary-fg group-open:hidden">Mehr</span>
       </summary>
       <p className="mt-1">
         Du kannst dein Ergebnis oder das eines anderen Spielers eintragen. Bis es endgültig ist, steht es als „vorläufig“ da.
         {isDuel
           ? "Endgültig wird es, wenn beide Spieler dasselbe melden (bzw. dein Gegner bestätigt) oder ein Verwalter es geprüft hat."
-          : "Endgültig wird es, wenn ein Verwalter es geprüft hat."}{" "}
+          : `Endgültig wird es, ${final}.`}{" "}
         Erst dann gibt es Punkte.
         Danach sehen die anderen Teilnehmer dieses Events die Screenshots — achte darauf, dass keine privaten Daten darauf stehen.
         Screenshots werden nach einiger Zeit automatisch gelöscht.
@@ -518,7 +530,7 @@ const MULTI = "__multi__";
  * werden übersprungen.
  */
 function MultiForm({
-  eventId, m, userId, submissions, statFields, locked, beforeSubmit, statStep = "1", scoreFactors = [],
+  eventId, m, userId, submissions, statFields, locked, lockedText = LOCKED_TEXT, proofRequired = false, beforeSubmit, statStep = "1", scoreFactors = [],
 }: {
   scoreFactors?: ScoreFactor[];
   statStep?: string;
@@ -529,6 +541,10 @@ function MultiForm({
   submissions: MySubmission[];
   statFields: string[];
   locked: boolean;
+  /** Warum gesperrt (Standard: Eventphase abgeschlossen), z. B. Meldefrist einer Challenge vorbei */
+  lockedText?: string;
+  /** Ergebnisse zählen nur mit Screenshot (Challenge mit automatischem Abschluss) */
+  proofRequired?: boolean;
 }) {
   const router = useRouter();
   // Vorbelegung mit eigenen bisherigen Meldungen für diese Spieler
@@ -549,6 +565,7 @@ function MultiForm({
     if (filled.length === 0) return toast.error("Bitte für mindestens einen Spieler Werte eintragen");
     const incomplete = filled.filter(p => missingChoiceText(scoreFactors, rows[p.id]));
     if (incomplete.length > 0) return toast.error(`${missingChoiceText(scoreFactors, rows[incomplete[0].id])} (${incomplete.map(uname).join(", ")})`);
+    if (proofRequired && urls.length === 0) return toast.error(PROOF_REQUIRED_TEXT);
     if (!(await beforeSubmit())) return;
     setBusy(true);
     let ok = 0;
@@ -576,7 +593,7 @@ function MultiForm({
     }
   }
 
-  if (locked) return <p className="text-xs text-subtle">Die aktive Eventphase ist abgeschlossen — keine Änderungen mehr möglich.</p>;
+  if (locked) return <p className="text-xs text-subtle">{lockedText}</p>;
 
   return (
     <div className="rounded-xl border border-line p-3 space-y-3">
@@ -618,7 +635,7 @@ function MultiForm({
       </div>
 
       <div>
-        <p className="text-xs text-muted mb-1">Nachweis (Screenshots, max. 4) — gilt für alle eingetragenen Spieler</p>
+        <p className="text-xs text-muted mb-1">{proofRequired ? "Screenshots (nötig, max. 4)" : "Nachweis (Screenshots, max. 4)"} — gilt für alle eingetragenen Spieler</p>
         <ProofUploader value={urls} onChange={setUrls} />
       </div>
 
@@ -639,6 +656,8 @@ export default function MatchResultSubmit({
   submissions,
   statFields,
   locked,
+  lockedText,
+  proofRequired = false,
   startAt,
   statStep = "1",
   scoreFactors = [],
@@ -655,6 +674,10 @@ export default function MatchResultSubmit({
   submissions: MySubmission[];
   statFields: string[];
   locked: boolean;
+  /** Warum gesperrt (Standard: Eventphase abgeschlossen), z. B. Meldefrist einer Challenge vorbei */
+  lockedText?: string;
+  /** Ergebnisse zählen nur mit Screenshot (Challenge mit automatischem Abschluss) */
+  proofRequired?: boolean;
   /** Event-Start (ISO) — vorher eingetragene Ergebnisse lösen eine Warnung aus */
   startAt?: string;
 }) {
@@ -705,7 +728,7 @@ export default function MatchResultSubmit({
 
       {expanded && (
         <div className="px-4 pb-4 space-y-3">
-          <ReportHint isDuel={match.isDuel} />
+          <ReportHint isDuel={match.isDuel} proofRequired={proofRequired} />
 
           <div className={`grid gap-2 ${match.isDuel ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
             <label className="text-xs text-muted space-y-1">
@@ -753,6 +776,8 @@ export default function MatchResultSubmit({
               scoreFactors={scoreFactors}
               statStep={statStep}
               locked={locked}
+              lockedText={lockedText}
+              proofRequired={proofRequired}
               beforeSubmit={guardEarly}
             />
           ) : (
@@ -767,6 +792,8 @@ export default function MatchResultSubmit({
               pointsCfg={pointsCfg}
               statStep={statStep}
               locked={locked}
+              lockedText={lockedText}
+              proofRequired={proofRequired}
               beforeSubmit={guardEarly}
             />
           )}

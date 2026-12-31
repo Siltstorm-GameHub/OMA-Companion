@@ -5,6 +5,7 @@ import { ChevronLeft } from "@/components/icons";
 import { CheckCircle2, Vote, AlertTriangle } from "@/components/icons";
 import { useEventComplete } from "./useEventComplete";
 import { formatBerlinDateTime } from "@/lib/time";
+import { RANK_POINTS_MIN_HINT } from "@/lib/reward-rules";
 import type { Props } from "./complete-shared";
 import CompleteParticipants from "./CompleteParticipants";
 import CompletePlacement from "./CompletePlacement";
@@ -15,7 +16,7 @@ import CompletePolls from "./CompletePolls";
  *  Zustand und Aktionen in ./useEventComplete.tsx, die Abschnitte in ./Complete*.tsx, Bausteine in ./complete-shared.tsx. */
 export default function EventCompleteClient(props: Props) {
   const ctx = useEventComplete(props);
-  const { lines, effectiveSpectatorCoins, notHeld, noMatchPlayed, completeNotHeld } = ctx;
+  const { withRankPoints, tookPart, lines, effectiveSpectatorCoins, notHeld, noMatchPlayed, completeNotHeld } = ctx;
   const { eventId, pendingSubmissions, matchCheck, predictionInfo, rewardHistory, rewardsCapped, absentPlayers, actionSummary, pollAutoEnd, eventTitle, seriesId, seriesIcon, registeredUsers, spectatorUsers, spectatorRewardJson, isMod, hasPlacement, ConfirmDialogElement, timingWarning, isPollOnly, isFinishedSummary, mvpUserId, spectatorAttended, rankingDirty, excludedUsers, loading, pollWinners, canDeferPoll, pollPhasePending, totals, handleConfirm, backHref, pageTitle, hasExtras, hasPolls, steps, noRanking, mainLabel, nameOf } = ctx;
 
   return (
@@ -53,6 +54,13 @@ export default function EventCompleteClient(props: Props) {
             <p className="text-xs text-amber-200/80 whitespace-pre-line mt-0.5">{timingWarning.description?.split("\n\n")[0]}</p>
           </div>
         </div>
+      )}
+
+      {!withRankPoints && !notHeld && (
+        <p className="rounded-control border border-line-strong bg-surface-2 px-4 py-3 text-sm text-fg">
+          <span className="font-semibold">Keine Rang-Punkte: {tookPart === 1 ? "nur 1 Teilnehmender" : `${tookPart} Teilnehmende`}.</span>{" "}
+          <span className="text-muted">{RANK_POINTS_MIN_HINT}</span>
+        </p>
       )}
 
       {/* Offene Screenshot-/Ergebnis-Meldungen: erst prüfen, dann abschließen */}

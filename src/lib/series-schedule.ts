@@ -18,6 +18,7 @@
 // damit User sich früh anmelden und Admins Spiel/Ziel vorab am Termin planen können.
 // Alle Wanduhrzeiten sind Europe/Berlin (lib/time.ts) — die Zeitumstellung verschiebt nichts.
 
+import { sanitizeReportGrace } from "./report-grace";
 import { fromDatetimeLocalBerlin, getBerlinDateParts } from "./time";
 
 export type ScheduleMode = "termine" | "runden";
@@ -48,6 +49,10 @@ export type SeriesSchedule = {
   end: ScheduleEnd;
   /** Nur "termine": ausgefallene Plätze — werden nie (neu) angelegt */
   skippedSlots: number[];
+  /** Nur "runden": Meldefrist in Stunden nach dem Ende jeder Runde (lib/report-grace.ts), null = bis zum Abschluss */
+  reportGraceHours: number | null;
+  /** Nur "runden": Runden nach Meldefrist und Prüfzeit automatisch abschließen (lib/challenge.ts) — setzen nur Mods */
+  autoComplete: boolean;
 };
 
 export const SCHEDULE_MODES: ScheduleMode[] = ["termine", "runden"];
@@ -161,6 +166,8 @@ export function defaultSchedule(mode: ScheduleMode, anchor: Date = new Date()): 
     carryParticipants: mode === "runden",
     end: { type: "none" },
     skippedSlots: [],
+    reportGraceHours: null,
+    autoComplete: false,
   };
 }
 
@@ -189,6 +196,8 @@ export function sanitizeSchedule(raw: unknown): SeriesSchedule | null {
     aheadCount: clampInt(r.aheadCount, 1, MAX_AHEAD, mode === "termine" ? 3 : 2),
     carryParticipants: r.carryParticipants === true,
     end, skippedSlots,
+    reportGraceHours: mode === "runden" ? sanitizeReportGrace(r.reportGraceHours) : null,
+    autoComplete: mode === "runden" && r.autoComplete === true,
   };
 }
 

@@ -17,7 +17,8 @@ import Link from "next/link";
 import { Clock, Users, ChevronDown, CalendarPlus, Lock, Gamepad2, MessageCircle } from "@/components/icons";
 import { GateButton } from "@/components/GuestGate";
 import { ArrowLeft, Swords, Vote, EyeOff, Clapperboard, Settings, ExternalLink } from "@/components/icons";
-import { isLateReportPhase, isPeriodEvent, lateJoinOpen, periodInfo } from "@/lib/event-period";
+import { autoCompleteAt, autoCompletes, formatReportDeadline, holdState, isAfterChallengeEnd, isChallenge, lateJoinOpen, reportDeadline, reportDeadlinePassed } from "@/lib/challenge";
+import { isPeriodEvent, periodInfo } from "@/lib/event-period";
 import { waitlistPosition } from "@/lib/event-waitlist";
 import RulesSection from "@/components/RulesSection";
 import RankedAvatar from "@/components/RankedAvatar";
@@ -173,7 +174,7 @@ export default async function TournamentDetailPage({
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true, category: true, registrationGateJson: true } },
+      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true, scheduleJson: true, category: true, registrationGateJson: true } },
       streamingPartners: { include: { partner: { include: { user: { select: { id: true } } } } } },
       blocksTournament: { select: { stage: true } },
       blocksChallenge: { select: { id: true } },
@@ -331,10 +332,20 @@ export default async function TournamentDetailPage({
   // geht nach Start, Auslosung oder Abschluss nicht mehr (gleiche Regeln wie lib/event-registration.ts)
   const regNow = new Date();
   const regStarted = event.startAt <= regNow;
-  // Challenge-Reihe: Runde nimmt bis zum Abschluss durch die Verwalter Einsteiger und Ergebnisse an
+  // Challenge (einzeln oder Runde einer Reihe): nimmt bis zum Abschluss bzw. zur Meldefrist Einsteiger und
+  // Ergebnisse an (lib/challenge.ts)
   const isChallengeRound = event.series?.scheduleMode === "runden";
-  const regPeriodOpen = lateJoinOpen(event, isChallengeRound, regNow);
-  const lateReportPhase = isLateReportPhase(event, isChallengeRound, regNow);
+  const regPeriodOpen = lateJoinOpen(event, regNow);
+  const lateReportPhase = isAfterChallengeEnd(event, regNow) && ["open", "active", "closed"].includes(event.status);
+  const reportUntil = reportDeadline(event);
+  const reportOver = reportDeadlinePassed(event, regNow);
+  // Automatischer Abschluss (lib/challenge-auto-complete.ts): Ergebnisse zählen nur mit Screenshot
+  const proofRequired = autoCompletes(event);
+  const autoAt = ["none", "busy"].includes(holdState(event.autoCompleteHold, regNow).kind) ? autoCompleteAt(event) : null;
+  // Nach der Meldefrist tragen nur noch die Verwalter Ergebnisse ein
+  const reportLocked = isParticipantEditLocked(event) || (reportOver && !canManage);
+  const reportLockedText = !isParticipantEditLocked(event) && reportUntil
+    ? `Ergebnisse konntest du bis ${formatReportDeadline(reportUntil)} Uhr melden, die Frist ist vorbei.` : undefined;
   const deadlinePassed = !!event.registrationClosesAt && event.registrationClosesAt <= regNow;
   // Ausgelost (1-gegen-1-Spielplan steht): neue Spieler kämen nicht mehr in den Spielplan
   const isDrawn = isDrawFormat(event.format) && event.matches.length > 0;
@@ -1059,7 +1070,7 @@ export default async function TournamentDetailPage({
     if (myPendingVote) {
       return { dock: true, node: <a href="#abstimmung" className={buttonClasses("primary", "md")}><Vote className="size-4" /> Abstimmen</a> };
     }
-    if (pagePhase === "live" && reportMatches.length > 0) {
+    if (pagePhase === "live" && reportMatches.length > 0 && !reportLocked) {
       return { dock: true, node: <a href={myOpenReport ? "#dein-match" : "#ergebnis-melden"} className={buttonClasses("primary", "md")}><Swords className="size-4" /> Ergebnis melden</a> };
     }
     if (pagePhase === "after" && isRegistered) {
@@ -1157,7 +1168,7 @@ export default async function TournamentDetailPage({
         tone: "teal", glyph: "swords",
         title: duel && opponents.length > 0 ? `Dein Match gegen ${opponents.join(", ")}` : `Dein nächstes Spiel: ${myOpenMatch.label}`,
         text: [duel ? myOpenMatch.label : null, when].filter(Boolean).join(" · ") || undefined,
-        action: jumpBtn("dein-match", pagePhase === "live" ? "Ergebnis melden" : "Zum Match", pagePhase === "live" ? "primary" : "secondary"),
+        action: jumpBtn("dein-match", pagePhase === "live" && !reportLocked ? "Ergebnis melden" : "Zum Match", pagePhase === "live" && !reportLocked ? "primary" : "secondary"),
       };
     }
     if (myKo.kind === "eliminated") {
@@ -1578,7 +1589,9 @@ export default async function TournamentDetailPage({
               userId={userId}
               statFields={event.statFields ? JSON.parse(event.statFields) : []}
               statStep={format === "avg_stats" ? "0.01" : "1"}
-              locked={isParticipantEditLocked(event)}
+              locked={reportLocked}
+              lockedText={reportLockedText}
+              proofRequired={proofRequired}
               startAt={event.startAt.toISOString()}
               nextHint={myNextHint}
               scoreFactors={scoreFactors}
@@ -1695,7 +1708,7 @@ export default async function TournamentDetailPage({
         {communityGoalProgress && (
           <CommunityGoalCard progress={communityGoalProgress} participants={mergedParticipants} userId={userId}
             pace={communityGoalPace} rewardCoins={communityGoal?.rewardCoins}
-            settled={communityGoalSettled} streak={parseGoalState(event.goalStateJson).streak ?? null} />
+            settlesOnCompletion={isChallenge(event)} settled={communityGoalSettled} streak={parseGoalState(event.goalStateJson).streak ?? null} />
         )}
         {isFfa && (
           <FfaView
@@ -1743,7 +1756,9 @@ export default async function TournamentDetailPage({
               submissions={mySubmissions}
               statFields={event.statFields ? JSON.parse(event.statFields) : []}
               statStep={format === "avg_stats" ? "0.01" : "1"}
-              locked={isParticipantEditLocked(event)}
+              locked={reportLocked}
+              lockedText={reportLockedText}
+              proofRequired={proofRequired}
               startAt={event.startAt.toISOString()}
               scoreFactors={scoreFactors}
               pointsCfg={turnierpunkteCfg}
@@ -1846,13 +1861,13 @@ export default async function TournamentDetailPage({
   ) : null;
   const howToNode = null;
 
-  // ── "Spiel, wann du willst": jeder spielt für sich und meldet selbst (lib/own-time.ts) — solange der Zeitraum läuft ──
+  // ── Challenge: jeder spielt für sich und meldet selbst (lib/own-time.ts) — solange der Zeitraum läuft ──
   const ownTimeNode = event.endAt && event.endAt > regNow && !gamePhaseComplete
     && ["open", "active", "closed"].includes(event.status) && isOwnTimeEvent(event) ? (
     <div className="mb-3 flex items-start gap-2.5 rounded-card border border-line bg-surface px-4 py-3">
       <Clock className="mt-0.5 size-4 shrink-0 text-primary-fg" />
       <p className="text-sm text-muted">
-        <span className="font-semibold text-fg">{OWN_TIME_LABEL}.</span> {ownTimeText({ endAt: event.endAt, format: event.format })}
+        <span className="font-semibold text-fg">{OWN_TIME_LABEL}.</span> {ownTimeText({ endAt: event.endAt, format: event.format, deadline: reportUntil })}
       </p>
     </div>
   ) : null;
@@ -1908,13 +1923,17 @@ export default async function TournamentDetailPage({
         </p>
       )}
 
-      {/* ── Challenge-Runde vorbei, noch nicht abgeschlossen: Ergebnisse nachreichen ── */}
+      {/* ── Challenge vorbei, noch nicht abgeschlossen: Ergebnisse nachreichen (bis zur Meldefrist) ── */}
       {lateReportPhase && !isCancelled && (
         <div className="rounded-card px-4 py-3 mb-5 border border-primary/30 bg-primary-soft">
           <p className="text-sm text-fg">
-            <span className="font-semibold text-primary-fg">Der Zeitraum dieser Runde ist vorbei.</span>{" "}
-            Ergebnisse kannst du noch nachreichen, bis die Runde abgeschlossen wird.
-            {!isRegistered && " Dafür einfach nachträglich einsteigen."}
+            <span className="font-semibold text-primary-fg">{isChallengeRound ? "Der Zeitraum dieser Runde ist vorbei." : "Der Zeitraum dieser Challenge ist vorbei."}</span>{" "}
+            {reportOver ? `Auch die Frist zum Melden ist um. ${!autoAt ? "Jetzt schließt die Event-Leitung ab."
+              : autoAt > regNow ? `Die Ergebnisse werden noch geprüft, abgeschlossen wird am ${formatReportDeadline(autoAt)} Uhr.`
+              : "Gleich steht das Ergebnis fest."}` : <>
+              Ergebnisse kannst du noch nachreichen{reportUntil ? `, bis ${formatReportDeadline(reportUntil)} Uhr` : ""}.
+              {!isRegistered && !joinClosed && " Dafür einfach nachträglich einsteigen."}
+            </>}
           </p>
         </div>
       )}

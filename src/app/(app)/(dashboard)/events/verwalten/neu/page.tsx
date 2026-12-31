@@ -54,6 +54,9 @@ async function loadTemplate(eventId: string): Promise<EventTemplate | null> {
     discordChannelId: e.discordChannelId ?? "",
     // Nur aktive Reihen anbieten — beendete Reihen tauchen in der Auswahl nicht auf
     seriesId: e.seriesId && e.series?.status === "active" ? e.seriesId : null,
+    reportGraceHours: e.reportGraceHours,
+    // Setzen dürfen das nur Mods — der Assistent lässt es sonst weg, der Server auch
+    autoComplete: e.autoComplete,
     registrationLocked: e.registrationLocked,
     registrationGate: parseGate(e.registrationGateJson),
     omaOriginal: e.omaOriginal,

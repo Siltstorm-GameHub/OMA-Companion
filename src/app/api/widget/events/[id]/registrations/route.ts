@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWidgetKey } from "@/lib/widgetAuth";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { markApprovedByManager } from "@/lib/registration-requests";
 
 /**
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (existing) return NextResponse.json({ error: "Bereits angemeldet" }, { status: 409 });
 
   await prisma.eventRegistration.create({ data: { userId, eventId, role: registrationRole } });
-  if (registrationRole === "player") await markApprovedByManager(eventId, [userId], null);
+  if (registrationRole === "player") {
+    await markApprovedByManager(eventId, [userId], null);
+    await carryToLaterRounds(eventId, [userId]);
+  }
   return NextResponse.json({ success: true }, { status: 201 });
 }

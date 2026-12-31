@@ -12,6 +12,9 @@
 //   Special (special)        — Sieger wählbar, nur Mods/Admins
 //
 // Pro Event:
+//   - Rang-Punkte gibt es nur, wenn mindestens 3 Spieler wirklich dabei waren (MIN_PLAYERS_FOR_RANK_POINTS,
+//     seit 31.12.2026). Darunter entfallen alle Rang-Punkte des Events (Teilnahme, Platzierung, Zuschauer,
+//     Umfragen); Münzen und Tabellenpunkte bleiben. Der Saisonbonus einer Reihe ist davon nicht betroffen.
 //   - Teilnahme: 20 Münzen für jeden Spieler (und bei Specials jeden anwesenden Zuschauer).
 //   - Ohne Sieger: zusätzlich 1 Rang-Punkt fürs Mitmachen (Spieler, nicht Zuschauer).
 //   - Mit Sieger (Turnier, Special): Platz 1–10 = 10…1 Rang-Punkte, ab Platz 11 nichts;
@@ -42,6 +45,20 @@ export const REWARD_EVENT_TYPE_LABEL: Record<RewardEventType, string> = {
   training: "Training",
   special: "Special",
 };
+
+/** So viele Spieler müssen wirklich mitgemacht haben (Personen, auch im Team-Modus; Zuschauer zählen nicht),
+ *  damit ein Event Rang-Punkte bringt. Gilt nicht für Münzen und Tabellenpunkte. */
+export const MIN_PLAYERS_FOR_RANK_POINTS = 3;
+export const RANK_POINTS_MIN_HINT = `Rang-Punkte gibt es ab ${MIN_PLAYERS_FOR_RANK_POINTS} Teilnehmenden. Münzen und Tabellenpunkte gibt es immer.`;
+
+export function rankPointsAllowed(playersTookPart: number): boolean {
+  return playersTookPart >= MIN_PLAYERS_FOR_RANK_POINTS;
+}
+
+/** Belohnung ohne ihre Rang-Punkte, wenn zu wenige dabei waren */
+export function capRankPoints<T extends { rankPoints: number }>(r: T, allowed: boolean): T {
+  return allowed ? r : { ...r, rankPoints: 0 };
+}
 
 export const PARTICIPATION_COINS = 20;
 export const SPECTATOR_COINS = 20;
@@ -341,6 +358,8 @@ export type EventRewardInput = {
   /** Bekommen keine Platzierungs-Belohnung (bleiben aber im Ranking und verschieben die Plätze nicht) */
   ineligible?: Set<string>;
   special?: SpecialRewards;
+  /** false = zu wenige Teilnehmende (rankPointsAllowed): nur Münzen, keine Rang-Punkte */
+  rankPoints?: boolean;
 };
 
 export type EventRewardResult = {
@@ -358,17 +377,18 @@ export function computeEventRewards(input: EventRewardInput): EventRewardResult 
   const out: EventRewardResult = {
     participationCoins: {}, participationRankPoints: {}, spectatorRewards: {}, placementRewards: {}, places: {},
   };
+  const withRp = input.rankPoints !== false;
   const players = [...new Set(input.players)];
   for (const id of players) out.participationCoins[id] = participationCoinsFor(input.type);
   // 1 Rang-Punkt fürs Mitmachen: ohne Sieger, und bei Spieleabend/Training auch mit Sieger
   const participationRp = participationRankPointsFor(input.type, hasWinner);
-  if (participationRp > 0) {
+  if (withRp && participationRp > 0) {
     for (const id of players) out.participationRankPoints[id] = participationRp;
   }
   if (input.type === "special") {
     for (const id of new Set(input.spectators)) {
       if (players.includes(id)) continue;
-      out.spectatorRewards[id] = spectatorRewardFor(input.type);
+      out.spectatorRewards[id] = capRankPoints(spectatorRewardFor(input.type), withRp);
     }
   }
   if (hasWinner) {
@@ -376,7 +396,7 @@ export function computeEventRewards(input: EventRewardInput): EventRewardResult 
     for (const [id, place] of places) {
       out.places[id] = place;
       if (input.ineligible?.has(id)) continue;
-      const r = placementRewardFor(input.type, place, input.special);
+      const r = capRankPoints(placementRewardFor(input.type, place, input.special), withRp);
       if (r.coins > 0 || r.rankPoints > 0) out.placementRewards[id] = r;
     }
   }
@@ -432,6 +452,7 @@ export function describeEventRewards(opts: {
   const vote = voteRewardFor(type, special);
   const win = pollWinnerRewardFor(type, hasWinner, special, opts.pollWinner);
   lines.push(`Umfragen: Abstimmen ${rewardText(vote.coins, vote.rankPoints)} · Sieger ${rewardText(win.coins, win.rankPoints)}`);
+  lines.push(`Rang-Punkte nur ab ${MIN_PLAYERS_FOR_RANK_POINTS} Teilnehmenden`);
   return lines;
 }
 

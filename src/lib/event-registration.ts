@@ -13,7 +13,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { isDrawFormat } from "@/lib/tournaments/draw-plan";
-import { isPeriodEvent, lateJoinOpen } from "@/lib/event-period";
+import { lateJoinOpen, type ReportWindowInput } from "@/lib/challenge";
+import { isPeriodEvent } from "@/lib/event-period";
 import { isEventHidden } from "@/lib/event-visibility";
 import { promoteFromWaitlist } from "@/lib/event-waitlist";
 import { dispatchNotification } from "@/lib/notify-dispatch";
@@ -26,10 +27,8 @@ export type RegistrationBlock = {
   reason: "closed" | "locked" | "squad" | "full" | "hidden" | "deadline" | "spectators_off" | "team" | "approval";
 };
 
-type EventForRegistration = {
+type EventForRegistration = Omit<ReportWindowInput, "series"> & {
   status: string;
-  startAt: Date;
-  endAt: Date | null;
   hidden: boolean;
   approvalStatus: string | null;
   registrationLocked: boolean;
@@ -38,9 +37,8 @@ type EventForRegistration = {
   maxPlayers: number | null;
   spectatorMode: boolean;
   /** Team-Modus: Spieler kommen nur über die Team-Meldung ihres Captains (lib/team-entries.ts) */
-  teamMode?: boolean;
-  series: { registrationLocked: boolean; squadId: string | null; hidden: boolean; scheduleMode?: string | null } | null;
-  completionData?: string | null;
+  teamMode: boolean;
+  series: (NonNullable<ReportWindowInput["series"]> & { registrationLocked: boolean; squadId: string | null; hidden: boolean }) | null;
   /** Turnier schon ausgelost (Spielplan steht) — neue Spieler kämen nicht mehr in den Baum */
   drawn?: boolean;
   /** Bestätigung nötig und noch nicht vorhanden (needsApproval) */
@@ -51,8 +49,8 @@ export const REGISTRATION_SELECT = {
   status: true, startAt: true, endAt: true, hidden: true, approvalStatus: true, registrationLocked: true,
   registrationClosesAt: true, squadId: true, maxPlayers: true, spectatorMode: true, format: true, title: true,
   createdById: true, checkInEnabled: true, completionData: true, teamMode: true,
-  category: true, type: true, game: true, seriesId: true, registrationGateJson: true,
-  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true, category: true, registrationGateJson: true } },
+  category: true, type: true, game: true, seriesId: true, registrationGateJson: true, reportGraceHours: true,
+  series: { select: { registrationLocked: true, squadId: true, hidden: true, scheduleMode: true, scheduleJson: true, fixedGame: true, category: true, registrationGateJson: true } },
 } as const;
 
 /** Gemeinsame Sperren für Spieler und Zuschauer: beendet, unsichtbar/abgelehnt, gesperrt, Anmeldeschluss, Start. */
@@ -67,9 +65,9 @@ export function commonBlock(event: EventForRegistration, now: Date): Registratio
   if (event.registrationClosesAt && now >= event.registrationClosesAt) {
     return { status: 403, error: "Der Anmeldeschluss ist vorbei", reason: "deadline" };
   }
-  // Zeitraum-Events (> 24 h mit Ende, lib/event-period.ts): Einstieg bis zum Ende möglich; Runden einer
-  // Challenge-Reihe bis zum Abschluss (Ergebnisse dürfen nachgereicht werden)
-  const lateJoinAllowed = lateJoinOpen(event, event.series?.scheduleMode === "runden", now);
+  // Zeitraum-Events (> 24 h mit Ende, lib/event-period.ts): Einstieg bis zum Ende möglich; Challenges bis zum
+  // Abschluss bzw. zur Meldefrist (lib/challenge.ts)
+  const lateJoinAllowed = lateJoinOpen(event, now);
   if (event.startAt <= now && !lateJoinAllowed) {
     return { status: 403, error: "Das Event läuft schon, die Anmeldung ist geschlossen", reason: "closed" };
   }

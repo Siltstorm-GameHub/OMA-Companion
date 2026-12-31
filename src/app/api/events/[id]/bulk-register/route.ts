@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEventManager } from "@/lib/roles";
 import { dispatchNotification } from "@/lib/notify-dispatch";
+import { carryToLaterRounds } from "@/lib/series-carry";
 import { markApprovedByManager } from "@/lib/registration-requests";
 
 /**
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await prisma.eventWaitlistEntry.deleteMany({ where: { eventId, userId: { in: addedIds } } });
     // … und gilt als bestätigt, falls das Event eine Bestätigung verlangt
     await markApprovedByManager(eventId, addedIds, manager.id);
+    await carryToLaterRounds(eventId, addedIds);
   }
 
   // Hinweise für den Verwalter

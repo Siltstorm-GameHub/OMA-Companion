@@ -101,6 +101,12 @@ export default function StepEventData({ w }: { w: EventWizard }) {
             className={inputCls} style={inputStyle} />
         </div>
       </div>
+      {w.isPeriod && w.eventType === "tournament" && !w.isBlocksEvent && !w.teamMode && (
+        <p className="text-xs text-subtle -mt-2">
+          Länger als 24 Stunden: Mit den Formaten „Skill-Index-Modus“ und „Durchschnittswerte“ wird daraus eine
+          Challenge. Bis wann Ergebnisse gemeldet werden können, legst du beim Format fest.
+        </p>
+      )}
       {startInPast && (
         <p className="text-xs text-amber-400 -mt-2">
           ⚠️ Der Start liegt in der Vergangenheit — die Selbst-Anmeldung ist dann sofort geschlossen und eine

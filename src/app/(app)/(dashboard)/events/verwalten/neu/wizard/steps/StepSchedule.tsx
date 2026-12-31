@@ -15,7 +15,7 @@ export default function StepSchedule({ w }: { w: EventWizard }) {
   const planTerms = withGenrePlan ? previewTerms(schedule, 12).map(t => ({ startAt: t.startAt.toISOString() })) : [];
   return (
     <div className="space-y-5">
-      <ScheduleEditor value={schedule} onChange={setSchedule} />
+      <ScheduleEditor value={schedule} onChange={setSchedule} canAutoComplete={!w.isCommunity} />
 
       {withGenrePlan && (
         <div className="rounded-control border border-line bg-surface-2 p-3 space-y-2">
@@ -52,7 +52,7 @@ export default function StepSchedule({ w }: { w: EventWizard }) {
           {schedule.mode === "runden" && (
             <p className="text-xs text-subtle mt-2">
               Challenge-Reihe: Jede Runde hat genau ein Match. Teilnehmer tragen ihre Werte selbst ein — eine neue Meldung ersetzt die vorige.
-              Bei „Freie Wertung“, „Skill-Index-Modus“ und „Durchschnittswerte“ startet das Match automatisch mit der Runde.
+              Bei „Skill-Index-Modus“ und „Durchschnittswerte“ startet das Match automatisch mit der Runde.
             </p>
           )}
         </div>

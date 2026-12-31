@@ -4,6 +4,7 @@ import PlaceMedal from "@/components/PlaceMedal";
 import React, { Fragment, useState } from "react";
 import { useScoringInfo } from "./ScoringInfo";
 import type { EventScoringSummary, ScoringRow } from "@/lib/event-scoring-summary";
+import { RANK_POINTS_MIN_HINT } from "@/lib/reward-rules";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { Trophy, Clock, Vote, Eye, CheckCircle2, StickyNote, Flame, Camera } from "@/components/icons";
@@ -904,6 +905,7 @@ function ScoringSummaryList({ summary, avg }: { summary: EventScoringSummary; av
               </li>
             ))}
           </ul>
+          {rewards.some(r => r.rankPoints > 0) && <p className="mt-0.5 text-xs text-subtle">{RANK_POINTS_MIN_HINT}</p>}
         </div>
       )}
     </div>

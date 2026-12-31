@@ -1,8 +1,9 @@
 import { resolveEventChannelId } from "@/lib/event-discord-channel";
+import { HOLD_MANUAL } from "@/lib/challenge";
 import { revertEventCompletion } from "@/lib/revert-event-completion";
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireEventManager } from "@/lib/roles";
-import { computeEventRewards, hasWinnerFor, parsePollWinnerReward, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOfEvent, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
+import { capRankPoints, computeEventRewards, hasWinnerFor, MIN_PLAYERS_FOR_RANK_POINTS, rankPointsAllowed, parsePollWinnerReward, parseSpecialRewards, pollWinnerRewardFor, rewardEventTypeOfEvent, voteRewardFor, type RankedGroup, type Reward } from "@/lib/reward-rules";
 import { eventHasPlacement } from "@/lib/event-placement";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -16,6 +17,7 @@ import { dispatchEventNotification, notifyUsers } from "@/lib/notify-dispatch";
 import { notifyPollResults } from "@/lib/event-poll-notify";
 import { DISCORD_COLORS } from "@/lib/discord-colors";
 import { isPeriodEvent } from "@/lib/event-period";
+import { playedUserIds as playedInRounds } from "@/lib/event-ranking";
 import { expandTeamRanking } from "@/lib/teams-shared";
 import { creditEventQuests } from "@/lib/quests";
 import { checkCommunityGoal } from "@/lib/community-goal-milestones";
@@ -153,7 +155,8 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     await revertEventCompletion(eventId, { includeBaseRewards: true, reasonLabel: "Abschluss aufgehoben" });
     await prisma.event.update({
       where: { id: eventId },
-      data: { status: ev.startAt <= new Date() ? "active" : "open" },
+      // Bewusst aufgehoben: nicht gleich automatisch neu abschließen (lib/challenge-auto-complete.ts)
+      data: { status: ev.startAt <= new Date() ? "active" : "open", autoCompleteHold: HOLD_MANUAL },
     });
     return NextResponse.json({ ok: true });
   } finally {
@@ -547,20 +550,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // (period-rounds.ts / late-join.ts), es braucht also mindestens einen eingetragenen Wert.
   // Sicherung: Gibt es noch gar keinen Mitspieler in Runden (z.B. Ergebnis ohne Runden eingetragen),
   // gilt die Regel nicht — sonst ginge jede Teilnahme leer aus.
-  const needsValue = isPeriodEvent(event);
-  const playedSet = new Set<string>();
-  for (const match of event.matches) {
-    for (const entry of match.entries) {
-      if (!entry.userId) continue;
-      if (!needsValue) { playedSet.add(entry.userId); continue; }
-      if (!entry.statsJson) continue;
-      let parsed: Record<string, unknown> = {};
-      try { parsed = JSON.parse(entry.statsJson) ?? {}; } catch { continue; }
-      const hasValue = Object.entries(parsed).some(([k, v]) =>
-        !k.startsWith("_") && v !== null && v !== "" && Number.isFinite(Number(v)));
-      if (hasValue) playedSet.add(entry.userId);
-    }
-  }
+  const playedSet = playedInRounds(event.matches, isPeriodEvent(event));
   const roundBasedFormat = event.format === "coop_stats" || event.format === "avg_stats";
   // Von Hand als "nicht da" markierte Spieler (Abschluss-Seite) zählen genauso als No-Show
   const absentSet = new Set((body.absentPlayerIds ?? []).filter(id => playerIds.includes(id)));
@@ -610,6 +600,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
     placementRewards?: Record<string, { coins: number; rankPoints: number }>;
     /** 2 = feste Regeln (seit 2026-12): Umfrage-Belohnungen stehen mit im Ledger */
     version?: number;
+    /** Mindestzahl Teilnehmender für Rang-Punkte, nach der abgerechnet wurde (fehlt bei Abschlüssen vor der Regel) */
+    minPlayers?: number;
     pollWinnerRewards?: Record<string, { coins: number; rankPoints: number }>;
     voteRewards?: Record<string, { coins: number; rankPoints: number }>;
   };
@@ -639,7 +631,12 @@ async function completeEvent(req: NextRequest, eventId: string) {
       .filter(g => g.length > 0)
       .map(g => ({ userIds: g, units: g.length }));
   })();
+  // Rang-Punkte nur ab 3 wirklich Teilnehmenden (lib/reward-rules.ts), Disqualifizierte waren dabei und zählen mit.
+  // Vor der Regel abgeschlossene Events behalten ihre Rang-Punkte auch bei Korrekturen und nach der Umfrage.
+  const minPlayersRule = !isReEdit || typeof oldRewardLedger.minPlayers === "number";
+  const withRankPoints = !minPlayersRule || rankPointsAllowed(playerIds.filter(id => !noShowSet.has(id)).length);
   const computedRewards = computeEventRewards({
+    rankPoints: withRankPoints,
     type: rewardType,
     hasWinner: hasPlacement,
     players: playerIds.filter(id => !excludedSet.has(id) && !noShowSet.has(id)),
@@ -724,8 +721,8 @@ async function completeEvent(req: NextRequest, eventId: string) {
   // sie direkt gebucht — die werden beim ersten erneuten Speichern einmalig zurückgebucht (legacyLedger)
   // und danach nach den neuen Regeln neu vergeben.
   const legacyLedger = isReEdit && oldRewardLedger.version !== 2;
-  const pollWinnerReward = pollWinnerRewardFor(rewardType, hasPlacement, specialRewards, parsePollWinnerReward(event.placementRewardsJson));
-  const voteReward = voteRewardFor(rewardType, specialRewards);
+  const pollWinnerReward = capRankPoints(pollWinnerRewardFor(rewardType, hasPlacement, specialRewards, parsePollWinnerReward(event.placementRewardsJson)), withRankPoints);
+  const voteReward = capRankPoints(voteRewardFor(rewardType, specialRewards), withRankPoints);
   const newPollWinnerRewards: Record<string, Reward> = {};
   const addPollWin = (uid: string) => {
     if (pollWinnerReward.coins <= 0 && pollWinnerReward.rankPoints <= 0) return;
@@ -1298,6 +1295,7 @@ async function completeEvent(req: NextRequest, eventId: string) {
       spectatorRewards:   newSpectatorRewards,
       placementRewards:   newPlacementRewards,
       version:            2,
+      ...(minPlayersRule && { minPlayers: MIN_PLAYERS_FOR_RANK_POINTS }),
       pollWinnerRewards:  newPollWinnerRewards,
       voteRewards:        newVoteRewards,
       rewardType,

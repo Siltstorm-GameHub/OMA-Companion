@@ -93,6 +93,22 @@ export const EVENT_PERSONAL_RULES: RuleSeed[] = [
     bodyTemplate: "Zwei Spieler haben unterschiedliche Ergebnisse gemeldet. Bitte anhand der Screenshots prüfen.",
   }),
   personal({
+    key: "challenge_review_started",
+    label: "Verwalter: Prüfzeit einer Challenge",
+    description: "An die Verwalter, wenn die Meldefrist einer Challenge mit automatischem Abschluss vorbei ist. Ab jetzt läuft die Prüfzeit.",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: false,
+    titleTemplate: "Jetzt prüfen: {eventName}",
+    bodyTemplate: "{pendingText} Am {closesAt} Uhr wird automatisch abgeschlossen. Du musst nichts tun, wenn alles passt.",
+  }),
+  personal({
+    key: "challenge_auto_held",
+    label: "Verwalter: Automatischer Abschluss steht",
+    description: "An die Verwalter, wenn eine Challenge nicht automatisch abgeschlossen werden konnte und jemand draufschauen muss.",
+    pushEnabled: true, inAppEnabled: true, discordDmEnabled: true,
+    titleTemplate: "⚠️ Nicht automatisch abgeschlossen: {eventName}",
+    bodyTemplate: "{reason}. Bitte schließ das Event selbst ab oder setz den automatischen Abschluss fort.",
+  }),
+  personal({
     key: "waitlist_promoted",
     label: "Warteliste: Nachgerückt",
     description: "Wenn ein Platz frei wird und der Erste der Warteliste automatisch angemeldet ist.",

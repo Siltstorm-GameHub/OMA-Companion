@@ -309,7 +309,7 @@ model EventSeries {
   // bis die Ablaufart in den Reihen-Einstellungen festgelegt ist. Wechsel nur mit einer neuen Saison.
   scheduleMode           String?
   // JSON: SeriesSchedule { mode, rhythm, monthlyMode, intervalDays, anchorAt, durationMinutes,
-  // aheadCount, carryParticipants, end, skippedSlots } — siehe lib/series-schedule.ts
+  // aheadCount, carryParticipants, end, skippedSlots, reportGraceHours, autoComplete } — siehe lib/series-schedule.ts
   scheduleJson           String?
   // Termin-Vorlage (lib/series-term-template.ts): Einstellungen, die jeder neue Termin übernimmt —
   // JSON { maxPlayers, spectatorMode, spectatorReward: { coins, rankPoints } }. null = vom letzten Termin erben
@@ -401,6 +401,15 @@ model Event {
   registrationGateJson String?
   // Optionaler Anmeldeschluss vor dem Start (z.B. 1 Std vorher für die Auslosung). null = bis zum Start.
   registrationClosesAt DateTime?
+  // Challenge: Meldefrist in Stunden nach endAt (lib/report-grace.ts). null = wie die Reihe bzw. bis zum
+  // Abschluss, -1 = ausdrücklich bis zum Abschluss, 0 = nur bis zum Ende.
+  reportGraceHours     Int?
+  // Challenge: automatisch abschließen (lib/challenge.ts → autoCompletes). null = wie die Reihe bzw. aus
+  autoComplete         Boolean?
+  // Automatischer Abschluss angehalten: "manual" | Fehlertext | "busy:<Zeit>" (läuft gerade). null = nicht angehalten
+  autoCompleteHold     String?
+  // Beginn der Prüfzeit: Verwalter wurden benachrichtigt, ab hier laufen die 48 Stunden
+  autoCompleteNoticeAt DateTime?
   // Check-in vor Turnierstart: Fenster öffnet checkInMinutes vor startAt und schließt mit der Auslosung.
   // Ist es aktiv, werden nur eingecheckte Spieler (EventRegistration.checkedInAt) ausgelost.
   checkInEnabled       Boolean          @default(false)

@@ -7,6 +7,8 @@ import AvgDirectionToggle from "@/components/AvgDirectionToggle";
 import CommunityGoalEditor from "@/components/CommunityGoalEditor";
 import { RESULT_SCORE_FIELD, isResultGoalFormat, supportsCommunityGoal } from "@/lib/community-goal";
 import { inputCls, inputStyle } from "../shared";
+import AutoCompleteField from "@/components/events/AutoCompleteField";
+import ReportGraceField from "@/components/events/ReportGraceField";
 import FormatPicker from "@/components/FormatPicker";
 import type { EventWizard } from "../useEventWizard";
 import { NumberInput } from "@/components/ui/NumberInput";
@@ -33,6 +35,14 @@ export default function StepTournament({ w }: { w: EventWizard }) {
         </p>
         <FormatPicker value={format} onChange={setFormat} />
       </div>
+      )}
+
+      {w.isChallengeEvent && (
+        <div className="rounded-control p-4 border border-primary/20 bg-primary/5 space-y-3">
+          <p className="text-sm text-fg"><span className="font-semibold">Challenge:</span> Jeder spielt im Zeitraum, wann er will, und meldet sein Ergebnis selbst.</p>
+          <ReportGraceField value={w.reportGraceHours} onChange={w.setReportGraceHours} endAt={w.endDate} />
+          {!w.isCommunity && <AutoCompleteField value={w.autoComplete} onChange={w.setAutoComplete} />}
+        </div>
       )}
 
       {hasStat && !seriesFixedFormat && (

@@ -1,3 +1,4 @@
+import { CHALLENGE_SELECT, reportDeadline } from "@/lib/challenge";
 import { isProofExpired } from "@/lib/tournaments/proof-retention";
 import { NextRequest, NextResponse } from "next/server";
 import { list, del } from "@vercel/blob";
@@ -56,12 +57,12 @@ export async function GET(req: NextRequest) {
   // 1 + 2: Meldungen mit noch vorhandenen Bildern
   const subs = await prisma.matchResultSubmission.findMany({
     where: { NOT: { screenshotUrls: "[]" } },
-    select: { id: true, screenshotUrls: true, createdAt: true, updatedAt: true, match: { select: { event: { select: { completionData: true, startAt: true, endAt: true } } } } },
+    select: { id: true, screenshotUrls: true, createdAt: true, updatedAt: true, match: { select: { event: { select: CHALLENGE_SELECT } } } },
   });
   // Fristen siehe lib/tournaments/proof-retention.ts (bei Zeitraum-Events zählt die Höchstfrist ab Event-Ende)
   const expired = subs.filter((s) => isProofExpired(
     s,
-    { startAt: s.match.event.startAt, endAt: s.match.event.endAt, phaseClosedAt: phaseClosedAt(s.match.event.completionData) },
+    { startAt: s.match.event.startAt, endAt: s.match.event.endAt, phaseClosedAt: phaseClosedAt(s.match.event.completionData), reportDeadline: reportDeadline(s.match.event) },
     now,
   ));
   // Sammelmeldungen teilen sich einen Screenshot über mehrere Meldungen — ein Bild erst löschen, wenn

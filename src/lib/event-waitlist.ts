@@ -60,6 +60,8 @@ export async function promoteFromWaitlist(eventId: string): Promise<number> {
     await prisma.eventWaitlistEntry.deleteMany({ where: { id: entry.id } });
     if (r.result === "already") continue;
     promoted++;
+    const { carryToLaterRounds } = await import("@/lib/series-carry");
+    await carryToLaterRounds(eventId, [entry.userId]);
     // Regel "waitlist_promoted" (Admin → Benachrichtigungen)
     await dispatchNotification("waitlist_promoted", {
       users: [entry.userId], placeholders: { "{eventName}": event.title },

@@ -5,6 +5,7 @@ import { Lock } from "@/components/icons";
 import { eventDiscordUrl, type EventCardSource } from "@/lib/event-card-data";
 import type { EventViewerContext } from "@/lib/event-viewer";
 import type { EventCardData } from "./EventCard";
+import { lateJoinOpen } from "@/lib/challenge";
 import { effectiveGate } from "@/lib/registration-gate";
 
 // Eine Knopffarbe für alle Aktionen (Teal) — dass gerade abgestimmt wird, zeigt die lila Pille auf der Karte.
@@ -28,10 +29,11 @@ export default function EventCardActions({
   const isSquadMember = restrictedSquadId ? viewer.mySquadIds.has(restrictedSquadId) : true;
   const isLocked = ev.registrationLocked || ev.series?.registrationLocked || false;
   const canRegister = ev.status === "open" || ev.status === "active" || ev.status === "closed";
-  // Live (kein Zeitraum-Event): Anmelden und Abmelden gehen nicht mehr — nur Zeitraum-Events nehmen bis
-  // zum Ende Einsteiger an (lib/event-registration.ts)
-  const live = card.phase.phase === "live";
-  const period = card.phase.phase === "period";
+  // Live (kein Zeitraum-Event): Anmelden und Abmelden gehen nicht mehr — Zeitraum-Events nehmen bis zum Ende
+  // Einsteiger an, Challenges bis zum Abschluss bzw. zur Meldefrist (lib/challenge.ts)
+  const period = card.phase.phase === "period" && lateJoinOpen(ev);
+  const live = card.phase.phase === "live" || (card.phase.phase === "period" && !period);
+  const ended = !!ev.endAt && ev.endAt <= new Date();
   const deadlinePassed = !!ev.registrationClosesAt && new Date(ev.registrationClosesAt) <= new Date();
 
   if (card.phase.phase === "poll") {
@@ -56,7 +58,7 @@ export default function EventCardActions({
   if (card.isRegistered) {
     return (
       <RegisterButton eventId={ev.id} isRegistered isFull={false} discordEventUrl={eventDiscordUrl(ev)} coins={card.coins}
-        canUnregister={!live} />
+        canUnregister={!live && !(period && ended)} />
     );
   }
   // Anmeldung mit Bestätigung: Stand der eigenen Anfrage — auch nach dem Anmeldeschluss, bis es losgeht
@@ -75,7 +77,7 @@ export default function EventCardActions({
         isRegistered={false}
         isFull={card.phase.phase === "full"}
         discordEventUrl={eventDiscordUrl(ev)}
-        joinLabel={period ? "Einsteigen" : "Anmelden"}
+        joinLabel={period ? (ended ? "Nachträglich einsteigen" : "Einsteigen") : "Anmelden"}
         coins={card.coins}
         waitlistHref={card.href}
         gated={gated}

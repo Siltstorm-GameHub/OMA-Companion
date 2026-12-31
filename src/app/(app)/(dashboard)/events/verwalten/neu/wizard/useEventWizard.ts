@@ -11,6 +11,9 @@ import { gateAvailable, parseGate, type RegistrationGate } from "@/lib/registrat
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EventCategory, EventGenre } from "@prisma/client";
+import { isPeriodEvent } from "@/lib/event-period";
+import { isOwnTimeEvent } from "@/lib/own-time";
+import { sanitizeReportGrace } from "@/lib/report-grace";
 import { TERM_LABEL, defaultSchedule, sanitizeSchedule, scheduleProblem, type SeriesSchedule } from "@/lib/series-schedule";
 import { BLOCKS_GAME, DEFAULT_BLOCKS_EVENT, type BlocksEventConfig } from "@/lib/blocks/event-config";
 import { fromDatetimeLocalBerlin, getBerlinDateParts } from "@/lib/time";
@@ -137,6 +140,9 @@ export function useEventWizard({
   // Streaming-Partner (nur Mods) — wie in den Event-Einstellungen
   const [eventRules, setEventRules] = useState(tpl?.rules ?? "");
   const [registrationClosesAt, setRegistrationClosesAt] = useState("");
+  // Challenge: Meldefrist in Stunden nach dem Ende, null = bis zum Abschluss (lib/report-grace.ts)
+  const [reportGraceHours, setReportGraceHours] = useState<number | null>(tpl?.reportGraceHours ?? null);
+  const [autoComplete, setAutoComplete] = useState<boolean | null>(tpl?.autoComplete ?? null);
   const [partnerIds, setPartnerIds] = useState<string[]>([]);
   const [discordChannelId, setDiscordChannelId] = useState(tpl?.discordChannelId ?? "");
   const presetSeriesId = [tpl?.seriesId, initialSeriesId].find(id => id && series.some(s => s.id === id)) ?? "";
@@ -277,6 +283,15 @@ export function useEventWizard({
   const seriesFixedFormat = seriesMode === "existing" ? (selectedSeries?.fixedFormat ?? null) : null;
   const formatObj  = FORMATS.find(f => f.value === (seriesFixedFormat ?? format));
   const hasStat    = formatObj?.hasStat ?? false;
+  // Wird das Event eine Challenge (lib/own-time.ts)? Dann lässt sich eine Meldefrist wählen.
+  const parseLocal = (v: string) => { try { const d = fromDatetimeLocalBerlin(v); return isNaN(d.getTime()) ? null : d; } catch { return null; } };
+  const startDate = startAt ? parseLocal(startAt) : null;
+  const endDate = endAt ? parseLocal(endAt) : null;
+  const isPeriod = !!startDate && isPeriodEvent({ startAt: startDate, endAt: endDate });
+  const isChallengeEvent = !!startDate && isOwnTimeEvent({
+    startAt: startDate, endAt: endDate, game: game || null, teamMode: teamModeOn,
+    format: seriesFixedFormat ?? (eventType === "tournament" ? format : communityGoal.enabled ? "coop_stats" : null),
+  });
   const isRoundRobinFamily = (seriesFixedFormat ?? format) === "round_robin" || (seriesFixedFormat ?? format) === "liga";
 
   // Warum die Terminplanung so nicht gespeichert werden kann (null = ok)
@@ -313,6 +328,8 @@ export function useEventWizard({
     eventCoverUrl,
     eventRules,
     registrationClosesAt,
+    reportGraceHours,
+    autoComplete,
     partnerIds,
     discordChannelId,
     seriesMode,
@@ -383,6 +400,8 @@ export function useEventWizard({
     eventCoverUrl: setEventCoverUrl,
     eventRules: setEventRules,
     registrationClosesAt: setRegistrationClosesAt,
+    reportGraceHours: (v: unknown) => setReportGraceHours(sanitizeReportGrace(v)),
+    autoComplete: (v: unknown) => setAutoComplete(typeof v === "boolean" ? v : null),
     partnerIds: setPartnerIds,
     discordChannelId: setDiscordChannelId,
     seriesMode: setSeriesMode,
@@ -616,6 +635,8 @@ export function useEventWizard({
       rules: eventRules.trim() || null,
       // Turnier mit Check-in: Anmeldung bis zum Start, kein eigener Schluss
       registrationClosesAt: registrationClosesAt && !eventRegistrationLocked && !(eventType === "tournament" && !isBlocksEvent && checkInEnabled) ? fromDatetimeLocalBerlin(registrationClosesAt).toISOString() : null,
+      ...(isChallengeEvent && { reportGraceHours }),
+      ...(isChallengeEvent && !isCommunity && { autoComplete }),
       ...(!isCommunity && partnerIds.length > 0 && { partnerIds }),
       type: ruleEventType,
       seriesId,
@@ -866,7 +887,7 @@ export function useEventWizard({
     eventCoverUrl,
     matchParticipationPts, setMatchParticipationPts, matchWinPts, setMatchWinPts, scoreFactors, setScoreFactors,
     eventGate, setEventGate, seriesGate, setSeriesGate, eventGateAvail, seriesGateAvail, inheritedGate,
-    eventRules, setEventRules, registrationClosesAt, setRegistrationClosesAt, partnerIds, setPartnerIds,
+    eventRules, setEventRules, registrationClosesAt, setRegistrationClosesAt, reportGraceHours, setReportGraceHours, autoComplete, setAutoComplete, isChallengeEvent, isPeriod, endDate, partnerIds, setPartnerIds,
     setEventCoverUrl,
     discordChannelId,
     setDiscordChannelId,

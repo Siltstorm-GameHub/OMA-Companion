@@ -4,6 +4,7 @@ import { gateSummary, type RegistrationGate } from "@/lib/registration-gate";
 import type { TournamentTemplate } from "@/lib/series-seasons";
 import { formatFactor, ruleSummary, totalCap, type ScoreFactor } from "@/lib/score-factor";
 import { CHECK_IN_MINUTES } from "@/lib/checkin";
+import { reportGraceLabel } from "@/lib/report-grace";
 import { MODE_LABEL, describeSchedule, type SeriesSchedule } from "@/lib/series-schedule";
 import type { PollConfig, SeasonPrefill, StatRow } from "./shared";
 
@@ -69,6 +70,10 @@ export function seasonChanges(prev: SeasonPrefill, cur: SeasonState): string[] {
   changed("Spiel", gameLabel(prev.variousGames, prev.fixedGame, !!prev.gameVote?.enabled), gameLabel(cur.variousGames, cur.fixedGame, !!cur.gameVote));
   if (cur.eventType === "tournament") changed("Format", prev.seriesFormat, cur.seriesFormat);
   changed("Termine", scheduleLabel(prev.schedule), scheduleLabel(cur.schedule));
+  if (prev.schedule?.mode === "runden" && cur.schedule?.mode === "runden") {
+    changed("Ergebnisse melden", reportGraceLabel(prev.schedule.reportGraceHours), reportGraceLabel(cur.schedule.reportGraceHours));
+    if (prev.schedule.autoComplete !== cur.schedule.autoComplete) out.push(`Automatisch abschließen: ${yesNo(prev.schedule.autoComplete)} → ${yesNo(cur.schedule.autoComplete)}`);
+  }
   if (prev.spectatorMode !== cur.spectatorMode) out.push(`Zuschauer-Modus: ${yesNo(prev.spectatorMode)} → ${yesNo(cur.spectatorMode)}`);
 
   // Punkte der Reihentabelle

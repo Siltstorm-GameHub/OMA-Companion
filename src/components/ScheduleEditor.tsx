@@ -3,6 +3,8 @@
 // (neue Reihe/Saison) und die Reihen-Verwaltung (Umstellung, Regel ändern). Kontrolliert: der Wert ist
 // eine vollständige SeriesSchedule, jede Änderung geht über onChange.
 
+import AutoCompleteField from "@/components/events/AutoCompleteField";
+import ReportGraceField from "@/components/events/ReportGraceField";
 import { CalendarDays, Repeat } from "@/components/icons";
 import {
   MAX_AHEAD, MAX_INTERVAL_DAYS, MIN_INTERVAL_DAYS, MODE_LABEL, TERM_LABEL, addWallMinutes, defaultSchedule,
@@ -32,13 +34,15 @@ function safeDate(value: string): Date | null {
   try { const d = fromDatetimeLocalBerlin(value); return isNaN(d.getTime()) ? null : d; } catch { return null; }
 }
 
-export default function ScheduleEditor({ value, onChange, lockMode = false, disabled = false, previewCount = 5 }: {
+export default function ScheduleEditor({ value, onChange, lockMode = false, disabled = false, previewCount = 5, canAutoComplete = false }: {
   value: SeriesSchedule;
   onChange: (next: SeriesSchedule) => void;
   /** Ablaufart steht fest (nach dem ersten Festlegen nur mit neuer Saison änderbar) */
   lockMode?: boolean;
   disabled?: boolean;
   previewCount?: number;
+  /** Schalter "Automatisch abschließen" zeigen (nur Mods) */
+  canAutoComplete?: boolean;
 }) {
   const s = value;
   const set = (patch: Partial<SeriesSchedule>) => onChange({ ...s, ...patch });
@@ -198,6 +202,13 @@ export default function ScheduleEditor({ value, onChange, lockMode = false, disa
               </div>
             </div>
           )}
+        </>
+      )}
+
+      {s.mode === "runden" && (
+        <>
+          <ReportGraceField value={s.reportGraceHours} onChange={reportGraceHours => set({ reportGraceHours })} perRound />
+          {canAutoComplete && <AutoCompleteField value={s.autoComplete} onChange={v => set({ autoComplete: v === true })} perRound />}
         </>
       )}
 

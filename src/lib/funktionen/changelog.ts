@@ -38,6 +38,38 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-31", feature: "rang-punkte", kind: "update",
+    title: "Erst ab 3 Teilnehmenden",
+    text: "Rang-Punkte gibt es bei allen Events nur noch, wenn mindestens 3 Leute mitgespielt haben. Münzen und Tabellenpunkte bekommst du weiterhin immer. Schon abgeschlossene Events ändern sich nicht.",
+  },
+  {
+    date: "2026-12-31", feature: "events-verwalten", kind: "neu",
+    title: "Challenges schließen sich selbst ab",
+    text: "Mods können Challenges und die Runden einer Challenge-Reihe automatisch abschließen lassen. Nach der Meldefrist bleiben 48 Stunden zum Prüfen, dann steht das Ergebnis fest und die Belohnungen werden verteilt.",
+    details: "Bei diesen Challenges zählt ein Ergebnis nur mit Screenshot. Wer das Event verwaltet, bekommt zu Beginn der Prüfzeit Bescheid und kann den Abschluss jederzeit anhalten oder selbst machen. Runden ohne ein einziges Ergebnis gelten als „Fand nicht statt“.",
+  },
+  {
+    date: "2026-12-31", feature: "turniere", kind: "fix",
+    title: "Nachzügler sind auch in der nächsten Runde dabei",
+    text: "Wer erst in eine laufende Runde einer Challenge-Reihe eingestiegen ist, fehlte bisher oft in der nächsten. Jetzt bist du dort gleich mit angemeldet, wenn die Reihe Teilnehmer übernimmt. Abmelden kannst du dich wie immer.",
+  },
+  {
+    date: "2026-12-31", feature: "events", kind: "update",
+    title: "Challenges heißen jetzt auch so",
+    text: "Events, bei denen jeder für sich spielt und sein Ergebnis selbst meldet, erkennst du jetzt am Label „Challenge“. Auf der Eventseite steht, bis wann du spielen und bis wann du dein Ergebnis melden kannst.",
+    details: "Auch bei einzelnen Challenges kannst du nach dem Ende noch nachträglich einsteigen und Ergebnisse nachreichen, bis die Challenge abgeschlossen wird oder die Meldefrist vorbei ist, höchstens 5 Tage lang. Ein Community-Ziel wird deshalb erst mit dem Abschluss abgerechnet.",
+  },
+  {
+    date: "2026-12-31", feature: "events-verwalten", kind: "neu",
+    title: "Meldefrist für Challenges",
+    text: "Beim Erstellen und Bearbeiten von Challenges und Challenge-Reihen legst du fest, bis wann nach dem Ende noch Ergebnisse gemeldet werden können, höchstens 5 Tage. Du selbst kannst auch danach noch welche eintragen.",
+  },
+  {
+    date: "2026-12-31", feature: "turniere", kind: "fix",
+    title: "Nachträglich einsteigen und Ergebnis melden",
+    text: "Wer erst nach dem Ende einer Challenge-Runde eingestiegen ist, konnte bisher kein Ergebnis melden. Jetzt bist du nach dem Einsteigen sofort im Match dabei.",
+  },
+  {
     date: "2026-12-30", feature: "events-verwalten", kind: "update",
     title: "Kandidaten von Umfragen ausschließen",
     text: "Bei deinen eigenen Events kannst du jetzt einzelne Mitglieder aus einer laufenden Umfrage nehmen, ohne sie für das ganze Event zu disqualifizieren. Schon abgegebene Stimmen für sie fallen weg, und wer so abgestimmt hat, kann neu wählen.",

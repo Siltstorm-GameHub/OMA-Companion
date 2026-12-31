@@ -8,6 +8,7 @@ import {
   MODE_LABEL, TERM_LABEL, assignSlots, chainIssues, describeSchedule, missingSlots, parseSchedule, planUpcoming,
   ruleChanged, scheduleProblem, slotStart, suggestSchedule, type Assignment, type SeriesSchedule,
 } from "@/lib/series-schedule";
+import { reportGraceLabel } from "@/lib/report-grace";
 import { formatBerlinDateTime } from "@/lib/time";
 import { Section } from "./series-shared";
 import TermTemplateEditor from "./TermTemplateEditor";
@@ -142,6 +143,7 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
                   {current.end.type === "date" ? ` · endet am ${formatBerlinDateTime(current.end.at, { dateStyle: "medium" })}` : current.end.type === "count" ? ` · endet nach ${current.end.count} ${term.many}` : " · unbegrenzt"}
                 </p>
               )}
+              {mode === "runden" && <p className="text-xs text-subtle">Ergebnisse melden: {reportGraceLabel(current.reportGraceHours)}{current.autoComplete ? " · danach 48 Std Prüfzeit und automatischer Abschluss" : ""}</p>}
               {current.skippedSlots.length > 0 && (
                 <p className="text-xs text-subtle">{current.skippedSlots.length} {current.skippedSlots.length === 1 ? "Termin fiel" : "Termine fielen"} aus</p>
               )}
@@ -201,7 +203,7 @@ export default function SeriesTabSchedule({ ctx }: { ctx: SeriesDetail }) {
   return (
     <Section title={mode ? "Planung bearbeiten" : "Ablaufart festlegen"} instant>
       <div className="space-y-5">
-        <ScheduleEditor value={draft} onChange={setDraft} lockMode={!!mode && !isPlanned} previewCount={3} />
+        <ScheduleEditor canAutoComplete={ctx.isModerator} value={draft} onChange={setDraft} lockMode={!!mode && !isPlanned} previewCount={3} />
 
         {needsAssign && events.length > 0 && (
           <div className="space-y-2">

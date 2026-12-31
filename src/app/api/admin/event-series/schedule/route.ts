@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { requireSeriesManager } from "@/lib/roles";
+import { hasMinRole, requireSeriesManager } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import {
   missingSlots, parseSchedule, ruleChanged, sanitizeSchedule, scheduleProblem, serializeSchedule, type Assignment,
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const seriesId = body.seriesId;
   if (!seriesId) return NextResponse.json({ error: "seriesId fehlt" }, { status: 400 });
-  await requireSeriesManager(seriesId);
+  const user = await requireSeriesManager(seriesId);
 
   const series = await prisma.eventSeries.findUnique({
     where: { id: seriesId },
@@ -46,6 +46,8 @@ export async function POST(req: NextRequest) {
   }
 
   const current = parseSchedule(series.scheduleJson);
+  // Automatischer Abschluss: schalten nur Mods, andere Verwalter behalten den Stand
+  if (!hasMinRole(user.role, "moderator")) schedule.autoComplete = schedule.mode === "runden" && current?.autoComplete === true;
   const needsAssign = !series.scheduleMode || !current || ruleChanged(current, schedule);
   const eventIds = new Set(series.events.map(e => e.id));
 

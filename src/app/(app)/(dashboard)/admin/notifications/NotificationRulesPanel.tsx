@@ -240,6 +240,15 @@ const PLACEHOLDERS: Record<string, { key: string; description: string }[]> = {
   results_conflict: [
     { key: "{eventName}", description: "Name des Events" },
   ],
+  challenge_review_started: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{pendingText}", description: "z.B. „3 Meldungen sind noch ungeprüft.“" },
+    { key: "{closesAt}", description: "Zeitpunkt des automatischen Abschlusses" },
+  ],
+  challenge_auto_held: [
+    { key: "{eventName}", description: "Name des Events" },
+    { key: "{reason}", description: "Warum nicht abgeschlossen wurde" },
+  ],
   waitlist_promoted: [
     { key: "{eventName}", description: "Name des Events" },
   ],
