@@ -13,6 +13,8 @@ import { isDuelMatch } from "@/lib/tournaments/matchSubmissions";
 import { isStatFormat, statRoundLabel } from "@/lib/tournaments/stat-rounds";
 import { tracksMatchWin } from "@/lib/tournaments/match-win-tracking";
 import { seriesEventStatFieldsFromConfig } from "@/lib/series-stat-fields";
+import { CHALLENGE_SELECT } from "@/lib/challenge";
+import { studioChallenge } from "@/lib/studio/challenge";
 import { CLOSED_TOURNAMENT_STATUS, resultsBlockedReason, resultsOpenWhere } from "@/lib/studio/lead";
 
 export async function leadUser(req: Request) {
@@ -45,7 +47,7 @@ export async function leadEvents(user: { id: string; role: string }) {
     orderBy: { startAt: "asc" },
     take: 20,
     select: {
-      id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true, endAt: true, type: true, completionData: true,
+      ...CHALLENGE_SELECT, id: true, title: true, status: true, tournamentStatus: true, type: true,
       coverImageUrl: true, maxPlayers: true,
       _count: { select: { registrations: { where: { role: { not: "spectator" } } } } },
     },
@@ -60,6 +62,8 @@ export async function leadEvents(user: { id: string; role: string }) {
     players: e._count.registrations,
     maxPlayers: e.maxPlayers,
     coverImageUrl: e.coverImageUrl,
+    // Challenge: braucht keine Leitung, die App zeigt sie nur bei den Challenges
+    ...studioChallenge(e, nowDate),
   }));
 }
 
@@ -71,10 +75,10 @@ export async function leadState(eventId: string, origin: string) {
   const ev = await prisma.event.findUnique({
     where: { id: eventId },
     select: {
-      id: true, title: true, game: true, format: true, status: true, tournamentStatus: true, startAt: true,
+      ...CHALLENGE_SELECT, id: true, title: true, status: true, tournamentStatus: true,
       maxPlayers: true, spectatorMode: true,
-      statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
-      series: { select: { seriesStatConfig: true } },
+      statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true,
+      series: { select: { ...CHALLENGE_SELECT.series.select, seriesStatConfig: true } },
       participants: { select: { userId: true } },
       registrations: { select: { userId: true, checkedInAt: true, role: true } },
       matches: {
@@ -149,7 +153,8 @@ export async function leadState(eventId: string, origin: string) {
   return {
     event: {
       id: ev.id, title: ev.title, game: ev.game, format: ev.format, status: ev.status,
-      tournamentStatus: ev.tournamentStatus, startAt: ev.startAt.toISOString(),
+      tournamentStatus: ev.tournamentStatus, startAt: ev.startAt.toISOString(), endAt: ev.endAt?.toISOString() ?? null,
+      ...studioChallenge(ev),
       statFormat: stat, statFields, trackMatchWin,
       maxPlayers: ev.maxPlayers, spectatorMode: ev.spectatorMode,
       resultsOpen: !resultsBlockedReason(ev),

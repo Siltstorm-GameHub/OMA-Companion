@@ -9,12 +9,15 @@ import { teamOf } from "@/lib/tournaments/match-teams";
 import { canManageEvent } from "@/lib/roles";
 import { resultsBlockedReason, resultsOpenWhere } from "@/lib/studio/lead";
 import { checkInOpensAt, checkInState } from "@/lib/checkin";
+import { CHALLENGE_SELECT } from "@/lib/challenge";
+import { matchReportable, studioChallenge } from "@/lib/studio/challenge";
 
 /**
  * Was die Desktop-App für ein verbundenes Mitglied anzeigt (GET /api/studio/me):
  *  - events:  angemeldete Events, die noch kommen oder gerade laufen
  *  - matches: offene Matches in laufenden Turnieren, für die man ein Ergebnis melden kann
  *             (eigene + die aus Events, die man verwaltet)
+ * Challenges sind gekennzeichnet (challenge): Die App zeigt sie eigens und ohne Leitung (lib/studio/challenge.ts).
  */
 
 const DONE_STATUS = ["finished", "archived"];
@@ -26,7 +29,7 @@ export async function studioOverview(user: { id: string; role: string }, origin:
   const now = new Date();
   const recent = new Date(now.getTime() - 12 * 60 * 60 * 1000);
 
-  const regs = await prisma.eventRegistration.findMany({
+  const allRegs = await prisma.eventRegistration.findMany({
     where: {
       userId,
       event: {
@@ -40,19 +43,23 @@ export async function studioOverview(user: { id: string; role: string }, origin:
       },
     },
     orderBy: { event: { startAt: "asc" } },
-    take: MAX_EVENTS,
+    take: MAX_EVENTS * 3,
     select: {
       role: true,
       checkedInAt: true,
       event: {
         select: {
-          id: true, title: true, game: true, startAt: true, endAt: true, status: true, tournamentStatus: true,
-          checkInEnabled: true, coverImageUrl: true, format: true, completionData: true,
+          ...CHALLENGE_SELECT,
+          id: true, title: true, status: true, tournamentStatus: true, checkInEnabled: true, coverImageUrl: true,
           _count: { select: { matches: true } },
         },
       },
     },
   });
+
+  // Lange laufende Challenges sollen die anstehenden Events nicht aus der Liste drängen: beide Arten für sich begrenzt
+  const count = { true: 0, false: 0 };
+  const regs = allRegs.filter((r) => ++count[studioChallenge(r.event, now).challenge ? "true" : "false"] <= MAX_EVENTS);
 
   // Darf man das Event leiten (Ersteller, Captain, Mods)? Dann bietet die App "Leiten" an.
   const manages = new Map<string, boolean>();
@@ -67,6 +74,8 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     // Ergebnisse eintragen geht ab dem Starttermin bis zum Abschluss auf der Website
     resultsOpen: !resultsBlockedReason(e, now),
     canLead: manages.get(e.id) ?? false,
+    format: e.format,
+    ...studioChallenge(e, now),
     role,
     // "Bin bereit": öffnet fest 30 Min. vor dem Start, bis ausgelost ist (lib/checkin.ts)
     checkIn: e.checkInEnabled && role !== "spectator" ? {
@@ -87,11 +96,11 @@ export async function studioOverview(user: { id: string; role: string }, origin:
   const scope = isMod ? null : { userId, captainedSquadIds: await getCaptainedSquadIds(userId) };
   const select = {
     id: true, eventId: true, round: true, title: true, scheduledAt: true, player1Id: true, player2Id: true,
-    isThirdPlace: true, leg: true,
+    isThirdPlace: true, leg: true, playedAt: true,
     entries: { select: { userId: true } },
     event: { select: {
-      title: true, game: true, statFields: true, format: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true, completionData: true,
-      series: { select: { seriesStatConfig: true } },
+      ...CHALLENGE_SELECT, title: true, statFields: true, seriesId: true, statConfigJson: true, seriesEventConfigJson: true,
+      series: { select: { ...CHALLENGE_SELECT.series.select, seriesStatConfig: true } },
     } },
     submissions: {
       where: { userId },
@@ -99,14 +108,17 @@ export async function studioOverview(user: { id: string; role: string }, origin:
     },
   } as const;
   const order = [{ scheduledAt: "asc" as const }, { round: "asc" as const }, { position: "asc" as const }];
-  const own = await prisma.match.findMany({
-    where: { playedAt: null, event: openEvent, OR: [{ player1Id: userId }, { player2Id: userId }, { entries: { some: { userId } } }] },
-    orderBy: order, take: MAX_MATCHES, select,
-  });
-  const managed = await prisma.match.findMany({
+  // Challenge: Das gemeinsame Match gilt ab der ersten Meldung als gespielt, die anderen melden trotzdem noch
+  const mineWhere = { OR: [{ player1Id: userId }, { player2Id: userId }, { entries: { some: { userId } } }] };
+  const own = (await prisma.match.findMany({
+    where: { event: openEvent, AND: [mineWhere, { OR: [{ playedAt: null }, { event: { endAt: { not: null }, startAt: { gte: new Date(now.getTime() - 120 * 24 * 3600_000) } } }] }] },
+    orderBy: order, take: MAX_MATCHES * 6, select,
+  })).filter((m) => matchReportable(m, now)).slice(0, MAX_MATCHES);
+  // Challenges anderer öffnet man in der App eigens (dort steht der Stand aller Teilnehmer)
+  const managed = (await prisma.match.findMany({
     where: { playedAt: null, event: { ...openEvent, ...eventScopeWhere(scope) }, id: { notIn: own.map((m) => m.id) } },
-    orderBy: order, take: MAX_MATCHES, select,
-  });
+    orderBy: order, take: MAX_MATCHES * 3, select,
+  })).filter((m) => !studioChallenge(m.event, now).challenge).slice(0, MAX_MATCHES);
   const matches = [...own, ...managed];
 
   const ids = [...new Set(matches.flatMap((m) => [m.player1Id, m.player2Id, ...m.entries.map((e) => e.userId)]).filter((x): x is string => !!x))];
@@ -155,6 +167,7 @@ export async function studioOverview(user: { id: string; role: string }, origin:
         format: m.event.format ?? null,
         mine, // selbst Teilnehmer dieses Matches
         manage: !mine, // nur über die Event-Verwaltung sichtbar
+        ...studioChallenge(m.event, now),
         // 1-gegen-1: score1 gehört immer zu player1 — die App zeigt die Namen in dieser Reihenfolge
         player1: duel ? { name: nameOf(m.player1Id), me: m.player1Id === userId } : null,
         player2: duel ? { name: nameOf(m.player2Id), me: m.player2Id === userId } : null,
