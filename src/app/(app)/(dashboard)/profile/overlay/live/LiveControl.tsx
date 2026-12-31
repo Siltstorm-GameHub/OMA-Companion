@@ -23,6 +23,8 @@ type ControlState = {
   control: OverlayControl;
   /** Anzahl Clips im Community-Clip-Loop dieses Streamers. */
   clipCount: number;
+  /** Elemente je Szene: on = hat im Layout einen Platz, locked = von der Event-Steuerung ausgeblendet. */
+  sceneElements?: { gameplay: { key: string; on: boolean; locked?: boolean }[] };
   /** Ohne Turniermodus: laufende Events und warum sie nicht greifen. */
   eventReason: EventModeReason | null;
   /** Laufende Events, bei denen der User dabei ist (das erste = automatische Wahl). */
@@ -69,11 +71,13 @@ export default function LiveControl() {
   // Restzeit des Intro-Countdowns in Sekunden — ebenfalls vom Server, nur lokal heruntergezählt.
   const [countdown, setCountdown] = useState<number | null>(null);
   const busyRef = useRef(false);
+  const changedAt = useRef(0);
   const applyRemaining = (ms: number | null | undefined) => setRemaining(ms == null ? null : Math.ceil(ms / 1000));
   const applyCountdown = (ms: number | null | undefined) => setCountdown(ms == null ? null : Math.ceil(ms / 1000));
 
   const load = useCallback(async () => {
-    if (busyRef.current) return; // keine laufende Änderung mit älterem Stand überschreiben
+    // keine laufende Änderung mit älterem Stand überschreiben (der Server merkt sich ihn bis zu 2 s)
+    if (busyRef.current || Date.now() - changedAt.current < 2500) return;
     try {
       const res = await fetch("/api/profile/overlay/control", { cache: "no-store" });
       const data = await res.json();
@@ -107,7 +111,7 @@ export default function LiveControl() {
   }, [countingDown]);
 
   async function update(
-    patch: Partial<{ zoom: string | null; zoomSeconds: number | null; hidden: string[]; scene: OverlayScene; countdownMinutes: number | null; skipClip: true; eventChoice: string | null }>,
+    patch: Partial<{ zoom: string | null; zoomSeconds: number | null; hidden: string[]; place: { mode: string; keys: string[] }; scene: OverlayScene; countdownMinutes: number | null; skipClip: true; eventChoice: string | null }>,
     optimistic: Partial<OverlayControl>,
     optimisticRemaining?: number | null,
   ) {
@@ -115,7 +119,7 @@ export default function LiveControl() {
     const previous = state;
     const previousRemaining = remaining;
     const previousCountdown = countdown;
-    setState({ ...state, control: { ...state.control, ...optimistic } });
+    setState(s => (s ? { ...s, control: { ...s.control, ...optimistic } } : s));
     if (optimisticRemaining !== undefined) setRemaining(optimisticRemaining);
     busyRef.current = true;
     setBusy(true);
@@ -137,6 +141,7 @@ export default function LiveControl() {
       toast.error(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       busyRef.current = false;
+      changedAt.current = Date.now();
       setBusy(false);
     }
   }
@@ -160,7 +165,7 @@ export default function LiveControl() {
   const setScene = (scene: OverlayScene) => update({ scene }, { scene });
   const skipClip = () => update({ skipClip: true }, {});
   // Event-Auswahl: der nächste Abruf (POLL_MS) bringt den neuen Modus samt Elementen mit.
-  const chooseEvent = (eventChoice: string | null) => update({ eventChoice }, { eventChoice }).then(load);
+  const chooseEvent = (eventChoice: string | null) => update({ eventChoice }, { eventChoice }).then(() => { setTimeout(load, 2600); });
   const startCountdown = (minutes: number) => {
     setCountdown(minutes * 60);
     update({ countdownMinutes: minutes }, {});
@@ -172,9 +177,15 @@ export default function LiveControl() {
   const countdownLabel = countdown != null
     ? `${String(Math.floor(countdown / 60)).padStart(2, "0")}:${String(countdown % 60).padStart(2, "0")}`
     : null;
+  const inGame = (key: string) => state.sceneElements?.gameplay.find(e => e.key === key);
+  const isOff = (key: string) => control.hidden.includes(key) || inGame(key)?.on === false;
   const toggleHidden = (key: string) => {
-    const hidden = control.hidden.includes(key) ? control.hidden.filter(k => k !== key) : [...control.hidden, key];
-    update({ hidden }, { hidden });
+    const hidden = control.hidden.filter(k => k !== key);
+    if (!isOff(key)) { hidden.push(key); update({ hidden }, { hidden }); return; }
+    // Noch ohne Platz im Layout: mit einschalten, sonst bliebe das Element unsichtbar
+    const place = inGame(key)?.on === false ? { place: { mode: state.mode, keys: [key] } } : {};
+    if (place.place) setState(s => (s?.sceneElements ? { ...s, sceneElements: { ...s.sceneElements, gameplay: s.sceneElements.gameplay.map(e => (e.key === key ? { ...e, on: true } : e)) } } : s));
+    update({ hidden, ...place }, { hidden });
   };
 
   return (
@@ -369,17 +380,19 @@ export default function LiveControl() {
         </h2>
         <div className="space-y-2">
           {state.elements.map(e => {
-            const hidden = control.hidden.includes(e.key);
+            const hidden = isOff(e.key) || !!inGame(e.key)?.locked;
             return (
               <button
                 key={e.key}
                 onClick={() => toggleHidden(e.key)}
+                disabled={!!inGame(e.key)?.locked}
                 className={`w-full flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm border transition-all ${
                   hidden ? "border-white/[0.06] text-gray-500" : "border-teal-500/30 text-gray-100 bg-teal-500/5"
                 }`}
               >
                 <span className="text-left">
                   {e.label}
+                  {inGame(e.key)?.locked && <span className="block text-[11px] text-gray-500">von der Event-Leitung ausgeblendet</span>}
                   {!e.available && <span className="block text-[11px] text-gray-500">gerade ohne Inhalt</span>}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs shrink-0">
@@ -390,7 +403,7 @@ export default function LiveControl() {
           })}
         </div>
         <p className="text-xs text-gray-500">
-          Gilt nur für Elemente, die in deinem Layout aktiv sind – welche das sind, legst du in den Overlay-Einstellungen unter „Szenen“ fest.
+          Neu eingeschaltete Elemente stehen auf ihrem Standardplatz. Verschieben kannst du sie in den Overlay-Einstellungen unter „Szenen“.
         </p>
       </div>
 

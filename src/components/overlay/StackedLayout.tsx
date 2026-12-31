@@ -20,7 +20,7 @@ import {
  *   und Höhe seiner Kacheln an und skaliert einheitlich — beim Rotieren springt so nichts.
  * - `hidden` = per Live-Steuerung ausgeblendet. Solche Elemente bleiben bewusst im Stapel (sonst
  *   ändert sich dessen Zusammensetzung und die Rotation springt hart ohne Animation), werden aber
- *   weich unsichtbar geschaltet.
+ *   weich unsichtbar geschaltet und in der Rotation übersprungen. Wieder eingeblendet sind sie gleich dran.
  */
 export default function StackedLayout<K extends string>({
   elements, fixedKey, stackable, rotateSeconds, available, hidden, sizeOf, render,
@@ -41,7 +41,7 @@ export default function StackedLayout<K extends string>({
     const posKey = `${pos.x.toFixed(1)},${pos.y.toFixed(1)}`;
     (stacks[posKey] ??= { pos, keys: [] }).keys.push(key);
   }
-  const rotator = useStackedElements(stacks, rotateSeconds);
+  const rotator = useStackedElements(stacks, rotateSeconds, hidden);
 
   // Sichtbarkeits-Zyklen gelten je Element (auch fürs fixe Marken-Element) — welches Element in
   // einem Stapel gerade aktiv ist, bestimmt, wessen Zyklus greift.

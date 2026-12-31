@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  HOLD_MAX_MS, HOLD_MIN_MS, moveInConfig, NO_LIVE, sanitizeStudioElements, sanitizeStudioMoves, sanitizeStudioTexts, settleStudioLive,
+  HOLD_MAX_MS, HOLD_MIN_MS, moveInConfig, NO_LIVE, placeInConfig, sanitizeStudioElements, sanitizeStudioMoves, sanitizeStudioTexts, settleStudioLive,
   studioLivePending, studioSceneElements, takeStudioCommand, withStudioElements, withStudioLive, withStudioTexts,
 } from "./studioPatch";
 import { defaultProfileLayout, defaultStreamerEventLayout, parseStreamerConfig, adaptEventLayout } from "./layout";
 import { defaultCameraScene, defaultClipLayout, defaultPauseLayout } from "./sceneLayouts";
 import { defaultTwitchLayout } from "./twitchTypes";
 import { emptyFrameLayout } from "./frames";
+import { nextShown } from "./motion";
 import type { StreamerOverlayPayload } from "./types";
 
 const c = parseStreamerConfig(null);
@@ -91,4 +92,41 @@ test("Auswahl je Szene: an/aus wie im Layout", () => {
   assert.equal(s.gameplay.find(e => e.key === "camera")!.on, false);
   assert.equal(s.pause.find(e => e.key === "match")!.available, false);
   assert.ok(s.outro.some(e => e.key === "raid") && !s.intro.some(e => e.key === "raid"));
+});
+
+test("Studio-Befehle: Einschalten holt auch eine Kachel ohne Platz im Layout", () => {
+  const rest = Object.fromEntries(Object.entries(league.layout.elements).filter(([k]) => k !== "ticker"));
+  const bare = { ...league, layout: { ...league.layout, elements: rest } } as unknown as StreamerOverlayPayload;
+  const live = takeStudioCommand(NO_LIVE, { shown: { ticker: true, bracket: true } }, 1000);
+  const p = withStudioLive(bare, live);
+  assert.ok("ticker" in p.layout.elements);
+  assert.ok(!("bracket" in p.layout.elements), "Baum passt nicht zur Liga");
+  assert.ok(settleStudioLive(live, bare, 1000, 1000 + HOLD_MIN_MS).shown.ticker, "erst weg, wenn der Server den Platz kennt");
+  assert.equal(settleStudioLive(live, league, 1000, 1000 + HOLD_MIN_MS).shown.ticker, undefined);
+});
+
+test("placeInConfig: nur fehlende Kacheln kommen dazu", () => {
+  const event = defaultStreamerEventLayout();
+  const rest = Object.fromEntries(Object.entries(event.elements).filter(([k]) => k !== "ticker")) as typeof event.elements;
+  const moved = { ...rest, table: { x: 5, y: 5 } };
+  const config = { ...c, event: { ...event, elements: moved } };
+  const next = placeInConfig(config, "event", ["ticker", "table", "quatsch"]);
+  assert.ok(next.event?.elements.ticker);
+  assert.deepEqual(next.event?.elements.table, { x: 5, y: 5 });
+  assert.equal(next.profile, config.profile);
+  assert.equal(placeInConfig(config, "event", ["table"]), config);
+});
+
+test("Event-Steuerung: von der Leitung Ausgeblendetes ist gekennzeichnet", () => {
+  const list = studioSceneElements(league, [{ key: "ticker", label: "Match", available: true }, { key: "table", label: "Tabelle", available: true }], ["ticker"]).gameplay;
+  assert.equal((list.find(e => e.key === "ticker") as { locked?: boolean }).locked, true);
+  assert.equal("locked" in list.find(e => e.key === "table")!, false);
+});
+
+test("Stapel: ausgeblendete Kacheln werden übersprungen", () => {
+  const items = ["a", "b", "c"] as const;
+  assert.equal(nextShown(items, "a", new Set(["b"])), "c");
+  assert.equal(nextShown(items, "c", new Set([])), "a");
+  assert.equal(nextShown(items, "a", new Set(["b", "c"])), "a");
+  assert.equal(nextShown(items, "a", new Set(items)), null);
 });

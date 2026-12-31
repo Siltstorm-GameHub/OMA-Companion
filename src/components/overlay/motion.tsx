@@ -121,7 +121,7 @@ export type StackBuckets<K extends string> = Record<string, { pos: { x: number; 
  *  Map von Position auf Rotations-Zustand führt. Beide Seiten starten aus ihrem Zielzustand und
  *  flippen einen Tick später (setTimeout 30ms, der Browser braucht einen Paint dazwischen, sonst
  *  überspringt er die CSS-Transition) gleichzeitig in ihre Endposition. */
-export function useStackedElements<K extends string>(buckets: StackBuckets<K>, rotateSeconds: number) {
+export function useStackedElements<K extends string>(buckets: StackBuckets<K>, rotateSeconds: number, hidden?: (key: K) => boolean) {
   const [active, setActive] = useState<Record<string, ElementSlot<K>>>({});
   const [previous, setPrevious] = useState<Record<string, ElementSlot<K> | null>>({});
 
@@ -132,39 +132,63 @@ export function useStackedElements<K extends string>(buckets: StackBuckets<K>, r
   const [prevSig, setPrevSig] = useState("");
   if (bucketsSig !== prevSig) {
     setPrevSig(bucketsSig);
+    // Neu dazugekommene Kachel (z. B. gerade eingeschaltet) zuerst zeigen, sonst die erste sichtbare
+    const known = new Set(prevSig.split("|").flatMap(s => (s.split("=")[1] ?? "").split(",")));
     const initActive: Record<string, ElementSlot<K>> = {};
     for (const [pos, b] of Object.entries(buckets)) {
-      if (b.keys.length) initActive[pos] = { key: b.keys[0], phase: "settled" };
+      if (b.keys.length) initActive[pos] = { key: (prevSig ? b.keys.find(k => !known.has(k) && !hidden?.(k)) : undefined) ?? b.keys.find(k => !hidden?.(k)) ?? b.keys[0], phase: "settled" };
     }
     setActive(initActive);
     setPrevious({});
   }
 
+  // Ausgeblendete Kacheln bekommen keine Zeit in der Rotation; wird eine wieder eingeblendet, ist sie sofort dran.
+  const hiddenSig = Object.values(buckets).flatMap(b => b.keys).filter(k => hidden?.(k)).sort().join(",");
+  const activeRef = useRef(active);
+  useEffect(() => { activeRef.current = active; }, [active]);
+  const wasHidden = useRef(hiddenSig);
+
   useEffect(() => {
     const showMs = Math.max(4, rotateSeconds) * 1000;
+    const off = new Set(hiddenSig.split(","));
+    const before = new Set(wasHidden.current.split(","));
+    wasHidden.current = hiddenSig;
     const intervals: ReturnType<typeof setInterval>[] = [];
     const timeouts: ReturnType<typeof setTimeout>[] = [];
+    /** Kachel wechseln: Die alte blendet aus, während die neue einblendet. */
+    const go = (pos: string, key: K) => {
+      const curr = activeRef.current[pos];
+      setPrevious(p => ({ ...p, [pos]: curr ? { key: curr.key, phase: "settled" } : null }));
+      setActive(a => ({ ...a, [pos]: { key, phase: "enter" } }));
+      timeouts.push(setTimeout(() => {
+        setPrevious(p => (p[pos] ? { ...p, [pos]: { key: p[pos]!.key, phase: "leave" } } : p));
+        setActive(a => (a[pos] ? { ...a, [pos]: { key: a[pos].key, phase: "settled" } } : a));
+      }, 30));
+      timeouts.push(setTimeout(() => {
+        setPrevious(p => ({ ...p, [pos]: null }));
+      }, 30 + PANEL_FADE_MS));
+    };
+    // Bricht eine Änderung einen laufenden Wechsel ab, fehlten dessen Zeitgeber: Zustand gleich abschließen
+    timeouts.push(setTimeout(() => {
+      setPrevious(p => (Object.values(p).some(Boolean) ? {} : p));
+      setActive(a => (Object.values(a).some(s => s.phase !== "settled")
+        ? Object.fromEntries(Object.entries(a).map(([pos, s]) => [pos, { ...s, phase: "settled" as const }])) : a));
+      for (const [pos, b] of Object.entries(buckets)) {
+        if (b.keys.length <= 1) continue;
+        const curr = activeRef.current[pos]?.key;
+        const back = b.keys.find(k => before.has(k) && !off.has(k));
+        const target = back ?? (curr && off.has(curr) ? nextShown(b.keys, curr, off) : null);
+        if (target && target !== curr) go(pos, target);
+      }
+    }, 0));
 
     for (const [pos, b] of Object.entries(buckets)) {
       if (b.keys.length <= 1) continue;
       const items = b.keys;
       intervals.push(setInterval(() => {
-        setActive(curr => {
-          const currSlot = curr[pos];
-          if (currSlot) setPrevious(p => ({ ...p, [pos]: { key: currSlot.key, phase: "settled" } }));
-          const currIdx = currSlot ? items.indexOf(currSlot.key) : -1;
-          const nextIdx = (currIdx + 1) % items.length;
-          return { ...curr, [pos]: { key: items[nextIdx], phase: "enter" } };
-        });
-
-        timeouts.push(setTimeout(() => {
-          setPrevious(p => (p[pos] ? { ...p, [pos]: { key: p[pos]!.key, phase: "leave" } } : p));
-          setActive(a => (a[pos] ? { ...a, [pos]: { key: a[pos].key, phase: "settled" } } : a));
-        }, 30));
-
-        timeouts.push(setTimeout(() => {
-          setPrevious(p => ({ ...p, [pos]: null }));
-        }, 30 + PANEL_FADE_MS));
+        const curr = activeRef.current[pos]?.key;
+        const next = nextShown(items, curr, off);
+        if (next && next !== curr) go(pos, next);
       }, showMs));
     }
 
@@ -175,9 +199,19 @@ export function useStackedElements<K extends string>(buckets: StackBuckets<K>, r
     // `buckets` bewusst nicht in den Deps: jeder Render erzeugt ein neues Objekt mit gleichem
     // Inhalt, das würde die Rotation ständig neu starten. bucketsSig fängt echte Änderungen ab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bucketsSig, rotateSeconds]);
+  }, [bucketsSig, rotateSeconds, hiddenSig]);
 
   return { active, previous };
+}
+
+/** Nächste nicht ausgeblendete Kachel im Stapel (nach der letzten wieder die erste); null = alle ausgeblendet. */
+export function nextShown<K extends string>(items: readonly K[], current: K | undefined, hidden: ReadonlySet<string>): K | null {
+  const from = current ? items.indexOf(current) : -1;
+  for (let i = 1; i <= items.length; i++) {
+    const key = items[(from + i) % items.length];
+    if (!hidden.has(key)) return key;
+  }
+  return null;
 }
 
 /**

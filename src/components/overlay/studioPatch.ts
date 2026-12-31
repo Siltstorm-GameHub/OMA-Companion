@@ -148,7 +148,7 @@ export function settleStudioLive(live: StudioLive, served: StreamerOverlayPayloa
   const sceneDone = !!live.scene && done(live.scene.at, served.scene === live.scene.v);
   const cdDone = !!cd && done(cd.at, cd.v === null || served.countdownUntil === null
     ? cd.v === served.countdownUntil : Math.abs(cd.v - served.countdownUntil) < COUNTDOWN_TOLERANCE_MS);
-  const shown = Object.entries(live.shown).filter(([k, t]) => !done(t.at, hidden.has(k) !== t.v));
+  const shown = Object.entries(live.shown).filter(([k, t]) => !done(t.at, t.v ? !hidden.has(k) && isPlacedTile(served, k) : hidden.has(k)));
   const moves = Object.entries(live.moves).filter(([, t]) => !done(t.at, isPlaced(served, t.v)));
   if (!sceneDone && !cdDone && shown.length === Object.keys(live.shown).length && moves.length === Object.keys(live.moves).length) return live;
   return {
@@ -160,6 +160,7 @@ export function settleStudioLive(live: StudioLive, served: StreamerOverlayPayloa
 /** Wartet noch etwas auf den Server? (Die Sprungmarke der Clips nicht — sie steigt nur.) */
 export const studioLivePending = (l: StudioLive) => !!l.scene || !!l.countdown || Object.keys(l.shown).length > 0 || Object.keys(l.moves).length > 0;
 
+const isPlacedTile = (p: StreamerOverlayPayload, key: string) => key in p.layout.elements || key in p.twitchLayout.elements;
 const hiddenOf = (p: StreamerOverlayPayload) => new Set<string>([...(p.mode === "event" ? p.event.control.hidden : p.profileControl.hidden), ...p.twitchHidden]);
 
 export function withStudioLive(payload: StreamerOverlayPayload, live: StudioLive): StreamerOverlayPayload {
@@ -168,14 +169,32 @@ export function withStudioLive(payload: StreamerOverlayPayload, live: StudioLive
   const shown = Object.entries(live.shown);
   if (shown.length) {
     const on = Object.fromEntries(shown.map(([k, t]) => [k, t.v]));
+    // Eingeschaltet, aber noch ohne Platz im Layout: Standardplatz (der Server trägt ihn ebenfalls ein, placeInConfig)
+    const add = Object.fromEntries(Object.entries(on).filter(([, v]) => v)) as StudioElements;
     p = p.mode === "event"
-      ? { ...p, event: { ...p.event, control: { ...p.event.control, hidden: toggleHidden<ElementKey>(p.event.control.hidden, ELEMENT_KEYS, on) } } }
-      : { ...p, profileControl: { ...p.profileControl, hidden: toggleHidden(p.profileControl.hidden, PROFILE_ELEMENT_KEYS, on) } };
-    p = { ...p, twitchHidden: toggleHidden(p.twitchHidden, TWITCH_ELEMENT_KEYS, on) };
+      ? { ...p, layout: adaptEventLayout(toggleEntries<ElementKey>(p.layout, ELEMENT_KEYS, DEFAULT_EVENT_POSITIONS, add), p.event.format), event: { ...p.event, control: { ...p.event.control, hidden: toggleHidden<ElementKey>(p.event.control.hidden, ELEMENT_KEYS, on) } } }
+      : { ...p, layout: toggleEntries<ProfileElementKey>(p.layout, PROFILE_ELEMENT_KEYS, DEFAULT_PROFILE_POSITIONS, add), profileControl: { ...p.profileControl, hidden: toggleHidden(p.profileControl.hidden, PROFILE_ELEMENT_KEYS, on) } };
+    p = { ...p, twitchLayout: toggleEntries(p.twitchLayout, TWITCH_ELEMENT_KEYS, DEFAULT_TWITCH_POSITIONS, add), twitchHidden: toggleHidden(p.twitchHidden, TWITCH_ELEMENT_KEYS, on) };
   }
   if (live.countdown) p = { ...p, countdownUntil: live.countdown.v };
   if (live.skip && live.skip > (p.clipSkip ?? 0)) p = { ...p, clipSkip: live.skip };
   return p;
+}
+
+/** Kacheln der Spiel-Szene, die im Layout noch fehlen, auf ihren Standardplatz setzen. Vorhandene bleiben, wo sie sind. */
+export function placeInConfig(config: StreamerOverlayConfig, mode: "event" | "profile", keys: readonly string[]): StreamerOverlayConfig {
+  const add: StudioElements = Object.fromEntries(keys.map(k => [k, true]));
+  const twitch = config.twitchLayout ?? defaultTwitchLayout();
+  const twitchLayout = toggleEntries(twitch, TWITCH_ELEMENT_KEYS, DEFAULT_TWITCH_POSITIONS, add);
+  const next = twitchLayout === twitch ? config : { ...config, twitchLayout };
+  if (mode === "event") {
+    const was = config.event ?? defaultStreamerEventLayout();
+    const event = toggleEntries<ElementKey>(was, ELEMENT_KEYS, DEFAULT_EVENT_POSITIONS, add);
+    return event === was ? next : { ...next, event };
+  }
+  const was = config.profile ?? defaultProfileLayout();
+  const profile = toggleEntries<ProfileElementKey>(was, PROFILE_ELEMENT_KEYS, DEFAULT_PROFILE_POSITIONS, add);
+  return profile === was ? next : { ...next, profile };
 }
 
 /* ── Elemente verschieben ── */
@@ -270,13 +289,15 @@ export function moveInConfig(config: StreamerOverlayConfig, moves: StudioMove[])
 
 /* ── Auswahl für die App ── */
 
-export type StudioSceneElement = { key: string; label: string; on: boolean; available: boolean };
+export type StudioSceneElement = { key: string; label: string; on: boolean; available: boolean; locked?: boolean };
 export const FRAME_LABELS: Record<FrameElementKey, string> = { camera: "Kamera-Rahmen", nameplate: "Name & Kanal", socials: "Social-Leiste" };
 const CLIP_LABELS: Record<ClipWidgetKey, string> = { title: "Titel", player: "Clips", footer: "Fußzeile", raid: "Raid-Tipps" };
 
 /** Welche Elemente jede Szene zeigen kann und ob sie dort von Haus aus an sind. tiles = Kacheln der Spiel-Szene. */
 export function studioSceneElements(
   p: StreamerOverlayPayload, tiles: { key: string; label: string; available: boolean }[],
+  /** Von der Event-Steuerung für alle Overlays ausgeblendet — kann der Streamer nicht einschalten. */
+  locked: readonly string[] = [],
 ): Record<OverlayScene, StudioSceneElement[]> {
   const inGame: Record<string, unknown> = { ...p.layout.elements, ...p.twitchLayout.elements };
   const event = p.mode === "event";
@@ -291,7 +312,7 @@ export function studioSceneElements(
   const clips = (keys: readonly ClipWidgetKey[]): StudioSceneElement[] => keys.map(key => ({ key, label: CLIP_LABELS[key], on: p.clipLayout[key], available: true }));
   const cam = p.cameraScene;
   return {
-    gameplay: [...tiles.map(t => ({ ...t, on: !!inGame[t.key] })), ...frames(p.frameLayout), ...alerts],
+    gameplay: [...tiles.map(t => ({ ...t, on: !!inGame[t.key], ...(locked.includes(t.key) ? { locked: true } : {}) })), ...frames(p.frameLayout), ...alerts],
     pause: [...widgets(p.pauseLayout.slots), { key: "clips", label: "Clips", on: p.pauseLayout.clips, available: true }, { key: "footer", label: "Fußzeile", on: p.pauseLayout.footer, available: true }, ...frames(p.pauseFrameLayout), ...alerts],
     camera: [
       ...(cam.variant === "info" ? widgets(cam.slots) : []), { key: "nameplate", label: FRAME_LABELS.nameplate, on: cam.nameplate, available: true },

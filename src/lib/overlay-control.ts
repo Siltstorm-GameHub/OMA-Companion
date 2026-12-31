@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { getStreamerConfig, getStreamerOverlayPayload, invalidateStreamerConfig, explainStreamerEventMode, getStreamerEventCandidates } from "@/lib/overlay-state";
-import { parseOverlayControl, sanitizeControl, activeZoom, showsBracket, showsTable } from "@/components/overlay/layout";
+import { parseOverlayControl, parseStreamerConfig, sanitizeControl, activeZoom, showsBracket, showsTable } from "@/components/overlay/layout";
 import {
   ELEMENT_LABELS, PROFILE_ELEMENT_LABELS, ZOOMABLE_ELEMENTS, ZOOMABLE_PROFILE_ELEMENTS, ELEMENT_KEYS, PROFILE_ELEMENT_KEYS,
   OVERLAY_SCENES, type StreamerOverlayPayload, type OverlayControl, type OverlayScene,
 } from "@/components/overlay/types";
 import { getOverlayClips } from "@/lib/overlay-clips";
 import { TWITCH_ELEMENT_KEYS, TWITCH_ELEMENT_LABELS, TWITCH_EVENT_TYPES, type TwitchEventType } from "@/components/overlay/twitchTypes";
-import { studioSceneElements } from "@/components/overlay/studioPatch";
+import { placeInConfig, studioSceneElements } from "@/components/overlay/studioPatch";
 import { recordTestEvent } from "@/lib/twitch-events";
 
 /** Live-Steuerung des eigenen Streamer-Overlays — gemeinsam genutzt von der Webseite
@@ -96,6 +96,8 @@ export async function overlayControlState(userId: string) {
     getStreamerEventCandidates(userId).catch(() => []),
   ]);
   const shown = describe(payload);
+  // Von der Event-Steuerung ausgeblendet (gilt für alle Overlays des Events), nicht vom Streamer selbst
+  const locked = payload.mode === "event" ? payload.event.control.hidden.filter(k => !stored.control.hidden.includes(k)) : [];
   return {
     ...shown, ...controlResponse(stored.control), clipCount: clips.length, eventReason,
     // Twitch-Login vorhanden → Test-Alerts möglich (Live-Steuerung, Desktop-App)
@@ -103,7 +105,7 @@ export async function overlayControlState(userId: string) {
     // Gibt gerade ein Event den Stil vor? (Hinweis in der App: OMA Originals gehen vor jedem eigenen Look)
     eventLook: payload.mode === "event" && payload.themeSource === "event" ? { original: !!payload.event.look?.original } : null,
     // Für OMA Hub Studio: Elemente jeder Szene, Texte und Grundstil (Abweichungen je Studio-Szene, siehe studioPatch.ts)
-    sceneElements: studioSceneElements(payload, shown.elements),
+    sceneElements: studioSceneElements(payload, shown.elements, locked),
     texts: { pause: stored.config.pauseText, intro: stored.config.clips.introText, outro: stored.config.clips.outroText },
     base: { preset: stored.config.theme.preset, background: stored.config.pauseBackground },
     eventOptions, activeEventId: payload.mode === "event" ? payload.eventId : null,
@@ -111,17 +113,19 @@ export async function overlayControlState(userId: string) {
 }
 
 /**
- * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true | number, eventChoice?: string | null, testAlert?: "follow"|"sub"|"gift"|"cheer"|"raid" } — nur
+ * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], place?: { mode, keys }, scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true | number, eventChoice?: string | null, testAlert?: "follow"|"sub"|"gift"|"cheer"|"raid" } — nur
  * mitgeschickte Felder ändern sich. zoomSeconds = automatisch nach so vielen Sekunden beenden
- * (null/fehlt = bis zum Zurücksetzen). Offene Quellen übernehmen die Änderung binnen ~2s.
+ * (null/fehlt = bis zum Zurücksetzen). place = eingeschaltete Kacheln, die im Layout noch keinen Platz haben. Offene Quellen übernehmen die Änderung binnen ~2s.
  */
 export async function applyOverlayControl(userId: string, raw: unknown):
   Promise<{ error: string; status: number } | ({ ok: true } & ReturnType<typeof controlResponse>)> {
-  const body = raw as { zoom?: unknown; zoomSeconds?: unknown; hidden?: unknown; pause?: unknown; scene?: unknown; countdownMinutes?: unknown; skipClip?: unknown; eventChoice?: unknown; testAlert?: unknown } | null;
+  const body = raw as { zoom?: unknown; zoomSeconds?: unknown; hidden?: unknown; place?: unknown; pause?: unknown; scene?: unknown; countdownMinutes?: unknown; skipClip?: unknown; eventChoice?: unknown; testAlert?: unknown } | null;
   if (!body || typeof body !== "object") return { error: "Ungültige Daten", status: 400 };
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { overlayControlJson: true } });
   if (!user) return { error: "Nicht gefunden", status: 404 };
+  const place = body.place as { mode?: unknown; keys?: unknown } | null | undefined;
+  const placeKeys = Array.isArray(place?.keys) ? place.keys.filter((k): k is string => typeof k === "string").slice(0, 20) : [];
   const control = parseOverlayControl(user.overlayControlJson);
 
   if ("zoom" in body) {
@@ -154,7 +158,14 @@ export async function applyOverlayControl(userId: string, raw: unknown):
   }
 
   const next = sanitizeControl(control);
-  await prisma.user.update({ where: { id: userId }, data: { overlayControlJson: JSON.stringify(next) } });
+  const data: { overlayControlJson: string; overlayLayoutJson?: string } = { overlayControlJson: JSON.stringify(next) };
+  if (placeKeys.length) {
+    const row = await prisma.user.findUnique({ where: { id: userId }, select: { overlayLayoutJson: true } });
+    const config = parseStreamerConfig(row?.overlayLayoutJson);
+    const placed = placeInConfig(config, place?.mode === "event" ? "event" : "profile", placeKeys);
+    if (placed !== config) data.overlayLayoutJson = JSON.stringify(placed);
+  }
+  await prisma.user.update({ where: { id: userId }, data });
   invalidateStreamerConfig(userId);
   return { ok: true, ...controlResponse(next) };
 }

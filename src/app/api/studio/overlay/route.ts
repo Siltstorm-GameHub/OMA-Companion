@@ -45,7 +45,8 @@ export async function GET(req: NextRequest) {
     looks: studioLookCatalog(appBaseUrl()),
     state,
     // 2 = die Overlay-Seite nimmt Texte, Elemente, Live-Befehle und Verschieben direkt an (studioBridge.ts)
-    direct: 2,
+    // 3 = dazu `place`: Kacheln ohne Platz im Layout lassen sich einschalten
+    direct: 3,
   }, { headers: NO_STORE });
 }
 
