@@ -9,12 +9,14 @@ import type { ElementCycle, OverlayLayout } from "./types";
  * Spiel-Szene, aber ohne Stapeln. `render` liefert null für Bausteine ohne Inhalt.
  */
 export default function SceneLayout<K extends string>({
-  layout, order, render,
+  layout, order, render, layer,
 }: {
   layout: OverlayLayout<K>;
   /** Zeichenreihenfolge (spätere liegen oben). */
   order: readonly K[];
   render: (key: K) => React.ReactNode;
+  /** Name der Ebene, falls sich ihre Bausteine in OMA Hub Studio verschieben lassen (studioBoxes.ts). */
+  layer?: "twitch" | "frames" | "pauseFrames";
 }) {
   const cycles = Object.fromEntries(
     order.flatMap(k => (layout.elements[k]?.cycle ? [[k, layout.elements[k]!.cycle]] : [])),
@@ -29,7 +31,7 @@ export default function SceneLayout<K extends string>({
         const content = render(key);
         if (content == null) return null;
         return (
-          <div key={key} style={elementPositionStyle(entry)}>
+          <div key={key} style={elementPositionStyle(entry)} data-oma-move={layer && `${layer}:${key}`}>
             <div style={combinedElementStyle({}, entry.scale, visible[key] ?? true)}>{content}</div>
           </div>
         );

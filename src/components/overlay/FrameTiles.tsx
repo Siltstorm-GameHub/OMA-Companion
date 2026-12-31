@@ -29,6 +29,7 @@ export function FrameLayer({ layout, config, streamer, scene }: {
   return (
     <SceneLayout
       layout={layout}
+      layer={scene === "pause" ? "pauseFrames" : "frames"}
       order={FRAME_ELEMENT_KEYS}
       render={key => {
         switch (key) {

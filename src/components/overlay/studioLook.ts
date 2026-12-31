@@ -61,6 +61,8 @@ export function studioLookCatalog(origin: string) {
       return {
         id: key, label: THEME_PRESETS[key].label, hint: THEME_PRESETS[key].hint,
         accent: t.accent, accent2: t.accent2, surface: t.surface, corners: t.corners, title: t.title,
+        // Bild von „Passend zum Stil“ – für die Ersatzansicht der App ohne Internet
+        background: resolvePauseBackground(AUTO_PAUSE_BACKGROUND, key),
         thumb: abs(pauseThumbnail(getPauseBackground(resolvePauseBackground(AUTO_PAUSE_BACKGROUND, key)))),
       };
     }),

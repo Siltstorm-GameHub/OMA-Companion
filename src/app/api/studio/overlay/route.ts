@@ -6,6 +6,9 @@ import { STUDIO_OVERLAY_EDITOR_PATH } from "@/lib/studio/overlay-editor-auth";
 import { appBaseUrl } from "@/lib/brand";
 import { overlayControlState, applyOverlayControl } from "@/lib/overlay-control";
 import { studioLookCatalog } from "@/components/overlay/studioLook";
+import { moveInConfig, sanitizeStudioMoves } from "@/components/overlay/studioPatch";
+import { parseStreamerConfig } from "@/components/overlay/layout";
+import { invalidateStreamerConfig } from "@/lib/overlay-state";
 import { SCENE_LABELS, OVERLAY_SCENES } from "@/components/overlay/types";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +44,8 @@ export async function GET(req: NextRequest) {
     // Stile und Hintergründe zur Auswahl je Setup und Szene in der App
     looks: studioLookCatalog(appBaseUrl()),
     state,
+    // 2 = die Overlay-Seite nimmt Texte, Elemente, Live-Befehle und Verschieben direkt an (studioBridge.ts)
+    direct: 2,
   }, { headers: NO_STORE });
 }
 
@@ -51,4 +56,18 @@ export async function PUT(req: NextRequest) {
   const res = await applyOverlayControl(r.userId, await req.json().catch(() => null));
   if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status, headers: NO_STORE });
   return NextResponse.json(res, { headers: NO_STORE });
+}
+
+/** PATCH { moves: [{ layer, key, x, y, scale?, w? } | { layer: "alerts", key: "alerts", position }] } — in der App verschobene Elemente im Layout speichern. */
+export async function PATCH(req: NextRequest) {
+  const r = await studioStreamer(req);
+  if ("error" in r) return r.error;
+  const body = await req.json().catch(() => null) as { moves?: unknown } | null;
+  const moves = sanitizeStudioMoves(body?.moves);
+  if (!moves.length) return NextResponse.json({ error: "Ungültige Daten" }, { status: 400, headers: NO_STORE });
+  const user = await prisma.user.findUnique({ where: { id: r.userId }, select: { overlayLayoutJson: true } });
+  const config = moveInConfig(parseStreamerConfig(user?.overlayLayoutJson), moves);
+  await prisma.user.update({ where: { id: r.userId }, data: { overlayLayoutJson: JSON.stringify(config) } });
+  invalidateStreamerConfig(r.userId);
+  return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

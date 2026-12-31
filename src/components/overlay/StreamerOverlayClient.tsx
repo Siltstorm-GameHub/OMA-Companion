@@ -16,7 +16,7 @@ import type { OverlayLayout, OverlayScene, StreamerOverlayPayload } from "./type
 import { FrameLayer } from "./FrameTiles";
 import type { FrameElementKey } from "./frames";
 import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
-import { studioLookKey, withStudioLook } from "./studioLook";
+import { studioLookKey } from "./studioLook";
 import { useStudioBridge } from "./studioBridge";
 
 /**
@@ -35,9 +35,9 @@ export default function StreamerOverlayClient({
   const query = new URLSearchParams({ token, scene: scene ?? "auto" });
   if (preview) { query.set("preview", preview.mode); query.set("demo", preview.demo); }
   const served = useOverlayStream(`/api/overlay/streamer/${userId}/stream?${query}`, initial);
-  // OMA Hub Studio gibt seiner eigenen Quelle Look und Szene direkt vor (studioBridge.ts).
+  // OMA Hub Studio gibt seiner eigenen Quelle Look, Szene, Texte und Elemente direkt vor (studioBridge.ts).
   const studio = useStudioBridge(served, !preview);
-  const payload = withStudioLook(served, studio.look);
+  const { payload } = studio;
 
   // Feste Szene aus der URL (eigene OBS-Quelle je Szene), sonst die per Live-Steuerung gewählte —
   // so reicht EINE Browser-Quelle in OBS, und die Szene wechselt vom Handy aus.

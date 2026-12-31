@@ -7,6 +7,7 @@ import {
 } from "@/components/overlay/types";
 import { getOverlayClips } from "@/lib/overlay-clips";
 import { TWITCH_ELEMENT_KEYS, TWITCH_ELEMENT_LABELS, TWITCH_EVENT_TYPES, type TwitchEventType } from "@/components/overlay/twitchTypes";
+import { studioSceneElements } from "@/components/overlay/studioPatch";
 import { recordTestEvent } from "@/lib/twitch-events";
 
 /** Live-Steuerung des eigenen Streamer-Overlays — gemeinsam genutzt von der Webseite
@@ -94,18 +95,23 @@ export async function overlayControlState(userId: string) {
     // Laufende Events, bei denen der User dabei ist — mehrere = Auswahl in der Live-Steuerung.
     getStreamerEventCandidates(userId).catch(() => []),
   ]);
+  const shown = describe(payload);
   return {
-    ...describe(payload), ...controlResponse(stored.control), clipCount: clips.length, eventReason,
+    ...shown, ...controlResponse(stored.control), clipCount: clips.length, eventReason,
     // Twitch-Login vorhanden → Test-Alerts möglich (Live-Steuerung, Desktop-App)
     twitchConnected: !!payload.twitch?.connected,
     // Gibt gerade ein Event den Stil vor? (Hinweis in der App: OMA Originals gehen vor jedem eigenen Look)
     eventLook: payload.mode === "event" && payload.themeSource === "event" ? { original: !!payload.event.look?.original } : null,
+    // Für OMA Hub Studio: Elemente jeder Szene, Texte und Grundstil (Abweichungen je Studio-Szene, siehe studioPatch.ts)
+    sceneElements: studioSceneElements(payload, shown.elements),
+    texts: { pause: stored.config.pauseText, intro: stored.config.clips.introText, outro: stored.config.clips.outroText },
+    base: { preset: stored.config.theme.preset, background: stored.config.pauseBackground },
     eventOptions, activeEventId: payload.mode === "event" ? payload.eventId : null,
   };
 }
 
 /**
- * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true, eventChoice?: string | null, testAlert?: "follow"|"sub"|"gift"|"cheer"|"raid" } — nur
+ * { zoom?: key | null, zoomSeconds?: number | null, hidden?: key[], scene?: OverlayScene, countdownMinutes?: number | null, skipClip?: true | number, eventChoice?: string | null, testAlert?: "follow"|"sub"|"gift"|"cheer"|"raid" } — nur
  * mitgeschickte Felder ändern sich. zoomSeconds = automatisch nach so vielen Sekunden beenden
  * (null/fehlt = bis zum Zurücksetzen). Offene Quellen übernehmen die Änderung binnen ~2s.
  */
@@ -129,6 +135,8 @@ export async function applyOverlayControl(userId: string, raw: unknown):
   if ("pause" in body) control.scene = body.pause === true ? "pause" : "gameplay"; // älteres Format
   if (OVERLAY_SCENES.includes(body.scene as OverlayScene)) control.scene = body.scene as OverlayScene;
   if (body.skipClip === true) control.clipSkip = Date.now(); // Clip-Loop springt zum nächsten Clip
+  // Zahl = Sprungmarke der Desktop-App: Ihre eigene Quelle ist schon gesprungen und soll es nicht noch einmal tun
+  else if (typeof body.skipClip === "number" && Math.abs(body.skipClip - Date.now()) < 86_400_000) control.clipSkip = Math.round(body.skipClip);
   // Für welches Event streame ich? (Event-ID, "none" = kein Turniermodus, null = automatisch)
   if ("eventChoice" in body) control.eventChoice = typeof body.eventChoice === "string" ? body.eventChoice : null;
   if ("countdownMinutes" in body) {

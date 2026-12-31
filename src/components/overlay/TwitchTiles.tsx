@@ -103,6 +103,7 @@ export function TwitchLayer({ twitch, layout, hidden }: {
   return (
     <SceneLayout
       layout={layout}
+      layer="twitch"
       order={TWITCH_ELEMENT_KEYS}
       render={key => {
         if (hidden.includes(key)) return null;

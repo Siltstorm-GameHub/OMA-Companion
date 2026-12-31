@@ -59,7 +59,7 @@ export default function StackedLayout<K extends string>({
   return (
     <>
       {fixed && available(fixedKey) && (
-        <div style={elementPositionStyle(fixed)}>
+        <div style={elementPositionStyle(fixed)} data-oma-move={hidden?.(fixedKey) ? undefined : `tiles:${fixedKey}`}>
           <div style={combinedElementStyle({}, fixed.scale, isShown(fixedKey))}>
             <div style={sizeOf(fixedKey)}>{render(fixedKey, info(fixedKey))}</div>
           </div>
@@ -76,7 +76,7 @@ export default function StackedLayout<K extends string>({
         const scale = elements[stack.keys[0]]?.scale;
         const frame = (key: K) => <div style={{ width, height }}>{render(key, info(key))}</div>;
         return (
-          <div key={posKey} style={{ ...elementPositionStyle(stack.pos), width }}>
+          <div key={posKey} style={{ ...elementPositionStyle(stack.pos), width }} data-oma-move={stack.keys.every(k => hidden?.(k)) ? undefined : `tiles:${stack.keys.filter(k => !hidden?.(k)).join()}`}>
             {/* Alte und neue Kachel überlappen sich für PANEL_FADE_MS — die alte blendet aus,
                während die neue schon einblendet, statt einer sichtbaren Lücke dazwischen. */}
             {prevSlot && (
