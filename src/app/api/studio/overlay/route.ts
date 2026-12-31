@@ -5,6 +5,7 @@ import { ensureUserOverlayToken, buildStreamerOverlayUrl, STREAMER_OVERLAY_SETTI
 import { STUDIO_OVERLAY_EDITOR_PATH } from "@/lib/studio/overlay-editor-auth";
 import { appBaseUrl } from "@/lib/brand";
 import { overlayControlState, applyOverlayControl } from "@/lib/overlay-control";
+import { studioLookCatalog } from "@/components/overlay/studioLook";
 import { SCENE_LABELS, OVERLAY_SCENES } from "@/components/overlay/types";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export async function GET(req: NextRequest) {
     // Eingebetteter Editor in der App (App hängt den Geräte-Schlüssel selbst an, siehe lib/studio/overlay-editor-auth)
     editorUrl: `${appBaseUrl()}${STUDIO_OVERLAY_EDITOR_PATH}`,
     scenes: OVERLAY_SCENES.map(id => ({ id, label: SCENE_LABELS[id] })),
+    // Stile und Hintergründe zur Auswahl je Setup und Szene in der App
+    looks: studioLookCatalog(appBaseUrl()),
     state,
   }, { headers: NO_STORE });
 }

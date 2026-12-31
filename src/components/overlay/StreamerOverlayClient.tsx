@@ -16,6 +16,8 @@ import type { OverlayLayout, OverlayScene, StreamerOverlayPayload } from "./type
 import { FrameLayer } from "./FrameTiles";
 import type { FrameElementKey } from "./frames";
 import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
+import { studioLookKey, withStudioLook } from "./studioLook";
+import { useStudioBridge } from "./studioBridge";
 
 /**
  * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|camera|intro|clips|outro|rewind]): einmal in OBS
@@ -32,11 +34,14 @@ export default function StreamerOverlayClient({
 }) {
   const query = new URLSearchParams({ token, scene: scene ?? "auto" });
   if (preview) { query.set("preview", preview.mode); query.set("demo", preview.demo); }
-  const payload = useOverlayStream(`/api/overlay/streamer/${userId}/stream?${query}`, initial);
+  const served = useOverlayStream(`/api/overlay/streamer/${userId}/stream?${query}`, initial);
+  // OMA Hub Studio gibt seiner eigenen Quelle Look und Szene direkt vor (studioBridge.ts).
+  const studio = useStudioBridge(served, !preview);
+  const payload = withStudioLook(served, studio.look);
 
   // Feste Szene aus der URL (eigene OBS-Quelle je Szene), sonst die per Live-Steuerung gewählte —
   // so reicht EINE Browser-Quelle in OBS, und die Szene wechselt vom Handy aus.
-  let target = scene ?? payload.scene;
+  let target = scene ?? studio.scene ?? payload.scene;
   // "Pause für alle" (Widget des Veranstalters) schaltet die Spiel-Szene in die Pause — eigene
   // Intro-/Clip-/Outro-Szenen bleiben unberührt.
   if (target === "gameplay" && payload.mode === "event" && payload.event.control.scene === "pause") target = "pause";
@@ -49,6 +54,8 @@ export default function StreamerOverlayClient({
 
   // Gezeigte Szene am Dokument: OMA Hub Studio wartet darauf, bevor es seinen Übergang wieder öffnet.
   useEffect(() => { if (!preview) document.documentElement.dataset.omaScene = active; }, [active, preview]);
+  const lookKey = studioLookKey(studio.look);
+  useEffect(() => { if (!preview) document.documentElement.dataset.omaLook = lookKey; }, [lookKey, preview]);
 
   // Design (Stil-Vorlage + eigene Regler) als CSS-Variablen — alle Kacheln darunter lesen sie.
   const themeStyle = themeCssVars(payload.theme ?? DEFAULT_THEME) as React.CSSProperties;

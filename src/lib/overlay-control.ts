@@ -98,6 +98,8 @@ export async function overlayControlState(userId: string) {
     ...describe(payload), ...controlResponse(stored.control), clipCount: clips.length, eventReason,
     // Twitch-Login vorhanden → Test-Alerts möglich (Live-Steuerung, Desktop-App)
     twitchConnected: !!payload.twitch?.connected,
+    // Gibt gerade ein Event den Stil vor? (Hinweis in der App: OMA Originals gehen vor jedem eigenen Look)
+    eventLook: payload.mode === "event" && payload.themeSource === "event" ? { original: !!payload.event.look?.original } : null,
     eventOptions, activeEventId: payload.mode === "event" ? payload.eventId : null,
   };
 }

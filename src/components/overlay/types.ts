@@ -305,6 +305,8 @@ export type StreamerOverlayPayload = (
   alerts: AlertConfig;
   /** Design des Overlays (Stil-Vorlage + eigene Regler), siehe theme.ts. */
   theme: OverlayTheme;
+  /** Grundstil des Streamers ohne Event-Look und Regeln – für Looks aus dem Studio (studioLook.ts). */
+  ownTheme?: OverlayTheme;
   /** Woher das Design kommt (eigenes, Event-Look, eigener Stil in Event-Farben) — nur zur Anzeige. */
   themeSource?: "own" | "event" | "colors";
   /** Rahmen-Ebene (Kamera-Rahmen, Namensbanner, Social-Leiste) der Spiel- und der Pausen-Szene. */

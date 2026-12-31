@@ -607,7 +607,7 @@ export async function getStreamerOverlayPayload(
     together: null, togetherHint: config.togetherHint, raidTips, communityChat, chatLogos: {},
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts,
     // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
-    theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme,
+    theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme, ownTheme: config.theme,
     frameLayout: config.frameLayout ?? emptyFrameLayout(), pauseFrameLayout: config.pauseFrameLayout ?? emptyFrameLayout(), frames: config.frames,
     twitchHidden: control.hidden.filter((k): k is TwitchElementKey => (TWITCH_ELEMENT_KEYS as string[]).includes(k)),
   };
