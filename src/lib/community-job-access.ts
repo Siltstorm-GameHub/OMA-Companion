@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { COMMUNITY_JOBS, CONTENT_AREAS, CONTENT_CREATOR_KEY, type CommunityJobDef } from "./community-jobs";
+import { COMMUNITY_JOBS, type CommunityJobDef } from "./community-jobs";
 
 /**
  * Werkzeuge des Büros (Beiträge, Coaching): Jeder eingeloggte, nicht gelöschte User darf alles nutzen.
@@ -74,21 +74,4 @@ export async function getCommunityJobCatalog(): Promise<CommunityJobCatalogEntry
     });
     return { ...job, holders: users.map(u => ({ userId: u.id, username: u.username ?? u.name, availableUntil: null, specialties: [] })) };
   }));
-}
-
-/** Liest und prüft den `jobKey`-Query-Parameter der Büro-Routen (offene Jobs: der Job kommt vom gewählten Tab). */
-export function jobKeyFromRequest(req: Request): string | null {
-  const jobKey = new URL(req.url).searchParams.get("jobKey");
-  return jobKey && COMMUNITY_JOBS.some(j => j.key === jobKey) ? jobKey : null;
-}
-
-/**
- * Wie {@link jobKeyFromRequest}, aber für Werkzeuge/Empfehlungen je Inhaltstyp: Beim Content Creator
- * entscheidet zusätzlich `area` (journalist | fotograf | marketing_manager) — ohne `area` bleibt es beim Job.
- */
-export function workKeyFromRequest(req: Request): string | null {
-  const jobKey = jobKeyFromRequest(req);
-  if (jobKey !== CONTENT_CREATOR_KEY) return jobKey;
-  const area = new URL(req.url).searchParams.get("area");
-  return area && CONTENT_AREAS.some(a => a.key === area) ? area : jobKey;
 }

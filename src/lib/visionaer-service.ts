@@ -3,7 +3,6 @@ import { formatFixed } from "@/lib/format-number";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
 import { canWorkCommunityJobs, recordContribution } from "./community-job-access";
-import { getWeekBounds } from "./week-bounds";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { announceCommunityJobContent } from "./discord-community-jobs";
 import { getCommunityJob } from "./community-jobs";
@@ -321,40 +320,6 @@ export async function findSimilarIdeas(title: string, excludeId?: string) {
     .map(({ id, title: t, lifecycle, _count }) => ({ id, title: t, lifecycle, votes: _count.votes }));
 }
 
-/** Auswertung fürs Visionär-Büro. */
-export async function getVisionaerStats(userId: string) {
-  const { weekStart, weekEnd } = getWeekBounds(new Date());
-  const eightWeeksAgo = new Date(weekStart.getTime() - 7 * 7 * 86_400_000);
-  const ideas = await prisma.communityIdea.findMany({
-    where: { authorId: userId, hiddenByAdminAt: null },
-    select: {
-      id: true, title: true, lifecycle: true,
-      votes: { where: { OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }] }, select: { stars: true, createdAt: true } },
-    },
-  });
-
-  const allVotes = ideas.flatMap(i => i.votes);
-  const overall = summarizeStars(allVotes.map(v => v.stars));
-  const byWeek = new Map<number, number>();
-  for (const v of allVotes) {
-    if (v.createdAt < eightWeeksAgo) continue;
-    const key = getWeekBounds(v.createdAt).weekStart.getTime();
-    byWeek.set(key, (byWeek.get(key) ?? 0) + v.stars);
-  }
-  const ranked = ideas.map(i => ({ id: i.id, title: i.title, ...summarizeStars(i.votes.map(v => v.stars)) }));
-  const best = [...ranked].filter(i => i.count >= 3).sort((a, b) => b.average - a.average)[0]
-    ?? [...ranked].sort((a, b) => b.count - a.count)[0];
-  const counts = (key: string) => ideas.filter(i => i.lifecycle === key).length;
-
-  return {
-    total: ideas.length, votes: overall.count, average: overall.average, distribution: overall.distribution,
-    starsThisWeek: allVotes.filter(v => v.createdAt >= weekStart && v.createdAt < weekEnd).reduce((s, v) => s + v.stars, 0),
-    best: best && best.count > 0 ? { id: best.id, title: best.title, average: best.average, count: best.count } : null,
-    weekly: [...byWeek.entries()].sort((a, b) => a[0] - b[0]).map(([ts, stars]) => ({ weekStart: new Date(ts).toISOString(), stars })),
-    lifecycle: { review: counts("REVIEW"), planned: counts("PLANNED"), done: counts("DONE"), rejected: counts("REJECTED") },
-    implementedShare: ideas.length > 0 ? counts("DONE") / ideas.length : 0,
-  };
-}
 
 // ── Unterstützen / "Ich helfe mit" ────────────────────────────────────────────
 

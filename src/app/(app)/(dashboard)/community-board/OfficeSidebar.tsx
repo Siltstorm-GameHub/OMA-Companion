@@ -1,127 +1,48 @@
 "use client";
 // ============================================
-// Büro in kurz — rechte Spalte des Community-Boards (Desktop): Für dich zu tun (Empfehlungen als Ein-Klick-Aktionen ins Verfassen-Feld) und Coaching.
-// Das volle Büro (Bildwünsche, Kampagnen, eigene Beiträge, Coach-Werkzeuge) liegt unter
-// /community-board/buero; am Handy ist das der Reiter "Büro".
+// Büro in kurz — rechte Spalte des Community-Boards (Desktop): die ersten Vorschläge, ein Klick öffnet das
+// Verfassen-Feld nebenan. Das ganze Büro liegt unter /community-board/buero; am Handy ist das der Reiter "Büro".
 // ============================================
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatBerlinDateTime } from "@/lib/time";
-import { CalendarDays, ChevronRight, FileText, GraduationCap, ImagePlus, Megaphone, X } from "@/components/icons";
+import { ChevronRight, GraduationCap, Wand2 } from "@/components/icons";
+import OfficeTipRow from "@/components/community/OfficeTipRow";
+import { useOfficeTips } from "@/components/community/office-tips";
 import type { ComposeRequest } from "./compose";
 
-interface Overview { coachSelf: { availableUntil: string | null } }
-interface Rec {
-  eventId: string; title: string; reason: string; url?: string; urgency?: string; urgent?: boolean; noCreate?: boolean;
-  recap?: "week" | "month"; photoRequestId?: string; collage?: boolean; scopeEventId?: string; postTemplate?: string; trainingSessionId?: string;
-}
-
-const JOB = "content_creator";
-const MAX_RECS = 4;
-
-async function get<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url);
-    return res.ok ? ((await res.json()) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Empfehlung → Vorbelegung fürs Verfassen-Feld (gleiche Logik wie "Erstellen" im Büro) */
-function requestFor(e: Rec): ComposeRequest {
-  if (e.recap) return { kind: "post", prefill: { recap: e.recap } };
-  if (e.trainingSessionId) return { kind: "post", prefill: { trainingSessionId: e.trainingSessionId, template: "training" } };
-  if (e.scopeEventId) return { kind: "post", eventId: e.scopeEventId, prefill: { template: e.postTemplate } };
-  if (e.collage) return { kind: "post", tool: "photo", prefill: { collage: true } };
-  if (e.photoRequestId) return { kind: "post", tool: "photo", prefill: { photoRequestId: e.photoRequestId, title: e.title } };
-  return { kind: "post", eventId: e.eventId };
-}
-
-function iconFor(e: Rec) {
-  if (e.photoRequestId || e.collage) return <ImagePlus className="size-4 text-success" />;
-  if (e.recap) return <FileText className="size-4 text-primary-fg" />;
-  if (e.trainingSessionId) return <GraduationCap className="size-4 text-violet-300" />;
-  return <Megaphone className="size-4 text-primary-fg" />;
-}
+const SHOWN = 3;
+const LINKS = [
+  { href: "/community-board/buero", label: "Alle Werkzeuge im Büro", icon: Wand2 },
+  { href: "/community-board/buero/helfen", label: "Anderen helfen", icon: GraduationCap },
+];
 
 export default function OfficeSidebar({ onCompose }: { onCompose: (req: ComposeRequest) => void }) {
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [recs, setRecs] = useState<Rec[] | null>(null);
-  const [now] = useState(() => Date.now());
-
-  useEffect(() => {
-    get<Overview>("/api/community-jobs").then(setOverview);
-    get<{ events: Rec[] }>(`/api/community-jobs/recommendations?jobKey=${JOB}`).then(d => setRecs(d?.events ?? []));
-  }, []);
-
-  function dismiss(id: string) {
-    setRecs(r => r?.filter(e => e.eventId !== id) ?? r);
-    fetch("/api/community-jobs/recommendations/dismiss", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobKey: JOB, itemKey: id }),
-    }).catch(() => {});
-  }
-
-  const coachUntil = overview?.coachSelf.availableUntil ? new Date(overview.coachSelf.availableUntil) : null;
-  const coachOn = !!coachUntil && coachUntil.getTime() > now;
-  const shown = (recs ?? []).slice(0, MAX_RECS);
-
+  const { tips, dismiss } = useOfficeTips();
+  const hidden = (tips?.length ?? 0) - SHOWN;
   return (
     <div className="space-y-3">
-      {/* Für dich zu tun */}
       <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-subtle">Für dich zu tun</h2>
-        {recs === null ? (
+        <h2 className="text-sm font-extrabold text-fg">Vorschläge für dich</h2>
+        {tips === null ? (
           <p className="mt-2 text-xs text-subtle">Lädt …</p>
-        ) : shown.length === 0 ? (
-          <p className="mt-2 text-xs text-muted">Gerade nichts offen — teil einfach, was dir gefällt.</p>
+        ) : tips.length === 0 ? (
+          <p className="mt-2 text-xs text-muted">Gerade nichts offen. Teil einfach, was dir gefällt.</p>
         ) : (
-          <ul className="mt-2 space-y-1">
-            {shown.map(e => (
-              <li key={e.eventId} className="group flex items-center gap-1">
-                <button type="button" disabled={e.noCreate} onClick={() => onCompose(requestFor(e))}
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 text-left transition-colors hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent">
-                  {iconFor(e)}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-fg">{e.title}</span>
-                    <span className={`block truncate text-xs ${e.urgent ? "text-warning" : "text-subtle"}`}>{e.urgency ? `${e.urgency} · ` : ""}{e.reason}</span>
-                  </span>
-                  {!e.noCreate && <ChevronRight className="size-4 shrink-0 text-subtle" />}
-                </button>
-                <button type="button" onClick={() => dismiss(e.eventId)} aria-label="Ausblenden" title="Nicht relevant — ausblenden"
-                  className="grid size-8 shrink-0 place-items-center rounded-control text-subtle opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100">
-                  <X className="size-3.5" />
-                </button>
-              </li>
-            ))}
+          <ul className="mt-3 space-y-2">
+            {tips.slice(0, SHOWN).map(t => <OfficeTipRow key={t.key} tip={t} compact onCompose={onCompose} onDismiss={dismiss} />)}
           </ul>
         )}
-        {(recs?.length ?? 0) > MAX_RECS && (
-          <Link href="/community-board/buero" className="mt-2 inline-block text-xs font-semibold text-primary-fg hover:text-fg">
-            +{(recs?.length ?? 0) - MAX_RECS} weitere im Büro
-          </Link>
+        {hidden > 0 && (
+          <Link href="/community-board/buero" className="mt-3 inline-block text-xs font-semibold text-primary-fg hover:text-fg">{hidden} {hidden === 1 ? "weiterer" : "weitere"} im Büro</Link>
         )}
       </section>
-
-      {/* Coaching */}
-      <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-subtle">Coaching</h2>
-          <Link href="/community-board/buero?job=coach" className="text-xs font-semibold text-primary-fg hover:text-fg">Öffnen</Link>
-        </div>
-        <p className="mt-2 flex items-center gap-2 text-sm text-fg">
-          <span className={`size-2 rounded-full ${coachOn ? "bg-success" : "bg-line-strong"}`} />
-          {coachOn ? <>Du hilfst gerade · bis {formatBerlinDateTime(coachUntil!, { timeStyle: "short" })}</> : "Gerade nicht als Helfer verfügbar"}
-        </p>
-        <p className="mt-1 text-xs text-subtle">Termine, Hilfe-Anfragen, Mentees und Anleitungen</p>
-      </section>
-
-      <Link href="/community-board/buero"
-        className="flex min-h-11 items-center justify-between rounded-card border border-line bg-surface px-4 text-sm font-semibold text-fg shadow-card transition-colors hover:border-line-strong">
-        <span className="flex items-center gap-2"><CalendarDays className="size-4 text-subtle" /> Ganzes Büro öffnen</span>
-        <ChevronRight className="size-4 text-subtle" />
-      </Link>
+      {LINKS.map(l => (
+        <Link key={l.href} href={l.href}
+          className="flex min-h-11 items-center justify-between rounded-card border border-line bg-surface px-4 text-sm font-semibold text-fg shadow-card transition-colors hover:border-line-strong">
+          <span className="flex items-center gap-2"><l.icon className="size-4 text-subtle" aria-hidden /> {l.label}</span>
+          <ChevronRight className="size-4 text-subtle" aria-hidden />
+        </Link>
+      ))}
     </div>
   );
 }

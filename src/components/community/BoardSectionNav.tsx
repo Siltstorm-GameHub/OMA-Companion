@@ -1,5 +1,5 @@
 import Link from "next/link";
-import OfficeCountBadge from "./OfficeCountBadge";
+import OfficeNewDot from "./OfficeNewDot";
 import RoadmapNewDot from "./RoadmapNewDot";
 
 /**
@@ -26,7 +26,7 @@ export default function BoardSectionNav({ active }: { active: BoardSection }) {
               on ? "border-primary text-fg" : "border-transparent text-subtle hover:text-muted"
             }`}>
             {t.label}
-            {t.key === "buero" && <OfficeCountBadge />}
+            {t.key === "buero" && !on && <OfficeNewDot />}
             {t.key === "roadmap" && !on && <RoadmapNewDot />}
           </Link>
         );

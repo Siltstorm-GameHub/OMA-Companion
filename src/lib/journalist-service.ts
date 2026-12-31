@@ -2,7 +2,6 @@ import { clipExists } from "./board-clips";
 import { prisma } from "./prisma";
 import { isGameCoverUrl } from "./game-cover-url";
 import { canWorkCommunityJobs, recordContribution } from "./community-job-access";
-import { getWeekBounds } from "./week-bounds";
 import { onCommunityJobVoteCast } from "./community-job-vote-incentives";
 import { announceCommunityJobContent } from "./discord-community-jobs";
 import { getCommunityJob, CONTENT_CREATOR_KEY } from "./community-jobs";
@@ -506,72 +505,6 @@ export async function voteContribution(voterId: string, contributionId: string):
 export async function unvoteContribution(voterId: string, contributionId: string): Promise<VoteResult> {
   await prisma.jobReportContributionVote.deleteMany({ where: { contributionId, voterId } });
   return { ok: true };
-}
-
-// ── Auswertung fürs Büro ─────────────────────────────────────────────────────
-
-/** Eigene Kennzahlen: Berichte, Bewertungen, Ergänzungen, Verlauf der letzten 8 Wochen. */
-export async function getJournalistStats(userId: string) {
-  const now = new Date();
-  const since = new Date(now.getTime() - 56 * 86_400_000);
-  const validVote = { OR: [{ disputeResolution: null }, { disputeResolution: { not: "OVERTURNED" } }] };
-  const { weekStart, weekEnd } = getWeekBounds(now);
-
-  const [reports, drafts, scheduled, recentVotes, contributionsReceived, contributionsWritten, contributionVotes, mediaUsedByOthers] = await Promise.all([
-    prisma.jobReport.findMany({
-      where: { authorId: userId, isDraft: false },
-      select: {
-        id: true, title: true, bodyMarkdown: true, category: true, publishedAt: true, template: true, adminConfirmedPosted: true,
-        coverAssetId: true, gameCoverUrl: true,
-        _count: { select: { votes: true, contributions: true, media: true } },
-      },
-    }),
-    prisma.jobReport.count({ where: { authorId: userId, isDraft: true, scheduledAt: null } }),
-    prisma.jobReport.count({ where: { authorId: userId, isDraft: true, scheduledAt: { not: null } } }),
-    prisma.jobReportVote.findMany({
-      where: { report: { authorId: userId }, createdAt: { gte: since }, ...validVote },
-      select: { createdAt: true },
-    }),
-    prisma.jobReportContribution.count({ where: { report: { authorId: userId }, authorId: { not: userId } } }),
-    prisma.jobReportContribution.count({ where: { authorId: userId } }),
-    prisma.jobReportContributionVote.count({ where: { contribution: { authorId: userId }, ...validVote } }),
-    // Eigene Bilder, die andere als Titelbild ihres Beitrags nutzen
-    prisma.jobReport.count({ where: { isDraft: false, hiddenByAdminAt: null, authorId: { not: userId }, coverAsset: { authorId: userId } } }),
-  ]);
-
-  const totalVotes = reports.reduce((sum, r) => sum + r._count.votes, 0);
-  const top = [...reports].sort((a, b) => b._count.votes - a._count.votes)[0];
-
-  const byWeek = new Map<number, number>();
-  for (const v of recentVotes) {
-    const key = getWeekBounds(v.createdAt).weekStart.getTime();
-    byWeek.set(key, (byWeek.get(key) ?? 0) + 1);
-  }
-  const weekly = [...byWeek.entries()].sort((a, b) => a[0] - b[0]).map(([ts, votes]) => ({ weekStart: new Date(ts).toISOString(), votes }));
-
-  const byCategory = new Map<string, number>();
-  for (const r of reports) byCategory.set(r.category ?? "ohne", (byCategory.get(r.category ?? "ohne") ?? 0) + 1);
-
-  // Art der Beiträge (ein Beitrag kann mehreres sein): mit Bildern/Clips, Werbung, längerer Text
-  const withMedia = reports.filter(r => r._count.media > 0 || !!r.coverAssetId || !!r.gameCoverUrl).length;
-  const promo = reports.filter(r => !!r.template).length;
-  const longText = reports.filter(r => r.bodyMarkdown.trim().length >= 600).length;
-  const avgOf = (list: typeof reports) => (list.length > 0 ? list.reduce((s, r) => s + r._count.votes, 0) / list.length : 0);
-
-  return {
-    published: reports.length, drafts, scheduled, totalVotes,
-    kinds: { withMedia, promo, longText },
-    averageVotesWithMedia: avgOf(reports.filter(r => r._count.media > 0 || !!r.coverAssetId || !!r.gameCoverUrl)),
-    averageVotesWithoutMedia: avgOf(reports.filter(r => r._count.media === 0 && !r.coverAssetId && !r.gameCoverUrl)),
-    externallyPosted: reports.filter(r => r.adminConfirmedPosted).length,
-    mediaUsedByOthers,
-    averageVotes: reports.length > 0 ? totalVotes / reports.length : 0,
-    votesThisWeek: recentVotes.filter(v => v.createdAt >= weekStart && v.createdAt < weekEnd).length,
-    top: top && top._count.votes > 0 ? { id: top.id, title: postDisplayTitle({ ...top, mediaCount: top._count.media }), votes: top._count.votes } : null,
-    contributionsReceived, contributionsWritten, contributionVotes,
-    weekly,
-    categories: [...byCategory.entries()].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
-  };
 }
 
 // ── Reihen ───────────────────────────────────────────────────────────────────

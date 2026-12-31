@@ -54,7 +54,7 @@ export interface ReportEditorInitial {
 
 /** Vorbelegung beim Start aus Empfehlungen, Anfragen, Kampagnen oder Spiele-Angeboten. */
 /** Werkzeug, mit dem das Verfassen-Feld den Editor öffnet */
-export type ReportEditorTool = "photo" | "clip" | "poll" | "event";
+export type ReportEditorTool = "photo" | "clip" | "poll" | "event" | "studio";
 
 export interface PostEditorPrefill {
   title?: string; body?: string; link?: string; linkLabel?: string; imageUrl?: string;
@@ -228,7 +228,7 @@ export default function ReportEditor({
   const [photoOpen, setPhotoOpen] = useState(false);
   const mediaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (startTool === "photo" || startTool === "clip") mediaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (startTool === "photo" || startTool === "clip" || startTool === "studio") mediaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- nur beim Öffnen
   const [photoText, setPhotoText] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -790,9 +790,9 @@ export default function ReportEditor({
       </div>
 
       {/* Bilder & Clips */}
-      <div ref={mediaRef} className={startTool === "photo" || startTool === "clip" ? "scroll-mt-24 rounded-control ring-1 ring-primary/40 p-2 -m-2" : ""}>
+      <div ref={mediaRef} className={startTool === "photo" || startTool === "clip" || startTool === "studio" ? "scroll-mt-24 rounded-control ring-1 ring-primary/40 p-2 -m-2" : ""}>
         <PostMediaEditor media={media} onChange={setMedia} albumId={albumId} onAlbumChange={setAlbumId}
-          startMode={prefill?.collage ? "collage" : startTool === "clip" ? "clip" : undefined} />
+          startMode={prefill?.collage ? "collage" : startTool === "clip" ? "clip" : startTool === "studio" ? "studio" : undefined} />
       </div>
 
       {/* Umfrage */}

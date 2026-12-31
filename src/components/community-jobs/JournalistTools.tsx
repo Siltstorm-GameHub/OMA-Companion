@@ -1,113 +1,10 @@
 "use client";
-import { formatFixed } from "@/lib/format-number";
 import { useEffect, useState } from "react";
-import { TrendingUp } from "@/components/icons";
-import { ChevronDown } from "@/components/icons";
 import { X } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
-import { reportCategoryLabel } from "@/lib/report-categories";
-import { formatBerlinDate } from "@/lib/time";
 
-/** Content-Creator-Büro: Auswertung über alle eigenen Beiträge (Daumen, Arten, Bilder, Werbung, Ergänzungen, Verlauf). */
-
-interface Stats {
-  published: number; drafts: number; scheduled: number; totalVotes: number; averageVotes: number; votesThisWeek: number;
-  kinds: { withMedia: number; promo: number; longText: number };
-  averageVotesWithMedia: number; averageVotesWithoutMedia: number;
-  externallyPosted: number; mediaUsedByOthers: number;
-  top: { id: string; title: string; votes: number } | null;
-  contributionsReceived: number; contributionsWritten: number; contributionVotes: number;
-  weekly: { weekStart: string; votes: number }[];
-  categories: { category: string; count: number }[];
-}
-
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-lg bg-surface-2 px-2.5 py-2">
-      <p className="text-xs text-subtle">{label}</p>
-      <p className="text-sm font-semibold text-fg tabular-nums">{value}</p>
-      {sub && <p className="text-xs text-subtle truncate">{sub}</p>}
-    </div>
-  );
-}
-
-export function JournalistStatsBlock({ refreshKey }: { refreshKey?: number }) {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/community-jobs/reports/stats").then(r => r.ok ? r.json() : null).then(setStats).catch(() => {});
-  }, [refreshKey]);
-
-  if (!stats) return null;
-  const maxWeek = Math.max(1, ...stats.weekly.map(w => w.votes));
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-fg/85 flex items-center gap-1.5">
-          <TrendingUp className="w-3.5 h-3.5 text-primary" />
-          {stats.published} {stats.published === 1 ? "Beitrag" : "Beiträge"} · {stats.totalVotes} 👍 · diese Woche {stats.votesThisWeek}
-        </p>
-        <button onClick={() => setOpen(v => !v)} aria-expanded={open}
-          className="text-xs text-subtle hover:text-primary transition-colors flex items-center gap-1">
-          Auswertung <ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-
-      {open && (
-        <div className="space-y-3 rounded-lg bg-surface-2 p-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            <Tile label="Veröffentlicht" value={String(stats.published)}
-              sub={[stats.drafts > 0 ? `${stats.drafts} Entwürfe` : "", stats.scheduled > 0 ? `${stats.scheduled} geplant` : ""].filter(Boolean).join(" · ") || undefined} />
-            <Tile label="Ø Daumen/Beitrag" value={formatFixed(stats.averageVotes, 1)} />
-            <Tile label="Mit Bildern/Clips" value={String(stats.kinds.withMedia)}
-              sub={`Ø ${formatFixed(stats.averageVotesWithMedia, 1)} 👍 · ohne Ø ${formatFixed(stats.averageVotesWithoutMedia, 1)}`} />
-            <Tile label="Werbung" value={String(stats.kinds.promo)} sub={`${stats.externallyPosted} extern gepostet`} />
-            <Tile label="Längere Berichte" value={String(stats.kinds.longText)} />
-            <Tile label="Deine Bilder genutzt" value={String(stats.mediaUsedByOthers)} sub="als Titelbild bei anderen" />
-            <Tile label="Ergänzungen erhalten" value={String(stats.contributionsReceived)} />
-            <Tile label="Meine Ergänzungen" value={String(stats.contributionsWritten)} sub={`${stats.contributionVotes} 👍 darauf`} />
-          </div>
-          {stats.top && (
-            <p className="text-xs text-muted">
-              Beliebtester Beitrag: <a href={`/community-board/report/${stats.top.id}`} className="text-fg/90 hover:text-primary-fg">{stats.top.title}</a> <span className="text-subtle">({stats.top.votes} 👍)</span>
-            </p>
-          )}
-
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-subtle uppercase tracking-widest">Daumen pro Woche</p>
-            {stats.weekly.length === 0 ? (
-              <p className="text-xs text-subtle">Noch keine Bewertungen in den letzten 8 Wochen.</p>
-            ) : (
-              <div className="flex items-end gap-1.5 h-16">
-                {stats.weekly.map(w => (
-                  <div key={w.weekStart} className="flex-1 flex flex-col items-center justify-end gap-0.5 min-w-0" title={`${formatBerlinDate(w.weekStart)}: ${w.votes}`}>
-                    <span className="text-[9px] text-subtle">{w.votes}</span>
-                    <div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(4, (w.votes / maxWeek) * 36)}px` }} />
-                    <span className="text-[9px] text-subtle truncate">{formatBerlinDate(w.weekStart, { day: "2-digit", month: "2-digit" })}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {stats.categories.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {stats.categories.map(c => (
-                <span key={c.category} className="text-xs text-muted bg-line rounded-full px-2 py-0.5">
-                  {c.category === "ohne" ? "Ohne Kategorie" : reportCategoryLabel(c.category) ?? c.category}: {c.count}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Rückblick, Bildwünsche, Interviews ───────────────────────────────────────
+/** Büro-Werkzeuge: eigene Bildwünsche und Interviews. */
 
 const LABEL = "text-xs font-bold text-subtle uppercase tracking-[0.06em]";
 const FIELD = "bg-surface-2 border border-line rounded-control px-2 py-1 text-xs text-fg placeholder:text-subtle focus:outline-none focus:border-primary";
@@ -119,24 +16,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-function Section({ title, count, defaultOpen = false, children }: { title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="space-y-1.5">
-      <button onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full flex items-center justify-between gap-2 text-left">
-        <span className={LABEL}>{title}{count !== undefined && count > 0 ? ` (${count})` : ""}</span>
-        <ChevronDown className={`w-3 h-3 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && children}
-    </div>
-  );
-}
-
 interface PhotoRequestItem {
   id: string; description: string; status: string; eventTitle: string | null; fulfilledAssetUrl?: string | null;
 }
 
-/** Eigene Bildwünsche an die Fotografen (anlegen geht im Editor, "Bild beim Fotografen anfragen"). */
+/** Eigene Bildwünsche (anlegen geht im Editor). */
 export function PhotoRequestsBlock({ refreshKey }: { refreshKey?: number }) {
   const [items, setItems] = useState<PhotoRequestItem[] | null>(null);
 
@@ -153,8 +37,9 @@ export function PhotoRequestsBlock({ refreshKey }: { refreshKey?: number }) {
   if (!items) return null;
   const open = items.filter(i => i.status === "OPEN").length;
   return (
-    <Section title="Meine Bildwünsche" count={open}>
-      {items.length === 0 && <p className="text-xs text-subtle">Noch keine. Bildwünsche stellst du im Editor (Titelbild) bzw. bei Bildern in Werbe-Posts, Anleitungen und Ideen.</p>}
+    <div className="space-y-1.5">
+      <p className={LABEL}>Meine Bildwünsche{open > 0 ? ` (${open} offen)` : ""}</p>
+      {items.length === 0 && <p className="text-xs text-subtle">Dir fehlt ein Bild? Beim Schreiben eines Beitrags oder einer Anleitung kannst du die anderen danach fragen.</p>}
       {items.map(i => (
         <div key={i.id} className="flex items-center justify-between gap-2 text-xs">
           <span className="min-w-0 flex items-center gap-2">
@@ -172,7 +57,7 @@ export function PhotoRequestsBlock({ refreshKey }: { refreshKey?: number }) {
           </span>
         </div>
       ))}
-    </Section>
+    </div>
   );
 }
 
@@ -180,7 +65,7 @@ interface InterviewItem { id: string; status: string; questionCount: number; int
 interface FoundUser { id: string; username: string | null; name: string | null }
 
 /** Interviews: Fragen an ein Community-Mitglied schicken; beantwortete Interviews fügt der Editor unter "Bausteine" ein. */
-function InterviewsBlock() {
+export function InterviewsBlock() {
   const [items, setItems] = useState<InterviewItem[] | null>(null);
   const [composing, setComposing] = useState(false);
   const [query, setQuery] = useState("");
@@ -215,9 +100,8 @@ function InterviewsBlock() {
   }
 
   if (!items) return null;
-  const ready = items.filter(i => i.status === "ANSWERED").length;
   return (
-    <Section title="Interviews" count={ready}>
+    <div className="space-y-2">
       {items.map(i => (
         <div key={i.id} className="flex items-center justify-between gap-2 text-xs">
           <span className="text-fg/85 truncate">{i.interviewee.username ?? i.interviewee.name} <span className="text-subtle">· {i.questionCount} {i.questionCount === 1 ? "Frage" : "Fragen"}</span></span>
@@ -261,21 +145,6 @@ function InterviewsBlock() {
           </div>
         </div>
       )}
-    </Section>
-  );
-}
-
-/** Zusatzwerkzeuge im Journalisten-Büro: Rückblick-Vorlagen, Bildwünsche und Interviews. */
-export function JournalistExtras({ onCompose }: { onCompose: (recap: "week" | "month") => void }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className={LABEL}>Rückblick erstellen</span>
-        <Button size="sm" variant="outline" onClick={() => onCompose("week")}>Wochenrückblick</Button>
-        <Button size="sm" variant="outline" onClick={() => onCompose("month")}>Monatsrückblick</Button>
-      </div>
-      <PhotoRequestsBlock />
-      <InterviewsBlock />
     </div>
   );
 }

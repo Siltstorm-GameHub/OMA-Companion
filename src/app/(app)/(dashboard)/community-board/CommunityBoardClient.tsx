@@ -634,7 +634,7 @@ function CardMenu({ entry, mine, loggedIn, onContribute, onRemoved }: { entry: F
             </>
           )}
           {entry.kind === "report" && mine && (
-            <a role="menuitem" href="/community-board/buero#beitraege" className={MENU_ITEM}><Pencil className="size-4" /> Bearbeiten (im Büro)</a>
+            <a role="menuitem" href={`/community-board/buero?entwurf=${entry.id}`} className={MENU_ITEM}><Pencil className="size-4" /> Bearbeiten (im Büro)</a>
           )}
           {mine && entry.kind !== "proposal" && <VotesTrigger fetchUrl={votesUrl} label="Bewertungen ansehen" />}
           {mine && entry.kind === "proposal" && (

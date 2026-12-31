@@ -1,7 +1,7 @@
 /**
  * Übergabe an das Verfassen-Feld des Community-Boards (BoardComposer): Wer woanders "Beitrag dazu", "Erstellen"
  * oder "Idee dazu" tippt, landet im Feed mit vorbefülltem Editor. Zwei Wege:
- *  - URL (teilbar, z. B. von der Turnierseite): /community-board?neu=beitrag|idee|anleitung|vorschlag&event=<id>&werkzeug=bild|clip|umfrage|event
+ *  - URL (teilbar, z. B. von der Turnierseite): /community-board?neu=beitrag|idee|anleitung|vorschlag&event=<id>&werkzeug=bild|clip|umfrage|event|grafik
  *    &clip=<Clip-Verweis> (Beitrag zu einem Clip, lib/clip-ref.ts)
  *  - sessionStorage (aus dem Büro, mit allen Vorbelegungen wie Vorlage, Kampagne, Bildwunsch): stashCompose() + /community-board?neu=1
  */
@@ -44,7 +44,7 @@ export function takeCompose(): ComposeRequest | null {
 }
 
 const KIND_BY_PARAM: Record<string, ComposeKind> = { beitrag: "post", "1": "post", idee: "idea", anleitung: "guide", vorschlag: "proposal" };
-const TOOL_BY_PARAM: Record<string, ReportEditorTool> = { bild: "photo", clip: "clip", umfrage: "poll", event: "event" };
+const TOOL_BY_PARAM: Record<string, ReportEditorTool> = { bild: "photo", clip: "clip", umfrage: "poll", event: "event", grafik: "studio" };
 
 export function composeFromParams(p: URLSearchParams): ComposeRequest | null {
   const neu = p.get("neu");

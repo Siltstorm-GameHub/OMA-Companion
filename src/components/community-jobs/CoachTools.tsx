@@ -3,15 +3,15 @@ import { formatFixed } from "@/lib/format-number";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown } from "@/components/icons";
-import { Check, X, Trash2, Target, UserPlus, Search, Loader2 } from "@/components/icons";
+import { Check, X, Trash2, UserPlus, Search, Loader2 } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { formatBerlinDate, formatBerlinDateTime } from "@/lib/time";
 
 /**
- * Werkzeuge des Coach-Büros: Verfügbarkeit ("Ich helfe gerade"), Wochenziel +
+ * Werkzeuge für „Anderen helfen“ (/community-board/buero/helfen): Verfügbarkeit ("Ich helfe gerade"),
  * Auswertung, Anwesenheit vergangener Termine und Mentees. Die Terminliste selbst
- * (anlegen/ändern/anmelden) liegt in app/(app)/(dashboard)/community-board/buero/BueroPanel.tsx.
+ * (anlegen/ändern/anmelden) liegt in TrainingTools.tsx.
  */
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -95,10 +95,9 @@ export function CoachAvailability({ initialUntil }: { initialUntil?: string | nu
   );
 }
 
-// ── Wochenziel + Auswertung ──────────────────────────────────────────────────
+// ── Auswertung ──────────────────────────────────────────────────
 
 interface Stats {
-  weeklyGoal: number; sessionsThisWeek: number;
   weekly: { weekStart: string; average: number; count: number }[];
   sessions: { id: string; title: string; startAt: string; signups: number; attended: number; unmarked: number; ratingCount: number; ratingAverage: number | null }[];
 }
@@ -112,18 +111,13 @@ export function CoachStatsBlock() {
   }, []);
 
   if (!stats) return null;
-  const goalReached = stats.sessionsThisWeek >= stats.weeklyGoal;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className={`text-xs flex items-center gap-1.5 ${goalReached ? "text-success" : "text-fg/85"}`}>
-          <Target className="w-3.5 h-3.5" />
-          Wochenziel: {Math.min(stats.sessionsThisWeek, stats.weeklyGoal)}/{stats.weeklyGoal} {stats.weeklyGoal === 1 ? "Termin" : "Termine"} diese Woche
-          {goalReached && <Check className="w-3.5 h-3.5" />}
-        </p>
+        <p className={LABEL}>Auswertung</p>
         <button onClick={() => setOpen(v => !v)} aria-expanded={open}
           className="text-xs text-subtle hover:text-primary transition-colors flex items-center gap-1">
-          Auswertung <ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />
+          {open ? "Schließen" : "Ansehen"} <ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
 
@@ -600,7 +594,7 @@ export function CoachGuideList() {
   return (
     <div className="space-y-1.5">
       <p className={LABEL}>Meine Anleitungen ({items.length})</p>
-      {items.length === 0 && <p className="text-xs text-subtle">Noch keine Anleitung. Über „Neuer Beitrag → Anleitung“ veröffentlichst du Einsteiger-Tipps im Community-Board.</p>}
+      {items.length === 0 && <p className="text-xs text-subtle">Noch keine Anleitung. Schreib auf, was Einsteigern in deinem Spiel hilft. Sie erscheint im Community-Board.</p>}
       {items.map(g => editing === g.id ? (
         <div key={g.id} className="space-y-1.5 bg-surface-2 rounded-lg p-2">
           <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Titel" maxLength={120} className={`w-full ${INPUT}`} />

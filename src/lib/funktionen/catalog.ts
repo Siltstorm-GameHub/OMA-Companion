@@ -213,12 +213,15 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     slug: "community-jobs", kind: "feature", area: "community", title: "Büro", icon: "Briefcase",
-    summary: "Dein Studio für Beiträge im Community-Board, Trainings und Anleitungen.",
+    summary: "Ideen und Werkzeuge für deine Beiträge im Community-Board.",
     href: "/community-board/buero", routes: ["/community-board/buero"], membersOnly: true,
     body:
-      "Im Büro planst und erstellst du alles, was im Community-Board landet. Es ist für alle offen.\n\n" +
-      "- **Beiträge:** Vorschläge, was gerade gebraucht wird, deine Entwürfe und Beiträge, Kampagnen zu Events, Bildwünsche und Interviews.\n" +
-      "- **Coaching:** Biete Trainings an, beantworte Hilfe-Anfragen, begleite neue Spieler und schreibe Anleitungen zu Spielen.",
+      "Im Büro findest du Ideen und Werkzeuge für alles, was im Community-Board landet. Es ist für alle offen.\n\n" +
+      "**Vorschläge für dich:** Was du gerade teilen könntest. Zuerst kommt, was dich betrifft: deine Events, Events, bei denen du angemeldet warst, und liegen gebliebene Entwürfe. " +
+      "Danach folgen Bitten von anderen und allgemeine Ideen. Was nicht passt, blendest du aus. Ein Punkt am Menüeintrag zeigt dir, dass es neue Vorschläge gibt.\n\n" +
+      "**Werkzeuge:** Event bewerben (auch als Kampagne), Rückblick, Interview, Grafik, Collage, Spieletipp, Mediathek mit Alben und Bildwünschen sowie Anleitungen.\n\n" +
+      "**Deine Beiträge:** Entwürfe, geplante und veröffentlichte Beiträge zum Weiterschreiben, Ändern oder Löschen.\n\n" +
+      "**Anderen helfen:** Auf einer eigenen Seite bietest du Trainings an, beantwortest Hilfe-Anfragen, begleitest neue Spieler und verwaltest deine Anleitungen.",
   },
   {
     slug: "clips", kind: "feature", area: "community", title: "Clips", icon: "Clapperboard",

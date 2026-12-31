@@ -1,6 +1,6 @@
 "use client";
 
-import { useOfficeCount } from "@/components/community/OfficeCountBadge";
+import { useOfficeNew } from "@/components/community/office-tips";
 import { useRoadmapNew } from "@/components/community/RoadmapNewDot";
 import OmaWordmark from "@/components/OmaWordmark";
 import { useEffect, useRef, useState } from "react";
@@ -80,9 +80,9 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
   // Zahl am Untermenü "Verwalten" — nur nachladen, wenn der Events-Bereich offen ist
   const eventsOpen = props.items.some(i => i.children?.some(c => c.count === "eventManage") && isActive(props.pathname, i));
   const [manageCount, setManageCount] = useState(0);
-  // Zahl am Untermenü "Büro" des Community-Boards — nur, wenn das Board offen ist
-  const boardOpen = props.items.some(i => i.children?.some(c => c.count === "boardOffice") && isActive(props.pathname, i));
-  const officeCount = useOfficeCount(boardOpen && loggedIn);
+  // Punkt am Untermenü "Büro" (neue Vorschläge) — nur, wenn das Board offen ist
+  const boardOpen = props.items.some(i => i.children?.some(c => c.count === "officeNew") && isActive(props.pathname, i));
+  const officeNew = useOfficeNew(boardOpen && loggedIn);
   const roadmapNew = useRoadmapNew(loggedIn && props.items.some(i => i.newDot));
   useEffect(() => {
     if (!eventsOpen || !loggedIn) return;
@@ -119,7 +119,7 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
             <ul className="mb-1 ml-[1.375rem] mt-0.5 space-y-0.5 border-l border-line pl-2.5">
               {children.map((c) => {
                 const on = isChildActive(props.pathname, c);
-                const n = c.count === "eventManage" ? manageCount : c.count === "boardOffice" ? officeCount : 0;
+                const n = c.count === "eventManage" ? manageCount : 0;
                 return (
                   <li key={c.href}>
                     <GateLink href={c.href} aria-current={on ? "page" : undefined}
@@ -131,6 +131,7 @@ function NavSection(props: { title: string; items: NavItem[]; pathname: string; 
                         ? <span className="flex-1 truncate"><OmaWordmark product={c.brand} size="xs" plainName={!on} /></span>
                         : <span className="flex-1 truncate">{c.label}</span>}
                       {c.count === "roadmapNew" && roadmapNew && !on && <span className="size-2 rounded-full bg-primary" aria-label="Neu seit deinem letzten Besuch" />}
+                      {c.count === "officeNew" && officeNew && !on && <span className="size-2 rounded-full bg-primary" aria-label="Neue Vorschläge" />}
                       {n > 0 && (
                         <span className="min-w-5 rounded-full bg-warning px-1.5 text-center text-xs font-bold leading-5 tabular-nums text-canvas" aria-label={`${n} offen`}>
                           {n > 99 ? "99+" : n}

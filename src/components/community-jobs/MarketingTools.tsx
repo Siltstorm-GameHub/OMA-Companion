@@ -1,14 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "@/components/icons";
-import { Check, Megaphone, Trash2 } from "@/components/icons";
+import { Check, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { formatBerlinDate } from "@/lib/time";
 import { MARKETING_TEMPLATES } from "@/lib/marketing-templates";
 
-/** Marketing-Büro: Auswertung und Kampagnen (Ankündigung → Erinnerung → Heute). */
+/** Büro-Werkzeug "Event bewerben": Kampagnen (Ankündigung → Erinnerung → Heute). */
 
 const LABEL = "text-xs font-bold text-subtle uppercase tracking-[0.06em]";
 
@@ -18,8 +17,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
   return data as T;
 }
-
-// ── Auswertung ───────────────────────────────────────────────────────────────
 
 // ── Kampagnen ────────────────────────────────────────────────────────────────
 
@@ -52,7 +49,6 @@ export function MarketingCampaignsBlock({ onCompose, refreshKey }: {
   const [events, setEvents] = useState<EventOption[]>([]);
   const [eventId, setEventId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -81,11 +77,7 @@ export function MarketingCampaignsBlock({ onCompose, refreshKey }: {
 
   return (
     <div className="space-y-1.5">
-      <button onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full flex items-center justify-between gap-2 text-left">
-        <span className={LABEL}><Megaphone className="inline w-3 h-3 mr-1.5 -mt-0.5" />Kampagnen{campaigns.length > 0 ? ` (${campaigns.length})` : ""}</span>
-        <ChevronDown className={`w-3 h-3 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
+      <p className={LABEL}>Kampagnen{campaigns.length > 0 ? ` (${campaigns.length})` : ""}</p>
         <div className="space-y-2">
           {campaigns.length === 0 && <p className="text-xs text-subtle">Eine Kampagne plant zu einem Event mehrere Posts: Ankündigung, Erinnerung 3 Tage vorher und „Heute geht’s los“.</p>}
           {campaigns.map(c => {
@@ -129,41 +121,6 @@ export function MarketingCampaignsBlock({ onCompose, refreshKey }: {
             <Button size="sm" variant="outline" loading={busy} disabled={!eventId} onClick={create}>Kampagne anlegen</Button>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-// ── Werbe-Anfragen von Coaches ───────────────────────────────────────────────
-
-interface PromotionRequestItem {
-  id: string; note: string | null; createdAt: string;
-  requester: { id: string; username: string | null; name: string | null };
-  session: { id: string; title: string; startAt: string; eventId: string | null };
-}
-
-/** Coaches bitten um Werbung für ihre Trainings-Termine — "Post schreiben" öffnet das Formular mit dem Trainings-Baustein. */
-export function PromotionRequestList({ onWrite }: { onWrite: (r: PromotionRequestItem) => void }) {
-  const [items, setItems] = useState<PromotionRequestItem[] | null>(null);
-
-  useEffect(() => {
-    fetch("/api/community-jobs/promotion-requests?scope=open").then(r => (r.ok ? r.json() : { requests: [] }))
-      .then((d: { requests: PromotionRequestItem[] }) => setItems(d.requests)).catch(() => setItems([]));
-  }, []);
-
-  if (!items || items.length === 0) return null;
-  return (
-    <div className="space-y-1.5">
-      <p className={LABEL}>Werbe-Anfragen von Coaches ({items.length})</p>
-      {items.map(r => (
-        <div key={r.id} className="rounded-lg bg-amber-500/[0.05] border border-coin/20 p-2.5 flex items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-xs text-fg/90">{r.session.title} <span className="text-subtle">· {formatBerlinDate(r.session.startAt, { day: "2-digit", month: "2-digit" })}</span></p>
-            <p className="text-xs text-subtle">von {r.requester.username ?? r.requester.name}{r.note ? ` · ${r.note}` : ""}</p>
-          </div>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => onWrite(r)}>Post schreiben</Button>
-        </div>
-      ))}
     </div>
   );
 }

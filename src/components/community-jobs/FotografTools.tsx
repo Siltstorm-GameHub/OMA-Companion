@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown } from "@/components/icons";
 import { Camera, Copy, Images, Loader2, Search, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +8,7 @@ import { formatBerlinDate } from "@/lib/time";
 import { isVideoUrl } from "@/lib/upload-limits";
 import { loadImage, LOGO_URL, renderCollageCanvas } from "@/lib/studio-templates";
 
-/** Fotografen-Büro: Bildwünsche, Auswertung, Alben, Sammel-Upload, Monats-Collage und Mediathek-Suche. */
+/** Bilder und Clips: Bildwünsche anderer, Alben, Mediathek-Suche und Monats-Collage. */
 
 const LABEL = "text-xs font-bold text-subtle uppercase tracking-[0.06em]";
 const FIELD = "bg-surface-2 border border-line rounded-control px-2 py-1 text-xs text-fg placeholder:text-subtle focus:outline-none focus:border-primary";
@@ -18,19 +17,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Fehlgeschlagen");
   return data as T;
-}
-
-function Section({ title, count, defaultOpen = false, children }: { title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="space-y-1.5">
-      <button onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full flex items-center justify-between gap-2 text-left">
-        <span className={LABEL}>{title}{count !== undefined && count > 0 ? ` (${count})` : ""}</span>
-        <ChevronDown className={`w-3 h-3 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && children}
-    </div>
-  );
 }
 
 // ── Bildwünsche ──────────────────────────────────────────────────────────────
@@ -69,8 +55,6 @@ export function PhotoRequestList({ onFulfill }: { onFulfill: (request: { id: str
     </div>
   );
 }
-
-// ── Auswertung ───────────────────────────────────────────────────────────────
 
 function Thumb({ url, className = "w-10 h-10" }: { url: string; className?: string }) {
   return isVideoUrl(url)
@@ -142,7 +126,8 @@ export function AlbumsBlock({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <Section title="Meine Alben" count={albums.length}>
+    <div className="space-y-1.5">
+      <p className={LABEL}>Meine Alben{albums.length > 0 ? ` (${albums.length})` : ""}</p>
       {albums.length === 0 && <p className="text-xs text-subtle">Noch keine Alben. Ein Album fasst Bilder einer Serie zusammen und lässt sich als Ganzes verlinken.</p>}
       {albums.map(a => (
         <div key={a.id} className="flex items-center justify-between gap-2 text-xs">
@@ -163,7 +148,7 @@ export function AlbumsBlock({ onChanged }: { onChanged?: () => void }) {
         </Select>
         <Button size="sm" variant="outline" loading={busy} disabled={!title.trim()} onClick={create}>Anlegen</Button>
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -183,7 +168,7 @@ const TYPE_OPTIONS = [
   { value: "COLLAGE", label: "Collagen" }, { value: "BANNER", label: "Banner" }, { value: "GRAPHIC", label: "Grafiken" },
 ];
 
-/** Durchsuchbare Mediathek (Bildunterschrift, Event, Fotograf) — für alle Jobs, die Bilder brauchen. */
+/** Durchsuchbare Mediathek (Bildunterschrift, Event, Name). */
 export function MediaLibraryBlock() {
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
@@ -206,11 +191,12 @@ export function MediaLibraryBlock() {
   }
 
   return (
-    <Section title="Mediathek durchsuchen">
+    <div className="space-y-2">
+      <p className={LABEL}>Bilder und Clips der Community</p>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="relative flex-1 min-w-[10rem]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-subtle" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Suchen: Unterschrift, Event, Fotograf" className={`${FIELD} w-full pl-7`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Suchen: Unterschrift, Event, Name" className={`${FIELD} w-full pl-7`} />
         </span>
         <Select size="sm" value={type} onChange={e => setType(e.target.value)} aria-label="Typ">
           {TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -241,16 +227,6 @@ export function MediaLibraryBlock() {
           ))}
         </div>
       )}
-    </Section>
-  );
-}
-
-/** Alles Zusätzliche fürs Fotografen-Büro (unter Auswertung). */
-export function FotografExtras() {
-  return (
-    <div className="space-y-3">
-      <AlbumsBlock />
-      <MediaLibraryBlock />
     </div>
   );
 }

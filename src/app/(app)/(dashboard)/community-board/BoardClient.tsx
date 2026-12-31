@@ -356,7 +356,7 @@ function Feed({ meId, highlightMine, coachCard, startGoal = false }: { meId: str
           <ul className="mt-2 space-y-1.5 text-sm text-fg/90">
             <li><b className="text-primary-fg">Teilen:</b> Bilder, Clips, Berichte, Werbung für Events, Event-Vorschläge und Anleitungen — alles oben im Verfassen-Feld. Ideen für die App wünschst du dir unter „Funktionen“.</li>
             <li><b className="text-primary-fg">Bewerten:</b> Daumen für Beiträge und Anleitungen. Je Bewertung gibt es 5 Münzen, höchstens fünfmal am Tag.</li>
-            <li><b className="text-primary-fg">Büro:</b> Dein Studio mit Vorschlägen, Entwürfen, Kampagnen, Bildwünschen und Coaching.</li>
+            <li><b className="text-primary-fg">Büro:</b> Vorschläge, was du teilen könntest, dazu Werkzeuge wie Rückblick, Interview und Collage und deine Entwürfe.</li>
           </ul>
         </section>
       )}
