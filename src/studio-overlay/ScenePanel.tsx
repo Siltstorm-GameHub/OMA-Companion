@@ -9,7 +9,8 @@ import {
   CAMERA_SLOTS, CAMERA_SLOT_LABELS, CAMERA_VARIANTS, PAUSE_SLOTS, PAUSE_SLOT_LABELS, defaultCameraScene, defaultClipLayout, defaultPauseLayout, type CameraVariant,
 } from "@/components/overlay/sceneLayouts";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
-import { DEFAULT_INTRO_TEXT, DEFAULT_OUTRO_TEXT, DEFAULT_PAUSE_TEXT, EDGE_MARGIN, type OverlayScene } from "@/components/overlay/types";
+import { rescaled } from "@/components/overlay/layout";
+import { DEFAULT_INTRO_TEXT, DEFAULT_OUTRO_TEXT, DEFAULT_PAUSE_TEXT, type OverlayScene } from "@/components/overlay/types";
 import type { Draft } from "./draft";
 import {
   CHAT_FRAME, PAUSE_TITLE, alertElement, cycleOf, setCycle, elementsOf, entryOf, layoutOf, patchEntry, setElement, setSlot, sizeOf, stackOf, type Elem, type Parked, type View,
@@ -190,7 +191,7 @@ function ElementSettings(p: ScenePanelProps & { elKey: string; el: Elem | null; 
   return (
     <div className="space-y-4">
       {content}
-      <SizeRow value={entry.scale} onChange={scale => change(x => patchEntry(x, field, stack, { scale }))} />
+      <SizeRow value={entry.scale} onChange={scale => change(x => patchEntry(x, field, stack, rescaled(entry, scale, sizeOf(x, field, key))))} />
       {stack.length > 1 && (
         <div>
           <p className="ed-hint flex items-center gap-1.5"><Repeat className="w-3.5 h-3.5" /> Wechselt sich ab mit {stack.filter(k => k !== key).map(k => elementsOf(d, scene, p.view).find(x => x.key === k)?.label ?? k).join(", ")}.</p>
@@ -244,7 +245,7 @@ function FrameSettings({ draft: d, change, info, scene, field }: ScenePanelProps
           <Range label="Breite" unit="px" min={CAMERA_WIDTH.min} max={CAMERA_WIDTH.max} step={8} value={entry.w ?? CAMERA_WIDTH.default} onChange={w => change(x => {
             // Beim Vergrößern im Bild bleiben
             const size = sizeOf(x, field, "camera");
-            const max = (px: number, full: number) => Math.max(0, 100 - ((px + EDGE_MARGIN) / full) * 100);
+            const max = (px: number, full: number) => Math.max(0, 100 - (px / full) * 100);
             const e = x[field].elements.camera!;
             return patchEntry(x, field, ["camera"], { w, x: Math.min(e.x, max(w, 1920)), y: Math.min(e.y, max(w * size.height / size.width, 1080)) });
           })} />

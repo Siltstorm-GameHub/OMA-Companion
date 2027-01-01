@@ -49,6 +49,17 @@ export const DEFAULT_PROFILE_POSITIONS: Record<ProfileElementKey, { x: number; y
   liveMembers: { x: 1.5, y: 69.1 },
 };
 
+/** Größe einer Kachel ändern: Sie bleibt an der Bildschirmkante, der sie näher ist, und ragt nie aus dem Bild. */
+export function rescaled(e: LayoutEntry, scale: number, size: { width: number; height: number }): { x: number; y: number; scale: number } {
+  const from = e.scale ?? 1;
+  const axis = (pos: number, px: number, full: number) => {
+    const was = (px * from / full) * 100, now = (px * scale / full) * 100;
+    const far = pos > 100 - pos - was; // näher an rechts bzw. unten
+    return Math.round(clamp(far ? pos + was - now : pos, 0, Math.max(0, 100 - now)) * 100) / 100;
+  };
+  return { x: axis(e.x, size.width, 1920), y: axis(e.y, size.height, 1080), scale };
+}
+
 const ELIMINATION_FORMATS = ["single_elimination", "double_elimination"];
 export const isEliminationFormat = (format: string | null | undefined) => !!format && ELIMINATION_FORMATS.includes(format);
 /** Turnierbaum-Element sinnvoll? Reine K.O.-Formate und die K.O.-Runde von "Gruppenphase + K.O." */
