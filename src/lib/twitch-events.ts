@@ -119,7 +119,7 @@ export async function pollIfDue(userId: string) {
 const imageCache = new Map<string, { url: string | null; until: number }>();
 
 /** Profilbilder für Alerts (gebündelt, 1 h gecacht). */
-async function profileImages(ids: string[]): Promise<Map<string, string | null>> {
+export async function profileImages(ids: string[]): Promise<Map<string, string | null>> {
   const now = Date.now();
   const missing = [...new Set(ids)].filter(id => (imageCache.get(id)?.until ?? 0) < now);
   if (missing.length) {

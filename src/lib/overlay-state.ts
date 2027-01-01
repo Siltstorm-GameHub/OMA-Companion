@@ -494,6 +494,11 @@ export function getStreamerConfig(userId: string) {
   });
 }
 
+/** Steuerung und Einstellungen beim nächsten Zugriff frisch prüfen (kleine Abfrage) – für Befehle vom Handy. */
+export function refreshStreamerConfig(userId: string) {
+  configCache.delete(userId);
+}
+
 export function invalidateStreamerConfig(userId: string) {
   configCache.delete(userId);
   configFull.delete(userId);

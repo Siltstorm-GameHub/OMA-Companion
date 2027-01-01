@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { CONTROL_PRESENCE } from "@/lib/overlay-watch";
 
 /** Gilt als verbunden, wenn das letzte Lebenszeichen jünger ist (Quellen melden sich alle ~30s). */
 const ONLINE_MS = 75_000;
@@ -15,7 +16,7 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
   const rows = await prisma.overlayPresence.findMany({
-    where: { userId: session.user.id },
+    where: { userId: session.user.id, scene: { not: CONTROL_PRESENCE } },
     orderBy: { lastSeenAt: "desc" },
   });
   const now = Date.now();

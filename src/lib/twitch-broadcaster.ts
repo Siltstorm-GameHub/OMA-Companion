@@ -328,6 +328,27 @@ export async function ensureEventSub(userId: string): Promise<boolean> {
   return ok;
 }
 
+/**
+ * Dieselben Ereignisse zusätzlich für die direkte Verbindung von OMA Hub Studio anmelden (EventSub-WebSocket). Twitch verlangt
+ * dafür den Zugang des Streamers; die Abos enden mit der Verbindung von selbst. Nur vollständig zählt, sonst bleibt die App beim
+ * Weg über die Webseite (Webhook oben).
+ */
+export async function subscribeStudioLine(userId: string, session: string): Promise<{ ok: true } | { error: string; status: number }> {
+  const row = await prisma.twitchBroadcaster.findUnique({ where: { userId }, select: { scopes: true } });
+  const auth = row ? await broadcasterToken(userId) : null;
+  if (!row || !auth) return { error: "Nicht mit Twitch angemeldet", status: 409 };
+  const codes = await Promise.all(subscriptionsFor(auth.twitchUserId, row.scopes.split(" ")).map(async sub => {
+    const res = await fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
+      method: "POST", cache: "no-store", signal: AbortSignal.timeout(8000),
+      headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...sub, transport: { method: "websocket", session_id: session } }),
+    }).catch(() => null);
+    return res?.status ?? 0;
+  }));
+  const bad = codes.find(c => c < 200 || c > 299);
+  return bad === undefined ? { ok: true } : { error: `Twitch nimmt die Anmeldung nicht an (${bad || "keine Antwort"})`, status: 502 };
+}
+
 /** Alle EventSub-Abos dieses Kanals entfernen (beim Abmelden). */
 export async function removeEventSub(twitchUserId: string) {
   const appToken = await getAppAccessToken().catch(() => null);

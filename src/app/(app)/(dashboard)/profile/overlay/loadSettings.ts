@@ -1,3 +1,4 @@
+import { CONTROL_PRESENCE } from "@/lib/overlay-watch";
 import { prisma } from "@/lib/prisma";
 import { ensureUserOverlayToken, buildStreamerOverlayUrl } from "@/lib/overlay";
 import { getStreamerActiveEventId, getStreamerUpcomingEvents, explainStreamerEventMode, getStreamerConfig } from "@/lib/overlay-state";
@@ -28,7 +29,7 @@ export async function loadOverlaySettings(userId: string) {
   const [activeEventId, streamingEvents, presenceCount, eventReason, twitchConnected, gameOptions, seriesOptions, communityMembers, allyAvailable] = await Promise.all([
     getStreamerConfig(user.id).then(s => getStreamerActiveEventId(user.id, s?.control.eventChoice)),
     getStreamerUpcomingEvents(user.id),
-    prisma.overlayPresence.count({ where: { userId: user.id } }),
+    prisma.overlayPresence.count({ where: { userId: user.id, scene: { not: CONTROL_PRESENCE } } }),
     explainStreamerEventMode(user.id).catch(() => null),
     prisma.twitchBroadcaster.count({ where: { userId: user.id } }).then(n => n > 0),
     // Auswahl für eigene Design-Regeln je Spiel bzw. Eventreihe (themeRules.ts)
