@@ -5,6 +5,7 @@ import { Move, Repeat, Maximize2, Timer } from "@/components/icons";
 import PositionCanvas, { type CanvasElementOption, type Pos } from "./PositionCanvas";
 import { SCALE_STEPS, EDGE_MARGIN, snapScale, type LayoutEntry, type OverlayLayout } from "./types";
 import HelpTip from "./HelpTip";
+import { StageBox } from "./EditorShell";
 import { NumberInput } from "@/components/ui/NumberInput";
 
 export type EditorElementOption<K extends string> = CanvasElementOption<K> & {
@@ -227,7 +228,7 @@ export default function LayoutEditor<K extends string>({
         </button>
       </div>
 
-      <div className="glass rounded-2xl p-5 mb-4">
+      <StageBox className="glass rounded-2xl p-5 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
             <Move className="w-3.5 h-3.5" /> Wo soll es stehen?
@@ -246,7 +247,7 @@ export default function LayoutEditor<K extends string>({
           onChange={(key, pos) => patchEntry(key, { x: pos.x, y: pos.y, ...(pos.scale !== undefined ? { scale: pos.scale } : {}) })}
           stacking={stacking}
         />
-      </div>
+      </StageBox>
     </>
   );
 }

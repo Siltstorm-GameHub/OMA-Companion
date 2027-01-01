@@ -33,10 +33,12 @@ function reloadIfOutdated(raw: string) {
  * Stream-Ende nach 4 Minuten) bleibt der letzte Stand stehen und es wird neu verbunden — bei wiederholten Fehlern (z.B. Link neu erzeugt → 403) mit
  * wachsender Pause, statt den Server im Sekundentakt anzufragen.
  */
-export function useOverlayStream<T>(url: string, initial: T): T {
+export function useOverlayStream<T>(/** null = kein Strom, es gilt `initial` */ url: string | null, initial: T): T {
   const [state, setState] = useState<T>(initial);
 
   useEffect(() => {
+    if (!url) return;
+    const from = url;
     let cancelled = false;
     let es: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -44,7 +46,7 @@ export function useOverlayStream<T>(url: string, initial: T): T {
 
     function connect() {
       if (cancelled) return;
-      es = new EventSource(url);
+      es = new EventSource(from);
       es.addEventListener("build", (e) => reloadIfOutdated((e as MessageEvent).data));
       es.addEventListener("update", (e) => {
         retryMs = RETRY_MIN_MS;
@@ -66,5 +68,5 @@ export function useOverlayStream<T>(url: string, initial: T): T {
     };
   }, [url]);
 
-  return state;
+  return url ? state : initial;
 }

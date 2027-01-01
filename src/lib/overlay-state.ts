@@ -20,7 +20,7 @@ import {
 } from "@/components/overlay/layout";
 import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { EMPTY_CONTROL } from "@/components/overlay/layout";
-import { buildDemoEventState, type DemoFormat } from "@/lib/overlay-demo";
+import { buildDemoEventState, demoTwitchOverlayState, type DemoFormat } from "@/lib/overlay-demo";
 import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
 import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
@@ -30,7 +30,7 @@ import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/event
 import { baseOverlayTheme } from "@/components/overlay/themeRules";
 import { isOmaOriginal } from "@/lib/oma-original";
 import { allyInStreams } from "@/lib/ally-stream";
-import { getTwitchOverlayState, demoTwitchOverlayState } from "@/lib/twitch-events";
+import { getTwitchOverlayState } from "@/lib/twitch-events";
 
 /**
  * Datenquelle aller OBS-Overlays (Event-, Profil- und Streamer-Stream sowie der Startzustand

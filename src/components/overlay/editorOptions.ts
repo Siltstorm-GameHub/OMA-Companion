@@ -3,7 +3,7 @@ import {
   Heart, Star, Target, Camera, User, AtSign,
 } from "@/components/icons";
 import type { EditorElementOption } from "./LayoutEditor";
-import type { ElementKey, ProfileElementKey } from "./types";
+import type { ClipSource, ElementKey, ProfileElementKey } from "./types";
 import type { TwitchElementKey } from "./twitchTypes";
 import { CAMERA_WIDTH, type FrameElementKey } from "./frames";
 
@@ -39,4 +39,12 @@ export const FRAME_EDITOR_OPTIONS: EditorElementOption<FrameElementKey>[] = [
   { key: "camera",    label: "Kamera-Rahmen", icon: Camera, hint: "innen durchsichtig – Kamera in OBS darunter", resizable: CAMERA_WIDTH },
   { key: "nameplate", label: "Name & Kanal",  icon: User },
   { key: "socials",   label: "Social-Leiste", icon: AtSign, hint: "Einträge oben festlegen" },
+];
+
+/** Auswahl der Community-Clips für Intro, Clip-Pause und Outro. */
+export const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = [
+  { key: "all",    label: "Alle",            hint: "alle Clips der Community, bunt gemischt" },
+  { key: "top",    label: "Beliebteste",     hint: "meistgesehene Clips der letzten 90 Tage" },
+  { key: "recent", label: "Neueste",         hint: "frische Clips der letzten 30 Tage" },
+  { key: "game",   label: "Aktuelles Spiel", hint: "passend zu deinem Twitch-Spiel, sonst Beliebteste" },
 ];

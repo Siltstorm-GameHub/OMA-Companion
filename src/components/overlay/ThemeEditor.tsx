@@ -56,63 +56,15 @@ export function ThemeEditor({
   /** Öffnet den Feinschliff bei diesem Abschnitt und scrollt hin (`n` zählt hoch, damit es wiederholt geht). */
   focus?: { key: string; n: number } | null;
 }) {
-  const resolved = resolveTheme(theme);
-  const set = (patch: Partial<OverlayTheme>) => setTheme({ ...theme, ...patch });
   // Eine neue Vorlage bringt ihren ganzen Look mit — eigene Anpassungen gelten nur für die gewählte.
   const pickPreset = (preset: ThemePresetKey) => setTheme({ ...DEFAULT_THEME, preset });
-  const customized = theme.accent != null || theme.accent2 != null || theme.font != null || theme.corners != null || theme.opacity != null;
+  const customized = themeCustomized(theme);
   const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wide";
 
   const colors: FinetuneSection = {
     key: "colors", label: "Farben & Schrift", custom: customized, onReset: () => pickPreset(theme.preset),
     content: (
-      <div className="space-y-5">
-        <ColorField
-          label="Hauptfarbe" hint="Überschriften, Punkte, Sieger, Alerts"
-          value={resolved.accent} changed={theme.accent != null}
-          onChange={accent => set({ accent })} onReset={() => set({ accent: null })}
-        />
-        <ColorField
-          label="Zweitfarbe" hint="Deine eigene Zeile, Twitch-Name, MVP"
-          value={resolved.accent2} changed={theme.accent2 != null}
-          onChange={accent2 => set({ accent2 })} onReset={() => set({ accent2: null })}
-        />
-        <div>
-          <p className="text-sm text-gray-200 font-medium mb-1.5">Schrift</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {THEME_FONTS.map(f => (
-              <Choice key={f} active={resolved.font === f} onClick={() => set({ font: f })}>
-                <span style={{ fontFamily: THEME_FONT_LABELS[f].stack }} className="text-base">{THEME_FONT_LABELS[f].label}</span>
-              </Choice>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-sm text-gray-200 font-medium mb-1.5">Ecken</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {THEME_CORNERS.map(c => (
-              <Choice key={c} active={resolved.corners === c} onClick={() => set({ corners: c })}>
-                <span className="flex items-center gap-2">
-                  <CornerIcon corners={c} />
-                  {THEME_CORNER_LABELS[c]}
-                </span>
-              </Choice>
-            ))}
-          </div>
-        </div>
-        <div>
-          <label htmlFor="theme-opacity" className="flex items-center justify-between text-sm text-gray-200 font-medium mb-1.5">
-            Deckkraft der Kacheln
-            <span className="text-xs text-gray-500 font-normal">{resolved.opacity} %</span>
-          </label>
-          <input
-            id="theme-opacity" type="range" min={THEME_OPACITY_MIN} max={THEME_OPACITY_MAX} step={2}
-            value={resolved.opacity} onChange={e => set({ opacity: Number(e.target.value) })}
-            className="w-full accent-teal-400"
-          />
-          <p className="text-xs text-gray-500 mt-1">Weniger Deckkraft lässt mehr vom Spiel durchscheinen.</p>
-        </div>
-      </div>
+      <ThemeDetails value={theme} onChange={setTheme} />
     ),
   };
   const sections = [colors, ...finetune];
@@ -200,6 +152,64 @@ export function ThemeEditor({
         </div>
       </details>
     </>
+  );
+}
+
+/** Weicht der Stil von seiner Vorlage ab? */
+export const themeCustomized = (t: OverlayTheme) => t.accent != null || t.accent2 != null || t.font != null || t.corners != null || t.opacity != null;
+
+/** Farben, Schrift, Ecken und Deckkraft eines Stils. */
+export function ThemeDetails({ value: theme, onChange }: { value: OverlayTheme; onChange: (theme: OverlayTheme) => void }) {
+  const resolved = resolveTheme(theme);
+  const set = (patch: Partial<OverlayTheme>) => onChange({ ...theme, ...patch });
+  return (
+    <div className="space-y-5">
+      <ColorField
+        label="Hauptfarbe" hint="Überschriften, Punkte, Sieger, Alerts"
+        value={resolved.accent} changed={theme.accent != null}
+        onChange={accent => set({ accent })} onReset={() => set({ accent: null })}
+      />
+      <ColorField
+        label="Zweitfarbe" hint="Deine eigene Zeile, Twitch-Name, MVP"
+        value={resolved.accent2} changed={theme.accent2 != null}
+        onChange={accent2 => set({ accent2 })} onReset={() => set({ accent2: null })}
+      />
+      <div>
+        <p className="text-sm text-gray-200 font-medium mb-1.5">Schrift</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {THEME_FONTS.map(f => (
+            <Choice key={f} active={resolved.font === f} onClick={() => set({ font: f })}>
+              <span style={{ fontFamily: THEME_FONT_LABELS[f].stack }} className="text-base">{THEME_FONT_LABELS[f].label}</span>
+            </Choice>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="text-sm text-gray-200 font-medium mb-1.5">Ecken</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {THEME_CORNERS.map(c => (
+            <Choice key={c} active={resolved.corners === c} onClick={() => set({ corners: c })}>
+              <span className="flex items-center gap-2">
+                <CornerIcon corners={c} />
+                {THEME_CORNER_LABELS[c]}
+              </span>
+            </Choice>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label htmlFor="theme-opacity" className="flex items-center justify-between text-sm text-gray-200 font-medium mb-1.5">
+          Deckkraft der Kacheln
+          <span className="text-xs text-gray-500 font-normal">{resolved.opacity} %</span>
+        </label>
+        <input
+          id="theme-opacity" type="range" min={THEME_OPACITY_MIN} max={THEME_OPACITY_MAX} step={2}
+          value={resolved.opacity} onChange={e => set({ opacity: Number(e.target.value) })}
+          className="w-full accent-teal-400"
+        />
+        <p className="text-xs text-gray-500 mt-1">Weniger Deckkraft lässt mehr vom Spiel durchscheinen.</p>
+      </div>
+    </div>
   );
 }
 

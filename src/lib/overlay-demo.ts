@@ -1,3 +1,4 @@
+import { SAMPLE_EVENTS, type OverlayTwitch } from "@/components/overlay/twitchTypes";
 import type { EventOverlayState, OverlayMatch, OverlayParticipant, OverlayStreamer } from "@/components/overlay/types";
 
 /**
@@ -57,5 +58,17 @@ export function buildDemoEventState(streamer: OverlayStreamer, format: DemoForma
     control: { hidden: [], zoom: null, scene: null, announcement: null },
     completedAt: null,
     ceremony: null,
+  };
+}
+
+/** Beispieldaten für die Layout-Vorschau in den Einstellungen. */
+export function demoTwitchOverlayState(followGoal: number | null): OverlayTwitch {
+  return {
+    connected: true,
+    lastFollower: { name: SAMPLE_EVENTS.follow.name, at: Date.now() - 600_000 },
+    lastSub: { name: SAMPLE_EVENTS.sub.name, type: "sub", amount: 7, tier: "1000", at: Date.now() - 1_800_000 },
+    followers: 873,
+    followGoal: followGoal ?? 1000,
+    recent: [],
   };
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Play, Check, Tv2, Send, Volume2, Target, Bell, RotateCcw, Sparkles } from "@/components/icons";
 import type { SaveStatus } from "@/components/overlay/useOverlayAutoSave";
+import { StageBox, useInStudio } from "@/components/overlay/EditorShell";
 import { AlertCard, AlertStyles, alertSlotStyle, playAlertSound, type AlertPhase } from "@/components/overlay/AlertCard";
 import {
   ALERT_ACCENTS, ALERT_POSITIONS, ALERT_SOUNDS, ALERT_STYLES, ALERT_TEXT_MAX, ALERT_TYPE_LABELS, DEFAULT_ALERT_CONFIG,
@@ -142,6 +143,7 @@ export default function AlertSettings({
   lookPicker?: React.ReactNode;
 }) {
   const dirty = saveStatus !== "saved";
+  const studio = useInStudio();
 
   // Vorschau: welcher Typ, Durchlauf-Zähler (key → Animation neu), Phase
   const [previewType, setPreviewType] = useState<TwitchEventType>("follow");
@@ -216,13 +218,15 @@ export default function AlertSettings({
             </button>
           ))}
         </div>
-        <Stage theme={theme}>
-          <div style={alertSlotStyle({ ...cfg, ally })}>
-            <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} ally={ally} />
-          </div>
-        </Stage>
+        <StageBox>
+          <Stage theme={theme}>
+            <div style={alertSlotStyle({ ...cfg, ally })}>
+              <AlertCard key={`${previewType}-${run}`} event={sample(previewType)} config={cfg} phase={phase} ally={ally} />
+            </div>
+          </Stage>
+        </StageBox>
         <div className="flex flex-wrap items-center gap-2 mt-3">
-          <span className="text-xs text-gray-500 mr-auto">Ins echte Overlay schicken (OBS bzw. OMA Hub Studio):</span>
+          <span className="text-xs text-gray-500 mr-auto">{studio ? "Ins echte Overlay schicken:" : "Ins echte Overlay schicken (OBS bzw. OMA Hub Studio):"}</span>
           {TWITCH_EVENT_TYPES.map(t => (
             <button key={t} type="button" onClick={() => testInObs(t)} disabled={!connected}
               title={connected ? undefined : "Erst mit Twitch anmelden"}
@@ -352,7 +356,7 @@ export default function AlertSettings({
       <div className={box}>
         <h2 className={`${sectionTitle} mb-1 flex items-center gap-1.5`}><Target className="w-3.5 h-3.5" /> Follower-Ziel</h2>
         <p className="text-xs text-gray-500 mb-3">
-          Für die Kachel „Follower-Ziel“ (Position unter Szenen → Im Spiel → Twitch-Kacheln). Leer lassen = nur die Follower-Zahl zeigen.
+          Für die Kachel „Follower-Ziel“ (Position unter {studio ? "Im Spiel → Twitch" : "Szenen → Im Spiel → Twitch-Kacheln"}). Leer lassen = nur die Follower-Zahl zeigen.
         </p>
         <input type="number" min={1} value={goal} onChange={e => setGoal(e.target.value)} placeholder="z.B. 1000" className="input-glass !w-48" />
       </div>

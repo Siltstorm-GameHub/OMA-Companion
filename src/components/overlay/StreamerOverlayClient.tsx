@@ -26,15 +26,17 @@ import { useStudioBridge } from "./studioBridge";
  * die URL fest (je OBS-Szene eine eigene Browser-Quelle).
  */
 export default function StreamerOverlayClient({
-  userId, token, scene, initial, preview,
+  userId, token, scene, initial, preview, fixed = false,
 }: {
   userId: string; token: string; scene: OverlayScene | null; initial: StreamerOverlayPayload;
   /** Layout-Vorschau in der App — eigener Stream ohne Lebenszeichen und ohne Live-Steuerung. */
   preview?: { mode: "event" | "profile"; demo: "liga" | "ko" };
+  /** Kein Datenstrom: Es gilt immer `initial` (Editor in OMA Hub Studio). */
+  fixed?: boolean;
 }) {
   const query = new URLSearchParams({ token, scene: scene ?? "auto" });
   if (preview) { query.set("preview", preview.mode); query.set("demo", preview.demo); }
-  const served = useOverlayStream(`/api/overlay/streamer/${userId}/stream?${query}`, initial);
+  const served = useOverlayStream(fixed ? null : `/api/overlay/streamer/${userId}/stream?${query}`, initial);
   // OMA Hub Studio gibt seiner eigenen Quelle Look, Szene, Texte und Elemente direkt vor (studioBridge.ts).
   const studio = useStudioBridge(served, !preview);
   const { payload } = studio;

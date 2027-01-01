@@ -26,8 +26,10 @@ import {
 } from "@/components/overlay/types";
 import { formatBerlinDate } from "@/lib/time";
 import {
-  AUTO_PAUSE_BACKGROUND, PAUSE_BACKGROUNDS, getPauseBackground, pauseThumbnail, resolvePauseBackground, type PauseBackground,
+  AUTO_PAUSE_BACKGROUND, resolvePauseBackground,
 } from "@/components/overlay/pauseBackgrounds";
+import BackgroundPicker from "@/components/overlay/BackgroundPicker";
+import { CLIP_SOURCE_OPTIONS } from "@/components/overlay/editorOptions";
 import MyClipsPanel from "./MyClipsPanel";
 import SceneLink, { obsDragUrl } from "./SceneLink";
 import AlertSettings, { AlertLookPicker } from "./AlertSettings";
@@ -44,13 +46,6 @@ const TABS: { key: SettingsTab; label: string; icon: typeof Tv2; help: string }[
   { key: "aussehen", label: "Aussehen", icon: Sparkles,   help: "Ein Stil für alles: Kacheln, Hintergrund, Kamera-Rahmen und Alerts. Darunter die Anordnung und der Feinschliff – dort stellst du auch alles zu deinen Alerts ein." },
   { key: "szenen",   label: "Szenen",   icon: LayoutGrid, help: "Was in welcher Szene wo steht – im Spiel, in der Pause und bei Intro, Clips und Outro." },
   { key: "mehr",     label: "Mehr",     icon: Settings,   help: "Gemeinsam streamen, Chat, feste Links je Szene, eigene Clips und Sicherheit." },
-];
-
-const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = [
-  { key: "all",    label: "Alle",            hint: "alle Clips der Community, bunt gemischt" },
-  { key: "top",    label: "Beliebteste",     hint: "meistgesehene Clips der letzten 90 Tage" },
-  { key: "recent", label: "Neueste",         hint: "frische Clips der letzten 30 Tage" },
-  { key: "game",   label: "Aktuelles Spiel", hint: "passend zu deinem Twitch-Spiel, sonst Beliebteste" },
 ];
 
 const combine = (...all: SaveStatus[]): SaveStatus =>
@@ -356,17 +351,7 @@ export default function StreamerOverlaySettings({
                       <p className="text-xs text-gray-500 mb-3">
                         Für Pause, Intro, Clips und Outro. Im Stream leicht animiert (Sterne, Regen, Lichter …) – im Leicht-Modus still.
                       </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        <BackgroundTile
-                          bg={getPauseBackground(resolvePauseBackground(AUTO_PAUSE_BACKGROUND, preset))}
-                          label="Passend zum Stil" hint="wechselt mit deinem Stil und bei Events mit"
-                          active={pauseBackground === AUTO_PAUSE_BACKGROUND} onPick={() => setPauseBackground(AUTO_PAUSE_BACKGROUND)}
-                          badge
-                        />
-                        {PAUSE_BACKGROUNDS.map(bg => (
-                          <BackgroundTile key={bg.key} bg={bg} active={pauseBackground === bg.key} onPick={() => setPauseBackground(bg.key)} />
-                        ))}
-                      </div>
+                      <BackgroundPicker value={pauseBackground} onChange={setPauseBackground} preset={preset} />
                     </div>
                   ),
                 },
@@ -591,37 +576,6 @@ export default function StreamerOverlaySettings({
         )}
       </div>
     </div>
-  );
-}
-
-function BackgroundTile({
-  bg, active, onPick, label, hint, badge = false,
-}: { bg: PauseBackground; active: boolean; onPick: () => void; label?: string; hint?: string; badge?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      aria-pressed={active}
-      className={`relative aspect-video rounded-xl overflow-hidden text-left transition-all ${
-        active ? "ring-2 ring-teal-400 ring-offset-2 ring-offset-black/60" : "ring-1 ring-white/10 hover:ring-white/30"
-      }`}
-      style={{
-        backgroundImage: bg.image ? `${bg.overlay}, url(${pauseThumbnail(bg)})` : `${bg.overlay}, repeating-conic-gradient(#2a2a32 0% 25%, #1c1c22 0% 50%) 50% / 16px 16px`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-    >
-      {badge && (
-        <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-teal-200">
-          <Wand2 className="w-3 h-3" /> Automatisch
-        </span>
-      )}
-      <span className="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-gradient-to-t from-black/85 to-transparent">
-        <span className="block text-xs font-semibold text-white">{label ?? bg.label}</span>
-        <span className="block text-[10px] text-gray-300">{hint ?? bg.hint}</span>
-      </span>
-      {active && <Check className="absolute top-1.5 right-1.5 w-4 h-4 text-teal-300" />}
-    </button>
   );
 }
 

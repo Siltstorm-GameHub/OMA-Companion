@@ -36,7 +36,6 @@ export default function ThemeSettings({
   const [rules, setRules] = useState<ThemeRule[]>(initialThemeRules);
   /** Was gerade bearbeitet wird: null = Grundstil, sonst die ID einer Regel. */
   const [scope, setScope] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const ownStatus = useOverlayAutoSave({ theme, eventLook, themeRules: rules });
   useEffect(() => { onThemeChange?.(theme); }, [theme, onThemeChange]);
   const status: SaveStatus = ownStatus === "failed" || otherStatus === "failed" ? "failed"
@@ -56,12 +55,11 @@ export default function ThemeSettings({
 
   function addRule(kind: ThemeRuleKind, key: string, label: string) {
     const exists = rules.find(r => r.kind === kind && r.key.toLowerCase() === key.toLowerCase());
-    if (exists) { editRule(exists.id); setAdding(false); return; }
+    if (exists) { editRule(exists.id); return; }
     const id = `${kind}-${Date.now().toString(36)}`;
     // Startet mit dem Grundstil — dann gezielt umstellen.
     setRules(rs => [...rs, { id, kind, key, label, theme }]);
     editRule(id);
-    setAdding(false);
   }
   function removeRule(id: string) {
     setRules(rs => rs.filter(r => r.id !== id));
@@ -118,33 +116,7 @@ export default function ThemeSettings({
             <p className="text-xs text-gray-500 mt-1 mb-3">
               Ein Spiel oder eine Eventreihe bekommt automatisch einen anderen Stil – beim Spiel auch ohne Event, sobald deine Twitch-Kategorie passt.
             </p>
-            {rules.length > 0 && (
-              <ul className="space-y-1.5 mb-3">
-                {rules.map(r => (
-                  <li key={r.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${scope === r.id ? "border-teal-500/50 bg-teal-500/10" : "border-white/[0.08]"}`}>
-                    {r.kind === "game" ? <Gamepad2 className="w-3.5 h-3.5 text-gray-400" /> : <Repeat className="w-3.5 h-3.5 text-gray-400" />}
-                    <span className="text-sm text-gray-200 grow truncate">{r.label}</span>
-                    <span className="text-xs text-gray-500">{THEME_PRESETS[r.theme.preset].label}</span>
-                    <button type="button" onClick={() => editRule(r.id)} className="p-1.5 text-gray-400 hover:text-teal-300" aria-label={`Regel ${r.label} bearbeiten`}>
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button type="button" onClick={() => removeRule(r.id)} className="p-1.5 text-gray-400 hover:text-red-300" aria-label={`Regel ${r.label} löschen`}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {adding ? (
-              <AddRuleForm gameOptions={gameOptions} seriesOptions={seriesOptions} onAdd={addRule} onCancel={() => setAdding(false)} />
-            ) : rules.length < THEME_RULES_MAX && (
-              <button
-                type="button" onClick={() => setAdding(true)}
-                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-dashed border-white/15 text-gray-300 hover:border-white/30"
-              >
-                <Plus className="w-3.5 h-3.5" /> Regel anlegen
-              </button>
-            )}
+            <ThemeRulesList rules={rules} scope={scope} onEdit={editRule} onRemove={removeRule} onAdd={addRule} gameOptions={gameOptions} seriesOptions={seriesOptions} />
           </div>
 
           <div className="border-t border-white/[0.06] pt-4">
@@ -152,26 +124,7 @@ export default function ThemeSettings({
             <p className="text-xs text-gray-500 mt-1 mb-3">
               Manche Events und Eventreihen geben einen eigenen Look vor. Solange du so ein Event streamst, entscheidest du hier, was dein Overlay damit macht.
             </p>
-            <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Look von Events">
-              {EVENT_LOOK_PREFS.map(p => {
-                const active = eventLook === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setEventLook(p)}
-                    className={`text-left rounded-xl px-3 py-2.5 border transition-all ${
-                      active ? "bg-teal-500/10 border-teal-500/50" : "border-white/[0.08] hover:border-white/20"
-                    }`}
-                  >
-                    <span className={`block text-sm font-medium ${active ? "text-teal-200" : "text-gray-200"}`}>{EVENT_LOOK_PREF_LABELS[p].label}</span>
-                    <span className="block text-[11px] text-gray-500 leading-snug mt-0.5">{EVENT_LOOK_PREF_LABELS[p].hint}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <EventLookPicker value={eventLook} onChange={setEventLook} />
             <p className="flex items-start gap-1.5 text-xs text-gray-500 mt-3">
               <Crown className="w-3.5 h-3.5 mt-px shrink-0 text-amber-300" />
               Bei OMA Originals gilt immer der Look des Events, damit alle Streams einheitlich aussehen. Kamera-Rahmen, Namensbanner und Socials bleiben dabei an ihrem Platz.
@@ -182,6 +135,72 @@ export default function ThemeSettings({
 
       <SaveStatusBar status={status} />
     </>
+  );
+}
+
+/** Liste der eigenen Regeln samt Anlegen. */
+export function ThemeRulesList({ rules, scope, onEdit: editRule, onRemove: removeRule, onAdd, gameOptions, seriesOptions }: {
+  rules: ThemeRule[]; /** Regel, die gerade bearbeitet wird */ scope: string | null;
+  onEdit: (id: string) => void; onRemove: (id: string) => void; onAdd: (kind: ThemeRuleKind, key: string, label: string) => void;
+  gameOptions: string[]; seriesOptions: SeriesOption[];
+}) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      {rules.length > 0 && (
+        <ul className="space-y-1.5 mb-3">
+          {rules.map(r => (
+            <li key={r.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${scope === r.id ? "border-teal-500/50 bg-teal-500/10" : "border-white/[0.08]"}`}>
+              {r.kind === "game" ? <Gamepad2 className="w-3.5 h-3.5 text-gray-400" /> : <Repeat className="w-3.5 h-3.5 text-gray-400" />}
+              <span className="text-sm text-gray-200 grow truncate">{r.label}</span>
+              <span className="text-xs text-gray-500">{THEME_PRESETS[r.theme.preset].label}</span>
+              <button type="button" onClick={() => editRule(r.id)} className="p-1.5 text-gray-400 hover:text-teal-300" aria-label={`Regel ${r.label} bearbeiten`}>
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" onClick={() => removeRule(r.id)} className="p-1.5 text-gray-400 hover:text-red-300" aria-label={`Regel ${r.label} löschen`}>
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <AddRuleForm gameOptions={gameOptions} seriesOptions={seriesOptions} onAdd={(...a) => { onAdd(...a); setAdding(false); }} onCancel={() => setAdding(false)} />
+      ) : rules.length < THEME_RULES_MAX && (
+        <button
+          type="button" onClick={() => setAdding(true)}
+          className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-dashed border-white/15 text-gray-300 hover:border-white/30"
+        >
+          <Plus className="w-3.5 h-3.5" /> Regel anlegen
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Was das Overlay bei Events mit eigenem Look macht. */
+export function EventLookPicker({ value: eventLook, onChange: setEventLook }: { value: EventLookPref; onChange: (v: EventLookPref) => void }) {
+  return (
+    <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Look von Events">
+      {EVENT_LOOK_PREFS.map(p => {
+        const active = eventLook === p;
+        return (
+          <button
+            key={p}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => setEventLook(p)}
+            className={`text-left rounded-xl px-3 py-2.5 border transition-all ${
+              active ? "bg-teal-500/10 border-teal-500/50" : "border-white/[0.08] hover:border-white/20"
+            }`}
+          >
+            <span className={`block text-sm font-medium ${active ? "text-teal-200" : "text-gray-200"}`}>{EVENT_LOOK_PREF_LABELS[p].label}</span>
+            <span className="block text-[11px] text-gray-500 leading-snug mt-0.5">{EVENT_LOOK_PREF_LABELS[p].hint}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

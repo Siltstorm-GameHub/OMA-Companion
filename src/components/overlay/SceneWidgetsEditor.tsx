@@ -11,6 +11,7 @@ import {
 } from "./sceneLayouts";
 import { isGreenscreen, type FrameConfig } from "./frames";
 import { GreenscreenSwitch } from "./FrameSettingsPanel";
+import { StageBox, useInStudio } from "./EditorShell";
 
 /**
  * Einstellungen der Vollbild-Szenen: Pause (vier feste Plätze) sowie Intro · Clips · Outro (feste
@@ -58,6 +59,17 @@ function LivePreview({ src, children }: { src?: string; children?: React.ReactNo
       )}
       {children}
     </div>
+  );
+}
+
+/** Vorschau samt Hinweis; im Programm folgt sie sofort, dort steht sie auf der Bühne. */
+function PreviewBlock({ src }: { src?: string }) {
+  const studio = useInStudio();
+  return (
+    <StageBox>
+      <LivePreview src={src} />
+      {!studio && <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>}
+    </StageBox>
   );
 }
 
@@ -114,8 +126,7 @@ export function PauseWidgetsEditor({ value, onChange, previewSrc, previewControl
           </div>
           <div className="space-y-2">{slotBox("rt")}{slotBox("rb")}</div>
         </div>
-        <LivePreview src={previewSrc} />
-        <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>
+        <PreviewBlock src={previewSrc} />
       </div>
 
       <div className={card}>
@@ -216,8 +227,7 @@ export function ClipWidgetsEditor({ value, onChange, previewSrc }: {
           );
         })}
       </div>
-      <LivePreview src={src} />
-      <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>
+      <PreviewBlock src={src} />
     </div>
   );
 }
@@ -267,6 +277,7 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
   const mixed = !gs && (isGreenscreen(frames, "game") || isGreenscreen(frames, "pause"));
   const free = gs && value.greenscreenLook === "free";
   const rect = cameraSceneRect(value.variant, free);
+  const studio = useInStudio();
 
   return (
     <>
@@ -288,8 +299,7 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
             </button>
           ))}
         </div>
-        <LivePreview src={previewSrc} />
-        <p className="text-[11px] text-gray-500 mt-2">Die Vorschau zeigt den gespeicherten Stand und folgt nach wenigen Sekunden.</p>
+        <PreviewBlock src={previewSrc} />
       </div>
 
       <div className={card}>
@@ -366,7 +376,7 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
             ))}
           </div>
         )}
-        <div className="mt-4 pt-4 border-t border-white/[0.06] flex gap-3 text-xs text-gray-400">
+        {!studio && <div className="mt-4 pt-4 border-t border-white/[0.06] flex gap-3 text-xs text-gray-400">
           <Info className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {gs ? "darüber" : "darunter"}</p>
@@ -383,7 +393,7 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
               </p>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </>
   );
