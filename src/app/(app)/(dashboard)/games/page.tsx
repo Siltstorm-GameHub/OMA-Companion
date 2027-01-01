@@ -105,7 +105,7 @@ export default async function GamesOverviewPage() {
   if (deck && toSwipe > 0 && deck.today < DAILY_GOAL) {
     today.push({ href: "/spiele", icon: Heart, color: AREAS.gameSwipe.color, title: `${DAILY_GOAL} Spiele wischen`, text: `${POINT_RULES.GAMESWIPE_DAILY.amount} Münzen, ${deck.today > 0 ? `noch ${DAILY_GOAL - deck.today}` : "jeden Tag"}` });
   }
-  if (next) today.push({ href: "/games/blocks/solo", icon: Target, color: AREAS.blocks.color, title: "Blocks-Monatsziel", text: `noch ${fmt(next.score - score)} Punkte` });
+  if (next) today.push({ href: "/games/blocks", icon: Target, color: AREAS.blocks.color, title: "Blocks-Monatsziel", text: `noch ${fmt(next.score - score)} Punkte` });
 
   const fan = (cover: string, lift: number) => (
     <span className="flex justify-center">
@@ -148,8 +148,9 @@ export default async function GamesOverviewPage() {
         </Poster>
         <Poster area="blocks" text="Solo um den Monatssieg oder Versus gegen andere." art={<BlocksArt size={28} />} small={<span className="mt-2 block"><BlocksArt size={13} /></span>} badge={tournaments.length > 0 ? "Live-Turnier" : undefined}
           stats={place ? <><Stat icon={Trophy}>Platz {place.place}</Stat><Stat icon={Target}>{fmt(place.score)}</Stat></> : <Stat icon={Flag}>Diesen Monat noch keine Runde</Stat>}>
-          <GoLink area="blocks" href="/games/blocks/solo?los=1" className="md:grow"><Play className="size-4" /> Solo spielen</GoLink>
-          <SideLink href="/games/blocks" className="md:grow" label="Blocks: Versus und Ranglisten">Versus</SideLink>
+          {/* Bewusst zur Blocks-Startseite statt gleich in eine Runde: dort stehen Monatsziel, Versus und Events */}
+          <GoLink area="blocks" href="/games/blocks" label="OMA Blocks öffnen" className="md:grow"><Play className="size-4" /> Spielen</GoLink>
+          <SideLink href="/games/blocks#blocks-rangliste" className="md:grow" label="Rangliste von OMA Blocks">Rangliste</SideLink>
         </Poster>
         <Poster area="omageddon" text="Omas Kampf gegen die Technik, Welle für Welle." art={<HeroesArt className="h-36" />} small={<HeroesArt className="h-20" />} back={<RoomArt />}
           stats={endless?.month.place ? <><Stat icon={Trophy}>Platz {endless.month.place}</Stat><Stat icon={Flag}>Welle {endless.all.wave}</Stat></> : <Stat icon={Flag}>Kampagne und Endlos-Modus</Stat>}>

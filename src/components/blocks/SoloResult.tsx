@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { CountUp } from "@/components/CountUp";
 import { shareText } from "@/components/games/share-text";
-import { Check, Send, Target, Trophy } from "@/components/icons";
+import { ArrowLeft, Check, Send, Target } from "@/components/icons";
 import { RotateCcw } from "lucide-react";
 import type { EngineStats } from "@/lib/blocks/engine";
 import { placeFor, rankAround, type HuntGoal, type Rival } from "@/lib/blocks/hunt";
@@ -80,8 +80,8 @@ function Actions({ wide = false, result, error, score, onAgain, onRetry }: { wid
     <div className={wide ? "mt-7 hidden lg:block short:mt-2 short:block" : "mt-1 sticky bottom-0 bg-[linear-gradient(transparent,#120a2c_30%)] pt-3 lg:hidden short:hidden"}>
       {error && <button type="button" onClick={onRetry} className={`${SEC} mb-3 w-full max-w-sm`}>Nochmal senden</button>}
       <button type="button" data-pad-default onClick={onAgain} disabled={!result && !error} className={`${GO} w-full max-w-sm`}><RotateCcw className="size-5" /> Nochmal</button>
-      <div className="mt-2 flex justify-center gap-6 text-sm font-bold">
-        <Link href="/games/blocks" className="inline-flex min-h-11 items-center gap-2 hover:underline"><Trophy className="size-4" /> Rangliste</Link>
+      <Link href="/games/blocks" className={`${SEC} mt-3 w-full max-w-sm short:mt-2`}><ArrowLeft className="size-4" /> Zur Blocks-Startseite</Link>
+      <div className="mt-1 flex justify-center text-sm font-bold">
         <button type="button" onClick={() => void shareText(`Ich habe ${fmt(score)} Punkte bei OMA Blocks. Schaffst du mehr?`, `${window.location.origin}/games/blocks`, "Kopiert, füg es einfach irgendwo ein")} className="inline-flex min-h-11 items-center gap-2 hover:underline"><Send className="size-4" /> Teilen</button>
       </div>
     </div>

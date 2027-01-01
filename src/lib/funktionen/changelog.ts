@@ -38,6 +38,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-01", feature: "blocks", kind: "update",
+    title: "Erst zur Startseite, dann ins Spiel",
+    text: "Von der Games-Seite kommst du jetzt zuerst auf die Startseite von OMA Blocks mit Monatsziel, Versus und Rangliste. Nach jeder Runde bringt dich ein Knopf dorthin zurück, solo und im Versus.",
+  },
+  {
     date: "2026-12-31", feature: "community-jobs", kind: "update",
     title: "Neu aufgebaut mit persönlichen Vorschlägen",
     text: "Das Büro zeigt dir jetzt zuerst Vorschläge, die zu dir passen, zum Beispiel zu deinen Events. Alle Werkzeuge wie Rückblick, Interview oder Collage öffnest du mit einem Tipp, und deine Entwürfe stehen getrennt von dem, was schon online ist.",

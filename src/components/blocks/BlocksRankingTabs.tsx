@@ -13,7 +13,7 @@ export default function BlocksRankingTabs({ monthLabel, month, allTime, versus }
     { key: "versus", label: "Versus" },
   ];
   return (
-    <section aria-label="Rangliste" className="space-y-4 rounded-card border border-line bg-surface p-3.5 shadow-card sm:p-5">
+    <section id="blocks-rangliste" aria-label="Rangliste" className="scroll-mt-24 space-y-4 rounded-card border border-line bg-surface p-3.5 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h2 className="font-display text-lg font-bold text-fg">Rangliste</h2>
         <div className="flex rounded-control bg-surface-2 p-1 text-xs font-semibold" role="group" aria-label="Rangliste wählen">

@@ -1,6 +1,7 @@
 "use client";
 // OMA Blocks Versus — Raum (Lobby) und Siegerpodest
 
+import Link from "next/link";
 import { shareText } from "@/components/games/share-text";
 import { ArrowLeft, Check, Crown, Eye, Play, Plus, Send, Settings } from "@/components/icons";
 import { RotateCcw } from "lucide-react";
@@ -145,6 +146,7 @@ export function Podium({ end, room, me, onPlay, onReady, onStart, onBack }: Room
         {end.mine && me && <section className={`${CARD} px-2 py-3`}><Facts items={[{ value: end.mine.sent, label: "geschickt" }, { value: end.mine.received, label: "bekommen" }, { value: end.mine.quads, label: "Vierer" }, { value: me.wins, label: me.wins === 1 ? "Sieg" : "Siege" }]} /></section>}
         {room.tour ? <p role="status" className="text-center font-bold">Gleich geht es zurück in den Warteraum.</p> : <>
           {me ? <ReadyButton again {...{ room, me, onReady, onStart }} /> : <PlayButton room={room} onPlay={onPlay} />}
+          <Link href="/games/blocks" className={`${SEC} w-full`}><ArrowLeft className="size-4" /> Zur Blocks-Startseite</Link>
           <button type="button" onClick={onBack} className="mx-auto flex min-h-11 items-center px-4 text-sm font-bold hover:underline">Zurück in den Raum</button>
         </>}
       </div>
