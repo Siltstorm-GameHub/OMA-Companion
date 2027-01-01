@@ -38,10 +38,12 @@ const STACK_OVERLAP = 0.5;
 type Target = { pos: number; line: number };
 
 /** Nächstes Spezialziel (Rand, Nachbarkante) innerhalb SNAP_PX, sonst die nächste Rasterlinie. */
-function snapAxis(raw: number, targets: Target[], max: number, size: number): { pos: number; line?: number } {
-  // Im Randbereich (bis Randabstand + Einrast-Weite) immer genau auf den Randabstand — auch wenn
-  // über den Bildschirmrand hinaus gezogen wird.
-  if (raw <= EDGE_MARGIN + SNAP_PX) return { pos: EDGE_MARGIN, line: EDGE_MARGIN };
+export function snapAxis(raw: number, targets: Target[], max: number, size: number): { pos: number; line?: number } {
+  // Randbereich: erst der Randabstand, wer weiter nach außen zieht (auch über den Bildschirm hinaus), landet direkt am Rand.
+  const flush = EDGE_MARGIN / 2;
+  if (raw <= flush || max <= 0) return { pos: 0, line: 0 };
+  if (raw >= max - flush) return { pos: max, line: max + size };
+  if (raw <= EDGE_MARGIN + SNAP_PX) return { pos: Math.min(EDGE_MARGIN, max), line: EDGE_MARGIN };
   if (raw >= max - EDGE_MARGIN - SNAP_PX) return { pos: max - EDGE_MARGIN, line: max + size - EDGE_MARGIN };
   let best: Target | null = null;
   for (const t of targets) {
@@ -59,7 +61,7 @@ function snapAxis(raw: number, targets: Target[], max: number, size: number): { 
  *    Elements stehen.
  *  - Stapelbare Elemente rasten beim Überlappen eines anderen stapelbaren Elements exakt auf
  *    dessen Position ein (das IST die Stapelbildung), bleiben aber von fixen Elementen fern.
- *  - Beim Ziehen rastet jede Kachel ein: am Bildschirmrand (mit Abstand), bündig oder mit Lücke an
+ *  - Beim Ziehen rastet jede Kachel ein: am Bildschirmrand (mit Abstand oder ganz außen), bündig oder mit Lücke an
  *    Nachbarkacheln, sonst immer am sichtbaren 40px-Raster. Hilfslinien zeigen das Einrast-Ziel. */
 export default function PositionCanvas<K extends string>({
   options, elementSize, activeElements, positions, onChange, stacking = true, previewSrc, selected = null, onSelect, backdrop, children,
@@ -281,10 +283,10 @@ export default function PositionCanvas<K extends string>({
       )}
       {children}
       {dragging && guides.x !== undefined && (
-        <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: `${(guides.x / CANVAS_W) * 100}%`, width: 1, background: "rgba(94,234,212,0.8)", zIndex: 30 }} />
+        <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: `min(${(guides.x / CANVAS_W) * 100}%, 100% - 1px)`, width: 1, background: "rgba(94,234,212,0.8)", zIndex: 30 }} />
       )}
       {dragging && guides.y !== undefined && (
-        <div className="absolute left-0 right-0 pointer-events-none" style={{ top: `${(guides.y / CANVAS_H) * 100}%`, height: 1, background: "rgba(94,234,212,0.8)", zIndex: 30 }} />
+        <div className="absolute left-0 right-0 pointer-events-none" style={{ top: `min(${(guides.y / CANVAS_H) * 100}%, 100% - 1px)`, height: 1, background: "rgba(94,234,212,0.8)", zIndex: 30 }} />
       )}
       {[...groups.entries()].map(([posKey, keys]) => {
         const pos = positions[keys[0]];

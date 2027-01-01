@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bell, CalendarClock, Check, Clapperboard, Heart, LayoutGrid, Send, Sparkles, Table2, Trophy } from "@/components/icons";
+import { rescaled } from "@/components/overlay/layout";
 import PositionCanvas, { type CanvasElementOption, type Pos } from "@/components/overlay/PositionCanvas";
 import { SaveStatusBar, type SaveStatus } from "@/components/overlay/useOverlayAutoSave";
 import { ELEMENT_SIZE, PROFILE_ELEMENT_SIZE, SCALE_STEPS, snapScale } from "@/components/overlay/types";
@@ -68,7 +69,8 @@ export default function WebOverlayEditor({ value: web, onChange, overlayUrl, twi
   /** Gestapelte Kacheln haben dieselbe Größe. */
   function resize(key: WebTileKey, scale: number) {
     const at = tiles[key]!;
-    onChange({ ...web, [view]: Object.fromEntries(Object.entries(tiles).map(([k, e]) => [k, k === key || (!TILES[key].fixed && !TILES[k as WebTileKey].fixed && same(e!, at)) ? { ...e!, scale } : e])) });
+    const next = rescaled(at, scale, SIZES[key]);
+    onChange({ ...web, [view]: Object.fromEntries(Object.entries(tiles).map(([k, e]) => [k, k === key || (!TILES[key].fixed && !TILES[k as WebTileKey].fixed && same(e!, at)) ? { ...e!, ...next } : e])) });
   }
 
   return (
