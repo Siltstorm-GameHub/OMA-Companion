@@ -11,6 +11,25 @@ import { DEFAULT_ROTATE_SECONDS, type LayoutEntry, type OverlayLayout } from "./
 
 export type FrameElementKey = "camera" | "nameplate" | "socials";
 export const FRAME_ELEMENT_KEYS: FrameElementKey[] = ["camera", "nameplate", "socials"];
+/** Im Spiel gibt es „Logo & Kanal“ als Kachel („brand“), nicht zusätzlich in der Rahmen-Ebene. */
+export const GAME_FRAME_KEYS: FrameElementKey[] = ["camera", "socials"];
+
+type Elements = Record<string, LayoutEntry | undefined>;
+type Tiles = { elements: Elements };
+/**
+ * Früher gab es im Spiel zwei fast gleiche Kacheln: „OMA-Logo & Ich“ und das Namensbanner. Das Banner entfällt; war nur
+ * das Banner an, steht „Logo & Kanal“ jetzt an dessen Platz. Mehrfach anwenden schadet nicht.
+ */
+export function mergeNameTile<F extends Tiles | null, L extends Tiles | null>(frames: F, layouts: L[]): { frames: F; layouts: L[] } {
+  const place = frames?.elements.nameplate;
+  if (!frames || !place) return { frames, layouts };
+  const elements = { ...frames.elements };
+  delete elements.nameplate;
+  return {
+    frames: { ...frames, elements },
+    layouts: layouts.map(l => (l && !l.elements.brand ? { ...l, elements: { ...l.elements, brand: place } } : l)),
+  };
+}
 
 export type CameraAspect = "16:9" | "4:3" | "1:1" | "9:16";
 export const CAMERA_ASPECTS: CameraAspect[] = ["16:9", "4:3", "1:1", "9:16"];

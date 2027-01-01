@@ -21,7 +21,7 @@ export function elementPositionStyle(pos: { x: number; y: number } | undefined):
  *  Bewegungsrichtung statt eines reinen Stand-Fades. */
 export function panelMotionStyle(phase: PanelPhase): React.CSSProperties {
   if (phase === "settled") {
-    return { opacity: 1, filter: "blur(0px)", transform: "translateY(0) scale(1)" };
+    return { opacity: 1, filter: "none", transform: "none" }; // wirklich „none“: blur(0px) legt die Kachel dauerhaft in eine eigene, unscharf skalierte Ebene
   }
   const offset = phase === "enter" ? 40 : -40;
   return { opacity: 0, filter: "blur(16px)", transform: `translateY(${offset}px) scale(0.9)` };
@@ -35,14 +35,15 @@ export function panelMotionStyle(phase: PanelPhase): React.CSSProperties {
 export function combinedElementStyle(motion: React.CSSProperties, scale: number | undefined, cycleVisible: boolean): React.CSSProperties {
   const s = scale ?? 1;
   const cycleScale = cycleVisible ? 1 : 0.92;
-  const motionTransform = typeof motion.transform === "string" ? motion.transform : "";
+  const motionTransform = typeof motion.transform === "string" && motion.transform !== "none" ? motion.transform : "";
+  const size = s * cycleScale === 1 ? "" : `scale(${s * cycleScale})`;
   const motionOpacity = typeof motion.opacity === "number" ? motion.opacity : 1;
   return {
     ...motion,
-    transform: `${motionTransform} scale(${s * cycleScale})`.trim(),
+    transform: `${motionTransform} ${size}`.trim() || "none",
     transformOrigin: "top left",
     opacity: motionOpacity * (cycleVisible ? 1 : 0),
-    filter: cycleVisible ? motion.filter : "blur(14px)",
+    filter: cycleVisible ? motion.filter ?? "none" : "blur(14px)",
     transition: `${motion.transition ? `${motion.transition}, ` : ""}opacity ${CYCLE_FADE_MS}ms ease, filter ${CYCLE_FADE_MS}ms ease, transform ${CYCLE_FADE_MS}ms cubic-bezier(0.16,1,0.3,1)`,
     pointerEvents: cycleVisible ? undefined : "none",
   };
@@ -70,7 +71,8 @@ export function useVisibilityCycles<K extends string>(cycles: Partial<Record<K, 
       };
       timers.push(setTimeout(tick, onMs));
     }
-    return () => timers.forEach(clearTimeout);
+    // Zyklus geändert oder ausgeschaltet: wieder sichtbar, sonst bliebe eine gerade ausgeblendete Kachel für immer weg
+    return () => { timers.forEach(clearTimeout); setVisible({}); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
@@ -83,6 +85,10 @@ export function MotionStyles() {
   return (
     <style>{`
       @keyframes oma-pulse    { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+      @keyframes oma-flip-out { from { transform: perspective(900px) rotateY(0deg); } to { transform: perspective(900px) rotateY(90deg); } }
+      @keyframes oma-flip-in  { from { transform: perspective(900px) rotateY(-90deg); } to { transform: perspective(900px) rotateY(0deg); } }
+      .oma-flip-out { animation: oma-flip-out 480ms cubic-bezier(0.5,0,0.9,0.5) forwards; }
+      .oma-flip-in  { animation: oma-flip-in 480ms cubic-bezier(0.1,0.5,0.4,1) both; }
       @keyframes oma-pop      { 0% { transform: scale(0.6); opacity: 0; } 65% { transform: scale(1.18); } 100% { transform: scale(1); opacity: 1; } }
       @keyframes oma-flare    { 0% { box-shadow: 0 0 0 0 rgba(var(--oma-accent-rgb, 45,212,191),0); } 25% { box-shadow: 0 0 28px 6px rgba(var(--oma-accent-rgb, 45,212,191),0.55); } 100% { box-shadow: 0 0 0 0 rgba(var(--oma-accent-rgb, 45,212,191),0); } }
       @keyframes oma-slidein  { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }

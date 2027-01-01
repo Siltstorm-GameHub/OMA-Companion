@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { SceneTransitionLayer, SceneTransitionStyles, transitionVariant, useSceneSwitch, useTileEntrance } from "./sceneTransition";
 import EventOverlayView from "./EventOverlayView";
 import ProfileOverlayView from "./ProfileOverlayView";
@@ -18,6 +18,8 @@ import type { FrameElementKey } from "./frames";
 import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
 import { studioLookKey } from "./studioLook";
 import { useStudioBridge } from "./studioBridge";
+import { withOneLogoTile } from "./studioPatch";
+import { useLogoInfo } from "./logoInfo";
 
 /**
  * Fester Streamer-Link (/overlay/streamer/[userId]?token=…[&scene=pause|camera|intro|clips|outro|rewind]): einmal in OBS
@@ -36,10 +38,12 @@ export default function StreamerOverlayClient({
 }) {
   const query = new URLSearchParams({ token, scene: scene ?? "auto" });
   if (preview) { query.set("preview", preview.mode); query.set("demo", preview.demo); }
-  const served = useOverlayStream(fixed ? null : `/api/overlay/streamer/${userId}/stream?${query}`, initial);
+  const raw = useOverlayStream(fixed ? null : `/api/overlay/streamer/${userId}/stream?${query}`, initial);
+  const served = useMemo(() => withOneLogoTile(raw), [raw]);
   // OMA Hub Studio gibt seiner eigenen Quelle Look, Szene, Texte und Elemente direkt vor (studioBridge.ts).
   const studio = useStudioBridge(served, !preview);
   const { payload } = studio;
+  const logo = useLogoInfo(payload);
 
   // Feste Szene aus der URL (eigene OBS-Quelle je Szene), sonst die per Live-Steuerung gewählte —
   // so reicht EINE Browser-Quelle in OBS, und die Szene wechselt vom Handy aus.
@@ -70,7 +74,7 @@ export default function StreamerOverlayClient({
       {skin && <style>{SKIN_CSS}</style>}
       {content}
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: "var(--oma-font, var(--font-display, 'Space Grotesk', sans-serif))", color: "#fff" }}>
-        {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} scene={frames === payload.pauseFrameLayout ? "pause" : "game"} />}
+        {frames && <FrameLayer layout={frames} config={payload.frames} streamer={payload.streamer} logo={logo} scene={frames === payload.pauseFrameLayout ? "pause" : "game"} />}
         {tiles && <TwitchLayer twitch={payload.twitch} layout={payload.twitchLayout} hidden={payload.twitchHidden} />}
         {!preview && payload.twitch?.connected && <AlertLayer twitch={payload.twitch} config={payload.alerts} preset={payload.theme?.preset} />}
       </div>
@@ -103,15 +107,12 @@ export default function StreamerOverlayClient({
     );
   }
 
-  // Hinweis "Gemeinsam live mit …" in der Marken-Kachel (abschaltbar in den Einstellungen).
-  const together = payload.togetherHint ? payload.together : null;
-
   // key: beim Moduswechsel (oder Wechsel auf ein anderes Event) frisch mounten — Rotation und
   // Zoom-Zustand des vorherigen Inhalts sollen nicht in den neuen hineinlaufen.
   return withTwitch(
     payload.mode === "event"
-      ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} together={together} ally={!preview && payload.alerts.ally} />
-      : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} together={together} />,
+      ? <EventOverlayView key={`event:${payload.eventId}`} eventId={payload.eventId} state={payload.event} layout={payload.layout} lite={payload.lite} logo={logo} ally={!preview && payload.alerts.ally} />
+      : <ProfileOverlayView key="profile" state={payload.profile} layout={payload.layout} lite={payload.lite} control={payload.profileControl} logo={logo} />,
     true, payload.frameLayout,
   );
   })();

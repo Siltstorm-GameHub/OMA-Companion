@@ -52,7 +52,7 @@ const combine = (...all: SaveStatus[]): SaveStatus =>
   all.includes("failed") ? "failed" : all.includes("saving") ? "saving" : "saved";
 
 export default function StreamerOverlaySettings({
-  overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialSceneTransitions, initialTogetherHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
+  overlayUrl: initialUrl, initialLayouts, initialPauseText, initialLite, initialSceneTransitions, initialTogetherHint, initialStatusHint, initialPauseBackground, initialClips, activeEvent, streamingEvents,
   initialSettingsTab = "aussehen", initialFocus, everConnected, eventReason, initialAlerts, allyAvailable, initialFollowGoal, initialTheme, initialEventLook, initialThemeRules, gameOptions, seriesOptions, initialFrames, twitchConnected, initialCommunityChat, communityMembers, embedded = false,
 }: {
   overlayUrl: string;
@@ -61,6 +61,7 @@ export default function StreamerOverlaySettings({
   initialLite: boolean;
   initialSceneTransitions: boolean;
   initialTogetherHint: boolean;
+  initialStatusHint: boolean;
   initialPauseBackground: string;
   initialClips: ClipSceneConfig;
   activeEvent: { id: string; title: string } | null;
@@ -121,6 +122,7 @@ export default function StreamerOverlaySettings({
   const [lite, setLite] = useState(initialLite);
   const [sceneTransitions, setSceneTransitions] = useState(initialSceneTransitions);
   const [togetherHint, setTogetherHint] = useState(initialTogetherHint);
+  const [statusHint, setStatusHint] = useState(initialStatusHint);
   const [pauseBackground, setPauseBackground] = useState(initialPauseBackground);
   const [clipSource, setClipSource] = useState<ClipSource>(initialClips.source);
   const [clipsMuted, setClipsMuted] = useState(initialClips.muted);
@@ -129,7 +131,7 @@ export default function StreamerOverlaySettings({
   const [outroText, setOutroText] = useState(initialClips.outroText ?? "");
   // Automatisch gespeichert (wie Layout und Alerts) — Texte erst kurz nach dem Tippen.
   const saveStatus = useOverlayAutoSave({
-    pauseText: pauseText.trim() || null, lite, sceneTransitions, togetherHint, pauseBackground,
+    pauseText: pauseText.trim() || null, lite, sceneTransitions, togetherHint, statusHint, pauseBackground,
     clips: { source: clipSource, muted: clipsMuted, mature: clipsMature, introText: introText.trim() || null, outroText: outroText.trim() || null },
   });
   // Rahmen-Ebene: der Stil steht unter „Aussehen“, Format/Name/Socials unter „Szenen“ — ein Stand, ein Speicherer.
@@ -500,9 +502,16 @@ export default function StreamerOverlaySettings({
                 <span>
                   <span className="flex items-center gap-1.5 text-sm text-gray-200 font-medium"><Users className="w-3.5 h-3.5 text-teal-300" /> Hinweis im Overlay</span>
                   <span className="block text-xs text-gray-500">
-                    Die Logo-Kachel zeigt abwechselnd „Gemeinsam live mit …“ und den Link zu allen Streams, die Pause-Szene
+                    „Logo &amp; Kanal“ zeigt abwechselnd „Gemeinsam live mit …“ und den Link zu allen Streams, die Pause-Szene
                     unten ebenfalls.
                   </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={statusHint} onChange={e => setStatusHint(e.target.checked)} className="accent-teal-400 mt-1" />
+                <span>
+                  <span className="block text-sm text-gray-200 font-medium">Mein Turnierstand in „Logo &amp; Kanal“</span>
+                  <span className="block text-xs text-gray-500">Spielst du selbst mit, zeigt die Kachel auch deinen Platz und dein nächstes Match.</span>
                 </span>
               </label>
               {!embedded && <div>

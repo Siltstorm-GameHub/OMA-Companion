@@ -5,7 +5,7 @@
  */
 import type { LucideIcon } from "lucide-react";
 import { Bell, Clapperboard, Link2, Megaphone, AtSign, Heart, MessageSquare } from "@/components/icons";
-import { EVENT_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS } from "@/components/overlay/editorOptions";
+import { EVENT_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS, GAME_FRAME_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS } from "@/components/overlay/editorOptions";
 import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, frameElementSize } from "@/components/overlay/frames";
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS } from "@/components/overlay/layout";
 import { CLIP_WIDGET_META, PAUSE_WIDGET_META } from "@/components/overlay/SceneWidgetsEditor";
@@ -45,12 +45,13 @@ export function sizeOf(d: Draft, f: LayoutField, key: string): { width: number; 
   return all[key];
 }
 
-const FRAME_HINT: Record<string, string | undefined> = { camera: undefined, nameplate: "dein Name und Kanal", socials: "deine Kanäle im Wechsel" };
-const CAMERA = "Kamera & Name";
+const LOGO_HINT = "OMA-Logo und dein Kanal im Wechsel";
+const FRAME_HINT: Record<string, string | undefined> = { camera: undefined, nameplate: LOGO_HINT, socials: "deine Kanäle im Wechsel" };
+const CAMERA = "Kamera & Kanäle";
 
 /** Elemente einer Szene in der Reihenfolge der Liste. */
 export function elementsOf(d: Draft, scene: OverlayScene, view: View): Elem[] {
-  const frames = (f: "frameLayout" | "pauseFrameLayout"): Elem[] => FRAME_EDITOR_OPTIONS.map(o => ({
+  const frames = (f: "frameLayout" | "pauseFrameLayout"): Elem[] => (f === "frameLayout" ? GAME_FRAME_OPTIONS : FRAME_EDITOR_OPTIONS).map(o => ({
     key: o.key, label: o.label, icon: o.icon, hint: FRAME_HINT[o.key], group: CAMERA, field: f,
     on: f === "frameLayout" && o.key === "camera" ? gameFrameOn(d) : !!d[f].elements[o.key],
   }));
@@ -66,7 +67,7 @@ export function elementsOf(d: Draft, scene: OverlayScene, view: View): Elem[] {
       ...frames("pauseFrameLayout"),
     ];
     case "camera": return [
-      { key: "nameplate", label: "Name & Kanal", icon: Megaphone, group: "An der Kamera", on: d.cameraScene.nameplate },
+      { key: "nameplate", label: "Logo & Kanal", icon: Megaphone, hint: LOGO_HINT, group: "An der Kamera", on: d.cameraScene.nameplate },
       { key: "twitch", label: "Follower & Subs", icon: Heart, hint: "letzter Follower, letzter Sub und Ziel im Wechsel", group: "An der Kamera", on: d.cameraScene.twitch },
       { key: "socials", label: "Social-Leiste", icon: AtSign, hint: "deine Kanäle im Wechsel", group: "An der Kamera", on: d.cameraScene.socials },
       ...(d.cameraScene.variant === "info" ? widgets(d.cameraScene.slots, "Rechts neben der Kamera") : []),
@@ -77,7 +78,7 @@ export function elementsOf(d: Draft, scene: OverlayScene, view: View): Elem[] {
     default: {
       const shown = (f: "profile" | "event" | "twitchLayout", key: string) => !!layoutOf(d, f).elements[key] && !d.studio.hidden.includes(key);
       return [
-        ...(view === "event" ? EVENT_EDITOR_OPTIONS : PROFILE_EDITOR_OPTIONS).map((o): Elem => ({ key: o.key, label: o.label, icon: o.icon, hint: o.hint, group: "Kacheln", field: view, on: shown(view, o.key) })),
+        ...(view === "event" ? EVENT_EDITOR_OPTIONS : PROFILE_EDITOR_OPTIONS).map((o): Elem => ({ key: o.key, label: o.label, icon: o.icon, hint: o.key === "brand" ? LOGO_HINT : o.hint, group: "Kacheln", field: view, on: shown(view, o.key) })),
         ...TWITCH_EDITOR_OPTIONS.map((o): Elem => ({ key: o.key, label: o.label, icon: o.icon, hint: o.key === "followGoal" ? undefined : o.hint, group: "Twitch", field: "twitchLayout", on: shown("twitchLayout", o.key) })),
         ...frames("frameLayout"),
       ];
@@ -93,8 +94,30 @@ export const CHAT_FRAME: Elem = { key: "chatframe", label: "Multichat", icon: Me
 /** Zuletzt benutzter Platz ausgeschalteter Elemente, damit Aus- und Einschalten ihn nicht verliert. */
 export type Parked = Map<string, LayoutEntry>;
 
+/** „Logo & Kanal“ gibt es mit und ohne Turnier: Nur Platz und Größe sind je Ansicht eigen, alles andere gilt für beide. */
+const isLogo = (field: LayoutField | undefined, key: string) => key === "brand" && (field === "profile" || field === "event");
+
 /** Element für alle Szenen ein- oder ausschalten. */
 export function setElement(d: Draft, scene: OverlayScene, el: Elem, on: boolean, parked: Parked = new Map()): Draft {
+  return isLogo(el.field, el.key)
+    ? (["profile", "event"] as const).reduce((x, field) => setOne(x, scene, { ...el, field }, on, parked), d)
+    : setOne(d, scene, el, on, parked);
+}
+
+/** „Nur zeitweise zeigen“: gilt für den ganzen Stapel bzw. für beide Ansichten der Logo-Kachel. */
+export function cycleOf(d: Draft, field: LayoutField, key: string): LayoutEntry["cycle"] {
+  return cyclePlaces(d, field, key).map(([f, k]) => entryOf(d, f, k)?.cycle).find(Boolean);
+}
+export function setCycle(d: Draft, field: LayoutField, key: string, cycle: LayoutEntry["cycle"]): Draft {
+  return cyclePlaces(d, field, key).reduce((x, [f, k]) => patchEntry(x, f, [k], { cycle }), d);
+}
+function cyclePlaces(d: Draft, field: LayoutField, key: string): [LayoutField, string][] {
+  if (isLogo(field, key)) return [["profile", key], ["event", key]];
+  const stack = stackOf(d, field, key);
+  return (stack.length ? stack : [key]).map(k => [field, k]);
+}
+
+function setOne(d: Draft, scene: OverlayScene, el: Elem, on: boolean, parked: Parked): Draft {
   const { key, field } = el;
   if (field) {
     const l = layoutOf(d, field);
@@ -175,12 +198,12 @@ export function regionsOf(d: Draft, scene: OverlayScene, on: (key: string) => bo
     const y = free ? (solo ? 48 : CAMERA_SIDE.y) : r.y + r.height + (solo ? 38 : 44);
     const nameW = solo ? 440 : 400;
     if (solo) {
-      if (on("nameplate")) add("nameplate", "Name & Kanal", r.x, y, nameW, 90);
+      if (on("nameplate")) add("nameplate", "Logo & Kanal", r.x, y, nameW, 90);
       if (on("twitch")) add("twitch", "Follower & Subs", r.x + (r.width - 460) / 2, y, 460, 90);
       if (on("socials")) add("socials", "Social-Leiste", r.x + r.width - nameW, y, nameW, 90);
     } else {
       let x = r.x;
-      for (const [key, label, w] of [["nameplate", "Name & Kanal", nameW], ["twitch", "Follower & Subs", 460], ["socials", "Social-Leiste", nameW]] as const) if (on(key)) { add(key, label, x, y, w, 90); x += w + 10; }
+      for (const [key, label, w] of [["nameplate", "Logo & Kanal", nameW], ["twitch", "Follower & Subs", 460], ["socials", "Social-Leiste", nameW]] as const) if (on(key)) { add(key, label, x, y, w, 90); x += w + 10; }
     }
     if (d.cameraScene.variant === "chat") add("chatframe", "Multichat", CAMERA_SIDE.x, CAMERA_SIDE.y, CAMERA_SIDE.width, CAMERA_SIDE.height);
   }

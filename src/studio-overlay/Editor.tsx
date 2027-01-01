@@ -185,9 +185,6 @@ export default function Editor({ settings, studio, previewUrl, start, startScene
     alerts: () => <AlertsPanel draft={draft} change={change} theme={theme} connected={settings.twitchConnected} allyAvailable={settings.allyAvailable} saving={save.status !== "saved"} stage={alertStage} fold={fold} onFold={setFold} />,
     community: () => (
       <>
-        <Card title="Gemeinsam streamen">
-          <Toggle checked={draft.togetherHint} onChange={togetherHint => change(d => ({ ...d, togetherHint }))} label="Hinweis im Overlay" hint="Die Logo-Kachel und die Pause zeigen „Gemeinsam live mit …“ und den Link zu allen Streams." />
-        </Card>
         <MyClipsPanel embedded />
         <Card title="Chat" hint="Den Chat zeigt der Multichat des Studios, auch im Rahmen der Kamera-Szene. Kanäle und Aussehen stellst du unter Einrichten → Chat & Overlay → Multichat ein." />
       </>
@@ -216,7 +213,7 @@ export default function Editor({ settings, studio, previewUrl, start, startScene
   const title = quick !== null ? "Schnellstart" : rule ? `Stil für ${rule.label}` : area === "szenen" ? (studioScene ? studioScene.name : sceneLabel) : AREAS[area].label;
   const dragHint = quick === 3 || area === "alerts" ? "So erscheint ein Alert im Bild. Der Name ist ein Beispiel."
     : studioScene ? `Schalter gelten nur in „${studioScene.name}“. Plätze und Größen sind in allen Szenen gleich.`
-      : scene === "gameplay" ? "Anklicken zum Einstellen, ziehen zum Verschieben. Turnier und Twitch-Werte sind Beispiele."
+      : scene === "gameplay" ? "Anklicken zum Einstellen, ziehen zum Verschieben. Namen und Werte sind Beispiele."
         : scene === "pause" || (scene === "camera" && draft.cameraScene.variant === "info") ? "Widgets auf einen Platz ziehen oder daneben, um sie herauszunehmen." : "Anklicken zum Einstellen. Twitch-Werte sind Beispiele.";
 
   return (

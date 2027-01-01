@@ -306,7 +306,7 @@ export function CameraSceneEditor({ value, onChange, frames, onFramesChange, pre
         <h2 className={`${sectionTitle} mb-3`}>Leiste {free ? "über" : "unter"} der Kamera</h2>
         <div className="grid sm:grid-cols-3 gap-2">
           {([
-            ["nameplate", "Name", "Namensbanner mit deinem Kanal"],
+            ["nameplate", "Logo & Kanal", "OMA-Logo und dein Kanal im Wechsel"],
             ["twitch", "Twitch", twitchConnected !== false ? "Letzter Follower, letzter Sub, Follower-Ziel – im Wechsel" : "braucht den Twitch-Login im Profil"],
             ["socials", "Socials", frames.socials.length ? "deine Social-Leiste" : "Einträge legst du unter „Im Spiel → Kamera & Name“ an"],
           ] as const).map(([key, label, hint]) => (

@@ -16,7 +16,7 @@ import {
   type ElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout, type OverlayScene, type ProfileElementKey, type StreamerOverlayPayload,
 } from "./types";
 import { ALERT_POSITIONS, DEFAULT_TWITCH_POSITIONS, TWITCH_ELEMENT_KEYS, defaultTwitchLayout, type AlertPosition } from "./twitchTypes";
-import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, FRAME_ELEMENT_KEYS, type FrameElementKey, type StudioCamera } from "./frames";
+import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, FRAME_ELEMENT_KEYS, GAME_FRAME_KEYS, mergeNameTile, type FrameElementKey, type StudioCamera } from "./frames";
 import { CLIP_WIDGET_KEYS, DEFAULT_CAMERA_SLOTS, DEFAULT_PAUSE_SLOTS, PAUSE_WIDGET_KEYS, type ClipWidgetKey, type PauseWidgetKey } from "./sceneLayouts";
 
 /* ── Texte und Elemente je Szene ── */
@@ -71,11 +71,13 @@ function toggleSlots<S extends string>(slots: Partial<Record<PauseWidgetKey, S>>
 /** Overlay-Daten mit den Elementen der Studio-Szene. Ausblenden im Spiel läuft über `hidden`, damit Stapel weich wechseln. */
 export function withStudioElements(payload: StreamerOverlayPayload, on: StudioElements, scene: OverlayScene | null = null): StreamerOverlayPayload {
   if (Object.keys(on).length === 0) return payload;
+  // Früher eigenes Namensbanner im Spiel: in einer Szene eigens eingeschaltet gilt das jetzt der gemeinsamen Kachel
+  if (scene === "gameplay" && on.nameplate === true && on.brand === undefined) on = { ...on, brand: true };
   const add = Object.fromEntries(Object.entries(on).filter(([, v]) => v)) as StudioElements;
   const common = {
     twitchLayout: toggleEntries(payload.twitchLayout, TWITCH_ELEMENT_KEYS, DEFAULT_TWITCH_POSITIONS, add),
     twitchHidden: toggleHidden(payload.twitchHidden, TWITCH_ELEMENT_KEYS, on),
-    frameLayout: toggleEntries(payload.frameLayout, FRAME_ELEMENT_KEYS, DEFAULT_FRAME_POSITIONS, on),
+    frameLayout: toggleEntries(payload.frameLayout, GAME_FRAME_KEYS, DEFAULT_FRAME_POSITIONS, on),
     // Gilt das Studio-Bild dem Spiel, bleibt die Pause unberührt: „Pause für alle“ soll keine Kamera freilegen
     pauseFrameLayout: scene === "gameplay" ? payload.pauseFrameLayout : toggleEntries(payload.pauseFrameLayout, FRAME_ELEMENT_KEYS, DEFAULT_PAUSE_FRAME_POSITIONS, on),
     pauseLayout: {
@@ -131,6 +133,13 @@ export function withStudioCamera(payload: StreamerOverlayPayload, cam: StudioCam
     ...payload, frameLayout: follow(payload.frameLayout, true), pauseFrameLayout: follow(payload.pauseFrameLayout, inPause),
     frames: cam ? { ...payload.frames, cam, greenscreen: { ...payload.frames.greenscreen, game: cam.cut, pause: cam.cut } } : payload.frames,
   };
+}
+
+/** Daten einer älteren Webseite: auch dort nur noch eine Kachel für Logo und Kanal. */
+export function withOneLogoTile(p: StreamerOverlayPayload): StreamerOverlayPayload {
+  if (!p.frameLayout?.elements.nameplate) return p;
+  const { frames, layouts } = mergeNameTile(p.frameLayout, [p.layout]);
+  return { ...p, frameLayout: frames, layout: layouts[0] } as StreamerOverlayPayload;
 }
 
 /** Chat der Kamera-Szene: Im Studio gibt es nur den Multichat, das Overlay zeichnet dann nur dessen Rahmen. */
@@ -326,7 +335,7 @@ export function moveInConfig(config: StreamerOverlayConfig, moves: StudioMove[])
 /* ── Auswahl für die App ── */
 
 export type StudioSceneElement = { key: string; label: string; on: boolean; available: boolean; locked?: boolean };
-export const FRAME_LABELS: Record<FrameElementKey, string> = { camera: "Kamera-Rahmen", nameplate: "Name & Kanal", socials: "Social-Leiste" };
+export const FRAME_LABELS: Record<FrameElementKey, string> = { camera: "Kamera-Rahmen", nameplate: "Logo & Kanal", socials: "Social-Leiste" };
 const CLIP_LABELS: Record<ClipWidgetKey, string> = { title: "Titel", player: "Clips", footer: "Fußzeile", raid: "Raid-Tipps" };
 
 /** Welche Elemente jede Szene zeigen kann und ob sie dort von Haus aus an sind. tiles = Kacheln der Spiel-Szene. */
@@ -338,7 +347,7 @@ export function studioSceneElements(
   const inGame: Record<string, unknown> = { ...p.layout.elements, ...p.twitchLayout.elements };
   const event = p.mode === "event";
   const alerts: StudioSceneElement[] = p.twitch?.connected ? [{ key: "alerts", label: "Alerts", on: p.alerts.enabled, available: true }] : [];
-  const frames = (l: OverlayLayout<FrameElementKey>): StudioSceneElement[] => FRAME_ELEMENT_KEYS.map(key => ({
+  const frames = (l: OverlayLayout<FrameElementKey>, keys = FRAME_ELEMENT_KEYS): StudioSceneElement[] => keys.map(key => ({
     key, label: FRAME_LABELS[key], on: !!l.elements[key], available: key !== "socials" || p.frames.socials.length > 0,
   }));
   const widgets = (slots: Partial<Record<PauseWidgetKey, string>>): StudioSceneElement[] => ([
@@ -348,7 +357,7 @@ export function studioSceneElements(
   const clips = (keys: readonly ClipWidgetKey[]): StudioSceneElement[] => keys.map(key => ({ key, label: CLIP_LABELS[key], on: p.clipLayout[key], available: true }));
   const cam = p.cameraScene;
   return {
-    gameplay: [...tiles.map(t => ({ ...t, on: !!inGame[t.key], ...(locked.includes(t.key) ? { locked: true } : {}) })), ...frames(p.frameLayout), ...alerts],
+    gameplay: [...tiles.map(t => ({ ...t, on: !!inGame[t.key], ...(locked.includes(t.key) ? { locked: true } : {}) })), ...frames(p.frameLayout, GAME_FRAME_KEYS), ...alerts],
     pause: [...widgets(p.pauseLayout.slots), { key: "clips", label: "Clips", on: p.pauseLayout.clips, available: true }, { key: "footer", label: "Fußzeile", on: p.pauseLayout.footer, available: true }, ...frames(p.pauseFrameLayout), ...alerts],
     camera: [
       ...(cam.variant === "info" ? widgets(cam.slots) : []), { key: "nameplate", label: FRAME_LABELS.nameplate, on: cam.nameplate, available: true },

@@ -13,14 +13,14 @@ import type { OverlayLayouts } from "@/components/overlay/OverlayLayoutsEditor";
 import type { OverlayTheme } from "@/components/overlay/theme";
 import type { EventLookPref } from "@/components/overlay/eventLook";
 import type { ThemeRule } from "@/components/overlay/themeRules";
-import type { FrameConfig } from "@/components/overlay/frames";
+import { mergeNameTile, type FrameConfig } from "@/components/overlay/frames";
 import { NO_STUDIO, withStudio, type StudioInfo, type StudioPart } from "./studio";
 
 export type OverlaySettings = Exclude<Awaited<ReturnType<typeof loadOverlaySettings>>, null | "no-twitch">;
 
 export type Draft = {
   theme: OverlayTheme; eventLook: EventLookPref; themeRules: ThemeRule[]; pauseBackground: string;
-  lite: boolean; sceneTransitions: boolean; togetherHint: boolean;
+  lite: boolean; sceneTransitions: boolean; togetherHint: boolean; statusHint: boolean;
   pauseText: string | null; clips: ClipSceneConfig; followGoal: number | null; alerts: AlertConfig; frames: FrameConfig;
   event: OverlayLayouts["event"]; profile: OverlayLayouts["profile"]; pauseLayout: OverlayLayouts["pause"]; clipLayout: OverlayLayouts["clips"];
   cameraScene: OverlayLayouts["camera"]; twitchLayout: OverlayLayouts["twitch"]; frameLayout: OverlayLayouts["frames"]; pauseFrameLayout: OverlayLayouts["pauseFrames"];
@@ -29,10 +29,13 @@ export type Draft = {
 };
 
 export function draftFrom(s: Omit<OverlaySettings, "overlayUrl">, studio: StudioPart = NO_STUDIO): Draft {
-  const l = s.initialLayouts;
+  const l = { ...s.initialLayouts };
+  const merged = mergeNameTile(l.frames, [l.event, l.profile]); // ältere Webseite: Logo- und Namens-Kachel noch getrennt
+  l.frames = merged.frames;
+  [l.event, l.profile] = merged.layouts as [typeof l.event, typeof l.profile];
   return {
     theme: s.initialTheme, eventLook: s.initialEventLook, themeRules: s.initialThemeRules, pauseBackground: s.initialPauseBackground,
-    lite: s.initialLite, sceneTransitions: s.initialSceneTransitions, togetherHint: s.initialTogetherHint,
+    lite: s.initialLite, sceneTransitions: s.initialSceneTransitions, togetherHint: s.initialTogetherHint, statusHint: s.initialStatusHint !== false,
     pauseText: s.initialPauseText, clips: s.initialClips, followGoal: s.initialFollowGoal, alerts: s.initialAlerts, frames: s.initialFrames,
     event: l.event, profile: l.profile, pauseLayout: l.pause, clipLayout: l.clips, cameraScene: l.camera, twitchLayout: l.twitch, frameLayout: l.frames, pauseFrameLayout: l.pauseFrames,
     studio,
@@ -63,7 +66,7 @@ export function previewPayload({ payload: seed, profile }: PreviewSeed, d: Draft
     pauseBackground: resolvePauseBackground(d.pauseBackground, d.theme.preset),
     clips: { ...d.clips, muted: true }, // die Vorschau bleibt still
     countdownUntil: null, clipSkip: null, pauseLayout: d.pauseLayout, clipLayout: d.clipLayout, cameraScene: d.cameraScene,
-    together: null, togetherHint: d.togetherHint,
+    together: d.togetherHint && (view.scene === "gameplay" || view.scene === "camera") ? { partners: ["PixelPilot"], channels: [], link: "oma-app.de/z/beispiel" } : null, togetherHint: d.togetherHint, statusHint: d.statusHint,
     twitch: demoTwitchOverlayState(d.followGoal), twitchLayout: d.twitchLayout, twitchHidden: [], alerts: d.alerts,
     theme: d.theme, ownTheme: d.theme, themeSource: "own" as const, frames: d.frames, frameLayout: d.frameLayout, pauseFrameLayout: d.pauseFrameLayout,
   };

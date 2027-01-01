@@ -10,7 +10,7 @@ import { CAMERA_WIDTH, type FrameElementKey } from "./frames";
 /** Elemente des Layout-Editors — gemeinsam für Overlay-Einstellungen und Live-Steuerung. */
 
 export const EVENT_EDITOR_OPTIONS: EditorElementOption<ElementKey>[] = [
-  { key: "brand",        label: "OMA-Logo & Ich",       icon: Sparkles,   fixed: true },
+  { key: "brand",        label: "Logo & Kanal",       icon: Sparkles,   fixed: true },
   { key: "liveinfo",     label: "Live / Event / Spiel", icon: Tv2 },
   { key: "ticker",       label: "Aktuelles Match",      icon: Swords },
   { key: "bracket",      label: "Turnierbaum",          icon: LayoutGrid, hint: "nur K.-o.-Turniere" },
@@ -20,7 +20,7 @@ export const EVENT_EDITOR_OPTIONS: EditorElementOption<ElementKey>[] = [
 ];
 
 export const PROFILE_EDITOR_OPTIONS: EditorElementOption<ProfileElementKey>[] = [
-  { key: "brand",       label: "OMA-Logo & Ich", icon: Sparkles, fixed: true },
+  { key: "brand",       label: "Logo & Kanal", icon: Sparkles, fixed: true },
   { key: "rank",        label: "Rang",           icon: TrendingUp },
   { key: "nextEvent",   label: "Nächstes Event", icon: CalendarClock, hint: "passend zu deinem Spiel zuerst" },
   { key: "community",   label: "Clips",          icon: Clapperboard,  hint: "Clip des Monats, Umfrage, Wanderpokal" },
@@ -37,9 +37,12 @@ export const TWITCH_EDITOR_OPTIONS: EditorElementOption<TwitchElementKey>[] = [
 /** Rahmen-Ebene (Spiel- und Pausen-Szene) — standardmäßig alles aus. */
 export const FRAME_EDITOR_OPTIONS: EditorElementOption<FrameElementKey>[] = [
   { key: "camera",    label: "Kamera-Rahmen", icon: Camera, hint: "innen durchsichtig – Kamera in OBS darunter", resizable: CAMERA_WIDTH },
-  { key: "nameplate", label: "Name & Kanal",  icon: User },
+  { key: "nameplate", label: "Logo & Kanal",  icon: User },
   { key: "socials",   label: "Social-Leiste", icon: AtSign, hint: "Einträge oben festlegen" },
 ];
+
+/** Im Spiel steht „Logo & Kanal“ schon bei den Kacheln. */
+export const GAME_FRAME_OPTIONS = FRAME_EDITOR_OPTIONS.filter(o => o.key !== "nameplate");
 
 /** Auswahl der Community-Clips für Intro, Clip-Pause und Outro. */
 export const CLIP_SOURCE_OPTIONS: { key: ClipSource; label: string; hint: string }[] = [

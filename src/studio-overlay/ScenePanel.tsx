@@ -12,7 +12,7 @@ import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
 import { DEFAULT_INTRO_TEXT, DEFAULT_OUTRO_TEXT, DEFAULT_PAUSE_TEXT, EDGE_MARGIN, type OverlayScene } from "@/components/overlay/types";
 import type { Draft } from "./draft";
 import {
-  CHAT_FRAME, PAUSE_TITLE, alertElement, elementsOf, entryOf, layoutOf, patchEntry, setElement, setSlot, sizeOf, stackOf, type Elem, type Parked, type View,
+  CHAT_FRAME, PAUSE_TITLE, alertElement, cycleOf, setCycle, elementsOf, entryOf, layoutOf, patchEntry, setElement, setSlot, sizeOf, stackOf, type Elem, type Parked, type View,
 } from "./elements";
 import { TEXT_OF, baseText, cameraOf, patchScene, sceneChanged, setBaseText, setSceneElement, type StudioInfo, type StudioScene } from "./studio";
 import { Card, Range, ResetButton, SizeRow, Switch, TextRow, Toggle } from "./ui";
@@ -166,7 +166,13 @@ function ElementSettings(p: ScenePanelProps & { elKey: string; el: Elem | null; 
   if (!on && el && el.slot === undefined) return <p className="ed-hint">Gerade aus. Schalte es oben ein, um es einzustellen.</p>;
   if (el?.slot !== undefined) return <SlotSettings {...p} el={el} />;
 
-  const content = key === "nameplate" ? <div className="ed-field"><span>Zweite Zeile</span><NameSubInput value={d.frames.nameSub} onChange={nameSub => set("frames", { ...d.frames, nameSub })} /></div>
+  const content = key === "nameplate" || key === "brand" ? (
+    <div className="space-y-4">
+      <div className="ed-field"><span>Zweite Zeile unter deinem Namen</span><NameSubInput value={d.frames.nameSub} onChange={nameSub => set("frames", { ...d.frames, nameSub })} /></div>
+      <Toggle checked={d.togetherHint} onChange={v => set("togetherHint", v)} label="„Gemeinsam live mit …“ zeigen" hint="Solange du mit anderen streamst, mit dem Link zu allen Streams. Gilt auch für die Fußzeile in Pause und Clips." />
+      <Toggle checked={d.statusHint} onChange={v => set("statusHint", v)} label="Turnierstand zeigen" hint="Spielst du selbst mit: dein Platz und dein nächstes Match." />
+    </div>
+  )
     : key === "socials" ? <div className="ed-field"><span>Deine Kanäle</span><SocialLinksEditor value={d.frames.socials} onChange={socials => set("frames", { ...d.frames, socials })} /></div>
       : key === "followGoal" ? (
         <label className="ed-field"><span>Dein Ziel</span>
@@ -180,6 +186,7 @@ function ElementSettings(p: ScenePanelProps & { elKey: string; el: Elem | null; 
   if (key === "camera") return <FrameSettings {...p} field={field as "frameLayout" | "pauseFrameLayout"} />;
   if (!entry) return content;
   const stack = stackOf(d, field, key);
+  const cycle = cycleOf(d, field, key);
   return (
     <div className="space-y-4">
       {content}
@@ -191,11 +198,11 @@ function ElementSettings(p: ScenePanelProps & { elKey: string; el: Elem | null; 
         </div>
       )}
       {key !== "brand" && (field === "profile" || field === "event") && stack.length < 2 && <p className="ed-hint">Zieh die Kachel im Bild auf eine andere, dann wechseln sich beide ab.</p>}
-      <Toggle checked={!!entry.cycle} onChange={v => change(x => patchEntry(x, field, [key], { cycle: v ? { ...DEFAULT_CYCLE } : undefined }))} label="Nur zeitweise zeigen" />
-      {entry.cycle && (
+      <Toggle checked={!!cycle} onChange={v => change(x => setCycle(x, field, key, v ? { ...DEFAULT_CYCLE } : undefined))} label="Nur zeitweise zeigen" />
+      {cycle && (
         <div className="grid grid-cols-2 gap-3">
-          <Range label="Zu sehen" unit="s" min={2} max={120} value={entry.cycle.onSec} onChange={onSec => change(x => patchEntry(x, field, [key], { cycle: { ...entry.cycle!, onSec } }))} />
-          <Range label="Ausgeblendet" unit="s" min={2} max={300} value={entry.cycle.offSec} onChange={offSec => change(x => patchEntry(x, field, [key], { cycle: { ...entry.cycle!, offSec } }))} />
+          <Range label="Zu sehen" unit="s" min={2} max={120} value={cycle.onSec} onChange={onSec => change(x => setCycle(x, field, key, { ...cycle, onSec }))} />
+          <Range label="Ausgeblendet" unit="s" min={2} max={300} value={cycle.offSec} onChange={offSec => change(x => setCycle(x, field, key, { ...cycle, offSec }))} />
         </div>
       )}
     </div>

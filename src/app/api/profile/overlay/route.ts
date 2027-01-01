@@ -35,14 +35,14 @@ export async function GET() {
 }
 
 /**
- * PUT { event?, profile?, pauseLayout?, clipLayout?, twitchLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint?, followGoal?, alerts?, theme?, eventLook?, themeRules?, frameLayout?, pauseFrameLayout?, frames?, cameraScene?, communityChat?, sceneTransitions? } — speichert die Einstellungen des festen
+ * PUT { event?, profile?, pauseLayout?, clipLayout?, twitchLayout?, pauseText?, lite?, pauseBackground?, clips?, togetherHint?, statusHint?, followGoal?, alerts?, theme?, eventLook?, themeRules?, frameLayout?, pauseFrameLayout?, frames?, cameraScene?, communityChat?, sceneTransitions? } — speichert die Einstellungen des festen
  * Streamer-Links. Nur mitgeschickte Felder ändern sich; event/profile = null setzt den Modus aufs
  * Standard-Layout zurück. Offene OBS-Quellen übernehmen die Änderung binnen ~2s.
  */
 export async function PUT(req: NextRequest) {
   const r = await requireStreamer();
   if ("error" in r) return r.error;
-  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown } | null;
+  const body = await req.json().catch(() => null) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; statusHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown } | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Ungültige Daten" }, { status: 400 });
 
   const event = body.event == null ? null : sanitizeLayout(body.event, ELEMENT_KEYS);
@@ -57,7 +57,7 @@ export async function PUT(req: NextRequest) {
   }
 
   const current = await prisma.user.findUnique({ where: { id: r.userId }, select: { overlayLayoutJson: true } });
-  const config = parseStreamerConfig(current?.overlayLayoutJson);
+  let config = parseStreamerConfig(current?.overlayLayoutJson);
   if ("event" in body) config.event = event;
   if ("profile" in body) config.profile = profile;
   if ("pauseLayout" in body) config.pauseLayout = pauseLayout;
@@ -65,6 +65,7 @@ export async function PUT(req: NextRequest) {
   if ("pauseText" in body) config.pauseText = sanitizePauseText(body.pauseText);
   if ("lite" in body) config.lite = body.lite === true;
   if ("togetherHint" in body) config.togetherHint = body.togetherHint !== false;
+  if ("statusHint" in body) config.statusHint = body.statusHint !== false;
   if ("sceneTransitions" in body) config.sceneTransitions = body.sceneTransitions !== false;
   if ("pauseBackground" in body && isPauseBackground(body.pauseBackground)) config.pauseBackground = body.pauseBackground;
   // Teil-Update: nicht mitgeschickte Clip-Felder behalten ihren Wert.
@@ -83,6 +84,7 @@ export async function PUT(req: NextRequest) {
   if ("cameraScene" in body) config.cameraScene = sanitizeCameraScene(body.cameraScene);
   if ("communityChat" in body) config.communityChat = sanitizeCommunityChat(body.communityChat, config.communityChat);
 
+  config = parseStreamerConfig(JSON.stringify(config)); // ältere Editoren können das frühere Namensbanner noch mitschicken
   await prisma.user.update({ where: { id: r.userId }, data: { overlayLayoutJson: JSON.stringify(config) } });
   invalidateStreamerConfig(r.userId);
   return NextResponse.json({ ok: true, ...config });

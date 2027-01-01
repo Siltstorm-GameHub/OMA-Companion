@@ -64,6 +64,7 @@ export async function loadOverlaySettings(userId: string) {
     initialLite: config.lite,
     initialSceneTransitions: config.sceneTransitions,
     initialTogetherHint: config.togetherHint,
+    initialStatusHint: config.statusHint,
     initialPauseBackground: config.pauseBackground,
     initialClips: config.clips,
     activeEvent,

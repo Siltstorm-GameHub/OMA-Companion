@@ -22,7 +22,7 @@ import {
 import { DEFAULT_THEME, sanitizeTheme, type OverlayTheme } from "./theme";
 import { DEFAULT_EVENT_LOOK_PREF, sanitizeEventLookPref, type EventLookPref } from "./eventLook";
 import { sanitizeThemeRules, type ThemeRule } from "./themeRules";
-import { DEFAULT_FRAME_CONFIG, FRAME_ELEMENT_KEYS, CAMERA_WIDTH, sanitizeFrameConfig, type FrameConfig, type FrameElementKey } from "./frames";
+import { mergeNameTile, DEFAULT_FRAME_CONFIG, FRAME_ELEMENT_KEYS, CAMERA_WIDTH, sanitizeFrameConfig, type FrameConfig, type FrameElementKey } from "./frames";
 
 /** Ausgangspositionen (Prozent von 1920×1080). Alle Kacheln sind gleich breit (TILE_WIDTH):
  *  Turnierbaum, Tabelle, Teilnehmer und Reihentabelle stapeln sich oben rechts zu einer
@@ -175,6 +175,8 @@ export type StreamerOverlayConfig = {
   clipLayout: ClipWidgets | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel, solange gemeinsam gestreamt wird. */
   togetherHint: boolean;
+  /** Eigener Turnierstand in „Logo & Kanal“, wenn der Streamer selbst mitspielt. */
+  statusHint: boolean;
   /** Twitch-Kacheln (Letzter Follower/Sub, Follower-Ziel), null = Standard — nur mit Twitch-Login sichtbar. */
   twitchLayout: OverlayLayout<TwitchElementKey> | null;
   /** Follower-Ziel, null = keins (Kachel zeigt dann nur die Zahl). */
@@ -221,11 +223,11 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
+  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, statusHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
-    return {
+    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; statusHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
+    const config: StreamerOverlayConfig = {
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
       profile: sanitizeLayout(parsed.profile, PROFILE_ELEMENT_KEYS),
@@ -236,6 +238,7 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       pauseLayout: sanitizePauseWidgets(parsed.pauseLayout),
       clipLayout: sanitizeClipWidgets(parsed.clipLayout),
       togetherHint: parsed.togetherHint !== false,
+      statusHint: parsed.statusHint !== false,
       twitchLayout: sanitizeLayout(parsed.twitchLayout, TWITCH_ELEMENT_KEYS),
       followGoal: sanitizeFollowGoal(parsed.followGoal),
       alerts: sanitizeAlertConfig(parsed.alerts),
@@ -249,6 +252,11 @@ export function parseStreamerConfig(json: string | null | undefined): StreamerOv
       communityChat: sanitizeCommunityChat(parsed.communityChat),
       sceneTransitions: parsed.sceneTransitions !== false,
     };
+    const merged = mergeNameTile(config.frameLayout, [config.event, config.profile]);
+    config.frameLayout = merged.frames && Object.keys(merged.frames.elements).length ? merged.frames : null;
+    config.event = merged.layouts[0] as typeof config.event;
+    config.profile = merged.layouts[1] as typeof config.profile;
+    return config;
   } catch {
     return empty;
   }
