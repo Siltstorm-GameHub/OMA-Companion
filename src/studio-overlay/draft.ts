@@ -7,13 +7,13 @@ import type { loadOverlaySettings } from "@/app/(app)/(dashboard)/profile/overla
 import { adaptEventLayout } from "@/components/overlay/layout";
 import { resolvePauseBackground } from "@/components/overlay/pauseBackgrounds";
 import { buildDemoEventState, demoTwitchOverlayState, type DemoFormat } from "@/lib/overlay-demo";
-import type { AlertConfig } from "@/components/overlay/twitchTypes";
-import type { ClipSceneConfig, OverlayScene, ProfileOverlayState, StreamerOverlayPayload } from "@/components/overlay/types";
-import type { OverlayLayouts } from "@/components/overlay/OverlayLayoutsEditor";
+import type { AlertConfig, TwitchElementKey } from "@/components/overlay/twitchTypes";
+import type { CameraScene, ClipWidgets, PauseWidgets } from "@/components/overlay/sceneLayouts";
+import type { ClipSceneConfig, ElementKey, OverlayLayout, OverlayScene, ProfileElementKey, ProfileOverlayState, StreamerOverlayPayload } from "@/components/overlay/types";
 import type { OverlayTheme } from "@/components/overlay/theme";
 import type { EventLookPref } from "@/components/overlay/eventLook";
 import type { ThemeRule } from "@/components/overlay/themeRules";
-import { mergeNameTile, type FrameConfig } from "@/components/overlay/frames";
+import { mergeNameTile, type FrameConfig, type FrameElementKey } from "@/components/overlay/frames";
 import { NO_STUDIO, withStudio, type StudioInfo, type StudioPart } from "./studio";
 
 export type OverlaySettings = Exclude<Awaited<ReturnType<typeof loadOverlaySettings>>, null | "no-twitch">;
@@ -22,8 +22,8 @@ export type Draft = {
   theme: OverlayTheme; eventLook: EventLookPref; themeRules: ThemeRule[]; pauseBackground: string;
   lite: boolean; sceneTransitions: boolean; togetherHint: boolean; statusHint: boolean;
   pauseText: string | null; clips: ClipSceneConfig; followGoal: number | null; alerts: AlertConfig; frames: FrameConfig;
-  event: OverlayLayouts["event"]; profile: OverlayLayouts["profile"]; pauseLayout: OverlayLayouts["pause"]; clipLayout: OverlayLayouts["clips"];
-  cameraScene: OverlayLayouts["camera"]; twitchLayout: OverlayLayouts["twitch"]; frameLayout: OverlayLayouts["frames"]; pauseFrameLayout: OverlayLayouts["pauseFrames"];
+  event: OverlayLayout<ElementKey>; profile: OverlayLayout<ProfileElementKey>; pauseLayout: PauseWidgets; clipLayout: ClipWidgets;
+  cameraScene: CameraScene; twitchLayout: OverlayLayout<TwitchElementKey>; frameLayout: OverlayLayout<FrameElementKey>; pauseFrameLayout: OverlayLayout<FrameElementKey>;
   /** Liegt im Programm, nicht am Konto (studio.ts). */
   studio: StudioPart;
 };

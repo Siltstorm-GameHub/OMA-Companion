@@ -38,6 +38,12 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-01", feature: "obs-overlay", kind: "update",
+    title: "Einfacher, mit fertigen Setups",
+    text: "Die Overlay-Seite hat jetzt drei Bereiche: Steuern, Anpassen und In OBS einrichten. Du wählst ein fertiges Setup im Stil OMA Glas und schaltest, verschiebst oder vergrößerst die Kacheln. Event-Looks kommen immer von selbst.",
+    details: "Deine OBS-Links bleiben gleich. Dein Overlay in OBS wechselt auf **OMA Glas**, die Kacheln behalten Platz und Größe. Andere Stile, eigene Farben, Kamera-Szene, Kamera-Rahmen und Alert-Texte gibt es in **OMA Hub Studio**. Was du dort gestaltet hast, bleibt unverändert und wird von der Webseite nicht mehr überschrieben. Alte feste Links zur Kamera-Szene zeigen die Spiel-Szene.",
+  },
+  {
     date: "2027-01-01", feature: "blocks", kind: "update",
     title: "Erst zur Startseite, dann ins Spiel",
     text: "Von der Games-Seite kommst du jetzt zuerst auf die Startseite von OMA Blocks mit Monatsziel, Versus und Rangliste. Nach jeder Runde bringt dich ein Knopf dorthin zurück, solo und im Versus.",

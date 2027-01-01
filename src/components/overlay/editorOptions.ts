@@ -2,12 +2,18 @@ import {
   Sparkles, Tv2, Swords, LayoutGrid, Table2, Trophy, Users, TrendingUp, CalendarClock, Clapperboard, Radio,
   Heart, Star, Target, Camera, User, AtSign,
 } from "@/components/icons";
-import type { EditorElementOption } from "./LayoutEditor";
+import type { CanvasElementOption } from "./PositionCanvas";
 import type { ClipSource, ElementKey, ProfileElementKey } from "./types";
 import type { TwitchElementKey } from "./twitchTypes";
 import { CAMERA_WIDTH, type FrameElementKey } from "./frames";
 
-/** Elemente des Layout-Editors — gemeinsam für Overlay-Einstellungen und Live-Steuerung. */
+/** Elemente des Overlay-Editors in OMA Hub Studio. */
+export type EditorElementOption<K extends string> = CanvasElementOption<K> & {
+  /** Kurzer Hinweis unter dem Schalter, z.B. "nur bei K.-o.-Turnieren". */
+  hint?: string;
+  /** Frei wählbare Breite in px (Regler statt der fünf Größenstufen) — z.B. der Kamera-Rahmen. */
+  resizable?: { min: number; max: number; default: number };
+};
 
 export const EVENT_EDITOR_OPTIONS: EditorElementOption<ElementKey>[] = [
   { key: "brand",        label: "Logo & Kanal",       icon: Sparkles,   fixed: true },

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStreamerConfig, getStreamerOverlayPayload, refreshStreamerConfig } from "@/lib/overlay-state";
 import { withTogether } from "@/lib/overlay-together";
-import { isControlOpen } from "@/lib/overlay-watch";
+import { isControlOpen, STUDIO_PRESENCE } from "@/lib/overlay-watch";
 import { overlayPace, overlayRev, STUDIO_DATA_SCHEMA } from "@/lib/overlay-data-rules";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +31,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   if (Date.now() - (lastPresence.get(userId) ?? 0) > PRESENCE_MS) {
     lastPresence.set(userId, Date.now());
     await prisma.overlayPresence.upsert({
-      where: { userId_scene: { userId, scene: "auto" } },
-      create: { userId, scene: "auto", isObs: true, lastSeenAt: new Date() },
+      where: { userId_scene: { userId, scene: STUDIO_PRESENCE } },
+      create: { userId, scene: STUDIO_PRESENCE, isObs: true, lastSeenAt: new Date() },
       update: { isObs: true, lastSeenAt: new Date() },
     }).catch(() => {});
   }

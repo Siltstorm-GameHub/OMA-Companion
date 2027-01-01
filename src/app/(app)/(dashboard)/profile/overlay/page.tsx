@@ -1,21 +1,20 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import ProfileOverlayButton from "@/components/ProfileOverlayButton";
-import StreamerOverlaySettings from "./StreamerOverlaySettings";
+import OverlayPage from "./OverlayPage";
 import StudioAppCard from "./StudioAppCard";
-import { parseSettingsFocus, parseSettingsTab } from "./settingsTabs";
-import { loadOverlaySettings } from "./loadSettings";
+import { parseOverlayTab } from "./settingsTabs";
+import { loadWebSettings } from "./loadWebSettings";
 
 export const metadata = { title: "OBS-Overlay – Old Masters Ally" };
 
-/** Einstellungen des festen Streamer-Links: Szenen-Links (Spiel, Pause, Intro, Clip-Pause, Outro),
- *  zwei Layouts (mit/ohne laufendes Event), Pausentext, Clip-Szenen und Leicht-Modus. */
-export default async function StreamerOverlaySettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+/** Overlay-Seite: steuern, das einfache Overlay anpassen und in OBS einrichten. Alles Weitere gestaltet man in OMA Hub Studio. */
+export default async function OverlaySettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile/overlay");
 
-  const data = await loadOverlaySettings(session.user.id);
+  const data = await loadWebSettings(session.user.id);
   if (!data) redirect("/login");
 
   if (data === "no-twitch") {
@@ -28,10 +27,5 @@ export default async function StreamerOverlaySettingsPage({ searchParams }: { se
     );
   }
 
-  return (
-    <StreamerOverlaySettings
-      {...data}
-      initialSettingsTab={parseSettingsTab(tab)} initialFocus={parseSettingsFocus(tab)}
-    />
-  );
+  return <OverlayPage {...data} initialTab={parseOverlayTab(tab) ?? (data.linkUsed || data.studioUsed ? "steuern" : "obs")} />;
 }

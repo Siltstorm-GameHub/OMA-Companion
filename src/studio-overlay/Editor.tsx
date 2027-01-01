@@ -84,7 +84,7 @@ export default function Editor({ settings, studio, previewUrl, start, startScene
   const [fold, setFold] = useState<string | null>(begin.fold ?? null);
   const [query, setQuery] = useState("");
   const [alertStage, setAlertStage] = useState<HTMLElement | null>(null);
-  const shell = useMemo(() => ({ stage: alertStage }), [alertStage]);
+
   const [parked] = useState<Parked>(() => new Map());
   const panel = useRef<HTMLDivElement>(null);
 
@@ -217,7 +217,7 @@ export default function Editor({ settings, studio, previewUrl, start, startScene
         : scene === "pause" || (scene === "camera" && draft.cameraScene.variant === "info") ? "Widgets auf einen Platz ziehen oder daneben, um sie herauszunehmen." : "Anklicken zum Einstellen. Twitch-Werte sind Beispiele.";
 
   return (
-    <EditorShellContext.Provider value={shell}>
+    <EditorShellContext.Provider value={true}>
       <div className="ed">
         <nav className="ed-nav" aria-label="Bereiche">
           <div>

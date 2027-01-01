@@ -9,8 +9,8 @@ import { allyInStreams } from "@/lib/ally-stream";
 import { emptyFrameLayout } from "@/components/overlay/frames";
 
 /**
- * Daten der Overlay-Einstellungen eines Mitglieds — gemeinsam für die Webseite (/profile/overlay)
- * und den in die Desktop-App eingebetteten Editor (/studio/overlay-editor).
+ * Design des Overlays in OMA Hub Studio — für den Editor im Programm (/api/studio/overlay/settings).
+ * Die Webseite hat ihr eigenes, einfaches Overlay (loadWebSettings.ts).
  * `null` = Mitglied nicht gefunden, `"no-twitch"` = noch kein Twitch-Konto im Profil.
  */
 export async function loadOverlaySettings(userId: string) {

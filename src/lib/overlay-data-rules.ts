@@ -24,3 +24,19 @@ export function overlayPace(p: Pick<StreamerOverlayPayload, "mode" | "twitch">, 
   if (p.mode === "event") return { live: 3000, idle: 10_000 };
   return { live: p.twitch?.connected && !direct ? 5000 : 10_000, idle: 30_000 };
 }
+
+/** Lebenszeichen der geöffneten Live-Steuerung. */
+export const CONTROL_PRESENCE = "control";
+/** Lebenszeichen von OMA Hub Studio (es holt seine Daten selbst ab, statt den OBS-Link zu öffnen). */
+export const STUDIO_PRESENCE = "studio";
+/** Ungestreamt fragt das Programm nur alle 30 s nach, deshalb großzügig. */
+const STUDIO_MS = 90_000;
+const OBS_MS = 75_000;
+
+/** Wen steuert die Live-Steuerung gerade? Das Programm, wenn es läuft und keine andere Quelle in OBS offen ist. */
+export function pickSurface(rows: { scene: string; isObs: boolean; lastSeenAt: Date }[], now = Date.now()): "studio" | "web" {
+  const fresh = (r: { lastSeenAt: Date }, ms: number) => now - r.lastSeenAt.getTime() < ms;
+  const studio = rows.some(r => r.scene === STUDIO_PRESENCE && fresh(r, STUDIO_MS));
+  const obs = rows.some(r => r.scene !== STUDIO_PRESENCE && r.scene !== CONTROL_PRESENCE && r.scene !== "chat" && r.isObs && fresh(r, OBS_MS));
+  return studio && !obs ? "studio" : "web";
+}

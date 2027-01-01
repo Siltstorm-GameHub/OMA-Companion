@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { getStreamerConfig, getStreamerOverlayPayload, type OverlayPreview } from "@/lib/overlay-state";
+import { getStreamerConfig, getLinkOverlayPayload, type OverlayPreview } from "@/lib/overlay-state";
+import { STUDIO_PRESENCE } from "@/lib/overlay-watch";
 import { prisma } from "@/lib/prisma";
 import { OVERLAY_SCENES, type OverlayScene } from "@/components/overlay/types";
 import { overlayStreamResponse, CLOSE_STREAM, type StreamPacing } from "@/lib/overlay-sse";
@@ -41,7 +42,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   // Lebenszeichen nur für echte Quellen (OBS oder geöffneter Link), nicht für Vorschauen in der App.
   // "chat" = eigene OBS-Quelle für den gemeinsamen Chat (/overlay/streamer/[userId]/chat).
   const requested = query.get("scene");
-  const scene = OVERLAY_SCENES.includes(requested as OverlayScene) || requested === "chat" ? requested! : "auto";
+  const studio = query.get("studio") === "1";
+  const scene = studio ? STUDIO_PRESENCE : OVERLAY_SCENES.includes(requested as OverlayScene) || requested === "chat" ? requested! : "auto";
   // Die Desktop-App (OMA Hub Studio) bindet den Link selbst ein – zählt wie eine OBS-Quelle.
   const isObs = /\b(OBS|OMAHubStudio)\//.test(req.headers.get("user-agent") ?? "");
   let lastPresence = 0;
@@ -58,7 +60,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
         update: { isObs, lastSeenAt: new Date() },
       }).catch(() => {});
     }
-    const payload = await getStreamerOverlayPayload(userId, current.config, current.control, preview);
+    const payload = await getLinkOverlayPayload(userId, current, { studio, preview });
     return payload && withTogether(payload, userId, !!preview);
   });
 }

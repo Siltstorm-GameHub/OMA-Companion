@@ -1,42 +1,14 @@
-import { headers } from "next/headers";
-import { getStudioUser } from "@/lib/studio/auth";
-import StreamerOverlaySettings from "@/app/(app)/(dashboard)/profile/overlay/StreamerOverlaySettings";
-import { parseSettingsFocus, parseSettingsTab } from "@/app/(app)/(dashboard)/profile/overlay/settingsTabs";
-import { loadOverlaySettings } from "@/app/(app)/(dashboard)/profile/overlay/loadSettings";
-
-export const dynamic = "force-dynamic";
 export const metadata = { title: "Overlay gestalten – OMA Hub Studio", robots: { index: false } };
 
-/**
- * Overlay-Editor zum Einbetten in die Desktop-App "OMA Hub Studio" (Stream → Einrichten): dieselben
- * Einstellungen wie /profile/overlay, aber ohne Webseiten-Navigation, OBS-Anleitung und Assistent.
- * Angemeldet wird nur über den Geräte-Schlüssel, den die App an Anfragen an diese Webseite hängt.
- */
-export default async function StudioOverlayEditorPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  const user = await getStudioUser(await headers());
-  if (!user) return <Notice title="Nicht verbunden" text="Verbinde die App unter Einstellungen → Community mit deinem oma-app.de-Konto." />;
-
-  const data = await loadOverlaySettings(user.id);
-  if (!data) return <Notice title="Nicht verbunden" text="Das verbundene Konto wurde nicht gefunden. Verbinde die App neu." />;
-  if (data === "no-twitch") {
-    return <Notice title="Twitch-Konto fehlt" text="Das Streamer-Overlay braucht ein Twitch-Konto in deinem Profil auf oma-app.de. Danach kannst du es hier gestalten." />;
-  }
-
-  return (
-    <StreamerOverlaySettings
-      {...data}
-      embedded
-      initialSettingsTab={parseSettingsTab(tab)} initialFocus={parseSettingsFocus(tab)}
-    />
-  );
-}
-
-function Notice({ title, text }: { title: string; text: string }) {
+/** Nur noch für OMA Hub Studio vor 1.10.8: Der Editor steckt seitdem im Programm selbst (src/studio-overlay). */
+export default function StudioOverlayEditorPage() {
   return (
     <div className="max-w-xl mx-auto w-full p-8">
-      <h1 className="text-base font-semibold text-white mb-2">{title}</h1>
-      <p className="text-sm text-gray-400">{text}</p>
+      <h1 className="text-base font-semibold text-white mb-2">Bitte aktualisiere OMA Hub Studio</h1>
+      <p className="text-sm text-gray-400">
+        Der Overlay-Editor ist jetzt fest im Programm eingebaut. Installiere die neueste Version, dann gestaltest du dein Overlay wieder genau hier.
+        Dein Design bleibt erhalten. Den Download findest du auf oma-app.de im OMA Hub unter Downloads.
+      </p>
     </div>
   );
 }
