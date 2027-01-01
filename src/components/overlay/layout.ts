@@ -14,6 +14,7 @@ import {
   type ElementKey, type ProfileElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout,
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
+import { sanitizeWebOverlay, type WebOverlay } from "./webOverlay";
 import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
 import { sanitizePauseWidgets, sanitizeClipWidgets, sanitizeCameraScene, type PauseWidgets, type ClipWidgets, type CameraScene } from "./sceneLayouts";
 import {
@@ -160,6 +161,8 @@ export function sanitizeLayout<K extends string>(raw: unknown, allowed: readonly
 
 /** Am User gespeicherte Einstellungen des festen Streamer-Links (User.overlayLayoutJson). */
 export type StreamerOverlayConfig = {
+  /** Das einfache Overlay der Webseite (OBS-Link), null = noch nie geändert. Alle anderen Felder gehören OMA Hub Studio. */
+  web: WebOverlay | null;
   event: OverlayLayout<ElementKey> | null;
   profile: OverlayLayout<ProfileElementKey> | null;
   /** Eigener Text der Pausen-Szene, null = DEFAULT_PAUSE_TEXT. */
@@ -223,11 +226,12 @@ export function sanitizePauseText(raw: unknown): string | null {
 }
 
 export function parseStreamerConfig(json: string | null | undefined): StreamerOverlayConfig {
-  const empty: StreamerOverlayConfig = { event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, statusHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
+  const empty: StreamerOverlayConfig = { web: null, event: null, profile: null, pauseText: null, lite: false, pauseBackground: AUTO_PAUSE_BACKGROUND, clips: { ...DEFAULT_CLIP_CONFIG }, pauseLayout: null, clipLayout: null, togetherHint: true, statusHint: true, twitchLayout: null, followGoal: null, alerts: DEFAULT_ALERT_CONFIG, theme: { ...DEFAULT_THEME }, eventLook: DEFAULT_EVENT_LOOK_PREF, themeRules: [], frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG }, cameraScene: null, communityChat: { ...DEFAULT_COMMUNITY_CHAT }, sceneTransitions: true };
   if (!json) return empty;
   try {
-    const parsed = JSON.parse(json) as { event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; statusHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
+    const parsed = JSON.parse(json) as { web?: unknown; event?: unknown; profile?: unknown; pauseText?: unknown; lite?: unknown; pauseBackground?: unknown; clips?: unknown; pauseLayout?: unknown; clipLayout?: unknown; togetherHint?: unknown; statusHint?: unknown; twitchLayout?: unknown; followGoal?: unknown; alerts?: unknown; theme?: unknown; eventLook?: unknown; themeRules?: unknown; frameLayout?: unknown; pauseFrameLayout?: unknown; frames?: unknown; cameraScene?: unknown; communityChat?: unknown; sceneTransitions?: unknown };
     const config: StreamerOverlayConfig = {
+      web: sanitizeWebOverlay(parsed.web),
       // Unbekannte Element-Schlüssel (z.B. entfernte wie "favorites") fallen hier still heraus.
       event: sanitizeLayout(parsed.event, ELEMENT_KEYS),
       profile: sanitizeLayout(parsed.profile, PROFILE_ELEMENT_KEYS),

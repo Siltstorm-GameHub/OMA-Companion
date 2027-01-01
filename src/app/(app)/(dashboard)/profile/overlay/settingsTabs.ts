@@ -1,20 +1,12 @@
-/** Bereiche der Overlay-Einstellungen — eigenes Modul, weil auch die Server-Seite sie braucht (?tab=…). */
-export type SettingsTab = "aussehen" | "szenen" | "mehr";
-export const SETTINGS_TABS: SettingsTab[] = ["aussehen", "szenen", "mehr"];
+/** Bereiche der Overlay-Seite — eigenes Modul, weil auch die Server-Seite sie braucht (?tab=…). */
+export type OverlayTab = "steuern" | "anpassen" | "obs";
 
 /** Frühere Reiter → neuer Bereich, damit alte Links (Live-Steuerung, Desktop-App, Lesezeichen) weiter passen. */
-const LEGACY_TABS: Record<string, SettingsTab> = {
-  design: "aussehen", look: "aussehen", alerts: "aussehen", layout: "szenen", clips: "szenen", advanced: "mehr",
+const TABS: Record<string, OverlayTab> = {
+  steuern: "steuern", live: "steuern", anpassen: "anpassen", obs: "obs",
+  aussehen: "anpassen", szenen: "anpassen", design: "anpassen", look: "anpassen", alerts: "anpassen", layout: "anpassen", clips: "anpassen", mehr: "anpassen", advanced: "obs",
 };
 
-/** `?tab=` lesen: neue und alte Namen, sonst nichts (Standard des Clients). */
-export function parseSettingsTab(tab: string | undefined | null): SettingsTab | undefined {
-  if (!tab) return undefined;
-  if ((SETTINGS_TABS as string[]).includes(tab)) return tab as SettingsTab;
-  return LEGACY_TABS[tab];
-}
-
-/** Abschnitt im Feinschliff, den ein Link direkt öffnet (`?tab=alerts` → Aussehen → Feinschliff → Alerts). */
-export function parseSettingsFocus(tab: string | undefined | null): "alerts" | undefined {
-  return tab === "alerts" ? "alerts" : undefined;
-}
+/** `?tab=` lesen: neue und alte Namen, sonst nichts (Standard der Seite). */
+export const parseOverlayTab = (tab: string | undefined | null): OverlayTab | undefined =>
+  (tab && Object.hasOwn(TABS, tab) ? TABS[tab] : undefined);

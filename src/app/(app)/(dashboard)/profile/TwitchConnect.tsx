@@ -65,7 +65,7 @@ export function TwitchConnectBadge({ status, hasChannel, onDisconnect }: {
     <span className="flex items-center gap-2 text-xs text-gray-400">
       <span className="flex items-center gap-1 text-teal-300"><Check className="w-3.5 h-3.5" /> Mit Twitch angemeldet</span>
       <span className="text-gray-600">·</span>
-      <Link href="/profile/overlay?tab=alerts" className="hover:text-white transition-colors">Alerts einrichten</Link>
+      <Link href="/profile/overlay" className="hover:text-white transition-colors">Overlay öffnen</Link>
       <button
         disabled={busy}
         onClick={async () => { setBusy(true); await onDisconnect(); setBusy(false); }}

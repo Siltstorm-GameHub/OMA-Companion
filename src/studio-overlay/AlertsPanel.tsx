@@ -9,7 +9,7 @@ import { AlertLookPicker, Stage as AlertStage, sample } from "@/app/(app)/(dashb
 import type { Draft } from "./draft";
 import { Card, Fold, Pills, Range, Switch, Toggle } from "./ui";
 
-const LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=alerts")}`;
+const LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay")}`;
 
 /** Test-Alert ins laufende Overlay. Er nutzt den gespeicherten Stand. */
 export async function sendTestAlert(type: TwitchEventType) {

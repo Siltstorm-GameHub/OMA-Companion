@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { usePolling } from "@/lib/usePolling";
 import {
   Eye, EyeOff, Maximize2, X, Smartphone, Settings, Radio, Loader2, Timer, Swords, Moon, Rocket, Clapperboard, LogOut, LayoutGrid, Tv2, History,
-  ArrowRight as SkipForward, Trophy, Camera,
+  ArrowRight as SkipForward, Trophy, Monitor,
 } from "@/components/icons";
 import { SCENE_LABELS, type OverlayControl, type OverlayScene } from "@/components/overlay/types";
 import { OverlayConnectionStatus, useOverlayConnection } from "@/components/overlay/OverlayConnectionStatus";
@@ -16,6 +16,8 @@ import type { EventModeReason } from "@/lib/overlay-state";
 
 type ElementInfo = { key: string; label: string; available: boolean; zoomable: boolean };
 type ControlState = {
+  /** Was gerade gesteuert wird: OMA Hub Studio oder das Overlay in OBS. */
+  surface: "studio" | "web";
   mode: "event" | "profile";
   title: string | null;
   eventZoom: string | null;
@@ -36,7 +38,6 @@ type ControlState = {
 const SCENES: { key: OverlayScene; icon: typeof Swords; hint: string }[] = [
   { key: "gameplay", icon: Swords,       hint: "Kacheln übers Spiel" },
   { key: "pause",    icon: Moon,         hint: "Vollbild-Pause" },
-  { key: "camera",   icon: Camera,       hint: "Kamera groß, ohne Spiel" },
   { key: "intro",    icon: Rocket,       hint: "Clips + Countdown" },
   { key: "clips",    icon: Clapperboard, hint: "Community-Clips" },
   { key: "outro",    icon: LogOut,       hint: "Clips zum Schluss" },
@@ -55,12 +56,11 @@ const COUNTDOWN_MINUTES = [3, 5, 10, 15];
 /**
  * Fernbedienung fürs eigene OBS-Overlay — bewusst NUR Knöpfe für den laufenden Stream: Szene
  * wechseln (Spiel, Pause, Intro, Clips, Outro — es reicht EINE Browser-Quelle in OBS), Countdown,
- * Elemente groß einblenden und ein-/ausblenden. Gestaltet (Layout, Aussehen) wird in den
- * Overlay-Einstellungen. Fragt den Zustand regelmäßig ab, damit ein Wechsel zwischen Event- und
+ * Elemente groß einblenden und ein-/ausblenden. Steht auf der Overlay-Seite (`embedded`) und allein unter
+ * /profile/overlay/live. Läuft OMA Hub Studio, steuert sie dessen Overlay. Fragt den Zustand regelmäßig ab, damit ein Wechsel zwischen Event- und
  * Profil-Modus (Event startet/endet) ohne Neuladen ankommt.
  */
-export default function LiveControl() {
-  const connection = useOverlayConnection(10_000);
+export default function LiveControl({ embedded = false, onCustomize }: { embedded?: boolean; /** Zum Bereich „Anpassen“ derselben Seite. */ onCustomize?: () => void }) {
   const [state, setState] = useState<ControlState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,7 +148,7 @@ export default function LiveControl() {
 
   if (!state) {
     return (
-      <div className="max-w-xl mx-auto w-full p-4 sm:p-8 flex items-center gap-2 text-sm text-gray-400">
+      <div className={`flex items-center gap-2 text-sm text-gray-400 ${embedded ? "py-4" : "max-w-xl mx-auto w-full p-4 sm:p-8"}`}>
         {error ?? <><Loader2 className="w-4 h-4 animate-spin" /> Lade Overlay-Status …</>}
       </div>
     );
@@ -189,16 +189,17 @@ export default function LiveControl() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto w-full p-4 sm:p-8 space-y-4">
+    <div className={embedded ? "space-y-4" : "max-w-3xl mx-auto w-full p-4 sm:p-8 space-y-4"}>
       <div>
-        <h1 className="text-lg font-semibold text-white">Overlay-Steuerung</h1>
+        {!embedded && <h1 className="text-lg font-semibold text-white">Overlay-Steuerung</h1>}
         <p className="flex items-center gap-1.5 text-sm text-gray-400 mt-1">
           <Radio className={`w-3.5 h-3.5 ${state.mode === "event" ? "text-primary-fg" : "text-gray-500"}`} />
           {state.mode === "event" ? <>Turnier läuft · <span className="text-gray-200">{state.title}</span></> : "Normal (kein Turnier)"}
           {busy && <Loader2 className="w-3.5 h-3.5 animate-spin ml-1" />}
         </p>
         {error && <p className="text-xs text-amber-300 mt-1">{error}</p>}
-        <div className="mt-2"><OverlayConnectionStatus connection={connection} compact /></div>
+        {state.surface === "studio" && <p className="flex items-center gap-1.5 text-xs text-gray-500 mt-1"><Monitor className="w-3.5 h-3.5" /> Steuert dein Overlay in OMA Hub Studio.</p>}
+        {!embedded && <div className="mt-2"><ConnectionLine /></div>}
         {state.mode === "profile" && <div className="mt-3"><EventModeHint reason={state.eventReason} onChanged={load} /></div>}
       </div>
 
@@ -207,7 +208,7 @@ export default function LiveControl() {
         <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
           <Tv2 className="w-3.5 h-3.5" /> Szene
         </h2>
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {SCENES.map(({ key, icon: Icon, hint }) => {
             const active = control.scene === key;
             return (
@@ -313,7 +314,7 @@ export default function LiveControl() {
             <X className="w-4 h-4" /> Countdown beenden
           </button>
         )}
-        <p className="text-xs text-gray-500">Erscheint in deiner Intro-Szene (Overlay-Einstellungen → Szenen → Intro · Clips · Outro).</p>
+        <p className="text-xs text-gray-500">Erscheint in der Szene „Intro“.</p>
       </div>
 
       {/* ── Groß einblenden ── */}
@@ -403,30 +404,45 @@ export default function LiveControl() {
           })}
         </div>
         <p className="text-xs text-gray-500">
-          Neu eingeschaltete Elemente stehen auf ihrem Standardplatz. Verschieben kannst du sie in den Overlay-Einstellungen unter „Szenen“.
+          Neu eingeschaltete Elemente stehen auf ihrem Standardplatz. Verschieben kannst du sie {state.surface === "studio" ? "in OMA Hub Studio" : "unter „Anpassen“"}.
         </p>
       </div>
 
-      {/* ── Gestalten passiert in den Einstellungen ── */}
-      <Link
-        href="/profile/overlay?tab=aussehen"
-        className="flex items-center gap-3 rounded-2xl px-4 py-3 border border-white/[0.08] text-gray-300 hover:border-teal-500/40 hover:text-teal-200 transition-all"
-      >
-        <LayoutGrid className="w-5 h-5 shrink-0 text-teal-300" />
-        <span className="text-sm">
-          <span className="font-semibold">Aussehen & Szenen anpassen</span>
-          <span className="block text-xs text-gray-500">Stil, Hintergrund, Kamera-Rahmen und was in welcher Szene steht – in den Overlay-Einstellungen.</span>
-        </span>
-      </Link>
+      {state.surface === "web" && (
+        embedded
+          ? <button type="button" onClick={onCustomize} className={`${customize} w-full text-left`}><CustomizeText /></button>
+          : <Link href="/profile/overlay?tab=anpassen" className={customize}><CustomizeText /></Link>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 px-1">
         <span className="flex items-center gap-1.5">
-          <Smartphone className="w-3.5 h-3.5" /> Tipp: Öffne diese Seite auf dem Handy neben dem Stream.
+          <Smartphone className="w-3.5 h-3.5" /> Tipp: {embedded ? <Link href="/profile/overlay/live" className="hover:text-teal-300 underline underline-offset-2">Nur die Steuerung öffnen</Link> : "Öffne diese Seite auf dem Handy neben dem Stream."}
         </span>
-        <Link href="/profile/overlay" className="flex items-center gap-1.5 hover:text-teal-300">
-          <Settings className="w-3.5 h-3.5" /> Overlay-Einstellungen
-        </Link>
+        {!embedded && (
+          <Link href="/profile/overlay" className="flex items-center gap-1.5 hover:text-teal-300">
+            <Settings className="w-3.5 h-3.5" /> Overlay-Seite
+          </Link>
+        )}
       </div>
     </div>
   );
+}
+
+const customize = "flex items-center gap-3 rounded-2xl px-4 py-3 border border-white/[0.08] text-gray-300 hover:border-teal-500/40 hover:text-teal-200 transition-all";
+
+function CustomizeText() {
+  return (
+    <>
+      <LayoutGrid className="w-5 h-5 shrink-0 text-teal-300" />
+      <span className="text-sm">
+        <span className="font-semibold">Overlay anpassen</span>
+        <span className="block text-xs text-gray-500">Fertiges Setup wählen, Kacheln schalten und verschieben.</span>
+      </span>
+    </>
+  );
+}
+
+/** Eigene Abfrage nur, wo die Seite den Status nicht schon oben zeigt. */
+function ConnectionLine() {
+  return <OverlayConnectionStatus connection={useOverlayConnection(10_000)} compact />;
 }

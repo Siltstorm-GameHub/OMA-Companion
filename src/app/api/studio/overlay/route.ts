@@ -8,6 +8,7 @@ import { overlayControlState, applyOverlayControl } from "@/lib/overlay-control"
 import { studioLookCatalog } from "@/components/overlay/studioLook";
 import { moveInConfig, sanitizeStudioMoves } from "@/components/overlay/studioPatch";
 import { parseStreamerConfig } from "@/components/overlay/layout";
+import { keepWeb } from "@/components/overlay/webOverlay";
 import { invalidateStreamerConfig } from "@/lib/overlay-state";
 import { SCENE_LABELS, OVERLAY_SCENES } from "@/components/overlay/types";
 
@@ -68,7 +69,7 @@ export async function PATCH(req: NextRequest) {
   const moves = sanitizeStudioMoves(body?.moves);
   if (!moves.length) return NextResponse.json({ error: "Ungültige Daten" }, { status: 400, headers: NO_STORE });
   const user = await prisma.user.findUnique({ where: { id: r.userId }, select: { overlayLayoutJson: true } });
-  const config = moveInConfig(parseStreamerConfig(user?.overlayLayoutJson), moves);
+  const config = moveInConfig(keepWeb(parseStreamerConfig(user?.overlayLayoutJson)), moves);
   await prisma.user.update({ where: { id: r.userId }, data: { overlayLayoutJson: JSON.stringify(config) } });
   invalidateStreamerConfig(r.userId);
   return NextResponse.json({ ok: true }, { headers: NO_STORE });

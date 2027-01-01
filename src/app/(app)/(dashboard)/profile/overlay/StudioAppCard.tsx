@@ -12,9 +12,9 @@ export default function StudioAppCard() {
         <Monitor className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-gray-100">OMA Hub Studio verbinden</span>
+        <span className="block text-sm font-semibold text-gray-100">Mehr gestalten mit OMA Hub Studio</span>
         <span className="block text-xs text-gray-500">
-          Desktop-App mit deinem Konto verbinden: Overlay vom PC aus steuern, Events sehen und Ergebnisse direkt aus dem Spiel melden.
+          Stile, Farben, Kamera-Szene und Kamera-Rahmen, Alert-Texte: Im Programm für den PC stellst du dein Overlay bis ins Detail ein.
         </span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-gray-500" />

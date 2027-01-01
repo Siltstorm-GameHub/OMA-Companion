@@ -12,7 +12,7 @@ const RESTRICTION_NOTE = {
   game: "läuft noch nicht: Spiel ab 18",
 } as const;
 
-const TWITCH_LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=mehr")}`;
+const TWITCH_LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=anpassen")}`;
 
 /**
  * Zustimmung zum Community-Clip-Loop und Ausschluss einzelner eigener Clips (z.B. mit Musik).

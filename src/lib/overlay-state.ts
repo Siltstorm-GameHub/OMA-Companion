@@ -26,6 +26,7 @@ import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
 import { emptyFrameLayout } from "@/components/overlay/frames";
+import { linkConfig, linkControl } from "@/components/overlay/webOverlay";
 import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
 import { baseOverlayTheme } from "@/components/overlay/themeRules";
 import { isOmaOriginal } from "@/lib/oma-original";
@@ -658,6 +659,19 @@ export async function getStreamerOverlayPayload(
     profileControl: { hidden: control.hidden.filter(isProfileKey), zoom: zoom && isProfileKey(zoom) ? zoom : null },
     ...common,
   };
+}
+
+/**
+ * Overlay hinter dem Link. `studio` = OMA Hub Studio fragt (es zeigt das dort gestaltete Overlay), sonst OBS: das
+ * einfache Overlay der Webseite (components/overlay/webOverlay.ts).
+ */
+export async function getLinkOverlayPayload(
+  userId: string, stored: { config: StreamerOverlayConfig; control: OverlayControl }, { studio, preview }: { studio: boolean; preview?: OverlayPreview },
+): Promise<StreamerOverlayPayload | null> {
+  if (studio) return getStreamerOverlayPayload(userId, stored.config, stored.control, preview);
+  const payload = await getStreamerOverlayPayload(userId, linkConfig(stored.config, "profile"), linkControl(stored.control), preview);
+  // „Letzter Follower“ hat je Ansicht einen eigenen Platz
+  return payload?.mode === "event" ? { ...payload, twitchLayout: linkConfig(stored.config, "event").twitchLayout! } : payload;
 }
 
 /** Kommende (oder seit < 24h laufende) Events, für die der User als Streamer angemeldet ist — für

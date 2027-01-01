@@ -1,20 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSettingsFocus, parseSettingsTab } from "./settingsTabs";
+import { parseOverlayTab } from "./settingsTabs";
 
-test("?tab= kennt neue Bereiche und leitet alte Reiter um", () => {
-  assert.equal(parseSettingsTab("szenen"), "szenen");
-  assert.equal(parseSettingsTab("layout"), "szenen");
-  assert.equal(parseSettingsTab("clips"), "szenen");
-  assert.equal(parseSettingsTab("design"), "aussehen");
-  assert.equal(parseSettingsTab("look"), "aussehen");
-  assert.equal(parseSettingsTab("advanced"), "mehr");
-  assert.equal(parseSettingsTab("quatsch"), undefined);
-  assert.equal(parseSettingsTab(undefined), undefined);
-});
-
-test("Alerts stehen unter Aussehen → Feinschliff", () => {
-  assert.equal(parseSettingsTab("alerts"), "aussehen");
-  assert.equal(parseSettingsFocus("alerts"), "alerts");
-  assert.equal(parseSettingsFocus("szenen"), undefined);
+test("?tab= kennt die neuen Bereiche und leitet alte Reiter um", () => {
+  assert.equal(parseOverlayTab("steuern"), "steuern");
+  assert.equal(parseOverlayTab("obs"), "obs");
+  for (const old of ["aussehen", "szenen", "alerts", "mehr", "clips", "layout"]) assert.equal(parseOverlayTab(old), "anpassen");
+  assert.equal(parseOverlayTab("quatsch"), undefined);
+  assert.equal(parseOverlayTab("constructor"), undefined);
+  assert.equal(parseOverlayTab(undefined), undefined);
 });

@@ -28,15 +28,18 @@ import { useLogoInfo } from "./logoInfo";
  * die URL fest (je OBS-Szene eine eigene Browser-Quelle).
  */
 export default function StreamerOverlayClient({
-  userId, token, scene, initial, preview, fixed = false,
+  userId, token, scene, initial, preview, fixed = false, studio: byStudio = false,
 }: {
   userId: string; token: string; scene: OverlayScene | null; initial: StreamerOverlayPayload;
   /** Layout-Vorschau in der App — eigener Stream ohne Lebenszeichen und ohne Live-Steuerung. */
   preview?: { mode: "event" | "profile"; demo: "liga" | "ko" };
   /** Kein Datenstrom: Es gilt immer `initial` (Editor in OMA Hub Studio). */
   fixed?: boolean;
+  /** OMA Hub Studio lädt diese Seite: Der Strom liefert dessen Design. */
+  studio?: boolean;
 }) {
   const query = new URLSearchParams({ token, scene: scene ?? "auto" });
+  if (byStudio) query.set("studio", "1");
   if (preview) { query.set("preview", preview.mode); query.set("demo", preview.demo); }
   const raw = useOverlayStream(fixed ? null : `/api/overlay/streamer/${userId}/stream?${query}`, initial);
   const served = useMemo(() => withOneLogoTile(raw), [raw]);

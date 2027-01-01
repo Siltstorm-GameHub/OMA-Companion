@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getStreamerConfig, getStreamerOverlayPayload, invalidateStreamerConfig, explainStreamerEventMode, getStreamerEventCandidates } from "@/lib/overlay-state";
+import { getStreamerConfig, getLinkOverlayPayload, invalidateStreamerConfig, explainStreamerEventMode, getStreamerEventCandidates } from "@/lib/overlay-state";
 import { parseOverlayControl, parseStreamerConfig, sanitizeControl, activeZoom, showsBracket, showsTable } from "@/components/overlay/layout";
 import {
   ELEMENT_LABELS, PROFILE_ELEMENT_LABELS, ZOOMABLE_ELEMENTS, ZOOMABLE_PROFILE_ELEMENTS, ELEMENT_KEYS, PROFILE_ELEMENT_KEYS,
@@ -10,6 +10,7 @@ import { TWITCH_ELEMENT_KEYS, TWITCH_ELEMENT_LABELS, TWITCH_EVENT_TYPES, type Tw
 import { placeInConfig, studioSceneElements } from "@/components/overlay/studioPatch";
 import { cameraSceneRect } from "@/components/overlay/sceneLayouts";
 import { isGreenscreen } from "@/components/overlay/frames";
+import { keepWeb, placeInWeb, webOverlayOf, WEB_TILES } from "@/components/overlay/webOverlay";
 import { recordTestEvent } from "@/lib/twitch-events";
 
 /** Live-Steuerung des eigenen Streamer-Overlays — gemeinsam genutzt von der Webseite
@@ -83,25 +84,27 @@ export function controlResponse(control: OverlayControl) {
 }
 
 /** Vollständiger Zustand für eine Steuerungs-Oberfläche (Webseite oder App); null = kein Overlay. */
-export async function overlayControlState(userId: string) {
+export async function overlayControlState(userId: string, surface: "studio" | "web" = "studio") {
   const stored = await getStreamerConfig(userId);
   if (!stored) return null;
-  const payload = await getStreamerOverlayPayload(userId, stored.config, stored.control);
+  const payload = await getLinkOverlayPayload(userId, stored, { studio: surface === "studio" });
   if (!payload) return null;
 
   // Wie viele Clips der Loop gerade hat — damit leere Clip-Szenen in der Steuerung erklärbar sind.
   const [clips, eventReason, eventOptions] = await Promise.all([
-    getOverlayClips(userId, stored.config.clips).catch(() => []),
+    getOverlayClips(userId, payload.clips).catch(() => []),
     // Ohne Turniermodus: erklären, warum (läuft etwas, bei dem der User nicht dabei/nicht live ist?)
     payload.mode === "profile" ? explainStreamerEventMode(userId).catch(() => null) : Promise.resolve(null),
     // Laufende Events, bei denen der User dabei ist — mehrere = Auswahl in der Live-Steuerung.
     getStreamerEventCandidates(userId).catch(() => []),
   ]);
-  const shown = describe(payload);
+  const all = describe(payload);
+  // Der OBS-Link hat nur die Kacheln der Webseite
+  const shown = surface === "studio" ? all : { ...all, elements: all.elements.filter(e => (WEB_TILES[all.mode] as string[]).includes(e.key)) };
   // Von der Event-Steuerung ausgeblendet (gilt für alle Overlays des Events), nicht vom Streamer selbst
   const locked = payload.mode === "event" ? payload.event.control.hidden.filter(k => !stored.control.hidden.includes(k)) : [];
   return {
-    ...shown, ...controlResponse(stored.control), clipCount: clips.length, eventReason,
+    surface, ...shown, ...controlResponse(stored.control), clipCount: clips.length, eventReason,
     // Twitch-Login vorhanden → Test-Alerts möglich (Live-Steuerung, Desktop-App)
     twitchConnected: !!payload.twitch?.connected,
     // Gibt gerade ein Event den Stil vor? (Hinweis in der App: OMA Originals gehen vor jedem eigenen Look)
@@ -121,7 +124,7 @@ export async function overlayControlState(userId: string) {
  * mitgeschickte Felder ändern sich. zoomSeconds = automatisch nach so vielen Sekunden beenden
  * (null/fehlt = bis zum Zurücksetzen). place = eingeschaltete Kacheln, die im Layout noch keinen Platz haben. Offene Quellen übernehmen die Änderung binnen ~2s.
  */
-export async function applyOverlayControl(userId: string, raw: unknown):
+export async function applyOverlayControl(userId: string, raw: unknown, surface: "studio" | "web" = "studio"):
   Promise<{ error: string; status: number } | ({ ok: true } & ReturnType<typeof controlResponse>)> {
   const body = raw as { zoom?: unknown; zoomSeconds?: unknown; hidden?: unknown; place?: unknown; pause?: unknown; scene?: unknown; countdownMinutes?: unknown; skipClip?: unknown; eventChoice?: unknown; testAlert?: unknown } | null;
   if (!body || typeof body !== "object") return { error: "Ungültige Daten", status: 400 };
@@ -166,7 +169,8 @@ export async function applyOverlayControl(userId: string, raw: unknown):
   if (placeKeys.length) {
     const row = await prisma.user.findUnique({ where: { id: userId }, select: { overlayLayoutJson: true } });
     const config = parseStreamerConfig(row?.overlayLayoutJson);
-    const placed = placeInConfig(config, place?.mode === "event" ? "event" : "profile", placeKeys);
+    const view = place?.mode === "event" ? "event" : "profile";
+    const placed = surface === "web" ? { ...config, web: placeInWeb(webOverlayOf(config), view, placeKeys) } : placeInConfig(keepWeb(config), view, placeKeys);
     if (placed !== config) data.overlayLayoutJson = JSON.stringify(placed);
   }
   await prisma.user.update({ where: { id: userId }, data });

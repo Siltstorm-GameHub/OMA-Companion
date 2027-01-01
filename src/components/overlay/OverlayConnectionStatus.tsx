@@ -6,12 +6,14 @@ import { CheckCircle2, AlertTriangle, Circle } from "@/components/icons";
 export type OverlayConnection = {
   online: boolean;
   obs: boolean;
+  /** OMA Hub Studio läuft. */
+  studio: boolean;
   everConnected: boolean;
   sources: { scene: string; isObs: boolean; lastSeenAt: string; online: boolean }[];
 };
 
 const SCENE_NAMES: Record<string, string> = {
-  auto: "Hauptlink", gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro", chat: "Chat",
+  auto: "Hauptlink", gameplay: "Spiel", pause: "Pause", intro: "Intro", clips: "Clips", outro: "Outro", rewind: "Rewind", chat: "Chat",
 };
 
 /** Fragt regelmäßig ab, ob das eigene Overlay gerade irgendwo (am besten in OBS) geöffnet ist. */
@@ -48,7 +50,7 @@ function ago(iso: string) {
  */
 export function OverlayConnectionStatus({ connection, compact = false }: { connection: OverlayConnection | null; compact?: boolean }) {
   if (!connection) return <span className="text-xs text-gray-500">Verbindung wird geprüft …</span>;
-  const online = connection.sources.filter(s => s.online);
+  const online = connection.sources.filter(s => s.online && s.scene !== "studio");
   const scenes = online.map(s => SCENE_NAMES[s.scene] ?? s.scene).join(", ");
 
   if (connection.obs) {
@@ -59,6 +61,9 @@ export function OverlayConnectionStatus({ connection, compact = false }: { conne
       </span>
     );
   }
+  if (connection.studio) {
+    return <span className="flex items-center gap-1.5 text-sm text-emerald-300"><CheckCircle2 className="w-4 h-4 shrink-0" /> OMA Hub Studio läuft</span>;
+  }
   if (connection.online) {
     return (
       <span className="flex items-center gap-1.5 text-sm text-amber-300">
@@ -67,7 +72,7 @@ export function OverlayConnectionStatus({ connection, compact = false }: { conne
       </span>
     );
   }
-  const last = connection.sources[0];
+  const last = connection.sources.find(s => s.scene !== "studio");
   return (
     <span className="flex items-center gap-1.5 text-sm text-gray-400">
       <Circle className="w-4 h-4 shrink-0" />

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { CONTROL_PRESENCE } from "@/lib/overlay-watch";
+import { CONTROL_PRESENCE, STUDIO_PRESENCE } from "@/lib/overlay-watch";
 
 /** Gilt als verbunden, wenn das letzte Lebenszeichen jünger ist (Quellen melden sich alle ~30s). */
 const ONLINE_MS = 75_000;
 
 /**
- * Verbindungsstatus des eigenen Overlays für Einstellungen, Assistent und Live-Steuerung:
+ * Verbindungsstatus des eigenen Overlays für Overlay-Seite und Live-Steuerung:
  * Welche Quellen (Link ohne feste Szene = "auto", sonst die feste Szene) sind gerade offen,
  * und laufen sie in OBS oder nur in einem Browser-Tab?
  */
@@ -29,8 +29,9 @@ export async function GET() {
   return NextResponse.json({
     sources,
     online: sources.some(s => s.online),
-    obs: sources.some(s => s.online && s.isObs),
-    /** Wurde der Link überhaupt schon einmal geöffnet? (für den Einrichtungs-Assistenten) */
-    everConnected: sources.length > 0,
+    obs: sources.some(s => s.online && s.isObs && s.scene !== STUDIO_PRESENCE),
+    studio: sources.some(s => s.online && s.scene === STUDIO_PRESENCE),
+    /** Wurde der Link überhaupt schon einmal geöffnet? */
+    everConnected: sources.some(s => s.scene !== STUDIO_PRESENCE),
   }, { headers: { "Cache-Control": "no-store" } });
 }

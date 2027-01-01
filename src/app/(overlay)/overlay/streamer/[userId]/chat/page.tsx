@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import OverlayChatClient from "@/components/overlay/OverlayChatClient";
-import { getStreamerConfig, getStreamerOverlayPayload } from "@/lib/overlay-state";
+import { getStreamerConfig, getLinkOverlayPayload } from "@/lib/overlay-state";
 import { withTogether } from "@/lib/overlay-together";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function StreamerChatOverlayPage({
 
   const stored = await getStreamerConfig(userId);
   if (!stored?.token || !token || stored.token !== token) notFound();
-  const payload = await getStreamerOverlayPayload(userId, stored.config, stored.control);
+  const payload = await getLinkOverlayPayload(userId, stored, { studio: false });
   if (!payload) notFound();
 
   return <OverlayChatClient userId={userId} token={token} initial={await withTogether(payload, userId, false)} />;

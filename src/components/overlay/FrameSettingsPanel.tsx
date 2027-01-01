@@ -1,13 +1,8 @@
 "use client";
 
-import { Plus, Trash2, Camera, Info } from "@/components/icons";
-import HelpTip from "./HelpTip";
+import { Plus, Trash2 } from "@/components/icons";
 import { useInStudio } from "./EditorShell";
-import {
-  CAMERA_ASPECTS, CAMERA_STYLES, SOCIAL_PLATFORMS, SOCIALS_MAX, NAME_SUB_MAX, SOCIAL_HANDLE_MAX, cameraRect, GREENSCREEN_SCENES, isGreenscreen,
-  type FrameConfig, type FrameElementKey, type SocialPlatform, type GreenscreenScene,
-} from "./frames";
-import type { OverlayLayout } from "./types";
+import { CAMERA_ASPECTS, CAMERA_STYLES, SOCIAL_PLATFORMS, SOCIALS_MAX, NAME_SUB_MAX, SOCIAL_HANDLE_MAX, GREENSCREEN_SCENES, isGreenscreen, type FrameConfig, type SocialPlatform, type GreenscreenScene } from "./frames";
 
 const chip = (active: boolean) =>
   `text-sm rounded-xl px-3 py-1.5 border transition-all ${
@@ -123,65 +118,3 @@ export function SocialLinksEditor({ value, onChange }: { value: FrameConfig["soc
   );
 }
 
-/**
- * Einstellungen der Rahmen-Ebene, die für Spiel und Pause gleich sind: Kamera-Format und -Rahmen,
- * zweite Zeile des Namensbanners, Einträge der Social-Leiste. Position und Größe stehen im Layout.
- */
-export default function FrameSettingsPanel({ value, onChange, scene }: {
-  value: FrameConfig; onChange: (next: FrameConfig) => void;
-  /** Szene, für die der Greenscreen-Schalter gilt (alles andere gilt für Spiel und Pause gemeinsam). */
-  scene: GreenscreenScene;
-}) {
-  const studio = useInStudio();
-  const set = (patch: Partial<FrameConfig>) => onChange({ ...value, ...patch });
-
-  return (
-    <div className="glass rounded-2xl p-5 mb-4 space-y-4">
-      <GreenscreenSwitch value={value} onChange={onChange} scene={scene} />
-
-      <div>
-        <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium mb-1.5">
-          <Camera className="w-3.5 h-3.5 text-teal-300" /> Kamera-Format
-          <HelpTip text={studio ? "Seitenverhältnis des Rahmens. Folgt er deiner Kamera, gilt im Spiel deren Form." : "Das Seitenverhältnis deiner Kamera-Quelle in OBS. Passt es nicht, schneidest du die Kamera in OBS zu (Alt + Ziehen am Rand)."} />
-        </p>
-        <CameraAspectPicker value={value.aspect} onChange={aspect => set({ aspect })} />
-      </div>
-
-      <div>
-        <label htmlFor="frame-name-sub" className="text-sm text-gray-200 font-medium mb-1.5 block">Zweite Zeile im Namensbanner</label>
-        <NameSubInput value={value.nameSub} onChange={nameSub => set({ nameSub })} />
-      </div>
-
-      <div>
-        <p className="flex items-center gap-1.5 text-sm text-gray-200 font-medium mb-1.5">
-          Social-Leiste
-          <HelpTip text="Die Einträge wechseln sich alle paar Sekunden ab. Die Leiste erscheint, sobald du sie unten einschaltest." />
-        </p>
-        <SocialLinksEditor value={value.socials} onChange={socials => set({ socials })} />
-      </div>
-    </div>
-  );
-}
-
-/** Wo die Kamera-Quelle in OBS hin muss — genau unter den Rahmen. */
-export function CameraObsHint({ layout, aspect, scene, greenscreen = false }: { layout: OverlayLayout<FrameElementKey>; aspect: FrameConfig["aspect"]; scene: "game" | "pause"; greenscreen?: boolean }) {
-  const rect = cameraRect(layout, aspect);
-  const studio = useInStudio();
-  if (!rect || studio) return null;
-  return (
-    <div className="glass rounded-2xl p-4 mb-4 flex gap-3 text-xs text-gray-400">
-      <Info className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
-      <div className="space-y-1">
-        <p className="text-sm text-gray-200 font-medium">So legst du die Kamera in OBS {greenscreen ? "darüber" : "darunter"}</p>
-        <p>
-          In der {scene === "pause" ? "Pausen-" : "Spiel-"}Szene die Kamera-Quelle <b className="text-gray-200">{greenscreen ? "über" : "unter"}</b> die Overlay-Quelle
-          ziehen{greenscreen ? " und ihr den Filter „Chroma Key“ (bzw. deine Freistellung) geben" : ""}, dann Rechtsklick → Transformieren → Transformation bearbeiten:
-        </p>
-        <p className="font-mono text-gray-200">
-          Position {rect.x} × {rect.y} px · Größe {rect.width} × {rect.height} px
-        </p>
-        {scene === "pause" && !greenscreen && <p>In der Pause spart das Overlay den Hintergrund an dieser Stelle aus, damit die Kamera durchscheint.</p>}
-      </div>
-    </div>
-  );
-}
