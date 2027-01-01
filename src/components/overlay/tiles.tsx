@@ -58,95 +58,91 @@ export function pickTickerMatch(matches: OverlayMatch[]): OverlayMatch | null {
 }
 
 const FLIP_INTERVAL_MS = 6000;
-const FLIP_DURATION_MS = 1100;
-export const FLIP_WIDTH = ELEMENT_SIZE.brand.width;
-export const FLIP_HEIGHT = ELEMENT_SIZE.brand.height;
-/** Neue, fixe Marken-Kachel: Vorderseite OMA-Logo+Wortmarke, Rückseite Avatar+Name+Twitch-Icon
- *  des Streamers, der diesen Link erzeugt hat. Ohne bekannten Streamer (sehr alte Links, oder
- *  wenn der User seither gelöscht wurde) bleibt sie als einzelne, nicht drehende OMA-Fläche
- *  stehen — ein Flip auf eine leere Rückseite wäre sinnlos. */
-export function IdentityFlipTile({
-  streamer, together, myStatus,
-}: {
-  streamer: OverlayStreamer | null; together?: OverlayTogether | null;
-  /** Streamer spielt selbst mit: Die Rückseite wechselt jede zweite Runde auf "Mein Turnier". */
-  myStatus?: MyStatus | null;
-}) {
-  const [flips, setFlips] = useState(0);
-  const flipped = flips % 2 === 1;
-  // Getauscht wird, während die Rückseite abgewandt ist (Wechsel auf ungerade = Drehung beginnt).
-  const showMine = !!myStatus && Math.floor((flips - 1) / 2) % 2 === 1;
-  // Gemeinsames Streamen: Die Vorderseite wechselt jede zweite Runde zwischen OMA und "Gemeinsam
-  // live mit …" — getauscht wird beim Zurückdrehen, solange sie noch abgewandt ist.
-  const showTogether = !!together?.partners.length && Math.floor(flips / 2) % 2 === 1;
+/** Dauer einer halben Drehung (Keyframes oma-flip-out/-in in motion.tsx). */
+const FLIP_HALF_MS = 480;
+
+/** Was die Kachel „Logo & Kanal“ außer Logo und Name noch zeigen darf (siehe useLogoInfo). */
+export type LogoInfo = {
+  /** Eigene zweite Zeile unter dem Namen, null = Twitch-Kanal. */
+  sub?: string | null;
+  /** „Gemeinsam live mit …“, null = nicht zeigen. */
+  together?: OverlayTogether | null;
+  /** Streamer spielt selbst mit: Platz und nächstes Match, null = nicht zeigen. */
+  status?: MyStatus | null;
+};
+
+/**
+ * „Logo & Kanal“: OMA-Logo und der Kanal des Streamers im Wechsel, auf Wunsch dazu „Gemeinsam live mit …“ und der
+ * eigene Turnierstand. Das Logo gehört immer dazu. Ohne bekannten Streamer (sehr alte Links) steht nur das Logo.
+ *
+ * Gedreht wird in zwei Hälften mit dem Tausch in der Mitte. Zwischen den Drehungen liegt KEINE 3D-Transformation auf der
+ * Kachel: Sonst zeichnet Chromium sie als eigene Ebene in fester Auflösung und skaliert das Bild – sie wird unscharf.
+ */
+export function IdentityFlipTile({ streamer, info = {}, size = ELEMENT_SIZE.brand }: { streamer: OverlayStreamer | null; info?: LogoInfo; size?: { width: number; height: number } }) {
+  const { sub, together, status } = info;
+  const faces: ("oma" | "me" | "together" | "status")[] = ["oma", ...(streamer ? ["me" as const] : []), ...(together?.partners.length ? ["together" as const] : []), ...(status ? ["status" as const] : [])];
+  const [step, setStep] = useState(0);
+  const [turn, setTurn] = useState<"" | "out" | "in">("");
+  const many = faces.length > 1;
 
   useEffect(() => {
-    if (!streamer) return;
-    const t = setInterval(() => setFlips(f => f + 1), FLIP_INTERVAL_MS);
-    return () => clearInterval(t);
-  }, [streamer]);
+    if (!many) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const t = setInterval(() => {
+      setTurn("out");
+      timers.push(setTimeout(() => { setStep(n => n + 1); setTurn("in"); }, FLIP_HALF_MS), setTimeout(() => setTurn(""), FLIP_HALF_MS * 2 + 40));
+      timers.splice(0, timers.length - 2);
+    }, FLIP_INTERVAL_MS);
+    return () => { clearInterval(t); timers.forEach(clearTimeout); setTurn(""); };
+  }, [many]);
 
-  const omaFace = (
-    <FlipFace justify="center">
-      {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
-      <img src={BRAND_LOGO} alt="" width={44} height={44} style={{ display: "block", filter: "drop-shadow(0 0 8px rgba(var(--oma-accent-rgb, 20,184,166),0.4))" }} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#fff" }}>
-          Old Masters Ally
-        </span>
-        {/* Für Zuschauer: schnell erkennbar, wo sie die Community/App finden — ohne diesen
-           Hinweis kannte man die URL nur, wenn der Streamer sie mündlich erwähnt. */}
-        <span style={{ fontSize: 15, fontWeight: 500, color: "var(--oma-accent, #5eead4)" }}>
-          www.oma-app.de
-        </span>
-      </div>
-    </FlipFace>
-  );
-
-  if (!streamer) {
-    return <div style={{ position: "relative", width: FLIP_WIDTH, height: FLIP_HEIGHT }}>{omaFace}</div>;
-  }
-
-  const name = displayName(streamer);
+  const face = faces[step % faces.length];
   return (
-    <div style={{ position: "relative", width: FLIP_WIDTH, height: FLIP_HEIGHT, perspective: 500 }}>
-      <div
-        className="oma-flip-inner"
-        style={{
-          position: "relative",
-          width: "100%",
-          height: "100%",
-          transformStyle: "preserve-3d",
-          transition: `transform ${FLIP_DURATION_MS}ms cubic-bezier(0.6,0.04,0.32,0.96)`,
-          transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
-        }}
-      >
-        {showTogether ? <TogetherFace together={together!} /> : omaFace}
-        {showMine ? <MyStatusFace status={myStatus!} /> : (
-        <FlipFace back>
-          <RankedAvatar userId={streamer.id} src={streamer.image} alt={name} size={48} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-            <span style={{ fontSize: 19, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {name}
-            </span>
-            {streamer.twitchLogin && (
-              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 500, color: "var(--oma-accent2, #c4a3ff)" }}>
-                <TwitchGlyph size={15} />
-                {streamer.twitchLogin}
-              </span>
-            )}
-          </div>
-        </FlipFace>
-        )}
+    <div style={{ position: "relative", ...size }}>
+      <div className={turn ? `oma-flip-${turn}` : undefined} style={{ position: "relative", width: "100%", height: "100%" }}>
+        {face === "together" ? <TogetherFace together={together!} /> : face === "status" ? <MyStatusFace status={status!} /> : face === "me" ? <ChannelFace streamer={streamer!} sub={sub ?? null} /> : <OmaFace />}
       </div>
     </div>
   );
 }
 
-/** Rückseite "Mein Turnier": Platz bzw. Status und nächstes Match des Streamers. */
+function OmaFace() {
+  return (
+    <FlipFace justify="center">
+      {/* eslint-disable-next-line @next/next/no-img-element -- OBS-Browser-Source, kein Next-Image-Optimierungspfad nötig */}
+      <img src={BRAND_LOGO} alt="" width={44} height={44} style={{ display: "block", filter: "drop-shadow(0 0 8px rgba(var(--oma-accent-rgb, 20,184,166),0.4))" }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#fff", whiteSpace: "nowrap" }}>Old Masters Ally</span>
+        {/* Für Zuschauer: schnell erkennbar, wo sie die Community/App finden. */}
+        <span style={{ fontSize: 15, fontWeight: 500, color: "var(--oma-accent, #5eead4)" }}>www.oma-app.de</span>
+      </div>
+    </FlipFace>
+  );
+}
+
+function ChannelFace({ streamer, sub }: { streamer: OverlayStreamer; sub: string | null }) {
+  const name = displayName(streamer);
+  const second = sub ?? (streamer.twitchLogin ? `twitch.tv/${streamer.twitchLogin}` : null);
+  return (
+    <FlipFace>
+      <RankedAvatar userId={streamer.id} src={streamer.image} alt={name} size={48} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+        {second && (
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 600, color: "var(--oma-accent2, #c4a3ff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {!sub && <TwitchGlyph size={14} />}
+            {second}
+          </span>
+        )}
+      </div>
+    </FlipFace>
+  );
+}
+
+/** "Mein Turnier": Platz bzw. Status und nächstes Match des Streamers. */
 function MyStatusFace({ status }: { status: MyStatus }) {
   return (
-    <FlipFace back breathe={status.live}>
+    <FlipFace breathe={status.live}>
       {status.live ? <LiveBadge live /> : (
         <Trophy size={30} style={{ color: "var(--oma-accent2, #c4a3ff)", flexShrink: 0, filter: "drop-shadow(0 0 8px rgba(var(--oma-accent2-rgb, 196,163,255),0.5))" }} />
       )}
@@ -225,14 +221,12 @@ export function LiveInfoTile({ eventTitle, game, isLive }: { eventTitle: string;
  *  Rahmen, Schatten, Farbverlauf-Kante), damit beim Drehen wirklich die ganze Karte kippt und
  *  nicht nur ihr Inhalt. */
 function FlipFace({
-  children, back, breathe, justify = "flex-start",
-}: { children: React.ReactNode; back?: boolean; breathe?: boolean; justify?: React.CSSProperties["justifyContent"] }) {
+  children, breathe, justify = "flex-start",
+}: { children: React.ReactNode; breathe?: boolean; justify?: React.CSSProperties["justifyContent"] }) {
   return (
     <div data-oma-tile
       style={{
         position: "absolute", inset: 0,
-        backfaceVisibility: "hidden",
-        transform: back ? "rotateY(180deg)" : undefined,
         ...tileChrome(0.82, "blur(18px) saturate(1.4)", THEME_VARS.radius),
         padding: "0 26px",
         display: "flex",

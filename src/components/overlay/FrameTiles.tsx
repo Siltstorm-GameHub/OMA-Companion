@@ -5,21 +5,20 @@
  * Liegt über dem Szenen-Inhalt und unter den Twitch-Kacheln. Farben und Ecken kommen aus dem Design
  * (theme.ts) — ein Stilwechsel färbt die Rahmen mit um.
  */
-import RankedAvatar from "@/components/RankedAvatar";
 import SceneLayout from "./SceneLayout";
-import { TickerTile, TopEdge, TwitchGlyph } from "./tiles";
+import { IdentityFlipTile, TickerTile, TopEdge, TwitchGlyph, type LogoInfo } from "./tiles";
 import { useRotatingIndex } from "./motion";
 import { THEME_VARS, accentA } from "./theme";
 import {
   FRAME_ELEMENT_KEYS, SOCIAL_PLATFORMS, cameraSize, frameElementSize, isGreenscreen,
   type CameraStyle, type FrameConfig, type StudioCamera, type FrameElementKey, type SocialLink,
 } from "./frames";
-import { displayName, type OverlayLayout, type OverlayStreamer } from "./types";
+import type { OverlayLayout, OverlayStreamer } from "./types";
 
 const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-export function FrameLayer({ layout, config, streamer, scene }: {
-  layout: OverlayLayout<FrameElementKey>; config: FrameConfig; streamer: OverlayStreamer;
+export function FrameLayer({ layout, config, streamer, logo, scene }: {
+  layout: OverlayLayout<FrameElementKey>; config: FrameConfig; streamer: OverlayStreamer; logo: LogoInfo;
   /** Szene der Ebene — die Kamera kann je Szene freigestellt sein. */
   scene: "game" | "pause";
 }) {
@@ -42,7 +41,7 @@ export function FrameLayer({ layout, config, streamer, scene }: {
               : <CameraFrame width={width} height={height} variant={config.style} />;
           }
           case "nameplate":
-            return <Nameplate streamer={streamer} sub={config.nameSub} size={sizes.nameplate} />;
+            return <IdentityFlipTile streamer={streamer} info={logo} size={sizes.nameplate} />;
           case "socials":
             return config.socials.length ? <SocialBar socials={config.socials} size={sizes.socials} /> : null;
         }
@@ -124,23 +123,6 @@ export function GreenscreenFloor({ width, height }: { width: number; height: num
         boxShadow: `0 0 18px ${accentA(0.7)}`,
       }} />
     </div>
-  );
-}
-
-export function Nameplate({ streamer, sub, size }: { streamer: OverlayStreamer; sub: string | null; size: { width: number; height: number } }) {
-  const name = displayName(streamer);
-  const second = sub ?? (streamer.twitchLogin ? `twitch.tv/${streamer.twitchLogin}` : "Old Masters Ally");
-  return (
-    <TickerTile bodyStyle={{ width: size.width, height: size.height, padding: "0 20px", gap: 14 }}>
-      <RankedAvatar userId={streamer.id} src={streamer.image} alt={name} size={48} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", ...ellipsis }}>{name}</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 600, color: THEME_VARS.accent2, ...ellipsis }}>
-          {!sub && streamer.twitchLogin && <TwitchGlyph size={14} />}
-          {second}
-        </span>
-      </div>
-    </TickerTile>
   );
 }
 

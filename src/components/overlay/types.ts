@@ -291,6 +291,8 @@ export type StreamerOverlayPayload = (
   together: OverlayTogether | null;
   /** Hinweis "Gemeinsam mit …" in der Marken-Kachel zeigen (Einstellung, Standard an). */
   togetherHint: boolean;
+  /** Eigenen Turnierstand in „Logo & Kanal“ zeigen (fehlt bei älteren Servern = ja). */
+  statusHint?: boolean;
   /** Andere Community-Mitglieder, die gerade live sind (Raid-Tipps fürs Outro), höchstens 4. */
   raidTips: LiveMember[];
   /** Chats anderer Community-Kanäle, die gerade live sind und dazugeschaltet sind (Einstellung „Chat“). */
@@ -395,7 +397,7 @@ export type OverlayControl = {
 };
 
 export const ELEMENT_LABELS: Record<ElementKey, string> = {
-  brand: "OMA-Logo & Ich",
+  brand: "Logo & Kanal",
   liveinfo: "Live / Event / Spiel",
   ticker: "Aktuelles Match",
   bracket: "Turnierbaum",
@@ -405,7 +407,7 @@ export const ELEMENT_LABELS: Record<ElementKey, string> = {
 };
 
 export const PROFILE_ELEMENT_LABELS: Record<ProfileElementKey, string> = {
-  brand: "OMA-Logo & Ich",
+  brand: "Logo & Kanal",
   rank: "Rang",
   nextEvent: "Nächstes Event",
   community: "Clips",

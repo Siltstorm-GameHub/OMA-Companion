@@ -10,7 +10,7 @@ import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, emptyFrameLayou
 import PresetPicker from "./PresetPicker";
 import HelpTip from "./HelpTip";
 import { matchingPreset, type LayoutPreset } from "./layoutPresets";
-import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS } from "./editorOptions";
+import { EVENT_EDITOR_OPTIONS, PROFILE_EDITOR_OPTIONS, TWITCH_EDITOR_OPTIONS, FRAME_EDITOR_OPTIONS, GAME_FRAME_OPTIONS } from "./editorOptions";
 import { PauseWidgetsEditor, ClipWidgetsEditor, CameraSceneEditor } from "./SceneWidgetsEditor";
 import { TWITCH_ELEMENT_SIZE, DEFAULT_TWITCH_POSITIONS, defaultTwitchLayout, type TwitchElementKey } from "./twitchTypes";
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS, defaultStreamerEventLayout, defaultProfileLayout } from "./layout";
@@ -275,7 +275,7 @@ export default function OverlayLayoutsEditor({
               Position und Größe gelten nur für {frameScene === "pause" ? "die Pause" : "das Spiel"} – Freistellen ebenfalls, Format, Name und Socials für beide.
             </p>
             <CameraObsHint layout={layouts[key]} aspect={frames.aspect} scene={frameScene} greenscreen={isGreenscreen(frames, frameScene)} />
-            <LayoutEditor key={key} options={FRAME_EDITOR_OPTIONS} stackable={NO_STACK} elementSize={frameElementSize(frames.aspect)}
+            <LayoutEditor key={key} options={frameScene === "pause" ? FRAME_EDITOR_OPTIONS : GAME_FRAME_OPTIONS} stackable={NO_STACK} elementSize={frameElementSize(frames.aspect)}
               defaultPositions={frameScene === "pause" ? DEFAULT_PAUSE_FRAME_POSITIONS : DEFAULT_FRAME_POSITIONS} value={layouts[key]} onChange={set(key)}
               stacking={false} allowEmpty preview={preview} />
           </>

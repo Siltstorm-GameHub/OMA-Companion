@@ -609,7 +609,7 @@ export async function getStreamerOverlayPayload(
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     cameraScene: config.cameraScene ?? defaultCameraScene(),
     // Ergänzt lib/overlay-together.ts (withTogether) — dort, weil watch-together dieses Modul nutzt.
-    together: null, togetherHint: config.togetherHint, raidTips, communityChat, chatLogos: {},
+    together: null, togetherHint: config.togetherHint, statusHint: config.statusHint, raidTips, communityChat, chatLogos: {},
     twitch, twitchLayout: config.twitchLayout ?? defaultTwitchLayout(), alerts,
     // Grundstil: eigene Regel fürs gestreamte Spiel, sonst der eigene Stil (Event-Modus: siehe unten).
     theme: baseOverlayTheme(config.theme, config.themeRules, { game: liveGame }).theme, ownTheme: config.theme,

@@ -9,12 +9,12 @@ import StackedLayout from "./StackedLayout";
 import { OverlayStage } from "./EventOverlayView";
 import { useRotatingIndex } from "./motion";
 import ZoomLayer, { useZoomTransition, ZoomBannerShell } from "./ZoomLayer";
-import { PanelShell, IdentityFlipTile, TwitchGlyph } from "./tiles";
+import { PanelShell, IdentityFlipTile, type LogoInfo, TwitchGlyph } from "./tiles";
 import { AutoScrollViewport } from "./AutoScrollViewport";
 import {
   PROFILE_ELEMENT_SIZE, PROFILE_STACKABLE, CARD_BODY_HEIGHT,
   type ProfileElementKey, type ProfileOverlayState, type OverlayLayout, type OverlayStreamer,
-  type UpcomingEvent, type CommunityItem, type LiveMember, type OverlayTogether,
+  type UpcomingEvent, type CommunityItem, type LiveMember,
 } from "./types";
 
 /**
@@ -23,15 +23,15 @@ import {
  * kommen per Props.
  */
 export default function ProfileOverlayView({
-  state, layout, lite = false, control, together,
+  state, layout, lite = false, control, logo,
 }: {
   state: ProfileOverlayState;
   layout: OverlayLayout<ProfileElementKey>;
   lite?: boolean;
   /** Live-Steuerung des Streamers (/profile/overlay/live) — fehlt bei Profil-Links ohne Steuerung. */
   control?: { hidden: ProfileElementKey[]; zoom: ProfileElementKey | null };
-  /** Gemeinsames Streamen (Hinweis in der Marken-Kachel) — nur beim festen Streamer-Link. */
-  together?: OverlayTogether | null;
+  /** Inhalt von „Logo & Kanal“ — nur beim festen Streamer-Link. */
+  logo?: LogoInfo;
 }) {
   const streamer: OverlayStreamer = {
     id: state.id, name: state.name, username: state.username, image: state.image,
@@ -53,7 +53,7 @@ export default function ProfileOverlayView({
 
   const tile = (key: ProfileElementKey, visible: boolean, hasCycle: boolean) => {
     switch (key) {
-      case "brand":       return <IdentityFlipTile streamer={streamer} together={together} />;
+      case "brand":       return <IdentityFlipTile streamer={streamer} info={logo} />;
       case "rank":        return <RankTile rankLabel={state.rankLabel} userId={state.id} image={state.image} name={state.username ?? state.name ?? "Unbekannt"} />;
       case "nextEvent":   return <NextEventTile events={state.upcomingEvents} rotateSeconds={layout.rotateSeconds} isVisible={visible} hasCycle={hasCycle} />;
       case "community":   return <CommunityTile items={state.community} rotateSeconds={layout.rotateSeconds} isVisible={visible} hasCycle={hasCycle} />;

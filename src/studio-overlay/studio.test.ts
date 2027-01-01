@@ -6,7 +6,7 @@ import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
 import { emptyFrameLayout } from "@/components/overlay/frames";
 import { OVERLAY_SCENES } from "@/components/overlay/types";
 import { changedFields, draftFrom, shownPayload, type Draft, type PreviewSeed } from "./draft";
-import { CHAT_FRAME, PAUSE_TITLE, elementsOf, regionsOf, setElement, setSlot, stackOf, type Parked } from "./elements";
+import { CHAT_FRAME, PAUSE_TITLE, elementsOf, regionsOf, cycleOf, setCycle, setElement, setSlot, stackOf, type Parked } from "./elements";
 import { allTargets, search } from "./search";
 import { NO_INFO, NO_STUDIO, applyPack, baseText, lookOf, packActive, patchScene, sceneChanged, setBackground, setBaseText, setSceneElement, setTheme, studioPatch, type StudioPart } from "./studio";
 
@@ -130,4 +130,25 @@ test("Suche: findet auch ohne Umlaut und führt nur zu Elementen, die es gibt", 
   assert.equal(search("  ").length, 0);
   const d = draft();
   for (const t of allTargets()) if (t.select && t.scene) assert.ok([...elementsOf(d, t.scene, t.view ?? "profile").map(e => e.key), PAUSE_TITLE.key, "camera"].includes(t.select), `${t.scene}: ${t.select}`);
+});
+
+test("Logo & Kanal: Ein/Aus und „Nur zeitweise“ gelten mit und ohne Turnier", () => {
+  const cycle = { onSec: 10, offSec: 30 };
+  const d = draft();
+  // Auf der Webseite nur fürs Turnier eingeschaltet: Der Editor zeigt es auch in „Normal“ und schaltet es überall aus
+  const web = { ...d, event: { ...d.event, elements: { ...d.event.elements, brand: { ...d.event.elements.brand!, cycle } } } } as Draft;
+  assert.deepEqual(cycleOf(web, "profile", "brand"), cycle);
+  const off = setCycle(web, "profile", "brand", undefined);
+  assert.equal(off.event.elements.brand!.cycle, undefined);
+  assert.equal(off.profile.elements.brand!.cycle, undefined);
+  const both = setCycle(off, "event", "brand", cycle);
+  assert.deepEqual([both.profile.elements.brand!.cycle, both.event.elements.brand!.cycle], [cycle, cycle]);
+  const gone = setElement(d, "gameplay", find(d, "gameplay", "brand"), false);
+  assert.ok(!gone.profile.elements.brand && !gone.event.elements.brand);
+});
+
+test("Im Spiel gibt es nur eine Kachel für Logo und Kanal", () => {
+  const keys = elementsOf(draft(), "gameplay", "profile").filter(e => e.label === "Logo & Kanal").map(e => e.key);
+  assert.deepEqual(keys, ["brand"]);
+  assert.ok(find(draft(), "pause", "nameplate"));
 });

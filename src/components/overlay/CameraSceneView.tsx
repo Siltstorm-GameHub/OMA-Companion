@@ -9,11 +9,12 @@ import PauseBackground from "./PauseBackground";
 import { resolvePauseBackground } from "./pauseBackgrounds";
 import SkinAmbient from "./SkinAmbient";
 import { RotatingStack, pauseWidgetRenderer } from "./PauseView";
-import { GreenscreenFloor, Nameplate, SocialBar, cameraHoleMask } from "./FrameTiles";
+import { useLogoInfo } from "./logoInfo";
+import { GreenscreenFloor, SocialBar, cameraHoleMask } from "./FrameTiles";
 import { isGreenscreen } from "./frames";
 import { ChatLine } from "./OverlayChatClient";
 import { LastFollowerTile, LastSubTile, FollowGoalTile } from "./TwitchTiles";
-import { TopEdge, tileChrome } from "./tiles";
+import { IdentityFlipTile, TopEdge, tileChrome } from "./tiles";
 import { THEME_VARS, accentA, DEFAULT_THEME, themeSkin } from "./theme";
 import { CAMERA_SIDE, CAMERA_SLOTS, cameraWidgetsInSlot, cameraSceneRect, type CameraScene } from "./sceneLayouts";
 import { TILE_WIDTH, displayName, type StreamerOverlayPayload } from "./types";
@@ -124,6 +125,7 @@ function Corners({ rect, pad }: { rect: { x: number; y: number; width: number; h
 /** Name, Twitch (wechselnd: letzter Follower, letzter Sub, Ziel) und Socials in einer Reihe. */
 function CameraBar({ payload, scene, width, spread }: { payload: StreamerOverlayPayload; scene: CameraScene; width: number; spread: boolean }) {
   const frames = payload.frames;
+  const logo = useLogoInfo(payload);
   const twitch = payload.twitch?.connected ? payload.twitch : null;
   const twitchItems = !scene.twitch || !twitch ? [] : [
     twitch.lastFollower && { key: "lastFollower", node: <LastFollowerTile name={twitch.lastFollower.name} /> },
@@ -136,7 +138,7 @@ function CameraBar({ payload, scene, width, spread }: { payload: StreamerOverlay
   const nameW = spread ? 440 : 400;
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: spread ? "space-between" : "flex-start", gap: 10, width, height: H }}>
-      {scene.nameplate ? <Nameplate streamer={payload.streamer} sub={frames?.nameSub ?? null} size={{ width: nameW, height: H }} /> : spread && <span />}
+      {scene.nameplate ? <IdentityFlipTile streamer={payload.streamer} info={logo} size={{ width: nameW, height: H }} /> : spread && <span />}
       {twitchItems.length > 0
         ? <RotatingStack items={twitchItems} rotateSeconds={8} lite={payload.lite} anchor="top" scale={1} style={{ position: "relative", width: TILE_WIDTH, height: H }} />
         : spread && <span />}

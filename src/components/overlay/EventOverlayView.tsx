@@ -4,18 +4,19 @@ import { useMemo } from "react";
 import StackedLayout from "./StackedLayout";
 import ZoomLayer, { useZoomTransition, ZoomBannerShell } from "./ZoomLayer";
 import { MotionStyles } from "./motion";
-import { IdentityFlipTile, LiveInfoTile, MatchTicker, LiveBadge, pickTickerMatch } from "./tiles";
+import { IdentityFlipTile, type LogoInfo, LiveInfoTile, MatchTicker, LiveBadge, pickTickerMatch } from "./tiles";
 import { BracketPanel, TablePanel, SeriesTablePanel, ParticipantsPanel, computeTablePositions } from "./panels";
 import { AnnouncementBanner, CeremonyAlly, CeremonyView, MomentBanner, MomentWithAlly, TopCenterStack, useCeremonyActive, useEventMoments } from "./EventMoments";
-import { buildMyStatus, momentOccasion, type MyStatus } from "@/lib/overlay-moments";
+import { momentOccasion } from "@/lib/overlay-moments";
+import { streamerStatus } from "./logoInfo";
 import PauseBackground from "./PauseBackground";
 import { DEFAULT_PAUSE_BACKGROUND } from "./pauseBackgrounds";
 import { BRAND_LOGO } from "@/lib/brand";
 import { isEliminationFormat } from "./layout";
 import {
-  ELEMENT_SIZE, STACKABLE_ELEMENTS, DEFAULT_PAUSE_TEXT, displayName,
+  ELEMENT_SIZE, STACKABLE_ELEMENTS, DEFAULT_PAUSE_TEXT,
   type ElementKey, type EventOverlayState, type OverlayLayout, type OverlayMatch, type OverlayUser,
-  type OverlayParticipant, type OverlayStreamer, type SeriesTable, type OverlayTogether,
+  type OverlayParticipant, type OverlayStreamer, type SeriesTable,
 } from "./types";
 
 /** 1920×1080-Bühne, auf der alle Overlay-Arten ihre Kacheln absolut positionieren.
@@ -45,14 +46,14 @@ export function OverlayStage({ children, lite = false }: { children: React.React
  * per Props (EventOverlayClient bzw. StreamerOverlayClient öffnen den jeweiligen Stream).
  */
 export default function EventOverlayView({
-  eventId, state, layout, lite = false, together, ally = false,
+  eventId, state, layout, lite = false, logo, ally = false,
 }: {
   eventId: string;
   state: EventOverlayState;
   layout: OverlayLayout<ElementKey>;
   lite?: boolean;
-  /** Gemeinsames Streamen (Hinweis in der Marken-Kachel) — nur beim festen Streamer-Link. */
-  together?: OverlayTogether | null;
+  /** Inhalt von „Logo & Kanal“ — nur beim festen Streamer-Link, sonst immer mit dem eigenen Turnierstand. */
+  logo?: LogoInfo;
   /** ALLY kommt zu Eventstart, eigenen Siegen und Siegerehrung — Schalter bei den Alerts, nur beim festen Streamer-Link. */
   ally?: boolean;
 }) {
@@ -69,9 +70,7 @@ export default function EventOverlayView({
 
   // Streamer spielt selbst mit → eigene Zeilen markieren und "Mein Turnier" in der Marken-Kachel.
   const myId = state.streamer && userByUserId.has(state.streamer.id) ? state.streamer.id : null;
-  const myStatus: MyStatus | null = myId
-    ? buildMyStatus(state, myId, id => displayName(userOf(id)), positions.get(myId) ?? null)
-    : null;
+  const logoInfo = logo ?? { status: streamerStatus(state, positions) };
 
   const matches = state.matches;
   const ticker = pickTickerMatch(matches);
@@ -103,7 +102,7 @@ export default function EventOverlayView({
       elementKey={key} matches={matches} userOf={userOf} format={state.format} statFields={state.statFields}
       avgDirection={state.avgDirection} avgPlacement={state.avgPlacement} participants={state.participants} streamer={state.streamer} eventTitle={state.title} game={state.game}
       isLive={isLive} ligaPunkteByUser={state.ligaPunkteByUser} eventPointsByUser={state.eventPointsByUser} seriesTable={state.seriesTable} compact={compact}
-      together={together} highlightUserId={myId} movement={movement} myStatus={myStatus}
+      logo={logoInfo} highlightUserId={myId} movement={movement}
     />
   );
 
@@ -238,7 +237,7 @@ function ZoomBanner({ eventId, eventTitle, game, isLive }: { eventId: string; ev
  *  nur über den kompletten stapelbaren Elementsatz statt nur Bracket/Table/Participants. */
 export function ElementContent({
   elementKey, matches, userOf, format, statFields, avgDirection, avgPlacement, participants, streamer, eventTitle, game, isLive, ligaPunkteByUser, eventPointsByUser,
-  seriesTable, compact = true, together, highlightUserId, movement, myStatus,
+  seriesTable, compact = true, logo, highlightUserId, movement,
 }: {
   elementKey: ElementKey;
   matches: OverlayMatch[];
@@ -259,16 +258,14 @@ export function ElementContent({
    *  Stats statt nur der jeweils entscheidenden — in der kleinen, stapelbaren Standardkachel
    *  waere das zu viel Text fuer den verfuegbaren Platz. */
   compact?: boolean;
-  together?: OverlayTogether | null;
+  logo?: LogoInfo;
   /** Streamer, der selbst mitspielt — seine Zeilen werden markiert. */
   highlightUserId?: string | null;
   /** Platzwechsel je User nach dem letzten Ergebnis (Tabelle). */
   movement?: Record<string, number>;
-  /** "Mein Turnier" auf der Rückseite der Marken-Kachel. */
-  myStatus?: MyStatus | null;
 }) {
   switch (elementKey) {
-    case "brand":        return <IdentityFlipTile streamer={streamer} together={together} myStatus={myStatus} />;
+    case "brand":        return <IdentityFlipTile streamer={streamer} info={logo} />;
     case "liveinfo":     return <LiveInfoTile eventTitle={eventTitle} game={game} isLive={isLive} />;
     case "ticker": {
       const match = pickTickerMatch(matches);
