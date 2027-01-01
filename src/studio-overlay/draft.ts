@@ -14,32 +14,30 @@ import type { OverlayTheme } from "@/components/overlay/theme";
 import type { EventLookPref } from "@/components/overlay/eventLook";
 import type { ThemeRule } from "@/components/overlay/themeRules";
 import type { FrameConfig } from "@/components/overlay/frames";
-import type { CommunityChatConfig } from "@/components/overlay/communityChat";
+import { NO_STUDIO, withStudio, type StudioInfo, type StudioPart } from "./studio";
 
 export type OverlaySettings = Exclude<Awaited<ReturnType<typeof loadOverlaySettings>>, null | "no-twitch">;
 
 export type Draft = {
   theme: OverlayTheme; eventLook: EventLookPref; themeRules: ThemeRule[]; pauseBackground: string;
   lite: boolean; sceneTransitions: boolean; togetherHint: boolean;
-  pauseText: string | null; clips: ClipSceneConfig; followGoal: number | null; alerts: AlertConfig; frames: FrameConfig; communityChat: CommunityChatConfig;
+  pauseText: string | null; clips: ClipSceneConfig; followGoal: number | null; alerts: AlertConfig; frames: FrameConfig;
   event: OverlayLayouts["event"]; profile: OverlayLayouts["profile"]; pauseLayout: OverlayLayouts["pause"]; clipLayout: OverlayLayouts["clips"];
   cameraScene: OverlayLayouts["camera"]; twitchLayout: OverlayLayouts["twitch"]; frameLayout: OverlayLayouts["frames"]; pauseFrameLayout: OverlayLayouts["pauseFrames"];
+  /** Liegt im Programm, nicht am Konto (studio.ts). */
+  studio: StudioPart;
 };
 
-export function draftFrom(s: Omit<OverlaySettings, "overlayUrl">): Draft {
+export function draftFrom(s: Omit<OverlaySettings, "overlayUrl">, studio: StudioPart = NO_STUDIO): Draft {
   const l = s.initialLayouts;
   return {
     theme: s.initialTheme, eventLook: s.initialEventLook, themeRules: s.initialThemeRules, pauseBackground: s.initialPauseBackground,
     lite: s.initialLite, sceneTransitions: s.initialSceneTransitions, togetherHint: s.initialTogetherHint,
-    pauseText: s.initialPauseText, clips: s.initialClips, followGoal: s.initialFollowGoal, alerts: s.initialAlerts, frames: s.initialFrames, communityChat: s.initialCommunityChat,
+    pauseText: s.initialPauseText, clips: s.initialClips, followGoal: s.initialFollowGoal, alerts: s.initialAlerts, frames: s.initialFrames,
     event: l.event, profile: l.profile, pauseLayout: l.pause, clipLayout: l.clips, cameraScene: l.camera, twitchLayout: l.twitch, frameLayout: l.frames, pauseFrameLayout: l.pauseFrames,
+    studio,
   };
 }
-
-/** Layouts des Entwurfs in der Form, die „Wie anordnen?“ erwartet. */
-export const layoutsOf = (d: Draft): OverlayLayouts => ({
-  event: d.event, profile: d.profile, pause: d.pauseLayout, clips: d.clipLayout, camera: d.cameraScene, twitch: d.twitchLayout, frames: d.frameLayout, pauseFrames: d.pauseFrameLayout,
-});
 
 /** Nur die Felder, die sich gegenüber dem gespeicherten Stand geändert haben — leer = nichts zu tun. */
 export function changedFields(saved: Draft, now: Draft): Partial<Draft> {
@@ -47,8 +45,15 @@ export function changedFields(saved: Draft, now: Draft): Partial<Draft> {
 }
 
 export type PreviewView = { mode: "event" | "profile"; demo: DemoFormat; scene: OverlayScene };
+/** Was die Vorschau vom Editor bekommt: den Entwurf und für welche Studio-Szene er gerade gilt. */
+export type Shown = { draft: Draft; info: StudioInfo; sceneId: string | null };
 /** Echte Daten für die Vorschau: letzter Stand des Overlays und der letzte ohne Turnier. */
 export type PreviewSeed = { payload: StreamerOverlayPayload; profile: ProfileOverlayState | null };
+
+/** Vorschau so, wie sie im Programm zu sehen ist. */
+export function shownPayload(seed: PreviewSeed, { draft, info, sceneId }: Shown, view: PreviewView): StreamerOverlayPayload {
+  return withStudio(previewPayload(seed, draft, view), draft, info, draft.studio.scenes.find(s => s.id === sceneId) ?? null, view.scene);
+}
 
 /** Overlay-Daten für die Vorschau: Entwurf über den echten Daten, das Turnier ist immer ein Beispiel. */
 export function previewPayload({ payload: seed, profile }: PreviewSeed, d: Draft, view: PreviewView): StreamerOverlayPayload {

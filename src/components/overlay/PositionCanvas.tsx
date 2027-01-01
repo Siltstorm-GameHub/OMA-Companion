@@ -14,6 +14,10 @@ export type CanvasElementOption<K extends string> = {
   /** Elemente ohne fixe=true dürfen sich stapeln (identische Position = eine rotierende
    *  Gruppe); "fixe" Elemente (z.B. die Marken-Kachel) blocken jede Überlappung. */
   fixed?: boolean;
+  /** Ebene: Nur Kacheln derselben Ebene stapeln oder blocken sich (fehlt = alle liegen auf einer). */
+  layer?: string;
+  /** Darf frei über anderem liegen, ohne sich zu stapeln (wie `stacking={false}`, nur für dieses Element). */
+  free?: boolean;
 };
 
 // Alles in Pixeln des OBS-Canvas gerechnet (1920×1080), gespeichert wird in Prozent.
@@ -26,6 +30,8 @@ const GRID_MAJOR = 120;
 const TILE_GAP = 16;
 /** Wie nah (px) eine Kante an Bildschirmrand oder Nachbarkachel sein muss, um dort einzurasten. */
 const SNAP_PX = 24;
+/** So weit (px am Bildschirm) gilt ein Druck noch als Klick, wenn man Elemente auswählen kann. */
+const CLICK_PX = 4;
 /** Ab diesem Anteil Überdeckung wird die gezogene Kachel Teil des Stapels darunter. */
 const STACK_OVERLAP = 0.5;
 
@@ -56,7 +62,7 @@ function snapAxis(raw: number, targets: Target[], max: number, size: number): { 
  *  - Beim Ziehen rastet jede Kachel ein: am Bildschirmrand (mit Abstand), bündig oder mit Lücke an
  *    Nachbarkacheln, sonst immer am sichtbaren 40px-Raster. Hilfslinien zeigen das Einrast-Ziel. */
 export default function PositionCanvas<K extends string>({
-  options, elementSize, activeElements, positions, onChange, stacking = true, previewSrc,
+  options, elementSize, activeElements, positions, onChange, stacking = true, previewSrc, selected = null, onSelect, backdrop, children,
 }: {
   options: CanvasElementOption<K>[];
   elementSize: Record<K, { width: number; height: number }>;
@@ -67,6 +73,13 @@ export default function PositionCanvas<K extends string>({
   stacking?: boolean;
   /** Echtes Overlay (Vorschau-Seite) verkleinert hinter den Kästchen. */
   previewSrc?: string;
+  /** Editor in OMA Hub Studio: Ein Klick wählt ein Element aus (null = daneben geklickt), gezogen wird erst ab ein paar Pixeln. */
+  selected?: K | null;
+  onSelect?: (key: K | null) => void;
+  /** Bild hinter der Vorschau, z. B. ein Standbild aus dem Spiel. */
+  backdrop?: string | null;
+  /** Weitere Flächen über der Vorschau (feste Plätze). */
+  children?: React.ReactNode;
 }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   // Breite der Fläche → Skalierung der 1920×1080-Vorschau. Zusätzlich zum ResizeObserver kurz
@@ -89,6 +102,7 @@ export default function PositionCanvas<K extends string>({
 
   const optionByKey = new Map(options.map(o => [o.key, o]));
   const isFixed = (key: K) => optionByKey.get(key)?.fixed ?? false;
+  const layerOf = (key: K) => optionByKey.get(key)?.layer ?? "";
 
   function pctSize(key: K): { w: number; h: number } {
     const own = positions[key];
@@ -120,12 +134,19 @@ export default function PositionCanvas<K extends string>({
     const pointerXPct = ((e.clientX - rect.left) / rect.width) * 100;
     const pointerYPct = ((e.clientY - rect.top) / rect.height) * 100;
     dragState.current = { key, grabDx: pointerXPct - pos.x, grabDy: pointerYPct - pos.y };
-    setDragging(key);
+    onSelect?.(key);
+    if (!onSelect) setDragging(key);
+    let moved = !onSelect;
 
     const handleMove = (ev: PointerEvent) => {
       const drag = dragState.current;
       const canvasEl = canvasRef.current;
       if (!drag || !canvasEl) return;
+      if (!moved) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < CLICK_PX) return;
+        moved = true;
+        setDragging(drag.key);
+      }
       const r = canvasEl.getBoundingClientRect();
       const size = pctSize(drag.key);
       const w = (size.w / 100) * CANVAS_W;
@@ -175,21 +196,22 @@ export default function PositionCanvas<K extends string>({
         ...(ownW !== undefined ? { w: ownW } : {}),
       };
 
-      const fixedOthers = others.filter(isFixed);
+      const peers = others.filter(k => layerOf(k) === layerOf(drag.key));
+      const fixedOthers = peers.filter(isFixed);
       const hitsFixed = fixedOthers.some(k => overlaps(candidate, drag.key, positions[k], k));
       if (hitsFixed) return; // fixe Elemente blocken immer — Bewegung verwerfen
 
       if (isFixed(drag.key)) {
-        const collides = others.some(k => overlaps(candidate, drag.key, positions[k], k));
+        const collides = peers.some(k => overlaps(candidate, drag.key, positions[k], k));
         if (collides) return;
         onChange(drag.key, candidate);
         return;
       }
 
-      if (!stacking) { onChange(drag.key, candidate); return; }
+      if (!stacking || optionByKey.get(drag.key)?.free) { onChange(drag.key, candidate); return; }
       // Stapeln erst, wenn die Kachel überwiegend auf einer anderen liegt — ein bloßes Streifen
       // der Kante soll nicht unvermittelt einen Stapel bilden.
-      const stackable = others.filter(k => !isFixed(k));
+      const stackable = peers.filter(k => !isFixed(k));
       const stackPartner = stackable.find(k => overlapRatio(candidate, drag.key, positions[k], k) >= STACK_OVERLAP);
       if (stackPartner) {
         setGuides({});
@@ -219,13 +241,14 @@ export default function PositionCanvas<K extends string>({
   const groups = new Map<string, K[]>();
   for (const key of activeElements) {
     const p = positions[key];
-    const posKey = `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+    const posKey = `${layerOf(key)}:${p.x.toFixed(1)},${p.y.toFixed(1)}`;
     (groups.get(posKey) ?? groups.set(posKey, []).get(posKey)!).push(key);
   }
 
   return (
     <div
       ref={canvasRef}
+      onPointerDown={onSelect && (e => { if (e.target === e.currentTarget) onSelect(null); })}
       className="relative w-full rounded-xl overflow-hidden select-none"
       style={{
         aspectRatio: "16 / 9",
@@ -246,6 +269,7 @@ export default function PositionCanvas<K extends string>({
         ].join(", "),
       }}
     >
+      {backdrop && <div className="absolute inset-0 pointer-events-none" style={{ background: `#000 url(${backdrop}) center / contain no-repeat` }} />}
       {previewSrc && canvasWidth > 0 && (
         <iframe
           src={previewSrc}
@@ -255,6 +279,7 @@ export default function PositionCanvas<K extends string>({
           style={{ width: CANVAS_W, height: CANVAS_H, border: 0, transform: `scale(${canvasWidth / CANVAS_W})`, transformOrigin: "top left" }}
         />
       )}
+      {children}
       {dragging && guides.x !== undefined && (
         <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: `${(guides.x / CANVAS_W) * 100}%`, width: 1, background: "rgba(94,234,212,0.8)", zIndex: 30 }} />
       )}
@@ -275,7 +300,8 @@ export default function PositionCanvas<K extends string>({
             style={{
               left: `${pos.x}%`, top: `${pos.y}%`,
               width: `${boxSize.w}%`, height: `${boxSize.h}%`,
-              zIndex: groupDragging ? 20 : 10,
+              // Kleines über Großem, damit in der Auswahl alles erreichbar bleibt
+              zIndex: groupDragging ? 20 : onSelect ? (selected != null && keys.includes(selected) ? 19 : boxSize.w * boxSize.h > 800 ? 9 : 11) : 10,
               boxShadow: keys.length > 1 ? "0 0 0 1px rgba(20,184,166,0.25)" : undefined,
             }}
           >
@@ -286,8 +312,8 @@ export default function PositionCanvas<K extends string>({
                 <div
                   key={key}
                   onPointerDown={e => startDrag(key, e)}
-                  className={`flex items-center gap-1.5 border px-2 text-[11px] font-medium cursor-grab active:cursor-grabbing transition-shadow ${
-                    dragging === key
+                  className={`group flex items-center gap-1.5 border px-2 text-[11px] font-medium cursor-grab active:cursor-grabbing transition-shadow ${
+                    dragging === key || selected === key
                       ? "bg-teal-500/25 border-teal-400/60 text-teal-100 shadow-lg shadow-teal-500/20"
                       : previewSrc
                         ? option.fixed
@@ -299,8 +325,8 @@ export default function PositionCanvas<K extends string>({
                   }`}
                   style={{ flex: 1, minHeight: 0, touchAction: "none" }}
                 >
-                  {/* Über der echten Vorschau als kleines Etikett, damit der Inhalt darunter sichtbar bleibt. */}
-                  <span className={`flex items-center gap-1 min-w-0 ${previewSrc ? "self-start mt-0.5 rounded bg-black/70 px-1 py-px" : ""}`}>
+                  {/* Über der echten Vorschau als kleines Etikett, damit der Inhalt darunter sichtbar bleibt. Im Editor von OMA Hub Studio nur beim Zeigen und Auswählen, im Stapel immer. */}
+                  <span className={`flex items-center gap-1 min-w-0 ${previewSrc ? "self-start mt-0.5 rounded bg-black/70 px-1 py-px" : ""} ${onSelect && keys.length === 1 && selected !== key && dragging !== key ? "opacity-0 group-hover:opacity-100" : ""}`}>
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{option.label}</span>
                   </span>

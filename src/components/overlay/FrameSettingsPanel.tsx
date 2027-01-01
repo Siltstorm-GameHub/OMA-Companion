@@ -57,6 +57,72 @@ export function GreenscreenSwitch({ value, onChange, scene }: { value: FrameConf
   );
 }
 
+/** Seitenverhältnis des Kamera-Rahmens. */
+export function CameraAspectPicker({ value, onChange }: { value: FrameConfig["aspect"]; onChange: (aspect: FrameConfig["aspect"]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {CAMERA_ASPECTS.map(a => (
+        <button key={a} type="button" aria-pressed={value === a} onClick={() => onChange(a)} className={chip(value === a)}>
+          {a}{a === "9:16" ? " · Hochkant" : a === "1:1" ? " · Quadrat" : ""}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Zweite Zeile im Namensbanner. */
+export function NameSubInput({ value, onChange }: { value: string | null; onChange: (nameSub: string | null) => void }) {
+  return (
+    <input
+      id="frame-name-sub" className="input-glass" maxLength={NAME_SUB_MAX}
+      value={value ?? ""} placeholder="leer = dein Twitch-Kanal, z. B. „Heute: Rocket League“"
+      onChange={e => onChange(e.target.value || null)}
+    />
+  );
+}
+
+/** Einträge der Social-Leiste. */
+export function SocialLinksEditor({ value, onChange }: { value: FrameConfig["socials"]; onChange: (socials: FrameConfig["socials"]) => void }) {
+  const setSocial = (i: number, patch: Partial<FrameConfig["socials"][number]>) => onChange(value.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  return (
+    <div className="space-y-2">
+      {value.map((s, i) => (
+        <div key={i} className="flex gap-2">
+          <select
+            value={s.platform}
+            onChange={e => setSocial(i, { platform: e.target.value as SocialPlatform })}
+            className="input-glass w-36 shrink-0"
+            aria-label="Plattform"
+          >
+            {SOCIAL_PLATFORMS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
+          <input
+            className="input-glass flex-1 min-w-0" maxLength={SOCIAL_HANDLE_MAX} value={s.handle}
+            placeholder={SOCIAL_PLATFORMS.find(p => p.key === s.platform)?.placeholder}
+            onChange={e => setSocial(i, { handle: e.target.value })}
+            aria-label="Name oder Link"
+          />
+          <button
+            type="button" onClick={() => onChange(value.filter((_, j) => j !== i))}
+            className="px-2.5 rounded-lg border border-white/[0.08] text-gray-500 hover:text-rose-300" aria-label="Eintrag entfernen"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      ))}
+      {value.length < SOCIALS_MAX && (
+        <button
+          type="button"
+          onClick={() => onChange([...value, { platform: value.length ? "youtube" : "twitch", handle: "" }])}
+          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-white/[0.08] text-gray-400 hover:text-teal-300"
+        >
+          <Plus className="w-3.5 h-3.5" /> Eintrag hinzufügen
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * Einstellungen der Rahmen-Ebene, die für Spiel und Pause gleich sind: Kamera-Format und -Rahmen,
  * zweite Zeile des Namensbanners, Einträge der Social-Leiste. Position und Größe stehen im Layout.
@@ -68,8 +134,6 @@ export default function FrameSettingsPanel({ value, onChange, scene }: {
 }) {
   const studio = useInStudio();
   const set = (patch: Partial<FrameConfig>) => onChange({ ...value, ...patch });
-  const setSocial = (i: number, patch: Partial<FrameConfig["socials"][number]>) =>
-    set({ socials: value.socials.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
   return (
     <div className="glass rounded-2xl p-5 mb-4 space-y-4">
@@ -80,22 +144,12 @@ export default function FrameSettingsPanel({ value, onChange, scene }: {
           <Camera className="w-3.5 h-3.5 text-teal-300" /> Kamera-Format
           <HelpTip text={studio ? "Seitenverhältnis des Rahmens. Folgt er deiner Kamera, gilt im Spiel deren Form." : "Das Seitenverhältnis deiner Kamera-Quelle in OBS. Passt es nicht, schneidest du die Kamera in OBS zu (Alt + Ziehen am Rand)."} />
         </p>
-        <div className="flex flex-wrap gap-2">
-          {CAMERA_ASPECTS.map(a => (
-            <button key={a} type="button" aria-pressed={value.aspect === a} onClick={() => set({ aspect: a })} className={chip(value.aspect === a)}>
-              {a}{a === "9:16" ? " · Hochkant" : a === "1:1" ? " · Quadrat" : ""}
-            </button>
-          ))}
-        </div>
+        <CameraAspectPicker value={value.aspect} onChange={aspect => set({ aspect })} />
       </div>
 
       <div>
         <label htmlFor="frame-name-sub" className="text-sm text-gray-200 font-medium mb-1.5 block">Zweite Zeile im Namensbanner</label>
-        <input
-          id="frame-name-sub" className="input-glass" maxLength={NAME_SUB_MAX}
-          value={value.nameSub ?? ""} placeholder="leer = dein Twitch-Kanal, z. B. „Heute: Rocket League“"
-          onChange={e => set({ nameSub: e.target.value || null })}
-        />
+        <NameSubInput value={value.nameSub} onChange={nameSub => set({ nameSub })} />
       </div>
 
       <div>
@@ -103,41 +157,7 @@ export default function FrameSettingsPanel({ value, onChange, scene }: {
           Social-Leiste
           <HelpTip text="Die Einträge wechseln sich alle paar Sekunden ab. Die Leiste erscheint, sobald du sie unten einschaltest." />
         </p>
-        <div className="space-y-2">
-          {value.socials.map((s, i) => (
-            <div key={i} className="flex gap-2">
-              <select
-                value={s.platform}
-                onChange={e => setSocial(i, { platform: e.target.value as SocialPlatform })}
-                className="input-glass w-36 shrink-0"
-                aria-label="Plattform"
-              >
-                {SOCIAL_PLATFORMS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-              </select>
-              <input
-                className="input-glass flex-1 min-w-0" maxLength={SOCIAL_HANDLE_MAX} value={s.handle}
-                placeholder={SOCIAL_PLATFORMS.find(p => p.key === s.platform)?.placeholder}
-                onChange={e => setSocial(i, { handle: e.target.value })}
-                aria-label="Name oder Link"
-              />
-              <button
-                type="button" onClick={() => set({ socials: value.socials.filter((_, j) => j !== i) })}
-                className="px-2.5 rounded-lg border border-white/[0.08] text-gray-500 hover:text-rose-300" aria-label="Eintrag entfernen"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-          {value.socials.length < SOCIALS_MAX && (
-            <button
-              type="button"
-              onClick={() => set({ socials: [...value.socials, { platform: value.socials.length ? "youtube" : "twitch", handle: "" }] })}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-white/[0.08] text-gray-400 hover:text-teal-300"
-            >
-              <Plus className="w-3.5 h-3.5" /> Eintrag hinzufügen
-            </button>
-          )}
-        </div>
+        <SocialLinksEditor value={value.socials} onChange={socials => set({ socials })} />
       </div>
     </div>
   );

@@ -29,7 +29,7 @@ export const PAUSE_WIDGET_META: Record<PauseWidgetKey, Meta> = {
   live:      { label: "Gerade live",          icon: Radio,        hint: "Raid-Tipps – nur ohne Turnier" },
 };
 
-const CLIP_WIDGET_META: Record<ClipWidgetKey, Meta> = {
+export const CLIP_WIDGET_META: Record<ClipWidgetKey, Meta> = {
   title:  { label: "Titel",                  icon: Megaphone, hint: "dein Text, im Intro mit Countdown, dazu dein Kanal" },
   player: { label: "Clip-Player & Clip-Info", icon: Monitor,   hint: "Community-Clips mit Titel, Kanal und Spiel darunter" },
   footer: { label: "Fußzeile",               icon: Link2,     hint: "nächstes Event, sonst Link zur App" },
@@ -241,7 +241,7 @@ const CAMERA_VARIANT_META: Record<CameraVariant, { label: string; hint: string }
 };
 
 /** Kleines Schema einer Variante (Kamera, rechte Spalte, Leiste). */
-function VariantSketch({ variant }: { variant: CameraVariant }) {
+export function VariantSketch({ variant }: { variant: CameraVariant }) {
   const cam = "absolute rounded-[3px] border-2 border-teal-400/70 bg-teal-400/10";
   const side = "absolute rounded-[3px] border border-dashed border-white/25";
   return (

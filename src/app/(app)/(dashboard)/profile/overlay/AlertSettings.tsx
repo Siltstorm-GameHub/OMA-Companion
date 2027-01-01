@@ -18,12 +18,12 @@ const sectionTitle = "text-xs font-semibold text-gray-400 uppercase tracking-wid
 const box = "rounded-xl border border-white/[0.06] p-4";
 const LOGIN_URL = `/api/twitch/broadcaster/login?returnTo=${encodeURIComponent("/profile/overlay?tab=alerts")}`;
 
-function sample(type: TwitchEventType): OverlayTwitchEvent {
+export function sample(type: TwitchEventType): OverlayTwitchEvent {
   return { ...SAMPLE_EVENTS[type], id: `preview-${type}`, at: Date.now(), test: true };
 }
 
 /** 1920×1080-Bühne mit dem Overlay-Stil (für „Wie Stil“), auf die verfügbare Breite verkleinert. */
-function Stage({ children, theme, className = "" }: { children: React.ReactNode; theme: OverlayTheme; className?: string }) {
+export function Stage({ children, theme, className = "" }: { children: React.ReactNode; theme: OverlayTheme; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   useEffect(() => {
@@ -57,6 +57,7 @@ export function AlertLookPicker({ value: cfg, onChange: setCfg, theme }: {
   value: AlertConfig; onChange: React.Dispatch<React.SetStateAction<AlertConfig>>; theme: OverlayTheme;
 }) {
   const [run, setRun] = useState(0);
+  const studio = useInStudio();
   const set = <K extends keyof AlertConfig>(key: K, value: AlertConfig[K]) => setCfg(c => ({ ...c, [key]: value }));
   const swatch = (color: string, active: boolean, onClick: () => void) => (
     <button key={color} type="button" onClick={onClick} title={color}
@@ -118,7 +119,7 @@ export function AlertLookPicker({ value: cfg, onChange: setCfg, theme }: {
             <Play className="w-3.5 h-3.5" /> Probehören
           </button>
         </div>
-        <p className="text-[11px] text-gray-500 mt-1">Die Lautstärke stellst du weiter unten ein.</p>
+        {!studio && <p className="text-[11px] text-gray-500 mt-1">Die Lautstärke stellst du weiter unten ein.</p>}
       </div>
     </div>
   );

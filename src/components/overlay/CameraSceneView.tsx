@@ -23,7 +23,7 @@ import { TILE_WIDTH, displayName, type StreamerOverlayPayload } from "./types";
  * Gespräch). Feste Plätze (sceneLayouts.ts):
  *   - solo: großer 16:9-Rahmen mittig, darunter Name, Twitch-Leiste und Socials.
  *   - info: Kamera links, rechts zwei Plätze für die Widgets der Pause, darunter die Leiste.
- *   - chat: wie info, rechts aber der Twitch-Chat im Stil-Rahmen.
+ *   - chat: wie info, rechts aber der Twitch-Chat im Stil-Rahmen (im OMA Hub Studio nur der Rahmen für dessen Multichat).
  * Hintergrund ist der gewählte Pausen-Hintergrund.
  *
  * Ohne Greenscreen ist die Kamera-Fläche ausgespart: Die Kamera liegt in OBS UNTER dem Overlay.
@@ -59,10 +59,10 @@ export default function CameraSceneView({ payload }: { payload: StreamerOverlayP
       <div style={{ position: "absolute", left: rect.x, top: barTop, width: rect.width }}>{bar}</div>
 
       {scene.variant === "info" && <InfoColumn payload={payload} scene={scene} />}
-      {scene.variant === "chat" && <ChatColumn payload={payload} />}
+      {scene.variant === "chat" && (payload.studioChat === undefined ? <ChatColumn payload={payload} /> : payload.studioChat && <ChatFrame />)}
 
       {/* Ohne alles rechts (z. B. „info“ ohne Inhalt) wenigstens den Kanal zeigen. */}
-      {scene.variant === "info" && !hasInfo(payload, scene) && (
+      {(scene.variant === "info" ? !hasInfo(payload, scene) : scene.variant === "chat" && payload.studioChat === false) && (
         <div style={{ position: "absolute", left: CAMERA_SIDE.x, top: CAMERA_SIDE.y, width: CAMERA_SIDE.width, height: CAMERA_SIDE.height, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <span style={{ fontSize: 26, fontWeight: 700, color: THEME_VARS.accent2 }}>{streamer.twitchLogin ?? displayName(streamer)}</span>
         </div>
@@ -177,14 +177,7 @@ function ChatColumn({ payload }: { payload: StreamerOverlayPayload }) {
   const byLogin = new Map(channels.map((c, i) => [c.login, { name: c.name, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length], logo: payload.chatLogos?.[c.login] ?? null }]));
   const multi = channels.length > 1;
   return (
-    <div data-oma-tile style={{
-      position: "absolute", left: CAMERA_SIDE.x, top: CAMERA_SIDE.y, width: CAMERA_SIDE.width, height: CAMERA_SIDE.height, boxSizing: "border-box",
-      ...tileChrome(0.86, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg), overflow: "hidden", display: "flex", flexDirection: "column", padding: "15px 14px 14px",
-    }}>
-      <TopEdge radius={THEME_VARS.radiusLg} />
-      <p data-oma-title style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad, width: "fit-content", margin: "0 0 10px 4px" }}>
-        <MessageSquare size={14} /> Chat
-      </p>
+    <ChatFrame>
       <style>{`@keyframes oma-chat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }`}</style>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 6 }}>
         {messages.length === 0
@@ -193,6 +186,22 @@ function ChatColumn({ payload }: { payload: StreamerOverlayPayload }) {
             </p>
           : messages.slice(-40).map(m => <ChatLine key={m.id} message={m} channel={multi ? byLogin.get(m.channel) : undefined} lite={payload.lite} />)}
       </div>
+    </ChatFrame>
+  );
+}
+
+/** Rahmen im Stil des Overlays. Innen ab x 1398, y 162 (452 × 790) frei: Dort legt das OMA Hub Studio seinen Multichat hin. */
+function ChatFrame({ children }: { children?: React.ReactNode }) {
+  return (
+    <div data-oma-tile style={{
+      position: "absolute", left: CAMERA_SIDE.x, top: CAMERA_SIDE.y, width: CAMERA_SIDE.width, height: CAMERA_SIDE.height, boxSizing: "border-box",
+      ...tileChrome(0.86, "blur(20px) saturate(1.4)", THEME_VARS.radiusLg), overflow: "hidden", display: "flex", flexDirection: "column", padding: "15px 14px 14px",
+    }}>
+      <TopEdge radius={THEME_VARS.radiusLg} />
+      <p data-oma-title style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: THEME_VARS.titleColor, background: THEME_VARS.titleBg, padding: THEME_VARS.titlePad, width: "fit-content", margin: "0 0 10px 4px" }}>
+        <MessageSquare size={14} /> Chat
+      </p>
+      {children}
     </div>
   );
 }

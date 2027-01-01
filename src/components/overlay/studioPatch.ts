@@ -133,6 +133,11 @@ export function withStudioCamera(payload: StreamerOverlayPayload, cam: StudioCam
   };
 }
 
+/** Chat der Kamera-Szene: Im Studio gibt es nur den Multichat, das Overlay zeichnet dann nur dessen Rahmen. */
+export function withStudioChat(payload: StreamerOverlayPayload, chat: boolean | undefined): StreamerOverlayPayload {
+  return chat === undefined ? payload : { ...payload, studioChat: chat };
+}
+
 /* ── Live-Befehle: gelten sofort, bis der Server nachzieht ── */
 
 type Timed<T> = { v: T; at: number };
