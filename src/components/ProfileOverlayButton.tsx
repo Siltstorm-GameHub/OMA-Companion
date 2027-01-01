@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { Tv2, Smartphone } from "@/components/icons";
+import { ChevronRight, Tv2 } from "@/components/icons";
 import { STREAMER_OVERLAY_SETTINGS_PATH } from "@/components/overlay/types";
 
-/** Einstiegspunkte fürs OBS-Overlay — der EINZIGE Ort für Overlay-Link, Einstellungen und
- *  Live-Steuerung (Events verlinken bewusst nicht mehr selbst dorthin). Nur nutzbar, wenn im Profil
+/** Einstieg zur Overlay-Seite (Steuern, Anpassen, In OBS einrichten) — der EINZIGE Ort dafür (Events verlinken bewusst nicht mehr selbst dorthin). Nur nutzbar, wenn im Profil
  *  ein Twitch-Konto hinterlegt ist (Grundvoraussetzung dafür, dass der Link je in einem Stream landet). */
 export default function ProfileOverlayButton({ hasTwitch }: { hasTwitch: boolean }) {
   if (!hasTwitch) {
@@ -17,17 +16,14 @@ export default function ProfileOverlayButton({ hasTwitch }: { hasTwitch: boolean
     );
   }
 
-  const linkClass = "flex items-center gap-2 text-sm px-4 py-3 rounded-2xl border border-line text-gray-300 hover:text-primary-fg hover:border-primary/30 transition-all";
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <Link href={STREAMER_OVERLAY_SETTINGS_PATH} className={linkClass}>
-        <Tv2 className="w-4 h-4 text-primary shrink-0" />
-        OBS-Overlay einrichten
-      </Link>
-      <Link href={`${STREAMER_OVERLAY_SETTINGS_PATH}/live`} className={linkClass}>
-        <Smartphone className="w-4 h-4 text-primary shrink-0" />
-        Live-Steuerung
-      </Link>
-    </div>
+    <Link href={STREAMER_OVERLAY_SETTINGS_PATH} className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-line text-gray-300 hover:text-primary-fg hover:border-primary/30 transition-all">
+      <Tv2 className="w-4 h-4 text-primary shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">Stream-Overlay</span>
+        <span className="block text-xs text-gray-500">Steuern, anpassen und in OBS einrichten</span>
+      </span>
+      <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" />
+    </Link>
   );
 }
