@@ -8,6 +8,8 @@ import {
 import { getOverlayClips } from "@/lib/overlay-clips";
 import { TWITCH_ELEMENT_KEYS, TWITCH_ELEMENT_LABELS, TWITCH_EVENT_TYPES, type TwitchEventType } from "@/components/overlay/twitchTypes";
 import { placeInConfig, studioSceneElements } from "@/components/overlay/studioPatch";
+import { cameraSceneRect } from "@/components/overlay/sceneLayouts";
+import { isGreenscreen } from "@/components/overlay/frames";
 import { recordTestEvent } from "@/lib/twitch-events";
 
 /** Live-Steuerung des eigenen Streamer-Overlays — gemeinsam genutzt von der Webseite
@@ -107,6 +109,8 @@ export async function overlayControlState(userId: string) {
     // Für OMA Hub Studio: Elemente jeder Szene, Texte und Grundstil (Abweichungen je Studio-Szene, siehe studioPatch.ts)
     sceneElements: studioSceneElements(payload, shown.elements, locked),
     texts: { pause: stored.config.pauseText, intro: stored.config.clips.introText, outro: stored.config.clips.outroText },
+    // Platz der Kamera in der Kamera-Szene (px bei 1920×1080) — die App setzt die Kamera dort auf Klick hinein
+    cameraRect: cameraSceneRect(payload.cameraScene.variant, isGreenscreen(payload.frames, "camera") && payload.cameraScene.greenscreenLook === "free"),
     base: { preset: stored.config.theme.preset, background: stored.config.pauseBackground },
     eventOptions, activeEventId: payload.mode === "event" ? payload.eventId : null,
   };

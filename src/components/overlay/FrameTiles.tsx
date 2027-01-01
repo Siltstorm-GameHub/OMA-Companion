@@ -12,7 +12,7 @@ import { useRotatingIndex } from "./motion";
 import { THEME_VARS, accentA } from "./theme";
 import {
   FRAME_ELEMENT_KEYS, SOCIAL_PLATFORMS, cameraSize, frameElementSize, isGreenscreen,
-  type CameraStyle, type FrameConfig, type FrameElementKey, type SocialLink,
+  type CameraStyle, type FrameConfig, type StudioCamera, type FrameElementKey, type SocialLink,
 } from "./frames";
 import { displayName, type OverlayLayout, type OverlayStreamer } from "./types";
 
@@ -34,7 +34,9 @@ export function FrameLayer({ layout, config, streamer, scene }: {
       render={key => {
         switch (key) {
           case "camera": {
-            const { width, height } = cameraSize(layout.elements.camera!, config.aspect);
+            const { cam } = config;
+            if (cam && !cam.cut) return <StudioCameraFrame cam={cam} variant={config.style} />;
+            const { width, height } = cam ? { width: cam.w, height: cam.h } : cameraSize(layout.elements.camera!, config.aspect);
             return isGreenscreen(config, scene)
               ? <GreenscreenFloor width={width} height={height} />
               : <CameraFrame width={width} height={height} variant={config.style} />;
@@ -50,7 +52,7 @@ export function FrameLayer({ layout, config, streamer, scene }: {
 }
 
 /** Innen durchsichtiger Rahmen — die Kamera liegt in OBS darunter. */
-export function CameraFrame({ width, height, variant }: { width: number; height: number; variant: CameraStyle }) {
+export function CameraFrame({ width, height, variant, radius = 0 }: { width: number; height: number; variant: CameraStyle; /** Nur „Ecken“ */ radius?: number }) {
   const box: React.CSSProperties = { position: "relative", width, height, boxSizing: "border-box", pointerEvents: "none" };
   if (variant === "corners") {
     const arm = Math.max(28, Math.round(Math.min(width, height) * 0.12));
@@ -61,10 +63,10 @@ export function CameraFrame({ width, height, variant }: { width: number; height:
     });
     return (
       <div style={box}>
-        <span style={corner({ top: 0, left: 0 }, "4px 0 0 4px")} />
-        <span style={corner({ top: 0, right: 0 }, "4px 4px 0 0")} />
-        <span style={corner({ bottom: 0, left: 0 }, "0 0 4px 4px")} />
-        <span style={corner({ bottom: 0, right: 0 }, "0 4px 4px 0")} />
+        <span style={corner({ top: 0, left: 0, borderTopLeftRadius: radius }, "4px 0 0 4px")} />
+        <span style={corner({ top: 0, right: 0, borderTopRightRadius: radius }, "4px 4px 0 0")} />
+        <span style={corner({ bottom: 0, left: 0, borderBottomLeftRadius: radius }, "0 0 4px 4px")} />
+        <span style={corner({ bottom: 0, right: 0, borderBottomRightRadius: radius }, "0 4px 4px 0")} />
       </div>
     );
   }
@@ -76,6 +78,31 @@ export function CameraFrame({ width, height, variant }: { width: number; height:
   return (
     <div style={{ ...box, ...styles[variant], borderRadius: THEME_VARS.radiusLg, clipPath: variant === "theme" ? THEME_VARS.clip : undefined, overflow: "hidden" }}>
       {variant === "theme" && <TopEdge radius={THEME_VARS.radiusLg} />}
+    </div>
+  );
+}
+
+/** So weit steht der Rahmen über, wenn die Kamera über dem Overlay liegt (sonst verdeckt sie ihn). */
+const OUTSET = 3;
+
+/** Rahmen genau um die Kamera des OMA Hub Studio: dieselbe Größe und Rundung, auch als Kreis. */
+function StudioCameraFrame({ cam, variant }: { cam: StudioCamera; variant: CameraStyle }) {
+  const out = cam.over ? OUTSET : 0;
+  const radius = cam.r > 0 ? cam.r + out : 0;
+  const round = cam.r >= Math.min(cam.w, cam.h) / 4;
+  const place: React.CSSProperties = { position: "absolute", left: -out, top: -out, width: cam.w + 2 * out, height: cam.h + 2 * out, boxSizing: "border-box", borderRadius: radius };
+  const styles: Record<CameraStyle, React.CSSProperties> = {
+    theme: { border: `3px solid ${accentA(0.85)}`, boxShadow: THEME_VARS.shadow, overflow: "hidden" },
+    glow: { border: `3px solid ${THEME_VARS.accent}`, boxShadow: `0 0 26px ${accentA(0.6)}, inset 0 0 22px ${accentA(0.35)}` },
+    clean: { border: "3px solid rgba(255,255,255,0.85)", boxShadow: "0 8px 30px rgba(0,0,0,0.35)" },
+    // Stark gerundete Kameras haben keine Ecken: vier Bögen statt Winkel
+    corners: { border: `4px solid ${THEME_VARS.accent}`, maskImage: "repeating-conic-gradient(from 22.5deg, #000 0 45deg, transparent 45deg 90deg)" },
+  };
+  return (
+    <div style={{ position: "relative", width: cam.w, height: cam.h, pointerEvents: "none" }}>
+      {variant === "corners" && !round
+        ? <div style={{ position: "absolute", left: -out, top: -out }}><CameraFrame width={cam.w + 2 * out} height={cam.h + 2 * out} variant="corners" radius={radius} /></div>
+        : <div style={{ ...place, ...styles[variant] }}>{variant === "theme" && !round && <TopEdge radius={radius} />}</div>}
     </div>
   );
 }
@@ -140,11 +167,18 @@ export function SocialBar({ socials, size }: { socials: SocialLink[]; size: { wi
   );
 }
 
+/** radius: gerundete Kamera im OMA Hub Studio (halbe Breite = Kreis). */
+export type CameraHole = { x: number; y: number; width: number; height: number; radius?: number };
+
 /** Maske für Vollbild-Hintergründe: schneidet das Kamera-Rechteck heraus, damit die Kamera-Quelle
  *  darunter in OBS sichtbar bleibt. */
-export function cameraHoleMask(hole: { x: number; y: number; width: number; height: number } | null): React.CSSProperties {
+export function cameraHoleMask(hole: CameraHole | null): React.CSSProperties {
   if (!hole) return {};
-  const image = "linear-gradient(#000, #000), linear-gradient(#000, #000)";
+  const { width: w, height: h, radius = 0 } = hole;
+  const cut = radius > 0
+    ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${radius}"/></svg>`)}")`
+    : "linear-gradient(#000, #000)";
+  const image = `linear-gradient(#000, #000), ${cut}`;
   const sizeVal = `100% 100%, ${hole.width}px ${hole.height}px`;
   const position = `0 0, ${hole.x}px ${hole.y}px`;
   return {

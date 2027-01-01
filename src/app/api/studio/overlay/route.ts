@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
     state,
     // 2 = die Overlay-Seite nimmt Texte, Elemente, Live-Befehle und Verschieben direkt an (studioBridge.ts)
     // 3 = dazu `place`: Kacheln ohne Platz im Layout lassen sich einschalten
-    direct: 3,
+    // 4 = dazu `cam`: der Kamera-Rahmen folgt der Kamera
+    direct: 4,
   }, { headers: NO_STORE });
 }
 

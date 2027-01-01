@@ -3,6 +3,7 @@
  *   - Texte von Pause, Intro und Outro je Setup oder Szene,
  *   - Elemente, die in einer Szene an oder aus sind (Abweichung vom Layout),
  *   - Live-Befehle (Countdown, nächster Clip, Ausblenden), bis der Server sie auch kennt,
+ *   - wo die Kamera liegt: der Kamera-Rahmen folgt ihr,
  *   - neue Plätze beim Verschieben der Elemente im Studio; gespeichert werden sie im Layout des Streamers.
  * Bewusst ohne React (Server, Overlay und Tests nutzen es).
  */
@@ -15,7 +16,7 @@ import {
   type ElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout, type OverlayScene, type ProfileElementKey, type StreamerOverlayPayload,
 } from "./types";
 import { ALERT_POSITIONS, DEFAULT_TWITCH_POSITIONS, TWITCH_ELEMENT_KEYS, defaultTwitchLayout, type AlertPosition } from "./twitchTypes";
-import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, FRAME_ELEMENT_KEYS, type FrameElementKey } from "./frames";
+import { DEFAULT_FRAME_POSITIONS, DEFAULT_PAUSE_FRAME_POSITIONS, FRAME_ELEMENT_KEYS, type FrameElementKey, type StudioCamera } from "./frames";
 import { CLIP_WIDGET_KEYS, DEFAULT_CAMERA_SLOTS, DEFAULT_PAUSE_SLOTS, PAUSE_WIDGET_KEYS, type ClipWidgetKey, type PauseWidgetKey } from "./sceneLayouts";
 
 /* ── Texte und Elemente je Szene ── */
@@ -68,14 +69,15 @@ function toggleSlots<S extends string>(slots: Partial<Record<PauseWidgetKey, S>>
 }
 
 /** Overlay-Daten mit den Elementen der Studio-Szene. Ausblenden im Spiel läuft über `hidden`, damit Stapel weich wechseln. */
-export function withStudioElements(payload: StreamerOverlayPayload, on: StudioElements): StreamerOverlayPayload {
+export function withStudioElements(payload: StreamerOverlayPayload, on: StudioElements, scene: OverlayScene | null = null): StreamerOverlayPayload {
   if (Object.keys(on).length === 0) return payload;
   const add = Object.fromEntries(Object.entries(on).filter(([, v]) => v)) as StudioElements;
   const common = {
     twitchLayout: toggleEntries(payload.twitchLayout, TWITCH_ELEMENT_KEYS, DEFAULT_TWITCH_POSITIONS, add),
     twitchHidden: toggleHidden(payload.twitchHidden, TWITCH_ELEMENT_KEYS, on),
     frameLayout: toggleEntries(payload.frameLayout, FRAME_ELEMENT_KEYS, DEFAULT_FRAME_POSITIONS, on),
-    pauseFrameLayout: toggleEntries(payload.pauseFrameLayout, FRAME_ELEMENT_KEYS, DEFAULT_PAUSE_FRAME_POSITIONS, on),
+    // Gilt das Studio-Bild dem Spiel, bleibt die Pause unberührt: „Pause für alle“ soll keine Kamera freilegen
+    pauseFrameLayout: scene === "gameplay" ? payload.pauseFrameLayout : toggleEntries(payload.pauseFrameLayout, FRAME_ELEMENT_KEYS, DEFAULT_PAUSE_FRAME_POSITIONS, on),
     pauseLayout: {
       ...payload.pauseLayout, slots: toggleSlots(payload.pauseLayout.slots, DEFAULT_PAUSE_SLOTS, on),
       clips: on.clips ?? payload.pauseLayout.clips, footer: on.footer ?? payload.pauseLayout.footer,
@@ -99,6 +101,35 @@ export function withStudioElements(payload: StreamerOverlayPayload, on: StudioEl
     ...payload, ...common,
     layout: toggleEntries<ProfileElementKey>(payload.layout, PROFILE_ELEMENT_KEYS, DEFAULT_PROFILE_POSITIONS, add),
     profileControl: { ...payload.profileControl, hidden: toggleHidden(payload.profileControl.hidden, PROFILE_ELEMENT_KEYS, on) },
+  };
+}
+
+/* ── Kamera-Rahmen folgt der Kamera ── */
+
+/** undefined = Rahmen steht wie im Layout, null = keine Kamera im Bild (dann auch kein Rahmen). */
+export function sanitizeStudioCamera(raw: unknown): StudioCamera | null | undefined {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const [x, y, w, h] = [r.x, r.y, r.w, r.h].map(v => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 10_000 ? Math.round(v) : NaN));
+  if (![x, y, w, h].every(Number.isFinite) || w < 20 || h < 20) return undefined;
+  const radius = typeof r.r === "number" && r.r > 0 ? Math.min(Math.round(r.r), Math.ceil(Math.min(w, h) / 2)) : 0;
+  return { x, y, w, h, r: radius, over: r.over === true, cut: r.cut === true };
+}
+
+/** Rahmen im Spiel und in der Pause an die Kamera legen — nur, wo er eingeschaltet ist. Die Kamera-Szene hat ihren eigenen. */
+export function withStudioCamera(payload: StreamerOverlayPayload, cam: StudioCamera | null | undefined): StreamerOverlayPayload {
+  if (cam === undefined || !payload.frames) return payload;
+  const follow = (l: OverlayLayout<FrameElementKey>, show: boolean): OverlayLayout<FrameElementKey> => {
+    if (!l.elements.camera) return l;
+    const { camera, ...rest } = l.elements;
+    return { ...l, elements: cam && show ? { ...rest, camera: { ...(camera.cycle ? { cycle: camera.cycle } : {}), x: cam.x / 19.2, y: cam.y / 10.8, w: cam.w } } : rest };
+  };
+  // Freigestellt UNTER dem Overlay verdeckt das Pausenbild die Kamera — dann leuchtet dort auch kein Boden
+  const inPause = !!cam && (cam.over || !cam.cut);
+  return {
+    ...payload, frameLayout: follow(payload.frameLayout, true), pauseFrameLayout: follow(payload.pauseFrameLayout, inPause),
+    frames: cam ? { ...payload.frames, cam, greenscreen: { ...payload.frames.greenscreen, game: cam.cut, pause: cam.cut } } : payload.frames,
   };
 }
 

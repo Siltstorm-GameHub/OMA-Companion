@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  HOLD_MAX_MS, HOLD_MIN_MS, moveInConfig, NO_LIVE, placeInConfig, sanitizeStudioElements, sanitizeStudioMoves, sanitizeStudioTexts, settleStudioLive,
-  studioLivePending, studioSceneElements, takeStudioCommand, withStudioElements, withStudioLive, withStudioTexts,
+  HOLD_MAX_MS, HOLD_MIN_MS, moveInConfig, NO_LIVE, placeInConfig, sanitizeStudioCamera, sanitizeStudioElements, sanitizeStudioMoves, sanitizeStudioTexts, settleStudioLive,
+  studioLivePending, studioSceneElements, takeStudioCommand, withStudioCamera, withStudioElements, withStudioLive, withStudioTexts,
 } from "./studioPatch";
 import { defaultProfileLayout, defaultStreamerEventLayout, parseStreamerConfig, adaptEventLayout } from "./layout";
 import { defaultCameraScene, defaultClipLayout, defaultPauseLayout } from "./sceneLayouts";
 import { defaultTwitchLayout } from "./twitchTypes";
-import { emptyFrameLayout } from "./frames";
+import { emptyFrameLayout, pauseCameraHole } from "./frames";
 import { nextShown } from "./motion";
 import type { StreamerOverlayPayload } from "./types";
 
@@ -37,6 +37,7 @@ test("Studio-Elemente: Szene blendet ein und aus, der Rest bleibt wie im Layout"
   assert.deepEqual(hiddenOf(p), ["community"]);
   assert.deepEqual(p.twitchHidden, ["lastSub"]);
   assert.ok(p.frameLayout.elements.camera && p.pauseFrameLayout.elements.camera);
+  assert.equal(withStudioElements(profile, { camera: true }, "gameplay").pauseFrameLayout.elements.camera, undefined, "Spiel legt in der Pause nichts frei");
   assert.equal(p.pauseLayout.slots.live, undefined);
   assert.equal(p.clipLayout.player, false);
   assert.equal(p.alerts.enabled, false);
@@ -129,4 +130,22 @@ test("Stapel: ausgeblendete Kacheln werden übersprungen", () => {
   assert.equal(nextShown(items, "c", new Set([])), "a");
   assert.equal(nextShown(items, "a", new Set(["b", "c"])), "a");
   assert.equal(nextShown(items, "a", new Set(items)), null);
+});
+
+test("Kamera-Rahmen folgt der Kamera im Studio", () => {
+  const on = withStudioElements(profile, { camera: true });
+  const cam = sanitizeStudioCamera({ x: 960, y: 540, w: 400.4, h: 400, r: 900, over: false, cut: false })!;
+  assert.deepEqual(cam, { x: 960, y: 540, w: 400, h: 400, r: 200, over: false, cut: false });
+  assert.equal(sanitizeStudioCamera({ x: "1", y: 0, w: 100, h: 100 }), undefined);
+  assert.equal(withStudioCamera(on, undefined), on, "ohne Angabe wie im Layout");
+  assert.equal(withStudioCamera(profile, cam).frameLayout.elements.camera, undefined, "ausgeschaltet bleibt aus");
+  const p = withStudioCamera(on, cam);
+  assert.deepEqual(p.frameLayout.elements.camera, { x: 50, y: 50, w: 400 });
+  assert.deepEqual(pauseCameraHole(p.pauseFrameLayout, p.frames), { x: 960, y: 540, width: 400, height: 400, radius: 200 });
+  assert.equal(pauseCameraHole(withStudioCamera(on, { ...cam, over: true }).pauseFrameLayout, { ...p.frames, cam: { ...cam, over: true } }), null, "Kamera liegt schon oben");
+  assert.equal(withStudioCamera(on, null).frameLayout.elements.camera, undefined, "keine Kamera, kein Rahmen");
+  const cut = withStudioCamera(on, { ...cam, cut: true });
+  assert.ok(cut.frames.greenscreen.game && cut.frameLayout.elements.camera);
+  assert.equal(cut.pauseFrameLayout.elements.camera, undefined, "in der Pause verdeckt");
+  assert.equal(profile.frames.cam, undefined, "Original bleibt unverändert");
 });

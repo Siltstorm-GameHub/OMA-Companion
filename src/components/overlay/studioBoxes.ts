@@ -29,6 +29,7 @@ export function studioBoxes(root: ParentNode, served: StreamerOverlayPayload, sh
     const inner = el.lastElementChild as HTMLElement | null;
     const body = (inner?.firstElementChild ?? inner) as HTMLElement | null;
     if (!key || !body) continue;
+    if (key === "camera" && shown.frames?.cam) continue; // folgt der Kamera, von Hand gäbe es nichts zu verschieben
     const labels: Record<string, string> = layer === "event" ? ELEMENT_LABELS : layer === "profile" ? PROFILE_ELEMENT_LABELS : layer === "twitch" ? TWITCH_ELEMENT_LABELS : FRAME_LABELS;
     const scale = layoutEntry(shown, layer, key)?.scale ?? 1;
     boxes.push({

@@ -49,6 +49,19 @@ export type FrameConfig = {
    *  im Spiel freigestellt, im Talk aber mit echtem Hintergrund zu sehen sein wollen. Freigestellt:
    *  kein Kasten und kein Loch im Hintergrund — die Kamera liegt in OBS ÜBER dem Overlay. */
   greenscreen: GreenscreenScenes;
+  /** Nur im OMA Hub Studio: Hier liegt die Kamera wirklich, der Rahmen folgt ihr (studioPatch.ts). Wird nie gespeichert. */
+  cam?: StudioCamera;
+};
+
+/** Kamera im Bild des OMA Hub Studio, px bei 1920×1080. */
+export type StudioCamera = {
+  x: number; y: number; w: number; h: number;
+  /** Rundung der Ecken in px (halbe Breite = Kreis). */
+  r: number;
+  /** Liegt die Kamera über dem Overlay? Dann steht der Rahmen außen um sie herum. */
+  over: boolean;
+  /** Freigestellt: leuchtender Boden statt Kasten. */
+  cut: boolean;
 };
 
 export type GreenscreenScene = "game" | "pause" | "camera";
@@ -118,6 +131,14 @@ export function cameraRect(layout: OverlayLayout<FrameElementKey> | null | undef
   if (!entry) return null;
   const { width, height } = cameraSize(entry, aspect);
   return { x: Math.round((entry.x / 100) * 1920), y: Math.round((entry.y / 100) * 1080), width, height };
+}
+
+/** Aussparung im Pausen-Hintergrund, in der die Kamera zu sehen ist. null = keine: kein Rahmen, oder die Kamera liegt über dem Overlay. */
+export function pauseCameraHole(layout: OverlayLayout<FrameElementKey> | null | undefined, frames: FrameConfig | null | undefined) {
+  if (!frames || isGreenscreen(frames, "pause")) return null;
+  const { cam } = frames;
+  if (!cam) return cameraRect(layout, frames.aspect);
+  return layout?.elements.camera && !cam.over ? { x: cam.x, y: cam.y, width: cam.w, height: cam.h, radius: cam.r } : null;
 }
 
 function cleanText(raw: unknown, max: number): string | null {
