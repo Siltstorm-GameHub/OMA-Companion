@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { pickActiveEvent, rankActiveEvents, chooseActiveEvent, NO_EVENT_CHOICE, runningEventWhere, ENDED_EVENT_STATUSES, isRecentlyCompleted, recentlyCompletedWhere, type ActiveEventCandidate } from "./overlay-active-event";
+import { pickActiveEvent, rankActiveEvents, chooseActiveEvent, NO_EVENT_CHOICE, OVERLAY_BEFORE_MIN, runningEventWhere, ENDED_EVENT_STATUSES, isRecentlyCompleted, recentlyCompletedWhere, type ActiveEventCandidate } from "./overlay-active-event";
 
 const NOW = Date.parse("2026-10-17T20:00:00Z");
 const h = (hours: number) => new Date(NOW + hours * 3600_000);
@@ -13,8 +13,8 @@ const inRange = (v: Date | null, r: Range | undefined) =>
   r === undefined ? true : r === null ? v === null : v !== null && (!r.gte || v >= r.gte) && (!r.lte || v <= r.lte);
 
 /** Gleiche Logik wie der Prisma-Filter, hier gegen ein einzelnes Event ausgewertet. */
-function matchesWhere(e: Ev): boolean {
-  const w = runningEventWhere(NOW);
+function matchesWhere(e: Ev, beforeMin?: number): boolean {
+  const w = runningEventWhere(NOW, beforeMin);
   if (w.status.notIn.includes(e.status)) return false;
   return w.OR.some(c => {
     if ("tournamentStatus" in c && c.tournamentStatus !== e.tournamentStatus) return false;
@@ -40,6 +40,15 @@ describe("Overlay: läuft gerade ein Turnier?", () => {
     assert.ok(matchesWhere(ev("c", "open", "pending", h(0.4))));
     assert.ok(!matchesWhere(ev("d", "open", null, h(-7))));
     assert.ok(!matchesWhere(ev("e", "open", null, h(2))), "erst in 2h → noch nicht");
+  });
+
+  test("Overlay: schon eine Stunde vor dem Start, verdrängt aber kein Event, das gerade stattfindet", () => {
+    assert.ok(matchesWhere(ev("a", "open", null, h(0.95)), OVERLAY_BEFORE_MIN));
+    assert.ok(matchesWhere(ev("b", "open", null, h(0.95), h(4)), OVERLAY_BEFORE_MIN), "auch mit eingetragenem Ende");
+    assert.ok(!matchesWhere(ev("c", "open", null, h(1.1)), OVERLAY_BEFORE_MIN));
+    assert.ok(!matchesWhere(ev("d", "open", null, h(0.95))), "ohne Angabe weiter 30 min");
+    assert.equal(pickActiveEvent([ev("gleich", "open", null, h(0.8)), ev("läuft", "open", null, h(-1.5))], NOW), "läuft");
+    assert.equal(pickActiveEvent([ev("gleich", "open", null, h(0.8))], NOW), "gleich");
   });
 
   test("eingetragenes Ende zählt: mehrtägige bzw. lange Events bleiben bis dahin aktiv", () => {

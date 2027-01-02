@@ -21,7 +21,7 @@ import {
 import { defaultPauseLayout, defaultClipLayout, defaultCameraScene } from "@/components/overlay/sceneLayouts";
 import { EMPTY_CONTROL } from "@/components/overlay/layout";
 import { buildDemoEventState, demoTwitchOverlayState, type DemoFormat } from "@/lib/overlay-demo";
-import { chooseActiveEvent, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
+import { chooseActiveEvent, OVERLAY_BEFORE_MIN, rankActiveEvents, recentlyCompletedWhere, runningEventWhere } from "@/lib/overlay-active-event";
 import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
@@ -526,7 +526,7 @@ export function getStreamerEventCandidates(userId: string): Promise<{ id: string
   return activeEventCache.get(userId, ACTIVE_EVENT_TTL_MS, async () => {
     const now = Date.now();
     // Laufende Events plus frisch abgeschlossene (Siegerehrung, siehe recentlyCompletedWhere).
-    const event = { OR: [runningEventWhere(now), recentlyCompletedWhere(now)] };
+    const event = { OR: [runningEventWhere(now, OVERLAY_BEFORE_MIN), recentlyCompletedWhere(now)] };
     const select = { event: { select: { id: true, title: true, status: true, tournamentStatus: true, startAt: true, completedAt: true } } };
     const [streaming, registered, participant, teams] = await Promise.all([
       prisma.eventCommunityStreamer.findMany({ where: { userId, event }, select }),
@@ -556,7 +556,7 @@ export async function explainStreamerEventMode(userId: string): Promise<EventMod
   const now = Date.now();
   const [events] = await Promise.all([
     prisma.event.findMany({
-      where: { ...runningEventWhere(now), hidden: false },
+      where: { ...runningEventWhere(now, OVERLAY_BEFORE_MIN), hidden: false },
       orderBy: { startAt: "asc" },
       take: 5,
       select: {

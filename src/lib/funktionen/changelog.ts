@@ -38,6 +38,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-02", feature: "obs-overlay", kind: "update",
+    title: "Turnier-Ansicht schon eine Stunde vorher",
+    text: "Streamst du ein Event oder spielst mit, zeigt dein Overlay die Turnier-Ansicht jetzt ab einer Stunde vor dem Start statt erst 30 Minuten vorher. Das gilt in OBS und in OMA Hub Studio. Ein Event, das gerade läuft, behält Vorrang.",
+  },
+  {
     date: "2027-01-02", feature: "omageddon", kind: "fix",
     title: "Controller in den Menüs zuverlässiger",
     text: "Beim Levelaufstieg und am Küchentisch kommst du jetzt mit dem Controller an jeden Knopf, auch ans Verkaufen. Die Auswahl geht nach einem Kauf nicht mehr verloren, und kurze Tastendrücke kommen auch an, wenn das Bild ruckelt.",
