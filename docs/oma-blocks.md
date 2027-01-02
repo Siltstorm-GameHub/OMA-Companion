@@ -37,6 +37,7 @@ Fallende-Blöcke-Puzzle im Games-Hub (`/games`) mit Solo-Highscores und Echtzeit
   verschieben, nach unten ziehen = Soft Drop, nach unten wischen = Hard Drop, nach oben wischen = Hold, tippen links/rechts
   = drehen ↺/↻, tippen auf die Hold-Box = Hold. Gesten laufen über dieselben Eingaben wie Tasten — Replays bleiben gültig.
   Die Wisch-Empfindlichkeit (Stufe 1–5) steuert Zugweg pro Zelle und Mindesttempo für Wischer.
+  Seitliches Abdriften beim Wischen nach unten/oben verschiebt nicht (Richtungserkennung in `gesture-axis.ts`).
 - **Vollbild:** Während einer Runde legt sich das Spiel auf Handys über die ganze App (`FullscreenShell.tsx`). Auf Android
   wird zusätzlich echtes Browser-Vollbild angefordert (einmal pro Runde — wer es verlässt, bleibt draußen); iPhones
   unterstützen das nicht, dort bleibt es beim Overlay. In Versus stehen die Gegner dann als schmale Leiste über dem Feld.

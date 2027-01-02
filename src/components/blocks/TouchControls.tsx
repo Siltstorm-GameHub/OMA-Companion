@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { WIDTH } from "@/lib/blocks/engine";
+import { DragTracker } from "./gesture-axis";
 import type { BlocksRunner } from "./runner";
 import type { Action } from "./settings";
 
@@ -126,7 +127,8 @@ interface Gesture {
   startX: number;
   startY: number;
   startT: number;
-  anchorX: number;
+  /** Entscheidet, ob seitlicher Weg schiebt oder nur Abdriften beim Wischen ist */
+  drag: DragTracker;
   moved: number;
   soft: boolean;
   /** Letzte Positionen für die Wischgeschwindigkeit. */
@@ -172,7 +174,8 @@ export function useBoardGestures(
     capture(e);
     const t = performance.now();
     g.current = {
-      id: e.pointerId, startX: e.clientX, startY: e.clientY, startT: t, anchorX: e.clientX,
+      id: e.pointerId, startX: e.clientX, startY: e.clientY, startT: t,
+      drag: new DragTracker({ t, x: e.clientX, y: e.clientY }),
       moved: 0, soft: false, samples: [{ t, x: e.clientX, y: e.clientY }],
     };
   };
@@ -184,15 +187,12 @@ export function useBoardGestures(
     gest.samples.push({ t, x: e.clientX, y: e.clientY });
     while (gest.samples.length > 2 && t - gest.samples[0].t > 90) gest.samples.shift();
 
-    // Horizontal: pro Zelle Zugweg ein Schritt
-    const { step } = tuning(sensitivity, cssCell);
-    let dx = e.clientX - gest.anchorX;
-    while (Math.abs(dx) >= step) {
-      const dir = dx > 0 ? 1 : -1;
-      tapMove(dir > 0 ? "right" : "left");
-      gest.anchorX += dir * step;
+    // Horizontal: pro Zelle Zugweg ein Schritt — nicht beim Wischen nach unten/oben (gesture-axis.ts)
+    const { step, flick } = tuning(sensitivity, cssCell);
+    const cells = gest.drag.move({ t, x: e.clientX, y: e.clientY }, step, flick);
+    for (let i = 0; i < Math.abs(cells); i++) {
+      tapMove(cells > 0 ? "right" : "left");
       gest.moved++;
-      dx = e.clientX - gest.anchorX;
       buzz(haptics, 4);
     }
 

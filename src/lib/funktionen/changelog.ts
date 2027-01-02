@@ -39,6 +39,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2027-01-02", feature: "blocks", kind: "update",
+    title: "Wischen nach unten bleibt in der Spur",
+    text: "Wischst du am Handy schnell nach unten, rutscht der Stein nicht mehr aus Versehen nach links oder rechts. Hinschieben und fallen lassen klappt weiter in einem Zug.",
+  },
+  {
+    date: "2027-01-02", feature: "blocks", kind: "update",
     title: "Leisere Musik, passende Geräusche",
     text: "Die Musik ist bei gleicher Einstellung nur noch etwa halb so laut. In der Pause läuft sie gedämpft weiter, statt abzubrechen. Alle Geräusche sind neu und auf das Lied gestimmt.",
   },
