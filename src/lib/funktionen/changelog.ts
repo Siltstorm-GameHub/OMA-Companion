@@ -38,6 +38,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-02", feature: "blocks", kind: "update",
+    title: "Leisere Musik, passende Geräusche",
+    text: "Die Musik ist bei gleicher Einstellung nur noch etwa halb so laut. In der Pause läuft sie gedämpft weiter, statt abzubrechen. Alle Geräusche sind neu und auf das Lied gestimmt.",
+  },
+  {
     date: "2027-01-02", feature: "soundtrack", kind: "neu",
     title: "Alle Lieder zum Reinhören",
     text: "Im OMA Hub unter Downloads findest du jetzt unseren Soundtrack. Hör dir alle sieben Lieder an und lade dir deine Favoriten kostenlos beim Original auf Pixabay herunter.",
