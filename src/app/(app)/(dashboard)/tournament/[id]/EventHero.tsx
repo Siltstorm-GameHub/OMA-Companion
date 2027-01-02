@@ -3,6 +3,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import EventSongButton from "@/components/events/EventSongButton";
+import type { SongKey } from "@/lib/music/event-song";
 import GameCover from "@/components/GameCover";
 import ClientTime from "@/components/ClientTime";
 import SeriesIcon from "@/components/SeriesIcon";
@@ -37,10 +39,11 @@ export type EventHeroProps = {
   period: ReturnType<typeof periodInfo> | null;
   /** Aktionsleiste, direkt unter dem Bild in derselben Karte */
   footer?: ReactNode;
+  song: SongKey;
 };
 
 export default function EventHero({
-  event, omaOriginal, heroDate, seriesCtx, statusLabel, statusPill, phase, showCountdown, startsIn, myStatus, date, serverTimeFallback, period, footer,
+  event, omaOriginal, heroDate, seriesCtx, statusLabel, statusPill, phase, showCountdown, startsIn, myStatus, date, serverTimeFallback, period, footer, song,
 }: EventHeroProps) {
   // Kein overflow-hidden an der Karte: das Menü "Mehr" der Aktionsleiste (footer) ragt nach unten heraus.
   // Abgeschnitten (für die runden Ecken) wird nur das Bild.
@@ -106,6 +109,7 @@ export default function EventHero({
               {/* Endet es an einem anderen Tag, gehört das Enddatum dazu */}
               {event.endAt && <> – {berlinDayDiff(date, event.endAt) !== 0 && <>{formatBerlinDate(event.endAt, { weekday: "long", day: "2-digit", month: "long" })} · </>}{formatBerlinTime(event.endAt, { hour: "2-digit", minute: "2-digit" })} Uhr</>}
             </p>
+            <div className="mt-2"><EventSongButton song={song} /></div>
           </div>
           {period && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40" title={`${Math.round(period.progress * 100)} % des Zeitraums vorbei`}>

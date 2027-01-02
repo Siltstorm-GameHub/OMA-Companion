@@ -53,6 +53,7 @@ const wanted = new Set();
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else wanted.add(p); } };
 walk(path.join(pub, "overlay"));
 walk(path.join(pub, "fonts"));
+walk(path.join(pub, "music")); // OMA Chill und Event-Songs (src/lib/music/tracks.ts)
 for (const m of js.matchAll(/["'`(](\/(?:icons|brand|pokale|event-covers|game-covers)\/[\w./ -]+\.(?:png|webp|jpg|svg))/g)) wanted.add(path.join(pub, m[1]));
 // icons.tsx: Pi("datei") → /icons/ui/datei.png
 for (const f of fs.readdirSync(path.join(pub, "icons/ui"))) if (js.includes(`"${f.replace(/\.png$/, "")}"`)) wanted.add(path.join(pub, "icons/ui", f));

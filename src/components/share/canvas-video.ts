@@ -9,7 +9,9 @@
 
 export interface CanvasVideo { width: number; height: number; seconds: number; frame: (ctx: CanvasRenderingContext2D, t: number) => void;
   /** Obergrenze der Datei in MB; lange Videos bekommen dafür eine kleinere Bitrate */
-  maxMb?: number }
+  maxMb?: number;
+  /** Tonspur in der Länge des Videos. Nur wo canRecordSound() gilt, sonst bleibt das Video stumm */
+  sound?: AudioBuffer }
 type Progress = (p: number) => void;
 
 const FPS = 30;
@@ -28,6 +30,15 @@ export function canRecordVideo(): boolean {
 }
 
 export const videoExt = (blob: Blob) => (blob.type.includes("mp4") ? "mp4" : "webm");
+
+const SOUND = { codec: "aac", bitrate: 160_000 } as const;
+
+/** Kann dieser Browser dem Video eine Tonspur geben? (AAC, das nehmen Instagram und TikTok) */
+export async function canRecordSound(): Promise<boolean> {
+  if (!("VideoEncoder" in window) || !("AudioEncoder" in window)) return false;
+  const media = await import("mediabunny");
+  return media.canEncodeAudio(SOUND.codec, { numberOfChannels: 2, sampleRate: 48000, bitrate: SOUND.bitrate }).catch(() => false);
+}
 
 /** Erstellt das Video. null = abgebrochen. */
 export async function recordCanvas(video: CanvasVideo, onProgress: Progress, isCancelled: () => boolean): Promise<Blob | null> {
@@ -67,8 +78,11 @@ async function encode(media: Media, video: CanvasVideo, canvas: HTMLCanvasElemen
   const output = new media.Output({ format: new media.Mp4OutputFormat({ fastStart: "in-memory" }), target });
   const source = new media.CanvasSource(canvas, { codec: "avc", bitrate: bitrateOf(video), keyFrameInterval: 1 });
   output.addVideoTrack(source, { frameRate: FPS });
+  const sound = video.sound && new media.AudioBufferSource(SOUND);
+  if (sound) output.addAudioTrack(sound);
   try {
     await output.start();
+    if (sound && video.sound) { await sound.add(video.sound); sound.close(); }
     const frames = Math.max(1, Math.round(video.seconds * FPS));
     for (let i = 0; i < frames; i++) {
       if (isCancelled()) { await output.cancel(); return null; }

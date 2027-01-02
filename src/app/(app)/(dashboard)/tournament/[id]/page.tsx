@@ -5,6 +5,7 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { eventHasPlacement, eventRewardOf, participationRewardOf } from "@/lib/event-placement";
 import PlaceMedal from "@/components/PlaceMedal";
 import { isOmaOriginal } from "@/lib/oma-original";
+import { eventSong } from "@/lib/music/event-song";
 import { genreMeta } from "@/lib/app-icons";
 import AppIcon from "@/components/AppIcon";
 import type { Metadata } from "next";
@@ -174,7 +175,7 @@ export default async function TournamentDetailPage({
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, fixedGame: true, rules: true, scheduleMode: true, scheduleJson: true, category: true, registrationGateJson: true } },
+      series: { select: { id: true, name: true, icon: true, hidden: true, genre: true, registrationLocked: true, squadId: true, seriesStatConfig: true, discordChannelId: true, pollConfigJson: true, coverImageUrl: true, placementRewardsJson: true, approvalStatus: true, tournamentTemplateJson: true, omaOriginal: true, songKey: true, overlayThemeJson: true, fixedGame: true, rules: true, scheduleMode: true, scheduleJson: true, category: true, registrationGateJson: true } },
       streamingPartners: { include: { partner: { include: { user: { select: { id: true } } } } } },
       blocksTournament: { select: { stage: true } },
       blocksChallenge: { select: { id: true } },
@@ -1261,7 +1262,7 @@ export default async function TournamentDetailPage({
   // ── Kopf: Cover mit Titel, Datum, Status — die Aktionsleiste hängt unten in derselben Karte ──
   const heroNode = (
     <EventHero
-      event={event} omaOriginal={isOmaOriginal(event)} heroDate={heroDate} seriesCtx={seriesCtx}
+      event={event} song={eventSong(event)} omaOriginal={isOmaOriginal(event)} heroDate={heroDate} seriesCtx={seriesCtx}
       statusLabel={statusLabel} statusPill={statusTone.pill} phase={phaseInfo.phase}
       showCountdown={isPrePhase(pagePhase)} startsIn={startsIn} myStatus={forYou ? null : myStatus}
       date={date} serverTimeFallback={serverTimeFallback} period={period}

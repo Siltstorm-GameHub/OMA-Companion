@@ -14,6 +14,7 @@ import {
   type ElementKey, type ProfileElementKey, type LayoutEntry, type LayoutPositions, type OverlayLayout,
   type OverlayControl, type ClipSceneConfig, snapScale, CLIP_SOURCES, type ClipSource, OVERLAY_SCENES, type OverlayScene,
 } from "./types";
+import { musicVolume } from "./sceneMusic";
 import { sanitizeWebOverlay, type WebOverlay } from "./webOverlay";
 import { AUTO_PAUSE_BACKGROUND, isPauseBackground, type PauseBackgroundKey } from "./pauseBackgrounds";
 import { sanitizePauseWidgets, sanitizeClipWidgets, sanitizeCameraScene, type PauseWidgets, type ClipWidgets, type CameraScene } from "./sceneLayouts";
@@ -215,7 +216,7 @@ export type StreamerOverlayConfig = {
   sceneTransitions: boolean;
 };
 
-export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, mature: true, introText: null, outroText: null };
+export const DEFAULT_CLIP_CONFIG: ClipSceneConfig = { source: "all", muted: true, mature: true, music: 0, introText: null, outroText: null };
 
 export function sanitizeClipConfig(raw: unknown, base: ClipSceneConfig = DEFAULT_CLIP_CONFIG): ClipSceneConfig {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -223,6 +224,7 @@ export function sanitizeClipConfig(raw: unknown, base: ClipSceneConfig = DEFAULT
     source: CLIP_SOURCES.includes(r.source as ClipSource) ? r.source as ClipSource : base.source,
     muted: typeof r.muted === "boolean" ? r.muted : base.muted,
     mature: typeof r.mature === "boolean" ? r.mature : base.mature,
+    music: musicVolume(r.music, base.music),
     introText: "introText" in r ? sanitizePauseText(r.introText) : base.introText,
     outroText: "outroText" in r ? sanitizePauseText(r.outroText) : base.outroText,
   };

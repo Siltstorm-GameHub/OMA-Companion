@@ -57,5 +57,5 @@ graphify-out/
 # Erzeugte Wallpaper (werden über /admin/downloads hochgeladen)
 /wallpapers/
 
-# Gerenderter Soundtrack (npx tsx scripts/soundtrack/render.ts)
+# Originale der Musikstücke, für die App aufbereitet liegen sie in public/music
 /soundtrack/

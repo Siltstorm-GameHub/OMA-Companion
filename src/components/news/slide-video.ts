@@ -1,10 +1,11 @@
-import { recordCanvas } from "@/components/share/canvas-video";
+import { canRecordSound, recordCanvas } from "@/components/share/canvas-video";
+import { renderTrack, TRACKS } from "@/lib/music/tracks";
 import { NEWS_FORMATS, type NewsFormat } from "@/lib/news/types";
 
 /**
  * Folien-Video im Browser — ohne Server-Rendering und ohne Kosten: Folien-PNGs werden auf einem Canvas
  * mit Überblendung und leichtem Zoom gezeichnet, canvas-video.ts macht daraus eine MP4
- * (5 s je Folie). Der Tab muss dabei geöffnet bleiben. Stumm — Musik kommt beim Hochladen dazu.
+ * (5 s je Folie). Der Tab muss dabei geöffnet bleiben. Auf Wunsch mit „OMA Chill“ als Musik.
  * Genutzt von NewsVideoExport (Admin) und NewsVideoShare („Als Video teilen“).
  */
 
@@ -12,13 +13,18 @@ import { NEWS_FORMATS, type NewsFormat } from "@/lib/news/types";
 export const SLIDE_SECONDS = 5;
 const FADE_SECONDS = 0.6;
 
-/** Lädt die Folienbilder und erstellt das Video. null = abgebrochen. */
+/** Lädt die Folienbilder und erstellt das Video. null = abgebrochen. `silent`: Musik war gewünscht, der Browser kann aber keine Tonspur. */
 export async function recordSlideVideo(
-  urls: string[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean,
-): Promise<Blob | null> {
-  const images = await Promise.all(urls.map(loadImage));
+  urls: string[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean, music: boolean,
+): Promise<{ blob: Blob; silent: boolean } | null> {
+  const withSound = music && await canRecordSound();
+  const [images, sound] = await Promise.all([
+    Promise.all(urls.map(loadImage)),
+    withSound ? renderTrack(TRACKS.chill, urls.length * SLIDE_SECONDS) : undefined,
+  ]);
   if (isCancelled()) return null;
-  return record(images, format, onProgress, isCancelled);
+  const blob = await record(images, format, onProgress, isCancelled, sound);
+  return blob && { blob, silent: music && !withSound };
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -31,7 +37,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 async function record(
-  images: HTMLImageElement[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean,
+  images: HTMLImageElement[], format: NewsFormat, onProgress: (p: number) => void, isCancelled: () => boolean, sound?: AudioBuffer,
 ): Promise<Blob | null> {
   const { width, height } = NEWS_FORMATS[format];
   const total = images.length * SLIDE_SECONDS;
@@ -60,5 +66,5 @@ async function record(
     ctx.fillRect(0, height - 6, width * Math.min(1, t / total), 6);
   };
 
-  return recordCanvas({ width, height, seconds: total, frame }, onProgress, isCancelled);
+  return recordCanvas({ width, height, seconds: total, frame, sound }, onProgress, isCancelled);
 }

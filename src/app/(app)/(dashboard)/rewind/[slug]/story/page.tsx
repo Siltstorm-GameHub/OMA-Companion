@@ -23,6 +23,7 @@ export default async function RewindStoryPage({ params }: { params: Promise<{ sl
   return (
     <NewsStoryPlayer
       slides={data.slides}
+      music
       title={`Rewind #${data.number} · ${data.label}`}
       backHref="/rewind"
       completeUrl={me ? `/api/news/${slug}/complete` : undefined}

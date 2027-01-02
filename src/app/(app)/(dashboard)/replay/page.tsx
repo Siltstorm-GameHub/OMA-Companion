@@ -19,6 +19,7 @@ export default async function ReplayPage() {
   return (
     <NewsStoryPlayer
       slides={slides}
+      music
       title={`Dein Replay · KW ${data.week}`}
       backHref="/dashboard"
       seenCookie={{ name: WEEK_STORY_SEEN_COOKIE, value: data.weekKey }}

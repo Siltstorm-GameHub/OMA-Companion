@@ -11,7 +11,7 @@ import { recordSlideVideo, SLIDE_SECONDS } from "./slide-video";
  * Die Folien kommen als PNG von /api/news/<slug>/slide (öffentliche Fassung), werden auf einem
  * Canvas mit Überblendung und leichtem Zoom gezeichnet und zu einer MP4 kodiert (canvas-video.ts).
  * Rund 5 s je Folie; der Tab muss beim Erstellen geöffnet bleiben.
- * Das Video ist stumm; Musik kommt beim Hochladen aus der Musikbibliothek von Instagram/TikTok/YouTube.
+ * Auf Wunsch mit „OMA Chill“ als Musik; ohne lässt sich beim Hochladen welche aus der Musikbibliothek wählen.
  */
 export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) => `/api/news/${slug}/slide?i=${i}&format=${f}`, fileBase = `oma-rewind-${slug}`, note, formats = ["portrait", "landscape"] }: {
   slug: string;
@@ -28,6 +28,7 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
   const [busy, setBusy] = useState<NewsFormat | null>(null);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
+  const [music, setMusic] = useState(true);
   const cancelled = useRef(false);
 
   async function run(format: NewsFormat) {
@@ -42,15 +43,16 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
     try {
       setStatus("Folien werden geladen, dann wird das Video erstellt – Tab bitte geöffnet lassen …");
       const urls = Array.from({ length: slideCount }, (_, i) => slideUrl(i, format));
-      const blob = await recordSlideVideo(urls, format, p => setProgress(p), () => cancelled.current);
-      if (!blob) { setStatus("Abgebrochen."); return; }
+      const result = await recordSlideVideo(urls, format, p => setProgress(p), () => cancelled.current, music);
+      if (!result) { setStatus("Abgebrochen."); return; }
+      const { blob, silent } = result;
       const ext = videoExt(blob);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${fileBase}-${format === "portrait" ? "hochformat" : "querformat"}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-      setStatus(ext === "mp4" ? "Fertig – das Video wurde heruntergeladen." : "Fertig (WebM). Für Instagram ggf. in MP4 umwandeln – oder in Chrome erneut exportieren.");
+      setStatus((silent ? "Dein Browser kann dem Video keinen Ton geben. " : "") + (ext === "mp4" ? "Fertig – das Video wurde heruntergeladen." : "Fertig (WebM). Für Instagram ggf. in MP4 umwandeln – oder in Chrome erneut exportieren."));
     } catch (err) {
       console.error("[news] Video-Export", err);
       setStatus("Export fehlgeschlagen. Bitte in einem aktuellen Chrome oder Edge erneut versuchen.");
@@ -63,8 +65,12 @@ export default function NewsVideoExport({ slug, slideCount, slideUrl = (i, f) =>
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">
-        {slideCount} Folien · ca. {seconds} Sekunden · ohne Ton (Musik beim Hochladen hinzufügen). {note ?? "Öffentliche Fassung: ohne „Dein Monat“, wer Bildkarten abgeschaltet hat, erscheint als „Mitglied“."}
+        {slideCount} Folien · ca. {seconds} Sekunden. {note ?? "Öffentliche Fassung: ohne „Dein Monat“, wer Bildkarten abgeschaltet hat, erscheint als „Mitglied“."}
       </p>
+      <label className="flex min-h-11 items-center gap-2 text-sm text-fg">
+        <input type="checkbox" checked={music} disabled={!!busy} onChange={e => setMusic(e.target.checked)} className="size-4 accent-primary" />
+        Mit Musik („OMA Chill“)
+      </label>
       <div className="flex flex-wrap gap-2">
         {formats.map(f => (
           <button key={f} type="button" disabled={!!busy} onClick={() => run(f)}

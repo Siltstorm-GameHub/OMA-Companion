@@ -6,7 +6,8 @@ import { LiveMembersTile } from "./ProfileOverlayView";
 import { TwitchGlyph } from "./tiles";
 import PauseBackground from "./PauseBackground";
 import { resolvePauseBackground } from "./pauseBackgrounds";
-import { ClipCaption, ClipScreen, Countdown, useClipLoop } from "./ClipPlayer";
+import { ClipCaption, ClipScreen, Countdown, useCardSound, useClipLoop } from "./ClipPlayer";
+import { cardSoundVolume } from "./sceneMusic";
 import {
   DEFAULT_INTRO_TEXT, DEFAULT_OUTRO_TEXT, DEFAULT_PAUSE_TEXT, displayName, TILE_WIDTH,
   type StreamerOverlayPayload,
@@ -28,6 +29,7 @@ export default function ClipLoopView({
   const { streamer, lite, clips: config } = payload;
   // Im Outro jede Zwischenkarte groß: kurz vor Schluss zählt der Hinweis auf die App mehr als Tempo.
   const loop = useClipLoop({ userId, token, mature: config.mature, clipSkip: payload.clipSkip, alwaysFullCard: variant === "outro", enabled: payload.clipLayout.player });
+  useCardSound(loop, cardSoundVolume(variant, payload));
   const countdownUntil = variant === "intro" ? payload.countdownUntil : null;
 
   const headline = variant === "intro" ? config.introText ?? DEFAULT_INTRO_TEXT

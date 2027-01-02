@@ -15,7 +15,7 @@ const REFRESH_MS = 10 * 60_000;
  * Szene "Rewind" des Streamer-Overlays (&scene=rewind): die neueste Monatsausgabe in der öffentlichen
  * Fassung als Endlosschleife im Querformat 1920×1080 — als Intro, Pause oder Outro in OBS.
  * Lädt live aus /api/news/latest (kein Video nötig) und bleibt so automatisch aktuell, z. B. wenn
- * der Clip des Monats ausgewertet wurde. Ton gibt es keinen; Musik steuert der Streamer in OBS.
+ * der Clip des Monats ausgewertet wurde. Musik spielt auf Wunsch der StreamerOverlayClient (sceneMusic.ts).
  */
 export default function NewsOverlayView({ src = "/api/news/latest" }: { src?: string }) {
   const [issue, setIssue] = useState<NewsIssueData | null | undefined>(undefined);

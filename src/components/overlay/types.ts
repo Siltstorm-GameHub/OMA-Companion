@@ -3,6 +3,7 @@
  * "use client" und ohne React-Abhängigkeit, damit auch Server-Code (Streams, Layout-Parser,
  * Speichern der Einstellungen) dieselben Definitionen nutzt.
  */
+import type { SongKey } from "@/lib/music/event-song";
 import type { SeriesRankingRow } from "@/lib/seriesRanking";
 import type { PauseWidgets, ClipWidgets, CameraScene } from "./sceneLayouts";
 import type { TwitchElementKey, OverlayTwitch, AlertConfig } from "./twitchTypes";
@@ -99,6 +100,8 @@ export type EventOverlayState = {
   completedAt: string | null;
   /** Overlay-Look des Events bzw. seiner Reihe — null = keiner (siehe eventLook.ts). */
   look?: EventLook | null;
+  /** Event-Song für Intro, Pause und Siegerehrung (lib/music/event-song.ts) — fehlt bei älteren Servern. */
+  song?: SongKey;
   /** Eventreihe des Events (für eigene Design-Regeln je Reihe, siehe themeRules.ts). */
   seriesId?: string | null;
   /** Endergebnis fürs Overlay (Siegerehrung) — null, solange das Event nicht abgeschlossen ist. */
@@ -351,6 +354,8 @@ export type ClipSceneConfig = {
   muted: boolean;
   /** Clips mit Alters-Hinweis (Spiele ab 18, gekennzeichnete Kanäle) im eigenen Overlay zeigen, Standard an. */
   mature: boolean;
+  /** Lautstärke der OMA-Musik in Pause, Intro, Outro und Rewind, 0 bis 100. Standard 0 = aus. */
+  music: number;
   /** Eigener Text der Intro- bzw. Outro-Szene, null = Standardtext. */
   introText: string | null;
   outroText: string | null;

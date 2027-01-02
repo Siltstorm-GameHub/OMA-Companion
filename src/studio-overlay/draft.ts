@@ -64,7 +64,7 @@ export function previewPayload({ payload: seed, profile }: PreviewSeed, d: Draft
     streamer: seed.streamer, raidTips: seed.raidTips, communityChat: seed.communityChat, chatLogos: seed.chatLogos,
     pauseText: d.pauseText, lite: d.lite, sceneTransitions: false, scene: view.scene,
     pauseBackground: resolvePauseBackground(d.pauseBackground, d.theme.preset),
-    clips: { ...d.clips, muted: true }, // die Vorschau bleibt still
+    clips: { ...d.clips, muted: true, music: 0 }, // die Vorschau bleibt still
     countdownUntil: null, clipSkip: null, pauseLayout: d.pauseLayout, clipLayout: d.clipLayout, cameraScene: d.cameraScene,
     together: d.togetherHint && (view.scene === "gameplay" || view.scene === "camera") ? { partners: ["PixelPilot"], channels: [], link: "oma-app.de/z/beispiel" } : null, togetherHint: d.togetherHint, statusHint: d.statusHint,
     twitch: demoTwitchOverlayState(d.followGoal), twitchLayout: d.twitchLayout, twitchHidden: [], alerts: d.alerts,

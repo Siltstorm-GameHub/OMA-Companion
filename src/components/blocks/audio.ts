@@ -2,46 +2,29 @@
 // ============================================
 // OMA Blocks — Musik und Soundeffekte
 // ============================================
-// Alles wird im Browser berechnet — keine Audiodateien, keine Rechtefragen (Streams!).
-// Das Stück steht in song.ts, die Instrumente in lib/music/synth.ts. Sie werden nach dem ersten Klick einmal berechnet und
-// danach nur noch abgespielt. Die Stufe (0–3) folgt dem Level (Versus startet auf Stufe 2), das Tempo zieht mit dem Level an.
-// Wird das Feld eng („Gefahr“), treiben Bass und Bassdrum durch. Neue Schichten setzen zum nächsten Takt ein, Gefahr zum
-// nächsten Schlag. Ein Lookahead-Scheduler plant die Noten ~120 ms im Voraus.
+// Musik: „Liquid Drum and Bass“ als Datei (lib/music/tracks.ts), läuft in der Schleife. Mit dem Level wird sie etwas
+// schneller, und wird das Feld eng („Gefahr“), zieht sie noch einmal an. Die Geräusche werden im Browser berechnet.
 
-import { isDrumId, RELEASE, synth, type InstrumentId } from "@/lib/music/synth";
-import { BLOCKS_DRUMS, BLOCKS_MELODIC, nearestRoot, rootsFor, stepNotes, type BlocksNote } from "./song";
+import { loadTrack, loopSource, TRACKS } from "@/lib/music/tracks";
 
 type Wave = OscillatorType;
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-/** Rechenrate der Instrumente; reicht für den Klang und hält das Berechnen kurz */
-const SAMPLE_RATE = 32000;
 /** Gesamtlautstärke der Musik, abgestimmt auf die Geräusche */
-const MUSIC_LEVEL = 0.5;
-/** Hallanteil */
-const WET: Partial<Record<InstrumentId, number>> = { epiano: 0.2, pluck: 0.22, marimba: 0.24, guitar: 0.18, snare: 0.12, clap: 0.18, rim: 0.2, tom: 0.18, crash: 0.2 };
-const LOOKAHEAD = 0.12;
-const TICK_MS = 25;
+const MUSIC_LEVEL = 0.6;
 
 export type ClearSound = { lines: number; spin: "none" | "mini" | "full"; combo: number; b2b: boolean; perfectClear: boolean };
 
-/** Stufe 0–3 aus dem Level. */
-export function intensityForLevel(level: number, versus: boolean): number {
-  const byLevel = level >= 7 ? 3 : level >= 4 ? 2 : level >= 2 ? 1 : 0;
-  return versus ? Math.max(2, byLevel) : byLevel;
-}
-
-/** Tempo in BPM: zieht mit dem Level an, gedeckelt. */
-export function bpmForLevel(level: number): number {
-  return Math.min(152, 108 + (Math.max(1, level) - 1) * 3);
+/** Abspieltempo: je Level ein halbes Prozent schneller (gedeckelt), bei Gefahr 3 % obendrauf. Mehr verstimmt das Stück hörbar. */
+export function musicRate(level: number, danger: boolean): number {
+  return 1 + Math.min(0.06, (Math.max(1, level) - 1) * 0.005) + (danger ? 0.03 : 0);
 }
 
 class BlocksAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private musicBus: GainNode | null = null;
-  private musicFilter: BiquadFilterNode | null = null;
   private sfxBus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
 
@@ -49,17 +32,13 @@ class BlocksAudio {
   private sfxVol = 0.6;
   private playing = false;
   private hidden = false;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private step = 0;
-  private nextTime = 0;
   private level = 1;
-  private versus = false;
   private danger = false;
-  /** Stufe und Gefahr, wie sie gerade klingen */
-  private heard = { intensity: 0, danger: false };
-  private samples = new Map<string, AudioBuffer>();
-  private samplesState: "leer" | "rechnet" | "fertig" = "leer";
-  private room: ConvolverNode | null = null;
+  private track: AudioBuffer | null = null;
+  private loading = false;
+  private source: AudioBufferSourceNode | null = null;
+  /** Eine Runde läuft oder pausiert: Die Musik gehört dazu, auch wenn die Datei erst noch lädt */
+  private round = false;
 
   // ── Einrichtung ──
 
@@ -82,17 +61,9 @@ class BlocksAudio {
     master.gain.value = 0.9;
     master.connect(comp);
 
-    const musicFilter = ctx.createBiquadFilter();
-    musicFilter.type = "lowpass";
-    musicFilter.frequency.value = 9000;
-    musicFilter.connect(master);
     const musicBus = ctx.createGain();
     musicBus.gain.value = 0;
-    musicBus.connect(musicFilter);
-
-    const room = ctx.createConvolver();
-    room.buffer = smallRoom(ctx);
-    room.connect(musicBus);
+    musicBus.connect(master);
 
     const sfxBus = ctx.createGain();
     sfxBus.gain.value = this.sfxVol;
@@ -105,8 +76,6 @@ class BlocksAudio {
     this.ctx = ctx;
     this.master = master;
     this.musicBus = musicBus;
-    this.musicFilter = musicFilter;
-    this.room = room;
     this.sfxBus = sfxBus;
     this.noise = noise;
 
@@ -131,21 +100,15 @@ class BlocksAudio {
     if (this.musicVol > 0) this.prepare();
   }
 
-  /** Instrumente vorberechnen, immer nur einen Klang am Stück, damit nichts hakt */
+  /** Lied laden; schlägt es fehl, klappt es beim nächsten Anlass */
   private prepare(): void {
     const ctx = this.ctx;
-    if (!ctx || this.samplesState !== "leer") return;
-    this.samplesState = "rechnet";
-    const todo = [...BLOCKS_DRUMS, ...BLOCKS_MELODIC].flatMap((inst) => rootsFor(inst).map((root) => ({ inst, root })));
-    let i = 0;
-    const next = () => {
-      const { inst, root } = todo[i++], data = synth(inst, root, SAMPLE_RATE, 0, 1.6), buffer = ctx.createBuffer(1, data.length, SAMPLE_RATE);
-      buffer.getChannelData(0).set(data);
-      this.samples.set(inst + root, buffer);
-      if (i < todo.length) setTimeout(next, 0);
-      else this.samplesState = "fertig";
-    };
-    setTimeout(next, 0);
+    if (!ctx || this.track || this.loading) return;
+    this.loading = true;
+    loadTrack(ctx, TRACKS.blocks)
+      .then((buffer) => { this.track = buffer; this.startSource(); })
+      .catch((err) => console.warn("[blocks] Musik", err))
+      .finally(() => { this.loading = false; });
   }
 
   /** Lautstärken 0..1 (0 = aus). */
@@ -154,54 +117,45 @@ class BlocksAudio {
     this.sfxVol = Math.max(0, Math.min(1, sfx));
     if (this.sfxBus && this.ctx) this.sfxBus.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.05);
     this.applyMusicGain();
-    if (this.musicVol === 0) this.stopScheduler();
-    else if (this.playing) this.startScheduler();
+    if (this.musicVol > 0 && this.round) this.startSource();
   }
 
   // ── Musik ──
 
   /** Neues Stück von vorn (Rundenstart). */
-  musicStart(versus: boolean): void {
-    this.versus = versus;
+  musicStart(): void {
+    this.stopSource();
     this.level = 1;
     this.danger = false;
-    this.step = 0;
-    this.heard = { intensity: intensityForLevel(1, versus), danger: false };
+    this.round = true;
     this.playing = true;
-    const ctx = this.ensure();
-    if (!ctx) return;
-    this.nextTime = ctx.currentTime + 0.06;
+    if (!this.ensure()) return;
     this.applyMusicGain();
-    this.applyFilter();
-    if (this.musicVol > 0) this.startScheduler();
+    if (this.musicVol > 0) this.startSource();
   }
 
   /** Pause/Weiter — das Stück läuft an derselben Stelle weiter. */
   musicPause(paused: boolean): void {
-    if (paused === !this.playing) return;
+    if (!this.round || paused === !this.playing) return;
     this.playing = !paused;
     this.applyMusicGain();
-    if (paused) this.stopScheduler();
-    else if (this.musicVol > 0) {
-      if (this.ctx) this.nextTime = this.ctx.currentTime + 0.08;
-      this.startScheduler();
-    }
+    this.applyRate();
   }
 
   musicStop(): void {
+    this.round = false;
     this.playing = false;
     this.danger = false;
     this.applyMusicGain();
-    this.stopScheduler();
+    this.stopSource();
   }
 
   /** Level und Gefahr (Feld fast voll / viel eingehender Garbage). */
   setState(level: number, danger: boolean): void {
+    if (level === this.level && danger === this.danger) return;
     this.level = level;
-    if (danger !== this.danger) {
-      this.danger = danger;
-      this.applyFilter();
-    }
+    this.danger = danger;
+    this.applyRate();
   }
 
   private applyMusicGain(): void {
@@ -210,66 +164,29 @@ class BlocksAudio {
     this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, this.playing ? 0.12 : 0.06);
   }
 
-  private applyFilter(): void {
-    if (!this.ctx || !this.musicFilter) return;
-    this.musicFilter.frequency.setTargetAtTime(this.danger ? 14000 : 9000, this.ctx.currentTime, 0.3);
+  /** In der Pause steht das Stück still (Tempo 0), sobald es ausgeblendet ist */
+  private applyRate(): void {
+    if (!this.ctx || !this.source) return;
+    const now = this.ctx.currentTime, rate = this.source.playbackRate;
+    rate.cancelScheduledValues(now);
+    if (this.playing) rate.setTargetAtTime(musicRate(this.level, this.danger), now, rate.value === 0 ? 0.001 : 0.4);
+    else rate.setValueAtTime(0, now + 0.3);
   }
 
-  private startScheduler(): void {
-    if (this.timer || !this.ctx) return;
-    this.prepare();
-    this.timer = setInterval(this.tick, TICK_MS);
-    this.tick();
+  private startSource(): void {
+    const { ctx, musicBus } = this;
+    if (!ctx || !musicBus || this.source || !this.round) return;
+    if (!this.track) { this.prepare(); return; }
+    this.source = loopSource(ctx, this.track, TRACKS.blocks);
+    this.source.playbackRate.value = this.playing ? musicRate(this.level, this.danger) : 0;
+    this.source.connect(musicBus);
+    this.source.start();
   }
 
-  private stopScheduler(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-  }
-
-  private stepDur(): number {
-    return 60 / bpmForLevel(this.level) / 4;
-  }
-
-  private tick = () => {
-    const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running" || this.samplesState !== "fertig") return;
-    // Nach einem Hänger (Tab im Hintergrund) nicht alles auf einmal nachspielen.
-    if (this.nextTime < ctx.currentTime - 0.2) this.nextTime = ctx.currentTime + 0.05;
-    while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
-      if (!this.hidden) this.scheduleStep(this.step, this.nextTime);
-      this.nextTime += this.stepDur();
-      this.step++;
-    }
-  };
-
-  private scheduleStep(step: number, t: number): void {
-    if (step % 16 === 0) this.heard.intensity = intensityForLevel(this.level, this.versus);
-    if (step % 4 === 0) this.heard.danger = this.danger;
-    const d = this.stepDur();
-    for (const n of stepNotes(step, this.heard)) this.play(n, t, n.len * d);
-  }
-
-  private play(n: BlocksNote, t: number, len: number): void {
-    const ctx = this.ctx, root = nearestRoot(n.inst, n.note), buffer = this.samples.get(n.inst + root);
-    if (!ctx || !this.musicBus || !this.room || !buffer) return;
-    const src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner(), wet = WET[n.inst];
-    src.buffer = buffer;
-    src.playbackRate.value = 2 ** ((n.note - root) / 12);
-    // Niemand spielt immer genau gleich laut
-    g.gain.value = n.vol * (0.9 + Math.random() * 0.1);
-    pan.pan.value = n.pan;
-    src.connect(g).connect(pan).connect(this.musicBus);
-    if (wet) {
-      const send = ctx.createGain();
-      send.gain.value = wet;
-      pan.connect(send).connect(this.room);
-    }
-    src.start(t);
-    if (isDrumId(n.inst)) return;
-    const release = RELEASE[n.inst] ?? 0.1;
-    g.gain.setTargetAtTime(0, t + len, release);
-    src.stop(t + len + release * 6);
+  private stopSource(): void {
+    if (!this.ctx || !this.source) return;
+    this.source.stop(this.ctx.currentTime + 0.3);
+    this.source = null;
   }
 
   // ── Klangbausteine ──
@@ -420,21 +337,6 @@ class BlocksAudio {
       this.tone("square", midiHz(n), r.t + dt, dt >= 0.55 ? 0.45 : 0.11, 0.05, r.bus),
     );
   }
-}
-
-/** Nachhall eines kleinen Raums */
-function smallRoom(ctx: AudioContext): AudioBuffer {
-  const n = Math.round(ctx.sampleRate * 0.9), buffer = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const data = buffer.getChannelData(c);
-    let soft = 0;
-    for (let i = 0; i < n; i++) {
-      const x = i / n;
-      soft += (Math.random() * 2 - 1 - soft) * (0.6 - 0.45 * x);
-      data[i] = i < ctx.sampleRate * 0.01 ? 0 : soft * (1 - x) ** 3;
-    }
-  }
-  return buffer;
 }
 
 /** Ein gemeinsamer Audio-Kontext für die ganze Seite. */

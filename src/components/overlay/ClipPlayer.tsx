@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BRAND_LOGO } from "@/lib/brand";
+import { CARD_SOUNDS } from "@/lib/music/tracks";
 import { TwitchGlyph } from "./tiles";
 import { mergeClips, resumeIndex } from "./clip-order";
 import type { OverlayClip } from "./types";
@@ -136,6 +137,23 @@ export function useClipLoop({
 
   const next = () => { setIndex(i => i + 1); setRun(r => r + 1); setPhase("card"); };
   return { clips, current, phase, index, run, host, fullCard, videoUrl: loaded?.url ?? null, next };
+}
+
+/** Kurzer Klang zu jeder Zwischenkarte: Schlussakkord zur großen Logo-Karte, sonst ein knapper Einsatz. `volume` 0 = still. */
+export function useCardSound({ current, phase, run, fullCard }: ClipLoop, volume: number): void {
+  const played = useRef(-1);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const due = volume > 0 && phase === "card" && !!current;
+  useEffect(() => {
+    if (!due || played.current === run) return;
+    played.current = run;
+    audio.current?.pause();
+    const a = new Audio(fullCard ? CARD_SOUNDS.logo : CARD_SOUNDS.short);
+    a.volume = volume;
+    audio.current = a;
+    a.play().catch(() => { /* ohne Ton-Erlaubnis im Browser bleibt es still, in OBS gibt es sie immer */ });
+  }, [due, run, fullCard, volume]);
+  useEffect(() => () => audio.current?.pause(), []);
 }
 
 /** Player-Fläche: läuft ein Clip, der Twitch-Player — sonst die Zwischenkarte. */

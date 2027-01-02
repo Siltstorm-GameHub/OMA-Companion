@@ -8,6 +8,7 @@ import { VariantSketch } from "@/components/overlay/SceneWidgetsEditor";
 import {
   CAMERA_SLOTS, CAMERA_SLOT_LABELS, CAMERA_VARIANTS, PAUSE_SLOTS, PAUSE_SLOT_LABELS, defaultCameraScene, defaultClipLayout, defaultPauseLayout, type CameraVariant,
 } from "@/components/overlay/sceneLayouts";
+import { DEFAULT_MUSIC, hasMusic } from "@/components/overlay/sceneMusic";
 import { defaultTwitchLayout } from "@/components/overlay/twitchTypes";
 import { rescaled } from "@/components/overlay/layout";
 import { DEFAULT_INTRO_TEXT, DEFAULT_OUTRO_TEXT, DEFAULT_PAUSE_TEXT, type OverlayScene } from "@/components/overlay/types";
@@ -79,6 +80,7 @@ export default function ScenePanel(p: ScenePanelProps) {
             : <TextRow label={scene === "clips" ? "Text (derselbe wie in der Pause)" : "Text"} value={baseText(d, textKey)} placeholder={DEFAULT_TEXT[textKey]} onChange={v => change(x => setBaseText(x, textKey, v))} />}
         </Card>
       )}
+      {!studioScene && hasMusic(scene) && <MusicCard draft={d} change={change} />}
       {groups.map(g => (
         <section key={g} className="glass ed-list">
           <h2>{g}</h2>
@@ -101,6 +103,16 @@ export default function ScenePanel(p: ScenePanelProps) {
         ? sceneChanged(studioScene) && <ResetButton label="Alles wieder wie in allen Szenen" onClick={() => change(x => patchScene(x, studioScene.id, { look: { preset: "", background: "" }, text: "", els: {} }))} />
         : <ResetButton label="Diese Szene auf Standard" onClick={() => change(x => resetScene(x, scene, view))} />}
     </>
+  );
+}
+
+function MusicCard({ draft: d, change }: Pick<ScenePanelProps, "draft" | "change">) {
+  const set = (music: number) => change(x => ({ ...x, clips: { ...x.clips, music } }));
+  return (
+    <Card title="Musik" hint="Gilt für Pause, Intro, Outro und Rewind. Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. Zwischen den Clips gibt es kurze Klänge.">
+      <Toggle checked={d.clips.music > 0} onChange={on => set(on ? DEFAULT_MUSIC : 0)} label="Musik abspielen" hint="Haben deine Clips Ton, pausiert das Lied. Die Vorschau bleibt still. Mach deine eigene Musik in diesen Szenen aus, sonst läuft beides." />
+      {d.clips.music > 0 && <Range label="Lautstärke" unit="%" min={5} max={100} value={d.clips.music} onChange={set} />}
+    </Card>
   );
 }
 

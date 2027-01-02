@@ -10,7 +10,8 @@ import { PanelShell, TwitchGlyph, pickTickerMatch } from "./tiles";
 import { DEFAULT_PAUSE_TEXT, displayName, type StreamerOverlayPayload, type UpcomingEvent, type OverlayUser } from "./types";
 import { isEliminationFormat } from "./layout";
 import { PAUSE_SLOTS, widgetsInSlot, type PauseSlot, type PauseWidgetKey } from "./sceneLayouts";
-import { ClipCaption, ClipScreen, useClipLoop } from "./ClipPlayer";
+import { ClipCaption, ClipScreen, useCardSound, useClipLoop } from "./ClipPlayer";
+import { cardSoundVolume } from "./sceneMusic";
 import PauseBackground from "./PauseBackground";
 import { resolvePauseBackground } from "./pauseBackgrounds";
 import { pauseCameraHole } from "./frames";
@@ -44,6 +45,7 @@ export default function PauseView({ payload, userId, token }: { payload: Streame
   const nothingElse = PAUSE_SLOTS.every(s => slotNodes[s].length === 0);
   const showClips = widgets.clips || nothingElse;
   const loop = useClipLoop({ userId, token, mature: payload.clips.mature, clipSkip: payload.clipSkip, enabled: showClips });
+  useCardSound(loop, showClips ? cardSoundVolume("pause", payload) : 0);
 
   const title = (
       <div style={{ width: CENTER_W, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>

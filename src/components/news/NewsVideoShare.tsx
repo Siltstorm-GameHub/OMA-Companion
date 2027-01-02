@@ -44,7 +44,8 @@ export default function NewsVideoShare({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
-  const [video, setVideo] = useState<{ file: File; url: string; format: NewsFormat } | null>(null);
+  const [video, setVideo] = useState<{ file: File; url: string; format: NewsFormat; silent: boolean } | null>(null);
+  const [music, setMusic] = useState(true);
   const cancelled = useRef(false);
 
   const reset = () => {
@@ -73,10 +74,11 @@ export default function NewsVideoShare({
     setProgress(0);
     setBusy(true);
     try {
-      const blob = await recordSlideVideo(slideUrls(format), format, setProgress, () => cancelled.current);
-      if (!blob) return;
+      const result = await recordSlideVideo(slideUrls(format), format, setProgress, () => cancelled.current, music);
+      if (!result) return;
+      const { blob, silent } = result;
       const file = new File([blob], `${fileName}-${format === "portrait" ? "hochformat" : "querformat"}.${videoExt(blob)}`, { type: blob.type });
-      setVideo({ file, url: URL.createObjectURL(blob), format });
+      setVideo({ file, url: URL.createObjectURL(blob), format, silent });
     } catch (err) {
       console.error("[news] Video teilen", err);
       setError("Das Video konnte nicht erstellt werden. Versuch es in einem aktuellen Chrome oder Safari noch einmal.");
@@ -133,8 +135,15 @@ export default function NewsVideoShare({
               style={{ aspectRatio: `${NEWS_FORMATS[video.format].width} / ${NEWS_FORMATS[video.format].height}` }} />
           ) : (
             <p className="text-center text-sm text-muted">
-              {count} Folien · ca. {seconds} Sekunden · ohne Ton – Musik fügst du beim Hochladen in Instagram, TikTok oder YouTube hinzu.
+              {count} Folien · ca. {seconds} Sekunden
             </p>
+          )}
+
+          {!video && (
+            <label className="flex min-h-11 items-center justify-center gap-2 text-sm text-fg">
+              <input type="checkbox" checked={music} disabled={busy} onChange={e => setMusic(e.target.checked)} className="size-4 accent-primary" />
+              Mit Musik („OMA Chill“)
+            </label>
           )}
 
           {busy && (
@@ -169,6 +178,7 @@ export default function NewsVideoShare({
           </div>
 
           {error && <p className="text-center text-sm text-red-400" aria-live="polite">{error}</p>}
+          {video?.silent && <p className="text-center text-xs text-subtle">Dein Browser kann dem Video keinen Ton geben. Die Musik fügst du beim Hochladen hinzu oder nimmst einen aktuellen Chrome.</p>}
           {webm && (
             <p className="text-center text-xs text-subtle">
               Dein Browser hat ein WebM-Video erstellt. Instagram nimmt das nicht an – in einem aktuellen Chrome oder Safari entsteht MP4.

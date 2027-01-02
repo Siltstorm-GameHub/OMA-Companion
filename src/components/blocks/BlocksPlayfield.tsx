@@ -178,11 +178,10 @@ export default function BlocksPlayfield(props: PlayfieldProps) {
     if (internalRef.current?.engine.gameOver) return;
     if (running && !musicStartedRef.current) {
       musicStartedRef.current = true;
-      blocksAudio.musicStart(mode === "versus");
+      blocksAudio.musicStart();
     } else if (musicStartedRef.current) {
       blocksAudio.musicPause(!running);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, seed]);
 
   useEffect(() => {

@@ -26,6 +26,7 @@ import { parseEventOverlayControl } from "@/lib/event-overlay-control";
 import { EMPTY_EVENT_CONTROL, type OverlayCeremony } from "@/components/overlay/types";
 import { defaultTwitchLayout, TWITCH_ELEMENT_KEYS, type TwitchElementKey } from "@/components/overlay/twitchTypes";
 import { emptyFrameLayout } from "@/components/overlay/frames";
+import { eventSong } from "@/lib/music/event-song";
 import { linkConfig, linkControl } from "@/components/overlay/webOverlay";
 import { effectiveOverlayTheme, pickEventLook } from "@/components/overlay/eventLook";
 import { baseOverlayTheme } from "@/components/overlay/themeRules";
@@ -93,8 +94,8 @@ const plain = <T,>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
 async function eventFingerprint(eventId: string): Promise<string | null> {
   const rows = await prisma.$queryRaw<{ fp: string | null; exists: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM "Event" WHERE id = ${eventId}) AS "exists", md5(
-      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson", e."overlayThemeJson", e."omaOriginal")::text FROM "Event" e WHERE e.id = ${eventId}), '')
-      || '|' || coalesce((SELECT row(s."overlayThemeJson", s."omaOriginal", s."fixedGame")::text FROM "EventSeries" s JOIN "Event" e ON e."seriesId" = s.id WHERE e.id = ${eventId}), '')
+      coalesce((SELECT row(e.title, e.status, e.format, e."tournamentStatus", e.game, e."statFields", e."completionData", e."statConfigJson", e."overlayControlJson", e."seriesId", e."completedAt", e."finalRankingJson", e."overlayThemeJson", e."omaOriginal", e."songKey", e.category)::text FROM "Event" e WHERE e.id = ${eventId}), '')
+      || '|' || coalesce((SELECT row(s."overlayThemeJson", s."omaOriginal", s."fixedGame", s."songKey")::text FROM "EventSeries" s JOIN "Event" e ON e."seriesId" = s.id WHERE e.id = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(m.id, m.round, m.position, m.title, m."player1Id", m."player2Id", m."winnerId", m.score1, m.score2, m."playedAt")::text, ',' ORDER BY m.id) FROM "Match" m WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(x.id, x."userId", x."teamId", x.placement, x.score, x."statsJson")::text, ',' ORDER BY x.id) FROM "MatchEntry" x JOIN "Match" m ON m.id = x."matchId" WHERE m."eventId" = ${eventId}), '')
       || '|' || coalesce((SELECT string_agg(row(r."userId", r.role)::text, ',' ORDER BY r."userId") FROM "EventRegistration" r WHERE r."eventId" = ${eventId}), '')
@@ -144,8 +145,8 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     select: {
       id: true, title: true, status: true, format: true, tournamentStatus: true, game: true, statFields: true,
       completionData: true, statConfigJson: true, overlayControlJson: true, seriesId: true, goalStateJson: true,
-      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true, overlayThemeJson: true, omaOriginal: true,
-      series: { select: { seriesStatConfig: true, overlayThemeJson: true, omaOriginal: true, fixedGame: true } },
+      completedAt: true, finalRankingJson: true, seriesEventConfigJson: true, overlayThemeJson: true, omaOriginal: true, songKey: true, category: true,
+      series: { select: { songKey: true, seriesStatConfig: true, overlayThemeJson: true, omaOriginal: true, fixedGame: true } },
       matches: {
         orderBy: [{ round: "asc" }, { position: "asc" }],
         select: {
@@ -230,6 +231,7 @@ async function loadEventOverlayState(eventId: string): Promise<{ state: EventSta
     completedAt: event.completedAt,
     ceremony: buildCeremony(event.completionData, event.finalRankingJson),
     look: pickEventLook(event.overlayThemeJson, event.series?.overlayThemeJson, isOmaOriginal(event)),
+    song: eventSong(event),
     seriesId: event.seriesId,
     ...(teamUsers.size > 0 && { teamByUser: Object.fromEntries(event.registrations.flatMap(r => (r.teamEntryId ? [[r.userId, r.teamEntryId]] : []))) }),
   });
@@ -605,7 +607,7 @@ export async function getStreamerOverlayPayload(
   const common = {
     streamer, pauseText: config.pauseText, lite: config.lite, sceneTransitions: config.sceneTransitions, scene: control.scene, pauseBackground: config.pauseBackground,
     // In der Vorschau immer stumm — sonst spielt die Einstellungsseite Clips mit Ton ab.
-    clips: preview ? { ...config.clips, muted: true } : config.clips,
+    clips: preview ? { ...config.clips, muted: true, music: 0 } : config.clips,
     countdownUntil: control.countdownUntil, clipSkip: control.clipSkip,
     pauseLayout: config.pauseLayout ?? defaultPauseLayout(), clipLayout: config.clipLayout ?? defaultClipLayout(),
     cameraScene: config.cameraScene ?? defaultCameraScene(),

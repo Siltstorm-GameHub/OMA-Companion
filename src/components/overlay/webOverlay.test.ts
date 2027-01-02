@@ -90,3 +90,10 @@ test("Fertige Setups: eindeutig, im Bild, ohne Überlappung (außer gestapelten 
     }
   }
 });
+
+test("OMA-Musik: ab Werk aus, eingeschaltet kommt sie beim OBS-Link an", () => {
+  const c = parseStreamerConfig(null);
+  assert.equal(linkConfig(c, "profile").clips.music, 0);
+  const web = sanitizeWebOverlay({ ...webOverlayOf(c), music: 40 })!;
+  assert.equal(linkConfig({ ...c, web }, "event").clips.music, 40);
+});

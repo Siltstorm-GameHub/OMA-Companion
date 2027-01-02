@@ -9,6 +9,7 @@ import { SaveStatusBar, type SaveStatus } from "@/components/overlay/useOverlayA
 import { ELEMENT_SIZE, PROFILE_ELEMENT_SIZE, SCALE_STEPS, snapScale } from "@/components/overlay/types";
 import { TWITCH_ELEMENT_SIZE } from "@/components/overlay/twitchTypes";
 import { toggleWebTile, webPosition, WEB_TILES, type WebOverlay, type WebTileKey, type WebTiles, type WebView } from "@/components/overlay/webOverlay";
+import { DEFAULT_MUSIC } from "@/components/overlay/sceneMusic";
 import { activeSetup, applySetup, WEB_SETUPS, type WebSetup } from "@/components/overlay/webSetups";
 import MyClipsPanel from "./MyClipsPanel";
 import StudioAppCard from "./StudioAppCard";
@@ -136,6 +137,15 @@ export default function WebOverlayEditor({ value: web, onChange, overlayUrl, twi
           ))}
         </Option>
         <Option checked={web.sceneTransitions} onChange={sceneTransitions => onChange({ ...web, sceneTransitions })} label="Übergänge und Einflug" hint="Kurze Blende beim Szenenwechsel, Kacheln fliegen herein." />
+        <Option checked={web.music > 0} onChange={on => onChange({ ...web, music: on ? DEFAULT_MUSIC : 0 })} label="Musik in Pause, Intro, Outro und Rewind" hint="Ruhiger Drum and Bass („OMA Chill“). Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. Mach deine eigene Musik in diesen Szenen aus, sonst läuft beides.">
+          {web.music > 0 && (
+            <label className="flex min-h-11 items-center gap-3 text-xs text-gray-400">
+              Lautstärke
+              <input type="range" min={5} max={100} step={5} value={web.music} onChange={e => onChange({ ...web, music: Number(e.target.value) })} className="w-full max-w-xs accent-teal-400" />
+              <span className="w-10 tabular-nums">{web.music} %</span>
+            </label>
+          )}
+        </Option>
         <Option checked={web.lite} onChange={lite => onChange({ ...web, lite })} label="Leicht-Modus" hint="Ohne Glas-Effekte und Dauer-Animationen. Hilft, wenn dein Stream ruckelt." />
       </div>
 

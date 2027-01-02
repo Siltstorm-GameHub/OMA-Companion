@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { X } from "@/components/icons";
+import { Volume2, X } from "@/components/icons";
 import ShareCardButton from "@/components/share/ShareCardButton";
+import { TRACKS } from "@/lib/music/tracks";
+import { useLoopMusic } from "@/lib/music/useLoopMusic";
 import type { NewsFormat, NewsSlide } from "@/lib/news/types";
 import ScaledSlide from "./ScaledSlide";
 import NewsVideoShare from "./NewsVideoShare";
@@ -49,6 +51,10 @@ function slideImageUrl(share: StoryShare, key: string, format: NewsFormat, pos: 
 const SLIDE_MS = 7000;
 const LIST_SLIDE_MS = 9000;
 const noSubscribe = () => () => {};
+/** Musik der Story: leise im Hintergrund, die Wahl am Kopfhörer-Knopf bleibt im Browser gespeichert */
+const MUSIC_VOLUME = 0.5;
+const MUSIC_KEY = "oma-story-musik";
+const musicWanted = () => { try { return localStorage.getItem(MUSIC_KEY) !== "aus"; } catch { return true; } };
 /** Kürzer gedrückt = Tippen (vor/zurück), länger = Halten (Pause). */
 const TAP_MS = 250;
 
@@ -60,7 +66,7 @@ const TAP_MS = 250;
  * Wer bis zur letzten Folie kommt, löst `completeUrl` aus (Monatsausgabe: einmal 10 Münzen).
  */
 export default function NewsStoryPlayer({
-  slides, title, backHref, completeUrl, seenCookie, articleHref, share,
+  slides, title, backHref, completeUrl, seenCookie, articleHref, share, music = false,
 }: {
   slides: NewsSlide[];
   title: string;
@@ -73,6 +79,8 @@ export default function NewsStoryPlayer({
   articleHref?: string;
   /** Teilen-Knopf oben und auf der letzten Folie */
   share?: StoryShare;
+  /** „OMA Chill“ im Hintergrund, mit Knopf zum Stummschalten */
+  music?: boolean;
 }) {
   const router = useRouter();
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
@@ -80,6 +88,13 @@ export default function NewsStoryPlayer({
   const [progress, setProgress] = useState(0);
   const [held, setHeld] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [musicChoice, setMusicChoice] = useState<boolean | null>(null);
+  const musicOn = music && mounted && (musicChoice ?? musicWanted());
+  useLoopMusic(TRACKS.chill, musicOn && !sharing, MUSIC_VOLUME, true);
+  const toggleMusic = () => {
+    setMusicChoice(!musicOn);
+    try { localStorage.setItem(MUSIC_KEY, musicOn ? "aus" : "an"); } catch { /* privates Fenster */ }
+  };
   const elapsed = useRef(0);
   const pressStart = useRef(0);
   const pressY = useRef(0);
@@ -194,6 +209,13 @@ export default function NewsStoryPlayer({
         <div className="flex items-center justify-between px-4 pt-2">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-white/70">{title}</p>
           <div className="flex items-center gap-1" {...stop}>
+            {music && (
+              <button type="button" onClick={toggleMusic} aria-pressed={musicOn} aria-label={musicOn ? "Musik ausschalten" : "Musik einschalten"}
+                className="relative grid size-10 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white">
+                <Volume2 className={`size-5 ${musicOn ? "" : "opacity-50"}`} />
+                {!musicOn && <span aria-hidden className="absolute h-0.5 w-7 -rotate-45 rounded-full bg-current" />}
+              </button>
+            )}
             {shareButton()}
             <button type="button" onClick={close} aria-label="Story schließen"
               className="grid size-10 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white">

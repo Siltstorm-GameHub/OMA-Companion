@@ -43,6 +43,7 @@ const nextConfig: NextConfig = {
     "/*": [
       "public/overlay/**/*",
       "public/infografik/**/*",
+      "public/music/**/*",
       "public/pokale/gold-*.svg",
       "public/pokale/*-klein.svg",
       "public/OMALogoNew.png",

@@ -8,11 +8,13 @@ import PauseView from "./PauseView";
 import ClipLoopView from "./ClipLoopView";
 import CameraSceneView from "./CameraSceneView";
 import NewsOverlayView from "@/components/news/NewsOverlayView";
-import { AnnouncementBanner, TopCenterStack } from "./EventMoments";
+import { AnnouncementBanner, TopCenterStack, useActiveUntil } from "./EventMoments";
 import { useOverlayStream } from "./useOverlayStream";
 import { TwitchLayer } from "./TwitchTiles";
 import { AlertLayer } from "./AlertCard";
-import type { OverlayLayout, OverlayScene, StreamerOverlayPayload } from "./types";
+import { CEREMONY_MS, type OverlayLayout, type OverlayScene, type StreamerOverlayPayload } from "./types";
+import { useLoopMusic } from "@/lib/music/useLoopMusic";
+import { sceneMusic } from "./sceneMusic";
 import { FrameLayer } from "./FrameTiles";
 import type { FrameElementKey } from "./frames";
 import { themeCssVars, themeSkin, SKIN_CSS, DEFAULT_THEME } from "./theme";
@@ -60,6 +62,13 @@ export default function StreamerOverlayClient({
   const rootRef = useRef<HTMLDivElement>(null);
   const playEntrance = useTileEntrance(rootRef, motionOn);
   const { shown: active, run } = useSceneSwitch(target, motionOn, transitionVariant(payload.theme?.preset, payload.lite), playEntrance);
+
+  // Musik in Pause, Intro, Outro, Rewind und zur Siegerehrung (Standard aus)
+  const ended = payload.mode === "event" && payload.event.ceremony ? payload.event.completedAt : null;
+  const ceremony = useActiveUntil(ended ? new Date(ended).getTime() + CEREMONY_MS : null);
+  const music = sceneMusic(active, payload, ceremony);
+  const musicVolume = preview || fixed ? 0 : music.volume;
+  useLoopMusic(music.track, musicVolume > 0, musicVolume, false, music.skipIntro);
 
   // Gezeigte Szene am Dokument: OMA Hub Studio wartet darauf, bevor es seinen Übergang wieder öffnet.
   useEffect(() => { if (!preview) document.documentElement.dataset.omaScene = active; }, [active, preview]);

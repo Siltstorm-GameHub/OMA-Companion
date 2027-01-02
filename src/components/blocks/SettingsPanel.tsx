@@ -76,7 +76,7 @@ export default function BlocksSettingsModal({ open, onClose, settings, onChange 
       {/* Feste Mindesthöhe: Das Fenster springt beim Wechseln nicht */}
       <div className="min-h-80 space-y-3 text-fg">
         {tab === "ton" && <Box><div className="space-y-4">
-          <Slider label="Musik" hint="Wird mit dem Level schneller und angespannter, wenn es eng wird." value={settings.musicVolume} min={0} max={100} format={percent} onChange={(musicVolume) => set({ musicVolume })} />
+          <Slider label="Musik" hint="Wird mit dem Level etwas schneller und zieht an, wenn es eng wird." value={settings.musicVolume} min={0} max={100} format={percent} onChange={(musicVolume) => set({ musicVolume })} />
           <Slider label="Effekte" hint="Drehen, Ablegen, volle Linien." value={settings.sfxVolume} min={0} max={100} format={percent} onChange={(sfxVolume) => set({ sfxVolume })} />
         </div></Box>}
         {tab === "steuerung" && <>

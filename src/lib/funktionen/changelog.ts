@@ -38,6 +38,27 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-02", feature: "events", kind: "neu",
+    title: "Jedes Event hat seinen Song",
+    text: "Auf der Eventseite kannst du dir jetzt den Event-Song anhören. In den Streams zum Event läuft er im Intro, in der Pause und bei der Siegerehrung, wenn der Streamer die Musik eingeschaltet hat.",
+    details: "Wer ein Event oder eine Reihe leitet, wählt den Song beim Verwalten im Reiter **Overlay**. Ohne Wahl schlägt die App ein passendes Lied vor.",
+  },
+  {
+    date: "2027-01-02", feature: "blocks", kind: "update",
+    title: "Neue Musik: Drum and Bass",
+    text: "Beim Spielen läuft jetzt ein richtiger Drum-and-Bass-Song. Mit dem Level wird er etwas schneller, und wird dein Feld eng, zieht er noch einmal an.",
+  },
+  {
+    date: "2027-01-02", feature: "rewind", kind: "neu",
+    title: "Mit Musik, auch im Video",
+    text: "OMA Rewind und Dein Replay laufen jetzt mit ruhiger Hintergrundmusik. Mit dem Kopfhörer oben rechts schaltest du sie aus. Teilst du alles als Video, ist sie auf Wunsch gleich mit drin.",
+  },
+  {
+    date: "2027-01-02", feature: "obs-overlay", kind: "neu",
+    title: "Musik für Pause, Intro und Outro",
+    text: "Unter „Anpassen“ kannst du ruhige Musik für Pause, Intro, Outro und Rewind einschalten und ihre Lautstärke wählen. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. In OMA Hub Studio kommt der Schalter mit dem nächsten Update. Von allein spielt nichts.",
+  },
+  {
     date: "2027-01-01", feature: "obs-overlay", kind: "update",
     title: "Einfacher, mit fertigen Setups",
     text: "Die Overlay-Seite hat jetzt drei Bereiche: Steuern, Anpassen und In OBS einrichten. Du wählst ein fertiges Setup im Stil OMA Glas und schaltest, verschiebst oder vergrößerst die Kacheln. Event-Looks kommen immer von selbst. Im Profil führt ein einziger Knopf dorthin.",

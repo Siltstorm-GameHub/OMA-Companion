@@ -10,6 +10,7 @@
 import { DEFAULT_EVENT_POSITIONS, DEFAULT_PROFILE_POSITIONS, defaultStreamerEventLayout, defaultProfileLayout, sanitizeLayout, type StreamerOverlayConfig } from "./layout";
 import { DEFAULT_FRAME_CONFIG } from "./frames";
 import { AUTO_PAUSE_BACKGROUND } from "./pauseBackgrounds";
+import { musicVolume } from "./sceneMusic";
 import { DEFAULT_THEME } from "./theme";
 import { DEFAULT_ALERT_CONFIG, DEFAULT_TWITCH_POSITIONS, defaultTwitchLayout } from "./twitchTypes";
 import { DEFAULT_ROTATE_SECONDS, snapScale, type LayoutEntry, type OverlayControl, type OverlayScene } from "./types";
@@ -30,6 +31,8 @@ export type WebOverlay = {
   alerts: boolean;
   lite: boolean;
   sceneTransitions: boolean;
+  /** Lautstärke der Musik (sceneMusic.ts), 0 bis 100, 0 = aus */
+  music: number;
 };
 
 export const webPosition = (view: WebView, key: WebTileKey): LayoutEntry =>
@@ -54,7 +57,7 @@ function share(w: WebOverlay): WebOverlay {
 export function sanitizeWebOverlay(raw: unknown): WebOverlay | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  return share({ profile: tilesOf("profile", r.profile), event: tilesOf("event", r.event), alerts: r.alerts !== false, lite: r.lite === true, sceneTransitions: r.sceneTransitions !== false });
+  return share({ profile: tilesOf("profile", r.profile), event: tilesOf("event", r.event), alerts: r.alerts !== false, lite: r.lite === true, sceneTransitions: r.sceneTransitions !== false, music: musicVolume(r.music) });
 }
 
 /** Gespeicherter Stand. Wer vorher schon ein Overlay hatte, behält Platz und Größe der Kacheln, die es noch gibt. */
@@ -64,7 +67,7 @@ export function webOverlayOf(c: StreamerOverlayConfig): WebOverlay {
   return share({
     profile: tilesOf("profile", { ...(c.profile ?? defaultProfileLayout()).elements, ...twitch }),
     event: tilesOf("event", { ...(c.event ?? defaultStreamerEventLayout()).elements, ...twitch }),
-    alerts: c.alerts.enabled, lite: c.lite, sceneTransitions: c.sceneTransitions,
+    alerts: c.alerts.enabled, lite: c.lite, sceneTransitions: c.sceneTransitions, music: 0,
   });
 }
 
@@ -101,7 +104,7 @@ export function linkConfig(c: StreamerOverlayConfig, view: WebView): StreamerOve
     event: pick("event", false), profile: pick("profile", false), twitchLayout: pick(view, true),
     theme: { ...DEFAULT_THEME }, themeRules: [], eventLook: "full", pauseBackground: AUTO_PAUSE_BACKGROUND,
     lite: w.lite, sceneTransitions: w.sceneTransitions, alerts: { ...DEFAULT_ALERT_CONFIG, enabled: w.alerts },
-    pauseText: null, clips: { source: "all", muted: true, mature: true, introText: null, outroText: null },
+    pauseText: null, clips: { source: "all", muted: true, mature: true, music: w.music, introText: null, outroText: null },
     pauseLayout: null, clipLayout: null, cameraScene: null, frameLayout: null, pauseFrameLayout: null, frames: { ...DEFAULT_FRAME_CONFIG },
     togetherHint: true, statusHint: true, followGoal: null,
   };
