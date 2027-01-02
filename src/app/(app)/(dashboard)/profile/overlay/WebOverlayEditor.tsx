@@ -137,7 +137,7 @@ export default function WebOverlayEditor({ value: web, onChange, overlayUrl, twi
           ))}
         </Option>
         <Option checked={web.sceneTransitions} onChange={sceneTransitions => onChange({ ...web, sceneTransitions })} label="Übergänge und Einflug" hint="Kurze Blende beim Szenenwechsel, Kacheln fliegen herein." />
-        <Option checked={web.music > 0} onChange={on => onChange({ ...web, music: on ? DEFAULT_MUSIC : 0 })} label="Musik in Pause, Intro, Outro und Rewind" hint="Ruhiger Drum and Bass („OMA Chill“). Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. Mach deine eigene Musik in diesen Szenen aus, sonst läuft beides.">
+        <Option checked={web.music > 0} onChange={on => onChange({ ...web, music: on ? DEFAULT_MUSIC : 0 })} label="Musik in Pause, Intro, Outro und Rewind" hint="Gilt für deinen OBS-Link, OMA Hub Studio hat eine eigene Einstellung. Ruhiger Drum and Bass („OMA Chill“). Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. Mach deine eigene Musik in diesen Szenen aus, sonst läuft beides.">
           {web.music > 0 && (
             <label className="flex min-h-11 items-center gap-3 text-xs text-gray-400">
               Lautstärke

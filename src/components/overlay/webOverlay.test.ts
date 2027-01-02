@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseOverlayControl, parseStreamerConfig } from "./layout";
+import { parseOverlayControl, parseStreamerConfig, sanitizeClipConfig } from "./layout";
 import { addedTiles, keepWeb, linkConfig, linkControl, linkScene, placeInWeb, sanitizeWebOverlay, toggleWebTile, webOverlayOf, WEB_TILES } from "./webOverlay";
 import { activeSetup, applySetup, WEB_SETUPS } from "./webSetups";
 import { ELEMENT_SIZE, PROFILE_ELEMENT_SIZE } from "./types";
@@ -96,4 +96,12 @@ test("OMA-Musik: ab Werk aus, eingeschaltet kommt sie beim OBS-Link an", () => {
   assert.equal(linkConfig(c, "profile").clips.music, 0);
   const web = sanitizeWebOverlay({ ...webOverlayOf(c), music: 40 })!;
   assert.equal(linkConfig({ ...c, web }, "event").clips.music, 40);
+});
+
+test("OMA-Musik: OBS-Link und OMA Hub Studio haben getrennte Einstellungen", () => {
+  const studio = keepWeb({ ...parseStreamerConfig(null), clips: sanitizeClipConfig({ music: 80 }) });
+  for (const view of ["profile", "event"] as const) assert.equal(linkConfig(studio, view).clips.music, 0); // im Programm an: OBS bleibt still
+  const both = parseStreamerConfig(JSON.stringify({ ...studio, web: sanitizeWebOverlay({ ...webOverlayOf(studio), music: 40 }) }));
+  assert.equal(both.clips.music, 80); // am Link geändert: das Programm behält seine
+  assert.equal(linkConfig({ ...both, clips: { ...both.clips, music: 0 } }, "profile").clips.music, 40); // im Programm aus: OBS spielt weiter
 });

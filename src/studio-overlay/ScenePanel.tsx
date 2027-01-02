@@ -109,7 +109,7 @@ export default function ScenePanel(p: ScenePanelProps) {
 function MusicCard({ draft: d, change }: Pick<ScenePanelProps, "draft" | "change">) {
   const set = (music: number) => change(x => ({ ...x, clips: { ...x.clips, music } }));
   return (
-    <Card title="Musik" hint="Gilt für Pause, Intro, Outro und Rewind. Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. Zwischen den Clips gibt es kurze Klänge.">
+    <Card title="Musik" hint="Gilt für Pause, Intro, Outro und Rewind. Streamst du ein Event, läuft in Intro, Pause und zur Siegerehrung der Event-Song. Zwischen den Clips gibt es kurze Klänge. Dein OBS-Link hat auf oma-app.de eine eigene Einstellung.">
       <Toggle checked={d.clips.music > 0} onChange={on => set(on ? DEFAULT_MUSIC : 0)} label="Musik abspielen" hint="Haben deine Clips Ton, pausiert das Lied. Die Vorschau bleibt still. Mach deine eigene Musik in diesen Szenen aus, sonst läuft beides." />
       {d.clips.music > 0 && <Range label="Lautstärke" unit="%" min={5} max={100} value={d.clips.music} onChange={set} />}
     </Card>

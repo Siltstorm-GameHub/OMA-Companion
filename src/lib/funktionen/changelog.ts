@@ -56,7 +56,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2027-01-02", feature: "obs-overlay", kind: "neu",
     title: "Musik für Pause, Intro und Outro",
-    text: "Unter „Anpassen“ kannst du ruhige Musik für Pause, Intro, Outro und Rewind einschalten und ihre Lautstärke wählen. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. In OMA Hub Studio kommt der Schalter mit dem nächsten Update. Von allein spielt nichts.",
+    text: "Unter „Anpassen“ kannst du ruhige Musik für Pause, Intro, Outro und Rewind einschalten und ihre Lautstärke wählen. In der Clip-Szene kommen kurze Klänge zwischen den Clips dazu. In OMA Hub Studio stellst du die Musik ab Version 1.13.0 getrennt davon im Programm ein. Von allein spielt nichts.",
   },
   {
     date: "2027-01-01", feature: "obs-overlay", kind: "update",
