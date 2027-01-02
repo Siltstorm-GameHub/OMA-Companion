@@ -19,13 +19,14 @@ export interface SoundtrackSong {
   /** Hintergrund aus public/overlay/pause */
   image: string;
   color: string;
-  original: { title: string; artist: string; /** fehlt, solange die Seite bei Pixabay nicht bekannt ist */ url?: string } | null;
+  original: { title: string; artist: string; url: string };
 }
 
 const px = (path: string) => `https://pixabay.com/music/${path}/`;
 
 export const SOUNDTRACK: SoundtrackSong[] = [
-  { key: "epic", use: "Competitive-Events", mood: "Baut sich langsam auf, dann episch", image: "esports", color: "#2dd4bf", original: null },
+  { key: "epic", use: "Competitive-Events", mood: "Baut sich langsam auf, dann episch", image: "esports", color: "#2dd4bf",
+    original: { title: "Hard Rock Sport", artist: "331music", url: px("hard-rock-hard-rock-sport-603074") } },
   { key: "funRock", use: "Fun-Events", mood: "Rock mit guter Laune", image: "rooftop", color: "#ffb454",
     original: { title: "Indie Energy Fun Rock", artist: "331music", url: px("rock-indie-energy-fun-rock-598341") } },
   { key: "extreme", use: "Specials", mood: "Treibend und sportlich", image: "racing", color: "#ff6b6b",

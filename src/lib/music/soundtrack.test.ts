@@ -14,7 +14,7 @@ test("Soundtrack: jedes Lied der App ist genau einmal dabei, Musik und Bild gibt
 });
 
 test("Soundtrack: Download führt immer zum Original, nie auf eine eigene Datei", () => {
-  for (const s of SOUNDTRACK) if (s.original?.url) assert.match(s.original.url, /^https:\/\/pixabay\.com\/music\/[a-z0-9-]+-\d+\/$/);
+  for (const s of SOUNDTRACK) assert.match(s.original.url, /^https:\/\/pixabay\.com\/music\/[a-z0-9-]+-\d+\/$/);
 });
 
 test("Soundtrack: Zeit und Ausblenden", () => {

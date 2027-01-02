@@ -63,7 +63,7 @@ export default function SoundtrackPlayer() {
   useEffect(() => {
     if (!playing || !("mediaSession" in navigator)) return;
     const s = SOUNDTRACK[index];
-    navigator.mediaSession.metadata = new MediaMetadata({ title: songTitle(s), artist: s.original?.artist ?? "OMA Soundtrack", album: "OMA Soundtrack", artwork: [{ src: `/overlay/pause/thumbs/${s.image}.jpg`, type: "image/jpeg" }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: songTitle(s), artist: s.original.artist, album: "OMA Soundtrack", artwork: [{ src: `/overlay/pause/thumbs/${s.image}.jpg`, type: "image/jpeg" }] });
     navigator.mediaSession.setActionHandler("nexttrack", index < COUNT - 1 ? () => play(index + 1) : null);
     navigator.mediaSession.setActionHandler("previoustrack", index > 0 ? () => play(index - 1) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- play liest nur den aktuellen Stand
@@ -119,15 +119,13 @@ export default function SoundtrackPlayer() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className="truncate font-semibold text-fg">{songTitle(s)}</span>{on && <Bars />}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted"><Badge>{s.use}</Badge><span className="tabular-nums">{formatTime(songSeconds(s))}</span></span>
-                  {s.original && <span className="mt-1 block truncate text-xs text-subtle">„{s.original.title}“ von {s.original.artist}</span>}
+                  <span className="mt-1 block truncate text-xs text-subtle">„{s.original.title}“ von {s.original.artist}</span>
                 </span>
               </button>
-              {s.original?.url && (
-                <a href={s.original.url} target="_blank" rel="noopener noreferrer" aria-label={`${songTitle(s)} bei Pixabay herunterladen`}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-line-strong px-3 text-sm font-semibold text-muted hover:bg-surface-3 hover:text-fg">
-                  <Download className="size-4" /><span className="hidden sm:inline">Bei Pixabay laden</span>
-                </a>
-              )}
+              <a href={s.original.url} target="_blank" rel="noopener noreferrer" aria-label={`${songTitle(s)} bei Pixabay herunterladen`}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-line-strong px-3 text-sm font-semibold text-muted hover:bg-surface-3 hover:text-fg">
+                <Download className="size-4" /><span className="hidden sm:inline">Bei Pixabay laden</span>
+              </a>
             </li>
           );
         })}
