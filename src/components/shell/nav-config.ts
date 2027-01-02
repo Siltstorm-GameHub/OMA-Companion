@@ -73,8 +73,8 @@ export const BOARD_SUBNAV: NavChild[] = [
 export const HUB_SUBNAV: NavChild[] = [
   { href: "/hub", label: "Spendenpool", exact: true, alsoActiveOn: ["/hub/spendenpool"] },
   { href: "/hub/fanshop", label: "Fanshop" },
-  // Das Wallpaper-Studio hat keinen eigenen Eintrag: Die Downloads-Seite verlinkt groß darauf.
-  { href: "/hub/downloads", label: "Downloads", alsoActiveOn: ["/hub/wallpaper"] },
+  // Wallpaper-Studio und Soundtrack haben keinen eigenen Eintrag: Die Downloads-Seite verlinkt groß darauf.
+  { href: "/hub/downloads", label: "Downloads", alsoActiveOn: ["/hub/wallpaper", "/hub/soundtrack"] },
 ];
 
 export function isChildActive(pathname: string, child: NavChild): boolean {

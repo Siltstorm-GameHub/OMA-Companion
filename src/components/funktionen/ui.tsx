@@ -1,7 +1,7 @@
 // Gemeinsame Bausteine für /funktionen: Icons aus dem Katalog, Art-Chips fürs Änderungsprotokoll, Besuchs-Merker.
 import {
   Award, Bell, BookOpen, Briefcase, CalendarDays, CalendarPlus, CheckSquare, Clapperboard, Coins, Crown, Download,
-  Gamepad2, Gem, Gift, Handshake, Heart, History, Home, ImagePlus, Lightbulb, Megaphone, MessageSquare, Monitor,
+  Gamepad2, Gem, Gift, Handshake, Heart, History, Home, ImagePlus, Lightbulb, Megaphone, MessageSquare, Monitor, Music,
   Puzzle, Radio, Repeat, Server, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, Tv2, User, Users, Vote, Wand2,
   Wrench, Info, ChevronDown,
 } from "@/components/icons";
@@ -11,7 +11,7 @@ import type { ChangelogKind } from "@/lib/funktionen/changelog";
 
 const ICONS: Record<FeatureIconName, typeof Award> = {
   Award, Bell, BookOpen, Briefcase, CalendarDays, CalendarPlus, CheckSquare, Clapperboard, Coins, Crown, Download,
-  Gamepad2, Gem, Gift, Handshake, Heart, History, Home, ImagePlus, Lightbulb, Megaphone, MessageSquare, Monitor,
+  Gamepad2, Gem, Gift, Handshake, Heart, History, Home, ImagePlus, Lightbulb, Megaphone, MessageSquare, Monitor, Music,
   Puzzle, Radio, Repeat, Server, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, Tv2, User, Users, Vote, Wand2,
 };
 

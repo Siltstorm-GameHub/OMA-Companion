@@ -48,8 +48,12 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 
+# Vercel CLI
 .vercel
-.env*
+
+# Nur lokal: Test-Zugang ohne Login und Test-Datenbank — NEVER commit these
+.dev-local/
+src/app/dev-login/
 
 # graphify (lokal generiert via `graphify update .`)
 graphify-out/
@@ -57,5 +61,5 @@ graphify-out/
 # Erzeugte Wallpaper (werden über /admin/downloads hochgeladen)
 /wallpapers/
 
-# Originale der Musikstücke, für die App aufbereitet liegen sie in public/music
+# Originale der Musikstücke, Ausschnitte und Teaser-Videos (für die App aufbereitet: public/music)
 /soundtrack/

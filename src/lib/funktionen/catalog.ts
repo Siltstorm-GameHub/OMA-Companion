@@ -24,7 +24,7 @@ export type FeatureArea = (typeof FEATURE_AREAS)[number]["key"];
 export type FeatureIcon =
   | "Award" | "BookOpen" | "Bell" | "Briefcase" | "CalendarDays" | "CalendarPlus" | "CheckSquare" | "Clapperboard"
   | "Coins" | "Crown" | "Download" | "Gamepad2" | "Gem" | "Gift" | "Handshake" | "Heart" | "History" | "Home"
-  | "ImagePlus" | "Lightbulb" | "Megaphone" | "MessageSquare" | "Monitor" | "Puzzle" | "Radio" | "Repeat"
+  | "ImagePlus" | "Lightbulb" | "Megaphone" | "MessageSquare" | "Monitor" | "Music" | "Puzzle" | "Radio" | "Repeat"
   | "Server" | "ShoppingBag" | "Sparkles" | "Star" | "Swords" | "Target" | "Trophy" | "Tv2" | "User" | "Users"
   | "Vote" | "Wand2";
 
@@ -382,6 +382,12 @@ export const FEATURES: FeatureDef[] = [
     summary: "Wallpaper, Setup-Dateien, OMA Hub Studio und das Stream-Deck-Plugin.",
     href: "/hub/downloads", routes: ["/hub/downloads"], since: "2026-12-05",
     body: "Alles zum Herunterladen an einem Ort. Bei Wallpapern wählst du erst das Motiv und dann das Format: 4K, Ultrawide oder fürs Handy.",
+  },
+  {
+    slug: "soundtrack", kind: "feature", area: "hub", title: "OMA Soundtrack", icon: "Music",
+    summary: "Die Lieder der Community anhören und kostenlos holen.",
+    href: "/hub/soundtrack", routes: ["/hub/soundtrack"], since: "2027-01-02",
+    body: "Jedes Event, unsere Streams und OMA Blocks haben ihre eigene Musik. Hier hörst du alle sieben Lieder am Stück oder einzeln und siehst, wo sie laufen. Gefällt dir eins, kommst du direkt zum Original auf Pixabay und lädst es dort kostenlos in voller Länge herunter.",
   },
   {
     slug: "wallpaper-studio", kind: "feature", area: "hub", title: "Wallpaper-Studio", icon: "Wand2",

@@ -38,6 +38,11 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-02", feature: "soundtrack", kind: "neu",
+    title: "Alle Lieder zum Reinhören",
+    text: "Im OMA Hub unter Downloads findest du jetzt unseren Soundtrack. Hör dir alle sieben Lieder an und lade dir deine Favoriten kostenlos beim Original auf Pixabay herunter.",
+  },
+  {
     date: "2027-01-02", feature: "events", kind: "neu",
     title: "Jedes Event hat seinen Song",
     text: "Auf der Eventseite kannst du dir jetzt den Event-Song anhören. In den Streams zum Event läuft er im Intro, in der Pause und bei der Siegerehrung, wenn der Streamer die Musik eingeschaltet hat.",

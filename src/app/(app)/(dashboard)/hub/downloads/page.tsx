@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card } from "@/components/ui/Card";
@@ -8,7 +9,7 @@ import { getSessionUser, hasMinRole } from "@/lib/roles";
 import { EmptyStateBox } from "@/components/hub/EmptyStateBox";
 import FileIcon from "@/components/hub/FileIcon";
 import WallpaperGallery from "@/components/hub/WallpaperGallery";
-import { ChevronRight, Download, Settings2, Wand2 } from "@/components/icons";
+import { ChevronRight, Download, Music, Settings2, Wand2 } from "@/components/icons";
 import { HUB_DOWNLOAD_CATEGORIES, formatBytes, groupWallpaperMotifs, isImageMime, isNewDownload, studioFormat } from "@/lib/hub-downloads";
 import { formatBerlinDate } from "@/lib/time";
 
@@ -56,6 +57,20 @@ export default async function HubDownloadsPage() {
           <span className="block text-sm text-muted">Mach aus deinem Profilbild (oder einem Bild deiner Wahl) dein persönliches OMA-Hintergrundbild.</span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-subtle" />
+      </Link>
+
+      {/* Teaser: Soundtrack anhören */}
+      <Link href="/hub/soundtrack" className="card-hover relative isolate flex items-center gap-4 overflow-hidden rounded-card border border-line bg-[#06080f] p-4 sm:p-5">
+        <Image src="/overlay/pause/synthwave.jpg" alt="" fill sizes="(min-width: 1024px) 1024px, 100vw" className="-z-20 object-cover" />
+        <span className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06080f] via-[#06080f]/80 to-[#06080f]/30" />
+        <span className="grid size-12 shrink-0 place-items-center rounded-control bg-primary text-primary-ink">
+          <Music className="size-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-white">OMA Soundtrack</span>
+          <span className="block text-sm text-white/80">Sieben Lieder aus unseren Events, Streams und Spielen: reinhören und kostenlos holen.</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-white/70" />
       </Link>
 
       {sections.length === 0 && <EmptyStateBox text="Hier gibt es bald Hintergrundbilder, Setup-Dateien und mehr." />}
