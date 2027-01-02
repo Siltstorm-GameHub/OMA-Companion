@@ -10,6 +10,7 @@
 // gewählt (z.B. A wird beim Game Over noch gehämmert), fokussiert A nur das Startelement (data-pad-default).
 // Ausnahme: Startelemente mit data-pad-instant löst A sofort aus (z.B. „Weiter“ in einem Gespräch).
 // Schnelltasten: data-pad-key="2" löst das Element mit dieser Taste aus, egal wo der Fokus steht. Der rechte Stick scrollt.
+// Verschwindet das gewählte Element oder wird es gesperrt (gekauft, verkauft), springt die Auswahl auf das nächstgelegene.
 // Die Belegung ist bewusst fest (unabhängig von der Spiel-Belegung), wie bei Konsolen-Menüs üblich.
 
 import { useEffect } from "react";
@@ -40,10 +41,13 @@ function firstOf(list: HTMLElement[]): HTMLElement {
 /** Markiert per Controller fokussierte Elemente (sichtbarer Fokus-Ring, siehe globals.css). */
 const PAD_ATTR = "data-pad-focus";
 
-function root(): ParentNode {
-  const dialogs = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
-  return dialogs.length ? dialogs[dialogs.length - 1] : document;
+/** Nur hier nach Dialogen suchen: Was die App hinter einem bildschirmfüllenden Spiel öffnet, darf die Auswahl nicht wegschnappen */
+let scope: string | undefined;
+function topDialog(): HTMLElement | null {
+  const inside = (scope && document.querySelector(scope)) || document;
+  return [...inside.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]")].at(-1) ?? null;
 }
+const root = (): ParentNode => topDialog() ?? ((scope && document.querySelector(scope)) || document);
 
 function candidates(): HTMLElement[] {
   return [...root().querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => {
@@ -55,34 +59,50 @@ function candidates(): HTMLElement[] {
   });
 }
 
-function center(el: HTMLElement) {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
-}
+type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
-/** Nächstes Element in Richtung `dir`: Abstand in Bewegungsrichtung plus doppelt gewichteter Seitenversatz. */
-function findNext(from: HTMLElement, list: HTMLElement[], dir: Dir): HTMLElement | null {
-  const a = center(from);
-  let best: HTMLElement | null = null;
-  let bestScore = Infinity;
-  for (const el of list) {
-    if (el === from) continue;
-    const b = center(el);
-    let main: number;
-    let side: number;
-    // Kanten statt Mitten für die Richtungsprüfung — sonst „springen“ breite Buttons über schmale nebeneinander.
-    if (dir === "right") { main = b.r.left - a.r.right; side = Math.abs(b.y - a.y); if (b.x <= a.x + 1) continue; }
-    else if (dir === "left") { main = a.r.left - b.r.right; side = Math.abs(b.y - a.y); if (b.x >= a.x - 1) continue; }
-    else if (dir === "down") { main = b.r.top - a.r.bottom; side = Math.abs(b.x - a.x); if (b.y <= a.y + 1) continue; }
-    else { main = a.r.top - b.r.bottom; side = Math.abs(b.x - a.x); if (b.y >= a.y - 1) continue; }
-    const score = Math.max(0, main) + side * 2;
-    if (score < bestScore) {
-      bestScore = score;
-      best = el;
-    }
-  }
+/** Liegt etwas in der gedrückten Richtung nur zum Teil weiter, zählt es als letzte Wahl */
+const OVERLAP_COST = 2000;
+/** So viele Pixel daneben zählt etwas noch als „in dieser Richtung“, auch wenn es direkt anschließt */
+const SIDE_LIMIT = 160;
+
+/**
+ * Nächstes Feld in Richtung `dir` (-1 = keins). Seitlich zählt vor allem die Lücke zwischen den Kanten: Ein breiter
+ * Knopf direkt darunter ist auch dann der nächste, wenn seine Mitte weit daneben liegt.
+ */
+export function nextBox(a: Box, list: Box[], dir: Dir): number {
+  const flat = dir === "left" || dir === "right", sign = dir === "right" || dir === "down" ? 1 : -1;
+  // Alles so drehen, dass es nach „vorwärts“ geht: [Anfang, Ende] entlang der Richtung und quer dazu
+  const along = (b: Box) => { const [s, e] = flat ? [b.left, b.right] : [b.top, b.bottom]; return sign > 0 ? [s, e] : [-e, -s]; };
+  const across = (b: Box) => (flat ? [b.top, b.bottom] : [b.left, b.right]);
+  const [as, ae] = along(a), [cs, ce] = across(a);
+  let best = -1, bestScore = Infinity;
+  list.forEach((b, i) => {
+    const [bs, be] = along(b), [ds, de] = across(b);
+    if (bs + be <= as + ae + 2) return;
+    const overlap = ae - bs > Math.min(ae - as, be - bs) / 2;
+    const ahead = Math.max(0, bs - ae), gap = Math.max(0, ds - ce, cs - de), off = Math.abs(ds + de - cs - ce) / 2;
+    // Weit zur Seite statt in die gedrückte Richtung: lieber stehen bleiben
+    if (gap > ahead * 1.5 + SIDE_LIMIT) return;
+    const score = ahead + gap * 2 + off * 0.2 + (overlap ? OVERLAP_COST : 0);
+    if (score < bestScore) { bestScore = score; best = i; }
+  });
   return best;
 }
+function findNext(from: HTMLElement, list: HTMLElement[], dir: Dir): HTMLElement | null {
+  const others = list.filter((el) => el !== from);
+  return others[nextBox(from.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), dir)] ?? null;
+}
+
+/** Zuletzt gewähltes Element, sein Platz und sein Dialog */
+let last: { el: HTMLElement; x: number; y: number; dialog: HTMLElement | null } | null = null;
+/** Bis dahin löst A nichts aus: Der nächste schnelle Druck soll nach einem Kauf nicht den Nachbarn treffen */
+let calmUntil = 0;
+const CALM_MS = 250;
+/** So lange nach einem Druck auf A wird nachgesehen, ob das Element noch da ist */
+const REPAIR_MS = [40, 400];
+
+const middle = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
 
 function padFocus(el: HTMLElement): void {
   document.querySelectorAll(`[${PAD_ATTR}]`).forEach((e) => e.removeAttribute(PAD_ATTR));
@@ -90,7 +110,25 @@ function padFocus(el: HTMLElement): void {
   // focusVisible: Fokus-Ring auch bei programmatischem Fokus (ältere Browser ignorieren die Option → PAD_ATTR-Stil)
   el.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  last = { el, ...middle(el), dialog: topDialog() };
 }
+
+/** Ist die Auswahl im selben Dialog verloren gegangen, sie in der Nähe wieder aufnehmen. Liefert, ob das nötig war. */
+function repair(): boolean {
+  if (!last || last.dialog !== topDialog() || padFocused()) return false;
+  const list = candidates(), active = document.activeElement as HTMLElement, { x, y } = last;
+  if (!list.length) return false;
+  const away = (el: HTMLElement) => { const m = middle(el); return Math.hypot(m.x - x, m.y - y); };
+  // Hat das Menü selbst etwas ausgewählt („Platz schaffen“ springt zu den Waffen), gilt das
+  padFocus(list.includes(active) ? active : list.reduce((a, b) => (away(b) < away(a) ? b : a)));
+  calmUntil = performance.now() + CALM_MS;
+  return true;
+}
+function press(el: HTMLElement): void {
+  el.click();
+  for (const ms of REPAIR_MS) setTimeout(() => { if (enabledMenus) repair(); }, ms);
+}
+let enabledMenus = 0;
 
 function padFocused(): HTMLElement | null {
   const el = document.activeElement as HTMLElement | null;
@@ -98,6 +136,8 @@ function padFocused(): HTMLElement | null {
 }
 
 function move(dir: Dir): void {
+  // Auswahl verloren: Der erste Druck holt sie zurück
+  if (repair()) return;
   const list = candidates();
   if (!list.length) return;
   const current = padFocused() ?? (list.includes(document.activeElement as HTMLElement) ? (document.activeElement as HTMLElement) : null);
@@ -126,31 +166,32 @@ function move(dir: Dir): void {
 }
 
 function confirm(): void {
+  if (performance.now() < calmUntil || repair()) return;
   const el = padFocused();
   if (!el) {
     const list = candidates(), first = list.length ? firstOf(list) : null;
     // Startelement gerade gesperrt (z.B. wird noch gespeichert): nichts anderes wählen, sonst träfe es der nächste Druck
     if (!first || (!first.hasAttribute(DEFAULT_ATTR) && root().querySelector(`[${DEFAULT_ATTR}]`))) return;
     padFocus(first);
-    if (first.hasAttribute("data-pad-instant")) first.click();
+    if (first.hasAttribute("data-pad-instant")) press(first);
     return;
   }
   if (el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "radio" && el.type !== "button" && el.type !== "submit") {
     el.select?.();
     return;
   }
-  el.click();
+  press(el);
 }
 
 function back(): void {
-  const dialogs = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
-  const dialog = dialogs[dialogs.length - 1];
-  dialog?.querySelector<HTMLElement>("button[aria-label='Schließen'], [data-pad-back]")?.click();
+  const el = topDialog()?.querySelector<HTMLElement>("button[aria-label='Schließen'], [data-pad-back]");
+  if (el) press(el);
 }
 
 /** Schnelltaste eines sichtbaren, nicht gesperrten Elements */
 function shortcut(button: number): void {
-  candidates().find((el) => el.getAttribute("data-pad-key") === String(button))?.click();
+  const el = candidates().find((c) => c.getAttribute("data-pad-key") === String(button));
+  if (el) press(el);
 }
 
 const SCROLL_PX_PER_MS = 1.1;
@@ -176,10 +217,12 @@ function rightStick(): number {
   return 0;
 }
 
-/** Controller-Menüsteuerung, solange `enabled` (also nicht während man selbst spielt). */
-export function useGamepadMenu(enabled: boolean): void {
+/** Controller-Menüsteuerung, solange `enabled` (also nicht während man selbst spielt). `within`: Selektor des Spiels, wenn es den ganzen Bildschirm füllt */
+export function useGamepadMenu(enabled: boolean, within?: string): void {
   useEffect(() => {
     if (!enabled) return;
+    enabledMenus++;
+    scope = within;
     let held: Dir | null = null;
     let heldButton = -1;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -209,21 +252,24 @@ export function useGamepadMenu(enabled: boolean): void {
         else shortcut(b);
       }
     });
-    let area: HTMLElement | null = null, last = performance.now(), raf = 0;
+    let area: HTMLElement | null = null, before = performance.now(), raf = 0;
     const scroll = (now: number) => {
       const y = rightStick();
       // Den Bereich nur beim Ausschlagen suchen, nicht in jedem Bild
       if (y === 0) area = null;
-      else (area ??= scrollArea())?.scrollBy({ top: y * SCROLL_PX_PER_MS * Math.min(50, now - last), behavior: "instant" });
-      last = now;
+      else (area ??= scrollArea())?.scrollBy({ top: y * SCROLL_PX_PER_MS * Math.min(50, now - before), behavior: "instant" });
+      before = now;
       raf = requestAnimationFrame(scroll);
     };
     raf = requestAnimationFrame(scroll);
     return () => {
+      enabledMenus--;
+      scope = undefined;
+      last = null;
       unsubscribe();
       stop();
       cancelAnimationFrame(raf);
       document.querySelectorAll(`[${PAD_ATTR}]`).forEach((e) => e.removeAttribute(PAD_ATTR));
     };
-  }, [enabled]);
+  }, [enabled, within]);
 }

@@ -3,9 +3,10 @@
 // OMA Blocks — Controller-Steuerung (Gamepad API)
 // ============================================
 // Browser melden Controller-Eingaben nicht als Ereignisse, sondern nur als Zustand
-// (navigator.getGamepads()). Ein gemeinsamer Abfrage-Takt (requestAnimationFrame) vergleicht den Zustand
-// mit dem vorherigen Bild und meldet daraus Drücken/Loslassen je Aktion an alle angemeldeten Hörer.
-// Mehrere Controller werden zusammengefasst (gedrückt, wenn auf irgendeinem gedrückt).
+// (navigator.getGamepads()). Ein gemeinsamer Abfrage-Takt vergleicht den Zustand mit dem vorherigen und meldet daraus Drücken/Loslassen je Aktion an alle angemeldeten Hörer.
+// Der Takt hängt nicht an der Bildrate: Ruckelt das Bild, gingen kurze Tipper sonst verloren.
+// Mehrere Controller steuern gemeinsam, werden aber einzeln verglichen: Ein Gerät, das dauerhaft eine Taste meldet
+// (Lenkrad, virtueller Controller), blockiert so nicht dieselbe Taste der anderen.
 //
 // Belegung: Tasten-Indizes nach dem "standard"-Layout (W3C): 0 = A/✕, 1 = B/○, 2 = X/□, 3 = Y/△,
 // 4/5 = LB/RB, 6/7 = LT/RT, 8 = Back/Share, 9 = Start/Options, 10/11 = Sticks, 12–15 = Steuerkreuz.
@@ -21,6 +22,16 @@ const STICK_PRESS = 0.6;
 const STICK_RELEASE = 0.4;
 /** Analoge Trigger zählen ab diesem Wert als gedrückt. */
 const TRIGGER_PRESS = 0.5;
+const POLL_MS = 8;
+/** Geräte ohne Standardbelegung melden das Steuerkreuz als Achse 9: acht Stufen im Uhrzeigersinn ab „oben“, losgelassen außerhalb */
+const HAT_AXIS = 9;
+const HAT: number[][] = [[12], [12, 15], [15], [15, 13], [13], [13, 14], [14], [14, 12]];
+function hatButtons(pad: Gamepad): number[] {
+  const v = pad.mapping === "standard" ? undefined : pad.axes[HAT_AXIS];
+  if (v === undefined) return [];
+  const step = ((v + 1) * 7) / 2, i = Math.round(step);
+  return Math.abs(step - i) < 0.15 ? HAT[i] ?? [] : [];
+}
 
 /** Legt `button` auf `action`; war er anderswo belegt, wird er dort entfernt (`takenFrom`). */
 export function bindButton(bindings: PadBindings, action: BindableAction, button: number): { bindings: PadBindings; takenFrom: BindableAction | null } {
@@ -51,17 +62,22 @@ export function buttonName(b: number): string {
 
 // ---------- Abfrage ----------
 
-function readPads(prev: Set<number>): Set<number> {
-  const down = new Set<number>();
-  if (typeof navigator === "undefined" || !navigator.getGamepads) return down;
+/** Gedrückte Tasten je Gerät (Schlüssel = Gamepad.index) */
+type PadState = Map<number, Set<number>>;
+
+function readPads(prev: PadState): PadState {
+  const all: PadState = new Map();
+  if (typeof navigator === "undefined" || !navigator.getGamepads) return all;
   let pads: (Gamepad | null)[];
   try {
     pads = navigator.getGamepads();
   } catch {
-    return down;
+    return all;
   }
   for (const pad of pads) {
     if (!pad || !pad.connected) continue;
+    const down = new Set<number>(hatButtons(pad)), before = prev.get(pad.index);
+    all.set(pad.index, down);
     pad.buttons.forEach((btn, i) => {
       if (i > 16) return;
       const analog = i === 6 || i === 7;
@@ -70,54 +86,57 @@ function readPads(prev: Set<number>): Set<number> {
     const x = pad.axes[0] ?? 0;
     const y = pad.axes[1] ?? 0;
     const stick = (code: number, value: number) => {
-      if (value >= (prev.has(code) ? STICK_RELEASE : STICK_PRESS)) down.add(code);
+      if (value >= (before?.has(code) ? STICK_RELEASE : STICK_PRESS)) down.add(code);
     };
     stick(STICK_LEFT, -x);
     stick(STICK_RIGHT, x);
     stick(STICK_UP, -y);
     stick(STICK_DOWN, y);
   }
-  return down;
+  return all;
 }
 
 type RawListener = (pressed: number[], released: number[]) => void;
 const listeners = new Set<RawListener>();
 /** Solange belegt (Tastenbelegung im Einstellungen-Dialog), bekommt nur dieser Hörer neue Tastendrücke. */
 let exclusive: RawListener | null = null;
-let raf = 0;
-let state = new Set<number>();
+let timer: ReturnType<typeof setInterval> | null = null;
+let state: PadState = new Map();
+
+/** Tasten, die auf einem Gerät in `a` gedrückt sind und auf demselben in `b` nicht */
+function onlyIn(a: PadState, b: PadState): number[] {
+  const out = new Set<number>();
+  for (const [pad, down] of a) for (const n of down) if (!b.get(pad)?.has(n)) out.add(n);
+  return [...out];
+}
 
 function poll() {
+  if (document.hidden) return;
   const next = readPads(state);
-  const pressed: number[] = [];
-  const released: number[] = [];
-  for (const b of next) if (!state.has(b)) pressed.push(b);
-  for (const b of state) if (!next.has(b)) released.push(b);
+  const pressed = onlyIn(next, state), released = onlyIn(state, next);
   state = next;
-  if (pressed.length || released.length) {
-    for (const l of [...listeners]) {
-      // Loslassen bekommen alle (sonst blieben Aktionen hängen), neue Drücke nur der exklusive Hörer.
-      if (exclusive && l !== exclusive) {
-        if (released.length) l([], released);
-      } else l(pressed, released);
-    }
+  if (!pressed.length && !released.length) return;
+  for (const l of [...listeners]) {
+    // Loslassen bekommen alle (sonst blieben Aktionen hängen), neue Drücke nur der exklusive Hörer.
+    if (exclusive && l !== exclusive) {
+      if (released.length) l([], released);
+    } else l(pressed, released);
   }
-  raf = listeners.size ? requestAnimationFrame(poll) : 0;
 }
 
 /** Meldet rohe Tasten-Änderungen (Indizes inkl. STICK_*). `capture` = alle anderen Hörer stummschalten. Gibt die Abmeldung zurück. */
 export function subscribePadButtons(listener: RawListener, capture = false): () => void {
   if (typeof window === "undefined") return () => {};
-  if (listeners.size === 0) state = readPads(new Set()); // schon gehaltene Tasten nicht als neuen Druck werten
+  if (listeners.size === 0) state = readPads(new Map()); // schon gehaltene Tasten nicht als neuen Druck werten
   listeners.add(listener);
   if (capture) exclusive = listener;
-  if (!raf) raf = requestAnimationFrame(poll);
+  timer ??= setInterval(poll, POLL_MS);
   return () => {
     listeners.delete(listener);
     if (exclusive === listener) exclusive = null;
-    if (!listeners.size && raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
+    if (!listeners.size && timer) {
+      clearInterval(timer);
+      timer = null;
     }
   };
 }

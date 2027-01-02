@@ -73,9 +73,8 @@ export function LevelUp({ g, send, menu }: { g: OmageddonEngine; send: (cmd: num
           <div className="mx-auto flex w-full max-w-md grow flex-col items-center justify-center gap-3 split:max-w-5xl lg:gap-5 low:gap-3 short:gap-2">
             <div ref={head} className="flex flex-col items-center text-center short:flex-row short:gap-3 short:pr-12">
               <div className="relative">
-                <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 size-[130vmax] -translate-x-1/2 -translate-y-1/2">
-                  <div className="size-full opacity-25 motion-safe:animate-[oma-strahlen_90s_linear_infinite]" style={RAYS} />
-                </div>
+                {/* Steht still: Gedreht wäre der Kranz eine eigene, riesige Bildebene. Bei knappem Grafikspeicher bliebe dann für Karten und Schrift keiner */}
+                <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 size-[130vmax] -translate-x-1/2 -translate-y-1/2 opacity-25" style={RAYS} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={heroIcon("level", g.hero)} alt="" draggable={false} className="h-20 w-auto drop-shadow-[0_8px_10px_#000a] motion-safe:animate-[oma-wippen_1.6s_ease-in-out_infinite] lg:h-30 low:h-20 short:h-13 [@media(max-height:700px)_and_(orientation:portrait)]:h-14" />
               </div>

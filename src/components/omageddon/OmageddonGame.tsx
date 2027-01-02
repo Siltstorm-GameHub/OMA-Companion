@@ -278,7 +278,7 @@ export default function OmageddonGame({ userId, story, trial, heroTexts, initial
 
   // Controller: in allen Menüs Fokus bewegen (A wählt, B zurück), im Spiel pausiert Start
   const inMenu = !playing || phase !== "wave" || !!run?.paused || !!scene;
-  useGamepadMenu(inMenu);
+  useGamepadMenu(inMenu, ".omageddon");
   useEffect(() => {
     if (!run) return;
     return subscribePadButtons((pressed) => { if (pressed.includes(9) && !isOver(run)) run.setPaused(!run.paused); });

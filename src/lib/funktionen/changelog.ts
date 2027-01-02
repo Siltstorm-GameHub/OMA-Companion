@@ -38,6 +38,16 @@ export const CHANGELOG_GENERAL = "allgemein";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-02", feature: "omageddon", kind: "fix",
+    title: "Controller in den Menüs zuverlässiger",
+    text: "Beim Levelaufstieg und am Küchentisch kommst du jetzt mit dem Controller an jeden Knopf, auch ans Verkaufen. Die Auswahl geht nach einem Kauf nicht mehr verloren, und kurze Tastendrücke kommen auch an, wenn das Bild ruckelt.",
+  },
+  {
+    date: "2027-01-02", feature: "omageddon", kind: "fix",
+    title: "Levelaufstieg wieder scharf",
+    text: "Der Bildschirm beim Levelaufstieg braucht viel weniger Grafikspeicher. Auf manchen Rechnern, vor allem in Microsoft Edge, war er verschwommen oder unvollständig.",
+  },
+  {
     date: "2027-01-02", feature: "blocks", kind: "update",
     title: "Wischen nach unten bleibt in der Spur",
     text: "Wischst du am Handy schnell nach unten, rutscht der Stein nicht mehr aus Versehen nach links oder rechts. Hinschieben und fallen lassen klappt weiter in einem Zug.",

@@ -15,6 +15,8 @@ const STEP_MS = 1000 / 60;
 /** Mehr Ticks je Bild werden nicht nachgeholt (z. B. nach einem Hänger) */
 const MAX_CATCHUP = 6;
 const SYNC_MS = 100;
+/** So selten wird der Raum hinter den Menüs gezeichnet */
+const MENU_DRAW_MS = 60, SHOP_DRAW_MS = 250;
 /** So oft wird während einer Welle der Zwischenstand gesichert; lange Läufe seltener, weil das Schreiben länger dauert */
 const SAVE_MS = 2000, SAVE_MS_PER_INPUT = 0.1;
 /** Lauf wiederherstellen: so lange am Stück rechnen, dann darf der Browser zeichnen */
@@ -46,6 +48,9 @@ export class GameRunner {
   private acc = 0;
   private lastSync = 0;
   private lastSave = 0;
+  /** Zuletzt gezeichnet, und die Zeit (in Ticks) seitdem */
+  private lastDraw = 0;
+  private idle = 0;
   private slowmo = 0;
   private dead = false;
 
@@ -200,8 +205,15 @@ export class GameRunner {
       }
     }
     if (phase === "wave" && !this.paused) this.renderer.adapt(this.fps, ms);
-    this.renderer.draw(this.game, this.game.phase === "wave" ? this.acc : 1, dt);
     const changed = this.game.phase !== phase;
+    // Hinter Levelaufstieg und Küchentisch ist vom Raum kaum etwas zu sehen: seltener zeichnen, damit die Menüs flüssig bleiben
+    this.idle += dt;
+    const every = phase === "levelup" ? MENU_DRAW_MS : phase === "shop" ? SHOP_DRAW_MS : 0;
+    if (changed || now - this.lastDraw >= every) {
+      this.renderer.draw(this.game, this.game.phase === "wave" ? this.acc : 1, this.idle);
+      this.idle = 0;
+      this.lastDraw = now;
+    }
     if (changed || (phase === "wave" && !this.paused && now - this.lastSave > SAVE_MS + this.inputs.length * SAVE_MS_PER_INPUT)) {
       this.lastSave = now;
       this.onSave(this);
